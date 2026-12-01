@@ -147,6 +147,33 @@ The Scenic stage can only be marked complete once every piece's scenic finish is
 
 Staff with a Hub login do all of this from **My work**, under **Pieces on your builds**, for the builds they're on.
 
+## The Final Approval stage
+
+The **Final Approval** stage page lists each piece and where it is: not sent yet, with the designer, requires attention or approved.
+
+1. Photograph the finished piece and **Send to the designer**, with an optional note. The designer is told, by Hub notification and by email with their link when the Hub can send email.
+2. The designer **Approves** it, or says it **Requires attention** and what needs doing. The project manager and whoever sent it are told.
+3. If it needs attention, put it right, take a new photo and **Send it again**. Every photo sent and every answer stays on the piece.
+
+If the designer approved a piece in person (for example at the workshop), the project manager can **Record approval** with the designer's name.
+
+The Final Approval stage can only be marked complete once every piece is approved. The designer needs to be a contact on the build with an email, as for samples.
+
+## The Packaged stage
+
+The **Packaged** stage page lists each piece with its storage location, whether its label is printed and whether it has a photo.
+
+1. Open a piece and fill in its **type of packaging**, **quantity** and **unit** (for example 2 crates), **storage location**, **weight** (each) and a **weight note** for the label (for example "Not including LED screen"), **loading position**, **trailer**, **item number** and **loading date and time**. Each piece gets the next item number on its own. Once it has a location, it's in **Storage** too.
+2. **Print** its label, at A4 or 100 × 150 mm. The label is in the TWS layout: the production artwork and the production name (with a second line such as UK TOUR) at the top, the piece in large letters, then the weight in red with its note, the loading position and the TWS logo. A piece packed as 3 crates gets 3 labels, "1 of 3" and so on. Set the printer to the same paper size, landscape and no scaling.
+3. Upload a **photo of it packed**.
+4. **Mark complete**. That needs the label printed and the photo uploaded.
+
+Above the pieces, **Labels** shows the production name, second line and artwork. **Change** sets them (PSG staff); **Print all** prints every piece's labels.
+
+Below the pieces, **To be loaded** lists every piece in item-number order with its weight, storage location, trailer, loading position and loading time, and the total weight. Tick each piece as it's loaded.
+
+The Packaged stage can only be marked complete once every piece is packaged. Staff with a Hub login can do this from **My work** too.
+
 ## The designer portal
 
 The designer needs to be a contact on the build (**Design & contacts**), as the designer or assistant designer, with their email. The **Designer portal** box on the Scenic Sampling page then gives them two ways in:
@@ -155,6 +182,7 @@ The designer needs to be a contact on the build (**Design & contacts**), as the 
 - **Hub login:** **Give them a login** sends them an invite. Once they've set a password, they see every build they're the designer on, with the same email, when they sign in.
 
 On the portal the designer sees:
+- finished pieces waiting for their approval, to **Approve** or mark **Requires attention** with notes;
 - the samples waiting for them, one round at a time;
 - their earlier rounds and notes;
 - the approved samples for each piece.

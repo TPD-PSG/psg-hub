@@ -65,10 +65,12 @@ If the workshop has added you on its **Staff** page with the same email as your 
 
 ## Pieces on your builds
 
-**Pieces on your builds** lists the builds you're on. Click **Build** or **Scenic** beside a build to work on its pieces:
+**Pieces on your builds** lists the builds you're on. Click **Build**, **Scenic**, **Final approval** or **Packaging** beside a build to work on its pieces:
 
 - tick off each piece's checklist and add notes;
 - open its technical drawings and references;
 - **Raise a problem or question** to the head of department or the project manager;
 - mark build work complete, with a test-assembly photo if it needs one;
-- on Scenic, **Submit for internal checks** with a photo of the piece. The project manager then signs it off.
+- on Scenic, **Submit for internal checks** with a photo of the piece. The project manager then signs it off;
+- on Final approval, send a photo of a finished piece to the designer, and send it again once anything they asked for is put right;
+- on Packaging, fill in each piece's packaging, storage and loading details, print its label, upload a photo of it packed and mark it complete, and tick pieces off the **To be loaded** list.

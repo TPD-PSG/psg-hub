@@ -1,0 +1,90 @@
+// Packaged on the server (TWS stage rework step 5, 1 Dec 2026). Each piece's packaging, storage,
+// load details, label and photo; the build's label settings (production name, second line,
+// artwork); and the to-be-loaded list. A piece with a storage location is kept in set storage too,
+// so the Storage page shows where it is.
+import { prisma } from "@/lib/prisma";
+import { packageCompleteBlock, packagedBlock, nextItemNumber, packagingLabel } from "@/lib/packaging";
+import { spaceLogoUrl } from "@/lib/entities";
+import type { Worker } from "@/lib/pieceServer";
+
+export const artworkUrl = (jobId: number, fileId: number) => `/api/build-packages/${jobId}/artwork?v=${fileId}`;
+
+/** The build's label settings: the production name (its own, else the production's, else the build's) and the rest. */
+export async function labelSettings(jobId: number) {
+  const job = await prisma.job.findUnique({
+    where: { id: jobId },
+    select: { id: true, title: true, labelTitle: true, labelSubtitle: true, forProduction: { select: { name: true } }, entity: { select: { name: true, slug: true, logoMime: true, updatedAt: true } }, files: { where: { kind: "artwork" }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } },
+  });
+  if (!job) return null;
+  return {
+    title: job.labelTitle ?? job.forProduction?.name ?? job.title, subtitle: job.labelSubtitle, ownTitle: job.labelTitle, defaultTitle: job.forProduction?.name ?? job.title,
+    artworkUrl: job.files[0] ? artworkUrl(job.id, job.files[0].id) : null,
+    logoUrl: job.entity ? spaceLogoUrl(job.entity) : null, workshop: job.entity?.name ?? null,
+  };
+}
+
+const PKG_SELECT = { id: true, itemNumber: true, packaging: true, quantity: true, unit: true, locationId: true, location: { select: { name: true } }, weightKg: true, weightNote: true, loadingPosition: true, trailer: true, loadingAt: true, photoId: true, labelPrintedAt: true, completedAt: true, loadedAt: true, storedPieceId: true } as const;
+
+/** Every piece with its packaging, the locations to pick from and the to-be-loaded list. */
+export async function packagesView(w: Worker) {
+  const jobId = w.job.id;
+  const [parts, locations, label] = await Promise.all([
+    prisma.buildPart.findMany({ where: { jobId }, orderBy: { createdAt: "asc" }, select: { id: true, label: true, pkg: { select: PKG_SELECT } } }),
+    prisma.storageLocation.findMany({ where: { entityId: w.job.entityId, archived: false }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    labelSettings(jobId),
+  ]);
+  const pieces = parts.map(p => ({
+    id: p.id, label: p.label,
+    pkg: p.pkg ? { ...p.pkg, location: p.pkg.location?.name ?? null, packagingLabel: packagingLabel(p.pkg.packaging), photoUrl: p.pkg.photoId ? `/api/space-photos/${p.pkg.photoId}` : null } : null,
+    completeWhy: packageCompleteBlock(p.pkg),
+  }));
+  const toLoad = pieces.filter(p => p.pkg).sort((a, b) => (a.pkg!.itemNumber ?? 1e9) - (b.pkg!.itemNumber ?? 1e9) || a.label.localeCompare(b.label)).map(p => ({
+    partId: p.id, itemNumber: p.pkg!.itemNumber, piece: p.label, quantity: p.pkg!.quantity, unit: p.pkg!.unit, weightKg: p.pkg!.weightKg, location: p.pkg!.location,
+    trailer: p.pkg!.trailer, loadingPosition: p.pkg!.loadingPosition, loadingAt: p.pkg!.loadingAt, loadedAt: p.pkg!.loadedAt, packaged: !!p.pkg!.completedAt,
+  }));
+  return {
+    me: { staff: w.staff, pm: w.pm }, label, locations, pieces, toLoad,
+    totalKg: Math.round(toLoad.reduce((t, x) => t + (x.weightKg ?? 0) * (x.quantity || 1), 0) * 10) / 10,
+    stageBlock: packagedBlock(parts.map(p => ({ completedAt: p.pkg?.completedAt ?? null })), parts.length),
+  };
+}
+
+/** Create or change a piece's packaging; a new one gets the next item number. Keeps set storage in step. */
+export async function savePackage(w: Worker, partId: number, data: Record<string, unknown>, locationId: number | null | undefined) {
+  const part = await prisma.buildPart.findUnique({ where: { id: partId }, select: { id: true, jobId: true, label: true, pkg: { select: { id: true, storedPieceId: true, locationId: true, completedAt: true } } } });
+  if (!part || part.jobId !== w.job.id) return { error: "Not found", status: 404 };
+  if (part.pkg?.completedAt) return { error: "It's marked complete: reopen it to change it", status: 409 };
+  const fields = { ...data, ...(locationId !== undefined ? { locationId } : {}) };
+  let pkg;
+  if (part.pkg) pkg = await prisma.piecePackage.update({ where: { id: part.pkg.id }, data: fields, select: { id: true, quantity: true, weightKg: true, locationId: true, storedPieceId: true, location: { select: { name: true } } } });
+  else {
+    const taken = (await prisma.piecePackage.findMany({ where: { part: { jobId: part.jobId } }, select: { itemNumber: true } })).map(x => x.itemNumber);
+    pkg = await prisma.piecePackage.create({ data: { partId, itemNumber: nextItemNumber(taken), ...fields }, select: { id: true, quantity: true, weightKg: true, locationId: true, storedPieceId: true, location: { select: { name: true } } } });
+  }
+  // Set storage: the piece goes in when it first has a location; later changes are moves
+  const byName = w.name || null;
+  if (pkg.locationId && !pkg.storedPieceId) {
+    const sp = await prisma.storedPiece.create({ data: { entityId: w.job.entityId, jobId: part.jobId, name: part.label.slice(0, 200), quantity: pkg.quantity, locationId: pkg.locationId, weightKg: pkg.weightKg, createdById: w.userId, notes: "Packaged on the build's Packaged stage" } });
+    await prisma.storedPieceMove.create({ data: { pieceId: sp.id, kind: "in", location: pkg.location?.name ?? null, byName } });
+    await prisma.piecePackage.update({ where: { id: pkg.id }, data: { storedPieceId: sp.id } });
+  } else if (pkg.storedPieceId) {
+    const sp = await prisma.storedPiece.findUnique({ where: { id: pkg.storedPieceId }, select: { id: true, locationId: true, outAt: true } });
+    if (sp && !sp.outAt) {
+      await prisma.storedPiece.update({ where: { id: sp.id }, data: { quantity: pkg.quantity, weightKg: pkg.weightKg, ...(pkg.locationId && pkg.locationId !== sp.locationId ? { locationId: pkg.locationId } : {}) } });
+      if (pkg.locationId && pkg.locationId !== sp.locationId) await prisma.storedPieceMove.create({ data: { pieceId: sp.id, kind: "move", location: pkg.location?.name ?? null, byName } });
+    }
+  }
+  return { ok: true as const };
+}
+
+/** Why the Packaged stage can't be completed yet, or null. */
+export async function packagedCheck(jobId: number) {
+  const parts = await prisma.buildPart.findMany({ where: { jobId }, select: { pkg: { select: { completedAt: true } } } });
+  return packagedBlock(parts.map(p => ({ completedAt: p.pkg?.completedAt ?? null })), parts.length);
+}
+
+/** A piece and its packaging, for the person working on the build. */
+export async function partOfBuild(w: Worker, partId: number) {
+  const p = Number.isInteger(partId) ? await prisma.buildPart.findUnique({ where: { id: partId }, select: { id: true, jobId: true, label: true, pkg: { select: { id: true, packaging: true, locationId: true, labelPrintedAt: true, photoId: true, completedAt: true } } } }) : null;
+  return p && p.jobId === w.job.id ? p : null;
+}

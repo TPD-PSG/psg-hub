@@ -91,6 +91,9 @@ export default () => run("build-stages", async ({ db, users, login, results }) =
     // (Build and Scenic need every piece's work complete: step 4)
     const piece = await db.buildPart.create({ data: { jobId: job.id, label: "Stages test piece" } });
     await db.pieceWork.createMany({ data: [{ partId: piece.id, department: "carpentry", status: "done" }, { partId: piece.id, department: "scenic", status: "done" }] });
+    // (Final Approval and Packaged need every piece approved and packaged: step 5)
+    await db.pieceApproval.create({ data: { partId: piece.id, status: "approved" } });
+    await db.piecePackage.create({ data: { partId: piece.id, completedAt: new Date() } });
     for (const s of TOGETHER) await post({ stage: s, action: "complete" });
     d = await json(await m(S));
     ok(state(d, "finished").canStart, "with stages 3 to 9 complete, Finished can start");

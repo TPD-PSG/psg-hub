@@ -21,6 +21,8 @@ import StagePanel from "./StagePanel";
 import StaffingPanel from "./StaffingPanel";
 import SamplingPanel from "./SamplingPanel";
 import PieceWorkPanel from "@/components/pieces/PieceWorkPanel";
+import FinalApprovalPanel from "@/components/pieces/FinalApprovalPanel";
+import PackagedPanel from "@/components/pieces/PackagedPanel";
 import type { BuildStage } from "@/lib/buildStages";
 import type { StageRow } from "@/lib/jobStages";
 import QuoteVsActual from "./QuoteVsActual";
@@ -88,6 +90,8 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
           {/* Each piece's carpentry, fabrication and prop making; then its scenic finish */}
           {show("pieceBuild") && <PieceWorkPanel jobId={job.id} stage="build" onChange={refreshStages} />}
           {show("pieceScenic") && <PieceWorkPanel jobId={job.id} stage="scenic" onChange={refreshStages} />}
+          {show("finalApproval") && <FinalApprovalPanel jobId={job.id} onChange={refreshStages} />}
+          {show("packaged") && <PackagedPanel jobId={job.id} labelsBase={`${base}/jobs/${job.id}/labels`} onChange={refreshStages} />}
 
           {/* Drawings for client sign-off (the build gate) */}
           {show("drawings") && <DrawingRegister jobId={initial.id} initial={initialDrawings} isAdmin={me.isAdmin} onBlockers={setBlockers} />}
@@ -130,7 +134,7 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
   );
 }
 
-type Panel = "staffing" | "sampling" | "pieceBuild" | "pieceScenic" | "money" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
+type Panel = "staffing" | "sampling" | "pieceBuild" | "pieceScenic" | "finalApproval" | "packaged" | "money" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
 /** Which of the build's panels each stage page shows (more of each stage's own tools come in later steps) */
 const STAGE_PANELS: Record<BuildStage, Panel[]> = {
   quote: ["money", "variations", "parts"],
@@ -140,8 +144,8 @@ const STAGE_PANELS: Record<BuildStage, Panel[]> = {
   sampling: ["sampling", "design", "photos"],
   build: ["pieceBuild", "parts", "materials", "drawings", "snags", "photos", "certs"],
   scenic: ["pieceScenic", "parts", "snags", "photos", "certs"],
-  final_approval: ["photos", "variations"],
-  packaged: ["storage", "collection", "photos"],
+  final_approval: ["finalApproval", "photos", "variations"],
+  packaged: ["packaged", "storage", "photos"],
   finished: ["parts", "collection", "snags"],
   delivery: ["collection", "storage"],
 };

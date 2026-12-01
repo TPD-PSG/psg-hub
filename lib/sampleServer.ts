@@ -13,6 +13,7 @@ import { tagsOf, samplingCompleteBlock, SAMPLE_STATUS, answerBlock, afterAnswer 
 import { spaceLogoUrl } from "@/lib/entities";
 import { NextResponse } from "next/server";
 import { staffForWorkshop } from "@/lib/staffServer";
+import { portalPieces } from "@/lib/approvalServer";
 
 export const DESIGNER_ROLES = ["designer", "assistant_designer"];
 export const newPortalToken = () => crypto.randomBytes(24).toString("base64url");
@@ -58,6 +59,7 @@ export async function portalBuild(jobId: number, token?: string) {
   if (!job) return null;
   const samples = await prisma.buildSample.findMany({ where: { jobId, rounds: { some: {} } }, include: SAMPLE_INCLUDE, orderBy: { createdAt: "asc" } });
   return {
+    pieces: await portalPieces(jobId, token),
     job: { id: job.id, number: job.number, title: job.title, production: job.forProduction?.name ?? null },
     workshop: job.entity ? { name: job.entity.name, color: job.entity.color, logoUrl: !job.entity.logoMime ? null : token ? `/api/designer-link/${encodeURIComponent(token)}/logo` : spaceLogoUrl({ ...job.entity, slug: job.entity.slug }) } : null,
     samples: samples.map(s => {
@@ -77,9 +79,9 @@ export async function portalBuild(jobId: number, token?: string) {
 /** Builds a signed-in person is the designer on (their email is on a designer contact). */
 export async function designerJobsFor(email: string | null | undefined) {
   if (!email) return [];
-  const rows = await prisma.jobContact.findMany({ where: { role: { in: DESIGNER_ROLES }, email: { equals: email.toLowerCase() }, job: { status: { not: "cancelled" } } }, select: { name: true, job: { select: { id: true, number: true, title: true, samples: { select: { status: true } } } } } });
+  const rows = await prisma.jobContact.findMany({ where: { role: { in: DESIGNER_ROLES }, email: { equals: email.toLowerCase() }, job: { status: { not: "cancelled" } } }, select: { name: true, job: { select: { id: true, number: true, title: true, samples: { select: { status: true } }, parts: { select: { approval: { select: { status: true } } } } } } } });
   const seen = new Set<number>();
-  return rows.filter(r => !seen.has(r.job.id) && seen.add(r.job.id)).map(r => ({ id: r.job.id, number: r.job.number, title: r.job.title, as: r.name, waiting: r.job.samples.filter(s => s.status === "with_designer").length }));
+  return rows.filter(r => !seen.has(r.job.id) && seen.add(r.job.id)).map(r => ({ id: r.job.id, number: r.job.number, title: r.job.title, as: r.name, waiting: r.job.samples.filter(s => s.status === "with_designer").length + r.job.parts.filter(p => p.approval?.status === "with_designer").length }));
 }
 
 /** The signed-in designer for a build, or null. */
@@ -96,10 +98,11 @@ export async function designerByToken(token: string) {
 }
 
 /** Tell the designers a round is waiting: their Hub notifications, and email (with their link) when the Hub can send it. */
-export async function tellDesigners(jobId: number, what: string) {
+export async function tellDesigners(jobId: number, what: string, kind: "samples" | "pieces" = "samples") {
   const job = await prisma.job.findUnique({ where: { id: jobId }, select: { title: true } });
   const ds = await designersOf(jobId);
-  await notify(ds.map(d => d.userId), { title: `Samples to look at: ${job?.title ?? "a build"}`, body: what, link: `/designer?job=${jobId}` });
+  const heading = kind === "pieces" ? "Finished pieces to approve" : "Samples to look at";
+  await notify(ds.map(d => d.userId), { title: `${heading}: ${job?.title ?? "a build"}`, body: what, link: `/designer?job=${jobId}` });
   if (!mailConfigured()) return 0;
   const origin = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
   let sent = 0;
@@ -107,7 +110,7 @@ export async function tellDesigners(jobId: number, what: string) {
     if (!d.email || !d.portalToken) continue;
     const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
     try {
-      await sendEmail({ to: d.email, subject: `Samples to look at: ${job?.title ?? "your build"}`, html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px"><p>Hi ${esc(d.name.split(/\s+/)[0])},</p><p>${esc(what)}</p><p><a href="${origin}/designer-link/${d.portalToken}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Look at the samples</a></p><p style="color:#5f626a;font-size:12px">The Workshop Stoke · this link is just for you.</p></div>` });
+      await sendEmail({ to: d.email, subject: `${heading}: ${job?.title ?? "your build"}`, html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px"><p>Hi ${esc(d.name.split(/\s+/)[0])},</p><p>${esc(what)}</p><p><a href="${origin}/designer-link/${d.portalToken}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">${kind === "pieces" ? "Look at the pieces" : "Look at the samples"}</a></p><p style="color:#5f626a;font-size:12px">The Workshop Stoke · this link is just for you.</p></div>` });
       sent++;
     } catch (e) { console.error("[samples] email", e instanceof Error ? e.message : e); }
   }

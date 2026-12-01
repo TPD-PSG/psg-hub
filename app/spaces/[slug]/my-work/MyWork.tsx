@@ -5,6 +5,8 @@
 // only this; staff can use it too for the parts planned for them.
 import { DEPARTMENTS, BOOKING } from "@/lib/staffing";
 import PieceWorkPanel from "@/components/pieces/PieceWorkPanel";
+import FinalApprovalPanel from "@/components/pieces/FinalApprovalPanel";
+import PackagedPanel from "@/components/pieces/PackagedPanel";
 import { useRef, useState } from "react";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import type { SpaceTheme } from "@/lib/spaces";
@@ -162,17 +164,19 @@ export default function MyWork({ initial }: { initial: MyWorkPageData }) {
         {pieceBuilds.length > 0 && (
           <section className="flex flex-col gap-3" aria-labelledby="mw-pieces">
             <h2 id="mw-pieces" style={caps} className="m-0">Pieces on your builds</h2>
-            <p className="text-sm m-0" style={muted}>Tick off checklists, add notes, raise problems or questions, and submit scenic work for checks.</p>
+            <p className="text-sm m-0" style={muted}>Tick off checklists, add notes, raise problems or questions, submit scenic work for checks, send finished pieces for the designer&apos;s approval, and package and label them.</p>
             {pieceBuilds.map(b => (
               <div key={b.id} className="flex flex-col gap-2">
                 <div className="flex gap-2 flex-wrap items-center"><strong>{b.title}</strong>
-                  {(["build", "scenic"] as const).map(st => (
+                  {(["build", "scenic", "approval", "packaged"] as const).map(st => (
                     <button key={st} type="button" aria-pressed={pieceOpen === `${b.id}-${st}`} onClick={() => setPieceOpen(pieceOpen === `${b.id}-${st}` ? null : `${b.id}-${st}`)} className="px-2.5 py-1 text-xs font-bold"
-                      style={pieceOpen === `${b.id}-${st}` ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { border: "1px solid var(--tws-line)" }}>{st === "build" ? "Build" : "Scenic"}</button>
+                      style={pieceOpen === `${b.id}-${st}` ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { border: "1px solid var(--tws-line)" }}>{{ build: "Build", scenic: "Scenic", approval: "Final approval", packaged: "Packaging" }[st]}</button>
                   ))}
                 </div>
                 {pieceOpen === `${b.id}-build` && <PieceWorkPanel jobId={b.id} stage="build" />}
                 {pieceOpen === `${b.id}-scenic` && <PieceWorkPanel jobId={b.id} stage="scenic" />}
+                {pieceOpen === `${b.id}-approval` && <FinalApprovalPanel jobId={b.id} />}
+                {pieceOpen === `${b.id}-packaged` && <PackagedPanel jobId={b.id} labelsBase={`/spaces/${space.slug}/jobs/${b.id}/labels`} />}
               </div>
             ))}
           </section>

@@ -1382,6 +1382,8 @@ model Job {
   forProduction   Production?     @relation("JobForProduction", fields: [forProductionId], references: [id], onDelete: SetNull)
   pmUserId        Int? // the build's project manager (TWS stage rework step 4); else the workshop managers
   pmUser          User?           @relation("JobPm", fields: [pmUserId], references: [id], onDelete: SetNull)
+  labelTitle      String? // the production name on its scenery labels (TWS stage rework step 5); else the production or build title
+  labelSubtitle   String? // the second line, e.g. "UK TOUR"
   links           JobLink[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
@@ -1413,6 +1415,67 @@ model Job {
 // and Prop Making on the Build stage, Scenic on the Scenic stage. Build work has a checklist and is
 // marked complete once it's ticked off (with an optional test-assembly photo); scenic work is
 // submitted for internal checks (a photo, and a to-do for the PM) and the PM marks it complete.
+// Final Approval (TWS stage rework step 5, 1 Dec 2026): each finished piece, photographed and
+// sent to the designer, who approves it or says it requires attention (then re-photo and resend).
+model PieceApproval {
+  id         Int                  @id @default(autoincrement())
+  partId     Int                  @unique
+  part       BuildPart            @relation(fields: [partId], references: [id], onDelete: Cascade)
+  status     String               @default("todo") // todo | with_designer | attention | approved
+  round      Int                  @default(0) // rounds sent so far
+  approvedAt DateTime?
+  approvedBy String?
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime             @updatedAt
+  rounds     PieceApprovalRound[]
+}
+
+model PieceApprovalRound {
+  id         Int           @id @default(autoincrement())
+  approvalId Int
+  approval   PieceApproval @relation(fields: [approvalId], references: [id], onDelete: Cascade)
+  round      Int
+  fileKey    String?
+  data       String? // base64 when file storage isn't set up
+  mime       String
+  note       String? // the workshop's note to the designer
+  sentAt     DateTime      @default(now())
+  sentById   Int?
+  answer     String? // approved | attention
+  feedback   String?
+  answeredBy String?
+  answeredAt DateTime?
+
+  @@unique([approvalId, round])
+}
+
+// Packaged (TWS stage rework step 5): how each piece is packed, where it's stored, its label and
+// load-list details. Complete once its label is printed and a photo of it packed is uploaded.
+model PiecePackage {
+  id              Int              @id @default(autoincrement())
+  partId          Int              @unique
+  part            BuildPart        @relation(fields: [partId], references: [id], onDelete: Cascade)
+  itemNumber      Int? // its number on the to-be-loaded list
+  packaging       String? // see lib/packaging.ts
+  quantity        Int              @default(1)
+  unit            String? // crates, pallets, pieces…
+  locationId      Int?
+  location        StorageLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  weightKg        Float?
+  weightNote      String? // e.g. NOT INCLUDING LED SCREEN
+  loadingPosition String?
+  trailer         String?
+  loadingAt       DateTime?
+  photoId         Int? // SpacePhoto: the piece packed
+  labelPrintedAt  DateTime?
+  completedAt     DateTime?
+  completedById   Int?
+  loadedAt        DateTime? // ticked on the to-be-loaded list
+  storedPieceId   Int? // its record in set storage
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
 model PieceWork {
   id               Int          @id @default(autoincrement())
   partId           Int
@@ -1706,6 +1769,8 @@ model BuildPart {
   work         PieceWork[]
   pieceFiles   PieceFile[]
   issues       PieceIssue[]
+  approval     PieceApproval?
+  pkg          PiecePackage?
 
   @@index([jobId])
   @@index([userId, startDate])
@@ -2020,14 +2085,15 @@ model VariationLine {
 // Set storage (27 Nov 2026): built pieces and where they've been put. Nothing is charged.
 // Each company space keeps its own list of locations (Bay 3, Racking A2, Container 1…).
 model StorageLocation {
-  id        Int           @id @default(autoincrement())
+  id        Int            @id @default(autoincrement())
   entityId  Int
-  entity    Entity        @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  entity    Entity         @relation(fields: [entityId], references: [id], onDelete: Cascade)
   name      String
   notes     String?
-  archived  Boolean       @default(false)
-  createdAt DateTime      @default(now())
+  archived  Boolean        @default(false)
+  createdAt DateTime       @default(now())
   pieces    StoredPiece[]
+  packages  PiecePackage[]
 
   @@unique([entityId, name])
 }

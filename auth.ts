@@ -29,9 +29,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           throw new Error(`Too many login attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`);
         }
 
-        const user = await prisma.user.findUnique({
-          where: { email: String(credentials.email) },
-        });
+        // Emails are matched whatever their capitals (phones often capitalise the first letter):
+        // the address as saved, else in lower case (1 Dec 2026)
+        const typed = String(credentials.email).trim();
+        const user = (await prisma.user.findUnique({ where: { email: typed } })) ?? (typed !== email ? await prisma.user.findUnique({ where: { email } }) : null)
+          ?? (await prisma.user.findMany({ where: { email: { contains: email.split("@")[1] ?? email } }, take: 200 })).find(u => u.email.toLowerCase() === email) ?? null;
         if (!user) return null;
         const valid = await compare(String(credentials.password), user.passwordHash);
         if (!valid) return null;

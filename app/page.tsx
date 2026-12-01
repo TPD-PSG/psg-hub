@@ -1,7 +1,6 @@
 // Server side of the dashboard: loads everything through the app's own API as the signed-in user
 // (same access checks as the browser), so the page arrives complete instead of filling in tile by tile.
 import { redirect } from "next/navigation";
-import { designerJobsFor } from "@/lib/sampleServer";
 import { auth } from "@/auth";
 import { serverApi } from "@/lib/serverApi";
 import { prisma } from "@/lib/prisma";
@@ -29,7 +28,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     if (user.role === "client") {
       const me = await prisma.user.findUnique({ where: { id: Number(user.id) }, select: { clientId: true, email: true } });
       // Designer logins (no client company) land on their designer portal
-      if (!me?.clientId && (await designerJobsFor(me?.email)).length) redirect("/designer");
+      // (also with no builds yet: the portal says so, rather than the staff home page)
+      if (!me?.clientId) redirect("/designer");
       // Client logins land on their builds, or on their hires if they only hire kit from us
       if (me?.clientId) {
         const [builds, hires] = await Promise.all([prisma.job.count({ where: { clientId: me.clientId } }), prisma.rentalHire.count({ where: { clientId: me.clientId } })]);

@@ -47,12 +47,24 @@ export default () => run("designer-welcome", async ({ db, users, login, results 
     made.gone = await db.user.create({ data: { name: "Gone Designer", email: "gone.designer@example.test", role: "client", passwordHash: "x", deactivatedAt: new Date() } });
     list = await json(await post(C, { role: "designer", name: "Gone Designer", email: "gone.designer@example.test" }));
     ok(list.find(c => c.name === "Gone Designer").welcomedAt && (await db.userInvite.count({ where: { email: "gone.designer@example.test" } })) === 0, "a deactivated account isn't sent an invite it couldn't accept");
+
+    // Capitals in emails (1 Dec): a contact typed with capitals is saved in lower case, so the
+    // designer's login finds their builds; and signing in works whatever capitals are typed
+    list = await json(await post(C, { role: "designer", name: "Mixed Case", email: "Mixed.Case@Example.test" }));
+    ok(list.find(c => c.name === "Mixed Case").email === "mixed.case@example.test", "a contact's email is saved in lower case");
+    await db.jobContact.updateMany({ where: { jobId: job.id, email: "mixed.case@example.test" }, data: { email: client.email.toLowerCase() } });
+    const shouty = await login(client.email.toUpperCase());
+    const home = await shouty("/");
+    ok(home.status === 307 && /\/designer/.test(home.headers.get("location") ?? ""), "a designer signing in with capitals gets in, and lands on their designer portal");
+    const mine = await json(await shouty("/api/designer"));
+    ok(mine.builds?.some(b => b.id === job.id), "…which lists the build they're the designer on");
   } catch (e) {
     ok(false, `threw: ${e instanceof Error ? e.stack : e}`);
   } finally {
     if (made.entity) { await db.job.deleteMany({ where: { entityId: made.entity.id } }); await db.entity.delete({ where: { id: made.entity.id } }).catch(() => {}); }
     await db.userInvite.deleteMany({ where: { email: { in: [...made.emails, "pat.pm@example.test"] } } }).catch(() => {});
     if (made.gone) await db.user.delete({ where: { id: made.gone.id } }).catch(() => {});
+    await db.userInvite.deleteMany({ where: { email: "mixed.case@example.test" } }).catch(() => {});
     await db.notification.deleteMany({ where: { title: "You're the designer on Welcome test castle" } }).catch(() => {});
   }
 });

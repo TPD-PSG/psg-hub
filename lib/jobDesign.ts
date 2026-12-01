@@ -33,7 +33,7 @@ export function contactFields(body: Record<string, unknown>, creating: boolean):
   if (has("email")) {
     const e = text(body.email, 200);
     if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { error: "That email doesn't look right" };
-    data.email = e;
+    data.email = e ? e.toLowerCase() : e; // matched against Hub logins, which are in lower case
   }
   return { data };
 }

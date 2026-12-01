@@ -2,6 +2,8 @@
 
 // The shared roadmap in the space's own look: the same items PSG sees on the Hub roadmap,
 // each tagged with where it was raised. Staff add ideas (tagged to this space) and move them along.
+import CharCount from "@/components/CharCount";
+import { ROADMAP_TITLE_MAX, ROADMAP_BODY_MAX } from "@/lib/roadmap";
 import { useState } from "react";
 import Link from "next/link";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
@@ -66,14 +68,14 @@ export default function SpaceRoadmap({ initial }: { initial: RoadmapData }) {
   const formCard = (
     <form onSubmit={save} style={card} className="flex flex-col gap-3">
       <h2 style={h2}>{editing === "new" ? "New idea" : "Edit idea"}</h2>
-      <div><label style={lbl}>Title</label><input required style={input} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="What should we build or fix?" /></div>
-      <div><label style={lbl}>Details (optional)</label><textarea rows={3} style={input} value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} placeholder="Why it would help the workshop" /></div>
+      <div className="flex flex-col gap-1"><label style={lbl}>Title</label><input required style={input} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="What should we build or fix?" /><CharCount value={form.title} max={ROADMAP_TITLE_MAX} /></div>
+      <div className="flex flex-col gap-1"><label style={lbl}>Details (optional)</label><textarea rows={5} style={input} value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} placeholder="Why it would help the workshop" /><CharCount value={form.body} max={ROADMAP_BODY_MAX} /></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label style={lbl}>Type</label><select style={input} value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
         <div><label style={lbl}>Stage</label><select style={input} value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>{COLS.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}</select></div>
       </div>
       <div className="flex gap-2 flex-wrap">
-        <button type="submit" style={btnSolid}>{editing === "new" ? "Add to the roadmap" : "Save"}</button>
+        <button type="submit" style={btnSolid} disabled={form.title.trim().length > ROADMAP_TITLE_MAX || form.body.trim().length > ROADMAP_BODY_MAX}>{editing === "new" ? "Add to the roadmap" : "Save"}</button>
         <button type="button" style={btnLine} onClick={() => { setEditing(null); setForm(BLANK); }}>Cancel</button>
       </div>
     </form>

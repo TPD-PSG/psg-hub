@@ -85,6 +85,13 @@ export const proxy = auth((req) => {
     pathname === "/api/backup";
   if (selfGuarded) return NextResponse.next();
 
+  // Already signed in: the sign-in page goes straight on to the Hub (roadmap, 30 Nov)
+  if (pathname === "/login" && isLoggedIn) {
+    const back = req.nextUrl.searchParams.get("callbackUrl");
+    const dest = back && back.startsWith("/") && !back.startsWith("//") && !back.startsWith("/login") ? back : "/";
+    return NextResponse.redirect(new URL(dest, req.url));
+  }
+
   // Allow auth routes and public assets
   if (pathname.startsWith("/api/auth") || pathname === "/api/users/public" || pathname.startsWith("/_next") || pathname === "/login" || pathname === "/terms" || pathname === "/api/terms" || pathname.startsWith("/toolbox-talk") || pathname.startsWith("/report-incident/") || pathname.startsWith("/api/report-incident/") || pathname.startsWith("/crew-offer/") || pathname.startsWith("/api/crew-offer/") || pathname.startsWith("/designer-link/") || pathname.startsWith("/api/designer-link/") || pathname.startsWith("/api/sample-images/") || pathname.startsWith("/api/approval-photos/") /* check their own access: staff, a designer login or ?t= link */ || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-signatures") || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-info") || pathname === "/api/show-reports/ingest") {
     return NextResponse.next();

@@ -1,9 +1,11 @@
 "use client";
 
+import CharCount from "@/components/CharCount";
+import { ROADMAP_TITLE_MAX, ROADMAP_BODY_MAX } from "@/lib/roadmap";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import Image from "next/image";
-import { confirmDialog } from "@/components/Dialogs";
+import { confirmDialog, alertDialog } from "@/components/Dialogs";
 
 type UserInfo = { id: number; name: string; avatarUrl: string | null };
 export type RoadmapItem = {
@@ -71,11 +73,11 @@ export default function RoadmapView({ initial }: { initial: RoadmapItem[] | null
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (editItem) {
-      await fetch(`/api/roadmap/${editItem.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-    } else {
-      await fetch("/api/roadmap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-    }
+    const r = editItem
+      ? await fetch(`/api/roadmap/${editItem.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) }).catch(() => null)
+      : await fetch("/api/roadmap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) }).catch(() => null);
+    // If it didn't save, the form stays open with everything typed (1 Dec: text used to be lost)
+    if (!r?.ok) { await alertDialog((await r?.json().catch(() => null))?.error ?? "That didn't save. Your text is still here: try again."); return; }
     setShowForm(false);
     setEditItem(null);
     setForm(BLANK);
@@ -122,7 +124,9 @@ export default function RoadmapView({ initial }: { initial: RoadmapItem[] | null
           <h2 className="text-sm font-semibold text-white">{editItem ? "Edit Item" : "New Idea"}</h2>
           <form onSubmit={save} className="space-y-3">
             <input required className={inp} style={inpStyle} placeholder="Title *" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
-            <textarea className={inp} style={inpStyle} placeholder="Description (optional)" rows={3} value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} />
+            <CharCount value={form.title} max={ROADMAP_TITLE_MAX} />
+            <textarea className={inp} style={inpStyle} placeholder="Description (optional)" rows={5} value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} />
+            <CharCount value={form.body} max={ROADMAP_BODY_MAX} />
             <div className="flex gap-3">
               <select className={inp} style={inpStyle} value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
                 {CATEGORIES.map(c => <option key={c} value={c}>{CAT_LABELS[c]}</option>)}
@@ -132,7 +136,7 @@ export default function RoadmapView({ initial }: { initial: RoadmapItem[] | null
               </select>
             </div>
             <div className="flex gap-2">
-              <button type="submit" className="px-4 py-2 rounded text-sm text-white font-medium" style={{ backgroundColor: "var(--psg-blue)" }}>
+              <button type="submit" disabled={form.title.trim().length > ROADMAP_TITLE_MAX || form.body.trim().length > ROADMAP_BODY_MAX} className="px-4 py-2 rounded text-sm text-white font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>
                 {editItem ? "Save Changes" : "Add to Roadmap"}
               </button>
               <button type="button" onClick={() => { setShowForm(false); setEditItem(null); setForm(BLANK); }}

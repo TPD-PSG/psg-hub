@@ -148,6 +148,7 @@ export type Production = {
   hotelBookings: HotelBooking[];
   haulageMovements: HaulageMovement[];
   productionDocuments: ProdDoc[];
+  documentFolders?: { path: string }[];
   productionLinks: ProdLink[];
   hsDocuments: HSDoc[];
   toolboxSignatures: ToolboxSig[];

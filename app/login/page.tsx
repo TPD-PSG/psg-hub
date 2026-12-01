@@ -2,11 +2,10 @@
 
 import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
 
   const [email, setEmail] = useState("");
@@ -28,8 +27,12 @@ function LoginForm() {
     if (result?.error) {
       setError("Incorrect email or password.");
     } else {
-      router.push(params.get("callbackUrl") ?? "/");
-      router.refresh();
+      // A full page load into the Hub, so it arrives signed in straight away (roadmap, 30 Nov: the
+      // sign-in page used to sit there until refreshed). Only our own pages, never another site.
+      const back = params.get("callbackUrl") ?? "/";
+      let dest = "/";
+      try { const u = new URL(back, window.location.origin); if (u.origin === window.location.origin && !u.pathname.startsWith("/login")) dest = u.pathname + u.search + u.hash; } catch { /* go home */ }
+      window.location.assign(dest);
     }
   }
 

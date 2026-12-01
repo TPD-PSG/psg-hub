@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { blanked } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { ROADMAP_INCLUDE } from "@/lib/roadmap";
+import { ROADMAP_INCLUDE, roadmapTooLong } from "@/lib/roadmap";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const body = await req.json().catch(() => ({}));
+  const tooLong = roadmapTooLong(body);
+  if (tooLong) return NextResponse.json({ error: tooLong }, { status: 400 });
   const blank = blanked(body, { title: "The title can't be blank" });
   if (blank) return blank;
   const item = await prisma.roadmapItem.update({

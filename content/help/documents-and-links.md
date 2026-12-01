@@ -20,7 +20,7 @@ To make a new folder:
 3. Type the **Folder name**. The box underneath shows the full path it will create.
 4. Click **Create**, or press Enter.
 
-The new folder opens ready for files.
+The new folder is saved straight away and opens ready for files. It stays there even while it's empty. Folders go one level deep, and two folders can't share a name.
 
 ### Uploading files
 

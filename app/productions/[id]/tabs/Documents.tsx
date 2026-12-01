@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog } from "@/components/Dialogs";
 import { FileGrid, FolderToggle, fileIcon, shortName, toggled, type ProdDoc, type SpendDoc, type TabProps } from "../shared";
 
 export default function DocumentsTab({ prod, reload }: TabProps) {
@@ -45,7 +46,8 @@ export default function DocumentsTab({ prod, reload }: TabProps) {
   const totalBudgetDocs = Object.values(budgetDocsByType).reduce((s, arr) => s + arr.length, 0);
 
   // User folders — support "Parent/Sub" paths
-  const rawFolders = Array.from(new Set(["General", ...prod.productionDocuments.map((d) => d.folder)]));
+  // Folders with documents in, and saved folders that may still be empty (1 Dec 2026)
+  const rawFolders = Array.from(new Set(["General", ...prod.productionDocuments.map((d) => d.folder), ...(prod.documentFolders ?? []).map(f => f.path)]));
   // top-level folders are those with no "/" or whose prefix doesn't appear as another folder
   const topFolders = Array.from(new Set(rawFolders.map(f => f.split("/")[0])));
 
@@ -70,7 +72,15 @@ export default function DocumentsTab({ prod, reload }: TabProps) {
         const [selParent, setSelParent] = [newFolderName.includes("__parent__") ? newFolderName.split("__parent__")[0] : "(top level)", (v: string) => setNewFolderName(prev => { const name = prev.includes("__parent__") ? prev.split("__parent__")[1] : prev; return v === "(top level)" ? name : `${v}__parent__${name}`; })];
         const folderLabel = newFolderName.includes("__parent__") ? newFolderName.split("__parent__")[1] : newFolderName;
         const finalPath = selParent === "(top level)" ? folderLabel : `${selParent}/${folderLabel}`;
-        const createFolder = () => { if (folderLabel.trim()) { setOpenFolders(p => new Set([...p, finalPath, selParent])); setDocUploadFolder(finalPath); setNewFolderName(""); setShowNewFolder(false); } };
+        // Saved straight away, so the new (empty) folder shows and is ready to upload into
+        const createFolder = async () => {
+          if (!folderLabel.trim()) return;
+          const r = await fetch(`/api/productions/${prod.id}/documents/folders`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: finalPath }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { await alertDialog(d.error ?? "The folder wasn't made. Try again."); return; }
+          setOpenFolders(p => new Set([...p, d.path, selParent, d.path.split("/")[0]])); setDocUploadFolder(d.path); setNewFolderName(""); setShowNewFolder(false);
+          await reload();
+        };
         return (
           <div className="rounded-lg border p-4 space-y-3" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-blue)" }}>
             <p className="text-sm font-semibold text-white">New Folder</p>
@@ -136,11 +146,8 @@ export default function DocumentsTab({ prod, reload }: TabProps) {
       {/* User folders — render top-level, with sub-folders nested inside */}
       {topFolders.map((topFolder) => {
         const directDocs = prod.productionDocuments.filter((d) => d.folder === topFolder);
-        const subFolderNames = Array.from(new Set(
-          prod.productionDocuments
-            .filter((d) => d.folder.startsWith(topFolder + "/"))
-            .map((d) => d.folder)
-        ));
+        // Sub-folders with documents in, and saved ones that are still empty
+        const subFolderNames = rawFolders.filter(f => f.startsWith(topFolder + "/")).sort();
         const totalInFolder = directDocs.length + prod.productionDocuments.filter(d => d.folder.startsWith(topFolder + "/")).length;
         const isOpen = openFolders.has(topFolder);
         return (

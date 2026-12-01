@@ -23,6 +23,9 @@ const securityHeaders = [
       "connect-src 'self'",
       // Quote preview shows the PDF the page itself just made (a blob: URL) in a frame
       "frame-src 'self' blob:",
+      // …and the browser's PDF viewer counts as a plugin, so it needs this too, or the preview shows
+      // "This content is blocked" (roadmap, 30 Nov). Still only our own pages and their own blobs.
+      "object-src 'self' blob:",
       "frame-ancestors 'none'",
     ].join("; "),
   },

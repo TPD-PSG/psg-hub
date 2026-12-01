@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { ROADMAP_INCLUDE } from "@/lib/roadmap";
+import { ROADMAP_INCLUDE, roadmapTooLong } from "@/lib/roadmap";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,8 @@ export async function POST(req: Request) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const userId = Number((session.user as { id?: string }).id);
   const body = await req.json().catch(() => ({}));
+  const tooLong = roadmapTooLong(body);
+  if (tooLong) return NextResponse.json({ error: tooLong }, { status: 400 });
   const bad = missing(body, { title: "Give the item a title" });
   if (bad) return bad;
   const item = await prisma.roadmapItem.create({

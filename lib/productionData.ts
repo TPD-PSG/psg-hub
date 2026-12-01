@@ -46,6 +46,7 @@ export async function loadProductionForViewer(id: string) {
       productionLinks: {
         orderBy: { createdAt: "asc" },
       },
+      documentFolders: { select: { path: true }, orderBy: { path: "asc" } },
       tourStops: {
         orderBy: { stopNumber: "asc" },
         include: { venue: { select: { id: true, name: true, city: true } } },
@@ -77,6 +78,7 @@ export async function loadProductionForViewer(id: string) {
     hotelBookings: h.has("accommodation") ? [] : production.hotelBookings,
     haulageMovements: h.has("haulage") ? [] : production.haulageMovements,
     productionDocuments: h.has("documents") ? [] : production.productionDocuments,
+    documentFolders: h.has("documents") ? [] : production.documentFolders,
     hsDocuments: h.has("hs") ? [] : production.hsDocuments,
   } };
 }

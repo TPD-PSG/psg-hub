@@ -158,6 +158,7 @@ model Production {
   productionNotes      ProductionNote[]
   meetings             Meeting[]
   crewJobs             CrewJob[]
+  documentFolders      DocumentFolder[]
 }
 
 model PerformanceSchedule {
@@ -202,6 +203,18 @@ model ProductionDocument {
   folder       String     @default("General")
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
+}
+
+// A production's document folders (1 Dec 2026): saved when created, so an empty folder shows
+// straight away (folders used to exist only once they held a document)
+model DocumentFolder {
+  id           Int        @id @default(autoincrement())
+  productionId Int
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  path         String // "Contracts", or "Contracts/Crew" for a folder inside another
+  createdAt    DateTime   @default(now())
+
+  @@unique([productionId, path])
 }
 
 model ShowReport {

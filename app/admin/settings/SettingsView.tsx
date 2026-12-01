@@ -2,7 +2,7 @@
 import { BUILTIN_CONTACT_SECTIONS, CONTACT_SECTIONS_SETTING, defaultSections } from "@/lib/contactSections";
 
 import { useEffect, useState } from "react";
-import SeasonalOverlay from "@/components/SeasonalOverlay";
+import SeasonalOverlay, { BURST_SECONDS, type SeasonDuration } from "@/components/SeasonalOverlay";
 import SystemStatus from "@/components/SystemStatus";
 import type { JobStatus } from "@/lib/job-status";
 import type { Attention } from "@/lib/importAttention";
@@ -42,6 +42,8 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
   // Seasonal effects
   const [seasonMode, setSeasonMode] = useState<SeasonMode>((st?.seasonal_mode as SeasonMode) || "auto");
   const [seasonIntensity, setSeasonIntensity] = useState<SeasonIntensity>((st?.seasonal_intensity as SeasonIntensity) || "normal");
+  const [seasonDuration, setSeasonDuration] = useState<SeasonDuration>(st?.seasonal_duration === "always" ? "always" : "short");
+  const [previewDuration, setPreviewDuration] = useState<SeasonDuration | undefined>(undefined);
   const [seasonSaved, setSeasonSaved] = useState(false);
   const [previewSeason, setPreviewSeason] = useState<"christmas" | "halloween" | "spring" | "bonfire" | "newyear" | null | undefined>(undefined);
   const [previewIntensity, setPreviewIntensity] = useState<SeasonIntensity | undefined>(undefined);
@@ -54,6 +56,7 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
       setSections(defaultSections(d?.[CONTACT_SECTIONS_SETTING]));
       if (d?.seasonal_mode) setSeasonMode(d.seasonal_mode as SeasonMode);
       if (d?.seasonal_intensity) setSeasonIntensity(d.seasonal_intensity as SeasonIntensity);
+      if (d?.seasonal_duration) setSeasonDuration(d.seasonal_duration === "always" ? "always" : "short");
     });
     fetch("/api/quicklinks").then(r => r.json()).then(d => { if (Array.isArray(d)) setLinks(d); });
   }, [initial]);
@@ -90,6 +93,7 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
     await Promise.all([
       fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "seasonal_mode", value: seasonMode }) }),
       fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "seasonal_intensity", value: seasonIntensity }) }),
+      fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "seasonal_duration", value: seasonDuration }) }),
     ]);
     setPreviewSeason(undefined);
     setPreviewIntensity(undefined);
@@ -102,7 +106,9 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
     const s = validSeasons.find(v => v === seasonMode) ?? null;
     setPreviewSeason(s);
     setPreviewIntensity(seasonIntensity);
-    setTimeout(() => { setPreviewSeason(undefined); setPreviewIntensity(undefined); }, 8000);
+    setPreviewDuration(seasonDuration);
+    // A short burst plays out in full; "all the time" is shown for 8 seconds
+    setTimeout(() => { setPreviewSeason(undefined); setPreviewIntensity(undefined); setPreviewDuration(undefined); }, seasonDuration === "short" ? (BURST_SECONDS + 8) * 1000 : 8000);
   }
 
   async function deleteLink(id: number) {
@@ -231,7 +237,7 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
         <div>
           <h2 className="font-semibold text-white">Seasonal Effects</h2>
           <p className="text-sm mt-1" style={{ color: "var(--psg-muted)" }}>
-            Decorative canvas overlay shown to all users. Respects reduced-motion preferences. Changes take effect on next page load.
+            Decorative effect shown to all users. Respects reduced-motion preferences. Changes take effect the next time someone opens the Hub.
           </p>
         </div>
 
@@ -265,6 +271,17 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
               ))}
             </div>
           </div>
+          <div>
+            <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--psg-muted)" }}>How long</label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {([["short", "A short burst", `About ${BURST_SECONDS} seconds when someone opens the Hub, then it stops until they next open it`], ["always", "All the time", "Keeps going on every page"]] as const).map(([v, label, desc]) => (
+                <label key={v} className="flex items-start gap-3 rounded-lg border px-4 py-3 cursor-pointer transition-colors hover:bg-white/5" style={{ borderColor: seasonDuration === v ? "var(--psg-blue)" : "var(--psg-card-border)", backgroundColor: seasonDuration === v ? "rgba(59,130,246,0.08)" : undefined }}>
+                  <input type="radio" name="seasonDuration" value={v} checked={seasonDuration === v} onChange={() => setSeasonDuration(v)} className="mt-0.5 shrink-0 accent-blue-500" />
+                  <div><div className="text-sm text-white font-medium">{label}</div><div className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>{desc}</div></div>
+                </label>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="flex gap-2 pt-1">
@@ -273,13 +290,13 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
           </button>
           {(seasonMode !== "auto" && seasonMode !== "off") && (
             <button onClick={handlePreview} className="border px-4 py-2 rounded text-sm hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
-              ▶ Preview (8s)
+              ▶ Preview
             </button>
           )}
         </div>
 
         {previewSeason !== undefined && (
-          <SeasonalOverlay previewSeason={previewSeason} previewIntensity={previewIntensity} />
+          <SeasonalOverlay previewSeason={previewSeason} previewIntensity={previewIntensity} previewDuration={previewDuration} />
         )}
       </div>
     </div>

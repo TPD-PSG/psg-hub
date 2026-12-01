@@ -56,4 +56,9 @@ Links to outside tools, shown on Home in the old look. Click **+ Add link**, giv
 
 ## Seasonal Effects
 
-Choose an **Effect**, such as Christmas snow, or **Auto** to follow the time of year, or **Off**. Set the **Intensity**. Click **Preview (8s)** to see it for eight seconds, then **Save settings**.
+Choose an **Effect**, such as Christmas snow, or **Auto** to follow the time of year, or **Off**. Set the **Intensity**, and **How long**:
+
+- **A short burst** (the default): about 10 seconds when someone opens the Hub, then it fades away. It doesn't come back on other pages until they next open the Hub (a new browser tab or window).
+- **All the time**: it keeps going on every page.
+
+The sign-in page always has the effect the whole time. Click **Preview** to see your choice, then **Save settings**.

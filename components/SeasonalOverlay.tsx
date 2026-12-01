@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from "react";
 
 type Season = "christmas" | "halloween" | "spring" | "bonfire" | "newyear" | null;
 type Intensity = "light" | "normal" | "heavy";
+/** "short": a burst when the Hub is first opened (once per browser session), then it stops. "always": the whole time.
+ * The sign-in page always has it the whole time. */
+export type SeasonDuration = "short" | "always";
+/** How long the short burst lasts; the particles then fade out over about 2 seconds. */
+export const BURST_SECONDS = 10;
+const SHOWN_KEY = "psg-seasonal-shown";
 
 const INTENSITY_MULTIPLIER: Record<Intensity, number> = { light: 0.4, normal: 1, heavy: 2.2 };
 
@@ -125,29 +131,48 @@ const COUNTS: Record<NonNullable<Season>, number> = {
   newyear: 35,
 };
 
-export default function SeasonalOverlay({ previewSeason, previewIntensity }: { previewSeason?: Season | undefined; previewIntensity?: Intensity } = {}) {
+export default function SeasonalOverlay({ previewSeason, previewIntensity, previewDuration }: { previewSeason?: Season | undefined; previewIntensity?: Intensity; previewDuration?: SeasonDuration } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [settingsSeason, setSettingsSeason] = useState<Season | "auto">("auto");
+  const preview = previewSeason !== undefined;
+  // Until the settings arrive nothing shows (so a short burst that's already been seen doesn't flash)
+  const [settingsSeason, setSettingsSeason] = useState<Season | "auto" | "loading">("loading");
   const [settingsIntensity, setSettingsIntensity] = useState<Intensity>("normal");
+  const [settingsDuration, setSettingsDuration] = useState<SeasonDuration>("short");
+  const [finished, setFinished] = useState(false);
 
   useEffect(() => {
-    fetch("/api/settings").then(r => r.json()).then((d: Record<string, string>) => {
-      if (d.seasonal_mode && d.seasonal_mode !== "auto") setSettingsSeason(d.seasonal_mode as Season);
-      else setSettingsSeason("auto");
+    if (preview) return;
+    // Before signing in (the sign-in page) the settings can't be read: the date-based effect plays the
+    // whole time, and doesn't count as the Hub's short burst
+    fetch("/api/settings").then(r => (r.ok ? r.json() : null)).catch(() => null).then((got: Record<string, string> | null) => {
+      if (!got) { setSettingsDuration("always"); setSettingsSeason("auto"); return; }
+      const d = got;
+      const duration: SeasonDuration = d.seasonal_duration === "always" ? "always" : "short";
+      setSettingsDuration(duration);
       if (d.seasonal_intensity) setSettingsIntensity(d.seasonal_intensity as Intensity);
-    }).catch(() => {/* settings unavailable */});
-  }, []);
+      // The short burst only plays once per browser session (opening the Hub), not on every page
+      if (duration === "short") {
+        let seen = false;
+        try { seen = sessionStorage.getItem(SHOWN_KEY) === "1"; sessionStorage.setItem(SHOWN_KEY, "1"); } catch { /* storage blocked: play it */ }
+        if (seen) { setSettingsSeason(null); return; }
+      }
+      setSettingsSeason(d.seasonal_mode && d.seasonal_mode !== "auto" ? (d.seasonal_mode === "off" ? null : d.seasonal_mode as Season) : "auto");
+    });
+  }, [preview]);
 
-  const resolvedSeason: Season = previewSeason !== undefined
+  const resolvedSeason: Season = preview
     ? previewSeason
-    : (settingsSeason === "auto" ? getAutoSeason() : settingsSeason as Season);
+    : settingsSeason === "loading" ? null : (settingsSeason === "auto" ? getAutoSeason() : settingsSeason);
+  const duration: SeasonDuration = previewDuration ?? settingsDuration;
   const resolvedIntensity: Intensity = previewIntensity ?? settingsIntensity;
   const season = resolvedSeason;
   const intensityMultiplier = INTENSITY_MULTIPLIER[resolvedIntensity];
 
   useEffect(() => {
-    if (!season) return;
+    if (!season || finished) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // A short burst stops adding particles after a few seconds; the rest finish falling, then it's gone
+    const stopAt = duration === "short" ? performance.now() + BURST_SECONDS * 1000 : Infinity;
 
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
@@ -185,10 +210,14 @@ export default function SeasonalOverlay({ previewSeason, previewIntensity }: { p
         const escaped = season === "bonfire"
           ? p.y < -30
           : p.y > canvas.height + 30;
+        const stopping = performance.now() >= stopAt;
         if (escaped) {
-          const fresh = makeParticle(canvas, season);
-          Object.assign(p, fresh);
+          if (!stopping) Object.assign(p, makeParticle(canvas, season));
+          else { p.opacity = 0; continue; }
         }
+        // Once the burst is over, everything still on screen fades out over a couple of seconds
+        if (stopping) p.opacity = Math.max(0, p.opacity - 0.008);
+        if (p.opacity === 0) continue;
 
         ctx.save();
         ctx.globalAlpha = p.opacity;
@@ -215,6 +244,7 @@ export default function SeasonalOverlay({ previewSeason, previewIntensity }: { p
         ctx.restore();
       }
 
+      if (performance.now() >= stopAt && particles.every(p => p.opacity === 0)) { setFinished(true); return; }
       raf = requestAnimationFrame(draw);
     }
 
@@ -224,9 +254,9 @@ export default function SeasonalOverlay({ previewSeason, previewIntensity }: { p
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
     };
-  }, [season, intensityMultiplier]);
+  }, [season, intensityMultiplier, duration, finished]);
 
-  if (!season) return null;
+  if (!season || finished) return null;
 
   return (
     <canvas

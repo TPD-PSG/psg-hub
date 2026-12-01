@@ -9,7 +9,7 @@ import { loadFile, removeFile } from "@/lib/storage";
 import { canSeeCompanyRecord } from "@/lib/spaces";
 import { cleanTags } from "@/lib/samples";
 import { workerFor } from "@/lib/pieceServer";
-import { staffSamples, jobForStaff, designerByToken, designerByLogin } from "@/lib/sampleServer";
+import { samplesFor, jobForSampler, designerByToken, designerByLogin } from "@/lib/sampleServer";
 
 const load = (id: string) => (/^\d+$/.test(id) ? prisma.sampleImage.findUnique({ where: { id: Number(id) }, select: { id: true, round: true, fileKey: true, data: true, mime: true, sample: { select: { id: true, jobId: true, round: true, status: true, job: { select: { entityId: true } }, rounds: { select: { round: true } } } } } }) : null);
 
@@ -37,23 +37,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const img = await load((await params).id);
   if (!img) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const o = await jobForStaff(String(img.sample.jobId));
+  const o = await jobForSampler(String(img.sample.jobId));
   if ("error" in o) return o.error;
   const b = await req.json().catch(() => ({}));
   const data: Record<string, unknown> = {};
   if ("tags" in b) { const t = cleanTags(b.tags); data.tags = t.length ? JSON.stringify(t) : null; }
   if ("caption" in b) data.caption = typeof b.caption === "string" && b.caption.trim() ? b.caption.trim().slice(0, 200) : null;
   await prisma.sampleImage.update({ where: { id: img.id }, data });
-  return NextResponse.json(await staffSamples(img.sample.jobId));
+  return NextResponse.json(await samplesFor(img.sample.jobId, o.staff));
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const img = await load((await params).id);
   if (!img) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const o = await jobForStaff(String(img.sample.jobId));
+  const o = await jobForSampler(String(img.sample.jobId));
   if ("error" in o) return o.error;
   if (img.sample.rounds.some(r => r.round === img.round)) return NextResponse.json({ error: "This image has been sent to the designer, so it stays" }, { status: 409 });
   await prisma.sampleImage.delete({ where: { id: img.id } });
   await removeFile(img.fileKey).catch(() => {});
-  return NextResponse.json(await staffSamples(img.sample.jobId));
+  return NextResponse.json(await samplesFor(img.sample.jobId, o.staff));
 }

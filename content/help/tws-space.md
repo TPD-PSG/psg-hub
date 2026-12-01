@@ -115,7 +115,9 @@ The **Scenic Sampling** stage page is where samples are made and agreed with the
 
 The stage can only be marked complete once every sample is approved.
 
-**Heads of department** on the build (set in Staffing) can follow the samples from **My work**: **Samples** beside the build shows every sample sent to the designer, round by round, with the designer's answers, the approved image, and the recipe and method. They see it but don't change it, and rounds not sent yet aren't shown.
+**The scenic team** booked on the build (in Staffing, under Scenic) work on the samples from **My work**: **Samples** beside the build has the same panel as this page. They add samples, write recipes and methods, upload images, send rounds to the designer and see the answers. Managing the designer's access, allowing extra rounds and deleting a sample stay with PSG staff on this page.
+
+**Other heads of department** on the build can follow the samples from **My work** too: **Samples** shows every sample sent to the designer, round by round, with the designer's answers, the approved image, and the recipe and method. They see it but don't change it, and rounds not sent yet aren't shown.
 
 ## The build's project manager
 

@@ -129,12 +129,12 @@ export default () => run("sampling", async ({ db, users, login, results }) => {
     const HS = `/api/build-samples/${job.id}`;
     ok((await f(HS)).status === 403, "a staff login not on the build can't see its samples");
     const fProf = await db.staffProfile.create({ data: { entityId: made.entity.id, name: "Free Lance", email: free.email.toLowerCase() } });
-    const fBook = await db.buildStaff.create({ data: { jobId: job.id, profileId: fProf.id, department: "scenic", status: "booked" } });
-    ok((await f(HS)).status === 403, "…nor one on it who isn't a head of department");
+    const fBook = await db.buildStaff.create({ data: { jobId: job.id, profileId: fProf.id, department: "carpentry", status: "booked" } });
+    ok((await f(HS)).status === 403, "…nor one on it who isn't a head of department or on the scenic team");
     await db.buildStaff.update({ where: { id: fBook.id }, data: { head: true } });
     const hs = await json(await f(HS));
     const hStone = hs.samples?.find(x => x.id === stone.id);
-    ok(hStone && hStone.status === "approved" && hStone.rounds.length >= 1 && hStone.recipe?.startsWith("SECRET"), "the head of scenic sees the sent samples, the designer's answers and the recipe");
+    ok(hs.canEdit === false && hStone && hStone.status === "approved" && hStone.rounds.length >= 1 && hStone.recipe?.startsWith("SECRET"), "the head of carpentry sees the sent samples, the designer's answers and the recipe");
     ok(!hs.samples.some(x => x.id === moss.id) && !hs.samples.flatMap(x => x.rounds.flatMap(r => r.images)).some(i => i.id === draftImg.id), "…but not samples or images that haven't been sent");
     ok((await f(hStone.rounds[0].images[0].url)).status === 200, "…and can open their images");
     ok((await mm(HS)).status === 200, "PSG staff can see the list too");
@@ -142,6 +142,23 @@ export default () => run("sampling", async ({ db, users, login, results }) => {
     await db.user.update({ where: { id: free.id }, data: { homeEntityId: made.entity.id } });
     const mwHtml = (await (await f(`/spaces/${made.entity.slug}/my-work`, { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");
     ok(mwHtml.includes(">Samples</button>"), "My work shows a Samples button for the build they head");
+
+    // The scenic team on the build make and send samples themselves (1 Dec)
+    await db.buildStaff.create({ data: { jobId: job.id, profileId: fProf.id, department: "scenic", status: "booked" } });
+    let sc = await json(await f(HS));
+    ok(sc.canEdit && sc.staff === false && sc.samples.some(x => x.id === moss.id) && sc.samples.find(x => x.id === stone.id)?.recipe?.startsWith("SECRET"), "someone on the scenic team gets the full samples, unsent ones and recipes too");
+    ok(sc.designers.every(d => d.link === null) && !sc.designers.some(d => d.email && d.email.includes("@")), "…but not the designer's private link or email");
+    let rr = await f(HS, { method: "POST", body: JSON.stringify({ name: "Scenic team sample", partId: part.id, recipe: "Umber wash", method: "Dry brush" }) });
+    sc = await json(rr);
+    const teamS = sc.samples.find(x => x.name === "Scenic team sample");
+    ok(rr.status === 201 && teamS?.recipe === "Umber wash", "they add a sample with its recipe and method");
+    sc = await json(await f(`/api/samples/${teamS.id}`, { method: "PATCH", body: JSON.stringify({ recipe: "Umber wash, 2 coats" }) }));
+    ok(sc.samples.find(x => x.id === teamS.id).recipe === "Umber wash, 2 coats", "…and change the recipe");
+    const fd = new FormData(); fd.append("images", new Blob([PNG], { type: "image/png" }), "t.png"); fd.append("caption", "Warm");
+    rr = await fetch(BASE + `/api/samples/${teamS.id}/images`, { method: "POST", body: fd, headers: { cookie: f.cookie } });
+    ok(rr.status === 201, "…and upload its images");
+    ok((await f(`/api/samples/${teamS.id}`, { method: "PATCH", body: JSON.stringify({ action: "more", extra: 1 }) })).status === 403 && (await f(`/api/samples/${teamS.id}`, { method: "DELETE" })).status === 403, "extra rounds and deleting stay with PSG staff");
+    ok((await post(mm, `/api/samples/${teamS.id}`, undefined, "DELETE")).status === 200, "(PSG staff can delete it)");
     await post(mm, `/api/samples/${moss.id}`, undefined, "DELETE");
     r = await post(mm, `/api/jobs/${job.id}/stages`, { stage: "sampling", action: "complete" });
     ok(r.status === 200, "with every sample approved, it can be marked complete");

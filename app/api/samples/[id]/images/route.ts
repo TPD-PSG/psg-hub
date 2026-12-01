@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { saveFile } from "@/lib/storage";
 import { uploadBlock, cleanTags, IMAGES_PER_ROUND } from "@/lib/samples";
-import { staffSamples, jobForStaff } from "@/lib/sampleServer";
+import { samplesFor, jobForSampler } from "@/lib/sampleServer";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -11,7 +11,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const id = (await params).id;
   const s = /^\d+$/.test(id) ? await prisma.buildSample.findUnique({ where: { id: Number(id) }, select: { id: true, jobId: true, status: true, round: true, maxRounds: true, images: { select: { round: true } } } }) : null;
   if (!s) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const o = await jobForStaff(String(s.jobId));
+  const o = await jobForSampler(String(s.jobId));
   if ("error" in o) return o.error;
   const form = await req.formData().catch(() => null);
   const files = (form?.getAll("images") ?? []).filter((f): f is File => f instanceof File && f.size > 0);
@@ -30,5 +30,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const stored = await saveFile("sample-images", f.name || "sample.jpg", await f.arrayBuffer(), f.type);
     await prisma.sampleImage.create({ data: { sampleId: s.id, round: s.round, fileKey: stored.key, data: stored.base64, mime: f.type, caption, tags: tags.length ? JSON.stringify(tags) : null, uploadedById: o.who.userId } });
   }
-  return NextResponse.json(await staffSamples(s.jobId), { status: 201 });
+  return NextResponse.json(await samplesFor(s.jobId, o.staff), { status: 201 });
 }

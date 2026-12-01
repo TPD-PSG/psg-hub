@@ -222,3 +222,27 @@ export async function jobForStaff(id: string) {
   return { job: { id: job.id, entityId: job.entityId }, who };
 }
 
+/**
+ * Who may work on a build's samples (1 Dec 2026): PSG staff who can open the workshop, and staff
+ * logins booked on the build in Scenic (so the scenic team can add samples, recipes and methods,
+ * upload images and send rounds). Allowing extra rounds (a charge) and deleting stay with PSG staff.
+ */
+export async function jobForSampler(id: string) {
+  const job = /^\d+$/.test(id) ? await prisma.job.findUnique({ where: { id: Number(id) }, select: { id: true, entityId: true } }) : null;
+  if (!job?.entityId) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  const { workerFor } = await import("@/lib/pieceServer");
+  const w = await workerFor(job.id);
+  if ("error" in w) return w;
+  if (!w.staff) {
+    const scenic = w.email ? await prisma.buildStaff.count({ where: { jobId: job.id, department: "scenic", profile: { email: w.email, archived: false } } }) : 0;
+    if (!scenic) return { error: NextResponse.json({ error: "The build's scenic team and PSG staff work on its samples" }, { status: 403 }) };
+  }
+  return { job: { id: job.id, entityId: job.entityId }, who: { userId: w.userId }, staff: w.staff };
+}
+
+/** The samples view for whoever's asking: staff logins don't get the designer's private links or emails. */
+export async function samplesFor(jobId: number, staff: boolean) {
+  const d = await staffSamples(jobId);
+  return staff ? { ...d, staff: true } : { ...d, staff: false, designers: d.designers.map(x => ({ ...x, email: x.email ? "on file" : null, link: null })) };
+}
+

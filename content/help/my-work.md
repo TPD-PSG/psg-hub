@@ -65,7 +65,7 @@ If the workshop has added you on its **Staff** page with the same email as your 
 
 ## Pieces on your builds
 
-**Pieces on your builds** lists the builds you're on. Click **Build**, **Scenic**, **Final approval**, **Packaging** or **Delivery** beside a build to work on its pieces. If you're a head of department on the build, **Samples** shows the samples sent to the designer, their rounds and the designer's answers, with the recipe and method.
+**Pieces on your builds** lists the builds you're on. Click **Build**, **Scenic**, **Final approval**, **Packaging** or **Delivery** beside a build to work on its pieces. If you're on the build's scenic team, **Samples** is where you add samples, write their recipes and methods, upload images and send each round to the designer. If you're a head of another department, **Samples** shows what's been sent to the designer and their answers, read-only.
 
 From there you can:
 

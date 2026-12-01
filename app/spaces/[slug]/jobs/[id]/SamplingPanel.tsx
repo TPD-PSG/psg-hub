@@ -15,12 +15,16 @@ type Img = { id: number; round: number; caption: string | null; tags: string[]; 
 type Round = { round: number; sentAt: string; respondedAt: string | null; respondedBy: string | null; outcome: string | null; chosenImageId: number | null; feedback: string | null };
 type Sample = { id: number; name: string; recipe: string | null; method: string | null; status: keyof typeof SAMPLE_STATUS; round: number; maxRounds: number; approvedImageId: number | null; approvedBy: string | null; approvedAt: string | null; part: { id: number; label: string } | null; images: Img[]; rounds: Round[] };
 type Designer = { id: number; name: string; email: string | null; role: string; link: string | null; hasLogin: boolean };
-type Data = { parts: { id: number; label: string }[]; designers: Designer[]; samples: Sample[]; completeBlock: string | null };
+type Data = { parts: { id: number; label: string }[]; designers: Designer[]; samples: Sample[]; completeBlock: string | null; staff?: boolean };
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const tone = (s: string): React.CSSProperties => s === "approved" ? { background: "var(--tws-accent-light)" } : s === "with_designer" ? { background: "var(--tws-tint)" } : s === "draft" ? { border: "1px dashed var(--tws-muted)" } : { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" };
 
-export default function SamplingPanel({ jobId, onChange }: { jobId: number; onChange?: () => void }) {
+// `api`: where the samples are listed and added. PSG staff use the build's own route; staff logins
+// (the scenic team, from My work) use /api/build-samples, and don't manage the designer's access,
+// allow extra rounds or delete samples (1 Dec 2026).
+export default function SamplingPanel({ jobId, onChange, api }: { jobId: number; onChange?: () => void; api?: string }) {
+  const listApi = api ?? `/api/jobs/${jobId}/samples`;
   const [data, setData] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState<{ name: string; partId: string; recipe: string; method: string } | null>(null);
@@ -29,7 +33,7 @@ export default function SamplingPanel({ jobId, onChange }: { jobId: number; onCh
   const [more, setMore] = useState<Record<number, { extra: string; variation: boolean; price: string }>>({});
   const [shown, setShown] = useState<string | null>(null);
 
-  const load = useCallback(async () => { const r = await fetch(`/api/jobs/${jobId}/samples`); if (r.ok) setData(await r.json()); }, [jobId]);
+  const load = useCallback(async () => { const r = await fetch(listApi); if (r.ok) setData(await r.json()); }, [listApi]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the build's samples once the panel shows
   useEffect(() => { load(); }, [load]);
 
@@ -56,6 +60,7 @@ export default function SamplingPanel({ jobId, onChange }: { jobId: number; onCh
   const approved = data.samples.filter(s => s.status === "approved");
   const imgOf = (s: Sample, id: number | null) => s.images.find(i => i.id === id) ?? null;
   const hasDesigner = data.designers.some(d => d.email);
+  const staff = data.staff !== false;
 
   return (
     <section style={card} className="flex flex-col gap-4 min-w-0" aria-label="Scenic samples">
@@ -64,8 +69,9 @@ export default function SamplingPanel({ jobId, onChange }: { jobId: number; onCh
         <span className="text-sm font-semibold" style={{ color: data.completeBlock ? "var(--tws-muted)" : "var(--tws-accent-ink)" }}>{data.samples.length ? `${approved.length} of ${data.samples.length} approved` : "No samples yet"}</span>
       </div>
 
-      {/* The designer's access */}
-      <div className="flex flex-col gap-2 p-3 text-sm" style={{ background: "var(--tws-tint)" }} aria-label="Designer portal">
+      {/* The designer's access (PSG staff manage it; the scenic team just sees who it goes to) */}
+      {!staff && <p className="text-sm m-0" style={muted}>{hasDesigner ? `Rounds go to ${data.designers.filter(d => d.email).map(d => d.name).join(" and ")} on the designer portal.` : "The build has no designer with an email yet: ask the workshop to add them before sending a round."}</p>}
+      {staff && <div className="flex flex-col gap-2 p-3 text-sm" style={{ background: "var(--tws-tint)" }} aria-label="Designer portal">
         <strong>Designer portal</strong>
         {data.designers.length === 0 ? <span style={muted}>Add the designer to the build&apos;s contacts (Design &amp; contacts, with their email) so you can send them samples.</span>
           : data.designers.map(c => (
@@ -81,7 +87,7 @@ export default function SamplingPanel({ jobId, onChange }: { jobId: number; onCh
             </div>
           ))}
         {shown && <span className="break-all" role="status" style={{ userSelect: "all" }}>{shown} <button type="button" className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setShown(null)}>OK</button></span>}
-      </div>
+      </div>}
 
       {/* Approved samples, per piece */}
       {approved.length > 0 && (
@@ -174,7 +180,10 @@ export default function SamplingPanel({ jobId, onChange }: { jobId: number; onCh
                     {s.status === "with_designer" && <span className="text-sm" style={muted}>Waiting for the designer&apos;s answer.</span>}
                   </div>
 
-                  {s.status !== "approved" && (s.status === "more_asked" || s.round >= s.maxRounds) && (
+                  {!staff && s.status !== "approved" && (s.status === "more_asked" || s.round >= s.maxRounds) && (
+                    <p className="text-sm m-0 p-2" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{s.status === "more_asked" ? "The designer has asked for more rounds." : "This is the last round on the quote."} PSG staff allow extra rounds from the build&apos;s Scenic Sampling page.</p>
+                  )}
+                  {staff && s.status !== "approved" && (s.status === "more_asked" || s.round >= s.maxRounds) && (
                     <div className="flex flex-wrap gap-2 items-end p-2" style={{ background: "var(--tws-warn-bg)" }}>
                       <span className="text-sm w-full font-semibold" style={{ color: "var(--tws-warn-ink)" }}>{s.status === "more_asked" ? "The designer has asked for more rounds." : "This is the last round on the quote."} Allow more?</span>
                       <div><label style={lbl} htmlFor={`mx-${s.id}`}>Extra rounds</label><select id={`mx-${s.id}`} style={{ ...input, width: "auto" }} value={m.extra} onChange={e => setMore({ ...more, [s.id]: { ...m, extra: e.target.value } })}>{[1, 2, 3].map(n => <option key={n}>{n}</option>)}</select></div>
@@ -193,7 +202,7 @@ export default function SamplingPanel({ jobId, onChange }: { jobId: number; onCh
                     <label className="flex gap-1.5 items-center font-normal" style={{ color: "var(--tws-ink)" }}>Piece
                       <select aria-label="Piece" style={{ ...input, width: "auto", padding: "4px 6px" }} value={s.part?.id ?? ""} onChange={e => call(`/api/samples/${s.id}`, "PATCH", { partId: e.target.value })}>
                         <option value="">No piece</option>{data.parts.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
-                    <button type="button" onClick={async () => { if (await confirmDialog(`Delete the ${s.name} sample and its images? This can't be undone.`, { danger: true, confirmLabel: "Delete" })) await call(`/api/samples/${s.id}`, "DELETE"); }}>Delete sample</button>
+                    {staff && <button type="button" onClick={async () => { if (await confirmDialog(`Delete the ${s.name} sample and its images? This can't be undone.`, { danger: true, confirmLabel: "Delete" })) await call(`/api/samples/${s.id}`, "DELETE"); }}>Delete sample</button>}
                   </div>
                 </div>
               )}
@@ -205,7 +214,7 @@ export default function SamplingPanel({ jobId, onChange }: { jobId: number; onCh
       {adding ? (
         <form className="flex flex-col gap-2 p-3" style={{ border: "2px solid var(--tws-char)" }} aria-label="Add a sample" onSubmit={async e => {
           e.preventDefault();
-          const d = await call(`/api/jobs/${jobId}/samples`, "POST", adding);
+          const d = await call(listApi, "POST", adding);
           if (d) { setAdding(null); setOpen(d.samples.at(-1)?.id ?? null); }
         }}>
           <div className="grid gap-2 sm:grid-cols-2">

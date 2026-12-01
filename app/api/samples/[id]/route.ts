@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { removeFile } from "@/lib/storage";
 import { sendBlock, withMoreRounds } from "@/lib/samples";
-import { staffSamples, jobForStaff, designersOf, tellDesigners } from "@/lib/sampleServer";
+import { staffSamples, jobForStaff, jobForSampler, samplesFor, designersOf, tellDesigners } from "@/lib/sampleServer";
 
 const load = (id: string) => (/^\d+$/.test(id) ? prisma.buildSample.findUnique({ where: { id: Number(id) }, select: { id: true, jobId: true, name: true, status: true, round: true, maxRounds: true, images: { select: { round: true } } } }) : null);
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -13,7 +13,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await load((await params).id);
   if (!s) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const o = await jobForStaff(String(s.jobId));
+  const o = await jobForSampler(String(s.jobId));
   if ("error" in o) return o.error;
   const b = await req.json().catch(() => ({}));
   const inRound = s.images.filter(i => i.round === s.round).length;
@@ -25,10 +25,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     await prisma.sampleRound.upsert({ where: { sampleId_round: { sampleId: s.id, round: s.round } }, create: { sampleId: s.id, round: s.round, sentById: o.who.userId }, update: { sentAt: new Date(), sentById: o.who.userId, respondedAt: null, respondedBy: null, outcome: null, chosenImageId: null, feedback: null } });
     await prisma.buildSample.update({ where: { id: s.id }, data: { status: "with_designer" } });
     const emailed = await tellDesigners(s.jobId, `Round ${s.round} of the ${s.name} sample is ready for you to look at.`);
-    return NextResponse.json({ ...(await staffSamples(s.jobId)), emailed });
+    return NextResponse.json({ ...(await samplesFor(s.jobId, o.staff)), emailed });
   }
 
   if (b.action === "more") {
+    if (!o.staff) return NextResponse.json({ error: "PSG staff allow extra rounds" }, { status: 403 });
     const extra = Number(b.extra ?? 1);
     if (!Number.isInteger(extra) || extra < 1 || extra > 3) return NextResponse.json({ error: "Allow 1 to 3 more rounds" }, { status: 400 });
     if (s.status === "approved") return NextResponse.json({ error: "It's approved" }, { status: 409 });
@@ -58,7 +59,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     data.partId = partId;
   }
   await prisma.buildSample.update({ where: { id: s.id }, data });
-  return NextResponse.json(await staffSamples(s.jobId));
+  return NextResponse.json(await samplesFor(s.jobId, o.staff));
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {

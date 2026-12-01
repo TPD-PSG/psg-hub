@@ -125,6 +125,23 @@ export default () => run("sampling", async ({ db, users, login, results }) => {
     await db.jobStage.createMany({ data: [{ jobId: job.id, stage: "quote", status: "done" }, { jobId: job.id, stage: "confirmation", status: "done" }, { jobId: job.id, stage: "sampling", status: "open" }] });
     let stg = await json(await mm(`/api/jobs/${job.id}/stages`));
     ok(/1 sample isn't approved/.test(stg.stages.find(s => s.stage === "sampling").completeWhy ?? ""), "Scenic Sampling waits for the Moss sample");
+    // Heads of department see what's been sent to the designer (2 Dec 2026)
+    const HS = `/api/build-samples/${job.id}`;
+    ok((await f(HS)).status === 403, "a staff login not on the build can't see its samples");
+    const fProf = await db.staffProfile.create({ data: { entityId: made.entity.id, name: "Free Lance", email: free.email.toLowerCase() } });
+    const fBook = await db.buildStaff.create({ data: { jobId: job.id, profileId: fProf.id, department: "scenic", status: "booked" } });
+    ok((await f(HS)).status === 403, "…nor one on it who isn't a head of department");
+    await db.buildStaff.update({ where: { id: fBook.id }, data: { head: true } });
+    const hs = await json(await f(HS));
+    const hStone = hs.samples?.find(x => x.id === stone.id);
+    ok(hStone && hStone.status === "approved" && hStone.rounds.length >= 1 && hStone.recipe?.startsWith("SECRET"), "the head of scenic sees the sent samples, the designer's answers and the recipe");
+    ok(!hs.samples.some(x => x.id === moss.id) && !hs.samples.flatMap(x => x.rounds.flatMap(r => r.images)).some(i => i.id === draftImg.id), "…but not samples or images that haven't been sent");
+    ok((await f(hStone.rounds[0].images[0].url)).status === 200, "…and can open their images");
+    ok((await mm(HS)).status === 200, "PSG staff can see the list too");
+    made.freeHome = (await db.user.findUnique({ where: { id: free.id }, select: { homeEntityId: true } })).homeEntityId;
+    await db.user.update({ where: { id: free.id }, data: { homeEntityId: made.entity.id } });
+    const mwHtml = (await (await f(`/spaces/${made.entity.slug}/my-work`, { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");
+    ok(mwHtml.includes(">Samples</button>"), "My work shows a Samples button for the build they head");
     await post(mm, `/api/samples/${moss.id}`, undefined, "DELETE");
     r = await post(mm, `/api/jobs/${job.id}/stages`, { stage: "sampling", action: "complete" });
     ok(r.status === 200, "with every sample approved, it can be marked complete");
@@ -166,6 +183,7 @@ export default () => run("sampling", async ({ db, users, login, results }) => {
   } catch (e) {
     ok(false, `threw: ${e instanceof Error ? e.stack : e}`);
   } finally {
+    if (made.freeHome !== undefined) await db.user.update({ where: { id: free.id }, data: { homeEntityId: made.freeHome } }).catch(() => {});
     if (made.clientId !== undefined) await db.user.update({ where: { id: client.id }, data: { clientId: made.clientId } }).catch(() => {});
     if (made.entity) { await db.job.deleteMany({ where: { entityId: made.entity.id } }); await db.entity.delete({ where: { id: made.entity.id } }).catch(() => {}); }
     for (const email of made.emails) await db.userInvite.deleteMany({ where: { email } });

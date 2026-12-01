@@ -65,7 +65,9 @@ If the workshop has added you on its **Staff** page with the same email as your 
 
 ## Pieces on your builds
 
-**Pieces on your builds** lists the builds you're on. Click **Build**, **Scenic**, **Final approval**, **Packaging** or **Delivery** beside a build to work on its pieces:
+**Pieces on your builds** lists the builds you're on. Click **Build**, **Scenic**, **Final approval**, **Packaging** or **Delivery** beside a build to work on its pieces. If you're a head of department on the build, **Samples** shows the samples sent to the designer, their rounds and the designer's answers, with the recipe and method.
+
+From there you can:
 
 - tick off each piece's checklist and add notes;
 - open its technical drawings and references;

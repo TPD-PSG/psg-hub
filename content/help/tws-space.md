@@ -115,6 +115,8 @@ The **Scenic Sampling** stage page is where samples are made and agreed with the
 
 The stage can only be marked complete once every sample is approved.
 
+**Heads of department** on the build (set in Staffing) can follow the samples from **My work**: **Samples** beside the build shows every sample sent to the designer, round by round, with the designer's answers, the approved image, and the recipe and method. They see it but don't change it, and rounds not sent yet aren't shown.
+
 ## The build's project manager
 
 At the top of every build, **Project manager** picks the PSG staff member who runs it. The PM:

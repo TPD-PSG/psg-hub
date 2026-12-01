@@ -76,6 +76,21 @@ export async function portalBuild(jobId: number, token?: string) {
   };
 }
 
+/**
+ * Samples a build has sent to its designer, for a head of department on the build (2 Dec 2026):
+ * every sent round with its images and the designer's answer, plus the recipe and method. Rounds
+ * not sent yet aren't included.
+ */
+export async function sentSamples(jobId: number) {
+  const samples = await prisma.buildSample.findMany({ where: { jobId, rounds: { some: {} } }, include: SAMPLE_INCLUDE, orderBy: { createdAt: "asc" } });
+  return samples.map(s => ({
+    id: s.id, name: s.name, piece: s.part?.label ?? null, status: s.status, statusLabel: SAMPLE_STATUS[s.status as keyof typeof SAMPLE_STATUS] ?? s.status,
+    round: s.round, maxRounds: s.maxRounds, recipe: s.recipe, method: s.method, approvedImageId: s.approvedImageId, approvedAt: s.approvedAt, approvedBy: s.approvedBy,
+    rounds: s.rounds.map(r => ({ round: r.round, sentAt: r.sentAt, respondedAt: r.respondedAt, respondedBy: r.respondedBy, outcome: r.outcome, chosenImageId: r.chosenImageId, feedback: r.feedback,
+      images: s.images.filter(i => i.round === r.round).map(i => ({ id: i.id, caption: i.caption, url: imageUrl(i.id) })) })).reverse(),
+  }));
+}
+
 /** Builds a signed-in person is the designer on (their email is on a designer contact). */
 export async function designerJobsFor(email: string | null | undefined) {
   if (!email) return [];

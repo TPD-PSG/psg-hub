@@ -8,6 +8,7 @@ import PieceWorkPanel from "@/components/pieces/PieceWorkPanel";
 import FinalApprovalPanel from "@/components/pieces/FinalApprovalPanel";
 import PackagedPanel from "@/components/pieces/PackagedPanel";
 import DeliveryPanel from "@/components/pieces/DeliveryPanel";
+import SentSamplesPanel from "@/components/pieces/SentSamplesPanel";
 import { useRef, useState } from "react";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import type { SpaceTheme } from "@/lib/spaces";
@@ -71,6 +72,8 @@ export default function MyWork({ initial }: { initial: MyWorkPageData }) {
   const [jobs, setJobs] = useState(initial.jobs);
   // Builds they're on (in Staffing, or planned on a part): their pieces' build and scenic work
   const pieceBuilds = [...new Map([...(initial.bookings ?? []).map(b => [b.job.id, { id: b.job.id, title: b.job.title }] as const), ...initial.jobs.map(j => [j.id, { id: j.id, title: j.title }] as const)]).values()];
+  // Builds they head a department on: they also see the samples sent to the designer
+  const headOf = new Set((initial.bookings ?? []).filter(b => b.head).map(b => b.job.id));
   const [pieceOpen, setPieceOpen] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(() => initial.parts.find(p => bucket(p) === "now")?.id ?? null);
   const [busy, setBusy] = useState(false);
@@ -169,11 +172,12 @@ export default function MyWork({ initial }: { initial: MyWorkPageData }) {
             {pieceBuilds.map(b => (
               <div key={b.id} className="flex flex-col gap-2">
                 <div className="flex gap-2 flex-wrap items-center"><strong>{b.title}</strong>
-                  {(["build", "scenic", "approval", "packaged", "delivery"] as const).map(st => (
+                  {(["samples", "build", "scenic", "approval", "packaged", "delivery"] as const).filter(st => st !== "samples" || headOf.has(b.id)).map(st => (
                     <button key={st} type="button" aria-pressed={pieceOpen === `${b.id}-${st}`} onClick={() => setPieceOpen(pieceOpen === `${b.id}-${st}` ? null : `${b.id}-${st}`)} className="px-2.5 py-1 text-xs font-bold"
-                      style={pieceOpen === `${b.id}-${st}` ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { border: "1px solid var(--tws-line)" }}>{{ build: "Build", scenic: "Scenic", approval: "Final approval", packaged: "Packaging", delivery: "Delivery" }[st]}</button>
+                      style={pieceOpen === `${b.id}-${st}` ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { border: "1px solid var(--tws-line)" }}>{{ samples: "Samples", build: "Build", scenic: "Scenic", approval: "Final approval", packaged: "Packaging", delivery: "Delivery" }[st]}</button>
                   ))}
                 </div>
+                {pieceOpen === `${b.id}-samples` && <SentSamplesPanel jobId={b.id} />}
                 {pieceOpen === `${b.id}-build` && <PieceWorkPanel jobId={b.id} stage="build" />}
                 {pieceOpen === `${b.id}-scenic` && <PieceWorkPanel jobId={b.id} stage="scenic" />}
                 {pieceOpen === `${b.id}-approval` && <FinalApprovalPanel jobId={b.id} />}

@@ -11,6 +11,14 @@ type Notification = {
   createdAt: string;
 };
 
+// Inside a company space its tokens are set and win; elsewhere these fall back to the Hub's own
+const BG = "var(--tws-card, var(--psg-card-bg))";
+const LINE = "var(--tws-line, var(--psg-card-border))";
+const INK = "var(--tws-ink, var(--psg-text))";
+const MUTED = "var(--tws-muted, var(--psg-muted))";
+const ACCENT = "var(--tws-accent-ink, var(--psg-blue))";
+const UNREAD = "var(--tws-tint, rgba(59,130,246,0.06))";
+
 export default function NotificationBell() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
@@ -73,29 +81,31 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 rounded-xl shadow-2xl z-50 overflow-hidden border" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
-          <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
+        // Inside a company space its own colours (--tws-*) apply; elsewhere the Hub's. Text colours are set
+        // here rather than inherited, so the panel reads the same on any page.
+        <div className="absolute right-0 top-full mt-2 w-80 rounded-xl shadow-2xl z-50 overflow-hidden border" style={{ backgroundColor: BG, borderColor: LINE, color: INK }}>
+          <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: LINE }}>
             <span className="font-semibold text-sm">Notifications</span>
             {notifications.some((n) => !n.read) && (
-              <button onClick={markAllRead} className="text-xs" style={{ color: "var(--psg-blue)" }}>Mark all read</button>
+              <button onClick={markAllRead} className="text-xs font-medium" style={{ color: ACCENT }}>Mark all read</button>
             )}
           </div>
 
           <div className="overflow-y-auto max-h-72">
             {notifications.length === 0 ? (
-              <div className="px-4 py-8 text-center text-sm" style={{ color: "var(--psg-muted)" }}>No notifications</div>
+              <div className="px-4 py-8 text-center text-sm" style={{ color: MUTED }}>No notifications</div>
             ) : notifications.map((n) => (
               <div key={n.id}
                 className="px-4 py-3 border-b last:border-0 cursor-pointer transition-colors hover:bg-white/5"
-                style={{ borderColor: "var(--psg-card-border)", backgroundColor: n.read ? "transparent" : "rgba(59,130,246,0.06)" }}
+                style={{ borderColor: LINE, backgroundColor: n.read ? "transparent" : UNREAD }}
                 onClick={() => { markRead(n.id); if (n.link) { setOpen(false); window.location.href = n.link; } }}
               >
                 <div className="flex items-start gap-2">
-                  {!n.read && <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: "var(--psg-blue)" }} />}
+                  {!n.read && <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: ACCENT }} />}
                   <div className={!n.read ? "" : "ml-4"}>
-                    <div className="text-sm font-medium">{n.title}</div>
-                    {n.body && <div className="text-xs mt-0.5 line-clamp-2" style={{ color: "var(--psg-muted)" }}>{n.body}</div>}
-                    <div className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>
+                    <div className="text-sm font-semibold" style={{ color: INK }}>{n.title}</div>
+                    {n.body && <div className="text-xs mt-0.5 line-clamp-2" style={{ color: MUTED }}>{n.body}</div>}
+                    <div className="text-xs mt-1" style={{ color: MUTED }}>
                       {new Date(n.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                     </div>
                   </div>

@@ -36,6 +36,7 @@ export default () => run("terms", async ({ db, users, login, results }) => {
     // An existing user is asked at their next visit
     let home = await html(m, "/");
     ok(home.includes("I agree") && home.includes("Please read the terms and conditions") && home.includes("Using the Hub"), "an existing user sees the terms instead of the Hub");
+    ok(home.includes("I have read and agree to the hub terms of use") && /type="checkbox"/.test(home) && /<button[^>]*disabled=""[^>]*>I agree<\/button>/.test(home), "…with a tick box; I agree waits until it's ticked");
     ok(!(await html(a, "/")).includes("I agree"), "…but not the admin who published them");
     ok((await post(m, "/api/terms/accept", { version: 99 })).status === 409, "only the current version can be agreed to");
     ok((await post(m, "/api/terms/accept", { version: 1 })).status === 200, "they agree");

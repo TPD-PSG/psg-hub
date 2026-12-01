@@ -10,7 +10,7 @@ paths: /admin/terms, /terms
 Everyone who uses the Hub agrees to its terms and conditions:
 
 - **New users** tick **I agree to the terms and conditions** when they accept their invite and set a password. They can't make their account without it.
-- **Everyone else** sees the terms instead of the Hub at their next visit, and carries on once they click **I agree**. They can also **Sign out**.
+- **Everyone else** sees the terms instead of the Hub at their next visit. They tick **I have read and agree to the terms and conditions**, then click **I agree** to carry on. They can also **Sign out**.
 - When the terms change, everyone is asked to agree to the new version.
 
 Until terms are published, nobody is asked anything.

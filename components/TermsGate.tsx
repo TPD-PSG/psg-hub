@@ -1,13 +1,15 @@
 "use client";
 
 // Shown instead of the Hub to someone who hasn't agreed to the current terms and conditions (new
-// terms, or an account from before there were any). Agree to carry on, or sign out.
+// terms, or an account from before there were any). Tick to say they've read them, then agree to
+// carry on, or sign out.
 import { useState } from "react";
 import { signOut } from "next-auth/react";
 import Image from "next/image";
 
 export default function TermsGate({ version, title, body, updated }: { version: number; title: string; body: React.ReactNode; updated: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [ticked, setTicked] = useState(false);
   const [error, setError] = useState("");
   async function agree() {
     setBusy(true); setError("");
@@ -27,9 +29,13 @@ export default function TermsGate({ version, title, body, updated }: { version: 
         <section className="rounded p-5" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.15)", maxHeight: "60vh", overflowY: "auto" }} aria-label={title} tabIndex={0}>
           {body}
         </section>
+        <label className="flex gap-2 items-start justify-center text-sm" style={{ color: "rgba(255,255,255,0.85)" }}>
+          <input type="checkbox" checked={ticked} onChange={e => setTicked(e.target.checked)} className="mt-0.5" />
+          <span>I have read and agree to the {title.toLowerCase()}</span>
+        </label>
         {error && <p className="text-sm text-red-300 m-0">{error}</p>}
         <div className="flex gap-3 flex-wrap justify-center">
-          <button type="button" onClick={agree} disabled={busy} className="px-5 py-2.5 rounded font-semibold text-sm disabled:opacity-50" style={{ backgroundColor: "#2563eb", color: "#fff" }}>{busy ? "Saving…" : "I agree"}</button>
+          <button type="button" onClick={agree} disabled={busy || !ticked} className="px-5 py-2.5 rounded font-semibold text-sm disabled:opacity-50" style={{ backgroundColor: "#2563eb", color: "#fff" }}>{busy ? "Saving…" : "I agree"}</button>
           <button type="button" onClick={() => signOut({ callbackUrl: "/login" })} className="px-5 py-2.5 rounded font-semibold text-sm" style={{ border: "1px solid rgba(255,255,255,0.3)", color: "#fff" }}>Sign out</button>
         </div>
       </div>

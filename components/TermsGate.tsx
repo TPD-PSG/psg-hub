@@ -1,13 +1,24 @@
 "use client";
 
+// Pages that work by a link or a QR code, without the Hub around them, never wait for the terms
+// (audit 1 Dec): the on-site incident form, crew offers, designer links, invites and the terms page.
+const OPEN_PAGES = ["/report-incident/", "/crew-offer/", "/designer-link/", "/invite/", "/toolbox-talk", "/terms", "/login"];
+
 // Shown instead of the Hub to someone who hasn't agreed to the current terms and conditions (new
 // terms, or an account from before there were any). Tick to say they've read them, then agree to
 // carry on, or sign out.
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import Image from "next/image";
 
-export default function TermsGate({ version, title, body, updated }: { version: number; title: string; body: React.ReactNode; updated: boolean }) {
+export default function TermsGate({ pending, children }: { pending: { version: number; title: string; body: React.ReactNode; updated: boolean } | null; children: React.ReactNode }) {
+  const path = usePathname() ?? "";
+  if (!pending || OPEN_PAGES.some(p => path === p || path.startsWith(p))) return <>{children}</>;
+  return <AgreeScreen {...pending} />;
+}
+
+function AgreeScreen({ version, title, body, updated }: { version: number; title: string; body: React.ReactNode; updated: boolean }) {
   const [busy, setBusy] = useState(false);
   const [ticked, setTicked] = useState(false);
   const [error, setError] = useState("");

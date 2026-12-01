@@ -93,10 +93,15 @@ export default () => run("approval-packaging", async ({ db, users, login, result
     // A third piece still in the workshop: it isn't ready to package
     const flat = await db.buildPart.create({ data: { jobId: job.id, label: "Flat" } });
     await db.pieceWork.create({ data: { partId: flat.id, department: "carpentry", status: "on" } });
+    // A fourth, approved, with carpentry on the quote that nobody has opened yet (audit 1 Dec)
+    const carp = await db.workshopDiscipline.create({ data: { entityId: made.entity.id, name: "Carpentry" } });
+    const wing = await db.buildPart.create({ data: { jobId: job.id, label: "Wing", stages: { create: [{ disciplineId: carp.id, hours: 8 }] } } });
+    await db.pieceApproval.create({ data: { partId: wing.id, status: "approved" } });
     const P = `/api/build-packages/${job.id}`;
     d = await json(await f(P));
     const archP = () => d.pieces.find(x => x.id === arch.id);
-    ok(d.pieces.length === 2 && !d.pieces.some(x => x.id === flat.id) && d.waiting[0]?.label === "Flat" && d.waiting[0].left.join() === "Build,Final approval" && !archP().pkg && d.locations.some(l => l.name === "Bay 3") && d.label.title === (prod ? "Approval Test Show" : "Approval test palace"), "pieces complete at every earlier stage are listed (the Flat waits), with the locations; labels use the production name");
+    ok(d.pieces.length === 2 && !d.pieces.some(x => x.id === flat.id || x.id === wing.id) && d.waiting.find(x => x.label === "Flat")?.left.join() === "Build,Final approval" && !archP().pkg && d.locations.some(l => l.name === "Bay 3") && d.label.title === (prod ? "Approval Test Show" : "Approval test palace"), "pieces complete at every earlier stage are listed (the Flat waits), with the locations; labels use the production name");
+    ok(d.waiting.find(x => x.label === "Wing")?.left.join() === "Build" && (await post(f, `/api/piece-packages/${wing.id}`, { weightKg: 5 }, "PUT")).status === 409, "a piece whose build work hasn't been opened yet still waits for its build");
     ok((await post(f, P, { labelSubtitle: "UK TOUR" }, "PATCH")).status === 403, "staff logins don't change the label settings");
     d = await json(await post(m, P, { labelTitle: "Approval Musical", labelSubtitle: "UK tour" }, "PATCH"));
     ok(d.label.title === "Approval Musical" && d.label.subtitle === "UK tour", "PSG staff set the production name and second line");
@@ -113,7 +118,7 @@ export default () => run("approval-packaging", async ({ db, users, login, result
 
     // The label page
     const html = (await (await f(`/spaces/${made.entity.slug}/jobs/${job.id}/labels?size=small&pieces=${arch.id}`, { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");
-    ok(html.includes("APPROVAL MUSICAL") && html.includes("UK TOUR") && html.includes("ARCH") && html.includes("1,250 KG") && html.includes("(NOT INCLUDING LED SCREEN)") && html.includes("LOADING POSITION:") && html.includes("ITEM 1") && html.includes("150mm 100mm"), "the label page lays out the TWS label at 100×150mm");
+    ok(html.includes("APPROVAL MUSICAL") && html.includes("UK TOUR") && html.includes("ARCH") && html.includes("1,250 KG") && html.includes("(NOT INCLUDING LED SCREEN)") && html.includes("LOADING POSITION:") && html.includes("ITEM 1") && html.includes("150mm 100mm") && html.includes("height:96.00mm"), "the label page lays out the TWS label at 100×150mm");
     const a4 = await (await m(`/spaces/${made.entity.slug}/jobs/${job.id}/labels`, { headers: { accept: "text/html" } })).text();
     ok(a4.includes("297mm 210mm") && (await (await c(`/spaces/${made.entity.slug}/jobs/${job.id}/labels`, { headers: { accept: "text/html" } })).text()).includes("APPROVAL MUSICAL") === false, "A4 too; clients can't open it");
     d = await json(await post(f, P, { printed: [arch.id] }));
@@ -129,12 +134,17 @@ export default () => run("approval-packaging", async ({ db, users, login, result
     d = await json(await post(m, `/api/piece-packages/${door.id}`, { lines: [{ material: "truck_blankets", quantity: 2, unit: "each" }], weightKg: 80 }, "PUT"));
     ok(d.pieces.find(x => x.id === door.id).pkg.itemNumber === 2 && /where it's stored/.test(d.pieces.find(x => x.id === door.id).completeWhy), "the Door is item 2, and needs a location");
     stg = await json(await m(`/api/jobs/${job.id}/stages`));
-    ok(/2 pieces aren't packaged/.test(stg.stages.find(s => s.stage === "packaged").completeWhy ?? ""), "the Packaged stage waits for the Door and the Flat");
+    ok(/3 pieces aren't packaged/.test(stg.stages.find(s => s.stage === "packaged").completeWhy ?? ""), "the Packaged stage waits for the Door, the Flat and the Wing");
     ok((await post(m, `/api/piece-packages/${flat.id}`, { weightKg: 10 }, "PUT")).status === 409, "the Flat can't be packaged before its earlier stages are done");
     ok(d.toLoad.length === 1 && d.toLoad[0].piece === "Arch" && d.toLoad[0].packed.startsWith("Plastic wrap") && d.toLoad[0].trailer === "2" && d.toLoad[0].location === "Bay 3" && d.totalKg === 1250, "the to-be-loaded list has only packaged pieces: item, piece, weight, storage, trailer, loading time");
     d = await json(await post(f, `/api/piece-packages/${arch.id}`, { action: "loaded" }));
     ok(d.toLoad[0].loadedAt, "a piece is ticked off as loaded");
-    ok((await post(f, `/api/piece-packages/${arch.id}`, { action: "reopen" })).status === 200, "a packaged piece can be reopened");
+    ok((await post(f, `/api/piece-packages/${door.id}`, { action: "loaded" })).status === 409, "a piece that isn't packaged can't be ticked as loaded");
+    d = await json(await post(f, `/api/piece-packages/${arch.id}`, { action: "reopen" }));
+    ok(!d.pieces.find(x => x.id === arch.id).pkg.completedAt && !d.pieces.find(x => x.id === arch.id).pkg.loadedAt, "a packaged piece can be reopened, which clears its loaded tick");
+    await post(f, `/api/piece-packages/${arch.id}`, { locationId: "" }, "PUT");
+    const cleared = await db.storedPiece.findFirst({ where: { jobId: job.id, name: "Arch" }, include: { moves: { orderBy: { id: "desc" }, take: 1 } } });
+    ok(cleared.locationId === null && cleared.moves[0]?.note?.includes("cleared"), "clearing its location takes it off the old one in Storage");
 
     // Pages
     const sp2 = await (await m(`/spaces/${made.entity.slug}/jobs/${job.id}/stage/packaged`, { headers: { accept: "text/html" } })).text();

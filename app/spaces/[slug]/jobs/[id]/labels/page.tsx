@@ -71,7 +71,8 @@ export default async function SceneryLabelsPage({ params, searchParams }: { para
   const job = { title: data.label?.title ?? w.job.title, subtitle: data.label?.subtitle ?? null };
   const labels = pieces.map(p => ({ l: labelFor(job, { label: p.label, weightKg: p.pkg!.weightKg, weightNote: p.pkg!.weightNote, loadingPosition: p.pkg!.loadingPosition, trailer: p.pkg!.trailer, itemNumber: p.pkg!.itemNumber }), key: String(p.id) }));
   // A4 landscape is 297×210mm (287×200 inside a 5mm margin); 100×150mm scales the same layout down
-  const u = size === "a4" ? 1 : 146 / 287;
+  // (the small size scales by whichever of width or height is tighter: 146×96mm inside its margins)
+  const u = size === "a4" ? 1 : Math.min(146 / 287, 96 / 200);
   const page = size === "a4" ? "297mm 210mm" : "150mm 100mm";
   const back = w.staff ? `/spaces/${slug}/jobs/${id}/stage/packaged` : `/spaces/${slug}/my-work`;
   return (

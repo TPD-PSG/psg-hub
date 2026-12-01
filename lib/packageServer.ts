@@ -7,7 +7,14 @@ import { prisma } from "@/lib/prisma";
 import { packageCompleteBlock, packagedBlock, nextItemNumber, lineText, type PackagingLineIn } from "@/lib/packaging";
 import { pieceMissing } from "@/lib/delivery";
 import { spaceLogoUrl } from "@/lib/entities";
-import type { Worker } from "@/lib/pieceServer";
+import { ensureWork, type Worker } from "@/lib/pieceServer";
+
+/** Each piece's build and scenic work, set up from its quoted labour, so readiness counts it even
+ *  before anyone has opened the Build or Scenic page (audit 1 Dec). */
+async function ensurePieceWork(jobId: number) {
+  await ensureWork(jobId, "build");
+  await ensureWork(jobId, "scenic");
+}
 
 export const artworkUrl = (jobId: number, fileId: number) => `/api/build-packages/${jobId}/artwork?v=${fileId}`;
 
@@ -42,6 +49,7 @@ export const notReadyFor = (p: ReadyRow) => pieceMissing({ work: p.work, approva
 /** The pieces ready to package (complete at every earlier stage), the ones still waiting, and the to-be-loaded list. */
 export async function packagesView(w: Worker) {
   const jobId = w.job.id;
+  await ensurePieceWork(jobId);
   const [parts, locations, label] = await Promise.all([
     prisma.buildPart.findMany({ where: { jobId }, orderBy: { createdAt: "asc" }, select: { id: true, label: true, pkg: { select: PKG_SELECT }, ...READY_SELECT } }),
     prisma.storageLocation.findMany({ where: { entityId: w.job.entityId, archived: false }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -69,6 +77,7 @@ export async function packagesView(w: Worker) {
 
 /** Create or change a piece's packaging; a new one gets the next item number. Keeps set storage in step. */
 export async function savePackage(w: Worker, partId: number, data: Record<string, unknown>, locationId: number | null | undefined, lines?: PackagingLineIn[]) {
+  await ensurePieceWork(w.job.id);
   const part = await prisma.buildPart.findUnique({ where: { id: partId }, select: { id: true, jobId: true, label: true, pkg: { select: { id: true, storedPieceId: true, locationId: true, completedAt: true } }, ...READY_SELECT } });
   if (!part || part.jobId !== w.job.id) return { error: "Not found", status: 404 };
   if (part.pkg?.completedAt) return { error: "It's marked complete: reopen it to change it", status: 409 };
@@ -93,9 +102,12 @@ export async function savePackage(w: Worker, partId: number, data: Record<string
     await prisma.piecePackage.update({ where: { id: pkg.id }, data: { storedPieceId: sp.id } });
   } else if (pkg.storedPieceId) {
     const sp = await prisma.storedPiece.findUnique({ where: { id: pkg.storedPieceId }, select: { id: true, locationId: true, outAt: true } });
-    if (sp && !sp.outAt) {
-      await prisma.storedPiece.update({ where: { id: sp.id }, data: { weightKg: pkg.weightKg, ...(pkg.locationId && pkg.locationId !== sp.locationId ? { locationId: pkg.locationId } : {}) } });
-      if (pkg.locationId && pkg.locationId !== sp.locationId) await prisma.storedPieceMove.create({ data: { pieceId: sp.id, kind: "move", location: pkg.location?.name ?? null, byName } });
+    if (sp && !sp.outAt && pkg.locationId !== sp.locationId) {
+      // Moved, or its location cleared (then it's in store but not placed: audit 1 Dec)
+      await prisma.storedPiece.update({ where: { id: sp.id }, data: { weightKg: pkg.weightKg, locationId: pkg.locationId } });
+      await prisma.storedPieceMove.create({ data: { pieceId: sp.id, kind: "move", location: pkg.location?.name ?? null, note: pkg.locationId ? null : "Location cleared on the Packaged stage", byName } });
+    } else if (sp && !sp.outAt) {
+      await prisma.storedPiece.update({ where: { id: sp.id }, data: { weightKg: pkg.weightKg } });
     }
   }
   return { ok: true as const };
@@ -109,6 +121,7 @@ export async function packagedCheck(jobId: number) {
 
 /** A piece and its packaging, for the person working on the build. */
 export async function partOfBuild(w: Worker, partId: number) {
+  await ensurePieceWork(w.job.id);
   const p = Number.isInteger(partId) ? await prisma.buildPart.findUnique({ where: { id: partId }, select: { id: true, jobId: true, label: true, pkg: { select: { id: true, locationId: true, labelPrintedAt: true, photoId: true, completedAt: true, _count: { select: { lines: true } } } }, ...READY_SELECT } }) : null;
   return p && p.jobId === w.job.id ? p : null;
 }

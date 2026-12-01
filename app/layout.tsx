@@ -60,7 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen" style={{ backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-text)" }}>
         <AuthProvider session={session}>
-          {terms ? <TermsGate version={terms.version} title={terms.title} updated={agreedBefore} body={<TermsText body={terms.body} />} /> : (
+          <TermsGate pending={terms ? { version: terms.version, title: terms.title, updated: agreedBefore, body: <TermsText body={terms.body} /> } : null}>
           <MobileSidebarProvider>
             {/* Top bar, sidebar and page (a company space draws its own) */}
             <AppChrome newLook={newLook} spaces={spaces.map(x => ({ slug: x.slug, name: x.name }))} header={
@@ -91,7 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {children}
             </AppChrome>
           </MobileSidebarProvider>
-          )}
+          </TermsGate>
           <SeasonalOverlay />
           <DialogHost />
         </AuthProvider>

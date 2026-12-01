@@ -56,9 +56,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ partId:
     await prisma.piecePackage.update({ where: { id: pkg.id }, data: { completedAt: now, completedById: o.w.userId } });
   } else if (action === "reopen") {
     if (!pkg.completedAt) return NextResponse.json({ error: "It isn't complete" }, { status: 409 });
-    await prisma.piecePackage.update({ where: { id: pkg.id }, data: { completedAt: null, completedById: null } });
+    await prisma.piecePackage.update({ where: { id: pkg.id }, data: { completedAt: null, completedById: null, loadedAt: null } });
   } else if (action === "printed") {
     await prisma.piecePackage.update({ where: { id: pkg.id }, data: { labelPrintedAt: now } });
+  } else if (action === "loaded" && !pkg.completedAt) {
+    return NextResponse.json({ error: "Mark it packaged before it's loaded" }, { status: 409 });
   } else if (action === "loaded" || action === "unloaded") {
     await prisma.piecePackage.update({ where: { id: pkg.id }, data: { loadedAt: action === "loaded" ? now : null } });
   } else return NextResponse.json({ error: "Complete, reopen, printed, loaded or unloaded" }, { status: 400 });

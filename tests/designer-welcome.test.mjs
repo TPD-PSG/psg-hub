@@ -7,7 +7,7 @@ export default () => run("designer-welcome", async ({ db, users, login, results 
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [, client, member] = users;
   const json = r => r.json();
-  const made = { entity: null, emails: ["new.designer@example.test", "late.designer@example.test"] };
+  const made = { entity: null, emails: ["new.designer@example.test", "late.designer@example.test", "staff.designer@example.test", "gone.designer@example.test"] };
   try {
     made.entity = await db.entity.create({ data: { name: "Welcome test workshop", slug: "welcome-test", hasSpace: true } });
     const job = await db.job.create({ data: { number: "J-2099-921", title: "Welcome test castle", jobType: "workshop", entityId: made.entity.id, stage: "confirmation" } });
@@ -38,11 +38,21 @@ export default () => run("designer-welcome", async ({ db, users, login, results 
     ok(!lee.welcomedAt, "a designer with no email can't be welcomed yet");
     const upd = await json(await post(`${C}/${lee.id}`, { email: "late.designer@example.test" }, "PATCH"));
     ok(upd.welcomedAt && (await db.userInvite.count({ where: { email: "late.designer@example.test" } })) === 1, "…and is welcomed once their email is added");
+
+    // Already invited as TWS staff: they still get a designer invite, not the staff one (audit 1 Dec)
+    await db.userInvite.create({ data: { token: "welcome-test-staff-invite-0123456789", email: "staff.designer@example.test", name: "Sam Staff", role: "freelancer", homeEntityId: made.entity.id, expiresAt: new Date(Date.now() + 86400000) } });
+    await post(C, { role: "designer", name: "Sam Staff", email: "staff.designer@example.test" });
+    ok((await db.userInvite.count({ where: { email: "staff.designer@example.test", role: "client", usedAt: null } })) === 1, "someone already invited as staff gets a designer invite of their own");
+    // A deactivated account with that email: the portal link, but no invite they couldn't accept
+    made.gone = await db.user.create({ data: { name: "Gone Designer", email: "gone.designer@example.test", role: "client", passwordHash: "x", deactivatedAt: new Date() } });
+    list = await json(await post(C, { role: "designer", name: "Gone Designer", email: "gone.designer@example.test" }));
+    ok(list.find(c => c.name === "Gone Designer").welcomedAt && (await db.userInvite.count({ where: { email: "gone.designer@example.test" } })) === 0, "a deactivated account isn't sent an invite it couldn't accept");
   } catch (e) {
     ok(false, `threw: ${e instanceof Error ? e.stack : e}`);
   } finally {
     if (made.entity) { await db.job.deleteMany({ where: { entityId: made.entity.id } }); await db.entity.delete({ where: { id: made.entity.id } }).catch(() => {}); }
     await db.userInvite.deleteMany({ where: { email: { in: [...made.emails, "pat.pm@example.test"] } } }).catch(() => {});
+    if (made.gone) await db.user.delete({ where: { id: made.gone.id } }).catch(() => {});
     await db.notification.deleteMany({ where: { title: "You're the designer on Welcome test castle" } }).catch(() => {});
   }
 });

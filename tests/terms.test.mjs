@@ -38,6 +38,7 @@ export default () => run("terms", async ({ db, users, login, results }) => {
     ok(home.includes("I agree") && home.includes("Please read the terms and conditions") && home.includes("Using the Hub"), "an existing user sees the terms instead of the Hub");
     ok(home.includes("I have read and agree to the hub terms of use") && /type="checkbox"/.test(home) && /<button[^>]*disabled=""[^>]*>I agree<\/button>/.test(home), "…with a tick box; I agree waits until it's ticked");
     ok(!(await html(a, "/")).includes("I agree"), "…but not the admin who published them");
+    ok(!(await html(m, "/report-incident/not-a-real-token")).includes("I have read and agree") && !(await html(m, "/crew-offer/not-a-real-token")).includes("I have read and agree"), "the QR incident form and crew offer links don't wait for the terms (audit 1 Dec)");
     ok((await post(m, "/api/terms/accept", { version: 99 })).status === 409, "only the current version can be agreed to");
     ok((await post(m, "/api/terms/accept", { version: 1 })).status === 200, "they agree");
     ok(!(await html(m, "/")).includes("I agree"), "…and the Hub opens");

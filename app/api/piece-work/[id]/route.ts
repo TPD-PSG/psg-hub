@@ -23,7 +23,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   } else if (b.action === "reopen") {
     if (!w.staff) return NextResponse.json({ error: "PSG staff reopen work" }, { status: 403 });
     if (work.status !== "done") return NextResponse.json({ error: "It isn't complete" }, { status: 409 });
-    await prisma.pieceWork.update({ where: { id: work.id }, data: { status: work.department === "scenic" && work.submittedAt ? "checks" : "on", completedAt: null, completedById: null } });
+    const backToChecks = work.department === "scenic" && !!work.submittedAt;
+    await prisma.pieceWork.update({ where: { id: work.id }, data: { status: backToChecks ? "checks" : "on", completedAt: null, completedById: null } });
+    // Back to awaiting checks: the PM's "Check … scenic finish" to-dos are open again (audit 1 Dec)
+    if (backToChecks) {
+      const tasks: number[] = (() => { try { return JSON.parse(work.checkTaskIds ?? "[]"); } catch { return []; } })();
+      if (tasks.length) await prisma.task.updateMany({ where: { id: { in: tasks }, status: "done" }, data: { status: "todo" } });
+    }
   } else if ("notes" in b) {
     const notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim().slice(0, 5000) : null;
     await prisma.pieceWork.update({ where: { id: work.id }, data: { notes, status: statusAfterProgress(work.status, !!notes) } });

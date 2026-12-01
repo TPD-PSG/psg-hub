@@ -125,6 +125,9 @@ export default () => run("piece-work", async ({ db, users, login, results }) => 
     ok((await post(f, `/api/piece-work/${sw.id}`, { action: "complete" }, "PATCH")).status === 409 && (await post(m, `/api/piece-work/${sw.id}`, { action: "complete" }, "PATCH")).status === 409, "only the PM can mark it complete");
     r = await post(a, `/api/piece-work/${sw.id}`, { action: "complete" }, "PATCH");
     ok(r.status === 200 && (await db.task.findUnique({ where: { id: task.id } })).status === "done", "the PM marks it complete, which ticks off their to-do");
+    await post(a, `/api/piece-work/${sw.id}`, { action: "reopen" }, "PATCH");
+    ok((await db.task.findUnique({ where: { id: task.id } })).status === "todo", "reopening it puts the PM's check back on their to-do list (audit 1 Dec)");
+    await post(a, `/api/piece-work/${sw.id}`, { action: "complete" }, "PATCH");
     ok((await post(m, `/api/jobs/${job.id}/stages`, { stage: "scenic", action: "complete" })).status === 200, "Scenic can be marked complete");
 
     // The project manager

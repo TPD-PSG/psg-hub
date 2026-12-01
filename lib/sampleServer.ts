@@ -146,11 +146,14 @@ export async function welcomeDesigner(contactId: number): Promise<{ invited: boo
   if (!claimed.count) return null;
   const email = c.email.toLowerCase();
   const token = c.portalToken ?? (await prisma.jobContact.update({ where: { id: c.id }, data: { portalToken: newPortalToken() }, select: { portalToken: true } })).portalToken!;
-  const user = await prisma.user.findFirst({ where: { email, deactivatedAt: null }, select: { id: true } });
+  const account = await prisma.user.findFirst({ where: { email }, select: { id: true, deactivatedAt: true } });
+  const user = account && !account.deactivatedAt ? account : null;
   let invite: string | null = null;
-  if (!user) {
+  // No login yet: a designer invite. (An account that was deactivated can't take one, so it just
+  // gets the portal link; an open invite for something else, e.g. TWS staff, isn't reused: audit 1 Dec)
+  if (!account) {
     const { newInviteToken, inviteExpiry } = await import("@/lib/invites");
-    const open = await prisma.userInvite.findFirst({ where: { email, usedAt: null, expiresAt: { gt: new Date() } }, select: { token: true } });
+    const open = await prisma.userInvite.findFirst({ where: { email, role: "client", clientId: null, usedAt: null, expiresAt: { gt: new Date() } }, select: { token: true } });
     invite = open?.token ?? (await prisma.userInvite.create({ data: { token: newInviteToken(), email, name: c.name, role: "client", expiresAt: inviteExpiry() }, select: { token: true } })).token;
   }
   const workshop = c.job.entity?.name ?? "The Workshop Stoke";

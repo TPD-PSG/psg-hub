@@ -85,6 +85,7 @@ model User {
   jobStagesOpened     JobStage[]           @relation("JobStageOpenedBy")
   jobStagesCompleted  JobStage[]           @relation("JobStageCompletedBy")
   jobsAsPm            Job[]                @relation("JobPm")
+  termsAcceptances    TermsAcceptance[]
 }
 
 model Production {
@@ -2904,4 +2905,27 @@ model CrewOffer {
 
   @@unique([jobId, crewId])
   @@index([crewId])
+}
+
+// Terms and conditions (2 Dec 2026): admins paste the wording in Admin → Terms; each change is a new
+// version. Everyone agrees to the current version: new users when they accept their invite,
+// existing users at their next visit, and again whenever it changes.
+model TermsVersion {
+  id            Int      @id @default(autoincrement())
+  version       Int      @unique
+  title         String   @default("Terms and conditions")
+  body          String
+  publishedAt   DateTime @default(now())
+  publishedById Int?
+}
+
+model TermsAcceptance {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version    Int
+  via        String   @default("visit") // signup | visit | published (the admin who published it)
+  acceptedAt DateTime @default(now())
+
+  @@unique([userId, version])
 }

@@ -18,6 +18,8 @@ Fill in their **Name**, **Email**, **Role** and access, then click **Send Invita
 
 People who have been invited but haven't set up their account are listed under **Invited**. Click **Resend** to send a fresh link, or **Cancel invite** to stop the old one working.
 
+If terms and conditions are published (**Admin**, then **Terms**), they tick to agree to them when they accept their invite. See **Terms and conditions**.
+
 ## Roles
 
 - **Admin (full access)**: sees and does everything.

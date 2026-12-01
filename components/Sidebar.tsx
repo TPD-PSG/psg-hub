@@ -135,6 +135,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
     items: [
       { label: "Users", href: "/admin/users" },
       { label: "Hub Settings", href: "/admin/settings" },
+      { label: "Terms", href: "/admin/terms" },
     ],
   },
   "/property": {

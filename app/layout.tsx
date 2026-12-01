@@ -17,6 +17,10 @@ import { homeSpaceFor, spacesFor, textOn } from "@/lib/spaces";
 import { SpaceTopBarLinks } from "@/components/SpaceLinks";
 import { newLookFor } from "@/lib/newLook";
 import { nlFontVars } from "@/lib/nlFonts";
+import { pendingTermsFor } from "@/lib/terms";
+import TermsText from "@/lib/termsText";
+import TermsGate from "@/components/TermsGate";
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: "PSG Hub",
@@ -44,6 +48,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const barInk = space?.color ? textOn(space.color) : "#ffffff";
   // New look (beta): a per-person switch; for now it only switches the new tokens on
   const newLook = userId ? await newLookFor(userId).catch(() => false) : false;
+  // Terms and conditions not yet agreed to: the Hub waits until they are
+  const terms = userId ? await pendingTermsFor(userId).catch(() => null) : null;
+  const agreedBefore = terms ? (await prisma.termsAcceptance.count({ where: { userId } }).catch(() => 0)) > 0 : false;
   return (
     <html lang="en" {...(newLook ? { "data-new-look": "", className: nlFontVars } : {})}>
       <head>
@@ -53,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen" style={{ backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-text)" }}>
         <AuthProvider session={session}>
+          {terms ? <TermsGate version={terms.version} title={terms.title} updated={agreedBefore} body={<TermsText body={terms.body} />} /> : (
           <MobileSidebarProvider>
             {/* Top bar, sidebar and page (a company space draws its own) */}
             <AppChrome newLook={newLook} spaces={spaces.map(x => ({ slug: x.slug, name: x.name }))} header={
@@ -83,6 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {children}
             </AppChrome>
           </MobileSidebarProvider>
+          )}
           <SeasonalOverlay />
           <DialogHost />
         </AuthProvider>

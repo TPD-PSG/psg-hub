@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { safeJson } from "@/lib/parse";
+import { currentTerms } from "@/lib/terms";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   if (invite.usedAt) return NextResponse.json({ error: "This invitation has already been used" }, { status: 410 });
   if (invite.expiresAt < new Date()) return NextResponse.json({ error: "This invitation has expired" }, { status: 410 });
 
-  return NextResponse.json({ name: invite.name, email: invite.email, role: invite.role });
+  // The terms and conditions they agree to when they sign up, if there are any
+  const t = await currentTerms();
+  return NextResponse.json({ name: invite.name, email: invite.email, role: invite.role, terms: t ? { version: t.version, title: t.title } : null });
 }
 
 // POST — accept invite, create user account
@@ -26,9 +29,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (invite.usedAt) return NextResponse.json({ error: "This invitation has already been used" }, { status: 410 });
   if (invite.expiresAt < new Date()) return NextResponse.json({ error: "This invitation has expired" }, { status: 410 });
 
-  const { password } = await req.json().catch(() => ({}));
+  const { password, acceptTerms, termsVersion } = await req.json().catch(() => ({}));
   if (!password || password.length < 8) {
     return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+  }
+  // Signing up means agreeing to the current terms and conditions
+  const terms = await currentTerms();
+  if (terms) {
+    if (acceptTerms !== true) return NextResponse.json({ error: "Tick to agree to the terms and conditions" }, { status: 400 });
+    if (Number(termsVersion) !== terms.version) return NextResponse.json({ error: "The terms and conditions have just changed. Reload the page to read the new version." }, { status: 409 });
   }
 
   // Check email not already taken (edge case)
@@ -58,6 +67,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       },
     });
     await tx.userInvite.update({ where: { token }, data: { usedAt: new Date() } });
+    if (terms) await tx.termsAcceptance.create({ data: { userId: user.id, version: terms.version, via: "signup" } });
     for (const p of productions) {
       await tx.productionTeam.upsert({
         where: { productionId_userId: { productionId: p.id, userId: user.id } },

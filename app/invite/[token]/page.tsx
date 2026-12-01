@@ -17,13 +17,15 @@ export default function InvitePage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [formError, setFormError] = useState("");
+  const [terms, setTerms] = useState<{ version: number; title: string } | null>(null);
+  const [agreed, setAgreed] = useState(false);
 
   useEffect(() => {
     fetch(`/api/invites/${token}`)
       .then(r => r.json())
       .then(d => {
         if (d.error) { setErrorMsg(d.error); setState("error"); }
-        else { setName(d.name); setEmail(d.email); setState("ready"); }
+        else { setName(d.name); setEmail(d.email); setTerms(d.terms ?? null); setState("ready"); }
       })
       .catch(() => { setErrorMsg("Something went wrong. Please try again."); setState("error"); });
   }, [token]);
@@ -33,12 +35,13 @@ export default function InvitePage() {
     setFormError("");
     if (password.length < 8) { setFormError("Password must be at least 8 characters"); return; }
     if (password !== confirm) { setFormError("Passwords do not match"); return; }
+    if (terms && !agreed) { setFormError("Tick to agree to the terms and conditions"); return; }
 
     setState("submitting");
     const res = await fetch(`/api/invites/${token}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ password, acceptTerms: terms ? agreed : undefined, termsVersion: terms?.version }),
     });
     const data = await res.json();
     if (!res.ok) { setFormError(data.error ?? "Something went wrong"); setState("ready"); return; }
@@ -117,6 +120,12 @@ export default function InvitePage() {
                   placeholder="Repeat your password"
                 />
               </div>
+              {terms && (
+                <label className="flex gap-2 items-start text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>
+                  <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="mt-0.5" required />
+                  <span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="underline" style={{ color: "#93b4ff" }}>{terms.title.toLowerCase()}</a></span>
+                </label>
+              )}
               {formError && (
                 <p className="text-sm text-red-400 bg-red-900/20 border border-red-800/40 rounded px-3 py-2">{formError}</p>
               )}

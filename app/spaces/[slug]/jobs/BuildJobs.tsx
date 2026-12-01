@@ -2,6 +2,7 @@
 
 // Every build of a company space: live ones first, with stage, due-out date, days logged and,
 // for people who see money, price and margin. Filters for live, complete and cancelled.
+import ConfirmAlerts from "./ConfirmAlerts";
 import { useState } from "react";
 import Link from "next/link";
 import type { SpaceTheme } from "@/lib/spaces";
@@ -39,7 +40,8 @@ export default function BuildJobs({ space, jobs, seeMoney, canEdit }: { space: S
         </div>
       </header>
 
-      <div className="px-4 sm:px-10 pt-6 pb-10">
+      <div className="px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-4">
+        {jobs && <ConfirmAlerts slug={space.slug} />}
         {!jobs ? <p style={card} className="text-sm">Build jobs are for PSG staff.</p> : (
           <section style={card} className="flex flex-col gap-3 min-w-0">
             <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Show">

@@ -468,51 +468,52 @@ model Opportunity {
 
 // A company in the group (deals, productions and revenue targets belong to one). Admins manage them.
 model Entity {
-  id               Int                  @id @default(autoincrement())
-  name             String               @unique
-  archived         Boolean              @default(false)
-  sortOrder        Int                  @default(0)
+  id                  Int                  @id @default(autoincrement())
+  name                String               @unique
+  confirmAlertUserIds String? // JSON list of Hub users emailed when one of its builds is confirmed (2 Dec 2026)
+  archived            Boolean              @default(false)
+  sortOrder           Int                  @default(0)
   // Its own space in the Hub (e.g. The Workshop Stoke): home page, colours and logo
-  hasSpace         Boolean              @default(false)
-  slug             String?              @unique // web address of the space, e.g. "tws" → /spaces/tws
-  shortName        String? // e.g. "TWS"
-  color            String? // theme colour, #rrggbb
-  logoKey          String? // logo in R2…
-  logoData         String? // …or in the database (base64) when R2 isn't set up
-  logoMime         String?
-  address          String? // letterhead on its documents (e.g. TWS sales quotes)
-  phone            String?
-  members          User[]               @relation("UserHomeEntity")
-  createdAt        DateTime             @default(now())
-  updatedAt        DateTime             @updatedAt
-  opportunities    Opportunity[]
-  productions      Production[]
-  targets          RevenueTarget[]
-  quotes           Quote[]
-  quoteTemplates   QuoteTemplate[]
-  jobs             Job[]
-  stockItems       StockItem[]
-  purchaseOrders   PurchaseOrder[]
-  spacePosts       SpacePost[]
-  spacePhotos      SpacePhoto[]
-  buildVotes       BuildVote[]
-  funSubmissions   FunSubmission[]
-  roadmapItems     RoadmapItem[]
-  storageLocations StorageLocation[]
-  storedPieces     StoredPiece[]
-  buildTemplates   BuildTemplate[]
-  labourTypes      LabourType[]
-  incidents        Incident[]           @relation("EntityIncidents")
-  hsReportToken    String?              @unique // the space's no-login accident/incident form (/report-incident/<token>)
-  machines         Machine[]
-  disciplines      WorkshopDiscipline[]
-  complianceItems  ComplianceItem[]
-  spaceKind        String               @default("workshop") // workshop (TWS) | rentals (PSG Rentals & Crew): which tools its space shows
-  rentalProducts   RentalProduct[]
-  rentalPackages   RentalPackage[]
-  rentalHires      RentalHire[]
-  crewRates        CrewRate[]
-  staffProfiles    StaffProfile[]
+  hasSpace            Boolean              @default(false)
+  slug                String?              @unique // web address of the space, e.g. "tws" → /spaces/tws
+  shortName           String? // e.g. "TWS"
+  color               String? // theme colour, #rrggbb
+  logoKey             String? // logo in R2…
+  logoData            String? // …or in the database (base64) when R2 isn't set up
+  logoMime            String?
+  address             String? // letterhead on its documents (e.g. TWS sales quotes)
+  phone               String?
+  members             User[]               @relation("UserHomeEntity")
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  opportunities       Opportunity[]
+  productions         Production[]
+  targets             RevenueTarget[]
+  quotes              Quote[]
+  quoteTemplates      QuoteTemplate[]
+  jobs                Job[]
+  stockItems          StockItem[]
+  purchaseOrders      PurchaseOrder[]
+  spacePosts          SpacePost[]
+  spacePhotos         SpacePhoto[]
+  buildVotes          BuildVote[]
+  funSubmissions      FunSubmission[]
+  roadmapItems        RoadmapItem[]
+  storageLocations    StorageLocation[]
+  storedPieces        StoredPiece[]
+  buildTemplates      BuildTemplate[]
+  labourTypes         LabourType[]
+  incidents           Incident[]           @relation("EntityIncidents")
+  hsReportToken       String?              @unique // the space's no-login accident/incident form (/report-incident/<token>)
+  machines            Machine[]
+  disciplines         WorkshopDiscipline[]
+  complianceItems     ComplianceItem[]
+  spaceKind           String               @default("workshop") // workshop (TWS) | rentals (PSG Rentals & Crew): which tools its space shows
+  rentalProducts      RentalProduct[]
+  rentalPackages      RentalPackage[]
+  rentalHires         RentalHire[]
+  crewRates           CrewRate[]
+  staffProfiles       StaffProfile[]
 }
 
 // An entity's revenue target for a calendar year
@@ -1384,6 +1385,7 @@ model Job {
   pmUser          User?             @relation("JobPm", fields: [pmUserId], references: [id], onDelete: SetNull)
   labelTitle      String? // the production name on its scenery labels (TWS stage rework step 5); else the production or build title
   labelSubtitle   String? // the second line, e.g. "UK TOUR"
+  confirmAlerted  Boolean           @default(false) // the "build confirmed" email has gone out (once per build)
   links           JobLink[]
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt

@@ -11,6 +11,7 @@ import { buildWorkCheck, scenicWorkCheck } from "@/lib/pieceServer";
 import { finalApprovalCheck } from "@/lib/approvalServer";
 import { packagedCheck } from "@/lib/packageServer";
 import { finishedCheck } from "@/lib/deliveryServer";
+import { confirmAlertIfDue } from "@/lib/confirmAlerts";
 
 /** What a stage needs before it can be marked complete (null = nothing more). */
 const COMPLETE_CHECKS: Partial<Record<BuildStage, (jobId: number) => Promise<string | null>>> = {
@@ -98,7 +99,7 @@ export async function startStage(jobId: number, stage: BuildStage, who: Who, ove
   if (stage === "confirmation") await closeEarlier(jobId, stage, who.userId);
   await prisma.jobStage.create({ data: { jobId, stage, openedById: who.userId } });
   await log(jobId, who.userId, `Started ${buildStageLabel(stage)}`);
-  await afterChange(jobId);
+  await afterChange(jobId, who.userId);
   return { ok: true };
 }
 
@@ -115,7 +116,7 @@ export async function completeStage(jobId: number, stage: BuildStage, who: Who):
   const next: Partial<Record<BuildStage, BuildStage>> = { quote: "confirmation", finished: "delivery" };
   const follow = next[stage];
   if (follow && !(await prisma.jobStage.count({ where: { jobId, stage: follow } }))) await prisma.jobStage.create({ data: { jobId, stage: follow, openedById: who.userId } });
-  await afterChange(jobId);
+  await afterChange(jobId, who.userId);
   return { ok: true };
 }
 
@@ -125,7 +126,7 @@ export async function reopenStage(jobId: number, stage: BuildStage, who: Who): P
   if (!row || row.status !== "done") return { error: `${buildStageLabel(stage)} isn't complete`, status: 409 };
   await prisma.jobStage.update({ where: { id: row.id }, data: { status: "open", completedAt: null, completedById: null } });
   await log(jobId, who.userId, `Reopened ${buildStageLabel(stage)}`);
-  await afterChange(jobId);
+  await afterChange(jobId, who.userId);
   return { ok: true };
 }
 
@@ -163,13 +164,15 @@ export async function moveBuildTo(jobId: number, stage: BuildStage, who: Who, ov
   const keep = new Set(want.map(s => s.stage));
   await prisma.jobStage.deleteMany({ where: { jobId, stage: { notIn: [...keep] } } });
   if (normStage(current?.stage) !== stage) await log(jobId, who.userId, `Moved to ${buildStageLabel(stage)}`);
-  await afterChange(jobId);
+  await afterChange(jobId, who.userId);
   return { ok: true };
 }
 
-/** After any change: the headline, and past the Quote stage pencilled dates become bookings. */
-async function afterChange(jobId: number) {
+/** After any change: the headline; past the Quote stage pencilled dates become bookings; once
+ * Confirmation is complete, the workshop's list is emailed (once). */
+async function afterChange(jobId: number, userId: number | null) {
   const before = await prisma.job.findUnique({ where: { id: jobId }, select: { stage: true } });
   const h = await syncHeadline(jobId);
   if (before?.stage === "quote" && h && h !== "quote") await confirmPencils(jobId);
+  await confirmAlertIfDue(jobId, userId).catch(e => console.error("[confirm-alert]", e instanceof Error ? e.message : e));
 }

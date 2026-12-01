@@ -216,6 +216,8 @@ They never see recipes, methods, tags or rounds that haven't been sent.
 
 **Build jobs** lists every TWS build, sorted by due-out date. Use **Live**, **Complete**, **Cancelled** or **All** to filter. If you can see money, you also see price, spend and margin.
 
+**Emailed when a build is confirmed**, at the top, lists who hears when a build is confirmed: when its Confirmation stage is marked complete, or the build is moved past it. Each person gets an email (once the Hub can send email) and a Hub notification, once per build, with a link to it. Admins choose who's on the list with **+ Add someone** and **Remove**.
+
 ## Starting a new build
 
 1. Click **+ New build job** on the home page or the build jobs list.

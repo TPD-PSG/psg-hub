@@ -18,6 +18,7 @@ import HelpLink from "@/components/HelpLink";
 import UserNav from "@/components/UserNav";
 import { activeKey, navFor, navPages, PRODUCTION_GROUPS, type NavGroup } from "@/lib/newLookNav";
 import { SectionMenu } from "@/components/nl";
+import { useDialogFocus } from "@/components/useDialogFocus";
 import { DEFAULT_HIDDEN_SECTIONS, parsePerms } from "@/lib/permissions";
 
 
@@ -130,17 +131,28 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
       </nav>
 
       {more && (
-        <div className="nl-phone-only fixed inset-0 z-50 overflow-y-auto flex-col" role="dialog" aria-modal="true" aria-label="Menu" style={{ background: "var(--nl-nav)" }}
-          onClickCapture={e => { if ((e.target as HTMLElement).closest("a")) setMore(false); }}>
-          <div className="flex items-center justify-between px-4 h-14" style={{ borderBottom: "1px solid var(--nl-border)" }}>
-            <span className="nl-caps" style={{ color: "var(--nl-text)" }}>Menu</span>
-            <button type="button" onClick={() => setMore(false)} aria-label="Close menu" className="nl-focus p-2"><Icon icon={X} /></button>
-          </div>
+        <PhoneMenu onClose={() => setMore(false)}>
           <SidebarNav groups={groups} active={active} pathname={pathname} count={count} spaces={spaces} expandAll />
-        </div>
+        </PhoneMenu>
       )}
 
-      {search && <SearchPalette groups={groups} onClose={() => setSearch(false)} />}
+      {search && <SearchPalette groups={groups} userId={(session?.user as { id?: string } | undefined)?.id ?? "anon"} onClose={() => setSearch(false)} />}
+    </div>
+  );
+}
+
+// The phone menu: focus goes into it, stays in it, Escape closes it and focus goes back (audit 1 Dec)
+function PhoneMenu({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, onClose);
+  return (
+    <div ref={box} className="nl-phone-only fixed inset-0 z-50 overflow-y-auto flex-col" role="dialog" aria-modal="true" aria-label="Menu" style={{ background: "var(--nl-nav)" }}
+      onClickCapture={e => { if ((e.target as HTMLElement).closest("a")) onClose(); }}>
+      <div className="flex items-center justify-between px-4 h-14" style={{ borderBottom: "1px solid var(--nl-border)" }}>
+        <span className="nl-caps" style={{ color: "var(--nl-text)" }}>Menu</span>
+        <button type="button" onClick={onClose} aria-label="Close menu" className="nl-focus p-2"><Icon icon={X} /></button>
+      </div>
+      {children}
     </div>
   );
 }
@@ -218,19 +230,25 @@ function Rail({ groups, active, onSearch }: { groups: NavGroup[]; active: string
 
 // ── Search ────────────────────────────────────────────────────────────────────
 
-const RECENT_KEY = "nl-recent-search";
-function readRecent(): Hit[] { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); } catch { return []; } }
+// Recent searches are kept per person, so the next person on a shared computer doesn't see them (audit 1 Dec)
+const recentKey = (userId: string) => `nl-recent-search:${userId}`;
+function readRecent(key: string): Hit[] { try { return JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; } }
 
-function SearchPalette({ groups, onClose }: { groups: NavGroup[]; onClose: () => void }) {
+function SearchPalette({ groups, userId, onClose }: { groups: NavGroup[]; userId: string; onClose: () => void }) {
+  const key = recentKey(userId);
   const router = useRouter();
   const [q, setQ] = useState("");
   const [server, setServer] = useState<{ q: string; results: Hit[] }>({ q: "", results: [] });
-  const [recent] = useState<Hit[]>(() => (typeof window === "undefined" ? [] : readRecent()));
+  const [recent] = useState<Hit[]>(() => {
+    if (typeof window === "undefined") return [];
+    try { localStorage.removeItem("nl-recent-search"); } catch { /* the old shared list */ }
+    return readRecent(key);
+  });
   const [sel, setSel] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, onClose);
   const pages = useMemo(() => navPages(groups), [groups]);
 
-  useEffect(() => { input.current?.focus(); }, []);
   const text = q.trim().toLowerCase();
   // Pages from the menu match straight away; everything else comes from the server
   const pageHits: Hit[] = useMemo(() => (text.length < 2 ? [] : pages.filter(p => p.words.includes(text) || p.label.toLowerCase().includes(text)).slice(0, 5).map(p => ({ type: "Pages", label: p.label, href: p.href }))), [text, pages]);
@@ -245,27 +263,26 @@ function SearchPalette({ groups, onClose }: { groups: NavGroup[]; onClose: () =>
 
   const list = text.length >= 2 ? [...pageHits, ...(server.q === text ? server.results : [])] : recent;
   const go = useCallback((h: Hit) => {
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify([h, ...readRecent().filter(r => r.href !== h.href)].slice(0, 6))); } catch { /* not remembered */ }
+    try { localStorage.setItem(key, JSON.stringify([h, ...readRecent(key).filter(r => r.href !== h.href)].slice(0, 6))); } catch { /* not remembered */ }
     onClose();
     router.push(h.href);
-  }, [onClose, router]);
+  }, [onClose, router, key]);
 
   // Grouped by type, in the order the types first appear
   const types = [...new Set(list.map(h => h.type))];
   let n = -1;
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[10vh]" style={{ background: "rgba(0,4,30,0.7)" }} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Search" className="w-full max-w-xl flex flex-col" style={{ background: "var(--nl-panel)", border: "1px solid var(--nl-border)", maxHeight: "70vh" }}
+      <div ref={box} role="dialog" aria-modal="true" aria-label="Search" className="w-full max-w-xl flex flex-col" style={{ background: "var(--nl-panel)", border: "1px solid var(--nl-border)", maxHeight: "70vh" }}
         onKeyDown={e => {
-          if (e.key === "Escape") onClose();
-          else if (e.key === "ArrowDown") { e.preventDefault(); setSel(s => Math.min(s + 1, list.length - 1)); }
+          if (e.key === "ArrowDown") { e.preventDefault(); setSel(s => Math.min(s + 1, list.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setSel(s => Math.max(s - 1, 0)); }
           else if (e.key === "Enter" && list[sel]) { e.preventDefault(); go(list[sel]); }
         }}>
         <label className="nl-search" style={{ border: 0, borderBottom: "1px solid var(--nl-border)", minHeight: 52 }}>
           <Icon icon={Search} muted />
           <span className="sr-only">Search</span>
-          <input ref={input} type="search" value={q} onChange={e => { setQ(e.target.value); setSel(0); }} placeholder="Search productions, venues, people, invoices, pages…" />
+          <input type="search" value={q} onChange={e => { setQ(e.target.value); setSel(0); }} placeholder="Search productions, venues, people, invoices, pages…" />
           <span className="nl-kbd" aria-hidden="true">Esc</span>
         </label>
         <div className="overflow-y-auto py-2" role="listbox" aria-label="Results">

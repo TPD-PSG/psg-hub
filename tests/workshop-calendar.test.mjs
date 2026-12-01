@@ -44,6 +44,7 @@ export default () => run("workshop-calendar", async ({ db, users, login, results
     const s1 = await json(r);
     ok(r.status === 200 && s1.startDate.startsWith("2099-03-02") && s1.days === 3 && s1.user?.id === admin.id && s1.status === "on", "staff date, lengthen, staff and start a stage");
     ok((await a(`/api/spaces/wc-test/stages/${carp.id}`, { method: "PATCH", body: JSON.stringify({ days: 0 }) })).status === 400, "a stage is at least a day");
+    ok((await a(`/api/spaces/wc-test/stages/${carp.id}`, { method: "PATCH", body: JSON.stringify({ userId: 99999999 }) })).status === 400, "a stage's person has to be someone real who works here (audit 1 Dec)");
     ok((await a(`/api/spaces/wc-other/stages/${carp.id}`, { method: "PATCH", body: JSON.stringify({ days: 2 }) })).status === 404, "a stage can't be changed from another workshop's calendar");
     ok((await f(`/api/spaces/wc-test/stages/${carp.id}`, { method: "PATCH", body: JSON.stringify({ days: 2 }) })).status === 403, "freelancers can't move stages");
 

@@ -67,8 +67,11 @@ export async function scanOut(hireId: number, rawCode: unknown, userId: number):
     if (row.toScan <= 0) return { ok: false, message: `All ${row.fromUs} ${unit.product.name} for this hire are already scanned`, status: 409 };
   }
   const fresh = group.filter(g => !here.some(o => o.unitId === g.id));
+  // A unit that went out on this hire before and came back goes out again on its old row (audit 1 Dec)
+  const before = new Set((await prisma.rentalHireUnit.findMany({ where: { hireId: hire.id, unitId: { in: fresh.map(g => g.id) } }, select: { unitId: true } })).map(r => r.unitId));
   await prisma.$transaction([
-    prisma.rentalHireUnit.createMany({ data: fresh.map(g => ({ hireId: hire.id, unitId: g.id, outById: userId })) }),
+    prisma.rentalHireUnit.createMany({ data: fresh.filter(g => !before.has(g.id)).map(g => ({ hireId: hire.id, unitId: g.id, outById: userId })) }),
+    ...[...before].map(unitId => prisma.rentalHireUnit.update({ where: { hireId_unitId: { hireId: hire.id, unitId } }, data: { backAt: null, backById: null, condition: null, outById: userId, outAt: new Date() } })),
     ...(hire.status === "confirmed" ? [prisma.rentalHire.update({ where: { id: hire.id }, data: { status: "out" } })] : []), // the first scan sends it out
   ]);
   const inside = fresh.length - 1;

@@ -1,7 +1,7 @@
 // Change a stage (dates, length, person, status, discipline) or remove it
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { calendarStaff, stageFields, STAGE_SELECT } from "@/lib/workshopCalendar";
+import { calendarStaff, stageFields, stagePersonBlock, STAGE_SELECT } from "@/lib/workshopCalendar";
 
 async function find(slug: string, rawId: string) {
   const m = await calendarStaff(slug);
@@ -17,6 +17,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ slug: 
   if ("error" in r) return r.error;
   const f = stageFields(await req.json().catch(() => ({})));
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
+  const who = await stagePersonBlock(f.data.userId, r.m.space.id);
+  if (who) return NextResponse.json({ error: who }, { status: 400 });
   if (f.data.disciplineId && !(await prisma.workshopDiscipline.count({ where: { id: f.data.disciplineId as number, entityId: r.m.space.id } }))) return NextResponse.json({ error: "Pick a discipline" }, { status: 400 });
   // Done, moved or resized: a running-late flag no longer applies
   if (f.data.status === "done" || "startDate" in f.data || "days" in f.data) f.data.lateUntil = null;

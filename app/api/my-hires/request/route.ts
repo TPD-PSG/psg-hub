@@ -33,18 +33,27 @@ export async function POST(req: Request) {
   if (products.length !== new Set(lines.map((l: { productId: number }) => l.productId)).size) return bad("Something picked isn't on the rate card");
   const email = (await auth())?.user?.email ?? null;
   const year = outDate.getUTCFullYear();
-  const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: `H-${year}-` } }, select: { number: true } })).map(h => h.number);
-  const hire = await prisma.rentalHire.create({
-    data: {
-      entityId: company.id, number: nextHireNumber(year, existing), title, status: "quote", requestedAt: new Date(),
-      clientId: v.clientId, clientName: v.clientName, clientEmail: email, outDate, returnDate,
-      delivery: b.delivery || null, deliveryTo: b.delivery === "delivery" ? text(b.deliveryTo, 500) : null,
-      // What they wrote goes in our notes (never on the PDF): we decide what's on the quote
-      notes: [`Requested by ${v.name} (${v.clientName}) from their client login.`, notes].filter(Boolean).join("\n\n"),
-      lines: { create: lines.map((l: { productId: number; quantity: number }, i: number) => { const p = products.find(x => x.id === l.productId)!; return { productId: l.productId, quantity: l.quantity, dayRate: p.dayRate, weekRate: p.weekRate, sortOrder: i }; }) },
-    },
-    select: { id: true, entityId: true, createdById: true, number: true },
-  });
+  // Numbered like the team's own hires, trying the next number if one is taken at the same moment (audit 1 Dec)
+  let hire: { id: number; entityId: number; createdById: number | null; number: string } | null = null;
+  for (let attempt = 0; attempt < 3 && !hire; attempt++) {
+    const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: `H-${year}-` } }, select: { number: true } })).map(h => h.number);
+    try {
+      hire = await prisma.rentalHire.create({
+        data: {
+          entityId: company.id, number: nextHireNumber(year, existing), title, status: "quote", requestedAt: new Date(),
+          clientId: v.clientId, clientName: v.clientName, clientEmail: email, outDate, returnDate,
+          delivery: b.delivery || null, deliveryTo: b.delivery === "delivery" ? text(b.deliveryTo, 500) : null,
+          // What they wrote goes in our notes (never on the PDF): we decide what's on the quote
+          notes: [`Requested by ${v.name} (${v.clientName}) from their client login.`, notes].filter(Boolean).join("\n\n"),
+          lines: { create: lines.map((l: { productId: number; quantity: number }, i: number) => { const p = products.find(x => x.id === l.productId)!; return { productId: l.productId, quantity: l.quantity, dayRate: p.dayRate, weekRate: p.weekRate, sortOrder: i }; }) },
+        },
+        select: { id: true, entityId: true, createdById: true, number: true },
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code !== "P2002") throw e;
+    }
+  }
+  if (!hire) return bad("We couldn't log the request just now. Try again in a moment.");
   await tellRentalStaff(hire, `Quote request from ${v.clientName}: ${title}`, `${hire.number} · ${outDate.toISOString().slice(0, 10)} to ${returnDate.toISOString().slice(0, 10)}`);
   return NextResponse.json({ number: hire.number, hires: await clientHires(v.clientId) }, { status: 201 });
 }

@@ -45,11 +45,14 @@ export default () => run("build-quote", async ({ db, users, login, results }) =>
     q = await json(await a(`/api/quotes/${d.id}`));
     ok(q.lines.find(l => l.description.startsWith("Paint"))?.unitCost === 200 && d.notes.length === 0, "parts with no person now use the standard rate");
 
+    // A left-out option on the quote stays out of the build's figures (audit 1 Dec)
+    q = await json(await a(`/api/quotes/${d.id}`, { method: "PUT", body: JSON.stringify({ lines: [...q.lines, { section: "Option B", description: "Extra flat", quantity: 1, unitCost: 100, unitPrice: 300, leaveOut: true }] }) }));
+    q.lines = q.lines.filter(l => !l.leaveOut);
     // Accepting it
     await a(`/api/quotes/${d.id}`, { method: "PUT", body: JSON.stringify({ status: "accepted" }) });
     const jd = (await json(await a(`/api/jobs/${J}`))).job;
     const net = q.lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0), cost = q.lines.reduce((s, l) => s + l.quantity * l.unitCost, 0);
-    ok(jd.figures.price === net && jd.figures.priceFrom === "quote" && Math.abs(jd.figures.quotedCost - cost) < 0.01, "accepted: the build's price and quoted cost come from it");
+    ok(jd.figures.price === net && jd.figures.priceFrom === "quote" && Math.abs(jd.figures.quotedCost - cost) < 0.01, "accepted: the build's price and quoted cost come from it, leaving out the left-out option");
     ok(jd.stage === "confirmation", "the build moves from Quote to Confirmation");
 
     // A quote started from the Quotes page for a build

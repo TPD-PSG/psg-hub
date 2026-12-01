@@ -19,6 +19,8 @@ export default () => run("quote-items", async ({ users, login, results }) => {
       { section: "Main", description: "Fixings", quantity: 1, unitPrice: 20, hidePrice: true, kind: "material" },
     ]);
     ok(p.lines[1].leaveOut === true && p.lines[2].leaveOut === false, "leaving out is per item: every line of the item goes");
+    const solo = q.parseQuoteLines([{ description: "Optional extra", quantity: 1, unitPrice: 80, leaveOut: true }, { description: "Main build", quantity: 1, unitPrice: 500 }]);
+    ok(solo.lines[0].leaveOut === true && solo.lines[1].leaveOut === false, "a line with no item can be left out on its own (audit 1 Dec)");
     ok(p.lines[2].hidePrice === true && p.lines[2].kind === "material" && p.lines[0].kind === "misc", "line type and mutes are kept");
 
     let r = await a("/api/quotes", { method: "POST", body: JSON.stringify({ title: "QI test quote" }) });

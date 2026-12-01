@@ -50,7 +50,9 @@ export default () => run("rentals-pricing", async ({ db, users, login, results }
     ok((await send(m, `/api/rentals/hires/${gala.id}/invoice`, "POST")).status === 400, "a quote can't be invoiced until it's confirmed");
     await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { status: "confirmed" });
     ok((await send(f, `/api/rentals/hires/${gala.id}/invoice`, "POST")).status === 403, "a freelancer can't raise an invoice");
-    r = await send(m, `/api/rentals/hires/${gala.id}/invoice`, "POST");
+    const [r1, r2] = await Promise.all([send(m, `/api/rentals/hires/${gala.id}/invoice`, "POST"), send(m, `/api/rentals/hires/${gala.id}/invoice`, "POST")]);
+    r = r1.status === 201 ? r1 : r2;
+    ok((await db.companyInvoice.count({ where: { reference: gala.number } })) === 1, "two clicks at once raise one invoice (audit 1 Dec)");
     let h = await json(r);
     let inv = h.invoice && await db.companyInvoice.findUnique({ where: { id: h.invoice.id } });
     ok(r.status === 201 && inv?.type === "sales" && inv.reference === gala.number && inv.party === "The Lowry" && inv.netAmount === 1449 && inv.vatAmount === 289.8 && inv.status === "draft", "raising the invoice puts a draft sales invoice in Finance for the hire's total");

@@ -49,8 +49,10 @@ export default () => run("rentals-clients", async ({ db, users, login, results }
 
     // Accepting
     const before = await db.notification.count({ where: { userId: admin.id } });
-    r = await send(c, `/api/my-hires/${gala.id}/accept`, "POST");
+    const [ra, rb] = await Promise.all([send(c, `/api/my-hires/${gala.id}/accept`, "POST"), send(c, `/api/my-hires/${gala.id}/accept`, "POST")]);
+    r = ra.status === 200 ? ra : rb;
     h = (await json(r)).hires.find(x => x.id === gala.id);
+    ok((await db.notification.count({ where: { userId: admin.id, title: { contains: `accepted ${gala.number}` } } })) === 1, "a double tap on Accept tells the team once (audit 1 Dec)");
     ok(r.status === 200 && h.acceptedAt && /client/.test(h.acceptedBy), "the client accepts the quote");
     ok((await db.rentalHire.findUnique({ where: { id: gala.id } })).status === "quote", "accepting doesn't confirm it: the team does");
     ok((await db.notification.count({ where: { userId: admin.id } })) > before, "PSG is told (the space's people, else admins)");

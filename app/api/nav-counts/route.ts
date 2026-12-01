@@ -22,7 +22,7 @@ export async function GET() {
     can("tasks") ? prisma.task.count({ where: { assigneeUserId: id, status: { not: "done" } } }) : null,
     can("productions") ? prisma.production.count({ where: prodWhere }) : null,
     can("bd") ? prisma.opportunity.count({ where: { stage: { notIn: ["won", "lost"] }, ...(limit ? { entityId: { in: limit } } : {}) } }) : null,
-    can("finance") ? prisma.productionExpense.count({ where: { status: "pending" } }) : null,
+    can("finance") ? prisma.productionExpense.count({ where: { status: "pending", ...(limit ? { productionLink: { entityId: { in: limit } } } : {}) } }) : null,
   ]);
   return NextResponse.json({ tasks, productions, deals, finance });
 }

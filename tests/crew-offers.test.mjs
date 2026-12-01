@@ -73,6 +73,7 @@ export default () => run("crew-offers", async ({ db, users, login, results }) =>
     ok(charge?.quantity === 2, "booking Ann (who hadn't answered, but said yes on the phone) makes it 2 × £250");
     ok((await send(m, `/api/crew-offers/${offerOf("Cat").id}`, "PATCH", { action: "answer", status: "available" })).status === 200, "Cat's changed her mind (noted by the team)");
     ok((await send(m, `/api/crew-offers/${offerOf("Cat").id}`, "PATCH", { action: "book" })).status === 409, "but both places are booked");
+    ok((await db.crewOffer.count({ where: { jobId: job.id, status: "booked" } })) === 2, "…and never more than the places, even with clicks at once (audit 1 Dec)");
     v = await json(await anon(`/api/crew-offer/${offers.Cat.token}`));
     ok(!v.canAnswer && /filled/.test(v.message), "Cat's link now says the job's been filled");
     v = await json(await anon(`/api/crew-offer/${offers.Bob.token}`));

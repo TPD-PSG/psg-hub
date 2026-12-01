@@ -49,6 +49,16 @@ export function stageFields(body: Record<string, unknown>): { data: Record<strin
   return { data };
 }
 
+/** Someone who can be put on a stage in this workshop: PSG staff, or this workshop's own staff
+ *  logins (audit 1 Dec: any number used to be taken). Null means fine, or why not. */
+export async function stagePersonBlock(userId: unknown, entityId: number): Promise<string | null> {
+  if (userId == null) return null;
+  const u = await prisma.user.findFirst({ where: { id: Number(userId) || 0, deactivatedAt: null }, select: { role: true, homeEntityId: true } });
+  if (!u) return "Pick someone from the list";
+  if (u.role === "admin" || u.role === "member" || (u.role === "freelancer" && u.homeEntityId === entityId)) return null;
+  return "Pick someone who works in this workshop";
+}
+
 // ── Running late and reschedule requests (part 2) ────────────────────────────
 
 /** Who handles a workshop's requests: people ticked as its workshop managers (its own team, or

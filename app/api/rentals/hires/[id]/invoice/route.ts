@@ -28,7 +28,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   } else {
     const issued = new Date(); issued.setUTCHours(0, 0, 0, 0);
     const inv = await prisma.companyInvoice.create({ data: { type: "sales", reference: hire.number, status: "draft", issueDate: issued, dueDate: invoiceDue(hire.paymentTerms, issued, hire.outDate), ...details } });
-    await prisma.rentalHire.update({ where: { id: hire.id }, data: { invoiceId: inv.id } });
+    // Only one can be linked: a second click at the same moment drops its own copy (audit 1 Dec)
+    const linked = await prisma.rentalHire.updateMany({ where: { id: hire.id, invoiceId: null }, data: { invoiceId: inv.id } });
+    if (!linked.count) await prisma.companyInvoice.delete({ where: { id: inv.id } });
   }
   return NextResponse.json(await hireOut((await prisma.rentalHire.findUnique({ where: { id }, include: HIRE_INCLUDE }))!), { status: hire.invoice ? 200 : 201 });
 }

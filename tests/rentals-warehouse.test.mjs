@@ -84,6 +84,15 @@ export default () => run("rentals-warehouse", async ({ db, users, login, results
     r = await send(m, `${S}/checkin`, "POST", { barcode: "WH1" });
     ok(r.status === 200 && /back in/.test((await json(r)).message), "quick check-in: a unit goes back on whichever hire it was out on");
     ok((await send(m, `${S}/checkin`, "POST", { barcode: "WH1" })).status === 409, "a unit that's already back says so");
+    // Out, back and out again on the same hire, with another unit still out (audit 1 Dec: this used to be a server error)
+    const lamp = await json(await send(m, `${S}/products`, "POST", { name: "Again lamp", dayRate: 10, barcodes: "AG1\nAG2\nAG3" }));
+    const again = await json(await send(m, `${S}/hires`, "POST", { title: "Again", outDate: "2027-07-01", returnDate: "2027-07-02", lines: [{ productId: lamp.id, quantity: 3 }] }));
+    await send(m, `/api/rentals/hires/${again.id}`, "PATCH", { status: "confirmed" });
+    await scan(again.id, "AG1"); await scan(again.id, "AG2");
+    await send(m, `${S}/checkin`, "POST", { barcode: "AG1" });
+    r = await scan(again.id, "AG1");
+    const ag1 = lamp.units.find(x => x.barcode === "AG1");
+    ok(r.status === 200 && (await db.rentalHireUnit.count({ where: { hireId: again.id, unitId: ag1.id, backAt: null } })) === 1, "a unit that came back can go out again on the same hire");
     r = await scan(show.id, "WH2", "in");
     ok(r.status === 200 && /out on .*H-/.test((await json(r)).message), "checking in on the wrong hire still works, and says which hire it was on");
     let view = await json(await m(`/api/rentals/hires/${gala.id}/warehouse`));

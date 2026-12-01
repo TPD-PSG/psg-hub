@@ -22,7 +22,8 @@ export async function requireJobViewer(): Promise<JobViewer | { error: NextRespo
 }
 
 // Newest decision first, so a job's accepted quote is always the latest one accepted (audit round 2)
-const QUOTE_LINES = { orderBy: { decidedAt: "desc" as const }, select: { id: true, number: true, status: true, vatRate: true, lines: { select: { quantity: true, unitCost: true, unitPrice: true } } } };
+// (leaveOut too, so items left out of the quote stay out of the build's price and margin: audit 1 Dec)
+const QUOTE_LINES = { orderBy: { decidedAt: "desc" as const }, select: { id: true, number: true, status: true, vatRate: true, lines: { select: { quantity: true, unitCost: true, unitPrice: true, leaveOut: true } } } };
 const VARIATION_LINES = { where: { status: "approved" }, select: { status: true, lines: { select: { quantity: true, unitCost: true, unitPrice: true } } } };
 
 async function psgExpensesFor(productionIds: number[]) {

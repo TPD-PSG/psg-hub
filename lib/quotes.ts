@@ -49,9 +49,10 @@ export function parseQuoteLines(raw: unknown): { lines: (LineInput & LineDisplay
     const kind = LINE_KINDS.some(k => k.key === r.kind) ? (r.kind as string) : defaultKind(l.section, l.unit);
     return { ...l, kind, hideLine: r.hideLine === true, hidePrice: r.hidePrice === true, leaveOut: r.leaveOut === true };
   });
-  // Leaving out is per item: if any line of an item is left out, the whole item is
-  const out = new Set(lines.filter(l => l.leaveOut).map(l => (l.section ?? "").toLowerCase()));
-  for (const l of lines) l.leaveOut = out.has((l.section ?? "").toLowerCase()) && !!l.section;
+  // Leaving out is per item: if any line of an item is left out, the whole item is. A line with no
+  // item is left out on its own (audit 1 Dec: it used to be quietly put back in)
+  const out = new Set(lines.filter(l => l.leaveOut && l.section).map(l => (l.section ?? "").toLowerCase()));
+  for (const l of lines) l.leaveOut = l.section ? out.has(l.section.toLowerCase()) : l.leaveOut;
   return { lines };
 }
 

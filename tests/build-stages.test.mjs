@@ -72,6 +72,10 @@ export default () => run("build-stages", async ({ db, users, login, results }) =
     // Mark as complete, notes, reopen
     ok((await post({ stage: "finished", action: "start" })).status === 409, "Finished can't start while stages are under way");
     ok((await post({ stage: "packaged", action: "complete" })).status === 409, "a stage that hasn't started can't be completed");
+    // (Staffing needs everyone booked before it can be completed: step 2)
+    ok(/booked|staff/.test((await json(await post({ stage: "staffing", action: "complete" }))).error ?? ""), "Staffing can't be completed with nobody on the build");
+    const sp = await db.staffProfile.create({ data: { entityId: made.entity.id, name: "Stages test carpenter" } });
+    await db.buildStaff.create({ data: { jobId: job.id, profileId: sp.id, department: "carpentry", status: "booked", days: 2 } });
     d = await json(await post({ stage: "staffing", action: "complete" }));
     ok(state(d, "staffing").status === "done" && state(d, "staffing").completedBy && state(d, "technical_design").status === "open", "marking Staffing complete takes it off; the others carry on");
     ok((await post({ stage: "staffing", action: "notes", notes: "All booked" })).status === 200 && state(await json(await m(S)), "staffing").notes === "All booked", "a stage keeps its own notes");

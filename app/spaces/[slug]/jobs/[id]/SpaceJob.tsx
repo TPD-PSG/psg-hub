@@ -18,6 +18,7 @@ import { card, h2, muted } from "@/lib/twsUi";
 import type { PartRow, Option, JobPhoto, JobMaterials } from "./spaceJobTypes";
 import JobHeader from "./JobHeader";
 import StagePanel from "./StagePanel";
+import StaffingPanel from "./StaffingPanel";
 import type { BuildStage } from "@/lib/buildStages";
 import type { StageRow } from "@/lib/jobStages";
 import QuoteVsActual from "./QuoteVsActual";
@@ -61,6 +62,8 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
   // A stage page shows the panels for that stage's work; the overview shows them all
   const show = (panel: Panel) => !stage || STAGE_PANELS[stage].includes(panel);
   const onStages = (s: StageRow[]) => { setStages(s); reload(); };
+  // Staffing changes whether the Staffing stage can be marked complete
+  const refreshStages = async () => { const r = await fetch(`/api/jobs/${job.id}/stages`).catch(() => null); if (r?.ok) setStages((await r.json()).stages); };
 
   return (
     <>
@@ -73,6 +76,9 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
           {show("money") && seeMoney && f && <QuoteVsActual space={space} jobId={initial.id} job={job} f={f} busy={busy} />}
 
           {show("variations") && seeMoney && <Variations jobId={job.id} entityId={space.id} isAdmin={me.isAdmin} hasClient={!!job.client} initial={initialVariations} onChange={reload} />}
+
+          {/* Staffing: heads and staff per department, booked or not */}
+          {show("staffing") && <StaffingPanel key={stages.find(s => s.stage === "staffing")?.status} jobId={job.id} slug={space.slug} onChange={refreshStages} />}
 
           {/* Drawings for client sign-off (the build gate) */}
           {show("drawings") && <DrawingRegister jobId={initial.id} initial={initialDrawings} isAdmin={me.isAdmin} onBlockers={setBlockers} />}
@@ -115,13 +121,13 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
   );
 }
 
-type Panel = "money" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
+type Panel = "staffing" | "money" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
 /** Which of the build's panels each stage page shows (more of each stage's own tools come in later steps) */
 const STAGE_PANELS: Record<BuildStage, Panel[]> = {
   quote: ["money", "variations", "parts"],
   confirmation: ["design", "collection", "money"],
   technical_design: ["drawings", "design", "files"],
-  staffing: ["parts", "days"],
+  staffing: ["staffing", "parts", "days"],
   sampling: ["design", "photos"],
   build: ["parts", "materials", "drawings", "snags", "photos", "certs"],
   scenic: ["parts", "snags", "photos", "certs"],

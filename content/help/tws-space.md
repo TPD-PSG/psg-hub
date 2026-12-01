@@ -9,7 +9,7 @@ paths: /spaces/*, /spaces/*/board, /spaces/*/jobs
 
 The Workshop Stoke (TWS) has its own space in the PSG Hub, with its own logo, colours and menu. It uses the same login and data as the rest of the Hub.
 
-The menu down the left lists the space's own pages: **Home**, **My work**, **Build board**, **Build jobs**, **Planner**, **Workshop calendar**, **Quotes**, **Materials & kit**, **Storage**, **Aftercare**, **Safety**, **Tablet mode**, **Noticeboard**, **Fun Corner** and **Roadmap**. On a phone, tap the three lines at the top left. **Shared with PSG** links to **My tasks**, **Calendar** and **Help desk**.
+The menu down the left lists the space's own pages: **Home**, **My work**, **Build board**, **Build jobs**, **Planner**, **Workshop calendar**, **Staff**, **Quotes**, **Materials & kit**, **Storage**, **Aftercare**, **Safety**, **Tablet mode**, **Noticeboard**, **Fun Corner** and **Roadmap**. On a phone, tap the three lines at the top left. **Shared with PSG** links to **My tasks**, **Calendar** and **Help desk**.
 
 ## Who sees what
 
@@ -52,6 +52,49 @@ Quote and Confirmation come first, one after the other: marking the Quote as com
 Each stage has its own page: click it in the band of stages at the top of a build. The page shows whether the stage is not started, under way or complete, with buttons to **Start**, **Mark as complete** or **Reopen**. It has notes for that stage, and the build's tools for that stage's work: for example drawings on Technical Design, parts and materials on Build, and storage on Packaged. The build's main page still shows everything.
 
 Build and every stage after it can't start until the build's drawings are signed off. An admin can override this with a reason, which is noted on the build. Builds from before 1 December 2026 keep their place, and their old Finish stage is now Scenic.
+
+## Staff
+
+**Staff** lists everyone who can be booked on builds: employees and regular freelancers. Each person has:
+
+- A photo.
+- Phone and email.
+- Their main, second and third discipline (Carpentry, Fabrication, Scenic, Prop Making or Crew).
+- Their experience: Apprentice, Junior, Experienced, Senior or Head of department.
+- The dates they're available.
+- Day, week and month rates.
+
+Only workshop managers and admins see or change rates.
+
+Click **+ Add a staff member** to add someone. Anyone with an email gets a basic Hub login: they're sent an invite to set a password, and the invite link also shows on screen so you can send it yourself (it works for 7 days). With a login they see **My work**, **Safety**, the **Noticeboard** and **Fun Corner**, including the builds they're on. Someone who already has a Hub login isn't invited again. Use **Give them a login** or **Send again** if they need a fresh link.
+
+**Remove** deletes someone who's never been on a build. Anyone who has been on a build is kept as "not in use", so the build keeps its record; **Use again** brings them back.
+
+## The Staffing stage
+
+The **Staffing** stage page lists each department with its head and staff:
+
+| Department | Head | Staff |
+|---|---|---|
+| Carpentry | Head of Carpentry | Carpenters |
+| Fabrication | Head of Fabrication | Fabricators |
+| Scenic | Head of Scenic | Scenic artists |
+| Prop Making | Head of Prop Making | Prop makers |
+| Crew | Loadmaster | Crew |
+
+Click **+ Head of …** or **+ Add to …**, type a name to search the workshop's staff, and pick someone. People whose main discipline matches come first. **+ Someone new** adds a staff profile there and then.
+
+For each person, set:
+
+- **Contacted**, **Pencil** or **Booked**.
+- Their days.
+- The pieces they're on, under **Pieces**.
+
+**Make head** swaps who heads the department; there's one head per department.
+
+The table at the top compares the days assigned to each department with the labour days on the quote's items (8 hours a day), showing what's left or how far over.
+
+The Staffing stage can only be marked complete once everyone on it is **Booked**.
 
 ## Build jobs list
 

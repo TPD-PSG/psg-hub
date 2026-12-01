@@ -58,3 +58,7 @@ On a stage that is yours:
 - **Ask to reschedule**: give a new start, how many days and a reason, then click **Send**. A workshop manager approves or declines it. If they approve, the stage moves.
 
 While you wait, the stage shows "reschedule asked" with the dates you asked for. A late stage shows "running late" and the new finish date.
+
+## Builds you're on
+
+If the workshop has added you on its **Staff** page with the same email as your login, **Builds you're on** lists the builds you've been put on in their Staffing stage. Each shows your department or role, your days and how far the booking has got: **Contacted**, **Pencil** or **Booked**.

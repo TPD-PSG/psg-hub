@@ -3,6 +3,7 @@
 // My work: today's and coming parts first, each opening onto what's needed to make it (materials,
 // machines, drawings, design files), with the build's snags and photos alongside. Freelancers see
 // only this; staff can use it too for the parts planned for them.
+import { DEPARTMENTS, BOOKING } from "@/lib/staffing";
 import { useRef, useState } from "react";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import type { SpaceTheme } from "@/lib/spaces";
@@ -27,7 +28,8 @@ type Job = {
   checks: Snag[];
   photos: Photo[];
 };
-export type MyWorkPageData = { space: SpaceTheme; me: number; parts: Part[]; jobs: Job[] };
+type StaffBooking = { id: number; department: string; head: boolean; status: string; days: number | null; startDate: string | null; endDate: string | null; job: { id: number; number: string; title: string; endDate: string | null } };
+export type MyWorkPageData = { space: SpaceTheme; me: number; parts: Part[]; jobs: Job[]; bookings?: StaffBooking[] };
 
 const DAY = 86_400_000;
 const STAGES: Record<string, string> = { quote: "Quote", confirmation: "Confirmation", technical_design: "Technical design", build: "Build", finish: "Finish", delivery: "Delivery" };
@@ -135,6 +137,23 @@ export default function MyWork({ initial }: { initial: MyWorkPageData }) {
 
       <div className="px-4 sm:px-10 py-6 flex flex-col gap-8 max-w-4xl">
         {msg && <div role="status" className="text-sm font-semibold px-4 py-3" style={{ background: msg.bad ? "var(--tws-bad-bg)" : "var(--tws-char)", color: msg.bad ? "var(--tws-bad-ink)" : "#fff", borderLeft: `6px solid ${msg.bad ? "var(--tws-bad-ink)" : "var(--tws-accent)"}` }}>{msg.text}</div>}
+
+        {(initial.bookings?.length ?? 0) > 0 && (
+          <section style={card} className="flex flex-col gap-2" aria-labelledby="mw-bookings">
+            <h2 id="mw-bookings" style={caps} className="m-0">Builds you&apos;re on</h2>
+            <ul className="m-0 p-0 list-none flex flex-col">
+              {initial.bookings!.map(b => {
+                const dep = DEPARTMENTS.find(d => d.key === b.department);
+                return (
+                  <li key={b.id} className="py-2 flex flex-wrap justify-between gap-2 text-sm" style={{ borderBottom: "1px solid var(--tws-line)" }}>
+                    <span><strong>{b.job.title}</strong> <span style={muted}>{b.job.number} · {b.head ? dep?.head : dep?.label}{b.days ? ` · ${b.days} day${b.days === 1 ? "" : "s"}` : ""}{b.startDate ? ` · from ${new Date(b.startDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}` : ""}</span></span>
+                    <span className="text-xs font-bold px-2 py-0.5" style={b.status === "booked" ? { background: "var(--tws-accent-light)" } : { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{BOOKING[b.status as keyof typeof BOOKING] ?? b.status}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         {parts.length === 0 && (
           <div style={card}>

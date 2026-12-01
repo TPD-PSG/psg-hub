@@ -511,6 +511,7 @@ model Entity {
   rentalPackages   RentalPackage[]
   rentalHires      RentalHire[]
   crewRates        CrewRate[]
+  staffProfiles    StaffProfile[]
 }
 
 // An entity's revenue target for a calendar year
@@ -1401,6 +1402,74 @@ model Job {
   clockEntries    ClockEntry[]
   logs            JobLog[]
   stageRows       JobStage[]
+  staffing        BuildStaff[]
+}
+
+// A workshop's staff profile (TWS stage rework step 2, 1 Dec 2026): employees and regular
+// freelancers who can be booked on builds. Anyone with an email gets a basic Hub login (an invite,
+// as a freelancer of this workshop); their login is the user with the same email. Rates are only
+// shown to workshop managers and admins.
+model StaffProfile {
+  id                  Int                 @id @default(autoincrement())
+  entityId            Int
+  entity              Entity              @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  name                String
+  email               String?
+  phone               String?
+  photoKey            String?
+  photoData           String? // base64 when file storage isn't set up
+  photoMime           String?
+  primaryDiscipline   String? // a department key: carpentry | fabrication | scenic | props | crew
+  secondaryDiscipline String?
+  tertiaryDiscipline  String?
+  experience          String? // apprentice | junior | experienced | senior | head
+  dayRate             Float?
+  weekRate            Float?
+  monthRate           Float?
+  notes               String?
+  archived            Boolean             @default(false)
+  invitedAt           DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  availability        StaffAvailability[]
+  bookings            BuildStaff[]
+
+  @@index([entityId])
+}
+
+// Dates a staff member is available (from and to, inclusive)
+model StaffAvailability {
+  id        Int          @id @default(autoincrement())
+  profileId Int
+  profile   StaffProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  fromDate  DateTime
+  toDate    DateTime
+  note      String?
+
+  @@index([profileId])
+}
+
+// Someone on a build's staffing: a department's head or one of its staff, with how far the booking
+// has got (contacted, pencil, booked), their days, and the pieces they're on.
+model BuildStaff {
+  id         Int          @id @default(autoincrement())
+  jobId      Int
+  job        Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profileId  Int
+  profile    StaffProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  department String // carpentry | fabrication | scenic | props | crew
+  head       Boolean      @default(false)
+  status     String       @default("contacted") // contacted | pencil | booked
+  days       Float?
+  startDate  DateTime?
+  endDate    DateTime?
+  pieces     String? // JSON list of BuildPart ids
+  notes      String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@unique([jobId, profileId, department])
+  @@index([profileId])
 }
 
 // A build's place in each stage it has started (TWS stage rework, 1 Dec 2026). Several can be open

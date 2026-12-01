@@ -52,11 +52,12 @@ export default function StagePanel({ jobId, base, stage, stages, onStages }: {
         </div>
         <div className="flex gap-2 flex-wrap">
           {row.status === "todo" && <button type="button" style={btnSolid} disabled={busy || !row.canStart} onClick={() => act("start")} title={row.why ?? undefined}>Start {row.label}</button>}
-          {row.status === "open" && <button type="button" style={btnSolid} disabled={busy} onClick={complete}>✓ Mark as complete</button>}
+          {row.status === "open" && <button type="button" style={btnSolid} disabled={busy || !!row.completeWhy} onClick={complete} title={row.completeWhy ?? undefined}>✓ Mark as complete</button>}
           {row.status === "done" && <button type="button" style={btnLine} disabled={busy} onClick={() => act("reopen")}>Reopen</button>}
         </div>
       </div>
       {row.status === "todo" && row.why && <p className="text-sm m-0" style={muted}>Not yet: {row.why}.</p>}
+      {row.status === "open" && row.completeWhy && <p className="text-sm m-0" style={muted}>Can be marked complete once everything&apos;s done: {row.completeWhy}.</p>}
 
       {gate && (
         <div role="alert" className="flex flex-col gap-2 px-4 py-3 text-sm" style={{ background: "var(--tws-warn-bg)", border: "1px solid var(--tws-warn-line)", color: "var(--tws-warn-ink)" }}>

@@ -5,8 +5,14 @@ import { prisma } from "@/lib/prisma";
 import { BUILD_STAGES, buildStageLabel, headline, normStage, startBlock, statesFromLegacy, moveTo, stageIndex, type BuildStage, type StageState } from "@/lib/buildStages";
 import { gateBlockers } from "@/lib/drawings";
 import { confirmPencils } from "@/lib/buildParts";
+import { staffingCompleteCheck } from "@/lib/staffServer";
 
-export type StageRow = { stage: BuildStage; label: string; together: boolean; status: "open" | "done" | "todo"; openedAt: string | null; completedAt: string | null; openedBy: string | null; completedBy: string | null; notes: string | null; canStart: boolean; why: string | null };
+/** What a stage needs before it can be marked complete (null = nothing more). */
+const COMPLETE_CHECKS: Partial<Record<BuildStage, (jobId: number) => Promise<string | null>>> = {
+  staffing: staffingCompleteCheck, // everyone booked
+};
+
+export type StageRow = { stage: BuildStage; label: string; together: boolean; status: "open" | "done" | "todo"; openedAt: string | null; completedAt: string | null; openedBy: string | null; completedBy: string | null; notes: string | null; canStart: boolean; why: string | null; completeWhy: string | null };
 
 const SELECT = { stage: true, status: true, openedAt: true, completedAt: true, notes: true, openedBy: { select: { name: true } }, completedBy: { select: { name: true } } } as const;
 
@@ -26,6 +32,8 @@ export async function ensureStages(jobId: number) {
 export async function stagesFor(jobId: number): Promise<StageRow[]> {
   const rows = await ensureStages(jobId);
   const states: StageState[] = rows.map(r => ({ stage: r.stage, status: r.status as "open" | "done" }));
+  const completeWhy = new Map<string, string | null>();
+  for (const r of rows) { const check = COMPLETE_CHECKS[r.stage as BuildStage]; if (check && r.status === "open") completeWhy.set(r.stage, await check(jobId)); }
   return BUILD_STAGES.map(s => {
     const r = rows.find(x => normStage(x.stage) === s.key);
     const why = r ? null : startBlock(s.key, states);
@@ -33,7 +41,7 @@ export async function stagesFor(jobId: number): Promise<StageRow[]> {
       stage: s.key, label: s.label, together: s.together, status: (r?.status as "open" | "done") ?? "todo",
       openedAt: r?.openedAt.toISOString() ?? null, completedAt: r?.completedAt?.toISOString() ?? null,
       openedBy: r?.openedBy?.name ?? null, completedBy: r?.completedBy?.name ?? null, notes: r?.notes ?? null,
-      canStart: !r && !why, why,
+      canStart: !r && !why, why, completeWhy: completeWhy.get(s.key) ?? null,
     };
   });
 }
@@ -89,6 +97,8 @@ export async function completeStage(jobId: number, stage: BuildStage, who: Who):
   const row = await prisma.jobStage.findUnique({ where: { jobId_stage: { jobId, stage } } });
   if (!row) return { error: `${buildStageLabel(stage)} hasn't been started`, status: 409 };
   if (row.status === "done") return { error: `${buildStageLabel(stage)} is already complete`, status: 409 };
+  const blocked = await COMPLETE_CHECKS[stage]?.(jobId);
+  if (blocked) return { error: `${buildStageLabel(stage)} can't be completed yet: ${blocked}`, status: 409 };
   await prisma.jobStage.update({ where: { id: row.id }, data: { status: "done", completedAt: new Date(), completedById: who.userId } });
   await log(jobId, who.userId, `Marked ${buildStageLabel(stage)} as complete`);
   const next: Partial<Record<BuildStage, BuildStage>> = { quote: "confirmation", finished: "delivery" };

@@ -65,9 +65,17 @@ export async function myWork(v: SpaceMember) {
     files: j.files.map(f => ({ ...f, url: `/api/spaces/${v.space.slug}/my-work/files/${f.id}` })),
     photos: j.photos.map(withUrl),
   }]));
+  // Builds they're on in Staffing (their staff profile has the same email as their login)
+  const me = await prisma.user.findUnique({ where: { id: v.userId }, select: { email: true } });
+  const bookings = me?.email ? await prisma.buildStaff.findMany({
+    where: { profile: { entityId: v.space.id, email: me.email.toLowerCase(), archived: false }, job: { status: "active" } },
+    select: { id: true, department: true, head: true, status: true, days: true, startDate: true, endDate: true, job: { select: { id: true, number: true, title: true, endDate: true } } },
+    orderBy: { createdAt: "desc" },
+  }) : [];
   return {
     parts: parts.map(p => ({ ...p, startDate: p.startDate?.toISOString() ?? null, machines: p.machines.map(m => m.machine) })),
     jobs: jobIds.map(id => byId.get(id)!).filter(Boolean),
+    bookings,
   };
 }
 export type MyWorkData = Awaited<ReturnType<typeof myWork>> & { space: SpaceMember["space"]; me: { id: number; name: string | null } };

@@ -19,6 +19,7 @@ import type { PartRow, Option, JobPhoto, JobMaterials } from "./spaceJobTypes";
 import JobHeader from "./JobHeader";
 import StagePanel from "./StagePanel";
 import StaffingPanel from "./StaffingPanel";
+import SamplingPanel from "./SamplingPanel";
 import type { BuildStage } from "@/lib/buildStages";
 import type { StageRow } from "@/lib/jobStages";
 import QuoteVsActual from "./QuoteVsActual";
@@ -80,6 +81,9 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
           {/* Staffing: heads and staff per department, booked or not */}
           {show("staffing") && <StaffingPanel key={stages.find(s => s.stage === "staffing")?.status} jobId={job.id} slug={space.slug} onChange={refreshStages} />}
 
+          {/* Scenic samples: rounds with the designer, approved samples per piece */}
+          {show("sampling") && <SamplingPanel jobId={job.id} onChange={refreshStages} />}
+
           {/* Drawings for client sign-off (the build gate) */}
           {show("drawings") && <DrawingRegister jobId={initial.id} initial={initialDrawings} isAdmin={me.isAdmin} onBlockers={setBlockers} />}
 
@@ -121,14 +125,14 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
   );
 }
 
-type Panel = "staffing" | "money" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
+type Panel = "staffing" | "sampling" | "money" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
 /** Which of the build's panels each stage page shows (more of each stage's own tools come in later steps) */
 const STAGE_PANELS: Record<BuildStage, Panel[]> = {
   quote: ["money", "variations", "parts"],
   confirmation: ["design", "collection", "money"],
   technical_design: ["drawings", "design", "files"],
   staffing: ["staffing", "parts", "days"],
-  sampling: ["design", "photos"],
+  sampling: ["sampling", "design", "photos"],
   build: ["parts", "materials", "drawings", "snags", "photos", "certs"],
   scenic: ["parts", "snags", "photos", "certs"],
   final_approval: ["photos", "variations"],

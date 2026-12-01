@@ -1,0 +1,159 @@
+// Scenic samples and the designer portal on the server (TWS stage rework step 3, 1 Dec 2026).
+// Staff see everything; the designer (a contact on the build with the designer or assistant
+// designer role and an email) sees only the rounds that have been sent to them, never the recipe
+// or method. Designers come in by their private link (no login) or by a Hub login with the same
+// email as the contact.
+import crypto from "crypto";
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { notify } from "@/lib/clientPortal";
+import { workshopManagers } from "@/lib/workshopCalendar";
+import { sendEmail, mailConfigured } from "@/lib/mail";
+import { tagsOf, samplingCompleteBlock, SAMPLE_STATUS, answerBlock, afterAnswer } from "@/lib/samples";
+import { spaceLogoUrl } from "@/lib/entities";
+import { NextResponse } from "next/server";
+import { staffForWorkshop } from "@/lib/staffServer";
+
+export const DESIGNER_ROLES = ["designer", "assistant_designer"];
+export const newPortalToken = () => crypto.randomBytes(24).toString("base64url");
+
+/** The build's designers (contacts with an email), each with a private link. */
+export async function designersOf(jobId: number) {
+  const contacts = await prisma.jobContact.findMany({ where: { jobId, role: { in: DESIGNER_ROLES } }, select: { id: true, name: true, email: true, role: true, portalToken: true } });
+  for (const c of contacts) if (c.email && !c.portalToken) c.portalToken = (await prisma.jobContact.update({ where: { id: c.id }, data: { portalToken: newPortalToken() }, select: { portalToken: true } })).portalToken;
+  const emails = contacts.map(c => c.email?.toLowerCase()).filter((e): e is string => !!e);
+  const users = emails.length ? await prisma.user.findMany({ where: { email: { in: emails }, deactivatedAt: null }, select: { id: true, email: true } }) : [];
+  return contacts.map(c => ({ ...c, userId: users.find(u => u.email.toLowerCase() === c.email?.toLowerCase())?.id ?? null }));
+}
+
+const imageUrl = (id: number, token?: string) => `/api/sample-images/${id}${token ? `?t=${encodeURIComponent(token)}` : ""}`;
+
+const SAMPLE_INCLUDE = {
+  images: { orderBy: [{ round: "asc" as const }, { createdAt: "asc" as const }], select: { id: true, round: true, caption: true, tags: true, createdAt: true } },
+  rounds: { orderBy: { round: "asc" as const } },
+  part: { select: { id: true, label: true } },
+};
+
+/** Everything for staff: samples by piece, with recipes, methods, every image and round. */
+export async function staffSamples(jobId: number) {
+  const [samples, parts, designers] = await Promise.all([
+    prisma.buildSample.findMany({ where: { jobId }, include: SAMPLE_INCLUDE, orderBy: { createdAt: "asc" } }),
+    prisma.buildPart.findMany({ where: { jobId }, select: { id: true, label: true }, orderBy: { createdAt: "asc" } }),
+    designersOf(jobId),
+  ]);
+  return {
+    parts,
+    designers: designers.map(d => ({ id: d.id, name: d.name, email: d.email, role: d.role, link: d.portalToken ? `/designer-link/${d.portalToken}` : null, hasLogin: !!d.userId })),
+    samples: samples.map(s => ({ ...s, images: s.images.map(i => ({ ...i, tags: tagsOf(i.tags), url: imageUrl(i.id) })) })),
+    completeBlock: samplingCompleteBlock(samples),
+  };
+}
+
+/** What the designer sees of a build: rounds sent to them, their answers, and approved samples. */
+export async function portalBuild(jobId: number, token?: string) {
+  const job = await prisma.job.findUnique({
+    where: { id: jobId },
+    select: { id: true, number: true, title: true, forProduction: { select: { name: true } }, entity: { select: { name: true, shortName: true, slug: true, color: true, logoMime: true, updatedAt: true, hasSpace: true } } },
+  });
+  if (!job) return null;
+  const samples = await prisma.buildSample.findMany({ where: { jobId, rounds: { some: {} } }, include: SAMPLE_INCLUDE, orderBy: { createdAt: "asc" } });
+  return {
+    job: { id: job.id, number: job.number, title: job.title, production: job.forProduction?.name ?? null },
+    workshop: job.entity ? { name: job.entity.name, color: job.entity.color, logoUrl: !job.entity.logoMime ? null : token ? `/api/designer-link/${encodeURIComponent(token)}/logo` : spaceLogoUrl({ ...job.entity, slug: job.entity.slug }) } : null,
+    samples: samples.map(s => {
+      const sentRounds = new Set(s.rounds.map(r => r.round));
+      return {
+        id: s.id, name: s.name, piece: s.part?.label ?? null, status: s.status, statusLabel: SAMPLE_STATUS[s.status as keyof typeof SAMPLE_STATUS] ?? s.status,
+        round: s.round, maxRounds: s.maxRounds, approvedImageId: s.approvedImageId, approvedAt: s.approvedAt, approvedBy: s.approvedBy,
+        rounds: s.rounds.map(r => ({ round: r.round, sentAt: r.sentAt, respondedAt: r.respondedAt, respondedBy: r.respondedBy, outcome: r.outcome, chosenImageId: r.chosenImageId, feedback: r.feedback,
+          images: s.images.filter(i => i.round === r.round).map(i => ({ id: i.id, caption: i.caption, url: imageUrl(i.id, token) })) })),
+        // (never the recipe, method or tags; only images in rounds that were sent)
+        waiting: s.status === "with_designer" && sentRounds.has(s.round),
+      };
+    }),
+  };
+}
+
+/** Builds a signed-in person is the designer on (their email is on a designer contact). */
+export async function designerJobsFor(email: string | null | undefined) {
+  if (!email) return [];
+  const rows = await prisma.jobContact.findMany({ where: { role: { in: DESIGNER_ROLES }, email: { equals: email.toLowerCase() }, job: { status: { not: "cancelled" } } }, select: { name: true, job: { select: { id: true, number: true, title: true, samples: { select: { status: true } } } } } });
+  const seen = new Set<number>();
+  return rows.filter(r => !seen.has(r.job.id) && seen.add(r.job.id)).map(r => ({ id: r.job.id, number: r.job.number, title: r.job.title, as: r.name, waiting: r.job.samples.filter(s => s.status === "with_designer").length }));
+}
+
+/** The signed-in designer for a build, or null. */
+export async function designerByLogin(jobId: number) {
+  const session = await auth();
+  const email = (session?.user as { email?: string } | undefined)?.email?.toLowerCase();
+  if (!email) return null;
+  return prisma.jobContact.findFirst({ where: { jobId, role: { in: DESIGNER_ROLES }, email }, select: { id: true, name: true, jobId: true } });
+}
+/** The designer behind a private link, or null. */
+export async function designerByToken(token: string) {
+  if (!/^[\w-]{20,64}$/.test(token)) return null;
+  return prisma.jobContact.findFirst({ where: { portalToken: token, role: { in: DESIGNER_ROLES } }, select: { id: true, name: true, jobId: true } });
+}
+
+/** Tell the designers a round is waiting: their Hub notifications, and email (with their link) when the Hub can send it. */
+export async function tellDesigners(jobId: number, what: string) {
+  const job = await prisma.job.findUnique({ where: { id: jobId }, select: { title: true } });
+  const ds = await designersOf(jobId);
+  await notify(ds.map(d => d.userId), { title: `Samples to look at: ${job?.title ?? "a build"}`, body: what, link: `/designer?job=${jobId}` });
+  if (!mailConfigured()) return 0;
+  const origin = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
+  let sent = 0;
+  for (const d of ds) {
+    if (!d.email || !d.portalToken) continue;
+    const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+    try {
+      await sendEmail({ to: d.email, subject: `Samples to look at: ${job?.title ?? "your build"}`, html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px"><p>Hi ${esc(d.name.split(/\s+/)[0])},</p><p>${esc(what)}</p><p><a href="${origin}/designer-link/${d.portalToken}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Look at the samples</a></p><p style="color:#5f626a;font-size:12px">The Workshop Stoke · this link is just for you.</p></div>` });
+      sent++;
+    } catch (e) { console.error("[samples] email", e instanceof Error ? e.message : e); }
+  }
+  return sent;
+}
+
+/** Tell the workshop (its managers and whoever made the sample) what the designer said. */
+export async function tellWorkshop(jobId: number, sampleCreatedBy: number | null, title: string, body: string | null) {
+  const job = await prisma.job.findUnique({ where: { id: jobId }, select: { entityId: true, entity: { select: { slug: true } } } });
+  if (!job?.entityId) return;
+  await notify([sampleCreatedBy, ...(await workshopManagers(job.entityId))], { title, body, link: job.entity?.slug ? `/spaces/${job.entity.slug}/jobs/${jobId}/stage/sampling` : null });
+}
+
+/** Why the Scenic Sampling stage can't be completed yet, or null. */
+export async function samplingCompleteCheck(jobId: number) {
+  return samplingCompleteBlock(await prisma.buildSample.findMany({ where: { jobId }, select: { status: true } }));
+}
+
+/**
+ * The designer answers a round: approve an image (it becomes the piece's approved sample), ask for
+ * the next round with feedback, or at the last round ask for more rounds.
+ */
+export async function answerSample(jobId: number, sampleId: number, b: Record<string, unknown>, byName: string): Promise<{ ok: true } | { error: string; status: number }> {
+  const s = await prisma.buildSample.findUnique({ where: { id: sampleId }, select: { id: true, jobId: true, name: true, status: true, round: true, maxRounds: true, createdById: true, images: { select: { id: true, round: true } } } });
+  if (!s || s.jobId !== jobId) return { error: "Not found", status: 404 };
+  const feedback = typeof b.feedback === "string" && b.feedback.trim() ? b.feedback.trim().slice(0, 3000) : null;
+  const chosen = Number(b.chosenImageId);
+  const chosenInRound = Number.isInteger(chosen) && s.images.some(i => i.id === chosen && i.round === s.round);
+  const why = answerBlock(s, b.outcome, chosenInRound, feedback);
+  if (why) return { error: why, status: s.status !== "with_designer" ? 409 : 400 };
+  const outcome = b.outcome as "approve" | "next" | "more";
+  const next = afterAnswer(s, outcome);
+  const now = new Date();
+  await prisma.sampleRound.update({ where: { sampleId_round: { sampleId: s.id, round: s.round } }, data: { respondedAt: now, respondedBy: byName.slice(0, 120), outcome, chosenImageId: chosenInRound ? chosen : null, feedback } });
+  await prisma.buildSample.update({ where: { id: s.id }, data: { status: next.status, round: next.round, ...(outcome === "approve" ? { approvedImageId: chosen, approvedAt: now, approvedBy: byName.slice(0, 120) } : {}) } });
+  const said = outcome === "approve" ? "approved" : outcome === "next" ? "asked for another round of" : "asked for more rounds of";
+  await tellWorkshop(jobId, s.createdById, `${byName} ${said} the ${s.name} sample`, feedback);
+  return { ok: true };
+}
+
+/** A build, for PSG staff who can open its workshop space. */
+export async function jobForStaff(id: string) {
+  const job = /^\d+$/.test(id) ? await prisma.job.findUnique({ where: { id: Number(id) }, select: { id: true, entityId: true } }) : null;
+  if (!job?.entityId) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  const who = await staffForWorkshop(job.entityId);
+  if ("error" in who) return who;
+  return { job: { id: job.id, entityId: job.entityId }, who };
+}
+

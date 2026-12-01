@@ -1,15 +1,15 @@
 ---
 title: The Workshop Stoke space
-summary: The TWS home page, build board, build jobs list and how to start a new build
+summary: The TWS home page, build board, build stages, staff, samples and how to start a new build
 section: The Workshop Stoke
 order: 1
-paths: /spaces/*, /spaces/*/board, /spaces/*/jobs
+paths: /spaces/*, /spaces/*/board, /spaces/*/jobs, /spaces/*/staff, /spaces/*/samples
 ---
 ## What the space is
 
 The Workshop Stoke (TWS) has its own space in the PSG Hub, with its own logo, colours and menu. It uses the same login and data as the rest of the Hub.
 
-The menu down the left lists the space's own pages: **Home**, **My work**, **Build board**, **Build jobs**, **Planner**, **Workshop calendar**, **Staff**, **Quotes**, **Materials & kit**, **Storage**, **Aftercare**, **Safety**, **Tablet mode**, **Noticeboard**, **Fun Corner** and **Roadmap**. On a phone, tap the three lines at the top left. **Shared with PSG** links to **My tasks**, **Calendar** and **Help desk**.
+The menu down the left lists the space's own pages: **Home**, **My work**, **Build board**, **Build jobs**, **Planner**, **Workshop calendar**, **Staff**, **Samples**, **Quotes**, **Materials & kit**, **Storage**, **Aftercare**, **Safety**, **Tablet mode**, **Noticeboard**, **Fun Corner** and **Roadmap**. On a phone, tap the three lines at the top left. **Shared with PSG** links to **My tasks**, **Calendar** and **Help desk**.
 
 ## Who sees what
 
@@ -95,6 +95,42 @@ For each person, set:
 The table at the top compares the days assigned to each department with the labour days on the quote's items (8 hours a day), showing what's left or how far over.
 
 The Staffing stage can only be marked complete once everyone on it is **Booked**.
+
+## The Scenic Sampling stage
+
+The **Scenic Sampling** stage page is where samples are made and agreed with the designer.
+
+**Add samples**
+1. Click **+ Add a sample**, name it (for example "Aged brick") and pick the piece it's for.
+2. Open the sample to add its **recipe** and **method**. Only staff see these; the designer never does.
+
+**Each round**
+1. Upload up to 3 images for the round, with a caption (the designer sees it) and tags (for the Samples library).
+2. Click **Send round 1 to the designer**. It appears on their designer portal, and they're told.
+3. The designer picks an image and approves it, or writes notes and asks for the next round. Their answer comes back to the sample, and whoever made it, plus the workshop managers, get a notification.
+4. Approved samples show under **Approved samples** with their piece.
+
+**Extra rounds.** A sample has 3 rounds. At the last round the designer can ask for more. You can then allow 1 to 3 extra rounds, and tick **Add a variation to the build** with a price. That adds a draft variation for the extra sampling, which you send to the client from **Variations** as usual.
+
+The stage can only be marked complete once every sample is approved.
+
+## The designer portal
+
+The designer needs to be a contact on the build (**Design & contacts**), as the designer or assistant designer, with their email. The **Designer portal** box on the Scenic Sampling page then gives them two ways in:
+
+- **Private link (no login):** **Copy their link** to send it yourself, or **Email it**. **New link** replaces it and the old one stops working.
+- **Hub login:** **Give them a login** sends them an invite. Once they've set a password, they see every build they're the designer on, with the same email, when they sign in.
+
+On the portal the designer sees:
+- the samples waiting for them, one round at a time;
+- their earlier rounds and notes;
+- the approved samples for each piece.
+
+They never see recipes, methods, tags or rounds that haven't been sent.
+
+## Samples
+
+**Samples** is the workshop's library of every sample image from its builds. Search by words (including recipe and method), or click a tag to see everything tagged with it. Click an image to see the recipe and method behind it; approved samples are outlined.
 
 ## Build jobs list
 

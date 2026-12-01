@@ -1403,6 +1403,68 @@ model Job {
   logs            JobLog[]
   stageRows       JobStage[]
   staffing        BuildStaff[]
+  samples         BuildSample[]
+}
+
+// A scenic sample for a build's piece (TWS stage rework step 3, 1 Dec 2026). Staff upload up to 3
+// images a round and send the round to the designer, who approves one or gives feedback for the
+// next round (3 rounds, more if allowed, optionally as a variation). The recipe and method are for
+// staff only, never shown on the designer portal.
+model BuildSample {
+  id              Int           @id @default(autoincrement())
+  jobId           Int
+  job             Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  partId          Int?
+  part            BuildPart?    @relation(fields: [partId], references: [id], onDelete: SetNull)
+  name            String
+  recipe          String?
+  method          String?
+  status          String        @default("draft") // draft | with_designer | feedback | more_asked | approved
+  round           Int           @default(1) // the round being worked on or with the designer
+  maxRounds       Int           @default(3)
+  approvedImageId Int?
+  approvedAt      DateTime?
+  approvedBy      String?
+  createdById     Int?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  images          SampleImage[]
+  rounds          SampleRound[]
+
+  @@index([jobId])
+}
+
+model SampleImage {
+  id           Int         @id @default(autoincrement())
+  sampleId     Int
+  sample       BuildSample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+  round        Int
+  fileKey      String?
+  data         String?
+  mime         String
+  caption      String?
+  tags         String? // JSON list of lower-case tags
+  uploadedById Int?
+  createdAt    DateTime    @default(now())
+
+  @@index([sampleId])
+}
+
+// A round sent to the designer, and their answer
+model SampleRound {
+  id            Int         @id @default(autoincrement())
+  sampleId      Int
+  sample        BuildSample @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+  round         Int
+  sentAt        DateTime    @default(now())
+  sentById      Int?
+  respondedAt   DateTime?
+  respondedBy   String?
+  outcome       String? // approve | next | more
+  chosenImageId Int?
+  feedback      String?
+
+  @@unique([sampleId, round])
 }
 
 // A workshop's staff profile (TWS stage rework step 2, 1 Dec 2026): employees and regular
@@ -1563,6 +1625,7 @@ model BuildPart {
   stages       PartStage[] // its discipline stages (Pre-production, CNC, Carpentry…) on the workshop calendar
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
+  samples      BuildSample[]
 
   @@index([jobId])
   @@index([userId, startDate])
@@ -1737,16 +1800,17 @@ model BuildCheck {
 
 // People on a build: the set designer, production manager, client and venue contacts, haulier…
 model JobContact {
-  id        Int      @id @default(autoincrement())
-  jobId     Int
-  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  role      String // designer | assistant_designer | production_manager | client | venue | haulier | other
-  name      String
-  company   String?
-  email     String?
-  phone     String?
-  notes     String?
-  createdAt DateTime @default(now())
+  id          Int      @id @default(autoincrement())
+  jobId       Int
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  role        String // designer | assistant_designer | production_manager | client | venue | haulier | other
+  name        String
+  company     String?
+  email       String?
+  phone       String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  portalToken String?  @unique // the designer's private link to the build's designer portal (no login)
 
   @@index([jobId])
 }

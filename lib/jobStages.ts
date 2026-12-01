@@ -6,10 +6,12 @@ import { BUILD_STAGES, buildStageLabel, headline, normStage, startBlock, statesF
 import { gateBlockers } from "@/lib/drawings";
 import { confirmPencils } from "@/lib/buildParts";
 import { staffingCompleteCheck } from "@/lib/staffServer";
+import { samplingCompleteCheck } from "@/lib/sampleServer";
 
 /** What a stage needs before it can be marked complete (null = nothing more). */
 const COMPLETE_CHECKS: Partial<Record<BuildStage, (jobId: number) => Promise<string | null>>> = {
   staffing: staffingCompleteCheck, // everyone booked
+  sampling: samplingCompleteCheck, // every sample approved by the designer
 };
 
 export type StageRow = { stage: BuildStage; label: string; together: boolean; status: "open" | "done" | "todo"; openedAt: string | null; completedAt: string | null; openedBy: string | null; completedBy: string | null; notes: string | null; canStart: boolean; why: string | null; completeWhy: string | null };

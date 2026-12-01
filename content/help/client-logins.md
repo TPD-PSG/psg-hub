@@ -55,3 +55,7 @@ A variation is extra or changed work priced after the quote. The client sees eac
 4. Add a photo if you have one, then click **Send to** and the builder's name.
 
 The workshop is told straight away. The client sees the status change from **Reported** to **Booked in** to **Done**, and gets a notification at each step. See [Aftercare and repairs](/help/aftercare-and-repairs).
+
+## Designer logins
+
+A show's designer can have a Hub login too, without a client company. Give them one from a build's **Scenic Sampling** page (see [The Workshop Stoke space](/help/tws-space)). They see the designer portal for every build where they're the designer or assistant designer with the same email.

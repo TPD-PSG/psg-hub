@@ -10,6 +10,7 @@ import { samplingCompleteCheck } from "@/lib/sampleServer";
 import { buildWorkCheck, scenicWorkCheck } from "@/lib/pieceServer";
 import { finalApprovalCheck } from "@/lib/approvalServer";
 import { packagedCheck } from "@/lib/packageServer";
+import { finishedCheck } from "@/lib/deliveryServer";
 
 /** What a stage needs before it can be marked complete (null = nothing more). */
 const COMPLETE_CHECKS: Partial<Record<BuildStage, (jobId: number) => Promise<string | null>>> = {
@@ -19,6 +20,7 @@ const COMPLETE_CHECKS: Partial<Record<BuildStage, (jobId: number) => Promise<str
   scenic: scenicWorkCheck, // every piece's scenic finish signed off by the PM
   final_approval: finalApprovalCheck, // every piece approved by the designer
   packaged: packagedCheck, // every piece packed, labelled and photographed
+  finished: finishedCheck, // every piece complete at every stage (all green)
 };
 
 export type StageRow = { stage: BuildStage; label: string; together: boolean; status: "open" | "done" | "todo"; openedAt: string | null; completedAt: string | null; openedBy: string | null; completedBy: string | null; notes: string | null; canStart: boolean; why: string | null; completeWhy: string | null };

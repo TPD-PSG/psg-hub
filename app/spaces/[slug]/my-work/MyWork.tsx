@@ -7,6 +7,7 @@ import { DEPARTMENTS, BOOKING } from "@/lib/staffing";
 import PieceWorkPanel from "@/components/pieces/PieceWorkPanel";
 import FinalApprovalPanel from "@/components/pieces/FinalApprovalPanel";
 import PackagedPanel from "@/components/pieces/PackagedPanel";
+import DeliveryPanel from "@/components/pieces/DeliveryPanel";
 import { useRef, useState } from "react";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import type { SpaceTheme } from "@/lib/spaces";
@@ -168,14 +169,15 @@ export default function MyWork({ initial }: { initial: MyWorkPageData }) {
             {pieceBuilds.map(b => (
               <div key={b.id} className="flex flex-col gap-2">
                 <div className="flex gap-2 flex-wrap items-center"><strong>{b.title}</strong>
-                  {(["build", "scenic", "approval", "packaged"] as const).map(st => (
+                  {(["build", "scenic", "approval", "packaged", "delivery"] as const).map(st => (
                     <button key={st} type="button" aria-pressed={pieceOpen === `${b.id}-${st}`} onClick={() => setPieceOpen(pieceOpen === `${b.id}-${st}` ? null : `${b.id}-${st}`)} className="px-2.5 py-1 text-xs font-bold"
-                      style={pieceOpen === `${b.id}-${st}` ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { border: "1px solid var(--tws-line)" }}>{{ build: "Build", scenic: "Scenic", approval: "Final approval", packaged: "Packaging" }[st]}</button>
+                      style={pieceOpen === `${b.id}-${st}` ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { border: "1px solid var(--tws-line)" }}>{{ build: "Build", scenic: "Scenic", approval: "Final approval", packaged: "Packaging", delivery: "Delivery" }[st]}</button>
                   ))}
                 </div>
                 {pieceOpen === `${b.id}-build` && <PieceWorkPanel jobId={b.id} stage="build" />}
                 {pieceOpen === `${b.id}-scenic` && <PieceWorkPanel jobId={b.id} stage="scenic" />}
                 {pieceOpen === `${b.id}-approval` && <FinalApprovalPanel jobId={b.id} />}
+                {pieceOpen === `${b.id}-delivery` && <DeliveryPanel jobId={b.id} />}
                 {pieceOpen === `${b.id}-packaged` && <PackagedPanel jobId={b.id} labelsBase={`/spaces/${space.slug}/jobs/${b.id}/labels`} />}
               </div>
             ))}

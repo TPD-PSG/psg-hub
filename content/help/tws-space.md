@@ -174,6 +174,24 @@ Below the pieces, **To be loaded** lists every piece in item-number order with i
 
 The Packaged stage can only be marked complete once every piece is packaged. Staff with a Hub login can do this from **My work** too.
 
+## The Finished stage
+
+The **Finished** stage page shows a picture of every piece. It's **green** (with a ✓) when the piece is complete at every stage: its samples approved, its build and scenic work complete, approved by the designer and packaged. Otherwise it's **red** (with a ✕), with what's still to do listed under it.
+
+Once every piece is green, **Mark build as finished**. That completes Finished and starts Delivery.
+
+## The Delivery stage
+
+The **Delivery** stage page is the dashboard for getting the build out:
+
+- **Countdown** to the next trailer arriving or leaving, with the due-out date and how many pieces are loaded.
+- **To be loaded**: the list from the Packaged stage. Tick each piece as it goes on. The list refreshes every 30 seconds, so everyone sees the same thing.
+- **Loading crew**: **+ Add** someone from the Staff list (their phone and email come with them) or anyone else, with their role and call time.
+- **Trailers and drivers**: **+ Add a trailer** with its number, vehicle reg, haulier and phone, driver and phone, when it arrives to load, when it leaves and when it's due at the venue. A haulier on the build's contacts is filled in for you.
+- **Calendar**: the month, with trailer arrivals and departures, venue times, crew calls, loading times and the due-out date.
+
+PSG staff change the crew and trailers. Staff with a Hub login on the build see the dashboard in **My work** and tick pieces off as they're loaded.
+
 ## The designer portal
 
 The designer needs to be a contact on the build (**Design & contacts**), as the designer or assistant designer, with their email. The **Designer portal** box on the Scenic Sampling page then gives them two ways in:

@@ -1356,19 +1356,19 @@ model QuoteTemplate {
 // A piece of work we're doing: a PM job (linked to its production), a Workshop build, a Night
 // Run move… Costs and staff time are logged against it; its price comes from the accepted quote.
 model Job {
-  id              Int             @id @default(autoincrement())
-  number          String          @unique // J-2026-001
+  id              Int               @id @default(autoincrement())
+  number          String            @unique // J-2026-001
   title           String
-  jobType         String          @default("pm")
-  status          String          @default("active") // active | complete | cancelled
+  jobType         String            @default("pm")
+  status          String            @default("active") // active | complete | cancelled
   entityId        Int?
-  entity          Entity?         @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  entity          Entity?           @relation(fields: [entityId], references: [id], onDelete: SetNull)
   clientId        Int?
-  client          Client?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  opportunityId   Int?            @unique
-  opportunity     Opportunity?    @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
-  productionId    Int?            @unique
-  production      Production?     @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  client          Client?           @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  opportunityId   Int?              @unique
+  opportunity     Opportunity?      @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  productionId    Int?              @unique
+  production      Production?       @relation(fields: [productionId], references: [id], onDelete: SetNull)
   price           Float? // agreed price if there's no accepted quote
   startDate       DateTime?
   endDate         DateTime?
@@ -1379,14 +1379,14 @@ model Job {
   deliveryMethod  String? // collection | delivery
   deliveryNotes   String? // address, access, contact
   forProductionId Int? // the show a build is for (a show can have a PM job and builds)
-  forProduction   Production?     @relation("JobForProduction", fields: [forProductionId], references: [id], onDelete: SetNull)
+  forProduction   Production?       @relation("JobForProduction", fields: [forProductionId], references: [id], onDelete: SetNull)
   pmUserId        Int? // the build's project manager (TWS stage rework step 4); else the workshop managers
-  pmUser          User?           @relation("JobPm", fields: [pmUserId], references: [id], onDelete: SetNull)
+  pmUser          User?             @relation("JobPm", fields: [pmUserId], references: [id], onDelete: SetNull)
   labelTitle      String? // the production name on its scenery labels (TWS stage rework step 5); else the production or build title
   labelSubtitle   String? // the second line, e.g. "UK TOUR"
   links           JobLink[]
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
   quotes          Quote[]
   costs           JobCost[]
   time            TimeEntry[]
@@ -1409,12 +1409,48 @@ model Job {
   stageRows       JobStage[]
   staffing        BuildStaff[]
   samples         BuildSample[]
+  deliveryCrew    DeliveryCrew[]
+  trailers        DeliveryTrailer[]
 }
 
-// A piece's work in one department (TWS stage rework step 4, 1 Dec 2026): Carpentry, Fabrication
-// and Prop Making on the Build stage, Scenic on the Scenic stage. Build work has a checklist and is
-// marked complete once it's ticked off (with an optional test-assembly photo); scenic work is
-// submitted for internal checks (a photo, and a to-do for the PM) and the PM marks it complete.
+// Delivery (TWS stage rework step 6, 1 Dec 2026): the loading crew with their contact and call time
+model DeliveryCrew {
+  id        Int           @id @default(autoincrement())
+  jobId     Int
+  job       Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profileId Int? // from the workshop's staff list, when they're on it
+  profile   StaffProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  name      String
+  role      String? // e.g. Loading lead, Forklift
+  phone     String?
+  email     String?
+  callAt    DateTime?
+  notes     String?
+  createdAt DateTime      @default(now())
+
+  @@index([jobId])
+}
+
+// Each trailer (or van) taking the build out: haulier, driver, vehicle, and when it arrives and leaves
+model DeliveryTrailer {
+  id           Int       @id @default(autoincrement())
+  jobId        Int
+  job          Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  trailer      String // its number on the load list, e.g. "1"
+  haulier      String?
+  haulierPhone String?
+  driverName   String?
+  driverPhone  String?
+  vehicleReg   String?
+  arriveAt     DateTime? // at the workshop to load
+  departAt     DateTime? // leaves the workshop
+  deliverAt    DateTime? // due at the venue
+  notes        String?
+  createdAt    DateTime  @default(now())
+
+  @@index([jobId])
+}
+
 // Final Approval (TWS stage rework step 5, 1 Dec 2026): each finished piece, photographed and
 // sent to the designer, who approves it or says it requires attention (then re-photo and resend).
 model PieceApproval {
@@ -1476,6 +1512,10 @@ model PiecePackage {
   updatedAt       DateTime         @updatedAt
 }
 
+// A piece's work in one department (TWS stage rework step 4, 1 Dec 2026): Carpentry, Fabrication
+// and Prop Making on the Build stage, Scenic on the Scenic stage. Build work has a checklist and is
+// marked complete once it's ticked off (with an optional test-assembly photo); scenic work is
+// submitted for internal checks (a photo, and a to-do for the PM) and the PM marks it complete.
 model PieceWork {
   id               Int          @id @default(autoincrement())
   partId           Int
@@ -1633,6 +1673,7 @@ model StaffProfile {
   invitedAt           DateTime?
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
+  deliveryCrew        DeliveryCrew[]
   availability        StaffAvailability[]
   bookings            BuildStaff[]
 

@@ -46,6 +46,13 @@ export default () => run("staffing", async ({ db, users, login, results }) => {
     const ada = (await json(r)).profile;
     ok(ada.dayRate === 220 && ada.monthRate === 3800 && ada.login === "no_email", "an admin sets day, week and month rates; no email, no login");
     ok((await post(a, `/api/staff-profiles/${ada.id}/invite`, {})).status === 409, "…and can't be given one until they have an email");
+    // Adding their email later invites them, as adding them with one does (2 Dec 2026)
+    made.emails.push("ada.later@example.test");
+    d = await json(await post(a, `/api/staff-profiles/${ada.id}`, { email: "Ada.Later@example.test" }, "PATCH"));
+    const adaInv = await db.userInvite.findFirst({ where: { email: "ada.later@example.test", usedAt: null } });
+    ok(d.login === "invited" && d.invite?.link === `/invite/${adaInv?.token}` && adaInv.role === "freelancer" && adaInv.homeEntityId === made.entity.id, "adding an email later sends them a login invite, with the link to pass on");
+    d = await json(await post(a, `/api/staff-profiles/${ada.id}`, { phone: "07700 900222" }, "PATCH"));
+    ok(!d.invite && (await db.userInvite.count({ where: { email: "ada.later@example.test" } })) === 1, "…once: other changes don't invite them again");
     const list = await json(await m(S));
     ok(list.profiles.length === 2 && !list.canSeeRates && list.profiles.every(p => !("dayRate" in p)), "members see the list without rates");
     ok((await json(await a(S))).profiles.find(p => p.id === ada.id).dayRate === 220, "admins see rates");
@@ -124,7 +131,7 @@ export default () => run("staffing", async ({ db, users, login, results }) => {
 
     // Pages
     const page = (await (await m(`/spaces/${made.entity.slug}/staff`, { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");
-    ok(page.includes("Ada Admin-Added") && page.includes("No email") && page.includes("1 not in use") && !page.includes("£220"), "the Staff page lists people (no rates for members)");
+    ok(page.includes("Ada Admin-Added") && page.includes("Invited") && page.includes("1 not in use") && !page.includes("£220"), "the Staff page lists people (no rates for members)");
     const apage = (await (await a(`/spaces/${made.entity.slug}/staff`, { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");
     ok(apage.includes("£220"), "…and shows rates to admins");
     const sp = (await (await m(`/spaces/${made.entity.slug}/jobs/${job.id}/stage/staffing`, { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");

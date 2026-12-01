@@ -66,7 +66,7 @@ Build and every stage after it can't start until the build's drawings are signed
 
 Only workshop managers and admins see or change rates.
 
-Click **+ Add a staff member** to add someone. Anyone with an email gets a basic Hub login: they're sent an invite to set a password, and the invite link also shows on screen so you can send it yourself (it works for 7 days). With a login they see **My work**, **Safety**, the **Noticeboard** and **Fun Corner**, including the builds they're on. Someone who already has a Hub login isn't invited again. Use **Give them a login** or **Send again** if they need a fresh link.
+Click **+ Add a staff member** to add someone. Anyone with an email gets a basic Hub login: they're sent an email saying The Workshop Stoke has added them to its team, with a link to set a password, and the invite link also shows on screen so you can send it yourself (it works for 7 days). If you add someone's email later with **Edit**, they're invited then. With a login they see **My work**, **Safety**, the **Noticeboard** and **Fun Corner**, including the builds they're on. Someone who already has a Hub login isn't invited again. Use **Give them a login** or **Send again** if they need a fresh link.
 
 **Remove** deletes someone who's never been on a build. Anyone who has been on a build is kept as "not in use", so the build keeps its record; **Use again** brings them back.
 

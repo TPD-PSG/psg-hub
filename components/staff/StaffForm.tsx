@@ -50,7 +50,7 @@ export default function StaffForm({ slug, initial, canSeeRates, onSaved, onCance
       if (pr.ok) saved = { ...saved, photoUrl: pd.photoUrl }; else await alertDialog(pd.error ?? "The photo didn't upload");
     }
     setBusy(false);
-    onSaved(saved, initial ? null : d.invite ?? null);
+    onSaved(saved, d.invite ?? null);
   }
 
   const disc = (id: string, label: string, k: "primaryDiscipline" | "secondaryDiscipline" | "tertiaryDiscipline") => (

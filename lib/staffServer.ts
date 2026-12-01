@@ -64,7 +64,8 @@ export async function inviteProfile(p: { id: number; name: string; email: string
   await prisma.staffProfile.update({ where: { id: p.id }, data: { invitedAt: new Date() } });
   let emailed = false;
   if (mailConfigured()) {
-    try { await sendInviteEmail(p.name, email, token); emailed = true; } catch (e) { console.error("[staff invite] email", e instanceof Error ? e.message : e); }
+    const workshop = (await prisma.entity.findUnique({ where: { id: p.entityId }, select: { name: true } }))?.name;
+    try { await sendInviteEmail(p.name, email, token, { workshop }); emailed = true; } catch (e) { console.error("[staff invite] email", e instanceof Error ? e.message : e); }
   }
   return { link: `/invite/${token}`, emailed };
 }

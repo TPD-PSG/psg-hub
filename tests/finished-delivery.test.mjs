@@ -37,8 +37,8 @@ export default () => run("finished-delivery", async ({ db, users, login, results
     await db.pieceWork.createMany({ data: [{ partId: arch.id, department: "carpentry", status: "done" }, { partId: arch.id, department: "scenic", status: "done" }, { partId: door.id, department: "fabrication", status: "done" }] });
     await db.pieceApproval.createMany({ data: [{ partId: arch.id, status: "approved" }, { partId: door.id, status: "approved" }] });
     const bay = await db.storageLocation.create({ data: { entityId: made.entity.id, name: "Bay 1" } });
-    await db.piecePackage.create({ data: { partId: arch.id, itemNumber: 1, packaging: "crate", locationId: bay.id, weightKg: 500, trailer: "1", loadingAt: new Date("2027-01-09T08:00:00Z"), completedAt: new Date(), labelPrintedAt: new Date(), photoId: null } });
-    await db.piecePackage.create({ data: { partId: door.id, itemNumber: 2, packaging: "pallet", locationId: bay.id, weightKg: 120, trailer: "1" } });
+    await db.piecePackage.create({ data: { partId: arch.id, itemNumber: 1, lines: { create: { material: "crate", quantity: 1, unit: "each" } }, locationId: bay.id, weightKg: 500, trailer: "1", loadingAt: new Date("2027-01-09T08:00:00Z"), completedAt: new Date(), labelPrintedAt: new Date(), photoId: null } });
+    await db.piecePackage.create({ data: { partId: door.id, itemNumber: 2, lines: { create: { material: "pallet", quantity: 1, unit: "each" } }, locationId: bay.id, weightKg: 120, trailer: "1" } });
     await db.jobStage.createMany({ data: ["quote", "confirmation", "technical_design", "staffing", "sampling", "build", "scenic", "final_approval"].map(stage => ({ jobId: job.id, stage, status: "done" })).concat([{ jobId: job.id, stage: "packaged", status: "open" }]) });
     made.freeHome = (await db.user.findUnique({ where: { id: free.id }, select: { homeEntityId: true } })).homeEntityId;
     await db.user.update({ where: { id: free.id }, data: { homeEntityId: made.entity.id } });

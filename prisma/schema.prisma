@@ -1485,16 +1485,14 @@ model PieceApprovalRound {
   @@unique([approvalId, round])
 }
 
-// Packaged (TWS stage rework step 5): how each piece is packed, where it's stored, its label and
-// load-list details. Complete once its label is printed and a photo of it packed is uploaded.
+// Packaged (TWS stage rework step 5; packaging lines 2 Dec 2026): what each piece is packed in
+// (lines of material, quantity and unit), where it's stored, its label and load-list details.
+// Complete once its label is printed and a photo of it packed is uploaded.
 model PiecePackage {
   id              Int              @id @default(autoincrement())
   partId          Int              @unique
   part            BuildPart        @relation(fields: [partId], references: [id], onDelete: Cascade)
   itemNumber      Int? // its number on the to-be-loaded list
-  packaging       String? // see lib/packaging.ts
-  quantity        Int              @default(1)
-  unit            String? // crates, pallets, pieces…
   locationId      Int?
   location        StorageLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   weightKg        Float?
@@ -1510,6 +1508,20 @@ model PiecePackage {
   storedPieceId   Int? // its record in set storage
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
+  lines           PackagingLine[]
+}
+
+// One line of a piece's packaging: e.g. plastic wrap, 10 metres; edge protectors, 8 each
+model PackagingLine {
+  id        Int          @id @default(autoincrement())
+  packageId Int
+  package   PiecePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  material  String // see lib/packaging.ts
+  quantity  Float        @default(1)
+  unit      String       @default("each") // each | metres | rolls
+  sortOrder Int          @default(0)
+
+  @@index([packageId])
 }
 
 // A piece's work in one department (TWS stage rework step 4, 1 Dec 2026): Carpentry, Fabrication

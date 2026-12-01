@@ -10,7 +10,7 @@ import { alertDialog } from "@/components/Dialogs";
 import { countdownText, monthWeeks, type DeliveryEvent } from "@/lib/delivery";
 import { card, darkCard, h2, muted, input, label as lbl, btnSolid, btnLine } from "@/lib/twsUi";
 
-type Load = { partId: number; itemNumber: number | null; piece: string; quantity: number; unit: string | null; weightKg: number | null; location: string | null; trailer: string | null; loadingPosition: string | null; loadingAt: string | null; loadedAt: string | null; packaged: boolean };
+type Load = { partId: number; itemNumber: number | null; piece: string; packed: string; weightKg: number | null; location: string | null; trailer: string | null; loadingPosition: string | null; loadingAt: string | null; loadedAt: string | null };
 type Crew = { id: number; name: string; role: string | null; phone: string | null; email: string | null; callAt: string | null; notes: string | null };
 type Trailer = { id: number; trailer: string; haulier: string | null; haulierPhone: string | null; driverName: string | null; driverPhone: string | null; vehicleReg: string | null; arriveAt: string | null; departAt: string | null; deliverAt: string | null; notes: string | null };
 type Data = {
@@ -102,7 +102,7 @@ export default function DeliveryPanel({ jobId }: { jobId: number }) {
           <h2 style={h2}>To be loaded</h2>
           <span className="text-xs" style={muted}>{loaded} of {data.toLoad.length} loaded · {data.totalKg.toLocaleString("en-GB")} kg in all · updates every 30 seconds</span>
         </div>
-        {data.toLoad.length === 0 ? <p className="text-sm m-0" style={muted}>Nothing yet: pieces join the list on the Packaged stage.</p> : (
+        {data.toLoad.length === 0 ? <p className="text-sm m-0" style={muted}>Nothing yet: pieces join the list once they&apos;re packaged.</p> : (
           <div style={{ overflowX: "auto" }}>
             <table className="w-full text-sm" style={{ borderCollapse: "collapse", minWidth: 640 }}>
               <thead><tr style={{ textAlign: "left", borderBottom: "2px solid var(--tws-char)" }}>{["Loaded", "Item", "Piece", "Weight", "Stored", "Trailer", "Position", "Loading"].map(h => <th key={h} className="py-1.5 pr-3 text-xs">{h}</th>)}</tr></thead>
@@ -110,7 +110,7 @@ export default function DeliveryPanel({ jobId }: { jobId: number }) {
                 <tr key={x.partId} style={{ borderBottom: "1px solid var(--tws-line)", opacity: x.loadedAt ? 0.6 : 1 }}>
                   <td className="py-1.5 pr-3"><input type="checkbox" aria-label={`${x.piece} loaded`} checked={!!x.loadedAt} disabled={busy} onChange={e => call(`/api/piece-packages/${x.partId}`, "POST", { action: e.target.checked ? "loaded" : "unloaded" })} /></td>
                   <td className="py-1.5 pr-3 font-bold">{x.itemNumber ?? "–"}</td>
-                  <td className="py-1.5 pr-3">{x.piece}{x.quantity > 1 ? ` (${x.quantity}${x.unit ? ` ${x.unit}` : ""})` : ""}{!x.packaged && <span className="text-xs" style={muted}> · not packaged yet</span>}</td>
+                  <td className="py-1.5 pr-3">{x.piece}{x.packed ? <span className="block text-xs" style={muted}>{x.packed}</span> : null}</td>
                   <td className="py-1.5 pr-3">{x.weightKg != null ? `${x.weightKg.toLocaleString("en-GB")} kg` : "–"}</td>
                   <td className="py-1.5 pr-3">{x.location ?? "–"}</td>
                   <td className="py-1.5 pr-3">{x.trailer ?? "–"}</td>

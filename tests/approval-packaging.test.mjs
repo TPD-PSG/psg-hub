@@ -1,6 +1,6 @@
 import { run, BASE } from "./lib.mjs";
 import { sendBlock, answerBlock, inPersonBlock, finalApprovalBlock } from "../lib/finalApproval.ts";
-import { packageFields, packageCompleteBlock, packagedBlock, nextItemNumber, labelsFor, labelWeight } from "../lib/packaging.ts";
+import { packageFields, packagingLines, lineText, packageCompleteBlock, packagedBlock, nextItemNumber, labelFor, labelWeight } from "../lib/packaging.ts";
 
 // TWS stage rework step 5: Final Approval (each finished piece photographed and sent to the
 // designer, who approves it or says it requires attention; re-photo and resend) and Packaged
@@ -17,14 +17,15 @@ export default () => run("approval-packaging", async ({ db, users, login, result
     ok(answerBlock("with_designer", "approved", null) === null && /needs attention/.test(answerBlock("with_designer", "attention", null)) && answerBlock("todo", "approved", null), "attention needs feedback; only a piece with the designer is answered");
     ok(/project manager/.test(inPersonBlock("todo", false, "Dee")) && /who approved/.test(inPersonBlock("todo", true, null)) && inPersonBlock("attention", true, "Dee") === null, "only the PM records an approval in person, with who gave it");
     ok(/1 piece isn't/.test(finalApprovalBlock([{ status: "approved" }, { status: "attention" }])) && finalApprovalBlock([{ status: "approved" }]) === null && finalApprovalBlock([]), "Final Approval completes once every piece is approved");
-    ok("error" in packageFields({ packaging: "box of frogs" }) && "error" in packageFields({ quantity: 0 }) && "error" in packageFields({ weightKg: -1 }) && packageFields({ weightKg: "125.25", quantity: "2" }).data.weightKg === 125.3, "packaging details are checked");
-    const base = { packaging: "crate", locationId: 1, labelPrintedAt: null, photoId: null, completedAt: null };
+    ok("error" in packageFields({ weightKg: -1 }) && packageFields({ weightKg: "125.25" }).data.weightKg === 125.3 && "error" in packagingLines([{ material: "box of frogs", quantity: 1, unit: "each" }]) && "error" in packagingLines([{ material: "plastic_wrap", quantity: 0, unit: "metres" }]) && "error" in packagingLines([{ material: "plastic_wrap", quantity: 2, unit: "yards" }]), "packaging details are checked: materials, quantities and units from the lists");
+    ok(packagingLines([{ material: "plastic_wrap", quantity: "10", unit: "metres" }, { material: "", quantity: 1, unit: "each" }, { material: "edge_protectors", quantity: 8, unit: "each" }]).lines.length === 2 && lineText({ material: "plastic_wrap", quantity: 10, unit: "metres" }) === "Plastic wrap 10 metres" && lineText({ material: "edge_protectors", quantity: 8, unit: "each" }) === "Edge protectors × 8" && lineText({ material: "truck_blankets", quantity: 1, unit: "rolls" }) === "Truck blankets 1 roll", "packaging is lines of material, quantity and unit (blank lines skipped)");
+    const base = { lines: 1, locationId: 1, labelPrintedAt: null, photoId: null, completedAt: null };
     ok(/Print its label/.test(packageCompleteBlock(base)) && /photo/.test(packageCompleteBlock({ ...base, labelPrintedAt: new Date() })) && packageCompleteBlock({ ...base, labelPrintedAt: new Date(), photoId: 3 }) === null, "a piece is packaged once its label is printed and a photo is in");
-    ok(/where it's stored/.test(packageCompleteBlock({ ...base, locationId: null })) && /type of packaging/.test(packageCompleteBlock({ ...base, packaging: null })), "…with its packaging and storage location");
+    ok(/where it's stored/.test(packageCompleteBlock({ ...base, locationId: null })) && /packed in/.test(packageCompleteBlock({ ...base, lines: 0 })), "…with its packaging and storage location");
     ok(/1 piece isn't/.test(packagedBlock([{ completedAt: new Date() }], 2)) && packagedBlock([{ completedAt: new Date() }], 1) === null, "Packaged completes once every piece is packaged");
     ok(nextItemNumber([null, 3, 1]) === 4 && nextItemNumber([]) === 1, "item numbers count on");
-    const ls = labelsFor({ title: "Mamma Mia!", subtitle: "UK tour" }, { label: "Palace arch", quantity: 2, weightKg: 1250, weightNote: "not including LED screen", loadingPosition: "Nose", trailer: "2", itemNumber: 7 });
-    ok(ls.length === 2 && ls[0].title === "MAMMA MIA!" && ls[0].subtitle === "UK TOUR" && ls[0].piece === "PALACE ARCH" && ls[0].weight === "1,250 KG" && ls[0].weightNote === "(NOT INCLUDING LED SCREEN)" && ls[1].of?.n === 2, "labels follow the TWS template: capitals, weight in kg with its note, one per unit");
+    const ls = labelFor({ title: "Mamma Mia!", subtitle: "UK tour" }, { label: "Palace arch", weightKg: 1250, weightNote: "not including LED screen", loadingPosition: "Nose", trailer: "2", itemNumber: 7 });
+    ok(ls.title === "MAMMA MIA!" && ls.subtitle === "UK TOUR" && ls.piece === "PALACE ARCH" && ls.weight === "1,250 KG" && ls.weightNote === "(NOT INCLUDING LED SCREEN)" && ls.itemNumber === 7, "labels follow the TWS template: capitals, weight in kg with its note; one per piece");
     ok(labelWeight(null) === "" && labelWeight(80.5) === "80.5 KG", "weights read as KG");
 
     // ── A build ──────────────────────────────────────────────────────────────
@@ -89,27 +90,30 @@ export default () => run("approval-packaging", async ({ db, users, login, result
     ok((await post(m, `/api/jobs/${job.id}/stages`, { stage: "final_approval", action: "complete" })).status === 200, "with every piece approved, Final Approval can be marked complete");
 
     // ── Packaged ─────────────────────────────────────────────────────────────
+    // A third piece still in the workshop: it isn't ready to package
+    const flat = await db.buildPart.create({ data: { jobId: job.id, label: "Flat" } });
+    await db.pieceWork.create({ data: { partId: flat.id, department: "carpentry", status: "on" } });
     const P = `/api/build-packages/${job.id}`;
     d = await json(await f(P));
     const archP = () => d.pieces.find(x => x.id === arch.id);
-    ok(d.pieces.length === 2 && !archP().pkg && d.locations.some(l => l.name === "Bay 3") && d.label.title === (prod ? "Approval Test Show" : "Approval test palace"), "every piece is listed with the workshop's locations; labels use the production name");
+    ok(d.pieces.length === 2 && !d.pieces.some(x => x.id === flat.id) && d.waiting[0]?.label === "Flat" && d.waiting[0].left.join() === "Build,Final approval" && !archP().pkg && d.locations.some(l => l.name === "Bay 3") && d.label.title === (prod ? "Approval Test Show" : "Approval test palace"), "pieces complete at every earlier stage are listed (the Flat waits), with the locations; labels use the production name");
     ok((await post(f, P, { labelSubtitle: "UK TOUR" }, "PATCH")).status === 403, "staff logins don't change the label settings");
     d = await json(await post(m, P, { labelTitle: "Approval Musical", labelSubtitle: "UK tour" }, "PATCH"));
     ok(d.label.title === "Approval Musical" && d.label.subtitle === "UK tour", "PSG staff set the production name and second line");
     r = await form(m, `${P}/artwork`, { artwork: png() });
     d = await json(r);
     ok(r.status === 201 && d.label.artworkUrl && (await f(d.label.artworkUrl)).status === 200 && (await c(d.label.artworkUrl)).status !== 200, "the production artwork is added for the labels");
-    ok((await post(f, `/api/piece-packages/${arch.id}`, { packaging: "crate", locationId: 999999 }, "PUT")).status === 400, "the location must be the workshop's");
-    d = await json(await post(f, `/api/piece-packages/${arch.id}`, { packaging: "crate", quantity: 2, unit: "crates", locationId: bay.id, weightKg: 1250, weightNote: "Not including LED screen", loadingPosition: "Nose", trailer: "2", loadingAt: "2026-12-14T07:30:00.000Z" }, "PUT"));
+    ok((await post(f, `/api/piece-packages/${arch.id}`, { locationId: 999999 }, "PUT")).status === 400, "the location must be the workshop's");
+    d = await json(await post(f, `/api/piece-packages/${arch.id}`, { lines: [{ material: "plastic_wrap", quantity: 10, unit: "metres" }, { material: "edge_protectors", quantity: 8, unit: "each" }], locationId: bay.id, weightKg: 1250, weightNote: "Not including LED screen", loadingPosition: "Nose", trailer: "2", loadingAt: "2026-12-14T07:30:00.000Z" }, "PUT"));
     const k = archP().pkg;
-    ok(k.packaging === "crate" && k.quantity === 2 && k.location === "Bay 3" && k.itemNumber === 1 && k.weightKg === 1250, "a staff login fills in the Arch's packaging: item 1");
+    ok(k.lines.length === 2 && k.packed === "Plastic wrap 10 metres, Edge protectors × 8" && k.location === "Bay 3" && k.itemNumber === 1 && k.weightKg === 1250, "a staff login fills in the Arch's packaging (plastic wrap and edge protectors): item 1");
     const sp = await db.storedPiece.findFirst({ where: { jobId: job.id, name: "Arch" }, include: { moves: true } });
-    ok(sp?.locationId === bay.id && sp.quantity === 2 && sp.moves[0]?.kind === "in", "…and it's in set storage at Bay 3");
+    ok(sp?.locationId === bay.id && sp.quantity === 1 && sp.moves[0]?.kind === "in", "…and it's in set storage at Bay 3");
     ok(/Print its label/.test(archP().completeWhy) && (await post(f, `/api/piece-packages/${arch.id}`, { action: "complete" })).status === 409, "it can't be completed before its label is printed");
 
     // The label page
     const html = (await (await f(`/spaces/${made.entity.slug}/jobs/${job.id}/labels?size=small&pieces=${arch.id}`, { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");
-    ok(html.includes("APPROVAL MUSICAL") && html.includes("UK TOUR") && html.includes("ARCH") && html.includes("1,250 KG") && html.includes("(NOT INCLUDING LED SCREEN)") && html.includes("LOADING POSITION:") && html.includes("1 OF 2") && html.includes("150mm 100mm"), "the label page lays out the TWS label at 100×150mm, one per crate");
+    ok(html.includes("APPROVAL MUSICAL") && html.includes("UK TOUR") && html.includes("ARCH") && html.includes("1,250 KG") && html.includes("(NOT INCLUDING LED SCREEN)") && html.includes("LOADING POSITION:") && html.includes("ITEM 1") && html.includes("150mm 100mm"), "the label page lays out the TWS label at 100×150mm");
     const a4 = await (await m(`/spaces/${made.entity.slug}/jobs/${job.id}/labels`, { headers: { accept: "text/html" } })).text();
     ok(a4.includes("297mm 210mm") && (await (await c(`/spaces/${made.entity.slug}/jobs/${job.id}/labels`, { headers: { accept: "text/html" } })).text()).includes("APPROVAL MUSICAL") === false, "A4 too; clients can't open it");
     d = await json(await post(f, P, { printed: [arch.id] }));
@@ -122,11 +126,12 @@ export default () => run("approval-packaging", async ({ db, users, login, result
     ok((await post(f, `/api/piece-packages/${arch.id}`, { trailer: "3" }, "PUT")).status === 409, "a packaged piece is locked until it's reopened");
 
     // The Door, with no location yet, then the stage and the load list
-    d = await json(await post(m, `/api/piece-packages/${door.id}`, { packaging: "soft_cover", weightKg: 80 }, "PUT"));
+    d = await json(await post(m, `/api/piece-packages/${door.id}`, { lines: [{ material: "truck_blankets", quantity: 2, unit: "each" }], weightKg: 80 }, "PUT"));
     ok(d.pieces.find(x => x.id === door.id).pkg.itemNumber === 2 && /where it's stored/.test(d.pieces.find(x => x.id === door.id).completeWhy), "the Door is item 2, and needs a location");
     stg = await json(await m(`/api/jobs/${job.id}/stages`));
-    ok(/1 piece isn't packaged/.test(stg.stages.find(s => s.stage === "packaged").completeWhy ?? ""), "the Packaged stage waits for the Door");
-    ok(d.toLoad.length === 2 && d.toLoad[0].piece === "Arch" && d.toLoad[0].trailer === "2" && d.toLoad[0].location === "Bay 3" && d.totalKg === 2580, "the to-be-loaded list: item, piece, weight, storage, trailer, loading time; 2,580 kg in all");
+    ok(/2 pieces aren't packaged/.test(stg.stages.find(s => s.stage === "packaged").completeWhy ?? ""), "the Packaged stage waits for the Door and the Flat");
+    ok((await post(m, `/api/piece-packages/${flat.id}`, { weightKg: 10 }, "PUT")).status === 409, "the Flat can't be packaged before its earlier stages are done");
+    ok(d.toLoad.length === 1 && d.toLoad[0].piece === "Arch" && d.toLoad[0].packed.startsWith("Plastic wrap") && d.toLoad[0].trailer === "2" && d.toLoad[0].location === "Bay 3" && d.totalKg === 1250, "the to-be-loaded list has only packaged pieces: item, piece, weight, storage, trailer, loading time");
     d = await json(await post(f, `/api/piece-packages/${arch.id}`, { action: "loaded" }));
     ok(d.toLoad[0].loadedAt, "a piece is ticked off as loaded");
     ok((await post(f, `/api/piece-packages/${arch.id}`, { action: "reopen" })).status === 200, "a packaged piece can be reopened");

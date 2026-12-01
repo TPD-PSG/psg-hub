@@ -1,12 +1,13 @@
-// A piece's packaging. PUT saves the details from the dialog (type, quantity, unit, storage
-// location, weight and note, loading position, trailer, item number, loading date and time).
+// A piece's packaging (once it's complete at every earlier stage). PUT saves the details from the
+// dialog: packaging lines ({ lines: [{ material, quantity, unit }] }), storage location, weight and
+// note, loading position, trailer, item number, loading date and time.
 // POST { action }: "complete" (needs the label printed and a photo), "reopen", "loaded"/"unloaded"
 // (the to-be-loaded checklist), "printed" (its label).
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { workerFor } from "@/lib/pieceServer";
-import { packagesView, savePackage, partOfBuild } from "@/lib/packageServer";
-import { packageFields, packageCompleteBlock } from "@/lib/packaging";
+import { packagesView, savePackage, partOfBuild, notReadyFor } from "@/lib/packageServer";
+import { packageFields, packageCompleteBlock, packagingLines } from "@/lib/packaging";
 import { locationIn } from "@/lib/setStorage";
 
 async function who(partId: string) {
@@ -30,7 +31,13 @@ export async function PUT(req: Request, { params }: { params: Promise<{ partId: 
     if ("error" in l) return NextResponse.json({ error: l.error }, { status: 400 });
     locationId = l.id;
   }
-  const r = await savePackage(o.w, o.part.id, f.data, locationId);
+  let lines;
+  if ("lines" in b) {
+    const l = packagingLines(b.lines);
+    if ("error" in l) return NextResponse.json({ error: l.error }, { status: 400 });
+    lines = l.lines;
+  }
+  const r = await savePackage(o.w, o.part.id, f.data, locationId, lines);
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status });
   return NextResponse.json(await packagesView(o.w));
 }
@@ -43,7 +50,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ partId:
   if (!pkg) return NextResponse.json({ error: "Add its packaging details first" }, { status: 409 });
   const now = new Date();
   if (action === "complete") {
-    const why = packageCompleteBlock(pkg);
+    const left = notReadyFor(o.part);
+    const why = left.length ? `Finish its earlier stages first (${left.join(", ")})` : packageCompleteBlock({ ...pkg, lines: pkg._count.lines });
     if (why) return NextResponse.json({ error: why }, { status: 409 });
     await prisma.piecePackage.update({ where: { id: pkg.id }, data: { completedAt: now, completedById: o.w.userId } });
   } else if (action === "reopen") {

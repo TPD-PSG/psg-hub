@@ -161,16 +161,17 @@ The Final Approval stage can only be marked complete once every piece is approve
 
 ## The Packaged stage
 
-The **Packaged** stage page lists each piece with its storage location, whether its label is printed and whether it has a photo.
+A piece shows on the **Packaged** stage page once it's complete at every earlier stage: its samples approved, its build and scenic work complete, and approved in Final Approval. Pieces that aren't ready yet are listed underneath, with what each still needs.
 
-1. Open a piece and fill in its **type of packaging**, **quantity** and **unit** (for example 2 crates), **storage location**, **weight** (each) and a **weight note** for the label (for example "Not including LED screen"), **loading position**, **trailer**, **item number** and **loading date and time**. Each piece gets the next item number on its own. Once it has a location, it's in **Storage** too.
-2. **Print** its label, at A4 or 100 × 150 mm. The label is in the TWS layout: the production artwork and the production name (with a second line such as UK TOUR) at the top, the piece in large letters, then the weight in red with its note, the loading position and the TWS logo. A piece packed as 3 crates gets 3 labels, "1 of 3" and so on. Set the printer to the same paper size, landscape and no scaling.
-3. Upload a **photo of it packed**.
-4. **Mark complete**. That needs the label printed and the photo uploaded.
+1. Open a piece and add what it's **packed in**, one line for each: the **type of packaging** (plastic wrap, edge protectors, truck blankets, bubble wrap, foam, strapping, crate, pallet, flight case or other), the **quantity** and the **unit** (each, metres or rolls). For example: plastic wrap, 10 metres; edge protectors, 8 each. **+ Add packaging** adds another line.
+2. Fill in its **storage location**, **weight** and a **weight note** for the label (for example "Not including LED screen"), **loading position**, **trailer**, **item number** and **loading date and time**, then **Save packaging**. Each piece gets the next item number on its own. Once it has a location, it's in **Storage** too.
+3. **Print** its label, at A4 or 100 × 150 mm: one label for each piece. The label is in the TWS layout: the production artwork and the production name (with a second line such as UK TOUR) at the top, the piece in large letters, then the weight in red with its note, the loading position and trailer, and the TWS logo. Set the printer to the same paper size, landscape and no scaling.
+4. Upload a **photo of it packed**.
+5. **Mark complete**. That needs its packaging and storage location, the label printed and the photo uploaded.
 
 Above the pieces, **Labels** shows the production name, second line and artwork. **Change** sets them (PSG staff); **Print all** prints every piece's labels.
 
-Below the pieces, **To be loaded** lists every piece in item-number order with its weight, storage location, trailer, loading position and loading time, and the total weight. Tick each piece as it's loaded.
+Once a piece is marked complete it goes on the **To be loaded** list below, in item-number order, with what it's packed in, its weight, storage location, trailer, loading position and loading time, and the total weight. Tick each piece as it's loaded.
 
 The Packaged stage can only be marked complete once every piece is packaged. Staff with a Hub login can do this from **My work** too.
 
@@ -185,7 +186,7 @@ Once every piece is green, **Mark build as finished**. That completes Finished a
 The **Delivery** stage page is the dashboard for getting the build out:
 
 - **Countdown** to the next trailer arriving or leaving, with the due-out date and how many pieces are loaded.
-- **To be loaded**: the list from the Packaged stage. Tick each piece as it goes on. The list refreshes every 30 seconds, so everyone sees the same thing.
+- **To be loaded**: the packaged pieces from the Packaged stage. Tick each piece as it goes on. The list refreshes every 30 seconds, so everyone sees the same thing.
 - **Loading crew**: **+ Add** someone from the Staff list (their phone and email come with them) or anyone else, with their role and call time.
 - **Trailers and drivers**: **+ Add a trailer** with its number, vehicle reg, haulier and phone, driver and phone, when it arrives to load, when it leaves and when it's due at the venue. A haulier on the build's contacts is filled in for you.
 - **Calendar**: the month, with trailer arrivals and departures, venue times, crew calls, loading times and the due-out date.

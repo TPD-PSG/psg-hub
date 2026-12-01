@@ -1,24 +1,27 @@
 "use client";
 
-// Packaged (TWS stage rework step 5): each piece's packaging (type, quantity, unit), where it's
+// Packaged (TWS stage rework step 5; packaging lines 2 Dec): pieces show once they're complete at
+// every earlier stage. Each piece's packaging (lines of material, quantity and unit), where it's
 // stored, its weight and load details, its label in the TWS layout (A4 or 100×150mm) and a photo of
-// it packed. A piece is complete once its label is printed and the photo is uploaded. Below, the
-// to-be-loaded list. For PSG staff on the stage page and staff logins in My work.
+// it packed. A piece is complete once its label is printed and the photo is uploaded, and then goes
+// on the to-be-loaded list below. For PSG staff on the stage page and staff logins in My work.
 import { useCallback, useEffect, useState } from "react";
 import { alertDialog } from "@/components/Dialogs";
-import { PACKAGING, LABEL_SIZES, type LabelSize } from "@/lib/packaging";
+import { PACKAGING, UNITS, LABEL_SIZES, type LabelSize } from "@/lib/packaging";
 import { card, h2, muted, input, label as lbl, btnSolid, btnLine } from "@/lib/twsUi";
 
-type Pkg = { id: number; itemNumber: number | null; packaging: string | null; packagingLabel: string; quantity: number; unit: string | null; locationId: number | null; location: string | null; weightKg: number | null; weightNote: string | null; loadingPosition: string | null; trailer: string | null; loadingAt: string | null; photoUrl: string | null; labelPrintedAt: string | null; completedAt: string | null; loadedAt: string | null };
-type Piece = { id: number; label: string; pkg: Pkg | null; completeWhy: string | null };
-type Load = { partId: number; itemNumber: number | null; piece: string; quantity: number; unit: string | null; weightKg: number | null; location: string | null; trailer: string | null; loadingPosition: string | null; loadingAt: string | null; loadedAt: string | null; packaged: boolean };
-type Data = { me: { staff: boolean; pm: boolean }; label: { title: string; subtitle: string | null; ownTitle: string | null; defaultTitle: string; artworkUrl: string | null; logoUrl: string | null } | null; locations: { id: number; name: string }[]; pieces: Piece[]; toLoad: Load[]; totalKg: number; stageBlock: string | null };
-type Form = { packaging: string; quantity: string; unit: string; locationId: string; weightKg: string; weightNote: string; loadingPosition: string; trailer: string; itemNumber: string; loadingAt: string };
+type Line = { material: string; quantity: number; unit: string };
+type Pkg = { id: number; itemNumber: number | null; lines: Line[]; packed: string; locationId: number | null; location: string | null; weightKg: number | null; weightNote: string | null; loadingPosition: string | null; trailer: string | null; loadingAt: string | null; photoUrl: string | null; labelPrintedAt: string | null; completedAt: string | null; loadedAt: string | null };
+type Piece = { id: number; label: string; notReady: string[]; pkg: Pkg | null; completeWhy: string | null };
+type Load = { partId: number; itemNumber: number | null; piece: string; packed: string; weightKg: number | null; location: string | null; trailer: string | null; loadingPosition: string | null; loadingAt: string | null; loadedAt: string | null };
+type Data = { me: { staff: boolean; pm: boolean }; label: { title: string; subtitle: string | null; ownTitle: string | null; defaultTitle: string; artworkUrl: string | null; logoUrl: string | null } | null; locations: { id: number; name: string }[]; pieces: Piece[]; waiting: { id: number; label: string; left: string[] }[]; toLoad: Load[]; totalKg: number; stageBlock: string | null };
+type FormLine = { material: string; quantity: string; unit: string };
+type Form = { lines: FormLine[]; locationId: string; weightKg: string; weightNote: string; loadingPosition: string; trailer: string; itemNumber: string; loadingAt: string };
 
 const localDT = (iso: string | null) => { if (!iso) return ""; const d = new Date(iso); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const whenDT = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const formOf = (p: Pkg | null): Form => ({
-  packaging: p?.packaging ?? "", quantity: String(p?.quantity ?? 1), unit: p?.unit ?? "", locationId: p?.locationId ? String(p.locationId) : "", weightKg: p?.weightKg != null ? String(p.weightKg) : "",
+  lines: p?.lines.length ? p.lines.map(l => ({ material: l.material, quantity: String(l.quantity), unit: l.unit })) : [{ material: "", quantity: "1", unit: "each" }], locationId: p?.locationId ? String(p.locationId) : "", weightKg: p?.weightKg != null ? String(p.weightKg) : "",
   weightNote: p?.weightNote ?? "", loadingPosition: p?.loadingPosition ?? "", trailer: p?.trailer ?? "", itemNumber: p?.itemNumber != null ? String(p.itemNumber) : "", loadingAt: localDT(p?.loadingAt ?? null),
 });
 const chip = (ok: boolean): React.CSSProperties => (ok ? { background: "var(--tws-accent-light)" } : { border: "1px dashed var(--tws-muted)" });
@@ -53,7 +56,8 @@ export default function PackagedPanel({ jobId, labelsBase, onChange }: { jobId: 
   if (!data) return <section style={card} aria-label="Packaged"><h2 style={h2}>Packaged</h2><p className="text-sm" style={muted}>Loading…</p></section>;
   const done = data.pieces.filter(p => p.pkg?.completedAt).length;
   const withPkg = data.pieces.filter(p => p.pkg).map(p => p.id);
-  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm(f => (f ? { ...f, [k]: e.target.value } : f));
+  const setLine = (i: number, k: keyof FormLine, v: string) => setForm(f => (f ? { ...f, lines: f.lines.map((l, n) => (n === i ? { ...l, [k]: v } : l)) } : f));
+  const set = (k: Exclude<keyof Form, "lines">) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm(f => (f ? { ...f, [k]: e.target.value } : f));
 
   return (
     <section style={card} className="flex flex-col gap-4 min-w-0" aria-label="Packaged">
@@ -88,14 +92,14 @@ export default function PackagedPanel({ jobId, labelsBase, onChange }: { jobId: 
         </div>
       )}
 
-      {data.pieces.length === 0 && <p className="text-sm m-0" style={muted}>No pieces yet: they come from the quote&apos;s items.</p>}
+      {data.pieces.length === 0 && <p className="text-sm m-0" style={muted}>{data.waiting.length ? "No pieces are ready to package yet: each one shows here once it's complete at every earlier stage." : "No pieces yet: they come from the quote's items."}</p>}
       <ul className="m-0 p-0 list-none flex flex-col">
         {data.pieces.map(p => {
           const isOpen = open === p.id, k = p.pkg, locked = !!k?.completedAt;
           return (
             <li key={p.id} className="py-3 flex flex-col gap-2" style={{ borderBottom: "1px solid var(--tws-line)" }}>
               <button type="button" onClick={() => toggle(p)} aria-expanded={isOpen} className="flex flex-wrap justify-between gap-2 text-left">
-                <span className="font-semibold">{k?.itemNumber ? <span style={muted}>#{k.itemNumber} </span> : null}{p.label}{k?.packaging ? <span className="font-normal" style={muted}> · {k.quantity} {k.unit || k.packagingLabel.toLowerCase()}</span> : null}</span>
+                <span className="font-semibold">{k?.itemNumber ? <span style={muted}>#{k.itemNumber} </span> : null}{p.label}{k?.packed ? <span className="font-normal" style={muted}> · {k.packed}</span> : null}</span>
                 <span className="flex gap-1.5 flex-wrap">
                   <span className="text-[11px] font-bold px-2 py-0.5" style={chip(!!k?.locationId)}>{k?.location ?? "No location"}</span>
                   <span className="text-[11px] font-bold px-2 py-0.5" style={chip(!!k?.labelPrintedAt)}>{k?.labelPrintedAt ? "✓ Label" : "Label"}</span>
@@ -106,19 +110,27 @@ export default function PackagedPanel({ jobId, labelsBase, onChange }: { jobId: 
               {isOpen && form && (
                 <div className="flex flex-col gap-3 sm:pl-3">
                   <fieldset disabled={locked || busy} className="grid gap-2 grid-cols-2 sm:grid-cols-4 m-0 p-0 border-0 items-end">
-                    <span className="col-span-2"><label style={lbl} htmlFor={`pk-type-${p.id}`}>Type of packaging</label>
-                      <select id={`pk-type-${p.id}`} style={input} value={form.packaging} onChange={set("packaging")}><option value="">Choose…</option>{PACKAGING.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}</select></span>
-                    <span><label style={lbl} htmlFor={`pk-q-${p.id}`}>Quantity</label><input id={`pk-q-${p.id}`} type="number" min={1} max={999} style={input} value={form.quantity} onChange={set("quantity")} /></span>
-                    <span><label style={lbl} htmlFor={`pk-u-${p.id}`}>Unit</label><input id={`pk-u-${p.id}`} style={input} maxLength={40} value={form.unit} placeholder="crates" onChange={set("unit")} /></span>
+                    <div className="col-span-2 sm:col-span-4 flex flex-col gap-1.5" role="group" aria-label="Packaging">
+                      <span style={lbl}>Packaging</span>
+                      {form.lines.map((l, n) => (
+                        <div key={n} className="grid gap-2 items-end" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto" }}>
+                          <select aria-label={`Packaging ${n + 1}: type`} style={input} value={l.material} onChange={e => setLine(n, "material", e.target.value)}><option value="">Type of packaging…</option>{PACKAGING.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
+                          <input aria-label={`Packaging ${n + 1}: quantity`} type="number" min={0} step="any" style={input} value={l.quantity} onChange={e => setLine(n, "quantity", e.target.value)} />
+                          <select aria-label={`Packaging ${n + 1}: unit`} style={input} value={l.unit} onChange={e => setLine(n, "unit", e.target.value)}>{UNITS.map(u => <option key={u.key} value={u.key}>{u.label}</option>)}</select>
+                          <button type="button" className="text-xs underline px-1" aria-label={`Remove packaging ${n + 1}`} onClick={() => setForm(f => (f ? { ...f, lines: f.lines.filter((_, x) => x !== n) } : f))}>Remove</button>
+                        </div>
+                      ))}
+                      <div><button type="button" className="text-xs font-bold px-2.5 py-1" style={{ border: "1px solid var(--tws-line)" }} onClick={() => setForm(f => (f ? { ...f, lines: [...f.lines, { material: "", quantity: "1", unit: "each" }] } : f))}>+ Add packaging</button></div>
+                    </div>
                     <span className="col-span-2"><label style={lbl} htmlFor={`pk-loc-${p.id}`}>Storage location</label>
                       <select id={`pk-loc-${p.id}`} style={input} value={form.locationId} onChange={set("locationId")}><option value="">Choose…</option>{data.locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></span>
-                    <span><label style={lbl} htmlFor={`pk-w-${p.id}`}>Weight each (kg)</label><input id={`pk-w-${p.id}`} type="number" min={0} step="0.1" style={input} value={form.weightKg} onChange={set("weightKg")} /></span>
+                    <span><label style={lbl} htmlFor={`pk-w-${p.id}`}>Weight (kg)</label><input id={`pk-w-${p.id}`} type="number" min={0} step="0.1" style={input} value={form.weightKg} onChange={set("weightKg")} /></span>
                     <span><label style={lbl} htmlFor={`pk-n-${p.id}`}>Item number</label><input id={`pk-n-${p.id}`} type="number" min={1} style={input} value={form.itemNumber} onChange={set("itemNumber")} /></span>
                     <span className="col-span-2"><label style={lbl} htmlFor={`pk-wn-${p.id}`}>Weight note on the label</label><input id={`pk-wn-${p.id}`} style={input} maxLength={80} value={form.weightNote} placeholder="e.g. Not including LED screen" onChange={set("weightNote")} /></span>
                     <span><label style={lbl} htmlFor={`pk-lp-${p.id}`}>Loading position</label><input id={`pk-lp-${p.id}`} style={input} maxLength={60} value={form.loadingPosition} placeholder="e.g. Front, nose" onChange={set("loadingPosition")} /></span>
                     <span><label style={lbl} htmlFor={`pk-t-${p.id}`}>Trailer</label><input id={`pk-t-${p.id}`} style={input} maxLength={40} value={form.trailer} placeholder="e.g. 2" onChange={set("trailer")} /></span>
                     <span className="col-span-2"><label style={lbl} htmlFor={`pk-at-${p.id}`}>Loading date and time</label><input id={`pk-at-${p.id}`} type="datetime-local" style={input} value={form.loadingAt} onChange={set("loadingAt")} /></span>
-                    <span className="col-span-2"><button type="button" style={btnSolid} onClick={() => save(p)}>Save details</button></span>
+                    <span className="col-span-2"><button type="button" style={btnSolid} onClick={() => save(p)}>Save packaging</button></span>
                   </fieldset>
                   {data.locations.length === 0 && <p className="text-xs m-0" style={muted}>No storage locations yet: add them on the Storage page.</p>}
                   {k && (
@@ -149,7 +161,14 @@ export default function PackagedPanel({ jobId, labelsBase, onChange }: { jobId: 
         })}
       </ul>
 
-      {/* The to-be-loaded checklist */}
+      {data.waiting.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer" style={muted}>{data.waiting.length} piece{data.waiting.length === 1 ? " isn't" : "s aren't"} ready to package yet</summary>
+          <ul className="m-0 mt-1 pl-5">{data.waiting.map(x => <li key={x.id}>{x.label}: <span style={muted}>still to do: {x.left.join(", ")}</span></li>)}</ul>
+        </details>
+      )}
+
+      {/* The to-be-loaded checklist: pieces join it once they're packaged */}
       {data.toLoad.length > 0 && (
         <div className="flex flex-col gap-2">
           <div className="flex justify-between gap-2 flex-wrap items-baseline">
@@ -164,8 +183,8 @@ export default function PackagedPanel({ jobId, labelsBase, onChange }: { jobId: 
                   <tr key={x.partId} style={{ borderBottom: "1px solid var(--tws-line)", opacity: x.loadedAt ? 0.6 : 1 }}>
                     <td className="py-1.5 pr-3"><input type="checkbox" aria-label={`${x.piece} loaded`} checked={!!x.loadedAt} disabled={busy} onChange={e => act(x.partId, e.target.checked ? "loaded" : "unloaded")} /></td>
                     <td className="py-1.5 pr-3 font-bold">{x.itemNumber ?? "–"}</td>
-                    <td className="py-1.5 pr-3">{x.piece}{x.quantity > 1 ? ` (${x.quantity}${x.unit ? ` ${x.unit}` : ""})` : ""}{!x.packaged && <span className="text-xs" style={muted}> · not packaged yet</span>}</td>
-                    <td className="py-1.5 pr-3">{x.weightKg != null ? `${x.weightKg.toLocaleString("en-GB")} kg${x.quantity > 1 ? " each" : ""}` : "–"}</td>
+                    <td className="py-1.5 pr-3">{x.piece}{x.packed ? <span className="block text-xs" style={muted}>{x.packed}</span> : null}</td>
+                    <td className="py-1.5 pr-3">{x.weightKg != null ? `${x.weightKg.toLocaleString("en-GB")} kg` : "–"}</td>
                     <td className="py-1.5 pr-3">{x.location ?? "–"}</td>
                     <td className="py-1.5 pr-3">{x.trailer ?? "–"}</td>
                     <td className="py-1.5 pr-3">{x.loadingPosition ?? "–"}</td>

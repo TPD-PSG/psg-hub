@@ -2,12 +2,12 @@
 // landscape with ruled boxes. Top: the production artwork, and the production name in big bold
 // capitals with a second line (e.g. UK TOUR). Middle: the piece, very large. Bottom: WEIGHT in big
 // red with its note, LOADING POSITION (and trailer), the workshop's logo. ?size=a4|small (100×150mm),
-// ?pieces=1,2 for some pieces (else every piece with packaging). One label per package unit.
+// ?pieces=1,2 for some pieces (else every piece with packaging). One label per piece.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { workerFor } from "@/lib/pieceServer";
 import { packagesView } from "@/lib/packageServer";
-import { labelsFor, labelSize, LABEL_SIZES, type LabelInfo } from "@/lib/packaging";
+import { labelFor, labelSize, LABEL_SIZES, type LabelInfo } from "@/lib/packaging";
 import { muted, pageHeader } from "@/lib/twsUi";
 import PrintScenery from "./PrintScenery";
 
@@ -36,7 +36,7 @@ function Label({ l, u, artworkUrl, logoUrl, workshop }: { l: LabelInfo; u: numbe
       </div>
       <div style={{ ...cell, alignItems: "center", textAlign: "center", position: "relative" }}>
         <strong style={{ fontSize: mm(pieceSize), lineHeight: 1.05, fontWeight: 900, overflowWrap: "anywhere" }}>{l.piece}</strong>
-        {(l.itemNumber || l.of) && <span style={{ ...small, position: "absolute", right: mm(3), bottom: mm(2) }}>{[l.itemNumber ? `ITEM ${l.itemNumber}` : null, l.of ? `${l.of.n} OF ${l.of.total}` : null].filter(Boolean).join(" · ")}</span>}
+        {l.itemNumber && <span style={{ ...small, position: "absolute", right: mm(3), bottom: mm(2) }}>ITEM {l.itemNumber}</span>}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "40% 35% 25%" }}>
         <div style={cell}>
@@ -69,7 +69,7 @@ export default async function SceneryLabelsPage({ params, searchParams }: { para
   const want = sp.pieces ? new Set(sp.pieces.split(",").map(Number).filter(Boolean)) : null;
   const pieces = data.pieces.filter(p => p.pkg && (!want || want.has(p.id)));
   const job = { title: data.label?.title ?? w.job.title, subtitle: data.label?.subtitle ?? null };
-  const labels = pieces.flatMap(p => labelsFor(job, { label: p.label, quantity: p.pkg!.quantity, weightKg: p.pkg!.weightKg, weightNote: p.pkg!.weightNote, loadingPosition: p.pkg!.loadingPosition, trailer: p.pkg!.trailer, itemNumber: p.pkg!.itemNumber }).map((l, i) => ({ l, key: `${p.id}-${i}` })));
+  const labels = pieces.map(p => ({ l: labelFor(job, { label: p.label, weightKg: p.pkg!.weightKg, weightNote: p.pkg!.weightNote, loadingPosition: p.pkg!.loadingPosition, trailer: p.pkg!.trailer, itemNumber: p.pkg!.itemNumber }), key: String(p.id) }));
   // A4 landscape is 297×210mm (287×200 inside a 5mm margin); 100×150mm scales the same layout down
   const u = size === "a4" ? 1 : 146 / 287;
   const page = size === "a4" ? "297mm 210mm" : "150mm 100mm";
@@ -80,7 +80,7 @@ export default async function SceneryLabelsPage({ params, searchParams }: { para
       <header style={pageHeader} className="px-4 sm:px-10 pt-5 pb-6 flex flex-col gap-2 print:hidden">
         <div className="text-[13px]" style={muted}><Link href={back} style={{ color: "var(--tws-accent-ink)" }}>{w.job.title}</Link> › Scenery labels</div>
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Scenery labels</h1>
-        <span className="text-sm" style={muted}>{labels.length} label{labels.length === 1 ? "" : "s"} for {pieces.length} piece{pieces.length === 1 ? "" : "s"} · {LABEL_SIZES[size]} · set your printer to this paper size, landscape, no scaling</span>
+        <span className="text-sm" style={muted}>{labels.length} label{labels.length === 1 ? "" : "s"}, one per piece · {LABEL_SIZES[size]} · set your printer to this paper size, landscape, no scaling</span>
         <div className="flex gap-3 flex-wrap items-center">
           <PrintScenery jobId={w.job.id} pieceIds={pieces.map(p => p.id)} />
           {(Object.keys(LABEL_SIZES) as (keyof typeof LABEL_SIZES)[]).filter(s => s !== size).map(s => <Link key={s} href={`?size=${s}${sp.pieces ? `&pieces=${sp.pieces}` : ""}`} className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Switch to {LABEL_SIZES[s]}</Link>)}

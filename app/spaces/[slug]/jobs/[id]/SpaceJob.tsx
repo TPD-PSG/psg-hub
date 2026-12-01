@@ -20,6 +20,7 @@ import JobHeader from "./JobHeader";
 import StagePanel from "./StagePanel";
 import StaffingPanel from "./StaffingPanel";
 import SamplingPanel from "./SamplingPanel";
+import PieceWorkPanel from "@/components/pieces/PieceWorkPanel";
 import type { BuildStage } from "@/lib/buildStages";
 import type { StageRow } from "@/lib/jobStages";
 import QuoteVsActual from "./QuoteVsActual";
@@ -68,7 +69,7 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
 
   return (
     <>
-      <JobHeader space={space} base={base} job={job} blockers={blockers} initialContacts={initialContacts} stages={stages} current={stage} />
+      <JobHeader space={space} base={base} job={job} setJob={setJob} blockers={blockers} initialContacts={initialContacts} stages={stages} current={stage} people={people} />
 
       <div className="px-4 sm:px-10 pt-6 pb-10 grid gap-6 lg:grid-cols-3 items-start">
         {stage && stages.length > 0 && <div className="lg:col-span-3 min-w-0"><StagePanel key={stage} jobId={job.id} base={`${base}/jobs/${job.id}`} stage={stage} stages={stages} onStages={onStages} /></div>}
@@ -83,6 +84,10 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
 
           {/* Scenic samples: rounds with the designer, approved samples per piece */}
           {show("sampling") && <SamplingPanel jobId={job.id} onChange={refreshStages} />}
+
+          {/* Each piece's carpentry, fabrication and prop making; then its scenic finish */}
+          {show("pieceBuild") && <PieceWorkPanel jobId={job.id} stage="build" onChange={refreshStages} />}
+          {show("pieceScenic") && <PieceWorkPanel jobId={job.id} stage="scenic" onChange={refreshStages} />}
 
           {/* Drawings for client sign-off (the build gate) */}
           {show("drawings") && <DrawingRegister jobId={initial.id} initial={initialDrawings} isAdmin={me.isAdmin} onBlockers={setBlockers} />}
@@ -125,7 +130,7 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
   );
 }
 
-type Panel = "staffing" | "sampling" | "money" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
+type Panel = "staffing" | "sampling" | "pieceBuild" | "pieceScenic" | "money" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
 /** Which of the build's panels each stage page shows (more of each stage's own tools come in later steps) */
 const STAGE_PANELS: Record<BuildStage, Panel[]> = {
   quote: ["money", "variations", "parts"],
@@ -133,8 +138,8 @@ const STAGE_PANELS: Record<BuildStage, Panel[]> = {
   technical_design: ["drawings", "design", "files"],
   staffing: ["staffing", "parts", "days"],
   sampling: ["sampling", "design", "photos"],
-  build: ["parts", "materials", "drawings", "snags", "photos", "certs"],
-  scenic: ["parts", "snags", "photos", "certs"],
+  build: ["pieceBuild", "parts", "materials", "drawings", "snags", "photos", "certs"],
+  scenic: ["pieceScenic", "parts", "snags", "photos", "certs"],
   final_approval: ["photos", "variations"],
   packaged: ["storage", "collection", "photos"],
   finished: ["parts", "collection", "snags"],

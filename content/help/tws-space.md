@@ -114,6 +114,39 @@ The **Scenic Sampling** stage page is where samples are made and agreed with the
 
 The stage can only be marked complete once every sample is approved.
 
+## The build's project manager
+
+At the top of every build, **Project manager** picks the PSG staff member who runs it. The PM:
+
+- gets the "Check … scenic finish" to-dos;
+- signs off each piece's scenic finish;
+- gets problems and questions sent "to the project manager", and those for a department with no head (or whose head has no login).
+
+Leave it on **Workshop managers** and the workshop managers do all of this. Workshop managers and admins can always step in.
+
+## The Build stage
+
+The **Build** stage page lists each piece from the quote. Open a piece to see its work for **Carpentry**, **Fabrication** and **Prop Making**. These are added from the quote's labour; staff can add a missing one with **+ Carpentry** (and so on), or remove one that hasn't been started with **Not needed**.
+
+- **Checklist.** Each department's work starts with a standard checklist (for example "Built to the drawing", "Dimensions checked", "Trial fit done"). Tick items off, add items, or remove ones that don't apply.
+- **Technical drawings and references.** Upload PDFs or images to a piece; everyone working on it can open them. These are the workshop's own drawings, separate from the drawings the client signs off.
+- **Problems and questions.** **Raise a problem or question** sends it to the department's head (from Staffing) or the project manager, who gets a notification. Staff or the head answer it, which tells whoever raised it. A piece's work can't be marked complete while a problem or question on it is open.
+- **Marking it complete.** Once the checklist is ticked, **Mark it complete** asks for a photo of the test assembly if the piece needs one. The photo goes into the build's photos.
+
+The Build stage can only be marked complete once every piece's work is complete.
+
+## The Scenic stage
+
+The **Scenic** stage page lists each piece with thumbnails of its approved samples and its references.
+
+1. Keep **progress notes** as the work goes.
+2. When a piece is ready, **Submit for internal checks** with a current photo and an optional note. The photo goes into the build's photos, and "Check [piece] scenic finish" goes on the project manager's to-do list in **My tasks**, with a notification.
+3. Only the project manager (or a workshop manager) can then **Mark scenic finish complete**. That ticks off their to-do.
+
+The Scenic stage can only be marked complete once every piece's scenic finish is complete.
+
+Staff with a Hub login do all of this from **My work**, under **Pieces on your builds**, for the builds they're on.
+
 ## The designer portal
 
 The designer needs to be a contact on the build (**Design & contacts**), as the designer or assistant designer, with their email. The **Designer portal** box on the Scenic Sampling page then gives them two ways in:

@@ -4,18 +4,27 @@ import Link from "next/link";
 import type { SpaceTheme } from "@/lib/spaces";
 import type { JobDetail } from "@/app/jobs/[id]/JobView";
 import { BUILD_STAGES, stageIndex, type BuildStage } from "@/lib/buildStages";
+import { alertDialog } from "@/components/Dialogs";
 import type { StageRow } from "@/lib/jobStages";
 import { jobTypeLabel } from "@/lib/quotes";
 import type { JobContactRow } from "@/components/BuildDesign";
 import type { Blocker } from "@/components/DrawingRegister";
 import { muted, link, btnSolid, btnLine, pageHeader, stageTone, dayChip } from "@/lib/twsUi";
 
-export default function JobHeader({ space, base, job, blockers, initialContacts, stages, current }: {
-  space: SpaceTheme; base: string; job: JobDetail; blockers: Blocker[]; initialContacts: JobContactRow[];
+export default function JobHeader({ space, base, job, setJob, blockers, initialContacts, stages, current, people }: {
+  space: SpaceTheme; base: string; job: JobDetail; setJob: (j: JobDetail) => void; blockers: Blocker[]; initialContacts: JobContactRow[]; people: { id: number; name: string }[];
   /** The build's stages (several can be under way at once); each links to its own page */
   stages: StageRow[]; current?: BuildStage;
 }) {
   const jobBase = `${base}/jobs/${job.id}`;
+  const pmId = (job as JobDetail & { pmUserId?: number | null }).pmUserId ?? null;
+  // The build's project manager: answers questions, signs off the scenic finish, gets its to-dos
+  async function setPm(v: string) {
+    const res = await fetch(`/api/jobs/${job.id}/build`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pmUserId: v || null }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return alertDialog(d.error ?? "That didn't save");
+    if (d.job) setJob(d.job);
+  }
   const notBuilding = !stages.some(s => s.status !== "todo" && stageIndex(s.stage) >= stageIndex("build"));
 
   return (
@@ -31,6 +40,10 @@ export default function JobHeader({ space, base, job, blockers, initialContacts,
             {job.client && <span>Client: {job.client.name}</span>}
             {initialContacts.filter(c => c.role === "designer").map(c => <span key={c.id}>Designer: {c.name}</span>)}
             <span>{jobTypeLabel(job.jobType)}</span>
+            <label className="flex items-center gap-1.5">Project manager
+              <select aria-label="Project manager" value={pmId ?? ""} onChange={e => setPm(e.target.value)} className="text-sm px-1.5 py-0.5" style={{ border: "1px solid var(--tws-line)", background: "var(--tws-field, #fff)", color: "var(--tws-ink)" }}>
+                <option value="">Workshop managers</option>{people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select></label>
             {job.status !== "active" && <strong style={{ color: "var(--tws-warn-ink)" }}>{job.status === "complete" ? "Complete" : "Cancelled"}</strong>}
           </div>
         </div>

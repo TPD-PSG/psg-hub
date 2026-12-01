@@ -84,6 +84,7 @@ model User {
   callSheetSends      CallSheetSend[]      @relation("CallSheetSender")
   jobStagesOpened     JobStage[]           @relation("JobStageOpenedBy")
   jobStagesCompleted  JobStage[]           @relation("JobStageCompletedBy")
+  jobsAsPm            Job[]                @relation("JobPm")
 }
 
 model Production {
@@ -1379,6 +1380,8 @@ model Job {
   deliveryNotes   String? // address, access, contact
   forProductionId Int? // the show a build is for (a show can have a PM job and builds)
   forProduction   Production?     @relation("JobForProduction", fields: [forProductionId], references: [id], onDelete: SetNull)
+  pmUserId        Int? // the build's project manager (TWS stage rework step 4); else the workshop managers
+  pmUser          User?           @relation("JobPm", fields: [pmUserId], references: [id], onDelete: SetNull)
   links           JobLink[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
@@ -1404,6 +1407,80 @@ model Job {
   stageRows       JobStage[]
   staffing        BuildStaff[]
   samples         BuildSample[]
+}
+
+// A piece's work in one department (TWS stage rework step 4, 1 Dec 2026): Carpentry, Fabrication
+// and Prop Making on the Build stage, Scenic on the Scenic stage. Build work has a checklist and is
+// marked complete once it's ticked off (with an optional test-assembly photo); scenic work is
+// submitted for internal checks (a photo, and a to-do for the PM) and the PM marks it complete.
+model PieceWork {
+  id               Int          @id @default(autoincrement())
+  partId           Int
+  part             BuildPart    @relation(fields: [partId], references: [id], onDelete: Cascade)
+  department       String // carpentry | fabrication | props | scenic
+  status           String       @default("todo") // todo | on | checks | done
+  notes            String? // progress notes
+  submittedAt      DateTime? // scenic: sent for internal checks
+  submittedById    Int?
+  submittedPhotoId Int?
+  checkTaskIds     String? // JSON list of the to-dos made for the PM
+  testPhotoId      Int? // build: the test-assembly photo
+  completedAt      DateTime?
+  completedById    Int?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  checks           PieceCheck[]
+
+  @@unique([partId, department])
+}
+
+model PieceCheck {
+  id        Int       @id @default(autoincrement())
+  workId    Int
+  work      PieceWork @relation(fields: [workId], references: [id], onDelete: Cascade)
+  text      String
+  done      Boolean   @default(false)
+  doneById  Int?
+  doneAt    DateTime?
+  sortOrder Int       @default(0)
+
+  @@index([workId])
+}
+
+// A piece's technical drawings and references (internal; not the client sign-off drawings)
+model PieceFile {
+  id           Int       @id @default(autoincrement())
+  partId       Int
+  part         BuildPart @relation(fields: [partId], references: [id], onDelete: Cascade)
+  kind         String // drawing | reference
+  name         String
+  mime         String
+  size         Int
+  fileKey      String?
+  data         String?
+  uploadedById Int?
+  createdAt    DateTime  @default(now())
+
+  @@index([partId])
+}
+
+// A problem or question about a piece, to the department's head or the build's PM
+model PieceIssue {
+  id         Int       @id @default(autoincrement())
+  partId     Int
+  part       BuildPart @relation(fields: [partId], references: [id], onDelete: Cascade)
+  department String
+  kind       String    @default("question") // problem | question
+  sendTo     String    @default("head") // head | pm
+  text       String
+  raisedById Int?
+  status     String    @default("open") // open | answered
+  answer     String?
+  answeredBy String?
+  answeredAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([partId])
 }
 
 // A scenic sample for a build's piece (TWS stage rework step 3, 1 Dec 2026). Staff upload up to 3
@@ -1626,6 +1703,9 @@ model BuildPart {
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
   samples      BuildSample[]
+  work         PieceWork[]
+  pieceFiles   PieceFile[]
+  issues       PieceIssue[]
 
   @@index([jobId])
   @@index([userId, startDate])

@@ -62,3 +62,13 @@ While you wait, the stage shows "reschedule asked" with the dates you asked for.
 ## Builds you're on
 
 If the workshop has added you on its **Staff** page with the same email as your login, **Builds you're on** lists the builds you've been put on in their Staffing stage. Each shows your department or role, your days and how far the booking has got: **Contacted**, **Pencil** or **Booked**.
+
+## Pieces on your builds
+
+**Pieces on your builds** lists the builds you're on. Click **Build** or **Scenic** beside a build to work on its pieces:
+
+- tick off each piece's checklist and add notes;
+- open its technical drawings and references;
+- **Raise a problem or question** to the head of department or the project manager;
+- mark build work complete, with a test-assembly photo if it needs one;
+- on Scenic, **Submit for internal checks** with a photo of the piece. The project manager then signs it off.

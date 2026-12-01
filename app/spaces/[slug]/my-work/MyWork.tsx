@@ -4,6 +4,7 @@
 // machines, drawings, design files), with the build's snags and photos alongside. Freelancers see
 // only this; staff can use it too for the parts planned for them.
 import { DEPARTMENTS, BOOKING } from "@/lib/staffing";
+import PieceWorkPanel from "@/components/pieces/PieceWorkPanel";
 import { useRef, useState } from "react";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import type { SpaceTheme } from "@/lib/spaces";
@@ -65,6 +66,9 @@ export default function MyWork({ initial }: { initial: MyWorkPageData }) {
   const api = `/api/spaces/${space.slug}/my-work`;
   const [parts, setParts] = useState(initial.parts);
   const [jobs, setJobs] = useState(initial.jobs);
+  // Builds they're on (in Staffing, or planned on a part): their pieces' build and scenic work
+  const pieceBuilds = [...new Map([...(initial.bookings ?? []).map(b => [b.job.id, { id: b.job.id, title: b.job.title }] as const), ...initial.jobs.map(j => [j.id, { id: j.id, title: j.title }] as const)]).values()];
+  const [pieceOpen, setPieceOpen] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(() => initial.parts.find(p => bucket(p) === "now")?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -152,6 +156,25 @@ export default function MyWork({ initial }: { initial: MyWorkPageData }) {
                 );
               })}
             </ul>
+          </section>
+        )}
+
+        {pieceBuilds.length > 0 && (
+          <section className="flex flex-col gap-3" aria-labelledby="mw-pieces">
+            <h2 id="mw-pieces" style={caps} className="m-0">Pieces on your builds</h2>
+            <p className="text-sm m-0" style={muted}>Tick off checklists, add notes, raise problems or questions, and submit scenic work for checks.</p>
+            {pieceBuilds.map(b => (
+              <div key={b.id} className="flex flex-col gap-2">
+                <div className="flex gap-2 flex-wrap items-center"><strong>{b.title}</strong>
+                  {(["build", "scenic"] as const).map(st => (
+                    <button key={st} type="button" aria-pressed={pieceOpen === `${b.id}-${st}`} onClick={() => setPieceOpen(pieceOpen === `${b.id}-${st}` ? null : `${b.id}-${st}`)} className="px-2.5 py-1 text-xs font-bold"
+                      style={pieceOpen === `${b.id}-${st}` ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { border: "1px solid var(--tws-line)" }}>{st === "build" ? "Build" : "Scenic"}</button>
+                  ))}
+                </div>
+                {pieceOpen === `${b.id}-build` && <PieceWorkPanel jobId={b.id} stage="build" />}
+                {pieceOpen === `${b.id}-scenic` && <PieceWorkPanel jobId={b.id} stage="scenic" />}
+              </div>
+            ))}
           </section>
         )}
 

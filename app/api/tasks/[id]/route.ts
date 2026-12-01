@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { notify } from "@/lib/clientPortal";
 import { auth } from "@/auth";
 import { requireRecordAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
@@ -67,27 +68,13 @@ export async function PUT(req: NextRequest, {
     existing.status !== "awaiting_signoff" &&
     task.signoffUserId
   ) {
-    await prisma.notification.create({
-      data: {
-        userId: task.signoffUserId,
-        title: "Sign-off required",
-        body: task.title,
-        link: task.productionId ? `/productions/${task.productionId}?tab=tasks` : "/tasks",
-      },
-    });
+    await notify([task.signoffUserId], { title: "Sign-off required", body: task.title, link: task.productionId ? `/productions/${task.productionId}?tab=tasks` : "/tasks", kind: "signoff_needed" });
   }
 
   // Fire notification when new assignee set
   const newAssigneeId = assigneeUserId ? Number(assigneeUserId) : null;
   if (newAssigneeId && newAssigneeId !== existing.assigneeUserId) {
-    await prisma.notification.create({
-      data: {
-        userId: newAssigneeId,
-        title: "Task assigned to you",
-        body: task.title,
-        link: task.productionId ? `/productions/${task.productionId}?tab=tasks` : "/tasks",
-      },
-    });
+    await notify([newAssigneeId], { title: "Task assigned to you", body: task.title, link: task.productionId ? `/productions/${task.productionId}?tab=tasks` : "/tasks", kind: "task_assigned" });
   }
 
   return NextResponse.json(task);

@@ -54,6 +54,18 @@ These are the default sections on every production's contact sheet, in order. Ad
 
 Links to outside tools, shown on Home in the old look. Click **+ Add link**, give it an icon, a **Label** and a **URL**, and click **Add**. Click **Remove** to take one off.
 
+## WhatsApp
+
+Choose which notifications also go by WhatsApp. They go only to people who have added their mobile number and ticked **Send me WhatsApp messages** in **My Profile**, and they still appear in the Hub as usual.
+
+- The box at the top says whether WhatsApp is **Set up** on the server, how many messages have gone this month against the limit, and how many people have switched it on. **Latest failures** shows any messages WhatsApp refused.
+- Tick the notifications under **Send these by WhatsApp too**. Nothing is ticked to start with.
+- **Monthly limit** stops sending for the rest of the month once reached (500 to start). 0 stops WhatsApp messages altogether.
+- Click **Save WhatsApp settings**.
+- Once it's set up, **Send me a test** sends a message to your own WhatsApp (add your number in My Profile first).
+
+Until WhatsApp is set up on the server, you can still choose the notifications, ready.
+
 ## Seasonal Effects
 
 Choose an **Effect**, such as Christmas snow, or **Auto** to follow the time of year, or **Off**. Set the **Intensity**, and **How long**:

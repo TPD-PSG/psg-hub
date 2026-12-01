@@ -3,8 +3,9 @@
 import { useSession } from "next-auth/react";
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
+import WhatsAppCard from "./WhatsAppCard";
 
-export type ProfileUser = { id: number; name: string | null; email: string; avatarUrl: string | null };
+export type ProfileUser = { id: number; name: string | null; email: string; avatarUrl: string | null; mobile: string | null; whatsappOptIn: boolean; whatsappAvailable?: boolean };
 
 export default function ProfileView({ initial }: { initial: ProfileUser | null }) {
   const { data: session, update } = useSession();
@@ -16,11 +17,13 @@ export default function ProfileView({ initial }: { initial: ProfileUser | null }
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarMsg, setAvatarMsg] = useState("");
   const [liveAvatarUrl, setLiveAvatarUrl] = useState<string | null>(initial?.avatarUrl ?? null);
+  const [me, setMe] = useState<ProfileUser | null>(initial);
 
   useEffect(() => {
     if (initial) return; // fresh from the database already
     fetch("/api/users/me").then(r => r.ok ? r.json() : null).then(d => {
       if (d?.avatarUrl) setLiveAvatarUrl(d.avatarUrl);
+      if (d?.email) setMe(d);
     });
   }, [initial]);
 
@@ -124,6 +127,8 @@ export default function ProfileView({ initial }: { initial: ProfileUser | null }
           </div>
         </div>
       </div>
+
+      {me && <WhatsAppCard initial={me} />}
 
       {/* Change password card */}
       <div className={card} style={cardStyle}>

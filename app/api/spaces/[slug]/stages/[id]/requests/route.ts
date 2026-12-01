@@ -30,7 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       prisma.stageRequest.create({ data: { stageId: stage.id, kind: "late", reason, newEnd, status: "noted", byId: m.userId }, select: REQUEST_SELECT }),
       prisma.partStage.update({ where: { id: stage.id }, data: { lateUntil: newEnd } }),
     ]);
-    await notify(await workshopManagers(m.space.id), { title: `Running late: ${name}`, body: `Now finishing ${dayText(newEnd)}. ${reason}`, link }).catch(() => {});
+    await notify(await workshopManagers(m.space.id), { title: `Running late: ${name}`, body: `Now finishing ${dayText(newEnd)}. ${reason}`, link, kind: "reschedule_request" }).catch(() => {});
     return NextResponse.json(r, { status: 201 });
   }
   if (body.kind === "reschedule") {
@@ -38,7 +38,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (!newStart || !Number.isInteger(newDays) || newDays < 1 || newDays > 365) return NextResponse.json({ error: "Give the new start and how many days" }, { status: 400 });
     if (await prisma.stageRequest.count({ where: { stageId: stage.id, kind: "reschedule", status: "open" } })) return NextResponse.json({ error: "There's already a reschedule request waiting on this stage" }, { status: 409 });
     const r = await prisma.stageRequest.create({ data: { stageId: stage.id, kind: "reschedule", reason, newStart, newDays, byId: m.userId }, select: REQUEST_SELECT });
-    await notify(await workshopManagers(m.space.id), { title: `Reschedule asked: ${name}`, body: `${dayText(newStart)} → ${dayText(new Date(newStart.getTime() + (newDays - 1) * DAY))}. ${reason}`, link }).catch(() => {});
+    await notify(await workshopManagers(m.space.id), { title: `Reschedule asked: ${name}`, body: `${dayText(newStart)} → ${dayText(new Date(newStart.getTime() + (newDays - 1) * DAY))}. ${reason}`, link, kind: "reschedule_request" }).catch(() => {});
     return NextResponse.json(r, { status: 201 });
   }
   return NextResponse.json({ error: "Say whether it's running late or needs rescheduling" }, { status: 400 });

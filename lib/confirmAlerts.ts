@@ -37,7 +37,7 @@ export async function confirmAlertIfDue(jobId: number, byUserId: number | null) 
   const by = byUserId ? (await prisma.user.findUnique({ where: { id: byUserId }, select: { name: true } }))?.name ?? null : null;
   const path = job.entity?.hasSpace && job.entity.slug ? `/spaces/${job.entity.slug}/jobs/${job.id}` : `/jobs/${job.id}`;
   const facts = [job.client?.name ? `Client: ${job.client.name}` : null, job.forProduction?.name ? `Show: ${job.forProduction.name}` : null, job.endDate ? `Due out: ${job.endDate.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}` : null, by ? `Confirmed by ${by}` : null].filter((x): x is string => !!x);
-  await notify(people.map(p => p.id), { title: `Build confirmed: ${job.title}`, body: [job.number, ...facts].join(" · "), link: path });
+  await notify(people.map(p => p.id), { title: `Build confirmed: ${job.title}`, body: [job.number, ...facts].join(" · "), link: path, kind: "build_confirmed" });
   if (!mailConfigured()) return true;
   const origin = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
   for (const p of people) {

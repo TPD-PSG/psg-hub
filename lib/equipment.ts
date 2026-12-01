@@ -68,7 +68,7 @@ export async function recordCheck(check: { id: number; intervalMonths: number; k
     // A failure takes it out of use: tell the workshop's staff
     const staff = await prisma.user.findMany({ where: { homeEntityId: check.machine.entityId, role: "member" }, select: { id: true } });
     const e = await prisma.entity.findUnique({ where: { id: check.machine.entityId }, select: { slug: true } });
-    await notify(staff.map(s => s.id).filter(id => id !== by), { title: `${check.machine.name} failed its ${KIND_LABEL[check.kind] ?? "check"}: out of use`, body: notes, link: `/spaces/${e?.slug}/safety#equipment` });
+    await notify(staff.map(s => s.id).filter(id => id !== by), { title: `${check.machine.name} failed its ${KIND_LABEL[check.kind] ?? "check"}: out of use`, body: notes, link: `/spaces/${e?.slug}/safety#equipment`, kind: "equipment_failed" });
   }
   return { record: rec };
 }

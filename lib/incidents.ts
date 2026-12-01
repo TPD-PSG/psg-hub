@@ -175,6 +175,7 @@ export async function createIncident(owner: Owner, data: ReportFields, by: { use
     title: `${KIND_LABEL[data.kind]} reported ${incident.production ? "on" : "at"} ${place} (${incidentRef(incident)})`,
     body: data.description.slice(0, 200),
     link: path,
+    kind: "incident_reported",
   });
   if (isSerious(data)) await emailLeads(leads, incident, data, place, path);
   return incident;

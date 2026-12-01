@@ -2,6 +2,7 @@
 // Shows their pay, never what the client is charged.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { notify } from "@/lib/clientPortal";
 import { offerForCrew } from "@/lib/crewOfferPublic";
 
 const load = (token: string) => (/^[A-Za-z0-9_-]{20,64}$/.test(token) ? prisma.crewOffer.findUnique({ where: { token }, include: { crew: { select: { name: true } }, job: { include: { hire: { select: { id: true, title: true, entity: { select: { name: true, phone: true, slug: true } } } }, production: { select: { name: true } }, offers: { select: { status: true } } } } } }) : null);
@@ -22,6 +23,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const reply = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 500) : null;
   await prisma.crewOffer.update({ where: { id: o.id }, data: { status: b.answer, reply, respondedAt: new Date() } });
   // Let whoever set the job up know
-  if (o.job.createdById) await prisma.notification.create({ data: { userId: o.job.createdById, title: `${o.crew.name} ${b.answer === "available" ? "is available" : "can't do it"}: ${o.job.role}`, body: reply, link: o.job.hire ? `/spaces/${o.job.hire.entity.slug}/hires?hire=${o.job.hire.id}` : `/productions/${o.job.productionId}?section=crew` } }).catch(() => null);
+  if (o.job.createdById) await notify([o.job.createdById], { kind: "crew_offer_answered", title: `${o.crew.name} ${b.answer === "available" ? "is available" : "can't do it"}: ${o.job.role}`, body: reply, link: o.job.hire ? `/spaces/${o.job.hire.entity.slug}/hires?hire=${o.job.hire.id}` : `/productions/${o.job.productionId}?section=crew` }).catch(() => null);
   return NextResponse.json(offerForCrew((await load(o.token))!));
 }

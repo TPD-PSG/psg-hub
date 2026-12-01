@@ -2,6 +2,7 @@ import { myCompanyLimit, optionalProductionWhere } from "@/lib/companyScope";
 import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
+import { notify } from "@/lib/clientPortal";
 import { auth } from "@/auth";
 import { requireProductionAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
@@ -96,26 +97,12 @@ export async function POST(req: NextRequest) {
 
   // Notify assignee
   if (task.assigneeUserId) {
-    await prisma.notification.create({
-      data: {
-        userId: task.assigneeUserId,
-        title: "New task assigned to you",
-        body: task.title,
-        link: productionId ? `/productions/${productionId}?tab=tasks` : "/tasks",
-      },
-    });
+    await notify([task.assigneeUserId], { title: "New task assigned to you", body: task.title, link: productionId ? `/productions/${productionId}?tab=tasks` : "/tasks", kind: "task_assigned" });
   }
 
   // Notify sign-off person if task already awaiting sign-off
   if (task.requiresSignoff && task.signoffUserId && task.status === "awaiting_signoff") {
-    await prisma.notification.create({
-      data: {
-        userId: task.signoffUserId,
-        title: "Sign-off required",
-        body: task.title,
-        link: productionId ? `/productions/${productionId}?tab=tasks` : "/tasks",
-      },
-    });
+    await notify([task.signoffUserId], { title: "Sign-off required", body: task.title, link: productionId ? `/productions/${productionId}?tab=tasks` : "/tasks", kind: "signoff_needed" });
   }
 
   return NextResponse.json(task, { status: 201 });

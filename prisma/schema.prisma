@@ -86,6 +86,9 @@ model User {
   jobStagesCompleted  JobStage[]           @relation("JobStageCompletedBy")
   jobsAsPm            Job[]                @relation("JobPm")
   termsAcceptances    TermsAcceptance[]
+  mobile              String? // for WhatsApp messages (1 Dec 2026)
+  whatsappOptIn       Boolean              @default(false) // they've chosen to get WhatsApp messages
+  whatsappLogs        WhatsAppLog[]
 }
 
 model Production {
@@ -2942,4 +2945,18 @@ model TermsAcceptance {
   acceptedAt DateTime @default(now())
 
   @@unique([userId, version])
+}
+
+// WhatsApp messages from the Hub (1 Dec 2026): one row per message tried, without the number or the
+// text, so the monthly cap and failures can be checked
+model WhatsAppLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  kind      String // which notification, see lib/notifyKinds.ts
+  ok        Boolean
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

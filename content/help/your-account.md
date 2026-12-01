@@ -1,6 +1,6 @@
 ---
 title: Your account
-summary: Your profile photo, changing your password, notifications and the new look switch
+summary: Your profile photo, changing your password, notifications, WhatsApp messages and the new look switch
 section: Your account
 order: 1
 paths: /profile
@@ -48,6 +48,16 @@ You get notifications when, for example:
 - one of your tasks is due today or overdue
 
 See [Tasks](/help/tasks).
+
+## WhatsApp messages
+
+You can get the most important notifications on WhatsApp as well, such as a build being confirmed or an incident reported. Admins choose which notifications go this way; you still get them in the Hub too.
+
+1. Open **My Profile**.
+2. Under **WhatsApp**, enter your **Mobile number** (07… for a UK number, or + and the country code for elsewhere) and click **Save number**.
+3. Tick **Send me WhatsApp messages**.
+
+To stop them, untick it, or remove your number. If the section says WhatsApp isn't switched on for the Hub yet, you can add your number now and the messages start once it is.
 
 ## The new look
 

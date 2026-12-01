@@ -40,7 +40,7 @@ export async function readReport(form: FormData, allowed: { entityId?: number; c
 export async function tellWorkshop(job: { id: number; title: string; entityId: number | null }, title: string, by: string, urgency: string) {
   const people = await prisma.user.findMany({ where: { OR: [{ role: "admin" }, ...(job.entityId ? [{ homeEntityId: job.entityId, role: { in: ["admin", "member"] } }] : [])] }, select: { id: true } });
   const e = job.entityId ? await prisma.entity.findUnique({ where: { id: job.entityId }, select: { slug: true, hasSpace: true } }) : null;
-  await notify(people.map(p => p.id), { title: `${urgency === "urgent" ? "URGENT repair" : "Repair needed"} on ${job.title}`, body: `${title} (reported by ${by})`, link: e?.hasSpace && e.slug ? `/spaces/${e.slug}/aftercare` : `/jobs/${job.id}` }).catch(() => {});
+  await notify(people.map(p => p.id), { title: `${urgency === "urgent" ? "URGENT repair" : "Repair needed"} on ${job.title}`, body: `${title} (reported by ${by})`, link: e?.hasSpace && e.slug ? `/spaces/${e.slug}/aftercare` : `/jobs/${job.id}`, kind: "repair_reported" }).catch(() => {});
 }
 
 export const repairsFor = (entityId: number) => prisma.repair.findMany({

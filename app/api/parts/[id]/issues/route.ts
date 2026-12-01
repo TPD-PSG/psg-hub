@@ -19,6 +19,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   await prisma.pieceIssue.create({ data: { partId: o.part.id, department: b.department, kind, sendTo, text, raisedById: o.w.userId } });
   const heads = sendTo === "head" ? await headUserIds(o.w.job.id, b.department) : [];
   const to = heads.length ? heads : await pmUserIds(o.w.job);
-  await notify(to.filter(id => id !== o.w.userId), { title: `${kind === "problem" ? "Problem" : "Question"} on ${o.part.label} (${departmentLabel(b.department)})`, body: `${o.w.name}: ${text}`.slice(0, 1000), link: stageLink(o.w, stage) });
+  await notify(to.filter(id => id !== o.w.userId), { title: `${kind === "problem" ? "Problem" : "Question"} on ${o.part.label} (${departmentLabel(b.department)})`, body: `${o.w.name}: ${text}`.slice(0, 1000), link: stageLink(o.w, stage), kind: "piece_problem" });
   return NextResponse.json(await piecesView(o.w, stage), { status: 201 });
 }

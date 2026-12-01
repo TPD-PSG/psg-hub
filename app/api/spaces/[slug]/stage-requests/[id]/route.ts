@@ -21,7 +21,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ slug: 
   if (!claimed.count) return NextResponse.json({ error: "That request has already been dealt with" }, { status: 409 });
   if (body.decision === "approved") await prisma.partStage.update({ where: { id: r.stageId }, data: { startDate: r.newStart, days: r.newDays ?? undefined, lateUntil: null } });
   if (r.byId && r.byId !== m.userId) {
-    await notify([r.byId], { title: `Reschedule ${body.decision}: ${await stageName(r.stageId)}`, body: note, link: `/spaces/${slug}/my-work` }).catch(() => {});
+    await notify([r.byId], { title: `Reschedule ${body.decision}: ${await stageName(r.stageId)}`, body: note, link: `/spaces/${slug}/my-work`, kind: "reschedule_decided" }).catch(() => {});
   }
   return NextResponse.json(await prisma.stageRequest.findUnique({ where: { id: r.id }, select: REQUEST_SELECT }));
 }

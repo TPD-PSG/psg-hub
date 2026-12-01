@@ -91,7 +91,7 @@ export async function answerApproval(jobId: number, partId: number, b: Record<st
   const job = await prisma.job.findUnique({ where: { id: jobId }, select: { entityId: true, pmUserId: true, entity: { select: { slug: true } } } });
   if (job?.entityId) {
     const to = [a.rounds[0]?.sentById ?? null, ...(job.pmUserId ? [job.pmUserId] : await workshopManagers(job.entityId))];
-    await notify(to, { title: `${byName} ${answer === "approved" ? "approved" : "says needs attention:"} ${a.part.label}`, body: feedback, link: job.entity?.slug ? `/spaces/${job.entity.slug}/jobs/${jobId}/stage/final_approval` : null });
+    await notify(to, { title: `${byName} ${answer === "approved" ? "approved" : "says needs attention:"} ${a.part.label}`, body: feedback, link: job.entity?.slug ? `/spaces/${job.entity.slug}/jobs/${jobId}/stage/final_approval` : null, kind: "designer_answered" });
   }
   return { ok: true };
 }

@@ -54,7 +54,7 @@ export async function rentalStaff(entityId: number) {
 }
 export async function tellRentalStaff(hire: { id: number; entityId: number; createdById: number | null }, title: string, body: string | null) {
   const e = await prisma.entity.findUnique({ where: { id: hire.entityId }, select: { slug: true } });
-  await notify([hire.createdById, ...(await rentalStaff(hire.entityId))], { title, body, link: e?.slug ? `/spaces/${e.slug}/hires?hire=${hire.id}` : null });
+  await notify([hire.createdById, ...(await rentalStaff(hire.entityId))], { title, body, link: e?.slug ? `/spaces/${e.slug}/hires?hire=${hire.id}` : null, kind: "rental_request" });
 }
 
 /** The rate card: kit with a day or week rate, by category, and crew roles with a client charge (no stock levels, no costs, no crew pay). */

@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { spaceLogoUrl } from "@/lib/entities";
 import type { SpaceTheme } from "@/lib/spaces";
 import { forClient } from "@/lib/variations";
+import { whatsappFor } from "@/lib/whatsapp";
+import type { NotifyKind } from "@/lib/notifyKinds";
 
 export type ClientViewer = { userId: number; name: string; clientId: number; clientName: string };
 
@@ -77,9 +79,11 @@ export async function clientBrand(clientId: number): Promise<SpaceTheme | null> 
 }
 
 /** Tell people something, skipping duplicates and nobody. */
-export async function notify(userIds: (number | null | undefined)[], n: { title: string; body?: string | null; link?: string | null }) {
+export async function notify(userIds: (number | null | undefined)[], n: { title: string; body?: string | null; link?: string | null; kind?: NotifyKind }) {
   const ids = [...new Set(userIds.filter((x): x is number => !!x))];
   if (ids.length) await prisma.notification.createMany({ data: ids.map(userId => ({ userId, title: n.title.slice(0, 200), body: n.body?.slice(0, 1000) ?? null, link: n.link ?? null })) });
+  // Also by WhatsApp, if this kind is ticked in Hub Settings (sent in the background: never holds up the page)
+  if (ids.length && n.kind) void whatsappFor(ids, { kind: n.kind, title: n.title, body: n.body, link: n.link });
 }
 
 /** A client decided: tell whoever uploaded those revisions and the admins. */

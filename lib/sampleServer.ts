@@ -183,7 +183,7 @@ export async function welcomeDesigner(contactId: number): Promise<{ invited: boo
 export async function tellWorkshop(jobId: number, sampleCreatedBy: number | null, title: string, body: string | null) {
   const job = await prisma.job.findUnique({ where: { id: jobId }, select: { entityId: true, entity: { select: { slug: true } } } });
   if (!job?.entityId) return;
-  await notify([sampleCreatedBy, ...(await workshopManagers(job.entityId))], { title, body, link: job.entity?.slug ? `/spaces/${job.entity.slug}/jobs/${jobId}/stage/sampling` : null });
+  await notify([sampleCreatedBy, ...(await workshopManagers(job.entityId))], { title, body, link: job.entity?.slug ? `/spaces/${job.entity.slug}/jobs/${jobId}/stage/sampling` : null, kind: "designer_answered" });
 }
 
 /** Why the Scenic Sampling stage can't be completed yet, or null. */

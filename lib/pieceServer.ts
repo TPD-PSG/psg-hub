@@ -116,7 +116,7 @@ export async function checkTasks(w: Worker, pieceLabel: string, byName: string) 
     const t = await prisma.task.create({ data: { title: `Check ${pieceLabel} scenic finish`.slice(0, 200), description: `${w.job.title}: ${byName} submitted the scenic finish on ${pieceLabel} for internal checks.${link ? ` Open the build's Scenic stage: ${link}` : ""}`, assigneeUserId, priority: "high", createdByUserId: w.userId } });
     made.push(t.id);
   }
-  await notify(ids, { title: `Check ${pieceLabel} scenic finish`, body: `${w.job.title} · submitted by ${byName}`, link });
+  await notify(ids, { title: `Check ${pieceLabel} scenic finish`, body: `${w.job.title} · submitted by ${byName}`, link, kind: "scenic_check" });
   return made;
 }
 

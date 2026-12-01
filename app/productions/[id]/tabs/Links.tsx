@@ -60,11 +60,19 @@ export default function LinksTab({ prod, reload }: TabProps) {
                   <button onClick={() => deleteLink(link.id)} className="text-xs text-red-400 hover:text-red-300">×</button>
                 </div>
               </div>
-              <a href={link.url} target="_blank" rel="noopener noreferrer" className="block px-4 py-3 hover:bg-white/5 transition-colors">
-                <p className="font-semibold text-sm text-white">{link.title}</p>
-                {link.description && <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>{link.description}</p>}
-                <p className="text-xs mt-1 truncate" style={{ color: "var(--psg-muted)" }}>{link.url}</p>
-              </a>
+              <div className="px-4 py-3 flex flex-col gap-1.5">
+                {/* Only the title and address open the link, so the note (e.g. a password) can be selected and copied */}
+                <a href={link.url} target="_blank" rel="noopener noreferrer" className="block hover:underline" style={{ textDecorationColor: "rgba(255,255,255,0.4)" }}>
+                  <p className="font-semibold text-sm text-white">{link.title} <span aria-hidden className="text-xs" style={{ color: "var(--psg-muted)" }}>↗</span></p>
+                  <p className="text-xs mt-0.5 truncate" style={{ color: "var(--psg-muted)" }}>{link.url}</p>
+                </a>
+                {link.description && (
+                  <div className="flex gap-2 items-start rounded px-2 py-1.5" style={{ backgroundColor: "rgba(255,255,255,0.04)" }}>
+                    <p className="text-xs flex-1 min-w-0 select-text" style={{ color: "var(--psg-text)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{link.description}</p>
+                    <CopyButton text={link.description} />
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}
@@ -86,6 +94,19 @@ export default function LinksTab({ prod, reload }: TabProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Copies a link's note (e.g. the password for the folder) without opening the link. */
+function CopyButton({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { setDone(false); }
+  }
+  return (
+    <button type="button" onClick={copy} className="text-xs font-medium shrink-0 px-2 py-0.5 rounded border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: done ? "#4ade80" : "var(--psg-muted)" }} aria-label="Copy the note">
+      {done ? "Copied ✓" : "Copy"}
+    </button>
   );
 }
 

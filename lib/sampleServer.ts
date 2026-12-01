@@ -132,6 +132,50 @@ export async function tellDesigners(jobId: number, what: string, kind: "samples"
   return sent;
 }
 
+/**
+ * Welcome a designer added to a build (2 Dec 2026): one email with their private link to the
+ * build's designer portal and, if they don't have a Hub login yet, an invite to set one up (a
+ * designer login shows every build they're the designer on). Once per designer per build; a Hub
+ * notification too if they already have a login. Returns what happened.
+ */
+export async function welcomeDesigner(contactId: number): Promise<{ invited: boolean; emailed: boolean } | null> {
+  const c = await prisma.jobContact.findUnique({ where: { id: contactId }, select: { id: true, jobId: true, name: true, email: true, role: true, portalToken: true, welcomedAt: true, job: { select: { title: true, forProduction: { select: { name: true } }, entity: { select: { name: true } } } } } });
+  if (!c || !c.email || c.welcomedAt || !DESIGNER_ROLES.includes(c.role)) return null;
+  // Claim it first, so a quick second save can't send it twice
+  const claimed = await prisma.jobContact.updateMany({ where: { id: c.id, welcomedAt: null }, data: { welcomedAt: new Date() } });
+  if (!claimed.count) return null;
+  const email = c.email.toLowerCase();
+  const token = c.portalToken ?? (await prisma.jobContact.update({ where: { id: c.id }, data: { portalToken: newPortalToken() }, select: { portalToken: true } })).portalToken!;
+  const user = await prisma.user.findFirst({ where: { email, deactivatedAt: null }, select: { id: true } });
+  let invite: string | null = null;
+  if (!user) {
+    const { newInviteToken, inviteExpiry } = await import("@/lib/invites");
+    const open = await prisma.userInvite.findFirst({ where: { email, usedAt: null, expiresAt: { gt: new Date() } }, select: { token: true } });
+    invite = open?.token ?? (await prisma.userInvite.create({ data: { token: newInviteToken(), email, name: c.name, role: "client", expiresAt: inviteExpiry() }, select: { token: true } })).token;
+  }
+  const workshop = c.job.entity?.name ?? "The Workshop Stoke";
+  const show = c.job.forProduction?.name;
+  if (user) await notify([user.id], { title: `You're the designer on ${c.job.title}`, body: `${workshop} added you. Open it under Designer portal.`, link: `/designer?job=${c.jobId}` });
+  if (!mailConfigured()) return { invited: !!invite, emailed: false };
+  const origin = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
+  const esc = (x: string) => x.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+  const btn = (href: string, label: string, dark: boolean) => `<a href="${href}" style="display:inline-block;background:${dark ? "#1a1d21" : "#ffffff"};color:${dark ? "#fff" : "#1a1d21"};border:2px solid #1a1d21;padding:12px 20px;text-decoration:none;font-weight:bold;margin:0 8px 8px 0">${label}</a>`;
+  try {
+    await sendEmail({
+      to: email,
+      subject: `You're the designer on ${c.job.title}`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px">
+<p>Hi ${esc(c.name.split(/\s+/)[0])},</p>
+<p>${esc(workshop)} has added you as the ${c.role === "assistant_designer" ? "assistant designer" : "designer"} on <strong>${esc(c.job.title)}</strong>${show ? ` for ${esc(show)}` : ""}.</p>
+<p>Your designer portal is where you'll see scenic samples and finished pieces to approve, and give the workshop your notes. We'll email you whenever something's ready for you.</p>
+<p>${btn(`${origin}/designer-link/${token}`, "Open your designer portal", true)}${invite ? btn(`${origin}/invite/${invite}`, "Set up your login", false) : ""}</p>
+<p style="color:#5f626a;font-size:13px">${invite ? "The portal link works straight away without a login. Set up a login (the invite lasts 7 days) to see every build you're the designer on in one place." : "You already have a Hub login: sign in and open Designer portal to see every build you're the designer on."}</p>
+<p style="color:#5f626a;font-size:12px">${esc(workshop)} · this link is just for you.</p></div>`,
+    });
+    return { invited: !!invite, emailed: true };
+  } catch (e) { console.error("[designer welcome] email", e instanceof Error ? e.message : e); return { invited: !!invite, emailed: false }; }
+}
+
 /** Tell the workshop (its managers and whoever made the sample) what the designer said. */
 export async function tellWorkshop(jobId: number, sampleCreatedBy: number | null, title: string, body: string | null) {
   const job = await prisma.job.findUnique({ where: { id: jobId }, select: { entityId: true, entity: { select: { slug: true } } } });

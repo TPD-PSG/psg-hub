@@ -2001,17 +2001,18 @@ model BuildCheck {
 
 // People on a build: the set designer, production manager, client and venue contacts, haulier…
 model JobContact {
-  id          Int      @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   jobId       Int
-  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
   role        String // designer | assistant_designer | production_manager | client | venue | haulier | other
   name        String
   company     String?
   email       String?
   phone       String?
   notes       String?
-  createdAt   DateTime @default(now())
-  portalToken String?  @unique // the designer's private link to the build's designer portal (no login)
+  createdAt   DateTime  @default(now())
+  portalToken String?   @unique // the designer's private link to the build's designer portal (no login)
+  welcomedAt  DateTime? // the designer's welcome email (portal link + login invite) went out (2 Dec 2026)
 
   @@index([jobId])
 }

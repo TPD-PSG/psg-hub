@@ -8,7 +8,7 @@ import { CONTACT_ROLES, contactRoleLabel } from "@/lib/jobDesignShared";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { card, h2, muted, link, btnSolid, btnLine, input, label as lbl, caps } from "@/lib/twsUi";
 
-export type JobContactRow = { id: number; role: string; name: string; company: string | null; email: string | null; phone: string | null; notes: string | null };
+export type JobContactRow = { id: number; role: string; name: string; company: string | null; email: string | null; phone: string | null; notes: string | null; welcomedAt?: string | null };
 export type JobFileRow = { id: number; kind: string; name: string; mime: string; size: number; caption: string | null; url: string; uploadedById: number | null; uploadedBy: { name: string } | null };
 
 const sizeText = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -76,6 +76,7 @@ export default function BuildDesign({ jobId, initialContacts, initialFiles, me }
             <div className="min-w-0">
               <span className="text-xs font-bold mr-2" style={{ color: "var(--tws-accent-ink)" }}>{contactRoleLabel(c.role)}</span>
               <strong>{c.name}</strong>{c.company && <span style={muted}> · {c.company}</span>}
+              {c.welcomedAt && (c.role === "designer" || c.role === "assistant_designer") && <span className="text-xs ml-2" style={muted}>· welcome email sent {new Date(c.welcomedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
             </div>
             <div className="flex flex-wrap items-baseline gap-x-4 text-[13px]">
               {c.email && <a href={`mailto:${c.email}`} style={link}>{c.email}</a>}

@@ -198,7 +198,9 @@ PSG staff change the crew and trailers. Staff with a Hub login on the build see 
 
 ## The designer portal
 
-The designer needs to be a contact on the build (**Design & contacts**), as the designer or assistant designer, with their email. The **Designer portal** box on the Scenic Sampling page then gives them two ways in:
+The designer needs to be a contact on the build (**Design & contacts**), as the designer or assistant designer, with their email. As soon as they're added (or their email is added to the contact), they're sent a welcome email with their private link to the portal and, if they don't have a Hub login yet, an invite to set one up. It goes once per designer per build; the contact then shows "welcome email sent". If they already have a login, they also get a Hub notification.
+
+The **Designer portal** box on the Scenic Sampling page gives them two ways in, if you need to send them again:
 
 - **Private link (no login):** **Copy their link** to send it yourself, or **Email it**. **New link** replaces it and the old one stops working.
 - **Hub login:** **Give them a login** sends them an invite. Once they've set a password, they see every build they're the designer on, with the same email, when they sign in.

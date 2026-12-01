@@ -113,7 +113,7 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
 
   // ── Spaces: PSG, the person's company spaces, and Rentals & Crew (coming) ───────────────
   const spaceRows = staff ? await prisma.entity.findMany({ where: { hasSpace: true, archived: false, slug: { not: null }, ...(limit ? { id: { in: limit } } : {}) }, select: { id: true, name: true, slug: true, color: true, logoMime: true, updatedAt: true, spaceKind: true } }) : [];
-  const builds = spaceRows.length ? await prisma.job.groupBy({ by: ["entityId"], where: { entityId: { in: spaceRows.map(s => s.id) }, status: "active", stage: { in: ["build", "finish"] } }, _count: true }) : [];
+  const builds = spaceRows.length ? await prisma.job.groupBy({ by: ["entityId"], where: { entityId: { in: spaceRows.map(s => s.id) }, status: "active", OR: [{ stage: { in: ["build", "scenic"] } }, { stageRows: { some: { stage: { in: ["build", "scenic"] }, status: "open" } } }] }, _count: true }) : [];
   // Rentals spaces: hires confirmed or out (PSG Rentals & Crew)
   const rentalIds = spaceRows.filter(s => s.spaceKind === "rentals").map(s => s.id);
   const hiresLive = rentalIds.length ? await prisma.rentalHire.groupBy({ by: ["entityId"], where: { entityId: { in: rentalIds }, status: { in: ["confirmed", "out"] } }, _count: true }) : [];

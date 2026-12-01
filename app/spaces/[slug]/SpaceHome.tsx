@@ -13,7 +13,7 @@ import type { BoardData } from "./noticeboard/Noticeboard";
 type Job = {
   id: number; number: string; title: string; jobType: string; startDate: string | null; endDate: string | null;
   client: { id: number; name: string } | null; production: { id: number; name: string } | null; _count: { time: number };
-  stage: string | null; stageChangedAt: string | null; deliveryMethod: string | null; deliveryNotes?: string | null;
+  stage: string | null; stageChangedAt: string | null; stageRows?: { stage: string; status: string }[]; deliveryMethod: string | null; deliveryNotes?: string | null;
   forProduction: { id: number; name: string } | null;
 };
 type Part = { id: number; jobId: number; label: string; userId: number | null; startDate: string | null; days: number; done: boolean };

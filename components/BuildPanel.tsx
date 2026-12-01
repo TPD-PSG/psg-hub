@@ -73,7 +73,7 @@ export default function BuildPanel({ job, productions, onChange }: { job: BuildI
           );
         })}
       </ol>
-      <p className="px-4 pt-1.5 text-xs" style={{ color: "var(--psg-muted)" }}>Click a stage to move the build there.</p>
+      <p className="px-4 pt-1.5 text-xs" style={{ color: "var(--psg-muted)" }}>Click a stage to move the build there (earlier stages are marked complete). On the build&apos;s page in its space, stages can run side by side.</p>
 
       <form onSubmit={saveDetails} className="p-4 grid gap-3 sm:grid-cols-2">
         <div><label htmlFor="b-start" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Build starts</label>

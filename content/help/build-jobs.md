@@ -15,7 +15,7 @@ At the top is a row of the six stages. Click one to move the build to it.
 2. When the drawing changes, click **New revision**. The older revision is marked Superseded and only the latest one counts.
 3. The client signs off in [My builds](/help/client-logins), or asks for changes.
 
-While any latest revision is not approved, the build cannot move to Build, Finish or Delivery. An admin can pick drawings and use **Record approval** or **Record changes** when the client answered by email or phone. An admin can also override the block with a reason, which is logged. **History** shows every revision and decision.
+While any latest revision is not approved, the Build stage and every stage after it (Scenic, Final Approval, Packaged, Finished, Delivery) cannot start. An admin can pick drawings and use **Record approval** or **Record changes** when the client answered by email or phone. An admin can also override the block with a reason, which is logged. **History** shows every revision and decision.
 
 ## Parts and materials
 

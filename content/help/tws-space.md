@@ -29,7 +29,29 @@ The menu down the left lists the space's own pages: **Home**, **My work**, **Bui
 
 ## The build board
 
-**Build board** shows every live build in a column for each stage: Quote, Confirmation, Technical Design, Build, Finish and Delivery. Use the arrow buttons on a card to move a build back a stage or on to the next one. A build cannot move to Build, Finish or Delivery until its drawings are signed off. See [Build jobs](/help/build-jobs).
+**Build board** shows every live build in a column for each stage. A build can be in several stages at once, so it shows in every column it's in, with "Also in" listing the others. **✓ Mark complete** on a card closes that stage for the build. Click a build's title to open that stage's page. See [Build jobs](/help/build-jobs).
+
+## Build stages
+
+A build goes through 11 stages:
+
+1. **Quote**
+2. **Confirmation**
+3. **Technical Design**
+4. **Staffing**
+5. **Scenic Sampling**
+6. **Build**
+7. **Scenic**
+8. **Final Approval**
+9. **Packaged**
+10. **Finished**
+11. **Delivery**
+
+Quote and Confirmation come first, one after the other: marking the Quote as complete starts Confirmation. Once a build is confirmed, stages 3 to 9 can be started whenever they're needed and run side by side. Each is closed with **Mark as complete**, and can be reopened. **Finished** can only start once stages 3 to 9 are all complete, and marking the build as finished starts **Delivery**.
+
+Each stage has its own page: click it in the band of stages at the top of a build. The page shows whether the stage is not started, under way or complete, with buttons to **Start**, **Mark as complete** or **Reopen**. It has notes for that stage, and the build's tools for that stage's work: for example drawings on Technical Design, parts and materials on Build, and storage on Packaged. The build's main page still shows everything.
+
+Build and every stage after it can't start until the build's drawings are signed off. An admin can override this with a reason, which is noted on the build. Builds from before 1 December 2026 keep their place, and their old Finish stage is now Scenic.
 
 ## Build jobs list
 

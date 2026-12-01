@@ -82,6 +82,8 @@ model User {
   complianceUploads   ComplianceDocument[] @relation("ComplianceUploader")
   callSheetRows       CallSheetEntry[]     @relation("CallSheetPerson")
   callSheetSends      CallSheetSend[]      @relation("CallSheetSender")
+  jobStagesOpened     JobStage[]           @relation("JobStageOpenedBy")
+  jobStagesCompleted  JobStage[]           @relation("JobStageCompletedBy")
 }
 
 model Production {
@@ -1398,6 +1400,26 @@ model Job {
   repairs         Repair[]
   clockEntries    ClockEntry[]
   logs            JobLog[]
+  stageRows       JobStage[]
+}
+
+// A build's place in each stage it has started (TWS stage rework, 1 Dec 2026). Several can be open
+// at once; Mark as complete closes one. Job.stage is kept as the headline stage.
+model JobStage {
+  id            Int       @id @default(autoincrement())
+  jobId         Int
+  job           Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  stage         String // see lib/buildStages.ts
+  status        String    @default("open") // open | done
+  openedAt      DateTime  @default(now())
+  openedById    Int?
+  openedBy      User?     @relation("JobStageOpenedBy", fields: [openedById], references: [id], onDelete: SetNull)
+  completedAt   DateTime?
+  completedById Int?
+  completedBy   User?     @relation("JobStageCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  notes         String? // the stage's own notes
+
+  @@unique([jobId, stage])
 }
 
 model JobCost {

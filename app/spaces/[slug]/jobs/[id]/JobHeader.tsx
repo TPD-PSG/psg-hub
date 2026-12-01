@@ -1,33 +1,22 @@
-// Page header for a space build: breadcrumbs, title, actions, the stage band and the drawings gate.
-import { useState } from "react";
+// Page header for a space build: breadcrumbs, title, actions, and the stage band (each stage links
+// to its own page, where it's started and marked complete; several can be under way at once).
 import Link from "next/link";
-import { alertDialog } from "@/components/Dialogs";
 import type { SpaceTheme } from "@/lib/spaces";
 import type { JobDetail } from "@/app/jobs/[id]/JobView";
-import { BUILD_STAGES, stageIndex } from "@/lib/buildStages";
+import { BUILD_STAGES, stageIndex, type BuildStage } from "@/lib/buildStages";
+import type { StageRow } from "@/lib/jobStages";
 import { jobTypeLabel } from "@/lib/quotes";
 import type { JobContactRow } from "@/components/BuildDesign";
 import type { Blocker } from "@/components/DrawingRegister";
-import { muted, link, btnSolid, btnLine, input, label as lbl, pageHeader, stageTone, dayChip } from "@/lib/twsUi";
+import { muted, link, btnSolid, btnLine, pageHeader, stageTone, dayChip } from "@/lib/twsUi";
 
-export default function JobHeader({ space, base, job, setJob, busy, setBusy, blockers, initialContacts }: {
-  space: SpaceTheme; base: string; job: JobDetail; setJob: (j: JobDetail) => void; busy: boolean; setBusy: (b: boolean) => void; blockers: Blocker[]; initialContacts: JobContactRow[];
+export default function JobHeader({ space, base, job, blockers, initialContacts, stages, current }: {
+  space: SpaceTheme; base: string; job: JobDetail; blockers: Blocker[]; initialContacts: JobContactRow[];
+  /** The build's stages (several can be under way at once); each links to its own page */
+  stages: StageRow[]; current?: BuildStage;
 }) {
-  const [gate, setGate] = useState<null | { stage: string; message: string; canOverride: boolean; reason: string }>(null);
-  const cur = stageIndex(job.stage);
-
-  // Moving to Build or later is blocked until the drawings are signed off; admins can override with a reason
-  async function setStage(stage: string, override?: string) {
-    setBusy(true);
-    const res = await fetch(`/api/jobs/${job.id}/build`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(override ? { stage, override: true, overrideReason: override } : { stage }) });
-    setBusy(false);
-    const d = await res.json().catch(() => ({}));
-    if (res.status === 409) { setGate({ stage, message: d.error, canOverride: !!d.canOverride, reason: "" }); return; }
-    if (!res.ok) return alertDialog(d.error ?? "That didn't work");
-    setGate(null);
-    if (override) { window.location.reload(); return; } // shows the override in the sign-off log
-    if (d.job) setJob(d.job);
-  }
+  const jobBase = `${base}/jobs/${job.id}`;
+  const notBuilding = !stages.some(s => s.status !== "todo" && stageIndex(s.stage) >= stageIndex("build"));
 
   return (
     <header style={pageHeader} className="px-4 sm:px-10 pt-5 pb-6 flex flex-col gap-4">
@@ -51,35 +40,23 @@ export default function JobHeader({ space, base, job, setJob, busy, setBusy, blo
           <Link href={`${base}/planner`} style={btnSolid}>Open in planner</Link>
         </div>
       </div>
-      <ol aria-label="Build stages" className="grid gap-1 text-[13px] font-bold grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {BUILD_STAGES.map((s, i) => {
-          const state = cur >= 0 && i < cur ? "done" : i === cur ? "now" : "todo";
-          const text = `${state === "done" ? "✓ " : ""}${s.label}${state === "now" ? " · now" : ""}${s.key === "delivery" && job.endDate ? ` · ${dayChip(job.endDate).toLowerCase()}` : ""}`;
+      <ol aria-label="Build stages" className="grid gap-1 text-[13px] font-bold grid-cols-2 sm:grid-cols-4 lg:grid-cols-6" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {(stages.length ? stages : BUILD_STAGES.map(s => ({ stage: s.key, label: s.label, status: "todo" as const }))).map((s, i) => {
+          const state = s.status === "done" ? "done" : s.status === "open" ? "now" : "todo";
+          const here = s.stage === current;
+          const text = `${state === "done" ? "✓ " : ""}${i + 1} · ${s.label}${state === "now" ? " · now" : ""}${s.stage === "delivery" && job.endDate ? ` · ${dayChip(job.endDate).toLowerCase()}` : ""}`;
           return (
-            <li key={s.key}>
-              <button type="button" disabled={busy || state === "now"} onClick={() => setStage(s.key)} aria-current={state === "now" ? "step" : undefined}
-                title={state === "now" ? undefined : `Move the build to ${s.label}`} className="w-full text-left px-3 py-2.5 disabled:cursor-default" style={{ ...stageTone(state), border: 0, font: "inherit", cursor: "pointer" }}>
+            <li key={s.stage}>
+              <Link href={`${jobBase}/stage/${s.stage}`} aria-current={here ? "page" : undefined} title={state === "now" ? "Under way" : state === "done" ? "Complete" : "Not started"}
+                className="block w-full text-left px-3 py-2.5" style={{ ...stageTone(state), textDecoration: "none", outline: here ? "3px solid var(--tws-accent)" : undefined, outlineOffset: -3 }}>
                 {text}
-              </button>
+              </Link>
             </li>
           );
         })}
       </ol>
-      {blockers.length > 0 && !gate && stageIndex(job.stage) < stageIndex("build") && (
-        <p className="text-[13px]" style={{ margin: 0, color: "var(--tws-warn-ink)" }}>⚠ {blockers.length} drawing{blockers.length === 1 ? "" : "s"} still to be signed off before this can move to Build.</p>
-      )}
-      {gate && (
-        <div role="alert" className="flex flex-col gap-2 px-4 py-3 text-sm" style={{ background: "var(--tws-warn-bg)", border: "1px solid var(--tws-warn-line)", color: "var(--tws-warn-ink)" }}>
-          <strong>Not yet: {gate.message}</strong>
-          {gate.canOverride ? (
-            <form onSubmit={e => { e.preventDefault(); if (gate.reason.trim()) setStage(gate.stage, gate.reason.trim()); }} className="flex flex-wrap gap-2 items-end">
-              <div className="flex-1 min-w-[240px]"><label htmlFor="gate-reason" style={lbl}>Override as an admin: why is it OK to go ahead? (logged on the build)</label>
-                <input id="gate-reason" required style={input} value={gate.reason} onChange={e => setGate({ ...gate, reason: e.target.value })} placeholder="e.g. client approved on site visit, drawings to follow" /></div>
-              <button type="submit" disabled={busy} style={{ ...btnSolid, padding: "8px 14px" }}>Override and move on</button>
-              <button type="button" onClick={() => setGate(null)} style={{ ...btnLine, padding: "8px 14px" }}>Cancel</button>
-            </form>
-          ) : <span>Get the drawings signed off first (an admin can override if needed). <button type="button" onClick={() => setGate(null)} className="underline">OK</button></span>}
-        </div>
+      {blockers.length > 0 && notBuilding && (
+        <p className="text-[13px]" style={{ margin: 0, color: "var(--tws-warn-ink)" }}>⚠ {blockers.length} drawing{blockers.length === 1 ? "" : "s"} still to be signed off before Build can start.</p>
       )}
     </header>
   );

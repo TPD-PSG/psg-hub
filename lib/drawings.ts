@@ -4,7 +4,8 @@
 // approved; an admin can override with a reason (logged on the build).
 import { prisma } from "@/lib/prisma";
 
-export const GATED_STAGES = ["build", "finish", "delivery"];
+// Stages that wait for drawings sign-off: Build and everything after it (see lib/jobStages.ts gated())
+export const GATED_STAGES = ["build", "scenic", "final_approval", "packaged", "finished", "delivery"];
 
 /** A → B … Z → AA → AB … */
 export function nextRev(existing: string[]): string {

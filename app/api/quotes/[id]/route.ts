@@ -8,7 +8,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseQuoteLines, quoteTotals } from "@/lib/quotes";
 import { QUOTE_INCLUDE, requireStaff, quoteFields } from "@/lib/quoteData";
-import { confirmPencils } from "@/lib/buildParts";
+import { moveBuildTo } from "@/lib/jobStages";
 
 async function load(id: number) {
   const q = await prisma.quote.findUnique({ where: { id }, include: QUOTE_INCLUDE });
@@ -74,8 +74,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (fields.status === "accepted") {
     const jq = await prisma.quote.findUnique({ where: { id }, select: { jobId: true } });
     if (jq?.jobId) {
-      const moved = await prisma.job.updateMany({ where: { id: jq.jobId, stage: "quote" }, data: { stage: "confirmation", stageChangedAt: new Date() } });
-      if (moved.count) await confirmPencils(jq.jobId); // pencilled dates become bookings
+      const at = await prisma.job.findUnique({ where: { id: jq.jobId }, select: { stage: true } });
+      // (moving on confirms its pencilled dates as bookings)
+      if (at?.stage === "quote") await moveBuildTo(jq.jobId, "confirmation", { userId: who.userId, role: who.role });
       await prisma.buildPart.updateMany({ where: { quoteId: id, pencilled: true }, data: { pencilled: false } }); // its own parts are firm now
     }
   }

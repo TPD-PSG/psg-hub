@@ -103,6 +103,7 @@ The **Scenic Sampling** stage page is where samples are made and agreed with the
 **Add samples**
 1. Click **+ Add a sample**, name it (for example "Aged brick") and pick the piece it's for.
 2. Open the sample to add its **recipe** and **method**. Only staff see these; the designer never does.
+3. While it's open you can change its **Name** and **Piece** at the bottom, and each image's **caption** and **tags** under the image. Changes save when you click away. A changed caption also changes on the designer's portal.
 
 **Each round**
 1. Upload up to 3 images for the round, with a caption (the designer sees it) and tags (for the Samples library).

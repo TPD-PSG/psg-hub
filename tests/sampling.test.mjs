@@ -43,6 +43,17 @@ export default () => run("sampling", async ({ db, users, login, results }) => {
     d = await json(r);
     ok(r.status === 201 && d.samples[0].images.length === 2 && d.samples[0].images[0].tags.join() === "stone,aged", "two images uploaded to round 1, tagged");
     ok((await upload(`/api/samples/${stone.id}/images`, 2)).status === 400, "a round has up to 3 images");
+    // Renaming the sample and changing an image's caption (2 Dec 2026)
+    d = await json(await post(mm, `/api/samples/${stone.id}`, { name: "  Aged   stone wall " }, "PATCH"));
+    ok(d.samples[0].name === "Aged stone wall", "the sample can be renamed");
+    ok((await post(mm, `/api/samples/${stone.id}`, { name: "  " }, "PATCH")).status === 400, "…but not to nothing");
+    const img0 = d.samples[0].images[0];
+    d = await json(await post(mm, `/api/sample-images/${img0.id}`, { caption: "Option warmer" }, "PATCH"));
+    ok(d.samples[0].images.find(i => i.id === img0.id).caption === "Option warmer", "an image's caption can be changed after uploading");
+    d = await json(await post(mm, `/api/sample-images/${img0.id}`, { caption: "" }, "PATCH"));
+    ok(d.samples[0].images.find(i => i.id === img0.id).caption === null, "…or cleared");
+    await post(mm, `/api/sample-images/${img0.id}`, { caption: "Option warm" }, "PATCH");
+    await post(mm, `/api/samples/${stone.id}`, { name: "Aged stone" }, "PATCH");
     ok((await post(mm, `/api/samples/${stone.id}`, { action: "send" }, "PATCH")).status === 409, "it can't be sent until the build has a designer with an email");
     const contact = await db.jobContact.create({ data: { jobId: job.id, role: "designer", name: "Dee Signer", email: "dee.designer@example.test" } });
     made.emails.push("dee.designer@example.test");

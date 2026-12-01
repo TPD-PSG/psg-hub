@@ -136,7 +136,8 @@ export default function SamplingPanel({ jobId, onChange }: { jobId: number; onCh
                             {/* eslint-disable-next-line @next/next/no-img-element -- private images served by the Hub */}
                             <img src={i.url} alt={i.caption ?? s.name} style={{ width: "100%", aspectRatio: "4 / 3", objectFit: "cover" }} />
                             <figcaption className="text-xs flex flex-col gap-1">
-                              {i.caption && <span>{i.caption}</span>}
+                              <input key={`cap-${i.id}-${i.caption ?? ""}`} aria-label="Caption (the designer sees it)" defaultValue={i.caption ?? ""} maxLength={200} placeholder="Caption (the designer sees it)" style={{ ...input, padding: "4px 6px", fontSize: 12 }}
+                                onBlur={e => e.target.value.trim() !== (i.caption ?? "") && call(`/api/sample-images/${i.id}`, "PATCH", { caption: e.target.value })} />
                               <input aria-label="Tags (commas between)" defaultValue={i.tags.join(", ")} placeholder="Tags, e.g. brick, aged" style={{ ...input, padding: "4px 6px", fontSize: 12 }}
                                 onBlur={e => e.target.value !== i.tags.join(", ") && call(`/api/sample-images/${i.id}`, "PATCH", { tags: e.target.value })} />
                               {!sentRounds.has(rn) && <button type="button" className="self-start font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => call(`/api/sample-images/${i.id}`, "DELETE")}>Remove</button>}
@@ -185,7 +186,10 @@ export default function SamplingPanel({ jobId, onChange }: { jobId: number; onCh
                       }}>Allow</button>
                     </div>
                   )}
-                  <div className="flex gap-3 text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}>
+                  <div className="flex gap-3 text-sm font-semibold flex-wrap items-center" style={{ color: "var(--tws-accent-ink)" }}>
+                    <label className="flex gap-1.5 items-center font-normal" style={{ color: "var(--tws-ink)" }}>Name
+                      <input key={`name-${s.id}-${s.name}`} aria-label="Sample name" defaultValue={s.name} maxLength={120} style={{ ...input, width: 200, padding: "4px 6px" }}
+                        onBlur={e => { const v = e.target.value.trim(); if (!v) { e.target.value = s.name; return; } if (v !== s.name) call(`/api/samples/${s.id}`, "PATCH", { name: v }); }} /></label>
                     <label className="flex gap-1.5 items-center font-normal" style={{ color: "var(--tws-ink)" }}>Piece
                       <select aria-label="Piece" style={{ ...input, width: "auto", padding: "4px 6px" }} value={s.part?.id ?? ""} onChange={e => call(`/api/samples/${s.id}`, "PATCH", { partId: e.target.value })}>
                         <option value="">No piece</option>{data.parts.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>

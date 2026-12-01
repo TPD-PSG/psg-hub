@@ -9,7 +9,9 @@ paths: /
 
 Go to the Hub and enter your **Email** and **Password**, then click **Sign in**.
 
-If you were invited, you will have an email called "You've been invited to PSG Hub". Click **Accept Invitation**, choose a password of at least 8 characters, and click **Activate account**. The link lasts 7 days. If it has run out, ask an admin to send a new one.
+If you were invited, you will have an email called "You've been invited to PSG Hub". Click **Accept Invitation**, choose a password of at least 8 characters, and click **Activate account**. The link lasts 7 days. If it has run out, ask an admin to send a new one. If the Hub has terms and conditions, tick to agree to them before you click **Activate account**.
+
+If the terms and conditions are new or have changed since you last signed in, the Hub shows them first. Tick **I have read and agree to the terms and conditions** and click **I agree** to carry on.
 
 Forgotten your password? Click **Get help** on the sign-in page. An admin can set a new one for you in **Admin → Users**.
 

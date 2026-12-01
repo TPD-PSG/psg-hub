@@ -1,6 +1,6 @@
 ---
 title: The Workshop Stoke space
-summary: The TWS home page, build board, build stages, staff, samples and how to start a new build
+summary: The TWS home page, build board, the 11 build stages (staff, samples, pieces, approvals, packaging and labels, delivery), confirmation emails and starting a new build
 section: The Workshop Stoke
 order: 1
 paths: /spaces/*, /spaces/*/board, /spaces/*/jobs, /spaces/*/staff, /spaces/*/samples
@@ -49,7 +49,7 @@ A build goes through 11 stages:
 
 Quote and Confirmation come first, one after the other: marking the Quote as complete starts Confirmation. Once a build is confirmed, stages 3 to 9 can be started whenever they're needed and run side by side. Each is closed with **Mark as complete**, and can be reopened. **Finished** can only start once stages 3 to 9 are all complete, and marking the build as finished starts **Delivery**.
 
-Each stage has its own page: click it in the band of stages at the top of a build. The page shows whether the stage is not started, under way or complete, with buttons to **Start**, **Mark as complete** or **Reopen**. It has notes for that stage, and the build's tools for that stage's work: for example drawings on Technical Design, parts and materials on Build, and storage on Packaged. The build's main page still shows everything.
+Each stage has its own page: click it in the band of stages at the top of a build. The page shows whether the stage is not started, under way or complete, with buttons to **Start**, **Mark as complete** or **Reopen**. It has notes for that stage, and the build's tools for that stage's work: for example drawings on Technical Design, the people on Staffing, each piece's work on Build and Scenic, the designer's approvals on Final Approval, packaging and labels on Packaged, and the dashboard on Delivery. The build's main page still shows everything.
 
 Build and every stage after it can't start until the build's drawings are signed off. An admin can override this with a reason, which is noted on the build. Builds from before 1 December 2026 keep their place, and their old Finish stage is now Scenic.
 

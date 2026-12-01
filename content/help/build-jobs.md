@@ -7,7 +7,7 @@ paths: /spaces/*/jobs/*
 ---
 ## The stage band
 
-At the top is a row of the six stages. Click one to move the build to it.
+At the top is a row of the build's 11 stages, from Quote to Delivery, showing which are complete, under way or not started. A build can be in several stages at once. Click a stage to open its own page, where you start it, mark it complete or reopen it, and do that stage's work. The build's project manager is chosen here too. See [The Workshop Stoke space](/help/tws-space) for what happens at each stage.
 
 ## Drawings and sign-off
 

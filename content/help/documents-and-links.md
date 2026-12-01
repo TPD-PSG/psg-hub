@@ -47,7 +47,7 @@ By default, clients and freelancers do not see Links.
 
 The Hub recognises common services, including Dropbox, OneDrive, SharePoint, Google Drive, Notion, GitHub, Figma, Slack, WeTransfer, Trello and Airtable, and labels the link to match.
 
-Click a link to open it in a new tab. Use **Edit** to change it, or **×** to remove it.
+Click a link's title or address to open it in a new tab. Its description sits in a box underneath and doesn't open the link, so you can select the text, or click **Copy** to copy it all. That makes it a good place for something like the password for a shared folder. Use **Edit** to change a link, or **×** to remove it.
 
 ## Related guides
 

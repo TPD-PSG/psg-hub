@@ -27,6 +27,8 @@ Click a location to show only its pieces. **Not placed** shows pieces that are i
 
 You can do the same from the storage card on a build's page, which only shows that build's pieces. See [Build jobs](/help/build-jobs).
 
+Pieces packaged on a build's **Packaged** stage go into store on their own, at the location chosen there, and moving them there is logged here too. Their scenery labels, in the TWS layout, are printed from the Packaged stage. See [The Workshop Stoke space](/help/tws-space).
+
 ## Moving pieces
 
 Each piece has these buttons:

@@ -30,6 +30,12 @@ export default () => run("new-production", async ({ db, users, login, results })
     ok((await m(`/api/productions/${d.id}`)).ok, "…so they can open it");
     ok(!(await db.productionTeam.findFirst({ where: { productionId: made.prods[0], userId: admin.id } })), "admins aren't added to the team");
     ok((await create(c, { name: "NP client try" })).r.status === 403, "clients can't make productions");
+    // the Production Manager picker lists active staff only
+    const staff = await (await m("/api/users?staff=1")).json();
+    const ids = Array.isArray(staff) ? staff.map(s => s.id) : [];
+    ok(ids.includes(member.id) && ids.includes(admin.id) && !ids.includes(client.id), "the Production Manager list is staff, not clients");
+    ok(Array.isArray(staff) && staff.every(s => Object.keys(s).sort().join() === "id,name"), "…and only their names");
+    ok((await c("/api/users?staff=1")).status === 403, "clients can't get the staff list");
   } catch (e) {
     ok(false, `threw: ${e instanceof Error ? e.stack : e}`);
   } finally {

@@ -5,10 +5,16 @@ import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const role = (session.user as { role?: string })?.role;
+  // ?staff=1: just the names of active staff (admins and members), for the Production Manager picker
+  if (req.nextUrl.searchParams.get("staff") === "1") {
+    if (role !== "admin" && role !== "member") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const staff = await prisma.user.findMany({ where: { deactivatedAt: null, role: { in: ["admin", "member"] } }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+    return NextResponse.json(staff);
+  }
   // Admins get the full list for user management. Everyone else gets just
   // enough for pickers (assign task, add to team): no roles or permissions,
   // and clients/freelancers don't see staff email addresses.

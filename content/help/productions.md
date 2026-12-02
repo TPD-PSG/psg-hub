@@ -21,7 +21,7 @@ The form has the same settings as **Edit** on a production, so you can set every
 
 1. Enter the **Name** and a **Type** (pick one or type your own).
 2. Set the **Status** (Planning, In Production or Closed), **Announcement** (NDA, Not Announced, On Sale or Open) and **Internal status** (**Pencil** or **Confirmed**).
-3. Add the production manager, company, client and venue (from the venue directory, or typed in), and tick **This is a touring production** if it tours.
+3. Pick the production manager from the staff list (choose **Someone else…** to type a name, such as a freelancer or "Toby / Tom"), then the company, client and venue (from the venue directory, or typed in), and tick **This is a touring production** if it tours.
 4. Add the **Start Date**, **End Date**, calendar colour, show report email, SharePoint folder, any **Notes** and a logo.
 5. Click **Create Production**. The new production opens.
 

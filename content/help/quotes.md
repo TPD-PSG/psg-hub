@@ -19,6 +19,8 @@ An item groups lines under a subtotal. Choose **+ New item**, name it, then **St
 
 In the **Add a line** bar, type a description to search labour rates, stock and what we last paid on purchase orders. Pick a result or **Custom line: keep what I typed**. Leave the price blank and it is set to cost plus the **Markup on cost** figure. Press Enter to add.
 
+If you type a material that isn't in stock and the quote is for a company with a stock list (such as TWS), tick **also add to stock** under the bar before adding the line. It goes on that company's stock list with its unit and your cost, and nothing in stock. Next time it comes up when you search. Set its section and reorder level on the **Materials** page.
+
 - Each line is **Material**, **Labour** or **Misc**.
 - **Hide line** keeps a line off the PDF but in the totals. **No £** shows it without a price.
 - **Leave out** takes a whole item out of the totals and the PDF.

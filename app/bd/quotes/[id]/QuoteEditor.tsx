@@ -17,7 +17,7 @@ import { QUOTE_SECTIONS, unitsFor } from "@/lib/quoteUnits";
 import { fmtDate } from "@/lib/format";
 import { STATUS_STYLE } from "../QuotesView";
 
-export type Option = { id: number; name: string };
+export type Option = { id: number; name: string; hasSpace?: boolean };
 type Line = { section: string | null; description: string; quantity: number; unit: string | null; unitCost: number; unitPrice: number; kind?: string | null; hideLine?: boolean; hidePrice?: boolean; leaveOut?: boolean };
 export type QuoteDetail = {
   id: number; number: string; title: string; jobType: string; status: string; vatRate: number;
@@ -86,6 +86,8 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
   const [markup, setMarkup] = useState("30");
   const [found, setFound] = useState<Lookup | null>(null);
   const [inStock, setInStock] = useState<{ quantity: number; unit: string } | null>(null);
+  const [toStock, setToStock] = useState(false); // help desk #6: also put a new material on the company's stock list
+  const [stockNote, setStockNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [searching, setSearching] = useState(false); // only search while someone is typing the description
   const descRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -187,9 +189,22 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
     setInStock(stock ?? null);
     setFound(null); setSearching(false);
   }
+  // A material typed in (not picked from stock) can go on the quote company's stock list too
+  const stockCompany = entities.find(en => String(en.id) === head.entityId && en.hasSpace);
+  const canAddToStock = !!stockCompany && !inStock && !!entry.description.trim() && (entry.kind || defaultKind(entry.section, entry.unit)) === "material";
+  async function addToStock(line: { description: string; unit: string; unitCost: string }) {
+    const res = await fetch("/api/quotes/stock", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entityId: Number(head.entityId), name: line.description.trim(), unit: line.unit.trim() || undefined, unitCost: line.unitCost.trim() ? num(line.unitCost) : undefined }) }).catch(() => null);
+    const d = res ? await res.json().catch(() => ({})) : {};
+    if (res?.status === 201) setStockNote({ ok: true, text: `Added ${d.item.name} to ${d.company} stock (nothing in stock yet; set its section and level on the Materials page)` });
+    else if (res?.status === 409) setStockNote({ ok: true, text: d.error });
+    else setStockNote({ ok: false, text: `Not added to stock: ${d.error ?? "couldn't reach the Hub"}` });
+  }
   function addEntry(e?: React.FormEvent) {
     e?.preventDefault();
     if (!entry.description.trim()) { descRef.current?.focus(); return; }
+    setStockNote(null);
+    if (toStock && canAddToStock) void addToStock(entry);
     expandItem(entry.section); // show the line just added
     const row: Row = {
       ...entry, unitPrice: entry.unitPrice.trim() === "" && entry.unitCost.trim() !== "" ? String(priced(num(entry.unitCost))) : entry.unitPrice,
@@ -200,7 +215,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
     if (insertAt != null) setInsertAt(insertAt + 1); // keep adding below the line just added
     setDirty(true);
     setEntry({ ...BLANK_ROW, section: entry.section }); // clear the boxes, keep the section
-    setInStock(null); setFound(null); setSearching(false);
+    setInStock(null); setFound(null); setSearching(false); setToStock(false);
     descRef.current?.focus();
   }
   async function showPreview() {
@@ -523,6 +538,13 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
               placeholder={entry.unitCost.trim() ? `${priced(num(entry.unitCost))}` : "Price"} onChange={e => setEntry({ ...entry, unitPrice: e.target.value })} />
             <button type="submit" className="text-white px-3 py-1.5 rounded text-sm font-medium whitespace-nowrap" style={{ backgroundColor: "var(--psg-blue)" }}>Add line</button>
           </div>
+          {canAddToStock && (
+            <label className="text-xs flex items-center gap-1.5 text-white w-fit">
+              <input type="checkbox" checked={toStock} onChange={e => setToStock(e.target.checked)} />
+              Not in stock: also add &ldquo;{entry.description.trim()}&rdquo; to {stockCompany!.name}&rsquo;s stock list for next time
+            </label>
+          )}
+          {stockNote && <p role="status" className="text-xs" style={{ color: stockNote.ok ? "#1fae7a" : "#f87171" }}>{stockNote.text}</p>}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs" style={{ color: "var(--psg-muted)" }}>
             {entry.section && <span>Units: {unitsFor(entry.section, entry.kind || null).join(", ")}</span>}
             {inStock && <span style={{ color: num(entry.quantity) > inStock.quantity ? "#fbbf24" : undefined }}>{qtyFmt(inStock.quantity)} {inStock.unit} in stock{num(entry.quantity) > inStock.quantity ? ": not enough for this quantity" : ""}</span>}

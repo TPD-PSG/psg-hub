@@ -18,6 +18,19 @@ paths: /spaces/*/quotes
 
 For the editor itself, see [Quotes](/help/quotes).
 
+## Draft from a voice walkthrough
+
+For a first rough quote, talk through the drawings instead of typing every line.
+
+1. On a quote for a company with its own space, click **Draft from a voice walkthrough** above the lines.
+2. Click **Start recording** and talk through each piece: materials, labour and how it's built. Pauses are fine. Click **Stop recording** when you're done. The browser may ask to use the microphone the first time.
+3. Fix anything it misheard in the **Walkthrough** box. You can also type or paste the walkthrough instead (Firefox can't turn speech into text, but Chrome, Edge and Safari can).
+4. Click **Draft the quote lines**. It takes up to a minute.
+5. Check the draft. Each piece is an item. Materials are matched to the stock list and costed at stock cost. Labour is costed at the labour type's day rate (hours are a day ÷ 8), else the standard workshop day rate. Anything not in stock is priced from an estimate and marked **estimate**. Notes underneath say what to check.
+6. Click **Add these lines to the quote**, then check them and **Save**. **Discard** throws the draft away.
+
+Prices are cost plus the quote's **Markup %**. The speech-to-text is done by your browser (Chrome and Edge send the audio to Google, Safari to Apple); the text is then read by Claude, and each draft is a small charge.
+
 ## Quote this build
 
 If you can see money, the **Quote vs actual** card on a build's page drafts a quote from the build's own plan.

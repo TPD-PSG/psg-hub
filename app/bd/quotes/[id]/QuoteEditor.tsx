@@ -16,6 +16,7 @@ import { downloadQuotePDF, quotePdfUrl } from "@/lib/quotePdf";
 import { QUOTE_SECTIONS, unitsFor } from "@/lib/quoteUnits";
 import { fmtDate } from "@/lib/format";
 import { STATUS_STYLE } from "../QuotesView";
+import VoiceDraft from "./VoiceDraft";
 
 export type Option = { id: number; name: string; hasSpace?: boolean };
 type Line = { section: string | null; description: string; quantity: number; unit: string | null; unitCost: number; unitPrice: number; kind?: string | null; hideLine?: boolean; hidePrice?: boolean; leaveOut?: boolean };
@@ -370,6 +371,13 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
               ? <>Each item is a part of build <Link href={`${jobsBase}/${q.job.id}`} className="text-blue-400">{q.job.number}</Link> on the planner{q.status === "accepted" ? "" : " (pencilled until this quote is accepted)"}. Labour lines set its time; material lines, its materials.</>
               : <>An item groups its lines with a subtotal. Once this quote has a build, each item becomes one of its parts on the planner.</>}
           </span>
+          {stockCompany && (
+            <VoiceDraft quoteId={q.id} markup={markup} onAdd={lines => {
+              setRows(rs => [...rs.filter(r => r.description.trim()), ...lines.map(l => toRow({ section: l.section, description: l.description, quantity: l.quantity, unit: l.unit || null, unitCost: l.unitCost, unitPrice: l.unitPrice, kind: l.kind }))]);
+              setDirty(true);
+              void alertDialog(`Added ${lines.length} line${lines.length === 1 ? "" : "s"}. Check them, then Save.`);
+            }} />
+          )}
           {!q.job && head.jobType === "workshop" && (
             <button type="button" disabled={saving} onClick={startBuild} className="text-xs text-blue-400 disabled:opacity-40">Start a build from this quote</button>
           )}

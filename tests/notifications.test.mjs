@@ -21,11 +21,14 @@ export default () => run("notifications", async ({ db, users, login, anon, resul
 
     // ── Settings ─────────────────────────────────────────────────────────────
     let s = await json(await m(S));
-    const staffKinds = NOTIFY_KINDS.filter(k => k.audience === "staff").length;
-    ok(s.kinds.length === staffKinds && s.kinds.every(k => k.area !== "Your builds"), "staff see the staff notifications to choose from");
+    const staff = new Set(NOTIFY_KINDS.filter(k => k.audience === "staff").map(k => k.key));
+    ok(s.kinds.length > 0 && s.kinds.every(k => staff.has(k.key)), "staff see the staff notifications to choose from");
+    // The test member has Productions only: nothing from Finance, BD or the Fun Corner
+    ok(s.kinds.some(k => k.key === "key_date") && !s.kinds.some(k => ["invoice_due", "show_closed", "fun_roundup"].includes(k.key)), "…only for the modules they can open");
     const ta = s.kinds.find(k => k.key === "task_assigned");
     ok(ta.hub && !ta.email && !ta.whatsapp && !ta.chosen, "today's defaults: in the Hub, no email, no WhatsApp");
-    ok(s.kinds.find(k => k.key === "build_confirmed").email && s.kinds.find(k => k.key === "incident_reported").locked, "…build confirmed is emailed as before, and incidents are locked on in the Hub");
+    const as = await json(await a(S));
+    ok(as.kinds.find(k => k.key === "build_confirmed").email && s.kinds.find(k => k.key === "incident_reported").locked, "…build confirmed is emailed as before, and incidents are locked on in the Hub");
     const cs = await json(await c(S));
     ok(cs.kinds.length > 0 && cs.kinds.every(k => k.area === "Your builds"), "clients and designers see only theirs");
     ok((await put(c, { kind: "task_assigned", hub: false, email: false, whatsapp: false })).status === 400, "…and can't set staff ones");
@@ -81,12 +84,31 @@ export default () => run("notifications", async ({ db, users, login, anon, resul
     ok((await latest(made.fresh.id))?.hidden === true, "someone added after the change gets the new default");
     await a(D, { method: "PUT", body: JSON.stringify({ defaults: { incident_reported: { locked: false } } }) });
     ok((await json(await a(D))).kinds.find(k => k.key === "incident_reported").locked === false, "admins can unlock a notification");
+
+    // ── Only what they can open (2 Dec 2026): someone kept out of the workshop space ──
+    made.co = await db.entity.create({ data: { name: "Notify access test co" } });
+    made.ws = await db.entity.create({ data: { name: "Notify access test workshop", slug: "notify-access-test", hasSpace: true, spaceKind: "workshop" } });
+    const pwFrom = (await db.user.findUnique({ where: { id: member.id }, select: { passwordHash: true } })).passwordHash;
+    const limited = ids => JSON.stringify({ modules: ["productions", "tasks"], allProductions: false, entityIds: ids });
+    made.tom = await db.user.create({ data: { name: "Limited Tom", email: "notify.tom@example.test", role: "member", passwordHash: pwFrom, permissions: limited([made.co.id]) } });
+    const t = await login(made.tom.email);
+    let ts = await json(await t(S));
+    const keys = new Set(ts.kinds.map(k => k.key));
+    ok(!ts.kinds.some(k => k.area === "TWS builds") && !keys.has("equipment_failed"), "someone without the workshop space doesn't see its notifications");
+    ok(keys.has("task_assigned") && keys.has("incident_reported") && keys.has("key_date"), "…but still sees their own, safety and production ones");
+    ok(!keys.has("rental_request") && !keys.has("invoice_due"), "…and nothing from Rentals or Finance");
+    ok((await put(t, { kind: "piece_problem", hub: true, email: true, whatsapp: false })).status === 400, "…and can't set one");
+    await db.user.update({ where: { id: made.tom.id }, data: { permissions: limited([made.co.id, made.ws.id]) } });
+    ts = await json(await t(S));
+    ok(ts.kinds.some(k => k.key === "piece_problem") && ts.kinds.some(k => k.key === "equipment_failed"), "given the workshop in Admin → Users, they appear straight away");
   } catch (e) {
     ok(false, `threw: ${e instanceof Error ? e.stack : e}`);
   } finally {
     if (made.tasks.length) await db.task.deleteMany({ where: { id: { in: made.tasks.filter(Boolean) } } }).catch(() => {});
     await db.notification.deleteMany({ where: { body: TITLE } }).catch(() => {});
     if (made.fresh) await db.user.delete({ where: { id: made.fresh.id } }).catch(() => {});
+    if (made.tom) { await db.notificationPref.deleteMany({ where: { userId: made.tom.id } }).catch(() => {}); await db.notification.deleteMany({ where: { userId: made.tom.id } }).catch(() => {}); await db.user.delete({ where: { id: made.tom.id } }).catch(() => {}); }
+    for (const e of [made.ws, made.co]) if (e) await db.entity.delete({ where: { id: e.id } }).catch(() => {});
     if (made.prefsBefore) {
       const now = await db.notificationPref.findMany({ select: { userId: true, kind: true } });
       for (const r of now.filter(r => !made.prefsBefore.has(`${r.userId}|${r.kind}`))) await db.notificationPref.delete({ where: { userId_kind: r } }).catch(() => {});

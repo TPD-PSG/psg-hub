@@ -8,6 +8,7 @@ import { NOTIFY_KINDS, CHANNELS, kindDef, builtInDefault, applyLock, isNotifyKin
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { whatsappFor } from "@/lib/whatsapp";
 import { teamsFor, postToChannels } from "@/lib/teams";
+import { allowedPairs } from "@/lib/notifyAccess";
 
 const DEFAULTS_KEY = "notify_defaults";
 
@@ -48,8 +49,8 @@ export async function choicesFor(userIds: number[], kinds: NotifyKind[], default
 
 /** Whether these people want the Hub's own fuller email for this kind (build confirmed, serious incident). */
 export async function wantsEmail(userIds: number[], kind: NotifyKind) {
-  const c = await choicesFor(userIds, [kind]);
-  return new Set(userIds.filter(u => c.get(`${u}|${kind}`)?.email));
+  const [c, ok] = await Promise.all([choicesFor(userIds, [kind]), allowedPairs(userIds.map(userId => ({ userId, kind })))]);
+  return new Set(userIds.filter(u => ok.has(`${u}|${kind}`) && c.get(`${u}|${kind}`)?.email));
 }
 
 export type Delivery = { userId: number; title: string; body?: string | null; link?: string | null; kind?: NotifyKind | null };
@@ -65,7 +66,16 @@ function emailHtml(d: Delivery) {
 /** Send notifications: in the Hub, by email and by WhatsApp, as each person has chosen. A kind-less
  *  notification goes in the Hub only. */
 export async function deliver(items: Delivery[]) {
-  const list = items.filter(i => i.userId);
+  const given = items.filter(i => i.userId);
+  if (!given.length) return;
+  // Teams channels get each notification once (not once per person), if the channel has that kind ticked
+  const events = new Map<string, Delivery & { kind: NotifyKind }>();
+  for (const i of given) if (i.kind && isNotifyKind(i.kind)) events.set(`${i.kind}|${i.title}|${i.link ?? ""}`, { ...i, kind: i.kind });
+  void postToChannels([...events.values()]).catch(e => console.error("[notify] teams channels", e instanceof Error ? e.message : e));
+
+  // Nobody gets a kind for a part of the Hub they can't open (lib/notifyAccess)
+  const ok = await allowedPairs(given.filter(i => i.kind).map(i => ({ userId: i.userId, kind: i.kind! })));
+  const list = given.filter(i => !i.kind || !isNotifyKind(i.kind) || ok.has(`${i.userId}|${i.kind}`));
   if (!list.length) return;
   const kinds = [...new Set(list.map(i => i.kind).filter((k): k is NotifyKind => !!k && isNotifyKind(k)))];
   const choices = kinds.length ? await choicesFor([...new Set(list.map(i => i.userId))], kinds) : new Map<string, Channels>();
@@ -78,10 +88,6 @@ export async function deliver(items: Delivery[]) {
   const email = list.filter(i => pick(i).email && i.kind && !kindDef(i.kind)?.ownEmail);
   const wa = list.filter(i => pick(i).whatsapp && i.kind);
   const teams = list.filter(i => pick(i).teams && i.kind);
-  // Teams channels get each notification once (not once per person), if the channel has that kind ticked
-  const events = new Map<string, Delivery & { kind: NotifyKind }>();
-  for (const i of list) if (i.kind) events.set(`${i.kind}|${i.title}|${i.link ?? ""}`, { ...i, kind: i.kind });
-  void postToChannels([...events.values()]).catch(e => console.error("[notify] teams channels", e instanceof Error ? e.message : e));
   if (email.length || wa.length || teams.length) void (async () => {
     if (email.length && mailConfigured()) {
       const people = new Map((await prisma.user.findMany({ where: { id: { in: email.map(i => i.userId) }, deactivatedAt: null }, select: { id: true, email: true } })).map(u => [u.id, u.email]));

@@ -4,41 +4,45 @@
 // Settings → Notifications). The defaults here are what the Hub did before the settings existed:
 // everything in the Hub, email only where the Hub already emailed, nothing by WhatsApp.
 // audience: "staff" kinds go to PSG people; "client" kinds go to client and designer logins.
+// needs: what someone must be able to open to get this kind — a space of that kind (TWS workshop,
+// Rentals & crew) or a module. Without it the kind is left off their settings and never sent to them.
+// Kinds addressed to you personally (your task, crew work offered to you) and safety ones need nothing.
 // ownEmail: the Hub already sends its own fuller email for this kind; the person's email choice
 // decides whether they get it, instead of the plain notification email.
 export type KindDef = {
   key: string; label: string; area: string; audience: "staff" | "client";
   hub?: boolean; email?: boolean; whatsapp?: boolean; teams?: boolean; locked?: boolean; ownEmail?: boolean;
+  needs?: { space?: "workshop" | "rentals"; module?: string };
 };
 
 export const NOTIFY_KINDS = [
-  { key: "build_confirmed", label: "A TWS build is confirmed (if you're on the build-confirmed list)", area: "TWS builds", audience: "staff", email: true, ownEmail: true },
-  { key: "piece_problem", label: "A problem or question raised on a piece", area: "TWS builds", audience: "staff" },
-  { key: "piece_answered", label: "Your problem or question on a piece is answered", area: "TWS builds", audience: "staff" },
-  { key: "scenic_check", label: "A piece submitted for scenic checks", area: "TWS builds", audience: "staff" },
-  { key: "designer_answered", label: "The designer answers a sample or a finished piece", area: "TWS builds", audience: "staff" },
-  { key: "drawing_decided", label: "A client approves drawings or asks for changes", area: "TWS builds", audience: "staff" },
-  { key: "variation_decided", label: "A client approves or declines a variation", area: "TWS builds", audience: "staff" },
-  { key: "reschedule_request", label: "Running late, or a reschedule asked", area: "TWS builds", audience: "staff" },
-  { key: "reschedule_decided", label: "Your reschedule is approved or turned down", area: "TWS builds", audience: "staff" },
-  { key: "repair_reported", label: "A repair reported", area: "TWS builds", audience: "staff" },
+  { key: "build_confirmed", label: "A TWS build is confirmed (if you're on the build-confirmed list)", area: "TWS builds", audience: "staff", needs: { space: "workshop" }, email: true, ownEmail: true },
+  { key: "piece_problem", label: "A problem or question raised on a piece", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
+  { key: "piece_answered", label: "Your problem or question on a piece is answered", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
+  { key: "scenic_check", label: "A piece submitted for scenic checks", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
+  { key: "designer_answered", label: "The designer answers a sample or a finished piece", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
+  { key: "drawing_decided", label: "A client approves drawings or asks for changes", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
+  { key: "variation_decided", label: "A client approves or declines a variation", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
+  { key: "reschedule_request", label: "Running late, or a reschedule asked", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
+  { key: "reschedule_decided", label: "Your reschedule is approved or turned down", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
+  { key: "repair_reported", label: "A repair reported", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
   { key: "incident_reported", label: "An accident, incident or near miss reported (serious ones by email)", area: "Health & safety", audience: "staff", email: true, ownEmail: true, locked: true },
   { key: "incident_action", label: "An incident action given to you, or overdue", area: "Health & safety", audience: "staff" },
-  { key: "equipment_failed", label: "A machine fails its check (out of use)", area: "Health & safety", audience: "staff", locked: true },
+  { key: "equipment_failed", label: "A machine fails its check (out of use)", area: "Health & safety", audience: "staff", needs: { space: "workshop" }, locked: true },
   { key: "task_assigned", label: "A task assigned to you", area: "Tasks & meetings", audience: "staff" },
   { key: "signoff_needed", label: "A task needs your sign-off", area: "Tasks & meetings", audience: "staff" },
   { key: "task_due", label: "Your task is due today or overdue", area: "Tasks & meetings", audience: "staff" },
   { key: "meeting_actions", label: "Overdue actions from a meeting you ran", area: "Tasks & meetings", audience: "staff" },
   { key: "handover", label: "A leaver's work handed to you", area: "Tasks & meetings", audience: "staff" },
-  { key: "key_date", label: "A key date coming up on your production", area: "Productions", audience: "staff" },
-  { key: "budget_alert", label: "A budget nearly spent or over", area: "Productions", audience: "staff" },
-  { key: "weekly_digest", label: "Monday round-up of your shows' week", area: "Productions", audience: "staff" },
-  { key: "crew_offer_answered", label: "Crew answer an offer", area: "Rentals & crew", audience: "staff" },
-  { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff" },
+  { key: "key_date", label: "A key date coming up on your production", area: "Productions", audience: "staff", needs: { module: "productions" } },
+  { key: "budget_alert", label: "A budget nearly spent or over", area: "Productions", audience: "staff", needs: { module: "productions" } },
+  { key: "weekly_digest", label: "Monday round-up of your shows' week", area: "Productions", audience: "staff", needs: { module: "productions" } },
+  { key: "crew_offer_answered", label: "Crew answer an offer", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
+  { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "crew_offer", label: "You're offered crew work", area: "Rentals & crew", audience: "staff" },
-  { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff" },
-  { key: "show_closed", label: "A show closed: time to follow up with the client", area: "Business", audience: "staff" },
-  { key: "fun_roundup", label: "The Fun Corner round-up", area: "Hub", audience: "staff" },
+  { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
+  { key: "show_closed", label: "A show closed: time to follow up with the client", area: "Business", audience: "staff", needs: { module: "bd" } },
+  { key: "fun_roundup", label: "The Fun Corner round-up", area: "Hub", audience: "staff", needs: { module: "fun" } },
   { key: "drawing_to_sign", label: "Drawings to sign off", area: "Your builds", audience: "client" },
   { key: "variation_for_client", label: "A variation to approve, or recorded", area: "Your builds", audience: "client" },
   { key: "repair_update", label: "A repair booked in or done", area: "Your builds", audience: "client" },

@@ -67,6 +67,8 @@ Open **My notifications**, then **Settings** (or **Settings** at the bottom of t
 
 Changes save straight away. Your choices are yours: if an admin changes the Hub's defaults later, what you've set here stays as it is.
 
+You only see the notifications for parts of the Hub you can open. For example, if you don't have a TWS workshop space, its build notifications aren't listed and aren't sent to you. When an admin gives you access, they appear straight away.
+
 Some notifications, such as an incident being reported, are **Always in the Hub**: an admin has locked them on so nobody misses them. You can still choose email and WhatsApp for them.
 
 ## WhatsApp messages

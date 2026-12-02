@@ -8,6 +8,7 @@ import { choicesFor, notifyDefaults, setChoice } from "@/lib/notifyPrefs";
 import { mailConfigured } from "@/lib/mail";
 import { whatsappConfigured } from "@/lib/whatsapp";
 import { teamsConfigured } from "@/lib/teams";
+import { kindsFor } from "@/lib/notifyAccess";
 
 async function me() {
   const u = (await auth())?.user as { id?: string; role?: string } | undefined;
@@ -15,7 +16,8 @@ async function me() {
 }
 
 async function view(u: { id: number; role: string }) {
-  const kinds = NOTIFY_KINDS.filter(k => (k.audience === "client") === (u.role === "client"));
+  // Only the kinds for parts of the Hub this person can open
+  const kinds = await kindsFor(u.id, NOTIFY_KINDS);
   const [defaults, user, saved] = await Promise.all([
     notifyDefaults(),
     prisma.user.findUnique({ where: { id: u.id }, select: { mobile: true, whatsappOptIn: true, teamsConversationId: true } }),
@@ -41,7 +43,7 @@ export async function PUT(req: Request) {
   if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const b = await req.json().catch(() => ({}));
   const def = NOTIFY_KINDS.find(k => k.key === b.kind);
-  if (!isNotifyKind(b.kind) || !def || (def.audience === "client") !== (u.role === "client")) return NextResponse.json({ error: "Unknown notification" }, { status: 400 });
+  if (!isNotifyKind(b.kind) || !def || !(await kindsFor(u.id, [def])).length) return NextResponse.json({ error: "Unknown notification" }, { status: 400 });
   if (![b.hub, b.email, b.whatsapp].every(v => typeof v === "boolean")) return NextResponse.json({ error: "Choose on or off for each" }, { status: 400 });
   if (b.teams !== undefined && typeof b.teams !== "boolean") return NextResponse.json({ error: "Choose on or off for each" }, { status: 400 });
   const current = (await choicesFor([u.id], [b.kind])).get(`${u.id}|${b.kind}`)!;

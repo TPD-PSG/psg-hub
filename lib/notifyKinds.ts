@@ -41,12 +41,15 @@ export const NOTIFY_KINDS = [
   { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "crew_offer", label: "You're offered crew work", area: "Rentals & crew", audience: "staff" },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
-  { key: "show_closed", label: "A show closed: time to follow up with the client", area: "Business", audience: "staff", needs: { module: "bd" } },
+  { key: "show_closed", label: "A show closed: time to follow up with the client", area: "Business", audience: "staff" }, // goes to the deal's owner, so it's theirs whatever their modules
+  { key: "ticket_resolved", label: "A help desk ticket you raised is resolved", area: "Hub", audience: "staff" },
+  { key: "idea_done", label: "A roadmap idea you raised is done", area: "Hub", audience: "staff" },
   { key: "fun_roundup", label: "The Fun Corner round-up", area: "Hub", audience: "staff", needs: { module: "fun" } },
   { key: "drawing_to_sign", label: "Drawings to sign off", area: "Your builds", audience: "client" },
   { key: "variation_for_client", label: "A variation to approve, or recorded", area: "Your builds", audience: "client" },
   { key: "repair_update", label: "A repair booked in or done", area: "Your builds", audience: "client" },
   { key: "designer_samples", label: "Samples or pieces to look at", area: "Your builds", audience: "client" },
+  { key: "ticket_resolved_client", label: "A help desk ticket you raised is resolved", area: "Help desk", audience: "client" },
   { key: "designer_added", label: "You're added as the designer on a build", area: "Your builds", audience: "client" },
 ] as const satisfies readonly KindDef[];
 

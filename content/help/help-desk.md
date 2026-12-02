@@ -30,7 +30,7 @@ Tickets move through four columns:
 
 - **Open**: received, not started.
 - **In Progress**: someone is looking at it.
-- **Resolved**: fixed or answered. The date is shown on the ticket.
+- **Resolved**: fixed or answered. The date is shown on the ticket. Whoever raised it gets a notification (choose how in **My notifications → Settings**).
 - **Closed**: finished with.
 
 Click a ticket to open it and see the full description.

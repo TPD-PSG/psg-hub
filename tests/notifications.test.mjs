@@ -23,14 +23,15 @@ export default () => run("notifications", async ({ db, users, login, anon, resul
     let s = await json(await m(S));
     const staff = new Set(NOTIFY_KINDS.filter(k => k.audience === "staff").map(k => k.key));
     ok(s.kinds.length > 0 && s.kinds.every(k => staff.has(k.key)), "staff see the staff notifications to choose from");
-    // The test member has Productions only: nothing from Finance, BD or the Fun Corner
-    ok(s.kinds.some(k => k.key === "key_date") && !s.kinds.some(k => ["invoice_due", "show_closed", "fun_roundup"].includes(k.key)), "…only for the modules they can open");
+    // The test member has Productions only: nothing from Finance or the Fun Corner
+    ok(s.kinds.some(k => k.key === "key_date") && !s.kinds.some(k => ["invoice_due", "fun_roundup"].includes(k.key)), "…only for the modules they can open");
     const ta = s.kinds.find(k => k.key === "task_assigned");
     ok(ta.hub && !ta.email && !ta.whatsapp && !ta.chosen, "today's defaults: in the Hub, no email, no WhatsApp");
     const as = await json(await a(S));
     ok(as.kinds.find(k => k.key === "build_confirmed").email && s.kinds.find(k => k.key === "incident_reported").locked, "…build confirmed is emailed as before, and incidents are locked on in the Hub");
     const cs = await json(await c(S));
-    ok(cs.kinds.length > 0 && cs.kinds.every(k => k.area === "Your builds"), "clients and designers see only theirs");
+    const clientKinds = new Set(NOTIFY_KINDS.filter(k => k.audience === "client").map(k => k.key));
+    ok(cs.kinds.length > 0 && cs.kinds.every(k => clientKinds.has(k.key)) && cs.kinds.some(k => k.key === "ticket_resolved_client"), "clients and designers see only theirs");
     ok((await put(c, { kind: "task_assigned", hub: false, email: false, whatsapp: false })).status === 400, "…and can't set staff ones");
     ok((await put(m, { kind: "made_up", hub: true, email: false, whatsapp: false })).status === 400 && (await put(m, { kind: "task_assigned", hub: "yes" })).status === 400, "unknown notifications and odd values are refused");
     ok([401, 302, 307].includes((await anon(S)).status), "signed out, no settings");

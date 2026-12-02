@@ -3,6 +3,7 @@ import { blanked } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { ROADMAP_INCLUDE, roadmapTooLong } from "@/lib/roadmap";
+import { notify } from "@/lib/clientPortal";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,12 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     },
     include: ROADMAP_INCLUDE,
   });
+  // Moved to done: tell whoever raised it (unless it was them), on the roadmap it was raised on
+  if (item.status === "done" && existing.status !== "done" && existing.createdByUserId && existing.createdByUserId !== userId) {
+    const space = existing.entityId ? await prisma.entity.findUnique({ where: { id: existing.entityId }, select: { slug: true, hasSpace: true } }) : null;
+    await notify([existing.createdByUserId], { title: "Your roadmap idea is done", body: item.title, link: space?.hasSpace && space.slug ? `/spaces/${space.slug}/roadmap` : "/roadmap", kind: "idea_done" })
+      .catch(e => console.error("[roadmap] notify", e instanceof Error ? e.message : e));
+  }
   return NextResponse.json(item);
 }
 

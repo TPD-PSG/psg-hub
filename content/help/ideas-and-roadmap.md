@@ -32,7 +32,7 @@ Items sit in five columns:
 - **Ideas**: suggested, not yet agreed.
 - **Planned**: agreed and waiting to be built.
 - **In Progress**: being built now.
-- **Done**: finished and in the Hub.
+- **Done**: finished and in the Hub. Whoever suggested it gets a notification, unless they moved it themselves.
 - **Won't Do**: decided against.
 
 Items in **Done** and **Won't Do** are folded to one line. Click one to see its details.

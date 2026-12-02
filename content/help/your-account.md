@@ -47,6 +47,7 @@ You get notifications when, for example:
 - someone assigns a task to you
 - a task is waiting for your sign-off
 - one of your tasks is due today or overdue
+- a help desk ticket you raised is resolved, or a roadmap idea you suggested is done
 
 See [Tasks](/help/tasks).
 

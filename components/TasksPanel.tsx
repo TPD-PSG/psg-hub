@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import UserAvatar from "@/components/UserAvatar";
-import { confirmDialog } from "@/components/Dialogs";
+import { confirmDialog, alertDialog } from "@/components/Dialogs";
 
 export type User = { id: number; name: string; email: string; avatarUrl?: string | null };
 type TaskList = { id: number; name: string; position: number };
@@ -64,7 +64,7 @@ type InlineForm = {
 };
 
 function TaskCard({
-  task, users, lists, productionId, onQuickStatus, onSave, onDelete, showProduction,
+  task, users, lists, productionId, onQuickStatus, onSave, onDelete, showProduction, onTake,
 }: {
   task: Task;
   users: User[];
@@ -74,6 +74,7 @@ function TaskCard({
   onSave: (task: Task, form: InlineForm) => Promise<void>;
   onDelete: (id: number) => void;
   showProduction: boolean;
+  onTake?: (task: Task) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -153,6 +154,15 @@ function TaskCard({
             )}
           </div>
           <div className="flex flex-wrap gap-3 mt-1 text-xs" style={{ color: "var(--psg-muted)" }}>
+            {!task.assigneeUser && !task.assigneeName && task.status !== "done" && productionId !== undefined && onTake && (
+              <span className="flex items-center gap-2">
+                <span>Nobody yet</span>
+                <button type="button" onClick={e => { e.stopPropagation(); onTake(task); }}
+                  className="px-2 py-0.5 rounded border font-medium hover:bg-white/10 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-blue)" }}>
+                  Take it
+                </button>
+              </span>
+            )}
             {(task.assigneeUser || task.assigneeName) && (
               <span className="flex items-center gap-1">
                 {task.assigneeUser && <UserAvatar name={task.assigneeUser.name} avatarUrl={task.assigneeUser.avatarUrl} size={16} />}
@@ -408,6 +418,12 @@ export default function TasksPanel({ productionId, initial }: Props) {
     await reloadTasks();
   }
 
+  async function takeTask(task: Task) {
+    const res = await fetch(`/api/tasks/${task.id}/take`, { method: "POST" }).catch(() => null);
+    if (res && !res.ok) { const d = await res.json().catch(() => ({})); await alertDialog(d.error ?? "Couldn't take the task"); }
+    await reloadTasks();
+  }
+
   async function quickStatus(task: Task, status: string) {
     await fetch(`/api/tasks/${task.id}`, {
       method: "PUT",
@@ -564,7 +580,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
                 {groupTasks.map(task => (
                   <TaskCard key={task.id} task={task} users={users} lists={lists}
                     productionId={productionId} onQuickStatus={quickStatus} onSave={saveTask}
-                    onDelete={deleteTask} showProduction={false} />
+                    onDelete={deleteTask} showProduction={false} onTake={takeTask} />
                 ))}
               </div>
             </div>
@@ -575,7 +591,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
           {filtered.map(task => (
             <TaskCard key={task.id} task={task} users={users} lists={lists}
               productionId={productionId} onQuickStatus={quickStatus} onSave={saveTask}
-              onDelete={deleteTask} showProduction={false} />
+              onDelete={deleteTask} showProduction={false} onTake={takeTask} />
           ))}
         </div>
       )}

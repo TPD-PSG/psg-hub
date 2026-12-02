@@ -18,8 +18,10 @@ You need the Tasks area to use this page. Freelancers always have it.
 1. Click **+ Add Task**. To add one straight to a production, click **+ add** beside that production's heading.
 2. Enter a **Title**. Add a **Description** if it helps.
 3. Set the **Status**, **Priority** and **Due date**.
-4. Choose someone in **Assign to**, or type a name in **Or name (free text)** for someone outside the Hub.
+4. Choose someone in **Assign to**, type a name in **Or name (free text)** for someone outside the Hub, or leave both blank so anyone on the team can pick it up.
 5. Click **Add Task**.
+
+A task on a production with nobody given it shows **Nobody yet** and a **Take it** button to everyone who can open that production. Press **Take it** and the task is yours. Once someone has taken it, it drops off everyone else's list.
 
 The person you assign gets a notification. Tasks with a due date also show on the [Calendar](/help/calendar-and-schedule). Once a day, people get a reminder for tasks due that day or overdue.
 

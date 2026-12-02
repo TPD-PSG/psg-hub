@@ -38,7 +38,7 @@ export async function PATCH(req: Request, p: P) {
   if (r.fromClient && r.job.clientId && data.status && data.status !== r.status && data.status !== "open") {
     const clients = await prisma.user.findMany({ where: { clientId: r.job.clientId, role: "client" }, select: { id: true } });
     const when = updated.scheduledFor ? ` for ${updated.scheduledFor.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}` : "";
-    await notify(clients.map(c => c.id), { title: data.status === "done" ? `Repair done on ${r.job.title}` : `Repair booked in${when} on ${r.job.title}`, body: `${r.title}${updated.resolution && data.status === "done" ? `: ${updated.resolution}` : ""}`, link: "/my-builds" }).catch(() => {});
+    await notify(clients.map(c => c.id), { title: data.status === "done" ? `Repair done on ${r.job.title}` : `Repair booked in${when} on ${r.job.title}`, body: `${r.title}${updated.resolution && data.status === "done" ? `: ${updated.resolution}` : ""}`, link: "/my-builds", kind: "repair_update" }).catch(() => {});
   }
   return NextResponse.json(updated);
 }

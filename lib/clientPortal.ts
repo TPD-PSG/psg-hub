@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { spaceLogoUrl } from "@/lib/entities";
 import type { SpaceTheme } from "@/lib/spaces";
 import { forClient } from "@/lib/variations";
-import { whatsappFor } from "@/lib/whatsapp";
+import { deliver } from "@/lib/notifyPrefs";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
 export type ClientViewer = { userId: number; name: string; clientId: number; clientName: string };
@@ -80,10 +80,9 @@ export async function clientBrand(clientId: number): Promise<SpaceTheme | null> 
 
 /** Tell people something, skipping duplicates and nobody. */
 export async function notify(userIds: (number | null | undefined)[], n: { title: string; body?: string | null; link?: string | null; kind?: NotifyKind }) {
+  // In the Hub, by email and by WhatsApp as each person has chosen (lib/notifyPrefs)
   const ids = [...new Set(userIds.filter((x): x is number => !!x))];
-  if (ids.length) await prisma.notification.createMany({ data: ids.map(userId => ({ userId, title: n.title.slice(0, 200), body: n.body?.slice(0, 1000) ?? null, link: n.link ?? null })) });
-  // Also by WhatsApp, if this kind is ticked in Hub Settings (sent in the background: never holds up the page)
-  if (ids.length && n.kind) void whatsappFor(ids, { kind: n.kind, title: n.title, body: n.body, link: n.link });
+  await deliver(ids.map(userId => ({ userId, title: n.title, body: n.body, link: n.link, kind: n.kind })));
 }
 
 /** A client decided: tell whoever uploaded those revisions and the admins. */
@@ -103,6 +102,7 @@ export async function notifyPsgOfDecision(revisionIds: number[], decision: "appr
       title: decision === "approved" ? `${who} approved ${list.length === 1 ? "a drawing" : `${list.length} drawings`} on ${job.title}` : `${who} asked for changes on ${job.title}`,
       body: decision === "approved" ? names : `${names}: ${comment ?? ""}`,
       link,
+      kind: "drawing_decided",
     });
   }
 }
@@ -112,5 +112,5 @@ export async function notifyClientOfDrawing(jobId: number, what: string) {
   const job = await prisma.job.findUnique({ where: { id: jobId }, select: { title: true, clientId: true } });
   if (!job?.clientId) return;
   const users = await prisma.user.findMany({ where: { clientId: job.clientId, role: "client" }, select: { id: true } });
-  await notify(users.map(u => u.id), { title: `New drawing to sign off on ${job.title}`, body: what, link: "/my-builds" });
+  await notify(users.map(u => u.id), { title: `New drawing to sign off on ${job.title}`, body: what, link: "/my-builds", kind: "drawing_to_sign" });
 }

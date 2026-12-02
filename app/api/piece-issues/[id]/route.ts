@@ -18,6 +18,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!answer) return NextResponse.json({ error: "Write the answer" }, { status: 400 });
   await prisma.pieceIssue.update({ where: { id: i.id }, data: { status: "answered", answer, answeredBy: o.w.name.slice(0, 120), answeredAt: new Date() } });
   const stage = stageOfDepartment(i.department)!;
-  if (i.raisedById && i.raisedById !== o.w.userId) await notify([i.raisedById], { title: `Answered: your ${i.kind} on ${o.part.label}`, body: `${o.w.name}: ${answer}`.slice(0, 1000), link: stageLink(o.w, stage) });
+  if (i.raisedById && i.raisedById !== o.w.userId) await notify([i.raisedById], { title: `Answered: your ${i.kind} on ${o.part.label}`, body: `${o.w.name}: ${answer}`.slice(0, 1000), link: stageLink(o.w, stage), kind: "piece_answered" });
   return NextResponse.json(await piecesView(o.w, stage));
 }

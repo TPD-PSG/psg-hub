@@ -22,6 +22,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const dueDate = body.dueDate && !Number.isNaN(new Date(body.dueDate).getTime()) ? new Date(body.dueDate) : null;
   await prisma.incidentAction.create({ data: { incidentId: r.inc.id, text, ownerId, dueDate } });
   const inc = await prisma.incident.update({ where: { id: r.inc.id }, data: r.inc.status === "open" ? { status: "investigating" } : {}, include: INCIDENT_INCLUDE });
-  if (ownerId && ownerId !== r.userId) await notify([ownerId], { title: `Incident action for you (${incidentRef(inc)})`, body: text, link: incidentPath(inc) });
+  if (ownerId && ownerId !== r.userId) await notify([ownerId], { title: `Incident action for you (${incidentRef(inc)})`, body: text, link: incidentPath(inc), kind: "incident_action" });
   return NextResponse.json(inc, { status: 201 });
 }

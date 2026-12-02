@@ -5,6 +5,7 @@
 import { prisma } from "./prisma";
 import { buildBudgetReport } from "./budgetReport";
 import { alertLevel } from "./budgetAlertsCore.ts";
+import { deliver } from "@/lib/notifyPrefs";
 
 const gbp = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
 
@@ -43,7 +44,7 @@ export async function checkBudgetAlerts(productionId: number): Promise<AlertSent
   let users: number[] | null = null;
   const notify = async (lineId: number | null, level: number, title: string, body: string) => {
     users ??= await recipients(p.id);
-    if (users.length) await prisma.notification.createMany({ data: users.map(userId => ({ userId, title, body, link })) });
+    if (users.length) await deliver(users.map(userId => ({ userId, title, body, link, kind: "budget_alert" as const })));
     sent.push({ lineId, level, title });
   };
 

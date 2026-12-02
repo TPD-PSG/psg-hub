@@ -89,6 +89,7 @@ model User {
   mobile              String? // for WhatsApp messages (1 Dec 2026)
   whatsappOptIn       Boolean              @default(false) // they've chosen to get WhatsApp messages
   whatsappLogs        WhatsAppLog[]
+  notificationPrefs   NotificationPref[]
 }
 
 model Production {
@@ -833,10 +834,29 @@ model Notification {
   body      String?
   link      String?
   read      Boolean  @default(false)
+  kind      String? // lib/notifyKinds key, for filtering My notifications (1 Dec 2026)
+  // Not shown: the person turned this kind off in the Hub. Kept so the daily reminders still know
+  // it was sent, and don't send its email or WhatsApp again.
+  hidden    Boolean  @default(false)
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
   @@index([userId, read])
+}
+
+/// One person's choice for one kind of notification (1 Dec 2026). No row = the Hub's default. When
+/// an admin changes a default, everyone without a row is given one first, holding the old default,
+/// so a change of default only affects people added afterwards.
+model NotificationPref {
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  hub       Boolean
+  email     Boolean
+  whatsapp  Boolean
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, kind])
 }
 
 model Expense {

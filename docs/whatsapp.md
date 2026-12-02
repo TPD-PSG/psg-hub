@@ -6,8 +6,9 @@ confirmed, an incident reported, or a task assigned. It's built and ready; it st
 Three things have to be true for a message to go:
 
 1. The two WhatsApp settings are on the server (step 4).
-2. An admin has ticked that notification in **Admin → Hub Settings → WhatsApp**. Nothing is ticked to start with.
-3. The person has added their mobile number and ticked **Send me WhatsApp messages** in **My Profile**.
+2. The person gets that notification by WhatsApp: they ticked it in **My notifications → Settings**, or it's on by
+   default in **Admin → Hub Settings → Notifications** (nothing is, to start with).
+3. The person has added their mobile number and ticked **Send me WhatsApp messages** in **My notifications → Settings**.
 
 There's a monthly limit (500 messages to start, changeable in Hub Settings) so a mistake can't run up a bill.
 Every message, sent or failed, is logged without the phone number or the text. If WhatsApp is down or refuses a
@@ -74,10 +75,11 @@ Railway redeploys. Leave them unset and the Hub simply doesn't send WhatsApp mes
 
 ## 5. Choose what goes, and check it
 
-1. In **My Profile → WhatsApp**, add your mobile number and tick **Send me WhatsApp messages**.
+1. In **My notifications → Settings**, add your mobile number and tick **Send me WhatsApp messages**.
 2. In **Admin → Hub Settings → WhatsApp**, it should now say **Set up**. Click **Send me a test**; it should arrive within a minute.
-3. Tick the notifications that should also go by WhatsApp, set the monthly limit, and click **Save WhatsApp settings**.
-4. Tell people they can switch it on in **My Profile**.
+3. Set the monthly limit and click **Save limit**. If some notifications should go by WhatsApp for everyone by default, tick
+   them in **Notifications** above it (this only affects people added from then on; everyone else chooses for themselves).
+4. Tell people they can switch it on in **My notifications → Settings**.
 
 If the test doesn't arrive, **Latest failures** in the WhatsApp section shows `WhatsApp said <status>`: 401 means the
 token is wrong or expired; 404 or a template error means the name or language doesn't match what Meta approved.

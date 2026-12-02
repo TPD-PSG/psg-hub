@@ -12,6 +12,7 @@ export { incidentPath };
 import { KIND_LABEL, incidentRef, isKind, isRiddor, isSerious, riddorDue, INJURED_ROLES, TREATMENTS } from "@/lib/incidentsCore";
 import { saveFile } from "@/lib/storage";
 import { sendEmail } from "@/lib/mail";
+import { wantsEmail } from "@/lib/notifyPrefs";
 
 export const HS_LEADS_SETTING = "hs_lead_ids";
 
@@ -187,7 +188,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt
  *  or injury details in the email (it leaves the Hub): what, where, when, and a link. Never blocks the report. */
 async function emailLeads(leadIds: number[], incident: { id: number; year: number; number: number }, data: ReportFields, show: string, path: string) {
   try {
-    const people = await prisma.user.findMany({ where: { id: { in: leadIds } }, select: { email: true } });
+    const wants = await wantsEmail(leadIds, "incident_reported"); // their notification settings
+    const people = await prisma.user.findMany({ where: { id: { in: leadIds.filter(id => wants.has(id)) } }, select: { email: true } });
     const base = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
     const link = `${base}${path}`;
     const when = data.occurredAt.toLocaleString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

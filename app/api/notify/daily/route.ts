@@ -9,6 +9,12 @@ import { checkState, KIND_LABEL as CHECK_LABEL } from "@/lib/equipmentCore";
 import { REMIND_DAYS } from "@/lib/complianceCore";
 import { ukDay, daysUntilUk } from "@/lib/dateRules";
 import { incidentRef } from "@/lib/incidentsCore";
+import { deliver } from "@/lib/notifyPrefs";
+import type { NotifyKind } from "@/lib/notifyKinds";
+
+// Which kind of notification each daily reminder is (by its key), so it follows each person's
+// notification settings. Others (RIDDOR, kit checks, compliance, refreshers, tenders) show in the Hub.
+const DAILY_KINDS: [string, NotifyKind][] = [["task-", "task_due"], ["signoff-", "signoff_needed"], ["kd-", "key_date"], ["todo-", "invoice_due"], ["meeting-actions-", "meeting_actions"], ["closed-", "show_closed"], ["incident-action-", "incident_action"], ["digest-", "weekly_digest"]];
 
 export const dynamic = "force-dynamic";
 
@@ -38,9 +44,9 @@ async function runDaily(req: NextRequest): Promise<Response> {
   });
   const sentLinks = new Set(today.map(n => `${n.userId}|${n.link}`));
   const sentTitles = new Set(today.map(n => `${n.userId}|${n.title}`));
-  const queue: { userId: number; title: string; body?: string; link: string }[] = [];
+  const queue: { userId: number; title: string; body?: string; link: string; kind: NotifyKind | null }[] = [];
   const add = (n: { userId: number; title: string; body?: string; link: string }, key: string) => {
-    queue.push(n);
+    queue.push({ ...n, kind: DAILY_KINDS.find(([p]) => key.startsWith(p))?.[1] ?? null });
     sentLinks.add(`${n.userId}|${n.link}`);
     sentTitles.add(`${n.userId}|${n.title}`);
     created.push(key);
@@ -341,7 +347,7 @@ async function runDaily(req: NextRequest): Promise<Response> {
     }
   });
 
-  await section("save", async () => { if (queue.length) await prisma.notification.createMany({ data: queue }); });
+  await section("save", async () => { if (queue.length) await deliver(queue); });
 
   // ── 5. SQLite backup to Cloudflare R2 ────────────────────────────────────
   let backupResult: Record<string, unknown> = { skipped: true };

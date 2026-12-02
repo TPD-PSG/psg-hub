@@ -1,27 +1,26 @@
 // WhatsApp messages from the Hub, through Meta's WhatsApp Business Cloud API (1 Dec 2026; setup in
 // docs/whatsapp.md). Ready to switch on: nothing is sent until the two settings are on the server,
-// an admin has ticked which notifications go by WhatsApp (Hub Settings → WhatsApp), and the person
-// has switched it on with their mobile number (My Profile). A monthly limit stops a mistake running
+// the notification is one the person gets by WhatsApp, and they've switched WhatsApp on with their
+// mobile number (My notifications → Settings). A monthly limit stops a mistake running
 // up a bill. Every message tried is logged, without the number or the text. Never throws.
+// Which notifications go by WhatsApp is each person's choice (My notifications → Settings, with the
+// Hub's defaults in Hub Settings → Notifications); lib/notifyPrefs decides and calls whatsappFor.
 // Server settings: WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, optional WHATSAPP_TEMPLATE (default
 // "hub_update") and WHATSAPP_LANGUAGE (default "en_GB").
 import { prisma } from "@/lib/prisma";
 import { waNumber, templateParams, ukMonthStart } from "@/lib/whatsappRules";
-import { isNotifyKind, type NotifyKind } from "@/lib/notifyKinds";
+import type { NotifyKind } from "@/lib/notifyKinds";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 export const DEFAULT_MONTHLY_CAP = 500;
 
 export const whatsappConfigured = () => !!process.env.WHATSAPP_TOKEN && !!process.env.WHATSAPP_PHONE_NUMBER_ID;
 
-/** Which kinds go by WhatsApp, and the monthly limit (Hub Settings). */
+/** The monthly limit (Hub Settings → WhatsApp). */
 export async function whatsappSettings() {
-  const rows = await prisma.setting.findMany({ where: { key: { in: ["whatsapp_kinds", "whatsapp_monthly_cap"] } } });
-  const get = (k: string) => rows.find(r => r.key === k)?.value;
-  let kinds: NotifyKind[] = [];
-  try { const v = JSON.parse(get("whatsapp_kinds") ?? "[]"); if (Array.isArray(v)) kinds = v.filter(isNotifyKind); } catch { /* none */ }
-  const cap = Number(get("whatsapp_monthly_cap"));
-  return { kinds, cap: Number.isInteger(cap) && cap >= 0 ? cap : DEFAULT_MONTHLY_CAP };
+  const row = await prisma.setting.findUnique({ where: { key: "whatsapp_monthly_cap" } });
+  const cap = Number(row?.value);
+  return { cap: row && Number.isInteger(cap) && cap >= 0 ? cap : DEFAULT_MONTHLY_CAP };
 }
 
 async function send(to: string, params: string[]) {
@@ -39,12 +38,11 @@ async function send(to: string, params: string[]) {
 
 const origin = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
 
-/** Send a notification by WhatsApp to the people who've switched it on, if its kind is ticked. Returns how many went. */
-export async function whatsappFor(userIds: number[], n: { kind: NotifyKind | "test"; title: string; body?: string | null; link?: string | null }, opts: { force?: boolean } = {}) { // force: the admin's test message
+/** Send a notification by WhatsApp to those of these people who've switched WhatsApp on. Returns how many went. */
+export async function whatsappFor(userIds: number[], n: { kind: NotifyKind | "test"; title: string; body?: string | null; link?: string | null }) {
   try {
     if (!whatsappConfigured() || !userIds.length) return 0;
     const settings = await whatsappSettings();
-    if (n.kind === "test" ? !opts.force : !settings.kinds.includes(n.kind)) return 0;
     const people = await prisma.user.findMany({ where: { id: { in: userIds }, whatsappOptIn: true, deactivatedAt: null, mobile: { not: null } }, select: { id: true, mobile: true } });
     if (!people.length) return 0;
     let used = await prisma.whatsAppLog.count({ where: { ok: true, createdAt: { gte: ukMonthStart() } } });

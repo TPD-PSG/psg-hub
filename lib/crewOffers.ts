@@ -98,7 +98,7 @@ export async function tellCrew(kind: "offer" | "booked" | "released", offer: { t
   }
   if (offer.crew.email) {
     const users = await prisma.user.findMany({ where: { email: { equals: offer.crew.email.trim().toLowerCase() } }, select: { id: true } });
-    if (users.length) await notify(users.map(u => u.id), { title: subject, body: `${what(job)} · ${when}`, link: `/crew-offer/${offer.token}` });
+    if (users.length) await notify(users.map(u => u.id), { title: subject, body: `${what(job)} · ${when}`, link: `/crew-offer/${offer.token}`, kind: "crew_offer" });
   }
   return emailed;
 }

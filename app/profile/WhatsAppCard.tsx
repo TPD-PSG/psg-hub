@@ -1,8 +1,8 @@
 "use client";
-// My Profile → WhatsApp: your mobile number and whether the Hub may message you there (1 Dec 2026).
+// My notifications → Settings → WhatsApp: your mobile number and whether the Hub may message you there (1 Dec 2026).
 import { useState } from "react";
 
-export default function WhatsAppCard({ initial }: { initial: { mobile: string | null; whatsappOptIn: boolean; whatsappAvailable?: boolean } }) {
+export default function WhatsAppCard({ initial, onChange }: { initial: { mobile: string | null; whatsappOptIn: boolean; whatsappAvailable?: boolean }; onChange?: (d: { mobile: string | null; whatsappOptIn: boolean }) => void }) {
   const [mobile, setMobile] = useState(initial.mobile ?? "");
   const [optIn, setOptIn] = useState(initial.whatsappOptIn);
   const [saved, setSaved] = useState(initial.mobile ?? "");
@@ -16,15 +16,16 @@ export default function WhatsAppCard({ initial }: { initial: { mobile: string | 
     setBusy(false);
     if (!r.ok) { setMsg({ ok: false, text: d.error ?? "Couldn't save" }); return; }
     setMobile(d.mobile ?? ""); setSaved(d.mobile ?? ""); setOptIn(d.whatsappOptIn);
+    onChange?.({ mobile: d.mobile ?? null, whatsappOptIn: d.whatsappOptIn });
     setMsg({ ok: true, text: "Saved" });
   }
 
   const inpStyle = { backgroundColor: "rgba(255,255,255,0.05)", borderColor: "rgba(255,255,255,0.15)" };
   return (
-    <div className="rounded-xl border p-6 mb-4" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+    <div className="rounded-xl border p-6" style={{ backgroundColor: "var(--tws-card-bg, var(--psg-card-bg))", borderColor: "var(--tws-card-border, var(--psg-card-border))" }}>
       <h2 className="text-sm font-semibold text-white mb-1">WhatsApp</h2>
       <p className="text-xs mb-4" style={{ color: "var(--psg-muted)" }}>
-        Get the most important Hub notifications on WhatsApp as well, such as a build being confirmed or an incident reported. Admins choose which ones go this way.
+        Get chosen notifications on WhatsApp as well. Choose which ones in the table below.
         {initial.whatsappAvailable === false && " WhatsApp isn't switched on for the Hub yet; you can add your number now, ready."}
       </p>
       <form onSubmit={e => { e.preventDefault(); save({ mobile }); }} className="flex gap-2 items-end flex-wrap">

@@ -113,6 +113,10 @@ export default function NotificationBell() {
               </div>
             ))}
           </div>
+          <div className="flex items-center justify-between px-4 py-2.5 border-t text-xs font-medium" style={{ borderColor: LINE }}>
+            <a href="/notifications" style={{ color: ACCENT }}>See all</a>
+            <a href="/notifications?tab=settings" style={{ color: MUTED }}>Settings</a>
+          </div>
         </div>
       )}
     </div>

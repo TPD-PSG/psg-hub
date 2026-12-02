@@ -3,6 +3,7 @@
 // confirmed: its Confirmation stage marked complete, or the build moved past it. Once per build.
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
+import { wantsEmail } from "@/lib/notifyPrefs";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 
 export const parseIds = (raw: string | null | undefined): number[] => {
@@ -39,8 +40,9 @@ export async function confirmAlertIfDue(jobId: number, byUserId: number | null) 
   const facts = [job.client?.name ? `Client: ${job.client.name}` : null, job.forProduction?.name ? `Show: ${job.forProduction.name}` : null, job.endDate ? `Due out: ${job.endDate.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}` : null, by ? `Confirmed by ${by}` : null].filter((x): x is string => !!x);
   await notify(people.map(p => p.id), { title: `Build confirmed: ${job.title}`, body: [job.number, ...facts].join(" · "), link: path, kind: "build_confirmed" });
   if (!mailConfigured()) return true;
+  const wants = await wantsEmail(people.map(p => p.id), "build_confirmed"); // their notification settings
   const origin = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
-  for (const p of people) {
+  for (const p of people.filter(p => wants.has(p.id))) {
     try {
       await sendEmail({
         to: p.email,

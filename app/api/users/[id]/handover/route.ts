@@ -42,6 +42,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       title: `${leaver.name}'s work has been handed to you`,
       body: moved.map(m => `${m.label}: ${m.count}`).join(" · "),
       link: "/tasks",
+      kind: "handover",
     });
   }
   return NextResponse.json({ moved, deactivated: !!body.deactivate });

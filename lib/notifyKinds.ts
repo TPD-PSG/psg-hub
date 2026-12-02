@@ -1,21 +1,61 @@
-// The kinds of Hub notification that can also go by WhatsApp (1 Dec 2026). An admin ticks which ones
-// in Hub Settings → WhatsApp; nothing goes by WhatsApp until they do, and only to people who've
-// switched it on with their mobile number on their profile.
+// Every kind of Hub notification, with the Hub's starting defaults (1 Dec 2026). Each person can
+// choose, for each kind, whether it shows in the Hub, comes by email and comes by WhatsApp (My
+// notifications → Settings). Admins can change the defaults and lock a kind on in the Hub (Hub
+// Settings → Notifications). The defaults here are what the Hub did before the settings existed:
+// everything in the Hub, email only where the Hub already emailed, nothing by WhatsApp.
+// audience: "staff" kinds go to PSG people; "client" kinds go to client and designer logins.
+// ownEmail: the Hub already sends its own fuller email for this kind; the person's email choice
+// decides whether they get it, instead of the plain notification email.
+export type KindDef = {
+  key: string; label: string; area: string; audience: "staff" | "client";
+  hub?: boolean; email?: boolean; whatsapp?: boolean; locked?: boolean; ownEmail?: boolean;
+};
+
 export const NOTIFY_KINDS = [
-  { key: "build_confirmed", label: "A TWS build is confirmed", area: "TWS builds" },
-  { key: "piece_problem", label: "A problem or question raised on a piece", area: "TWS builds" },
-  { key: "scenic_check", label: "A piece submitted for scenic checks (to the PM)", area: "TWS builds" },
-  { key: "designer_answered", label: "The designer answers a sample or a finished piece", area: "TWS builds" },
-  { key: "reschedule_request", label: "Running late, or a reschedule asked (to workshop managers)", area: "TWS builds" },
-  { key: "reschedule_decided", label: "A reschedule approved or turned down", area: "TWS builds" },
-  { key: "repair_reported", label: "A repair reported", area: "TWS builds" },
-  { key: "incident_reported", label: "An accident, incident or near miss reported", area: "Health & safety" },
-  { key: "equipment_failed", label: "A machine fails its check (out of use)", area: "Health & safety" },
-  { key: "task_assigned", label: "A task assigned to you", area: "Tasks" },
-  { key: "signoff_needed", label: "A task needs your sign-off", area: "Tasks" },
-  { key: "crew_offer_answered", label: "Crew answer an offer", area: "Rentals & crew" },
-  { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew" },
-  { key: "variation_decided", label: "A client approves or declines a variation", area: "TWS builds" },
-] as const;
+  { key: "build_confirmed", label: "A TWS build is confirmed (if you're on the build-confirmed list)", area: "TWS builds", audience: "staff", email: true, ownEmail: true },
+  { key: "piece_problem", label: "A problem or question raised on a piece", area: "TWS builds", audience: "staff" },
+  { key: "piece_answered", label: "Your problem or question on a piece is answered", area: "TWS builds", audience: "staff" },
+  { key: "scenic_check", label: "A piece submitted for scenic checks", area: "TWS builds", audience: "staff" },
+  { key: "designer_answered", label: "The designer answers a sample or a finished piece", area: "TWS builds", audience: "staff" },
+  { key: "drawing_decided", label: "A client approves drawings or asks for changes", area: "TWS builds", audience: "staff" },
+  { key: "variation_decided", label: "A client approves or declines a variation", area: "TWS builds", audience: "staff" },
+  { key: "reschedule_request", label: "Running late, or a reschedule asked", area: "TWS builds", audience: "staff" },
+  { key: "reschedule_decided", label: "Your reschedule is approved or turned down", area: "TWS builds", audience: "staff" },
+  { key: "repair_reported", label: "A repair reported", area: "TWS builds", audience: "staff" },
+  { key: "incident_reported", label: "An accident, incident or near miss reported (serious ones by email)", area: "Health & safety", audience: "staff", email: true, ownEmail: true, locked: true },
+  { key: "incident_action", label: "An incident action given to you, or overdue", area: "Health & safety", audience: "staff" },
+  { key: "equipment_failed", label: "A machine fails its check (out of use)", area: "Health & safety", audience: "staff", locked: true },
+  { key: "task_assigned", label: "A task assigned to you", area: "Tasks & meetings", audience: "staff" },
+  { key: "signoff_needed", label: "A task needs your sign-off", area: "Tasks & meetings", audience: "staff" },
+  { key: "task_due", label: "Your task is due today or overdue", area: "Tasks & meetings", audience: "staff" },
+  { key: "meeting_actions", label: "Overdue actions from a meeting you ran", area: "Tasks & meetings", audience: "staff" },
+  { key: "handover", label: "A leaver's work handed to you", area: "Tasks & meetings", audience: "staff" },
+  { key: "key_date", label: "A key date coming up on your production", area: "Productions", audience: "staff" },
+  { key: "budget_alert", label: "A budget nearly spent or over", area: "Productions", audience: "staff" },
+  { key: "weekly_digest", label: "Monday round-up of your shows' week", area: "Productions", audience: "staff" },
+  { key: "crew_offer_answered", label: "Crew answer an offer", area: "Rentals & crew", audience: "staff" },
+  { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff" },
+  { key: "crew_offer", label: "You're offered crew work", area: "Rentals & crew", audience: "staff" },
+  { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff" },
+  { key: "show_closed", label: "A show closed: time to follow up with the client", area: "Business", audience: "staff" },
+  { key: "fun_roundup", label: "The Fun Corner round-up", area: "Hub", audience: "staff" },
+  { key: "drawing_to_sign", label: "Drawings to sign off", area: "Your builds", audience: "client" },
+  { key: "variation_for_client", label: "A variation to approve, or recorded", area: "Your builds", audience: "client" },
+  { key: "repair_update", label: "A repair booked in or done", area: "Your builds", audience: "client" },
+  { key: "designer_samples", label: "Samples or pieces to look at", area: "Your builds", audience: "client" },
+  { key: "designer_added", label: "You're added as the designer on a build", area: "Your builds", audience: "client" },
+] as const satisfies readonly KindDef[];
+
 export type NotifyKind = (typeof NOTIFY_KINDS)[number]["key"];
 export const isNotifyKind = (k: unknown): k is NotifyKind => NOTIFY_KINDS.some(x => x.key === k);
+export const kindDef = (k: string): KindDef | undefined => (NOTIFY_KINDS as readonly KindDef[]).find(x => x.key === k);
+export const KIND_AREAS = [...new Set(NOTIFY_KINDS.map(k => k.area))];
+
+export type Channels = { hub: boolean; email: boolean; whatsapp: boolean };
+export type KindDefault = Channels & { locked: boolean };
+
+/** The Hub's built-in default for a kind. */
+export const builtInDefault = (k: KindDef): KindDefault => ({ hub: k.hub ?? true, email: k.email ?? false, whatsapp: k.whatsapp ?? false, locked: k.locked ?? false });
+
+/** A person's choice, with a lock applied: a locked kind always shows in the Hub. */
+export const applyLock = (c: Channels, d: KindDefault): Channels => (d.locked ? { ...c, hub: true } : c);

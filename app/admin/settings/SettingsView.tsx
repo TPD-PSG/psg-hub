@@ -9,6 +9,7 @@ import type { Attention } from "@/lib/importAttention";
 import type { EntityRow } from "@/lib/entities";
 import EntitiesPanel from "@/components/EntitiesPanel";
 import WhatsAppPanel, { type WhatsAppStatus } from "./WhatsAppPanel";
+import NotificationDefaultsPanel, { type DefaultsData } from "./NotificationDefaultsPanel";
 
 export type QuickLink = { id: number; label: string; url: string; icon: string; order: number };
 type SeasonMode = "auto" | "off" | "christmas" | "halloween" | "spring" | "bonfire" | "newyear";
@@ -27,7 +28,7 @@ const SEASON_OPTIONS: { value: SeasonMode; label: string; desc: string }[] = [
 const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 
-export type SettingsInitial = { settings: Record<string, string>; links: QuickLink[]; jobs: JobStatus[] | null; attention: Attention | null; entities: EntityRow[] | null; whatsapp: WhatsAppStatus | null } | null;
+export type SettingsInitial = { settings: Record<string, string>; links: QuickLink[]; jobs: JobStatus[] | null; attention: Attention | null; entities: EntityRow[] | null; whatsapp: WhatsAppStatus | null; notifyDefaults: DefaultsData | null } | null;
 
 export default function SettingsView({ initial }: { initial: SettingsInitial }) {
   const st = initial?.settings;
@@ -233,6 +234,7 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
           ))}
         </div>
       </div>
+      <NotificationDefaultsPanel initial={initial?.notifyDefaults ?? null} />
       <WhatsAppPanel initial={initial?.whatsapp ?? null} />
       {/* Seasonal effects */}
       <div className="rounded-xl border p-6 space-y-4" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>

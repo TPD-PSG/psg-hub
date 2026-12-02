@@ -1,6 +1,5 @@
 import { run } from "./lib.mjs";
 import { waNumber, templateParams, ukMonthStart } from "../lib/whatsappRules.ts";
-import { NOTIFY_KINDS } from "../lib/notifyKinds.ts";
 
 // WhatsApp notifications, ready to switch on (1 Dec 2026). Nothing is really sent: WhatsApp isn't set
 // up locally or in CI, so these check the number rules, the wording, the profile opt-in, the admin
@@ -38,24 +37,24 @@ export default () => run("whatsapp", async ({ db, users, login, anon, results })
     d = await json(await patch(m, { mobile: "" }));
     ok(d.mobile === null && d.whatsappOptIn === false, "removing the number switches them off");
     ok([401, 302, 307].includes((await anon("/api/users/me", { method: "PATCH", body: JSON.stringify({ mobile: "07700900123" }) })).status), "signed out, nothing changes");
-    ok((await (await m("/profile", { headers: { accept: "text/html" } })).text()).includes("Send me WhatsApp messages"), "My Profile has the WhatsApp section");
+    ok((await (await m("/notifications?tab=settings", { headers: { accept: "text/html" } })).text()).includes("Send me WhatsApp messages"), "My notifications → Settings has the WhatsApp section");
 
     // ── Hub Settings ─────────────────────────────────────────────────────────
     before.settings = await db.setting.findMany({ where: { key: { in: ["whatsapp_kinds", "whatsapp_monthly_cap"] } } });
     const W = "/api/admin/whatsapp";
-    ok((await m(W)).status === 403 && (await m(W, { method: "PATCH", body: JSON.stringify({ kinds: [] }) })).status === 403, "only admins choose what goes by WhatsApp");
+    ok((await m(W)).status === 403 && (await m(W, { method: "PATCH", body: JSON.stringify({ cap: 1 }) })).status === 403, "only admins look after WhatsApp");
     d = await json(await a(W));
-    ok(d.configured === false && d.catalogue.length === NOTIFY_KINDS.length && typeof d.sentThisMonth === "number" && d.cap > 0, "admins see it isn't set up yet, the notifications to choose from, and the monthly limit");
-    ok((await a(W, { method: "PATCH", body: JSON.stringify({ kinds: ["build_confirmed", "made_up"] }) })).status === 400, "an unknown notification is refused");
+    ok(d.configured === false && typeof d.sentThisMonth === "number" && d.cap > 0, "admins see it isn't set up yet and the monthly limit");
     ok((await a(W, { method: "PATCH", body: JSON.stringify({ cap: -1 }) })).status === 400, "…and a limit below nothing");
-    d = await json(await a(W, { method: "PATCH", body: JSON.stringify({ kinds: ["build_confirmed", "task_assigned", "incident_reported"], cap: 250 }) }));
-    ok(d.kinds.length === 3 && d.kinds.includes("task_assigned") && d.cap === 250, "the choices and limit are saved");
+    d = await json(await a(W, { method: "PATCH", body: JSON.stringify({ cap: 250 }) }));
+    ok(d.cap === 250, "the limit is saved");
     const page = (await (await a("/admin/settings", { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");
-    ok(page.includes("Send these by WhatsApp too") && page.includes("Not switched on yet") && page.includes("A TWS build is confirmed"), "Hub Settings has the WhatsApp section, with what's not set up yet");
+    ok(page.includes("Save limit") && page.includes("Not switched on yet"), "Hub Settings has the WhatsApp section, with what's not set up yet");
     ok((await a(W, { method: "POST" })).status === 409, "the test message says WhatsApp isn't set up on the server yet");
 
     // ── Notifications still work with WhatsApp chosen but not set up ────────
     await patch(m, { mobile: "07700 900123" }); await patch(m, { whatsappOptIn: true });
+    await m("/api/notifications/settings", { method: "PUT", body: JSON.stringify({ kind: "task_assigned", hub: true, email: false, whatsapp: true }) });
     const logsBefore = await db.whatsAppLog.count();
     const r = await a("/api/tasks", { method: "POST", body: JSON.stringify({ title: "WhatsApp test task", assigneeUserId: member.id }) });
     before.task = (await json(r)).id;
@@ -66,6 +65,7 @@ export default () => run("whatsapp", async ({ db, users, login, anon, results })
   } catch (e) {
     ok(false, `threw: ${e instanceof Error ? e.stack : e}`);
   } finally {
+    await db.notificationPref.deleteMany({ where: { userId: member.id } }).catch(() => {});
     if (before.task) await db.task.delete({ where: { id: before.task } }).catch(() => {});
     await db.notification.deleteMany({ where: { body: "WhatsApp test task" } }).catch(() => {});
     if (before.member) await db.user.update({ where: { id: member.id }, data: before.member }).catch(() => {});

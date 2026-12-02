@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { deliver } from "@/lib/notifyPrefs";
 
 // POST — admin triggers the monthly roundup
 export async function POST(req: NextRequest) {
@@ -36,14 +37,15 @@ export async function POST(req: NextRequest) {
   const users = await prisma.user.findMany({ select: { id: true } });
   const [y, m] = monthYear.split("-");
   const label = new Date(Number(y), Number(m) - 1, 1).toLocaleString("en-GB", { month: "long", year: "numeric" });
-  await prisma.notification.createMany({
-    data: users.map(u => ({
+  await deliver(
+    users.map(u => ({
+      kind: "fun_roundup" as const,
       userId: u.id,
       title: `🎉 Fun Roundup — ${label}`,
       body: `The ${label} roundup is here! ${pending.length} ${pending.length === 1 ? "story" : "stories"} inside.`,
       link: "/fun",
     })),
-  });
+  );
 
   return NextResponse.json({ ok: true, count: pending.length, roundupId: roundup.id });
 }

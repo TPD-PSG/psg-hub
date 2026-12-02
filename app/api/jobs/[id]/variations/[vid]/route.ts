@@ -55,7 +55,7 @@ export async function PATCH(req: Request, p: P) {
       await prisma.jobVariation.update({ where: { id: v.id }, data: { status: "sent", sentAt: new Date() } });
       if (v.job.clientId) {
         const clients = await prisma.user.findMany({ where: { clientId: v.job.clientId, role: "client" }, select: { id: true } });
-        await notify(clients.map(c => c.id), { title: `Variation V${v.number} to approve on ${v.job.title}`, body: v.title, link: "/my-builds" }).catch(() => {});
+        await notify(clients.map(c => c.id), { title: `Variation V${v.number} to approve on ${v.job.title}`, body: v.title, link: "/my-builds", kind: "variation_for_client" }).catch(() => {});
       }
       break;
     }

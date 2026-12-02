@@ -117,7 +117,7 @@ export async function tellDesigners(jobId: number, what: string, kind: "samples"
   const job = await prisma.job.findUnique({ where: { id: jobId }, select: { title: true } });
   const ds = await designersOf(jobId);
   const heading = kind === "pieces" ? "Finished pieces to approve" : "Samples to look at";
-  await notify(ds.map(d => d.userId), { title: `${heading}: ${job?.title ?? "a build"}`, body: what, link: `/designer?job=${jobId}` });
+  await notify(ds.map(d => d.userId), { title: `${heading}: ${job?.title ?? "a build"}`, body: what, link: `/designer?job=${jobId}`, kind: "designer_samples" });
   if (!mailConfigured()) return 0;
   const origin = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
   let sent = 0;
@@ -158,7 +158,7 @@ export async function welcomeDesigner(contactId: number): Promise<{ invited: boo
   }
   const workshop = c.job.entity?.name ?? "The Workshop Stoke";
   const show = c.job.forProduction?.name;
-  if (user) await notify([user.id], { title: `You're the designer on ${c.job.title}`, body: `${workshop} added you. Open it under Designer portal.`, link: `/designer?job=${c.jobId}` });
+  if (user) await notify([user.id], { title: `You're the designer on ${c.job.title}`, body: `${workshop} added you. Open it under Designer portal.`, link: `/designer?job=${c.jobId}`, kind: "designer_added" });
   if (!mailConfigured()) return { invited: !!invite, emailed: false };
   const origin = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
   const esc = (x: string) => x.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);

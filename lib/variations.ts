@@ -59,7 +59,7 @@ export async function decideVariation(id: number, decision: "approved" | "declin
     await notify([v.createdById, ...admins.map(a => a.id)], { title: `${who.name} ${decision} variation V${v.number} on ${v.job.title}`, body: `${v.title}${comment?.trim() ? `: ${comment.trim()}` : ""}`, link, kind: "variation_decided" }).catch(() => {});
   } else if (v.job.clientId) {
     const clients = await prisma.user.findMany({ where: { clientId: v.job.clientId, role: "client" }, select: { id: true } });
-    await notify(clients.map(c => c.id), { title: `Variation V${v.number} on ${v.job.title} recorded as ${decision}`, body: v.title, link: "/my-builds" }).catch(() => {});
+    await notify(clients.map(c => c.id), { title: `Variation V${v.number} on ${v.job.title} recorded as ${decision}`, body: v.title, link: "/my-builds", kind: "variation_for_client" }).catch(() => {});
   }
   return null;
 }

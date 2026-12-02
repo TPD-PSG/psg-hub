@@ -3,7 +3,7 @@
 import { useSession } from "next-auth/react";
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
-import WhatsAppCard from "./WhatsAppCard";
+import Link from "next/link";
 
 export type ProfileUser = { id: number; name: string | null; email: string; avatarUrl: string | null; mobile: string | null; whatsappOptIn: boolean; whatsappAvailable?: boolean };
 
@@ -17,13 +17,11 @@ export default function ProfileView({ initial }: { initial: ProfileUser | null }
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarMsg, setAvatarMsg] = useState("");
   const [liveAvatarUrl, setLiveAvatarUrl] = useState<string | null>(initial?.avatarUrl ?? null);
-  const [me, setMe] = useState<ProfileUser | null>(initial);
 
   useEffect(() => {
     if (initial) return; // fresh from the database already
     fetch("/api/users/me").then(r => r.ok ? r.json() : null).then(d => {
       if (d?.avatarUrl) setLiveAvatarUrl(d.avatarUrl);
-      if (d?.email) setMe(d);
     });
   }, [initial]);
 
@@ -128,7 +126,13 @@ export default function ProfileView({ initial }: { initial: ProfileUser | null }
         </div>
       </div>
 
-      {me && <WhatsAppCard initial={me} />}
+      <div className={card} style={cardStyle}>
+        <h2 className="text-sm font-semibold text-white mb-1">Notifications</h2>
+        <p className="text-sm" style={{ color: "var(--psg-muted)" }}>
+          Choose what you&apos;re told about in the Hub, by email and by WhatsApp, and add your mobile number, in{" "}
+          <Link href="/notifications?tab=settings" className="underline text-white">My notifications → Settings</Link>.
+        </p>
+      </div>
 
       {/* Change password card */}
       <div className={card} style={cardStyle}>

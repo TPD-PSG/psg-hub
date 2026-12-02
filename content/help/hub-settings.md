@@ -54,17 +54,24 @@ These are the default sections on every production's contact sheet, in order. Ad
 
 Links to outside tools, shown on Home in the old look. Click **+ Add link**, give it an icon, a **Label** and a **URL**, and click **Add**. Click **Remove** to take one off.
 
+## Notifications
+
+The defaults for how people are told about each kind of notification: **In the Hub**, **Email** and **WhatsApp**. Everyone can change their own in **My notifications → Settings**.
+
+- Tick or untick the boxes, then click **Save** (it says how many changes you have made). **Undo** puts back what's saved.
+- **Changing a default only affects people added from now on.** Everyone already in the Hub keeps what they have: anyone who hadn't chosen for themselves keeps the old default.
+- **Locked** keeps a notification on in the Hub for everyone, whatever they've chosen. Incidents reported and machines failing their check start locked.
+- The **Your builds** rows are for client and designer logins.
+
+The starting defaults are what the Hub did before: everything in the Hub, an email when a build is confirmed (to the people on that build's list) and for serious incidents (to the H&S leads), and nothing by WhatsApp.
+
 ## WhatsApp
 
-Choose which notifications also go by WhatsApp. They go only to people who have added their mobile number and ticked **Send me WhatsApp messages** in **My Profile**, and they still appear in the Hub as usual.
+Notifications go by WhatsApp to people who add their mobile number and switch WhatsApp on in **My notifications → Settings**, for the notifications they tick there.
 
 - The box at the top says whether WhatsApp is **Set up** on the server, how many messages have gone this month against the limit, and how many people have switched it on. **Latest failures** shows any messages WhatsApp refused.
-- Tick the notifications under **Send these by WhatsApp too**. Nothing is ticked to start with.
-- **Monthly limit** stops sending for the rest of the month once reached (500 to start). 0 stops WhatsApp messages altogether.
-- Click **Save WhatsApp settings**.
-- Once it's set up, **Send me a test** sends a message to your own WhatsApp (add your number in My Profile first).
-
-Until WhatsApp is set up on the server, you can still choose the notifications, ready.
+- **Monthly limit** stops sending for the rest of the month once reached (500 to start). 0 stops WhatsApp messages altogether. Click **Save limit**.
+- Once it's set up, **Send me a test** sends a message to your own WhatsApp (add your number in My notifications → Settings first).
 
 ## Seasonal Effects
 

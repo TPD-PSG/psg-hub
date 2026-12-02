@@ -90,6 +90,12 @@ model User {
   whatsappOptIn       Boolean              @default(false) // they've chosen to get WhatsApp messages
   whatsappLogs        WhatsAppLog[]
   notificationPrefs   NotificationPref[]
+  // Microsoft Teams (2 Dec 2026): set when the PSG Hub app is installed in their Teams, so the Hub
+  // can message them there (lib/teams.ts)
+  teamsConversationId String?
+  teamsServiceUrl     String?
+  teamsLinkedAt       DateTime?
+  teamsLogs           TeamsLog[]
 }
 
 model Production {
@@ -854,9 +860,37 @@ model NotificationPref {
   hub       Boolean
   email     Boolean
   whatsapp  Boolean
+  teams     Boolean  @default(false)
   updatedAt DateTime @updatedAt
 
   @@id([userId, kind])
+}
+
+/// A Teams channel the Hub posts chosen notifications to, through a Teams Workflows webhook (2 Dec 2026).
+/// The webhook link is a secret (anyone with it can post), so it's never sent back to the browser in full.
+model TeamsChannel {
+  id           Int       @id @default(autoincrement())
+  name         String
+  webhookUrl   String
+  kinds        String    @default("[]") // JSON list of lib/notifyKinds keys
+  active       Boolean   @default(true)
+  lastPostedAt DateTime?
+  lastError    String?
+  createdAt    DateTime  @default(now())
+}
+
+/// Every Teams message tried, to a person or a channel, without the text (2 Dec 2026).
+model TeamsLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  channelId Int?
+  kind      String
+  ok        Boolean
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model Expense {

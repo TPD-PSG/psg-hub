@@ -56,7 +56,7 @@ Links to outside tools, shown on Home in the old look. Click **+ Add link**, giv
 
 ## Notifications
 
-The defaults for how people are told about each kind of notification: **In the Hub**, **Email** and **WhatsApp**. Everyone can change their own in **My notifications → Settings**.
+The defaults for how people are told about each kind of notification: **In the Hub**, **Email**, **WhatsApp** and **Teams**. Everyone can change their own in **My notifications → Settings**.
 
 - Tick or untick the boxes, then click **Save** (it says how many changes you have made). **Undo** puts back what's saved.
 - **Changing a default only affects people added from now on.** Everyone already in the Hub keeps what they have: anyone who hadn't chosen for themselves keeps the old default.
@@ -64,6 +64,18 @@ The defaults for how people are told about each kind of notification: **In the H
 - The **Your builds** rows are for client and designer logins.
 
 The starting defaults are what the Hub did before: everything in the Hub, an email when a build is confirmed (to the people on that build's list) and for serious incidents (to the H&S leads), and nothing by WhatsApp.
+
+## Microsoft Teams
+
+**Messages to people.** People who've connected the PSG Hub app in their Teams get the notifications they tick **Teams** for. The box shows whether it's set up on the server and how many people have connected. **Download the Teams app** gives the file to upload in the Teams admin centre; **Send me a test** messages you in Teams. Setting it up is a one-off job (steps in the Hub's docs/teams.md).
+
+**Channels.** A Teams channel can get chosen notifications, once each, whoever they're for.
+
+1. In Teams, open the channel's **⋯ → Workflows → Post to a channel when a webhook request is received**, and copy the link it gives you. Treat it like a password.
+2. Click **+ Add a channel**, give it a name, paste the link, tick the notifications it should get, and click **Add channel**.
+3. Click **Test** to check a message arrives.
+
+For each channel, **Choose notifications** changes what it gets, **Pause** stops it for now, and **Remove** takes it away. Only the end of the link is shown once it's saved. Everyone in the channel sees what's posted, so choose with care (an incident's description, for example).
 
 ## WhatsApp
 

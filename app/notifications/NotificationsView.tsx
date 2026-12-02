@@ -1,14 +1,14 @@
 "use client";
 // My notifications: All (every notification you've been sent, with filters) and Settings (for each
-// kind: in the Hub, by email, by WhatsApp). Your settings are yours: if an admin changes the Hub's
+// kind: in the Hub, by email, WhatsApp or Teams). Your settings are yours: if an admin changes the Hub's
 // defaults later, what you have here stays as it is.
 import { useEffect, useMemo, useRef, useState } from "react";
 import WhatsAppCard from "@/app/profile/WhatsAppCard";
 
 type Item = { id: number; title: string; body: string | null; link: string | null; read: boolean; kind: string | null; createdAt: string };
 export type Page = { items: Item[]; next: number | null };
-type Kind = { key: string; label: string; area: string; locked: boolean; chosen: boolean; hub: boolean; email: boolean; whatsapp: boolean };
-export type Settings = { kinds: Kind[]; email: boolean; whatsapp: boolean; mobile: string | null; whatsappOptIn: boolean };
+type Kind = { key: string; label: string; area: string; locked: boolean; chosen: boolean; hub: boolean; email: boolean; whatsapp: boolean; teams: boolean };
+export type Settings = { kinds: Kind[]; email: boolean; whatsapp: boolean; teams: boolean; teamsLinked: boolean; mobile: string | null; whatsappOptIn: boolean };
 
 const muted = { color: "var(--tws-muted, var(--psg-muted))" };
 const card = { backgroundColor: "var(--tws-card-bg, var(--psg-card-bg))", borderColor: "var(--tws-card-border, var(--psg-card-border))" };
@@ -120,10 +120,10 @@ function SettingsTab({ initial }: { initial: Settings | null }) {
   const areas = useMemo(() => [...new Set((s?.kinds ?? []).map(k => k.area))], [s]);
   if (!s) return <p className="text-sm" style={muted}>Loading…</p>;
 
-  async function change(k: Kind, ch: "hub" | "email" | "whatsapp", v: boolean) {
+  async function change(k: Kind, ch: "hub" | "email" | "whatsapp" | "teams", v: boolean) {
     setSaving(k.key); setErr(null);
     setS(cur => cur && { ...cur, kinds: cur.kinds.map(x => x.key === k.key ? { ...x, [ch]: v } : x) });
-    const r = await fetch("/api/notifications/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: k.key, hub: k.hub, email: k.email, whatsapp: k.whatsapp, [ch]: v }) });
+    const r = await fetch("/api/notifications/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: k.key, hub: k.hub, email: k.email, whatsapp: k.whatsapp, teams: k.teams, [ch]: v }) });
     const d = await r.json().catch(() => null);
     setSaving(null);
     if (r.ok && d) setS(d); else setErr(d?.error ?? "Couldn't save");
@@ -138,6 +138,16 @@ function SettingsTab({ initial }: { initial: Settings | null }) {
       </p>
       <WhatsAppCard initial={{ mobile: s.mobile, whatsappOptIn: s.whatsappOptIn, whatsappAvailable: s.whatsapp }} onChange={d => setS(cur => cur && { ...cur, mobile: d.mobile, whatsappOptIn: d.whatsappOptIn })} />
       {!waReady && <p className="text-xs -mt-3" style={muted}>WhatsApp choices below only work once you&apos;ve added your number and switched WhatsApp messages on.</p>}
+      <div className="rounded-xl border p-6" style={card}>
+        <h2 className="text-sm font-semibold text-white mb-1">Microsoft Teams</h2>
+        <p className="text-xs" style={muted}>
+          {s.teamsLinked
+            ? "✓ Your Teams is connected. Tick Teams below for the notifications you want there."
+            : s.teams
+              ? "Not connected yet. In Teams, open Apps, find PSG Hub and open it (or say hello to it). It connects you straight away; then tick Teams below."
+              : "Teams messages aren't switched on for the Hub yet. You can tick Teams below now, ready."}
+        </p>
+      </div>
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
       {areas.map(area => (
         <div key={area} className="rounded-xl border overflow-x-auto" style={card}>
@@ -149,6 +159,7 @@ function SettingsTab({ initial }: { initial: Settings | null }) {
                 <th scope="col" className="font-medium px-2 py-2 w-16">In the Hub</th>
                 <th scope="col" className="font-medium px-2 py-2 w-16">Email</th>
                 <th scope="col" className="font-medium px-2 py-2 w-20">WhatsApp</th>
+                <th scope="col" className="font-medium px-2 py-2 w-16">Teams</th>
               </tr>
             </thead>
             <tbody>
@@ -158,9 +169,9 @@ function SettingsTab({ initial }: { initial: Settings | null }) {
                     {k.label}
                     {k.locked && <span className="block text-xs" style={muted}>Always in the Hub (set by an admin)</span>}
                   </th>
-                  {(["hub", "email", "whatsapp"] as const).map(ch => (
+                  {(["hub", "email", "whatsapp", "teams"] as const).map(ch => (
                     <td key={ch} className="text-center px-2">
-                      <input type="checkbox" aria-label={`${k.label}: ${ch === "hub" ? "in the Hub" : ch === "email" ? "by email" : "by WhatsApp"}`}
+                      <input type="checkbox" aria-label={`${k.label}: ${ch === "hub" ? "in the Hub" : ch === "email" ? "by email" : ch === "teams" ? "in Teams" : "by WhatsApp"}`}
                         checked={k[ch]} disabled={saving === k.key || (ch === "hub" && k.locked)} onChange={e => change(k, ch, e.target.checked)} />
                     </td>
                   ))}

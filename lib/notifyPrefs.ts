@@ -2,11 +2,12 @@
 // without a row they get the Hub's default for that kind (Hub Settings → Notifications, starting from
 // lib/notifyKinds). Changing a default first gives everyone without a row one holding the old
 // default, so the change only affects people added afterwards. Delivery: in the Hub (the bell),
-// by email, by WhatsApp; email and WhatsApp go in the background and never hold up the page.
+// by email, WhatsApp and Teams (and to Teams channels); those go in the background and never hold up the page.
 import { prisma } from "@/lib/prisma";
-import { NOTIFY_KINDS, kindDef, builtInDefault, applyLock, isNotifyKind, type NotifyKind, type KindDefault, type Channels, type KindDef } from "@/lib/notifyKinds";
+import { NOTIFY_KINDS, CHANNELS, kindDef, builtInDefault, applyLock, isNotifyKind, type NotifyKind, type KindDefault, type Channels, type KindDef } from "@/lib/notifyKinds";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { whatsappFor } from "@/lib/whatsapp";
+import { teamsFor, postToChannels } from "@/lib/teams";
 
 const DEFAULTS_KEY = "notify_defaults";
 
@@ -25,6 +26,7 @@ export async function notifyDefaults(): Promise<Record<NotifyKind, KindDefault>>
       hub: typeof s.hub === "boolean" ? s.hub : d.hub,
       email: typeof s.email === "boolean" ? s.email : d.email,
       whatsapp: typeof s.whatsapp === "boolean" ? s.whatsapp : (legacyWa.includes(k.key) || d.whatsapp),
+      teams: typeof s.teams === "boolean" ? s.teams : d.teams,
       locked: typeof s.locked === "boolean" ? s.locked : d.locked,
     };
   }
@@ -39,7 +41,7 @@ export async function choicesFor(userIds: number[], kinds: NotifyKind[], default
   const out = new Map<string, Channels>();
   for (const u of userIds) for (const k of kinds) {
     const r = saved.get(`${u}|${k}`);
-    out.set(`${u}|${k}`, applyLock(r ? { hub: r.hub, email: r.email, whatsapp: r.whatsapp } : d[k], d[k]));
+    out.set(`${u}|${k}`, applyLock(r ? { hub: r.hub, email: r.email, whatsapp: r.whatsapp, teams: r.teams } : d[k], d[k]));
   }
   return out;
 }
@@ -67,7 +69,7 @@ export async function deliver(items: Delivery[]) {
   if (!list.length) return;
   const kinds = [...new Set(list.map(i => i.kind).filter((k): k is NotifyKind => !!k && isNotifyKind(k)))];
   const choices = kinds.length ? await choicesFor([...new Set(list.map(i => i.userId))], kinds) : new Map<string, Channels>();
-  const pick = (i: Delivery): Channels => (i.kind && choices.get(`${i.userId}|${i.kind}`)) || { hub: true, email: false, whatsapp: false };
+  const pick = (i: Delivery): Channels => (i.kind && choices.get(`${i.userId}|${i.kind}`)) || { hub: true, email: false, whatsapp: false, teams: false };
 
   // Every one is recorded; one turned off in the Hub is hidden (and read), so the daily reminders
   // still see it was sent and never repeat its email or WhatsApp
@@ -75,7 +77,12 @@ export async function deliver(items: Delivery[]) {
 
   const email = list.filter(i => pick(i).email && i.kind && !kindDef(i.kind)?.ownEmail);
   const wa = list.filter(i => pick(i).whatsapp && i.kind);
-  if (email.length || wa.length) void (async () => {
+  const teams = list.filter(i => pick(i).teams && i.kind);
+  // Teams channels get each notification once (not once per person), if the channel has that kind ticked
+  const events = new Map<string, Delivery & { kind: NotifyKind }>();
+  for (const i of list) if (i.kind) events.set(`${i.kind}|${i.title}|${i.link ?? ""}`, { ...i, kind: i.kind });
+  void postToChannels([...events.values()]).catch(e => console.error("[notify] teams channels", e instanceof Error ? e.message : e));
+  if (email.length || wa.length || teams.length) void (async () => {
     if (email.length && mailConfigured()) {
       const people = new Map((await prisma.user.findMany({ where: { id: { in: email.map(i => i.userId) }, deactivatedAt: null }, select: { id: true, email: true } })).map(u => [u.id, u.email]));
       for (const i of email) {
@@ -84,6 +91,7 @@ export async function deliver(items: Delivery[]) {
       }
     }
     for (const i of wa) await whatsappFor([i.userId], { kind: i.kind!, title: i.title, body: i.body, link: i.link });
+    for (const i of teams) await teamsFor([i.userId], { kind: i.kind!, title: i.title, body: i.body, link: i.link });
   })().catch(e => console.error("[notify]", e instanceof Error ? e.message : e));
 }
 
@@ -101,14 +109,14 @@ export async function setDefaults(next: Partial<Record<NotifyKind, Partial<KindD
   const before = await notifyDefaults();
   const after = { ...before };
   for (const [k, v] of Object.entries(next)) if (isNotifyKind(k) && v) after[k] = { ...before[k], ...pickBools(v) };
-  const changed = (Object.keys(after) as NotifyKind[]).filter(k => (["hub", "email", "whatsapp"] as const).some(c => after[k][c] !== before[k][c]));
+  const changed = (Object.keys(after) as NotifyKind[]).filter(k => CHANNELS.some(c => after[k][c] !== before[k][c]));
   if (changed.length) {
     const users = await prisma.user.findMany({ select: { id: true, role: true } });
     for (const k of changed) {
       const def = kindDef(k) as KindDef;
       const audience = users.filter(u => (def.audience === "client") === (u.role === "client"));
       const have = new Set((await prisma.notificationPref.findMany({ where: { kind: k }, select: { userId: true } })).map(r => r.userId));
-      const keep = audience.filter(u => !have.has(u.id)).map(u => ({ userId: u.id, kind: k, hub: before[k].hub, email: before[k].email, whatsapp: before[k].whatsapp }));
+      const keep = audience.filter(u => !have.has(u.id)).map(u => ({ userId: u.id, kind: k, hub: before[k].hub, email: before[k].email, whatsapp: before[k].whatsapp, teams: before[k].teams }));
       for (let i = 0; i < keep.length; i += 500) await prisma.notificationPref.createMany({ data: keep.slice(i, i + 500) });
     }
   }
@@ -119,6 +127,6 @@ export async function setDefaults(next: Partial<Record<NotifyKind, Partial<KindD
 
 function pickBools(v: Partial<KindDefault>) {
   const o: Partial<KindDefault> = {};
-  for (const c of ["hub", "email", "whatsapp", "locked"] as const) if (typeof v[c] === "boolean") o[c] = v[c];
+  for (const c of [...CHANNELS, "locked"] as const) if (typeof v[c] === "boolean") o[c] = v[c];
   return o;
 }

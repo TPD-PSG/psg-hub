@@ -1,6 +1,6 @@
 ---
 title: Your account
-summary: Your profile photo, changing your password, your notifications and settings, WhatsApp messages and the new look switch
+summary: Your profile photo, changing your password, your notifications and settings, WhatsApp and Teams messages and the new look switch
 section: Your account
 order: 1
 paths: /profile, /notifications
@@ -58,11 +58,12 @@ Open your menu and click **My notifications**, or click **See all** in the bell.
 
 ## Choosing how you're told
 
-Open **My notifications**, then **Settings** (or **Settings** at the bottom of the bell). Each kind of notification has three ticks:
+Open **My notifications**, then **Settings** (or **Settings** at the bottom of the bell). Each kind of notification has four ticks:
 
 - **In the Hub**: it shows in the bell and in My notifications.
 - **Email**: it's emailed to you as well.
 - **WhatsApp**: it's sent to your WhatsApp as well (see below).
+- **Teams**: the PSG Hub app sends it to you in Microsoft Teams (see below).
 
 Changes save straight away. Your choices are yours: if an admin changes the Hub's defaults later, what you've set here stays as it is.
 
@@ -76,6 +77,15 @@ Some notifications, such as an incident being reported, are **Always in the Hub*
 4. In the table, tick **WhatsApp** for the notifications you want there.
 
 To stop them all, untick **Send me WhatsApp messages**, or remove your number. If the section says WhatsApp isn't switched on for the Hub yet, you can set it up now and the messages start once it is.
+
+## Microsoft Teams messages
+
+The **PSG Hub** app in Teams can send you notifications, each with a button to open it in the Hub.
+
+1. In Teams, open **Apps**, find **PSG Hub** and open it. (It may already be there.) It connects you straight away, using your work email, and says hello.
+2. In **My notifications → Settings**, tick **Teams** for the notifications you want there.
+
+The **Microsoft Teams** box in Settings says whether you're connected. Removing the app from Teams disconnects you.
 
 ## The new look
 

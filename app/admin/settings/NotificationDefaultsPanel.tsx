@@ -1,10 +1,10 @@
 "use client";
 // Hub Settings → Notifications (1 Dec 2026): the Hub's default for each kind of notification (in the
-// Hub, by email, by WhatsApp) and which are locked on in the Hub. A changed default only applies to
+// Hub, by email, WhatsApp, Teams) and which are locked on in the Hub. A changed default only applies to
 // people added afterwards; everyone already in the Hub keeps what they have.
 import { useState } from "react";
 
-type Row = { key: string; label: string; area: string; audience: "staff" | "client"; hub: boolean; email: boolean; whatsapp: boolean; locked: boolean };
+type Row = { key: string; label: string; area: string; audience: "staff" | "client"; hub: boolean; email: boolean; whatsapp: boolean; teams: boolean; locked: boolean };
 export type DefaultsData = { kinds: Row[] };
 
 export default function NotificationDefaultsPanel({ initial }: { initial: DefaultsData | null }) {
@@ -14,11 +14,11 @@ export default function NotificationDefaultsPanel({ initial }: { initial: Defaul
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   if (!initial) return null;
   const muted = { color: "var(--psg-muted)" };
-  const changed = rows.filter(r => { const s = saved.find(x => x.key === r.key)!; return (["hub", "email", "whatsapp", "locked"] as const).some(c => r[c] !== s[c]); });
+  const changed = rows.filter(r => { const s = saved.find(x => x.key === r.key)!; return (["hub", "email", "whatsapp", "teams", "locked"] as const).some(c => r[c] !== s[c]); });
 
   async function save() {
     setBusy(true); setMsg(null);
-    const defaults = Object.fromEntries(changed.map(r => [r.key, { hub: r.hub, email: r.email, whatsapp: r.whatsapp, locked: r.locked }]));
+    const defaults = Object.fromEntries(changed.map(r => [r.key, { hub: r.hub, email: r.email, whatsapp: r.whatsapp, teams: r.teams, locked: r.locked }]));
     const res = await fetch("/api/admin/notification-defaults", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defaults }) });
     const d = await res.json().catch(() => null);
     setBusy(false);
@@ -46,16 +46,17 @@ export default function NotificationDefaultsPanel({ initial }: { initial: Defaul
               <th scope="col" className="font-medium px-2 py-2">In the Hub</th>
               <th scope="col" className="font-medium px-2 py-2">Email</th>
               <th scope="col" className="font-medium px-2 py-2">WhatsApp</th>
+              <th scope="col" className="font-medium px-2 py-2">Teams</th>
               <th scope="col" className="font-medium px-2 py-2">Locked</th>
             </tr>
           </thead>
           {areas.map(area => (
             <tbody key={area}>
-              <tr><th colSpan={5} scope="colgroup" className="text-left text-xs uppercase tracking-wide pt-3 pb-1" style={muted}>{area}{rows.find(r => r.area === area)?.audience === "client" ? " (client and designer logins)" : ""}</th></tr>
+              <tr><th colSpan={6} scope="colgroup" className="text-left text-xs uppercase tracking-wide pt-3 pb-1" style={muted}>{area}{rows.find(r => r.area === area)?.audience === "client" ? " (client and designer logins)" : ""}</th></tr>
               {rows.filter(r => r.area === area).map(r => (
                 <tr key={r.key} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
                   <th scope="row" className="text-left font-normal text-white py-2 pr-2">{r.label}</th>
-                  {(["hub", "email", "whatsapp", "locked"] as const).map(c => (
+                  {(["hub", "email", "whatsapp", "teams", "locked"] as const).map(c => (
                     <td key={c} className="text-center px-2">
                       <input type="checkbox" aria-label={`${r.label}: ${c === "hub" ? "in the Hub" : c}`} checked={r[c]} disabled={busy}
                         onChange={e => setRows(v => v.map(x => x.key === r.key ? { ...x, [c]: e.target.checked, ...(c === "locked" && e.target.checked ? { hub: true } : {}) } : x))} />

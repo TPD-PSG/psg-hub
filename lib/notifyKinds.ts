@@ -1,5 +1,5 @@
 // Every kind of Hub notification, with the Hub's starting defaults (1 Dec 2026). Each person can
-// choose, for each kind, whether it shows in the Hub, comes by email and comes by WhatsApp (My
+// choose, for each kind, whether it shows in the Hub, comes by email, WhatsApp or Teams (My
 // notifications → Settings). Admins can change the defaults and lock a kind on in the Hub (Hub
 // Settings → Notifications). The defaults here are what the Hub did before the settings existed:
 // everything in the Hub, email only where the Hub already emailed, nothing by WhatsApp.
@@ -8,7 +8,7 @@
 // decides whether they get it, instead of the plain notification email.
 export type KindDef = {
   key: string; label: string; area: string; audience: "staff" | "client";
-  hub?: boolean; email?: boolean; whatsapp?: boolean; locked?: boolean; ownEmail?: boolean;
+  hub?: boolean; email?: boolean; whatsapp?: boolean; teams?: boolean; locked?: boolean; ownEmail?: boolean;
 };
 
 export const NOTIFY_KINDS = [
@@ -51,11 +51,12 @@ export const isNotifyKind = (k: unknown): k is NotifyKind => NOTIFY_KINDS.some(x
 export const kindDef = (k: string): KindDef | undefined => (NOTIFY_KINDS as readonly KindDef[]).find(x => x.key === k);
 export const KIND_AREAS = [...new Set(NOTIFY_KINDS.map(k => k.area))];
 
-export type Channels = { hub: boolean; email: boolean; whatsapp: boolean };
+export type Channels = { hub: boolean; email: boolean; whatsapp: boolean; teams: boolean };
+export const CHANNELS = ["hub", "email", "whatsapp", "teams"] as const;
 export type KindDefault = Channels & { locked: boolean };
 
 /** The Hub's built-in default for a kind. */
-export const builtInDefault = (k: KindDef): KindDefault => ({ hub: k.hub ?? true, email: k.email ?? false, whatsapp: k.whatsapp ?? false, locked: k.locked ?? false });
+export const builtInDefault = (k: KindDef): KindDefault => ({ hub: k.hub ?? true, email: k.email ?? false, whatsapp: k.whatsapp ?? false, teams: k.teams ?? false, locked: k.locked ?? false });
 
 /** A person's choice, with a lock applied: a locked kind always shows in the Hub. */
 export const applyLock = (c: Channels, d: KindDefault): Channels => (d.locked ? { ...c, hub: true } : c);

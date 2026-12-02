@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
+import LessonBanner from "@/components/LessonBanner";
 import NotificationBell from "@/components/NotificationBell";
 import HelpLink from "@/components/HelpLink";
 import UserNav from "@/components/UserNav";
@@ -41,6 +42,7 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
     { href: `${base}/calendar`, label: "Workshop calendar" },
     { href: `${base}/staff`, label: "Staff" },
     { href: `${base}/samples`, label: "Samples" },
+    { href: `${base}/lessons`, label: "Lessons" },
     { href: `${base}/quotes`, label: "Quotes" },
     { href: `${base}/materials`, label: "Materials & kit" },
     { href: `${base}/storage`, label: "Storage" },
@@ -133,7 +135,7 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
             <button type="button" aria-label="Close menu" className="flex-1" style={{ background: "rgba(0,0,0,0.5)" }} onClick={() => setMenu(false)} />
           </div>
         )}
-        <main className="flex-1 min-w-0 flex flex-col">{children}</main>
+        <main className="flex-1 min-w-0 flex flex-col">{space.kind !== "rentals" && <LessonBanner slug={space.slug} />}{children}</main>
       </div>
     </div>
   );

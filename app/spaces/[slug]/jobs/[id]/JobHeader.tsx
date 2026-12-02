@@ -11,10 +11,10 @@ import type { JobContactRow } from "@/components/BuildDesign";
 import type { Blocker } from "@/components/DrawingRegister";
 import { muted, link, btnSolid, btnLine, pageHeader, stageTone, dayChip } from "@/lib/twsUi";
 
-export default function JobHeader({ space, base, job, setJob, blockers, initialContacts, stages, current, people }: {
+export default function JobHeader({ space, base, job, setJob, blockers, initialContacts, stages, current, people, recap }: {
   space: SpaceTheme; base: string; job: JobDetail; setJob: (j: JobDetail) => void; blockers: Blocker[]; initialContacts: JobContactRow[]; people: { id: number; name: string }[];
   /** The build's stages (several can be under way at once); each links to its own page */
-  stages: StageRow[]; current?: BuildStage;
+  stages: StageRow[]; current?: BuildStage; recap?: boolean;
 }) {
   const jobBase = `${base}/jobs/${job.id}`;
   const pmId = (job as JobDetail & { pmUserId?: number | null }).pmUserId ?? null;
@@ -67,6 +67,12 @@ export default function JobHeader({ space, base, job, setJob, blockers, initialC
             </li>
           );
         })}
+        <li>
+          <Link href={`${jobBase}/recap`} aria-current={recap ? "page" : undefined} title="Problems, what worked well and lessons from this build"
+            className="block w-full text-left px-3 py-2.5" style={{ border: "1px dashed var(--tws-char)", color: "var(--tws-ink)", textDecoration: "none", outline: recap ? "3px solid var(--tws-accent)" : undefined, outlineOffset: -3 }}>
+            Recap
+          </Link>
+        </li>
       </ol>
       {blockers.length > 0 && notBuilding && (
         <p className="text-[13px]" style={{ margin: 0, color: "var(--tws-warn-ink)" }}>⚠ {blockers.length} drawing{blockers.length === 1 ? "" : "s"} still to be signed off before Build can start.</p>

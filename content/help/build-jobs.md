@@ -46,3 +46,17 @@ In **FR certificates**, click **+ Add a certificate** and upload it with what it
 ## Quote vs actual and variations
 
 Only people who can see money see these. **Quote vs actual** shows price, spend and margin, and **Quote this build** (see [TWS quotes](/help/tws-quotes)). **Variations** price extra work after the quote. Click **+ New variation**, add lines, then **Send to client**. The client approves or declines in My builds, or an admin records their answer. Approved variations add to the price.
+
+## End of build recap and Lessons
+
+Click **Recap** at the end of a build's stage band (freelancers on the build use **Recap** in My work). Choose what you're adding:
+
+- **Problem**: what went wrong, and **How to put it right next time**.
+- **Worked well**: anything worth doing again.
+- **Lesson for next time**: something to remember when quoting or building, such as which way of making a piece is cheaper or lighter.
+
+Anyone on the build can add to the recap. You can remove your own entries; the build's PM, workshop managers and admins can remove any.
+
+**Lessons** in the space's menu lists every build's recap, newest first. Search by words or a build's name, or show one kind.
+
+To be reminded of lessons as you work, tick pages under **Lessons banner** on the Lessons page. A small strip then scrolls lessons from past builds across the top of those pages. Hover over it to pause it. Only you see your choice; untick everything to turn it off.

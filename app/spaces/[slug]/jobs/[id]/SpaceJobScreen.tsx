@@ -17,7 +17,7 @@ import { staffPageOrMyWork } from "@/lib/spaceStaffPage";
 import type { BuildStage } from "@/lib/buildStages";
 import type { StageRow } from "@/lib/jobStages";
 
-export async function SpaceJobScreen({ slug, id, stage }: { slug: string; id: string; stage?: BuildStage }) {
+export async function SpaceJobScreen({ slug, id, stage, recap }: { slug: string; id: string; stage?: BuildStage; recap?: boolean }) {
   if (!/^[a-z0-9-]{2,30}$/.test(slug) || !/^\d+$/.test(id)) notFound();
   await staffPageOrMyWork(slug); // freelancers work from My work
   const session = await auth();
@@ -51,6 +51,6 @@ export async function SpaceJobScreen({ slug, id, stage }: { slug: string; id: st
       initialDrawings={drawings && "drawings" in drawings ? drawings : { drawings: [], blockers: [] }} me={{ id: Number(me?.id), isAdmin: me?.role === "admin" }}
       initialVariations={Array.isArray(variations) ? variations : []}
       initialStorage={storage && Array.isArray(storage.pieces) ? storage : null}
-      initialCerts={Array.isArray(certs) ? certs : []} initialStages={stages && Array.isArray(stages.stages) ? stages.stages : []} stage={stage} />
+      initialCerts={Array.isArray(certs) ? certs : []} initialStages={stages && Array.isArray(stages.stages) ? stages.stages : []} stage={stage} recap={recap} />
   );
 }

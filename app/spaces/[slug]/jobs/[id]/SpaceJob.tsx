@@ -25,6 +25,7 @@ import FinalApprovalPanel from "@/components/pieces/FinalApprovalPanel";
 import PackagedPanel from "@/components/pieces/PackagedPanel";
 import FinishedPanel from "@/components/pieces/FinishedPanel";
 import DeliveryPanel from "@/components/pieces/DeliveryPanel";
+import RecapPanel from "@/components/pieces/RecapPanel";
 import type { BuildStage } from "@/lib/buildStages";
 import type { StageRow } from "@/lib/jobStages";
 import QuoteVsActual from "./QuoteVsActual";
@@ -37,7 +38,7 @@ import DrawingsFilesPanel from "./DrawingsFilesPanel";
 
 export type { PartRow, JobPhoto, JobMaterials } from "./spaceJobTypes";
 
-export default function SpaceJob({ space, initial, seeMoney, initialParts, people, productions, me, initialMaterials, initialPhotos, initialChecks, initialContacts, initialFiles, initialDrawings, initialVariations = [], initialStorage = null, initialCerts = [], initialStages = [], stage }: {
+export default function SpaceJob({ space, initial, seeMoney, initialParts, people, productions, me, initialMaterials, initialPhotos, initialChecks, initialContacts, initialFiles, initialDrawings, initialVariations = [], initialStorage = null, initialCerts = [], initialStages = [], stage, recap }: {
   space: SpaceTheme; initial: JobDetail; seeMoney: boolean; initialParts: PartRow[]; people: Option[]; productions: Option[]; me: { id: number; isAdmin: boolean }; initialMaterials: JobMaterials; initialPhotos: JobPhoto[]; initialChecks: Check[]; initialContacts: JobContactRow[]; initialFiles: JobFileRow[]; initialDrawings: { drawings: DrawingRow[]; blockers: Blocker[]; overrides?: { id: number; text: string; createdAt: string }[] };
   initialVariations?: VariationRow[];
   initialStorage?: StorageData | null;
@@ -45,6 +46,8 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
   initialStages?: StageRow[];
   /** On a stage page: that stage (its panel on top, and only its own panels below) */
   stage?: BuildStage;
+  /** The Recap tab: the end of build recap on its own */
+  recap?: boolean;
 }) {
   const [stages, setStages] = useState(initialStages);
   const [blockers, setBlockers] = useState(initialDrawings.blockers);
@@ -73,7 +76,11 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
 
   return (
     <>
-      <JobHeader space={space} base={base} job={job} setJob={setJob} blockers={blockers} initialContacts={initialContacts} stages={stages} current={stage} people={people} />
+      <JobHeader space={space} base={base} job={job} setJob={setJob} blockers={blockers} initialContacts={initialContacts} stages={stages} current={stage} people={people} recap={recap} />
+
+      {recap ? (
+        <div className="px-4 sm:px-10 pt-6 pb-10 max-w-4xl min-w-0"><RecapPanel jobId={job.id} libraryHref={`${base}/lessons`} /></div>
+      ) : (
 
       <div className="px-4 sm:px-10 pt-6 pb-10 grid gap-6 lg:grid-cols-3 items-start">
         {stage && stages.length > 0 && <div className="lg:col-span-3 min-w-0"><StagePanel key={stage} jobId={job.id} base={`${base}/jobs/${job.id}`} stage={stage} stages={stages} onStages={onStages} /></div>}
@@ -134,6 +141,7 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
           {show("files") && <DrawingsFilesPanel job={job} base={base} busy={busy} call={call} reload={reload} />}
         </div>
       </div>
+      )}
     </>
   );
 }

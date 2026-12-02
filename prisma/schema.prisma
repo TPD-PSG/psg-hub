@@ -13,6 +13,7 @@ model User {
   rentalOuts      RentalHireUnit[] @relation("RentalUnitOut")
   rentalBacks     RentalHireUnit[] @relation("RentalUnitBack")
   rentalHires     RentalHire[]     @relation("RentalHireBy")
+  buildLessons    BuildLesson[]    @relation("BuildLessonAuthor")
   homeRole        String? // new look home: director | pm | office (admins set it in Users; none = director for admins, else pm)
   workshopManager Boolean          @default(false) // approves reschedule requests on its workshop's calendar
   stageRequests   StageRequest[]   @relation("StageRequestBy")
@@ -1483,6 +1484,7 @@ model Job {
   staffing        BuildStaff[]
   samples         BuildSample[]
   deliveryCrew    DeliveryCrew[]
+  lessons         BuildLesson[]
   trailers        DeliveryTrailer[]
 }
 
@@ -3013,4 +3015,20 @@ model WhatsAppLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// End of build recap (roadmap idea from TWS, 2 Dec 2026): what went wrong and how to put it right,
+// what went well, and lessons for next time. Lessons can scroll past in a banner on chosen pages.
+model BuildLesson {
+  id        Int      @id @default(autoincrement())
+  jobId     Int
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  authorId  Int?
+  author    User?    @relation("BuildLessonAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  kind      String // problem | went_well | lesson
+  text      String
+  fix       String? // problems: the steps to put it right next time
+  createdAt DateTime @default(now())
+
+  @@index([jobId])
 }

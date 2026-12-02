@@ -7,7 +7,8 @@ import Image from "next/image";
 import TasksPanel from "@/components/TasksPanel";
 import { parsePerms } from "@/lib/permissions";
 import { confirmDialog } from "@/components/Dialogs";
-import { F, Modal, Btns, NoAccess, inp, inpStyle, fmtDate, sendJson, STATUS_OPTS, STATUS_COLORS, ANN_COLORS, ANN_LABELS, ANN_OPTS, type Production, type TabKey, type TabProps, type VenueRef } from "./shared";
+import { ProductionFields, useProductionLists } from "../ProductionFields";
+import { Modal, Btns, NoAccess, fmtDate, sendJson, STATUS_COLORS, ANN_COLORS, ANN_LABELS, type Production, type TabKey, type TabProps } from "./shared";
 import OverviewTab from "./tabs/Overview";
 import ScheduleTab from "./tabs/Schedule";
 import BudgetTab from "./tabs/Budget";
@@ -76,9 +77,9 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
     setProd((p) => p ? { ...p, logoUrl: null } : p);
   }
 
-  // Venues feed the Edit Production form and the Tour tab's venue search
-  const [allVenues, setAllVenues] = useState<VenueRef[]>([]);
-  useEffect(() => { fetch("/api/venues").then(r => r.json()).then(d => { if (Array.isArray(d)) setAllVenues(d); }); }, []);
+  // Venues, clients and companies feed the Edit Production form (and venues the Tour tab's venue search)
+  const lists = useProductionLists();
+  const allVenues = lists.venues;
 
   async function addTeamMember(userId: number) {
     await sendJson(`/api/productions/${id}/team`, "POST", { userId });
@@ -91,10 +92,6 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
 
   const [editProd, setEditProd] = useState(false);
   const [prodForm, setProdForm] = useState(() => formFromProd(initialProd));
-  const [allBdClients, setAllBdClients] = useState<{ id: number; name: string; type: string }[]>([]);
-  useEffect(() => { fetch("/api/clients").then(r => r.json()).then(d => { if (Array.isArray(d)) setAllBdClients(d); }); }, []);
-  const [allEntities, setAllEntities] = useState<{ id: number; name: string; archived: boolean }[]>([]);
-  useEffect(() => { fetch("/api/entities").then(r => r.json()).then(d => { if (Array.isArray(d)) setAllEntities(d); }).catch(() => {}); }, []);
 
   async function reload() {
     const res = await fetch(`/api/productions/${id}`);
@@ -261,71 +258,7 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
       {editProd && (
         <Modal title="Edit Production" onClose={() => setEditProd(false)}>
           <form onSubmit={saveProd} className="space-y-3">
-            <F label="Name *"><input required className={inp} style={inpStyle} value={prodForm.name} onChange={(e) => setProdForm((f) => ({ ...f, name: e.target.value }))} /></F>
-            <div className="grid grid-cols-2 gap-3">
-              <F label="Type"><input className={inp} style={inpStyle} value={prodForm.type} onChange={(e) => setProdForm((f) => ({ ...f, type: e.target.value }))} /></F>
-              <F label="Status"><select className={inp} style={inpStyle} value={prodForm.status} onChange={(e) => setProdForm((f) => ({ ...f, status: e.target.value }))}>{STATUS_OPTS.map((s) => <option key={s}>{s}</option>)}</select></F>
-              <F label="Announcement"><select className={inp} style={inpStyle} value={prodForm.announcementStatus} onChange={(e) => setProdForm((f) => ({ ...f, announcementStatus: e.target.value }))}>{ANN_OPTS.map((s) => <option key={s} value={s}>{ANN_LABELS[s]}</option>)}</select></F>
-              <F label="Internal status">
-                <div className="flex gap-2">
-                  {["pencil", "confirmed"].map(s => (
-                    <button key={s} type="button" onClick={() => setProdForm(f => ({ ...f, internalStatus: s }))}
-                      className="flex-1 py-2 rounded text-xs font-bold uppercase tracking-wider border transition-colors"
-                      style={{
-                        borderColor: prodForm.internalStatus === s ? (s === "confirmed" ? "#10b981" : "#f59e0b") : "var(--psg-card-border)",
-                        backgroundColor: prodForm.internalStatus === s ? (s === "confirmed" ? "rgba(16,185,129,0.2)" : "rgba(245,158,11,0.2)") : "transparent",
-                        color: prodForm.internalStatus === s ? (s === "confirmed" ? "#10b981" : "#f59e0b") : "var(--psg-muted)",
-                      }}>
-                      {s === "confirmed" ? "Confirmed" : "Pencil"}
-                    </button>
-                  ))}
-                </div>
-              </F>
-            </div>
-            <F label="Proj Lead / Production Manager"><input className={inp} style={inpStyle} value={prodForm.productionManager} onChange={(e) => setProdForm((f) => ({ ...f, productionManager: e.target.value }))} placeholder="e.g. Toby / Tom" /></F>
-            <F label="Company (entity)">
-              <select className={inp} style={inpStyle} value={prodForm.entityId} onChange={e => setProdForm(f => ({ ...f, entityId: e.target.value }))}>
-                <option value="">— none —</option>
-                {allEntities.filter(en => !en.archived || String(en.id) === prodForm.entityId).map(en => <option key={en.id} value={en.id}>{en.name}</option>)}
-              </select>
-            </F>
-            <F label="Client (from BD)">
-              <select className={inp} style={inpStyle} value={prodForm.bdClientId} onChange={e => setProdForm(f => ({ ...f, bdClientId: e.target.value }))}>
-                <option value="">— none —</option>
-                {allBdClients.map(c => <option key={c.id} value={c.id}>{c.name} · {c.type}</option>)}
-              </select>
-            </F>
-            <F label="Venue (from database)">
-              <select className={inp} style={inpStyle} value={prodForm.venueId} onChange={e => setProdForm(f => ({ ...f, venueId: e.target.value }))}>
-                <option value="">— none / freetext below —</option>
-                {allVenues.map(v => <option key={v.id} value={v.id}>{v.name}{v.city ? ` · ${v.city}` : ""}</option>)}
-              </select>
-            </F>
-            <F label="Venue (freetext override)"><input className={inp} style={inpStyle} value={prodForm.venue} onChange={(e) => setProdForm((f) => ({ ...f, venue: e.target.value }))} placeholder="Leave blank if using venue above" /></F>
-            <label className="flex items-center gap-2 text-sm text-white cursor-pointer">
-              <input type="checkbox" checked={prodForm.isTour} onChange={e => setProdForm(f => ({ ...f, isTour: e.target.checked }))} />
-              This is a touring production
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <F label="Start Date"><input type="date" className={inp} style={inpStyle} value={prodForm.startDate} onChange={(e) => setProdForm((f) => ({ ...f, startDate: e.target.value }))} /></F>
-              <F label="End Date"><input type="date" className={inp} style={inpStyle} value={prodForm.endDate} onChange={(e) => setProdForm((f) => ({ ...f, endDate: e.target.value }))} /></F>
-            </div>
-            <F label="Calendar Colour">
-              <div className="flex items-center gap-2 flex-wrap">
-                {["#3b82f6","#8b5cf6","#10b981","#f59e0b","#ef4444","#06b6d4","#ec4899","#84cc16","#f97316","#a855f7"].map(c => (
-                  <button key={c} type="button" onClick={() => setProdForm(f => ({ ...f, color: c }))}
-                    className="w-6 h-6 rounded-full border-2 transition-transform hover:scale-110"
-                    style={{ backgroundColor: c, borderColor: prodForm.color === c ? "white" : "transparent" }} />
-                ))}
-                <input type="color" value={prodForm.color || "#3b82f6"} onChange={e => setProdForm(f => ({ ...f, color: e.target.value }))}
-                  className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Custom colour" style={{ backgroundColor: "transparent" }} />
-              </div>
-            </F>
-            <F label="Show Report Email"><input type="email" className={inp} style={inpStyle} value={prodForm.reportEmail} onChange={(e) => setProdForm((f) => ({ ...f, reportEmail: e.target.value }))} placeholder="reports@example.com" /></F>
-            <F label="SharePoint Folder URL"><input type="url" className={inp} style={inpStyle} value={prodForm.sharepointUrl} onChange={(e) => setProdForm((f) => ({ ...f, sharepointUrl: e.target.value }))} placeholder="https://..." /></F>
-            <F label="Notes"><textarea rows={2} className={inp} style={inpStyle} value={prodForm.notes} onChange={(e) => setProdForm((f) => ({ ...f, notes: e.target.value }))} /></F>
-            <div>
-              <label className="block text-xs mb-1.5" style={{ color: "var(--psg-muted)" }}>Production Logo</label>
+            <ProductionFields form={prodForm} set={patch => setProdForm(f => ({ ...f, ...patch }))} lists={lists} logo={
               <div className="flex items-center gap-3">
                 {prod.logoUrl && (
                   <div className="relative w-14 h-14 rounded-lg overflow-hidden border shrink-0" style={{ borderColor: "var(--psg-card-border)" }}>
@@ -342,7 +275,7 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
                   )}
                 </div>
               </div>
-            </div>
+            } />
             <Btns onCancel={() => setEditProd(false)} label="Save Changes" />
           </form>
         </Modal>

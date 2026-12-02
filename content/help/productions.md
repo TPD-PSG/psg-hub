@@ -17,10 +17,15 @@ Admins and staff with access to all productions see every show. Clients, freelan
 
 PSG staff can click **+ New Production**.
 
-1. Enter the **Production Name** and pick a **Type**.
-2. Set the **Status** (Planning, In Production or Closed) and **Announcement** (NDA, Not Announced, On Sale or Open).
-3. Add the **Venue**, **Start Date**, **End Date** and any **Notes**.
-4. Click **Create Production**. The new production opens.
+The form has the same settings as **Edit** on a production, so you can set everything up front:
+
+1. Enter the **Name** and a **Type** (pick one or type your own).
+2. Set the **Status** (Planning, In Production or Closed), **Announcement** (NDA, Not Announced, On Sale or Open) and **Internal status** (**Pencil** or **Confirmed**).
+3. Add the production manager, company, client and venue (from the venue directory, or typed in), and tick **This is a touring production** if it tours.
+4. Add the **Start Date**, **End Date**, calendar colour, show report email, SharePoint folder, any **Notes** and a logo.
+5. Click **Create Production**. The new production opens.
+
+Only the name is needed; everything else can be added later with **Edit**. If you only see your own productions, you're put on the new one's team so you can open it.
 
 ## The production header
 

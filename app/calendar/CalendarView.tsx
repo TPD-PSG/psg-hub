@@ -127,7 +127,7 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
   const [assignments, setAssignments] = useState<StaffAssignment[]>(initial?.assignments ?? []);
   const [allProductions, setAllProductions] = useState<ProductionSummary[]>(((initial?.productions ?? []) as ProdRow[]).map(toSummary));
   const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<"month" | "list" | "schedule">("month");
+  const [view, setView] = useState<"month" | "list" | "schedule">("schedule"); // Schedule first (2 Dec 2026)
 
   const refreshAssignments = () => fetch("/api/staff-assignments").then(r => r.json()).then(d => { if (Array.isArray(d)) setAssignments(d); });
 

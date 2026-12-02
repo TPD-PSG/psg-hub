@@ -4,6 +4,7 @@ import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { loadProductionsForViewer } from "@/lib/productionList";
+import { parsePerms } from "@/lib/permissions";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
 
 export async function GET(req: NextRequest) {
@@ -23,18 +24,37 @@ export async function POST(req: NextRequest) {
   const limit = role === "admin" ? null : await companyLimit(Number((session?.user as { id?: string } | undefined)?.id));
   const ent = scopedEntityId(limit, body.entityId ? Number(body.entityId) : null);
   if ("error" in ent) return NextResponse.json({ error: ent.error }, { status: 400 });
+  // The same settings as Edit (2 Dec 2026); a venue or client that isn't there is refused, not a server error
+  const venueId = body.venueId ? Number(body.venueId) : null;
+  if (venueId && !(await prisma.venue.count({ where: { id: venueId } }))) return NextResponse.json({ error: "That venue isn't in the database" }, { status: 400 });
+  const bdClientId = body.bdClientId ? Number(body.bdClientId) : null;
+  if (bdClientId && !(await prisma.client.count({ where: { id: bdClientId } }))) return NextResponse.json({ error: "That client isn't in BD" }, { status: 400 });
+  const text = (v: unknown, max = 500) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
   const production = await prisma.production.create({
     data: {
       ...(ent.entityId != null ? { entityId: ent.entityId } : {}),
       name: body.name,
-      type: body.type,
+      type: text(body.type, 60) ?? "Other",
       venue: body.venue || null,
       startDate: (toDate(body.startDate) ?? null),
       endDate: (toDate(body.endDate) ?? null),
       status: body.status || "planning",
       announcementStatus: body.announcementStatus || "not_announced",
       notes: body.notes || null,
+      venueId, bdClientId,
+      isTour: body.isTour === true,
+      internalStatus: body.internalStatus === "confirmed" ? "confirmed" : "pencil",
+      productionManager: text(body.productionManager, 120),
+      color: typeof body.color === "string" && /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : null,
+      reportEmail: text(body.reportEmail, 200),
+      sharepointUrl: typeof body.sharepointUrl === "string" && /^https?:\/\//i.test(body.sharepointUrl.trim()) ? body.sharepointUrl.trim().slice(0, 1000) : null,
     },
   });
+  // Someone who only sees their own productions goes on its team, so they can open what they made
+  const userId = Number((session?.user as { id?: string } | undefined)?.id);
+  if (role !== "admin" && userId) {
+    const me = await prisma.user.findUnique({ where: { id: userId }, select: { permissions: true } });
+    if (!parsePerms(me?.permissions).allProductions) await prisma.productionTeam.create({ data: { productionId: production.id, userId } }).catch(() => {});
+  }
   return NextResponse.json(production, { status: 201 });
 }

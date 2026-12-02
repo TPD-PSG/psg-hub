@@ -28,7 +28,7 @@ Choose a view at the top right:
 
 - **Month**: a grid of the month. Click a day to see everything on it. A day with more than three items shows how many more there are.
 - **List**: everything in the month in date order. Click an item to open it.
-- **Schedule**: who is working on what, day by day.
+- **Schedule**: who is working on what, day by day. The calendar opens on this view.
 
 ### Showing only some things
 

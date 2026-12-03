@@ -18,6 +18,10 @@ type Out = Omit<CosterOut, "decidedAt" | "sentAt" | "createdAt" | "updatedAt"> &
 type Approver = { id: number; name: string | null };
 
 // The date row stays pinned while scrolling down a long coster; a line under it marks the edge.
+// Name and Position stay pinned on the left while scrolling across; fixed widths so Position knows where to sit.
+const NAME_W = 200, POS_W = 190;
+const nameCol: React.CSSProperties = { width: NAME_W, minWidth: NAME_W, maxWidth: NAME_W };
+const posCol: React.CSSProperties = { left: NAME_W, width: POS_W, minWidth: POS_W, maxWidth: POS_W, boxShadow: "inset -1px 0 0 var(--psg-card-border)" };
 const head: React.CSSProperties = { background: "var(--psg-card-bg)", boxShadow: "inset 0 -1px 0 var(--psg-card-border)" };
 const card: React.CSSProperties = { backgroundColor: "var(--psg-card-bg)", border: "1px solid var(--psg-card-border)", borderRadius: 8 };
 const muted: React.CSSProperties = { color: "var(--psg-muted)" };
@@ -274,8 +278,8 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
         <table className="text-sm" style={{ borderCollapse: "separate", borderSpacing: 0, minWidth: "100%" }}>
           <thead>
             <tr>
-              <th className="sticky left-0 top-0 z-30 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, minWidth: 180 }}>Name</th>
-              <th className="sticky top-0 z-20 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, minWidth: 190 }}>Position</th>
+              <th className="sticky left-0 top-0 z-30 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, ...nameCol }}>Name</th>
+              <th className="sticky top-0 z-30 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, ...posCol, boxShadow: "inset -1px -1px 0 var(--psg-card-border)" }}>Position</th>
               <th className="sticky top-0 z-20 px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>PLI?</th>
               <th className="sticky top-0 z-20 px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>Rate</th>
               {content.days.map(d => (
@@ -298,13 +302,13 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
               const dt = totals.departments.find(x => x.id === dept.id)!;
               return [
                 <tr key={`h${dept.id}`} style={{ background: "rgba(255,255,255,0.04)" }}>
-                  <td className="sticky left-0 z-10 px-2 py-2" style={{ background: "#1b2540" }} colSpan={1}>
+                  <td className="sticky left-0 z-10 px-2 py-2" style={{ background: "#1b2540", ...nameCol }}>
                     <input aria-label="Department" value={dept.name} maxLength={60} disabled={locked} onChange={e => edit(x => ({ ...x, departments: x.departments.map(y => (y.id === dept.id ? { ...y, name: e.target.value } : y)) }))} style={{ ...field, fontWeight: 700, textTransform: "uppercase", background: "transparent" }} />
                   </td>
-                  <td className="px-2 py-2" colSpan={3}>
+                  <td className="sticky z-10 px-2 py-2" style={{ background: "#1b2540", ...posCol }}>
                     <input aria-label={`Account code for ${dept.name}`} value={dept.code ?? ""} maxLength={30} placeholder="Account code" disabled={locked} onChange={e => edit(x => ({ ...x, departments: x.departments.map(y => (y.id === dept.id ? { ...y, code: e.target.value || null } : y)) }))} style={{ ...field, width: 140, fontFamily: "ui-monospace, monospace" }} />
                   </td>
-                  <td colSpan={content.days.length + 1} />
+                  <td colSpan={content.days.length + 3} />
                   <td className="px-2 text-center text-xs font-semibold text-white">{dt.days || ""}</td>
                   <td className="px-2 text-right text-xs font-semibold text-white whitespace-nowrap">{money(dt.total)}</td>
                   <td className="px-2"><button type="button" onClick={() => removeDept(dept.id)} disabled={locked} className="text-xs" style={{ color: "#fca5a5" }} aria-label={`Remove ${dept.name}`}>✕</button></td>
@@ -321,7 +325,7 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
                       onDrop={e => { e.preventDefault(); dropRow(r.id); }}
                       onDragEnd={() => { setDragRow(null); setOverRow(null); setGripRow(null); }}
                       style={{ borderColor: "var(--psg-card-border)", opacity: dragRow === r.id ? 0.4 : 1, boxShadow: overRow === r.id && dragRow !== r.id ? "inset 0 2px 0 #93c5fd" : undefined }}>
-                      <td className="sticky left-0 z-10 px-2 py-1" style={{ background: "var(--psg-card-bg)" }}>
+                      <td className="sticky left-0 z-10 px-2 py-1" style={{ background: "var(--psg-card-bg)", ...nameCol }}>
                         <div className="flex items-start gap-1">
                         {!locked && <span aria-hidden title="Drag to move within the department" onMouseDown={() => setGripRow(r.id)} onMouseUp={() => setGripRow(null)} className="cursor-grab select-none text-sm pt-1.5" style={muted}>⠿</span>}
                         <div className="min-w-0 flex-1">
@@ -335,7 +339,7 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
                         </div>
                         </div>
                       </td>
-                      <td className="px-2 py-1"><input aria-label="Position" value={r.position} maxLength={80} disabled={locked} onChange={e => setRow(r.id, { position: e.target.value })} style={field} /></td>
+                      <td className="sticky z-10 px-2 py-1" style={{ background: "var(--psg-card-bg)", ...posCol }}><input aria-label="Position" value={r.position} maxLength={80} disabled={locked} onChange={e => setRow(r.id, { position: e.target.value })} style={field} /></td>
                       <td className="px-1 py-1 text-center text-xs font-semibold" style={{ color: pli === "yes" ? "#86efac" : pli ? "#fca5a5" : "var(--psg-muted)" }} title={pli === "expires" ? "Their insurance runs out before the last day" : pli === "no" ? "No insurance on their crew record" : undefined}>{pli === "yes" ? "Yes" : pli === "expires" ? "Lapses" : pli === "no" ? "No" : "—"}</td>
                       <td className="px-1 py-1"><input aria-label={`Day rate for ${r.position}`} inputMode="decimal" value={r.rate ?? ""} disabled={locked} onChange={e => setRow(r.id, { rate: e.target.value === "" ? null : (e.target.value as unknown as number) })} style={{ ...field, width: 76, textAlign: "right" }} placeholder="£" /></td>
                       {content.days.map(d => (
@@ -352,12 +356,13 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
                     </tr>
                   );
                 }),
-                <tr key={`a${dept.id}`}><td className="sticky left-0 px-2 pb-2" style={{ background: "var(--psg-card-bg)" }}><button type="button" disabled={locked} onClick={() => addRow(dept.id)} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>+ Position</button></td><td colSpan={content.days.length + 8} /></tr>,
+                <tr key={`a${dept.id}`}><td className="sticky left-0 px-2 pb-2" style={{ background: "var(--psg-card-bg)" }}><button type="button" disabled={locked} onClick={() => addRow(dept.id)} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>+ Position</button></td><td className="sticky z-10" style={{ background: "var(--psg-card-bg)", ...posCol }} /><td colSpan={content.days.length + 7} /></tr>,
               ];
             })}
             <tr className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
               <td className="sticky left-0 px-2 py-2" style={{ background: "var(--psg-card-bg)" }}><button type="button" disabled={locked} onClick={addDept} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>+ Department</button></td>
-              <td colSpan={3} className="px-2 py-2 text-right text-xs font-semibold" style={muted}>Each day</td>
+              <td className="sticky z-10 px-2 py-2 text-right text-xs font-semibold" style={{ ...muted, background: "var(--psg-card-bg)", ...posCol }}>Each day</td>
+              <td colSpan={2} />
               {totals.perDay.map(d => <td key={d.id} className="px-1 py-2 text-center text-[11px]" style={muted}>{d.cost ? <>{money(d.cost)}<br />{d.people} {d.people === 1 ? "person" : "people"}</> : ""}</td>)}
               <td />
               <td className="px-2 py-2 text-center font-bold text-white">{totals.days}</td>

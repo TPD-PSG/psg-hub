@@ -34,6 +34,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     case "release": {
       if (o.status !== "booked") return bad(`${o.crew.name} isn't booked`);
       await prisma.crewOffer.update({ where: { id: o.id }, data: { status: "released", bookedAt: null, bookedById: null } });
+      await prisma.financeFlag.deleteMany({ where: { crewOfferId: o.id, status: "open" } }); // not paid now: an open "ready to pay" is withdrawn
       await syncProductionCrew(o.id); await syncHireCharge(o.jobId);
       if (b.tell !== false) await tellCrew("released", o, o.job).catch(() => null);
       break;

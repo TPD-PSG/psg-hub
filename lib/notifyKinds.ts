@@ -41,6 +41,7 @@ export const NOTIFY_KINDS = [
   { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "crew_offer", label: "You're offered crew work", area: "Rentals & crew", audience: "staff" },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
+  { key: "finance_flag", label: "Rentals & Crew flag something to invoice or pay", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "show_closed", label: "A show closed: time to follow up with the client", area: "Business", audience: "staff" }, // goes to the deal's owner, so it's theirs whatever their modules
   { key: "ticket_resolved", label: "A help desk ticket you raised is resolved", area: "Hub", audience: "staff" },
   { key: "idea_done", label: "A roadmap idea you raised is done", area: "Hub", audience: "staff" },

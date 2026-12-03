@@ -15,13 +15,15 @@ import { gbp, day, todayIso, addDays, HIRE_TONE, HIRE_LABEL, type RentalsData, t
 import LineEditor from "@/components/rentals/LineEditor";
 import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm } from "@/components/rentals/SectionsEditor";
 import CrewJobs from "@/components/CrewJobs";
+import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
 
 type Short = { productId: number; name: string; wanted: number; free: number; short: number };
 type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDetail"> & { lines: (HireForPdf["lines"][number] & { productId: number })[]; shortages: Short[]; totals?: { net: number; gross: number };
   invoice: { id: number; status: string; reference: string | null; netAmount: number; vatAmount: number; dueDate: string | null } | null;
+  financeFlags: Flag[]; // its "ready to invoice" flag
   subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null }[];
   sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[]; pdfDetail: string };
-type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; sectionId?: number | null; product: { id: number; name: string } | null };
+type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; sectionId?: number | null; product: { id: number; name: string } | null; financeFlag?: Flag | null };
 const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered", received: "Received", returned: "Sent back" };
 type Charge = ChargeForm;
 type Form = { id?: number; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
@@ -151,12 +153,6 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     const h = await api<Full>(`/api/rentals/hires/${form.id}`, "PATCH", { quoteSent: true });
     if (h) { loaded(h); reload(); }
   }
-  async function invoice() {
-    if (!form?.id) return;
-    if (!(await save())) return;
-    const h = await api<Full>(`/api/rentals/hires/${form.id}/invoice`, "POST");
-    if (h) { loaded(h); reload(); await alertDialog(full?.invoice ? "The draft invoice in Finance now matches the hire." : `Draft invoice raised in Finance for ${gbp(h.totals?.net ?? 0)} + VAT. Check it there before it goes to the client.`); }
-  }
   // Sub-hires save straight away; the hire's shortages are worked out again after each change
   async function refreshSubs() {
     if (!form?.id) return;
@@ -273,7 +269,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                       {Object.entries(SUB_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                     {savedSections.length > 0 && <select aria-label="Sub-hire section" style={{ ...input, width: "auto", padding: "4px 6px" }} value={sh.sectionId ?? ""} onChange={e => subSection(sh, e.target.value)}>
                       <option value="">No section</option>{savedSections.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
-                    <button type="button" className="text-xs font-semibold" style={{ color: "var(--tws-bad-ink)" }} onClick={() => subRemove(sh)}>Remove</button>
+                    {!["quote", "cancelled"].includes(form.status) && sh.cost != null && <FinanceFlag small hireId={form.id!} flag={sh.financeFlag} body={{ kind: "subhire", subHireId: sh.id }} label="Ready to pay" now={sh.cost} onChange={refreshSubs} />}
+                    {sh.financeFlag?.status !== "done" && <button type="button" className="text-xs font-semibold" style={{ color: "var(--tws-bad-ink)" }} onClick={() => subRemove(sh)}>Remove</button>}
                   </div>
                 ))}
                 {subForm ? (
@@ -359,10 +356,10 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                 {form.status === "quote" && (full?.quoteSentAt
                   ? <span style={muted}>Sent {fmtDate(full.quoteSentAt)}</span>
                   : <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={markSent}>Mark quote as sent</button>)}
-                {["confirmed", "out", "returned"].includes(form.status) && (full?.invoice
-                  ? <span className="flex gap-2 items-center flex-wrap"><a href="/finance?tab=sales" className="font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Invoice in Finance ({full.invoice.status})</a>
-                      {full.invoice.status === "draft" && <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={invoice}>Update the draft invoice</button>}</span>
-                  : <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={invoice}>Raise invoice</button>)}
+                {["confirmed", "out", "returned"].includes(form.status) && (full?.invoice && !full.financeFlags?.length
+                  // Hires invoiced before 3 Dec 2026 keep their link to the invoice raised in Finance
+                  ? <a href="/finance?tab=sales" className="font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Invoice in Finance ({full.invoice.status})</a>
+                  : <FinanceFlag hireId={form.id} flag={full?.financeFlags?.[0]} body={{ kind: "invoice" }} label="Flag ready to invoice" now={totals?.net} before={() => save()} onChange={() => { open(form.id!); reload(); }} />)}
               </div>
             )}
 

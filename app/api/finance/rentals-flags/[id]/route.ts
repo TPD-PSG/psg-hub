@@ -1,0 +1,24 @@
+// Finance ticks a flag off (or opens it again), with the Sage reference and a note.
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { myCompanyLimit, inScope } from "@/lib/companyScope";
+import { FLAG_OUT } from "@/lib/financeFlags";
+
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  const userId = Number((session?.user as { id?: string } | undefined)?.id);
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const f = await prisma.financeFlag.findUnique({ where: { id: Number((await params).id) || 0 } });
+  if (!f || !inScope(await myCompanyLimit(), f.entityId)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const b = await req.json().catch(() => ({}));
+  const data: Record<string, unknown> = {};
+  const txt = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  if ("reference" in b) data.reference = txt(b.reference, 100);
+  if ("notes" in b) data.notes = txt(b.notes, 1000);
+  if ("status" in b) {
+    if (b.status !== "open" && b.status !== "done") return NextResponse.json({ error: "Open or done" }, { status: 400 });
+    if (b.status !== f.status) Object.assign(data, b.status === "done" ? { status: "done", doneAt: new Date(), doneById: userId } : { status: "open", doneAt: null, doneById: null });
+  }
+  return NextResponse.json(await prisma.financeFlag.update({ where: { id: f.id }, data, include: FLAG_OUT }));
+}

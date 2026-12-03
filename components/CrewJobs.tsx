@@ -8,8 +8,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { jobFromRate, rateLabel, type CrewRateLike } from "@/lib/crewRates";
+import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
 
-type Offer = { id: number; status: string; reply: string | null; token: string; emailedTo: string | null; sentAt: string; respondedAt: string | null;
+type Offer = { id: number; status: string; reply: string | null; financeFlag?: Flag | null; token: string; emailedTo: string | null; sentAt: string; respondedAt: string | null;
   crew: { id: number; name: string; discipline: string; email: string | null; phone: string | null } };
 type Job = { id: number; sectionId?: number | null; role: string; date: string; callTime: string | null; endTime: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; location: string | null; notes: string | null;
   offers: Offer[]; summary: { booked: number; open: number; full: boolean; available: number; waiting: number; payTotal: number | null; chargeTotal: number | null } };
@@ -17,6 +18,8 @@ type CrewPick = { id: number; name: string; discipline: string; email: string | 
 type Form = { id?: number; sectionId?: string; role: string; date: string; callTime: string; endTime: string; places: string; payRate: string; payUnit: string; hours: string; chargeRate: string; location: string; notes: string; rateId?: number };
 type Rate = CrewRateLike & { id: number };
 
+/** What each booked person is paid (as lib/financeFlags payEach). */
+const payEach = (j: { payRate: number | null; payUnit: string; hours: number | null }) => j.payRate == null ? null : Math.round((j.payUnit === "hour" ? j.payRate * (j.hours ?? 0) : j.payRate) * 100) / 100;
 const STATUS: Record<string, string> = { offered: "Asked", available: "Available", unavailable: "Can't do it", booked: "Booked", released: "Released" };
 const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n);
 const dayShort = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -163,6 +166,8 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
                   <span className="text-xs" style={{ color: L.muted }}>{o.crew.discipline}</span>
                   <span className="text-[11px] font-bold px-2 py-0.5" style={o.status === "booked" ? { background: L.btn, color: L.onBtn } : o.status === "available" ? { background: L.good } : o.status === "unavailable" || o.status === "released" ? { color: L.muted, textDecoration: o.status === "released" ? "line-through" : undefined } : { border: `1px dashed ${L.muted}` }}>{STATUS[o.status] ?? o.status}</span>
                   {o.reply && <span className="text-xs italic" style={{ color: L.muted }}>“{o.reply}”</span>}
+                  {/* On a hire: flag each booked person's pay to Finance (3 Dec 2026) */}
+                  {hireId && (o.status === "booked" || o.financeFlag) && j.payRate != null && <FinanceFlag small hireId={hireId} flag={o.financeFlag} body={{ kind: "crew_pay", offerId: o.id }} label="Ready to pay" now={payEach(j)} onChange={load} />}
                   <span className="ml-auto flex gap-3 flex-wrap">
                     {o.status === "booked" ? <button type="button" style={linkBtn(L.bad)} onClick={() => act(o, { action: "release" }, `Release ${o.crew.name}? They'll be told they're no longer needed.`)}>Release</button>
                       : <>

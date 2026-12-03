@@ -9,12 +9,13 @@ import { staffForEntity, parseDay, text } from "@/lib/rentalAccess";
 import { requireProductionAccess } from "@/lib/access";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
+import { FLAG_SELECT } from "@/lib/rentalHires";
 
 export const OFFER_STATUS = { offered: "Asked", available: "Available", unavailable: "Can't do it", booked: "Booked", released: "Released" } as const;
 export const PAY_UNIT = { day: "a day", hour: "an hour", job: "for the job" } as const;
 
 export const JOB_INCLUDE = {
-  offers: { orderBy: { sentAt: "asc" as const }, include: { crew: { select: { id: true, name: true, discipline: true, email: true, phone: true } }, bookedBy: { select: { name: true } } } },
+  offers: { orderBy: { sentAt: "asc" as const }, include: { crew: { select: { id: true, name: true, discipline: true, email: true, phone: true } }, bookedBy: { select: { name: true } }, financeFlag: { select: FLAG_SELECT } } },
   hire: { select: { id: true, number: true, title: true, entityId: true } },
   production: { select: { id: true, name: true } },
 };

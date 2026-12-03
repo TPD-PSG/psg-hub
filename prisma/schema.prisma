@@ -8,35 +8,37 @@ datasource db {
 }
 
 model User {
-  crewJobs        CrewJob[]        @relation("CrewJobBy")
-  crewBookings    CrewOffer[]      @relation("CrewOfferBookedBy")
-  rentalOuts      RentalHireUnit[] @relation("RentalUnitOut")
-  rentalBacks     RentalHireUnit[] @relation("RentalUnitBack")
-  rentalHires     RentalHire[]     @relation("RentalHireBy")
-  buildLessons    BuildLesson[]    @relation("BuildLessonAuthor")
-  homeRole        String? // new look home: director | pm | office (admins set it in Users; none = director for admins, else pm)
-  workshopManager Boolean          @default(false) // approves reschedule requests on its workshop's calendar
-  stageRequests   StageRequest[]   @relation("StageRequestBy")
-  stageDecisions  StageRequest[]   @relation("StageRequestDecidedBy")
-  partStages      PartStage[]      @relation("PartStageUser")
-  id              Int              @id @default(autoincrement())
-  name            String
-  email           String           @unique
-  passwordHash    String
-  role            String           @default("member") // admin | member | client | freelancer
-  preferences     String? // JSON: { widgets: string[] }
-  permissions     String? // JSON: { modules: string[], allProductions: boolean }
-  avatarUrl       String?
-  color           String? // hex colour for schedule grid badge
-  costDayRate     Float? // internal cost per day, for job costing (admins set it)
-  homeEntityId    Int? // the company this person works for; its space (if any) is their home page
-  homeEntity      Entity?          @relation("UserHomeEntity", fields: [homeEntityId], references: [id], onDelete: SetNull)
-  clockEntries    ClockEntry[]     @relation("ClockEntryUser")
-  deactivatedAt   DateTime? // can't sign in any more; their history (days logged, inductions…) is kept
-  clientId        Int? // client accounts: the client company whose builds they see and sign off
-  client          Client?          @relation("ClientUsers", fields: [clientId], references: [id], onDelete: SetNull)
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  financeFlagsRaised FinanceFlag[]    @relation("FinanceFlagBy")
+  financeFlagsDone   FinanceFlag[]    @relation("FinanceFlagDoneBy")
+  crewJobs           CrewJob[]        @relation("CrewJobBy")
+  crewBookings       CrewOffer[]      @relation("CrewOfferBookedBy")
+  rentalOuts         RentalHireUnit[] @relation("RentalUnitOut")
+  rentalBacks        RentalHireUnit[] @relation("RentalUnitBack")
+  rentalHires        RentalHire[]     @relation("RentalHireBy")
+  buildLessons       BuildLesson[]    @relation("BuildLessonAuthor")
+  homeRole           String? // new look home: director | pm | office (admins set it in Users; none = director for admins, else pm)
+  workshopManager    Boolean          @default(false) // approves reschedule requests on its workshop's calendar
+  stageRequests      StageRequest[]   @relation("StageRequestBy")
+  stageDecisions     StageRequest[]   @relation("StageRequestDecidedBy")
+  partStages         PartStage[]      @relation("PartStageUser")
+  id                 Int              @id @default(autoincrement())
+  name               String
+  email              String           @unique
+  passwordHash       String
+  role               String           @default("member") // admin | member | client | freelancer
+  preferences        String? // JSON: { widgets: string[] }
+  permissions        String? // JSON: { modules: string[], allProductions: boolean }
+  avatarUrl          String?
+  color              String? // hex colour for schedule grid badge
+  costDayRate        Float? // internal cost per day, for job costing (admins set it)
+  homeEntityId       Int? // the company this person works for; its space (if any) is their home page
+  homeEntity         Entity?          @relation("UserHomeEntity", fields: [homeEntityId], references: [id], onDelete: SetNull)
+  clockEntries       ClockEntry[]     @relation("ClockEntryUser")
+  deactivatedAt      DateTime? // can't sign in any more; their history (days logged, inductions…) is kept
+  clientId           Int? // client accounts: the client company whose builds they see and sign off
+  client             Client?          @relation("ClientUsers", fields: [clientId], references: [id], onDelete: SetNull)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
   tasksAssigned       Task[]               @relation("TaskAssignee")
   tasksSignoff        Task[]               @relation("TaskSignoff")
@@ -494,6 +496,7 @@ model Opportunity {
 // A company in the group (deals, productions and revenue targets belong to one). Admins manage them.
 model Entity {
   id                  Int                  @id @default(autoincrement())
+  financeFlags        FinanceFlag[]
   name                String               @unique
   confirmAlertUserIds String? // JSON list of Hub users emailed when one of its builds is confirmed (2 Dec 2026)
   archived            Boolean              @default(false)
@@ -2820,6 +2823,7 @@ model RentalHire {
   units        RentalHireUnit[] // scanned out and back (stage 3)
   crewJobs     CrewJob[]
   subHires     RentalSubHire[]
+  financeFlags FinanceFlag[] // ready to invoice, crew pay and sub-hire costs flagged to Finance (3 Dec 2026)
   createdById  Int?
   createdBy    User?               @relation("RentalHireBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt    DateTime            @default(now())
@@ -2927,6 +2931,7 @@ model RentalSubHire {
   sectionId    Int? // the event-quote section its cost belongs to
   section      RentalHireSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   notes        String?
+  financeFlag  FinanceFlag?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
@@ -3007,6 +3012,7 @@ model CrewOffer {
   bookedBy         User?           @relation("CrewOfferBookedBy", fields: [bookedById], references: [id], onDelete: SetNull)
   productionCrewId Int?            @unique // their place on the production's crew, once booked
   productionCrew   ProductionCrew? @relation(fields: [productionCrewId], references: [id], onDelete: SetNull)
+  financeFlag      FinanceFlag?
 
   @@unique([jobId, crewId])
   @@index([crewId])
@@ -3063,4 +3069,39 @@ model BuildLesson {
   createdAt DateTime @default(now())
 
   @@index([jobId])
+}
+
+// Finance flags (3 Dec 2026): the rentals team doesn't do the finance itself. A hire ready to invoice,
+// a booked person ready to pay, or a sub-hire cost ready to pay is flagged here and shows in Finance →
+// Rentals & Crew. Finance does the work in Sage, ticks the flag off and can note the reference.
+model FinanceFlag {
+  id          Int            @id @default(autoincrement())
+  key         String         @unique // invoice:<hireId> | crew:<offerId> | subhire:<subHireId>: one flag each
+  entityId    Int
+  entity      Entity         @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  kind        String // invoice | crew_pay | subhire
+  hireId      Int
+  hire        RentalHire     @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  crewOfferId Int?           @unique
+  crewOffer   CrewOffer?     @relation(fields: [crewOfferId], references: [id], onDelete: SetNull)
+  subHireId   Int?           @unique
+  subHire     RentalSubHire? @relation(fields: [subHireId], references: [id], onDelete: SetNull)
+  party       String // who's invoiced, or who's paid
+  description String
+  netAmount   Float
+  vatAmount   Float          @default(0)
+  dueDate     DateTime? // invoices: from the payment terms
+  details     String? // dates, PO and so on, for Finance
+  status      String         @default("open") // open | done
+  reference   String? // the Sage invoice or payment reference
+  notes       String? // Finance's note
+  flaggedById Int?
+  flaggedBy   User?          @relation("FinanceFlagBy", fields: [flaggedById], references: [id], onDelete: SetNull)
+  flaggedAt   DateTime       @default(now())
+  doneById    Int?
+  doneBy      User?          @relation("FinanceFlagDoneBy", fields: [doneById], references: [id], onDelete: SetNull)
+  doneAt      DateTime?
+
+  @@index([entityId, status])
+  @@index([hireId])
 }

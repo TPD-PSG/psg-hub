@@ -9,6 +9,7 @@ import type { Expense, FinanceInitial, Invoice, Production } from "./financeType
 import { BLANK_EXP, BLANK_INV, EXPENSE_STATUSES, PURCHASE_STATUSES, SALES_STATUSES, isOverdue } from "./financeTypes";
 import { useExpenseDocs, useInvoiceTodos, useProdSpend } from "./financeHooks";
 import InvoiceTodoTab from "./InvoiceTodoTab";
+import RentalsFlagsTab from "./RentalsFlagsTab";
 import InvoicesTable from "./InvoicesTable";
 import ExpensesTable from "./ExpensesTable";
 import ProdSpendTab from "./ProdSpendTab";
@@ -27,13 +28,13 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
   const [invoices, setInvoices] = useState<Invoice[]>(initial?.invoices ?? []);
   const [expenses, setExpenses] = useState<Expense[]>(initial?.expenses ?? []);
   const [productions, setProductions] = useState<Production[]>(initial?.productions ?? []);
-  const [tab, setTab] = useState<"sales" | "purchase" | "expenses" | "todo" | "prod-spend">("sales");
+  const [tab, setTab] = useState<"sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend">("sales");
 
   // Sync tab with URL search param so sidebar nav links work
   useEffect(() => {
     const t = searchParams.get("tab");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the ?tab= in the address when the sidebar link changes it
-    if (t === "purchase" || t === "expenses" || t === "todo" || t === "prod-spend") setTab(t);
+    if (t === "purchase" || t === "expenses" || t === "todo" || t === "rentals" || t === "prod-spend") setTab(t);
     else setTab("sales");
   }, [searchParams]);
 
@@ -162,7 +163,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
     setShowForm(true);
   }
 
-  function switchTab(t: "sales" | "purchase" | "expenses" | "todo" | "prod-spend") {
+  function switchTab(t: "sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend") {
     setTab(t);
     setFilterStatus("all");
     setSelectedInv(null);
@@ -196,7 +197,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
             {overdueCount > 0 && <span className="ml-2 text-red-400">{overdueCount} overdue</span>}
           </p>
         </div>
-        {tab !== "todo" && tab !== "prod-spend" && (
+        {tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && (
           <button onClick={openNew} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>
             + {tab === "sales" ? "Sales Invoice" : tab === "purchase" ? "Purchase Invoice" : "Expense"}
           </button>
@@ -206,13 +207,13 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       {/* Tabs */}
       <div className="flex items-center gap-4 flex-wrap">
         <div className="flex rounded-lg border overflow-hidden" style={{ borderColor: "var(--psg-card-border)" }}>
-          {(["sales", "purchase", "expenses", "todo", "prod-spend"] as const).map(t => (
+          {(["sales", "purchase", "expenses", "todo", "rentals", "prod-spend"] as const).map(t => (
             <button key={t} onClick={() => switchTab(t)} className="px-4 py-1.5 text-sm transition-colors" style={{ backgroundColor: tab === t ? "var(--psg-blue)" : "transparent", color: tab === t ? "#fff" : "var(--psg-muted)" }}>
-              {t === "sales" ? "Sales Invoices" : t === "purchase" ? "Purchase Invoices" : t === "expenses" ? "Expenses" : t === "todo" ? "Invoice To-Do" : "Production Expenses"}
+              {t === "sales" ? "Sales Invoices" : t === "purchase" ? "Purchase Invoices" : t === "expenses" ? "Expenses" : t === "todo" ? "Invoice To-Do" : t === "rentals" ? "Rentals & Crew" : "Production Expenses"}
             </button>
           ))}
         </div>
-        {tab !== "todo" && tab !== "prod-spend" && (
+        {tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && (
           <div className="flex gap-1 flex-wrap">
             <button onClick={() => setFilterStatus("all")} className="px-3 py-1 rounded text-xs transition-colors" style={{ backgroundColor: filterStatus === "all" ? "rgba(255,255,255,0.1)" : "transparent", color: "var(--psg-muted)" }}>All</button>
             {(tab === "expenses" ? EXPENSE_STATUSES : invStatuses).map(s => (
@@ -229,8 +230,11 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
         <InvoiceTodoTab {...todo} productions={productions} />
       )}
 
+      {/* ── RENTALS & CREW: flagged to invoice or pay (3 Dec 2026) ───────── */}
+      {tab === "rentals" && <RentalsFlagsTab />}
+
       {/* Invoice Table */}
-      {tab !== "expenses" && tab !== "todo" && tab !== "prod-spend" && (
+      {tab !== "expenses" && tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && (
         <InvoicesTable tab={tab} visibleInv={visibleInv} invStatuses={invStatuses} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} />
       )}
 

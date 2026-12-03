@@ -9,7 +9,7 @@ paths: /finance
 
 Finance is open to admins and to staff whose account has the **Finance** module. The line under the page title shows what is outstanding from clients, what we owe suppliers, unpaid expenses and how many invoices are overdue.
 
-The page has five tabs: **Sales Invoices**, **Purchase Invoices**, **Expenses**, **Invoice To-Do** and **Production Expenses**. Expenses has its own guide: [Expenses](/help/expenses).
+The page has six tabs: **Sales Invoices**, **Purchase Invoices**, **Expenses**, **Invoice To-Do**, **Rentals & Crew** and **Production Expenses**. Expenses has its own guide: [Expenses](/help/expenses).
 
 ## Sales and purchase invoices
 
@@ -32,6 +32,15 @@ This is a list of invoices that still need raising, so nothing is forgotten.
 3. Choose **Add**.
 
 Tick the box when the invoice has been raised. Hover over a row to **Edit** or **Remove** it. You only see items for productions in companies you can see.
+
+## Rentals & Crew
+
+The rentals team flags what needs invoicing or paying here, instead of doing it themselves. You're told when something is flagged (change how in **My notifications → Settings**).
+
+- **To invoice**: hires ready to invoice, with the client, the total and VAT, when it's due, the customer's PO and who to send it to.
+- **To pay**: crew ready to pay (one line for each person) and sub-hires ready to pay their supplier.
+
+Do each one in Sage. Then type the Sage invoice number or payment reference (if you want to) and choose **Mark invoiced** or **Mark paid**. The rentals team sees it's done, with your reference. **Done** shows what's been dealt with; **Open it again** puts one back on the list. If the rentals team changes a hire after flagging it, the amount here is brought up to date until you mark it done. You only see flags for companies you can see.
 
 ## Production Expenses
 

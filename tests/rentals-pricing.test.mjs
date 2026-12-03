@@ -1,7 +1,7 @@
 import { run } from "./lib.mjs";
 
 // PSG Rentals & Crew, stage 2: prices on hires (day and week rates, our own price, discounts,
-// other charges, VAT), the quote fields, and raising the hire's invoice in Finance.
+// other charges, VAT), the quote fields, and flagging the hire to Finance to invoice.
 export default () => run("rentals-pricing", async ({ db, users, login, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [free, , member] = users;
@@ -46,25 +46,12 @@ export default () => run("rentals-pricing", async ({ db, users, login, results }
     r = await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { quoteSent: true });
     ok(!!(await json(r)).quoteSentAt, "a quote is marked as sent");
 
-    // Invoicing
-    ok((await send(m, `/api/rentals/hires/${gala.id}/invoice`, "POST")).status === 400, "a quote can't be invoiced until it's confirmed");
+    // Invoicing is a flag to Finance now (3 Dec 2026): see tests/finance-flags.test.mjs
     await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { status: "confirmed" });
-    ok((await send(f, `/api/rentals/hires/${gala.id}/invoice`, "POST")).status === 403, "a freelancer can't raise an invoice");
-    const [r1, r2] = await Promise.all([send(m, `/api/rentals/hires/${gala.id}/invoice`, "POST"), send(m, `/api/rentals/hires/${gala.id}/invoice`, "POST")]);
-    r = r1.status === 201 ? r1 : r2;
-    ok((await db.companyInvoice.count({ where: { reference: gala.number } })) === 1, "two clicks at once raise one invoice (audit 1 Dec)");
-    let h = await json(r);
-    let inv = h.invoice && await db.companyInvoice.findUnique({ where: { id: h.invoice.id } });
-    ok(r.status === 201 && inv?.type === "sales" && inv.reference === gala.number && inv.party === "The Lowry" && inv.netAmount === 1449 && inv.vatAmount === 289.8 && inv.status === "draft", "raising the invoice puts a draft sales invoice in Finance for the hire's total");
-    ok(inv && Math.round((inv.dueDate - inv.issueDate) / 86400000) === 30 && /PO-778/.test(inv.notes ?? ""), "it's due on the payment terms and notes the client's PO");
-    await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { charges: [{ description: "Delivery and collection", quantity: 1, unitPrice: 180 }, { description: "Technician day", quantity: 1, unitPrice: 250 }] });
-    r = await send(m, `/api/rentals/hires/${gala.id}/invoice`, "POST");
-    inv = await db.companyInvoice.findUnique({ where: { id: h.invoice.id } });
-    ok(r.status === 200 && inv.netAmount === 1699 && (await db.companyInvoice.count({ where: { reference: gala.number } })) === 1, "a draft invoice is brought up to date, not raised twice");
-    await db.companyInvoice.update({ where: { id: inv.id }, data: { status: "sent" } });
-    ok((await send(m, `/api/rentals/hires/${gala.id}/invoice`, "POST")).status === 409, "once the invoice has been sent, the hire leaves it alone");
-    await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { status: "cancelled" });
-    ok((await send(m, `/api/rentals/hires/${gala.id}`, "DELETE")).status === 400, "a hire with an invoice can't be deleted");
+    ok((await send(f, `/api/rentals/hires/${gala.id}/flags`, "POST", { kind: "invoice" })).status === 403, "a freelancer can't flag a hire to invoice");
+    let r2 = await send(m, `/api/rentals/hires/${gala.id}/flags`, "POST", { kind: "invoice" });
+    const flag = await json(r2);
+    ok(r2.status === 201 && flag.party === "The Lowry" && flag.netAmount === 1449 && flag.vatAmount === 289.8, "flagging it to invoice carries the hire's total and VAT");
     // After it's back: a damage charge can still be added to a returned hire, but not more kit
     await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { status: "quote" });
     await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { status: "confirmed" });
@@ -73,9 +60,8 @@ export default () => run("rentals-pricing", async ({ db, users, login, results }
     ok(r.status === 200 && (await json(r)).charges[0].description === "Damaged lens", "a damage charge goes on a returned hire");
   } finally {
     if (entity) {
-      const hires = await db.rentalHire.findMany({ where: { entityId: entity.id }, select: { invoiceId: true } });
+      await db.notification.deleteMany({ where: { kind: "finance_flag", title: { contains: "The Lowry" } } });
       await db.rentalHire.deleteMany({ where: { entityId: entity.id } });
-      await db.companyInvoice.deleteMany({ where: { id: { in: hires.map(x => x.invoiceId).filter(Boolean) } } });
       await db.entity.delete({ where: { id: entity.id } }).catch(() => {});
     }
   }

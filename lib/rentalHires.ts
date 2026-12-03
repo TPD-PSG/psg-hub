@@ -4,12 +4,16 @@ import { ownedFor, hiresAround, parseDay, text } from "@/lib/rentalAccess";
 import { lineList, type LineIn } from "@/lib/rentalFields";
 import { shortages, HIRE_STATUS, holdsKit, hireTotals, ourShare, hasOwnDates, dayOf, type DatedLine, type SectionDates } from "@/lib/rentals";
 
+// What the rentals side sees of a Finance flag (lib/financeFlags)
+export const FLAG_SELECT = { id: true, kind: true, status: true, netAmount: true, vatAmount: true, reference: true, flaggedAt: true, doneAt: true, flaggedBy: { select: { name: true } }, doneBy: { select: { name: true } } } as const;
+
 export const HIRE_INCLUDE = {
   lines: { orderBy: { sortOrder: "asc" as const }, include: { product: { select: { id: true, name: true, category: true, dayRate: true, weekRate: true, weightKg: true } } } },
   sections: { orderBy: { sortOrder: "asc" as const } },
   charges: { orderBy: { sortOrder: "asc" as const } },
   invoice: { select: { id: true, status: true, reference: true, netAmount: true, vatAmount: true, issueDate: true, dueDate: true } },
-  subHires: { orderBy: { createdAt: "asc" as const }, include: { product: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } } } },
+  subHires: { orderBy: { createdAt: "asc" as const }, include: { product: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } }, financeFlag: { select: FLAG_SELECT } } },
+  financeFlags: { where: { kind: "invoice" }, select: FLAG_SELECT }, // the hire's own "ready to invoice" flag (3 Dec 2026)
   entity: { select: { name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true } },
   production: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },

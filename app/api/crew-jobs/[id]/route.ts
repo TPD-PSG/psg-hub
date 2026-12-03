@@ -37,6 +37,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   // Their places on the production's crew go too
   const pcs = booked.map(o => o.productionCrewId).filter((x): x is number => x != null);
   if (pcs.length) await prisma.productionCrew.deleteMany({ where: { id: { in: pcs } } });
+  // Open "ready to pay" flags go; ones Finance has paid stay on record
+  await prisma.financeFlag.deleteMany({ where: { crewOfferId: { in: job.offers.map(o => o.id) }, status: "open" } });
   await prisma.crewJob.delete({ where: { id: j.id } }); // its offers and hire charge go with it
   for (const o of booked) await tellCrew("released", o, job).catch(() => null);
   return NextResponse.json({ deleted: true, told: booked.length });

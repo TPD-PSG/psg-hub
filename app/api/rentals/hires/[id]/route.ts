@@ -46,6 +46,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   await prisma.rentalHire.update({ where: { id: h.id }, data: f.data });
   await writeContents(h.id, f);
+  // A cancelled hire isn't invoiced or paid: its open Finance flags are withdrawn (done ones stay)
+  if (status === "cancelled" && h.status !== "cancelled") await prisma.financeFlag.deleteMany({ where: { hireId: h.id, status: "open" } });
   return NextResponse.json(await hireOut((await prisma.rentalHire.findUnique({ where: { id: h.id }, include: HIRE_INCLUDE }))!));
 }
 
@@ -57,6 +59,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if ("error" in a) return a.error;
   if (!["quote", "cancelled"].includes(h.status)) return bad("Cancel the hire instead: confirmed and returned hires stay on record");
   if (await prisma.rentalHire.count({ where: { id: h.id, invoiceId: { not: null } } })) return bad("This hire has an invoice in Finance, so it stays on record");
+  if (await prisma.financeFlag.count({ where: { hireId: h.id, status: "done" } })) return bad("Finance has invoiced or paid something on this hire, so it stays on record");
   await prisma.rentalHire.delete({ where: { id: h.id } });
   return NextResponse.json({ deleted: true });
 }

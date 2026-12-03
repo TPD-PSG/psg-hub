@@ -114,11 +114,19 @@ Once a hire is saved:
 - It's in PSG's letterhead (the PSG logo, navy and PSG blue), laid out like the workshop's sales quotes, with the rentals company's address and phone. The kit is grouped by category with a total for each, then transport and other charges. The dates out and back and the days charged are under the totals.
 - **Mark quote as sent** records when it went to the client.
 
-## Invoicing
+## Flagging to Finance
 
-On a confirmed, out or returned hire, click **Raise invoice**. This puts a **draft sales invoice** in **Finance** for the hire's total, with the hire number as its reference. It's due on the payment terms: "30 days" (or any number of days) after today, "In advance" by the day the kit goes out, otherwise 30 days.
+The rentals team doesn't do the invoicing or the paying. Instead you **flag** each one to Finance, and they do it in Sage. Everyone with the Finance module is told (as their notification settings say), and it shows in **Finance → Rentals & Crew**.
 
-If the hire changes while the invoice is still a draft, click **Update the draft invoice** to bring it into line. Once the invoice has been sent or paid, the hire leaves it alone; change it in Finance if you need to. A hire with an invoice can't be deleted.
+- **Ready to invoice**: on a confirmed, out or returned hire, click **Flag ready to invoice**. Finance gets the client, the hire's total and VAT, when it's due (from the payment terms: "30 days" or any number of days after today, "In advance" by the day the kit goes out, otherwise 30 days), the customer's PO and who to send it to. Nothing is made in the Hub's own invoices.
+- **Crew ready to pay**: on a hire's crew job, each booked person has **Ready to pay**. Each person is flagged on their own, for their pay (by the day or the job, or the hourly rate × the hours).
+- **Sub-hire ready to pay**: each sub-hire with a supplier and a cost has **Ready to pay**.
+
+Once flagged, you'll see **With Finance**, the amount and the day it was flagged. If the hire (or the pay, or the cost) changes, it says what it comes to **now**: click **Update Finance** to send the new amount. **Withdraw** takes it back while Finance hasn't done it yet. Releasing a booked person, removing a sub-hire or cancelling the hire withdraws its open flags too.
+
+When Finance has done it you'll see **✓ Done by Finance**, with their reference. After that it can't be changed or withdrawn from the hire (ask Finance), and a hire with anything Finance has done can't be deleted.
+
+Hires invoiced before December 2026 keep their link to the invoice that was raised in Finance.
 
 ## Crew on a hire
 

@@ -21,9 +21,11 @@ type Short = { productId: number; name: string; wanted: number; free: number; sh
 type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDetail"> & { lines: (HireForPdf["lines"][number] & { productId: number })[]; shortages: Short[]; totals?: { net: number; gross: number };
   invoice: { id: number; status: string; reference: string | null; netAmount: number; vatAmount: number; dueDate: string | null } | null;
   financeFlags: Flag[]; // its "ready to invoice" flag
+  versions: Version[]; quoteChanged: boolean | null; copiedFrom: string | null; acceptedVersion: number | null;
   subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null }[];
   sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[]; pdfDetail: string };
 type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; sectionId?: number | null; product: { id: number; name: string } | null; financeFlag?: Flag | null };
+type Version = { id: number; number: number; netAmount: number; grossAmount: number; sentAt: string | null; note: string | null; createdAt: string; createdBy: { name: string } | null };
 const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered", received: "Received", returned: "Sent back" };
 type Charge = ChargeForm;
 type Form = { id?: number; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
@@ -46,6 +48,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
   const [busy, setBusy] = useState(false);
   const [full, setFull] = useState<Full | null>(null); // the hire as last saved (for its PDF and invoice)
   const [preview, setPreview] = useState<string | null>(null);
+  const [backTo, setBackTo] = useState<number | null>(null); // the version loaded into the form, not saved yet
+  const [dup, setDup] = useState<{ title: string; outDate: string } | null>(null);
   const [subForm, setSubForm] = useState<{ productId: string; quantity: string; supplierName: string; cost: string; sectionId: string } | null>(null);
 
   const reload = async () => { const d = await api<RentalsData>(S); if (d) setData(d); };
@@ -54,16 +58,17 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     if (!h) return;
     loaded(h);
   };
-  const loaded = (h: Full) => {
-    setShorts(h.shortages); setFull(h);
+  const loaded = (h: Full) => { setShorts(h.shortages); setFull(h); setForm(toForm(h)); setBackTo(null); };
+  // The form for a hire as saved, or as one of its quote versions was (to go back to it)
+  const toForm = (h: Full): Form => {
     const at = (sid: number | null | undefined) => { const i = sid == null ? -1 : h.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
-    setForm({ id: h.id, status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
+    return { id: h.id, status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
       lines: h.lines.map(l => ({ productId: l.productId, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, note: l.note, section: at(l.sectionId) })),
       chargeDays: str(h.chargeDays), discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
       validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
       charges: h.charges.filter(c => !c.crewJobId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId) })),
       sections: h.sections.map(x => ({ id: x.id, name: x.name, ownDates: !!(x.outDate && x.returnDate), outDate: x.outDate?.slice(0, 10) ?? "", returnDate: x.returnDate?.slice(0, 10) ?? "", chargeDays: str(x.chargeDays) })),
-      pdfDetail: h.pdfDetail ?? "lines" });
+      pdfDetail: h.pdfDetail ?? "lines" };
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- opens the hire named in the link, once
   useEffect(() => { if (openId) open(openId); }, [openId]);
@@ -148,10 +153,35 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     if (!h) return;
     if (show) setPreview(await hirePdfUrl(h)); else await downloadHirePDF(h);
   }
-  async function markSent() {
-    if (!form?.id) return;
-    const h = await api<Full>(`/api/rentals/hires/${form.id}`, "PATCH", { quoteSent: true });
-    if (h) { loaded(h); reload(); }
+  // Sending the quote keeps it as a version (v1, v2…); saved first, so the version is what's on screen
+  async function keepVersion(sent: boolean) {
+    if (!form?.id || !(await save())) return;
+    const r = await api<{ version: number }>(`/api/rentals/hires/${form.id}/versions`, "POST", { sent });
+    if (r) { open(form.id); reload(); }
+  }
+  async function versionHire(n: number) {
+    const v = await api<{ hire: Full }>(`/api/rentals/hires/${form!.id}/versions/${n}`);
+    return v ? { ...v.hire, number: `${v.hire.number} v${n}` } : null;
+  }
+  async function versionPdf(n: number) { const h = await versionHire(n); if (h) setPreview(await hirePdfUrl(h)); }
+  async function goBackTo(n: number) {
+    if (!form?.id || !full) return;
+    if (!(await confirmDialog(`Put v${n}'s kit, charges, sections, dates and prices back on the form? Nothing changes until you save. Crew booked and sub-hires stay as they are now.`, { confirmLabel: `Load v${n}` }))) return;
+    const h = await versionHire(n);
+    if (!h) return;
+    // Its products may have gone from Kit since: those lines are left off
+    const gone = h.lines.filter(l => !products.some(p => p.id === l.productId));
+    const f = toForm({ ...full, ...h, id: form.id, status: form.status, number: full.number, lines: h.lines.filter(l => !gone.includes(l)), notes: form.notes } as Full);
+    setForm(f); setBackTo(n);
+    if (gone.length) await alertDialog(`${gone.length} line${gone.length === 1 ? "" : "s"} left off: ${gone.map(l => l.product.name).join(", ")} ${gone.length === 1 ? "is" : "are"} no longer in Kit.`);
+  }
+  async function duplicate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form?.id || !dup) return;
+    setBusy(true);
+    const h = await api<Full>(`/api/rentals/hires/${form.id}/duplicate`, "POST", dup);
+    setBusy(false);
+    if (h) { setDup(null); loaded(h); reload(); setFilter("quote"); }
   }
   // Sub-hires save straight away; the hire's shortages are worked out again after each change
   async function refreshSubs() {
@@ -207,7 +237,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                     <span className="text-[11px] font-bold px-2 py-0.5 shrink-0" style={HIRE_TONE[h.status]}>{HIRE_LABEL[h.status]}</span>
                   </span>
                   <span className="text-xs" style={muted}>{h.sections ? `Event · ${h.sections} section${h.sections === 1 ? "" : "s"} · ` : ""}{day(h.outDate)} – {day(h.returnDate)} · {h.items} item{h.items === 1 ? "" : "s"}{h.clientName ? ` · ${h.clientName}` : ""}{h.production ? ` · ${h.production.name}` : ""}{h.net ? ` · ${gbp(h.net)} + VAT` : ""}{h.invoice ? " · invoiced" : ""}</span>
-                  {(h.status === "quote" && (h.acceptedAt || h.requestedAt)) && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{h.acceptedAt ? `Accepted by ${h.acceptedBy ?? "the client"}: confirm it` : "Requested by the client: price it"}</span>}
+                  {(h.status === "quote" && (h.acceptedAt || h.requestedAt)) && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{h.acceptedAt ? `Accepted by ${h.acceptedBy ?? "the client"}${h.acceptedVersion ? ` (v${h.acceptedVersion})` : ""}: confirm it` : "Requested by the client: price it"}</span>}
                 </button>
               </li>
             ))}
@@ -353,15 +383,43 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                 {["confirmed", "out"].includes(form.status) && <a href={`/spaces/${space.slug}/warehouse?hire=${form.id}&mode=${form.status === "out" ? "in" : "out"}`} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }}>{form.status === "out" ? "Check in on Warehouse" : "Prep on Warehouse"}</a>}
                 <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => pdf(true)}>Preview PDF</button>
                 <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => pdf(false)}>Download {form.status === "quote" ? "quote" : "confirmation"} PDF</button>
-                {form.status === "quote" && (full?.quoteSentAt
-                  ? <span style={muted}>Sent {fmtDate(full.quoteSentAt)}</span>
-                  : <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={markSent}>Mark quote as sent</button>)}
+                {form.status === "quote" && (!full?.versions?.some(v => v.sentAt) || full.quoteChanged || backTo != null
+                  ? <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => keepVersion(true)}>
+                      {full?.versions?.some(v => v.sentAt) ? `Mark changed quote as sent (v${(full.versions[0]?.number ?? 0) + (full.quoteChanged || backTo != null ? 1 : 0)})` : "Mark quote as sent"}</button>
+                  : <span style={muted}>v{full.versions.find(v => v.sentAt)!.number} sent {fmtDate(full.versions.find(v => v.sentAt)!.sentAt!)}</span>)}
+                <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setDup({ title: `${form.title} (copy)`, outDate: form.outDate })}>Duplicate</button>
                 {["confirmed", "out", "returned"].includes(form.status) && (full?.invoice && !full.financeFlags?.length
                   // Hires invoiced before 3 Dec 2026 keep their link to the invoice raised in Finance
                   ? <a href="/finance?tab=sales" className="font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Invoice in Finance ({full.invoice.status})</a>
                   : <FinanceFlag hireId={form.id} flag={full?.financeFlags?.[0]} body={{ kind: "invoice" }} label="Flag ready to invoice" now={totals?.net} before={() => save()} onChange={() => { open(form.id!); reload(); }} />)}
               </div>
             )}
+
+            {dup && (
+              <div className="flex gap-2 items-end flex-wrap p-3" style={{ background: "var(--tws-tint)" }} aria-label="Duplicate">
+                <div className="flex-1 min-w-[200px]"><label style={lbl} htmlFor="dup-t">Name of the new hire</label><input id="dup-t" style={input} maxLength={160} value={dup.title} onChange={e => setDup({ ...dup, title: e.target.value })} /></div>
+                <div><label style={lbl} htmlFor="dup-o">Kit goes out</label><input id="dup-o" type="date" style={input} value={dup.outDate} onChange={e => setDup({ ...dup, outDate: e.target.value })} /></div>
+                <button type="button" disabled={busy || !dup.title.trim() || !dup.outDate} style={btnSolid} onClick={duplicate}>Duplicate as a new quote</button>
+                <button type="button" style={btnLine} onClick={() => setDup(null)}>Cancel</button>
+                <p className="w-full text-xs" style={muted}>Same client, kit, charges, sections, crew needed and terms, as saved. Its return date, section dates and crew days move with the new out date. Scans, bookings, sub-hires, Finance flags, the client&apos;s PO and quote versions stay on this one.</p>
+              </div>
+            )}
+            {form.id && (full?.versions?.length ?? 0) > 0 && (
+              <div className="flex flex-col gap-1.5" aria-label="Quote versions">
+                <span className="text-sm font-semibold">Quote versions {full!.quoteChanged && form.status === "quote" && <span className="font-normal" style={{ color: "var(--tws-warn-ink)" }}>· changed since v{full!.versions[0].number}</span>}</span>
+                {full!.versions.map(v => (
+                  <div key={v.id} className="flex gap-x-3 gap-y-1 items-center flex-wrap text-sm">
+                    <span className="font-semibold w-8">v{v.number}</span>
+                    <span className="flex-1 min-w-[180px]" style={muted}>{gbp(v.netAmount)} + VAT · {v.sentAt ? `sent ${fmtDate(v.sentAt)}` : `kept ${fmtDate(v.createdAt)}`}{v.createdBy ? ` by ${v.createdBy.name}` : ""}{full!.acceptedVersion === v.number ? " · accepted by the client" : ""}</span>
+                    <button type="button" className="text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => versionPdf(v.number)}>PDF</button>
+                    {form.status === "quote" && <button type="button" className="text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => goBackTo(v.number)}>Go back to this</button>}
+                  </div>
+                ))}
+                {form.status === "quote" && full!.quoteChanged && <button type="button" disabled={busy} className="self-start text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => keepVersion(false)}>Keep this as v{full!.versions[0].number + 1} without sending</button>}
+              </div>
+            )}
+            {form.id && full?.copiedFrom && <p className="text-xs" style={muted}>Duplicated from {full.copiedFrom}.</p>}
+            {backTo != null && <p role="status" className="px-3 py-2 text-sm" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>Showing v{backTo}. Save to go back to it, or <button type="button" className="font-semibold underline" onClick={() => open(form.id!)}>keep the hire as it was</button>.</p>}
 
             <div className="flex gap-2 flex-wrap items-center">
               {!closed && <button type="submit" disabled={busy} style={btnLine}>{form.id ? "Save" : "Save as quote"}</button>}

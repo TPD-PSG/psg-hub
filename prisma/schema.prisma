@@ -8,40 +8,41 @@ datasource db {
 }
 
 model User {
-  rentalChecksDone    RentalCheckRecord[] @relation("RentalCheckBy")
-  rentalRepairsOpened RentalRepair[]      @relation("RentalRepairBy")
-  rentalRepairsClosed RentalRepair[]      @relation("RentalRepairClosedBy")
-  financeFlagsRaised  FinanceFlag[]       @relation("FinanceFlagBy")
-  financeFlagsDone    FinanceFlag[]       @relation("FinanceFlagDoneBy")
-  crewJobs            CrewJob[]           @relation("CrewJobBy")
-  crewBookings        CrewOffer[]         @relation("CrewOfferBookedBy")
-  rentalOuts          RentalHireUnit[]    @relation("RentalUnitOut")
-  rentalBacks         RentalHireUnit[]    @relation("RentalUnitBack")
-  rentalHires         RentalHire[]        @relation("RentalHireBy")
-  buildLessons        BuildLesson[]       @relation("BuildLessonAuthor")
+  rentalChecksDone    RentalCheckRecord[]  @relation("RentalCheckBy")
+  rentalRepairsOpened RentalRepair[]       @relation("RentalRepairBy")
+  rentalRepairsClosed RentalRepair[]       @relation("RentalRepairClosedBy")
+  financeFlagsRaised  FinanceFlag[]        @relation("FinanceFlagBy")
+  financeFlagsDone    FinanceFlag[]        @relation("FinanceFlagDoneBy")
+  crewJobs            CrewJob[]            @relation("CrewJobBy")
+  crewBookings        CrewOffer[]          @relation("CrewOfferBookedBy")
+  rentalOuts          RentalHireUnit[]     @relation("RentalUnitOut")
+  rentalBacks         RentalHireUnit[]     @relation("RentalUnitBack")
+  rentalHires         RentalHire[]         @relation("RentalHireBy")
+  rentalQuoteVersions RentalQuoteVersion[]
+  buildLessons        BuildLesson[]        @relation("BuildLessonAuthor")
   homeRole            String? // new look home: director | pm | office (admins set it in Users; none = director for admins, else pm)
-  workshopManager     Boolean             @default(false) // approves reschedule requests on its workshop's calendar
-  stageRequests       StageRequest[]      @relation("StageRequestBy")
-  stageDecisions      StageRequest[]      @relation("StageRequestDecidedBy")
-  partStages          PartStage[]         @relation("PartStageUser")
-  id                  Int                 @id @default(autoincrement())
+  workshopManager     Boolean              @default(false) // approves reschedule requests on its workshop's calendar
+  stageRequests       StageRequest[]       @relation("StageRequestBy")
+  stageDecisions      StageRequest[]       @relation("StageRequestDecidedBy")
+  partStages          PartStage[]          @relation("PartStageUser")
+  id                  Int                  @id @default(autoincrement())
   name                String
-  email               String              @unique
+  email               String               @unique
   passwordHash        String
-  role                String              @default("member") // admin | member | client | freelancer
+  role                String               @default("member") // admin | member | client | freelancer
   preferences         String? // JSON: { widgets: string[] }
   permissions         String? // JSON: { modules: string[], allProductions: boolean }
   avatarUrl           String?
   color               String? // hex colour for schedule grid badge
   costDayRate         Float? // internal cost per day, for job costing (admins set it)
   homeEntityId        Int? // the company this person works for; its space (if any) is their home page
-  homeEntity          Entity?             @relation("UserHomeEntity", fields: [homeEntityId], references: [id], onDelete: SetNull)
-  clockEntries        ClockEntry[]        @relation("ClockEntryUser")
+  homeEntity          Entity?              @relation("UserHomeEntity", fields: [homeEntityId], references: [id], onDelete: SetNull)
+  clockEntries        ClockEntry[]         @relation("ClockEntryUser")
   deactivatedAt       DateTime? // can't sign in any more; their history (days logged, inductions…) is kept
   clientId            Int? // client accounts: the client company whose builds they see and sign off
-  client              Client?             @relation("ClientUsers", fields: [clientId], references: [id], onDelete: SetNull)
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  client              Client?              @relation("ClientUsers", fields: [clientId], references: [id], onDelete: SetNull)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   tasksAssigned       Task[]               @relation("TaskAssignee")
   tasksSignoff        Task[]               @relation("TaskSignoff")
@@ -2794,50 +2795,53 @@ model RentalPackageItem {
 // A hire: quote → confirmed → out → returned (or cancelled). Confirmed and out hires hold their
 // kit from outDate to returnDate; quotes show as pencilled and hold nothing.
 model RentalHire {
-  id           Int                 @id @default(autoincrement())
-  entityId     Int
-  entity       Entity              @relation(fields: [entityId], references: [id], onDelete: Cascade)
-  number       String              @unique // H-2026-001
-  title        String
-  clientName   String?
-  clientEmail  String?
-  clientId     Int? // the client company: its client logins see this hire (stage 5)
-  client       Client?             @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  requestedAt  DateTime? // asked for by the client from their login
-  acceptedAt   DateTime? // the client accepted the quote from their login (the team still confirms)
-  acceptedBy   String?
-  productionId Int?
-  production   Production?         @relation(fields: [productionId], references: [id], onDelete: SetNull)
-  status       String              @default("quote") // quote | confirmed | out | returned | cancelled
-  outDate      DateTime // kit leaves (prep day included)
-  returnDate   DateTime // kit back in
-  notes        String? // internal, never on the client's PDF
+  id              Int                  @id @default(autoincrement())
+  entityId        Int
+  entity          Entity               @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  number          String               @unique // H-2026-001
+  title           String
+  clientName      String?
+  clientEmail     String?
+  clientId        Int? // the client company: its client logins see this hire (stage 5)
+  client          Client?              @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  requestedAt     DateTime? // asked for by the client from their login
+  acceptedAt      DateTime? // the client accepted the quote from their login (the team still confirms)
+  acceptedBy      String?
+  acceptedVersion Int? // the quote version the client had been sent when they accepted (3 Dec 2026)
+  copiedFrom      String? // the hire number it was duplicated from
+  productionId    Int?
+  production      Production?          @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  status          String               @default("quote") // quote | confirmed | out | returned | cancelled
+  outDate         DateTime // kit leaves (prep day included)
+  returnDate      DateTime // kit back in
+  notes           String? // internal, never on the client's PDF
   // Pricing and the quote (stage 2, 27 Nov 2026)
-  chargeDays   Float? // days charged; null = every day it's away
-  discountPct  Float? // off the kit, for the whole hire
-  vatRate      Float               @default(20)
-  paymentTerms String?
-  customerPo   String?
-  delivery     String? // collection | delivery
-  deliveryTo   String? // where we deliver to
-  validUntil   DateTime?
-  terms        String? // shown on the quote PDF
-  quoteSentAt  DateTime?
-  pdfDetail    String              @default("lines") // lines: every line on the PDF | sections: one price per section
-  sections     RentalHireSection[] // event quotes (3 Dec 2026): kit and charges grouped into sections
-  invoiceId    Int?                @unique // the sales invoice raised for it, in Finance
-  invoice      CompanyInvoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  charges      RentalHireCharge[]
-  units        RentalHireUnit[] // scanned out and back (stage 3)
-  crewJobs     CrewJob[]
-  subHires     RentalSubHire[]
-  repairs      RentalRepair[]
-  financeFlags FinanceFlag[] // ready to invoice, crew pay and sub-hire costs flagged to Finance (3 Dec 2026)
-  createdById  Int?
-  createdBy    User?               @relation("RentalHireBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
-  lines        RentalHireLine[]
+  chargeDays      Float? // days charged; null = every day it's away
+  discountPct     Float? // off the kit, for the whole hire
+  vatRate         Float                @default(20)
+  paymentTerms    String?
+  customerPo      String?
+  delivery        String? // collection | delivery
+  deliveryTo      String? // where we deliver to
+  validUntil      DateTime?
+  terms           String? // shown on the quote PDF
+  quoteSentAt     DateTime?
+  pdfDetail       String               @default("lines") // lines: every line on the PDF | sections: one price per section
+  sections        RentalHireSection[] // event quotes (3 Dec 2026): kit and charges grouped into sections
+  invoiceId       Int?                 @unique // the sales invoice raised for it, in Finance
+  invoice         CompanyInvoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  charges         RentalHireCharge[]
+  units           RentalHireUnit[] // scanned out and back (stage 3)
+  crewJobs        CrewJob[]
+  subHires        RentalSubHire[]
+  repairs         RentalRepair[]
+  financeFlags    FinanceFlag[] // ready to invoice, crew pay and sub-hire costs flagged to Finance (3 Dec 2026)
+  versions        RentalQuoteVersion[] // the quote as it stood each time it was sent (or kept)
+  createdById     Int?
+  createdBy       User?                @relation("RentalHireBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  lines           RentalHireLine[]
 
   @@index([entityId, outDate])
   @@index([productionId])
@@ -2882,6 +2886,26 @@ model RentalHireSection {
   subHires   RentalSubHire[]
 
   @@index([hireId])
+}
+
+// A quote version (3 Dec 2026): the hire's quote as it stood when it was sent to the client (or kept
+// on purpose), so an older one can be seen, downloaded again, or gone back to.
+model RentalQuoteVersion {
+  id          Int        @id @default(autoincrement())
+  hireId      Int
+  hire        RentalHire @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  number      Int // 1, 2, 3… on its hire
+  snapshot    String // the hire as saved (JSON), for its PDF and for going back to it
+  fingerprint String // what was quoted, to tell whether the hire has changed since
+  netAmount   Float
+  grossAmount Float
+  sentAt      DateTime? // sent to the client; empty = kept as a version only
+  note        String?
+  createdById Int?
+  createdBy   User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+
+  @@unique([hireId, number])
 }
 
 // Charges on a hire that aren't kit: transport, labour, consumables, damage…

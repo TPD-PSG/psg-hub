@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
+import { saveVersion } from "@/lib/rentalQuoteVersions";
 import { hireFields, HIRE_INCLUDE, shortFor, holdsKit, hireOut, sectionsFor, datedFor, writeContents } from "@/lib/rentalHires";
 
 const load = (id: number) => prisma.rentalHire.findUnique({ where: { id }, select: { id: true, entityId: true, status: true, outDate: true, returnDate: true } });
@@ -23,8 +24,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const f = await hireFields(b, h.entityId, false, h);
   if ("error" in f) return bad(f.error!);
   if (["returned", "cancelled"].includes(h.status) && f.lines) return bad("This hire is closed; reopen it as a quote to change its kit");
-  if (b.quoteSent === true) f.data.quoteSentAt = new Date(); // marked as sent to the client
-  if (b.quoteSent === false) f.data.quoteSentAt = null;
+  if (b.quoteSent === false) f.data.quoteSentAt = null; // (sending is kept as a quote version, below)
   const status = (f.data.status as string | undefined) ?? h.status;
   // Leaving "out" while units are still out would strand them: check them in (or mark them missing) first
   if (h.status === "out" && status !== "out") {
@@ -46,6 +46,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   await prisma.rentalHire.update({ where: { id: h.id }, data: f.data });
   await writeContents(h.id, f);
+  if (b.quoteSent === true) await saveVersion(h.id, a.user.userId, { sent: true }); // marked as sent: kept as a quote version
   // A cancelled hire isn't invoiced or paid: its open Finance flags are withdrawn (done ones stay)
   if (status === "cancelled" && h.status !== "cancelled") await prisma.financeFlag.deleteMany({ where: { hireId: h.id, status: "open" } });
   return NextResponse.json(await hireOut((await prisma.rentalHire.findUnique({ where: { id: h.id }, include: HIRE_INCLUDE }))!));

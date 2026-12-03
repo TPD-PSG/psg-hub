@@ -2,10 +2,14 @@
 import { prisma } from "@/lib/prisma";
 import { ownedFor, hiresAround, parseDay, text } from "@/lib/rentalAccess";
 import { lineList, type LineIn } from "@/lib/rentalFields";
+import { changedSince } from "@/lib/rentalQuoteVersions";
 import { shortages, HIRE_STATUS, holdsKit, hireTotals, ourShare, hasOwnDates, dayOf, type DatedLine, type SectionDates } from "@/lib/rentals";
 
 // What the rentals side sees of a Finance flag (lib/financeFlags)
 export const FLAG_SELECT = { id: true, kind: true, status: true, netAmount: true, vatAmount: true, reference: true, flaggedAt: true, doneAt: true, flaggedBy: { select: { name: true } }, doneBy: { select: { name: true } } } as const;
+
+// What the hire screen gets of each quote version (lib/rentalQuoteVersions); the snapshot is fetched on its own
+export const VERSION_SELECT = { id: true, number: true, netAmount: true, grossAmount: true, sentAt: true, note: true, fingerprint: true, createdAt: true, createdBy: { select: { name: true } } } as const;
 
 export const HIRE_INCLUDE = {
   lines: { orderBy: { sortOrder: "asc" as const }, include: { product: { select: { id: true, name: true, category: true, dayRate: true, weekRate: true, weightKg: true } } } },
@@ -14,6 +18,7 @@ export const HIRE_INCLUDE = {
   invoice: { select: { id: true, status: true, reference: true, netAmount: true, vatAmount: true, issueDate: true, dueDate: true } },
   subHires: { orderBy: { createdAt: "asc" as const }, include: { product: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } }, financeFlag: { select: FLAG_SELECT } } },
   financeFlags: { where: { kind: "invoice" }, select: FLAG_SELECT }, // the hire's own "ready to invoice" flag (3 Dec 2026)
+  versions: { orderBy: { number: "desc" as const }, select: VERSION_SELECT },
   entity: { select: { name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true } },
   production: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
@@ -213,7 +218,10 @@ type LineWithProduct = { productId: number; quantity: number; sectionId: number 
 export async function hireOut<T extends Omit<HireForTotals, "lines"> & { id: number; entityId: number; outDate: Date; returnDate: Date; sections: SectionDates[]; lines: (HireForTotals["lines"][number] & LineWithProduct)[] }>(h: T) {
   const lines = h.lines.map(l => ({ ...l, weightKg: l.product.weightKg }));
   const secs: SectionIn[] = h.sections.map((s, i) => ({ id: s.id, name: s.name ?? "", outDate: s.outDate ? new Date(s.outDate) : null, returnDate: s.returnDate ? new Date(s.returnDate) : null, chargeDays: s.chargeDays ?? null, sortOrder: i }));
-  return { ...h, totals: hireTotals({ ...h, lines }), shortages: await shortFor(h.entityId, { id: h.id, outDate: h.outDate, returnDate: h.returnDate, lines: datedFor(h, secs, h.lines) }) };
+  const versions = (h as { versions?: { number: number; fingerprint: string }[] }).versions;
+  // Changed since the latest quote version (to send it again as the next one)
+  const quoteChanged = versions ? changedSince(h as unknown as Parameters<typeof changedSince>[0], versions) : null;
+  return { ...h, quoteChanged, totals: hireTotals({ ...h, lines }), shortages: await shortFor(h.entityId, { id: h.id, outDate: h.outDate, returnDate: h.returnDate, lines: datedFor(h, secs, h.lines) }) };
 }
 
 export { holdsKit };

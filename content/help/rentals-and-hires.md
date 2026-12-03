@@ -113,7 +113,28 @@ Once a hire is saved:
 - **Preview PDF** shows it on screen. **Download quote PDF** saves it. Each one saves the hire first.
 - While it's a quote, the PDF is a **Hire Quote** with its **Valid until** date. Once confirmed it's a **Hire Confirmation**.
 - It's in PSG's letterhead (the PSG logo, navy and PSG blue), laid out like the workshop's sales quotes, with the rentals company's address and phone. The kit is grouped by category with a total for each, then transport and other charges. The dates out and back and the days charged are under the totals.
-- **Mark quote as sent** records when it went to the client.
+- **Mark quote as sent** records when it went to the client, and keeps the quote as a version (below).
+
+## Quote versions
+
+Each time you mark a quote as sent, the quote is kept as it stood: **v1**, **v2** and so on. They're listed under **Quote versions** on the hire, each with what it came to, when it was sent and who by.
+
+- **Changed since v1** shows when you've changed what the client would see (kit, prices, charges, sections, dates, terms) since the last version. Internal notes and what things cost us don't count. The button then reads **Mark changed quote as sent (v2)**.
+- **Keep this as v2 without sending** keeps a version you're not sending yet, for example an option you want to come back to.
+- **PDF** on a version shows that version's PDF exactly as it was, numbered with its version (for example H-2026-014 v2).
+- **Go back to this** puts that version's kit, charges, sections, dates and prices back on the form. Nothing changes until you **Save**. Crew booked and sub-hires stay as they are now. A product that's since gone from Kit is left off, and you're told.
+- Marking it sent again when nothing has changed doesn't make another version.
+- When a client accepts a quote from their login, the hire shows which version they'd been sent: **Accepted by … (v2): confirm it**.
+
+Versions are for quotes. Once a hire is confirmed its versions stay listed, but no new ones are kept.
+
+## Duplicating a hire
+
+**Duplicate** on any saved hire makes a new quote from it. Give it a name and the date the kit goes out. The return date, any section's own dates and the crew days all move by the same amount.
+
+The copy has the same client, kit, prices, charges, sections, crew needed, terms, delivery and notes, as last saved. It gets a fresh **Quote valid until** 30 days from today. It shows **Duplicated from H-…** so you can find the original.
+
+These stay on the original: scans, crew offers and bookings (the crew jobs come across with nobody on them), sub-hires, Finance flags, the client's PO number, when it was sent or accepted, and its quote versions.
 
 ## Flagging to Finance
 

@@ -1,6 +1,12 @@
 // entityIds: the companies this person may see (missing = all; see lib/companyScope). Admins ignore it.
 // spaceEntityIds was its first version (spaces only) and is still read.
-export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[] };
+// editProductions (3 Dec 2026): a PSG staff login ticked in Admin → Users can edit and archive the
+// productions they can open (the Edit and Archive buttons). Deleting a production stays admin-only.
+export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean };
+
+/** Can this login edit a production's settings (name, dates, venue…) and archive it? */
+export const canEditProductions = (role: string | null | undefined, rawPerms: string | null | undefined) =>
+  role === "admin" || (role === "member" && parsePerms(rawPerms).editProductions === true);
 
 // Modules a client can access regardless of stored permissions
 const CLIENT_MODULES = new Set(["productions", "venues"]);

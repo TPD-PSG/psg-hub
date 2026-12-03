@@ -5,6 +5,28 @@ import { auth } from "@/auth";
 import { removeFile } from "@/lib/storage";
 import { loadProductionForViewer } from "@/lib/productionData";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
+import { canEditProductions } from "@/lib/permissions";
+import { requireProductionAccess } from "@/lib/access";
+import { companyLimit, entityChangeError } from "@/lib/companyScope";
+
+/**
+ * Editing or archiving a production: admins, or staff ticked "Can edit production settings" in
+ * Admin → Users (3 Dec 2026), on productions they can open. Staff can only move it to a company they see.
+ */
+async function editor(id: string, body: Record<string, unknown>): Promise<NextResponse | null> {
+  const session = await auth();
+  const u = session?.user as { id?: string; role?: string; permissions?: string | null } | undefined;
+  if (!u?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (u.role === "admin") return null;
+  if (!canEditProductions(u.role, u.permissions)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const a = await requireProductionAccess(id);
+  if ("error" in a) return a.error;
+  if ("entityId" in body) {
+    const err = entityChangeError(await companyLimit(Number(u.id)), { entityId: body.entityId ? Number(body.entityId) : null });
+    if (err) return NextResponse.json({ error: err }, { status: 403 });
+  }
+  return null;
+}
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,11 +36,10 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth();
-  const role = (session?.user as { role?: string } | undefined)?.role ?? "member";
-  if (role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
+  const denied = await editor(id, body);
+  if (denied) return denied;
   const blank = blanked(body, { name: "The name can't be blank" });
   if (blank) return blank;
   const production = await prisma.production.update({
@@ -49,11 +70,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth();
-  const role = (session?.user as { role?: string } | undefined)?.role ?? "member";
-  if (role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
+  const denied = await editor(id, body);
+  if (denied) return denied;
   const data: Record<string, unknown> = {};
   if (typeof body.archived === "boolean") {
     data.archived = body.archived;

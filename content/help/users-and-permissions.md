@@ -34,6 +34,7 @@ These show for everyone except admins.
 - **Module Access**: tick the areas they can use, such as Business Dev, Productions, Tasks, Finance and Marketing.
 - **Visible Sections**: untick production sections to hide them, such as Budget or Crew. Clients and freelancers have Budget, Crew, Advancing and Links hidden to start with.
 - **Production Access**: **All productions**, or **Team only** with a list to tick the shows they are on.
+- **Can edit production settings** (staff logins only): lets them use a production's **Edit** and **Archive** buttons on the shows they can see. Only admins can delete a production.
 - **Companies they can see**: **All companies**, or **Only these** with the companies ticked. This limits productions, BD, quotes, jobs and company spaces. Records with no company set are hidden from them.
 
 ## Other settings

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Image from "next/image";
 import TasksPanel from "@/components/TasksPanel";
-import { parsePerms } from "@/lib/permissions";
+import { parsePerms, canEditProductions } from "@/lib/permissions";
 import { confirmDialog } from "@/components/Dialogs";
 import { ProductionFields, useProductionLists } from "../ProductionFields";
 import { Modal, Btns, NoAccess, fmtDate, sendJson, STATUS_COLORS, ANN_COLORS, ANN_LABELS, type Production, type TabKey, type TabProps } from "./shared";
@@ -49,6 +49,8 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
   const isAdmin = (session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.role === "admin";
   const userRole = (session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.role ?? "member";
   const canManageTeam = isAdmin || userRole === "member";
+  // Edit and Archive: admins, or staff ticked "Can edit production settings" (Delete stays admin-only)
+  const canEditProd = canEditProductions(userRole, (session?.user as { permissions?: string | null } | undefined)?.permissions ?? null);
   const DEFAULT_HIDDEN: Record<string, string[]> = { client: ["budget", "crew", "advancing", "links"], freelancer: ["budget", "crew", "advancing", "links"] };
   const userPermsHidden = parsePerms((session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.permissions ?? null);
   const hiddenSections = new Set<string>(isAdmin ? [] : (userPermsHidden.hiddenSections ?? DEFAULT_HIDDEN[userRole] ?? []));
@@ -227,11 +229,11 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
           </div>
         </div>
         </div>
-        {isAdmin && (
+        {canEditProd && (
           <div className="flex gap-2 shrink-0">
             <button onClick={() => setEditProd(true)} className="border px-3 py-1.5 rounded text-sm hover:bg-white/5 transition-colors text-white" style={{ borderColor: "var(--psg-card-border)" }}>Edit</button>
             <button onClick={archiveProd} className="border px-3 py-1.5 rounded text-sm transition-colors hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Archive</button>
-            <button onClick={deleteProd} className="border px-3 py-1.5 rounded text-sm transition-colors text-red-400 hover:bg-red-900/20" style={{ borderColor: "rgba(248,113,113,0.3)" }}>Delete</button>
+            {isAdmin && <button onClick={deleteProd} className="border px-3 py-1.5 rounded text-sm transition-colors text-red-400 hover:bg-red-900/20" style={{ borderColor: "rgba(248,113,113,0.3)" }}>Delete</button>}
           </div>
         )}
       </div>

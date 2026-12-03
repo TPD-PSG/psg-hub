@@ -39,7 +39,7 @@ const MODULES = [
   { key: "fun", label: "Fun Corner" },
 ];
 
-type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[] };
+type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean };
 export type User = {
   id: number; name: string; email: string; role: string; avatarUrl?: string | null;
   color?: string | null; permissions: string | null; createdAt: string; costDayRate?: number | null; homeEntityId?: number | null; clientId?: number | null;
@@ -568,6 +568,15 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                             <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Only sees productions they&apos;re added to as a team member</div>
                           </div>
                         </label>
+                        {form.role === "member" && (
+                          <label className="flex items-center gap-3 cursor-pointer pt-2">
+                            <input type="checkbox" checked={!!perms.editProductions} onChange={e => setPerms(p => ({ ...p, editProductions: e.target.checked }))} className="w-4 h-4" />
+                            <div>
+                              <div className="text-sm font-medium">Can edit production settings</div>
+                              <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Edit and archive the productions they can see (name, dates, venue…). Only admins can delete one.</div>
+                            </div>
+                          </label>
+                        )}
                       </div>
                       {!perms.allProductions && allProductions.length > 0 && (
                         <div className="mt-3 rounded-lg border max-h-48 overflow-y-auto" style={{ borderColor: "var(--psg-card-border)", backgroundColor: "var(--psg-dark-bg)" }}>

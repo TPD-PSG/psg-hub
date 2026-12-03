@@ -25,12 +25,14 @@ export default () => run("staffing-costers", async ({ db, users, login, results 
   ok(t.departments.find(d => d.id === "lx").total === 562.5 && t.departments.find(d => d.id === "lx").days === 2.5, "department totals");
   ok(t.total === 1450 && t.days === 5, "grand total £1,450 over 5 days");
   ok(t.perDay.find(d => d.id === "d1").people === 3 && t.perDay.find(d => d.id === "d1").cost === 730, "each day: people and cost");
-  let c = cleanContent({ ...pure, rows: [{ ...pure.rows[0], days: { d1: 0.3 } }] });
-  ok("error" in c, "a day is worked in quarters");
-  c = cleanContent({ ...pure, rows: [{ ...pure.rows[0], days: { d1: 3 } }] });
-  ok("error" in c, "no more than 2 in one day");
+  let c = cleanContent({ ...pure, rows: [{ ...pure.rows[0], days: { d1: 3, d2: 12.5 } }] });
+  ok(!("error" in c) && c.data.rows[0].days.d1 === 3 && c.data.rows[0].days.d2 === 12.5, "a cell can be more than 2 (e.g. 3 people on one position)");
+  ok(costerTotals(c.data).rows[0].total === 5502.5, "…and is costed as days × rate");
+  ok("error" in cleanContent({ ...pure, rows: [{ ...pure.rows[0], days: { d1: 100 } }] }) && "error" in cleanContent({ ...pure, rows: [{ ...pure.rows[0], days: { d1: "lots" } }] }), "but a number, and no more than 99");
   ok("error" in cleanContent({ ...pure, rows: [{ ...pure.rows[0], rate: -5 }] }), "a rate can't be negative");
-  ok("error" in cleanContent({ ...pure, rows: [{ ...pure.rows[0], position: " " }] }), "every row needs a position");
+  c = cleanContent({ ...pure, rows: [{ id: "r9", deptId: "carp", position: " ", rate: "", days: { d1: "", d2: null } }, { ...pure.rows[0], rate: "£1,250" }] });
+  ok(!("error" in c) && c.data.rows[0].position === "" && c.data.rows[0].rate === null && !Object.keys(c.data.rows[0].days).length && c.data.rows[1].rate === 1250, "blank positions, rates and cells are fine; a rate can be typed as £1,250");
+  ok(costerTotals({ ...pure, rows: [{ ...pure.rows[0], rate: "£1,000" }] }).rows[0].total === 2500, "the totals read £1,000 while it's being typed");
   ok("error" in cleanContent({ ...pure, rows: [{ ...pure.rows[0], deptId: "nope" }] }), "every row needs a department on the coster");
   ok("error" in cleanContent({ ...pure, departments: [...pure.departments, { id: "x2", name: "lighting", code: null }] }), "a department can't be on twice");
   ok("error" in cleanContent({ ...pure, days: [{ id: "d1", label: "x", date: "3rd March" }] }), "a day's date must be a date");
@@ -95,7 +97,7 @@ export default () => run("staffing-costers", async ({ db, users, login, results 
       ],
     };
     ok((await send(m, `/api/costers/${id}`, "PUT", { content: { ...content, rows: [{ ...content.rows[0], crewId: 99999999 }] } })).status === 400, "only people on the crew list");
-    ok((await send(m, `/api/costers/${id}`, "PUT", { content: { ...content, rows: [{ ...content.rows[0], days: { [d1.id]: 0.3 } }] } })).status === 400, "bad days are refused");
+    ok((await send(m, `/api/costers/${id}`, "PUT", { content: { ...content, rows: [{ ...content.rows[0], days: { [d1.id]: "x" } }] } })).status === 400, "bad days are refused");
     r = await send(m, `/api/costers/${id}`, "PUT", { content });
     g = await json(r);
     ok(r.status === 200 && g.totals.total === 1627.5 && g.content.rows.length === 3, "saved: £1,627.50 (Sound and Video taken off)");

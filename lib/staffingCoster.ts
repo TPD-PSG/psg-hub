@@ -22,7 +22,10 @@ let seq = 0;
 export const newId = () => `${Date.now().toString(36)}${(seq++ % 1296).toString(36).padStart(2, "0")}${Math.random().toString(36).slice(2, 6)}`;
 const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : null);
 
-/** Check and tidy what the editor sends. Unknown ids are dropped; days worked are 0 to 2 in quarters. */
+/**
+ * Check and tidy what the editor sends. Unknown ids are dropped. A cell is 0 to 99 (to 2 decimal
+ * places: days, or more than one person's days). Blank cells, positions, names and rates are fine.
+ */
 export function cleanContent(b: Record<string, unknown>): { data: CosterContent } | { error: string } {
   const rawDays = Array.isArray(b.days) ? b.days : [];
   const rawDepts = Array.isArray(b.departments) ? b.departments : [];
@@ -49,23 +52,24 @@ export function cleanContent(b: Record<string, unknown>): { data: CosterContent 
   for (const r of rawRows as Record<string, unknown>[]) {
     if (!r || !isId(r.id) || rows.some(x => x.id === r.id)) return { error: "A row is missing its id" };
     if (!isId(r.deptId) || !deptIds.has(r.deptId)) return { error: "Every row needs a department" };
-    const position = str(r.position, 80);
-    if (!position) return { error: "Give every row a position" };
+    const position = str(r.position, 80) ?? "";
+    const what = position || "A row with no position";
     let rate: number | null = null;
-    if (r.rate != null && r.rate !== "") {
-      rate = Number(r.rate);
-      if (!Number.isFinite(rate) || rate < 0 || rate > 100000) return { error: `${position}: the rate must be a number of 0 or more` };
+    const rawRate = typeof r.rate === "string" ? r.rate.replace(/[£,\s]/g, "") : r.rate;
+    if (rawRate != null && rawRate !== "") {
+      rate = Number(rawRate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100000) return { error: `${what}: the rate must be a number of 0 or more` };
       rate = r2(rate);
     }
     const worked: Record<string, number> = {};
     for (const [k, v] of Object.entries((r.days && typeof r.days === "object" ? r.days : {}) as Record<string, unknown>)) {
       if (!dayIds.has(k) || v === "" || v == null) continue;
       const n = Number(v);
-      if (!Number.isFinite(n) || n < 0 || n > 2 || Math.round(n * 4) !== n * 4) return { error: `${position}: a day is 0 to 2, in quarters (e.g. 0.5 or 1)` };
-      if (n) worked[k] = n;
+      if (!Number.isFinite(n) || n < 0 || n > 99) return { error: `${what}: each cell is a number from 0 to 99 (e.g. 0.5, 1 or 3)` };
+      if (n) worked[k] = r2(n);
     }
     const crewId = r.crewId == null || r.crewId === "" ? null : Number(r.crewId);
-    if (crewId !== null && !(Number.isInteger(crewId) && crewId > 0)) return { error: `${position}: pick someone from the crew list` };
+    if (crewId !== null && !(Number.isInteger(crewId) && crewId > 0)) return { error: `${what}: pick someone from the crew list` };
     rows.push({ id: r.id, deptId: r.deptId, position, crewId, name: crewId ? null : str(r.name, 80), rate, days: worked });
   }
   const notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim().slice(0, 2000) : null;
@@ -75,7 +79,7 @@ export function cleanContent(b: Record<string, unknown>): { data: CosterContent 
 /** Days worked and cost: per row, per department and in all. */
 export function costerTotals(c: Pick<CosterContent, "departments" | "rows" | "days">) {
   const dayIds = new Set(c.days.map(d => d.id));
-  const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; }; // the editor holds what's being typed
+  const n = (v: unknown) => { const x = Number(typeof v === "string" ? v.replace(/[£,\s]/g, "") : v); return Number.isFinite(x) ? x : 0; }; // the editor holds what's being typed (e.g. "£1,250")
   const rows = c.rows.map(r => {
     const days = r2(Object.entries(r.days).filter(([k]) => dayIds.has(k)).reduce((a, [, v]) => a + n(v), 0));
     return { id: r.id, deptId: r.deptId, days, total: r2(days * n(r.rate)) };

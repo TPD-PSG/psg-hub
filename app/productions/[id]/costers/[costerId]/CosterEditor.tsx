@@ -335,7 +335,7 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
           </tbody>
         </table>
       </div>
-      <p className="text-xs" style={muted}>Each day: 1 for a full day, 0.5 for half (quarters and up to 2 are fine). Contingency rows are just positions. Totals are ex VAT.</p>
+      <p className="text-xs" style={muted}>Each day: 1 for a full day, 0.5 for half, or more (e.g. 3 for three people on one position). Leave cells blank where nobody&apos;s needed. Contingency rows are just positions. Totals are ex VAT.</p>
 
       <div style={card} className="p-4 space-y-2">
         <label className="text-sm font-semibold text-white" htmlFor="coster-notes">Notes on the coster</label>

@@ -25,6 +25,7 @@ const btn: React.CSSProperties = { backgroundColor: "var(--psg-blue)", color: "#
 const btnLine: React.CSSProperties = { border: "1px solid var(--psg-card-border)", color: "#fff", borderRadius: 6, padding: "8px 14px", fontSize: 13, fontWeight: 600 };
 const money = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const fmtShort = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const STATUS_TONE: Record<CosterStatus, React.CSSProperties> = {
   draft: { background: "rgba(255,255,255,0.08)", color: "#fff" },
   sent: { background: "rgba(245,158,11,0.18)", color: "#fcd34d" },
@@ -52,6 +53,7 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
   const [panel, setPanel] = useState<null | "client" | "psg" | "manual" | "changes">(null);
   const [form, setForm] = useState({ name: "", email: "", approverId: "", agreedBy: "", date: new Date().toISOString().slice(0, 10), note: "" });
   const [missing, setMissing] = useState(false);
+  const [datesOpen, setDatesOpen] = useState(false);
 
   const take = useCallback((o: Out) => { setC(o); setName(o.name); setContent(o.content); setDirty(false); }, []);
   useEffect(() => {
@@ -104,6 +106,29 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
     const date = lastDate ? new Date(Date.parse(`${lastDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : null;
     edit(x => ({ ...x, days: [...x.days, { id: newId(), label: "", date }] }));
   }
+  const plusDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const setDay = (id: string, patch: Partial<{ label: string; date: string | null }>) => edit(x => ({ ...x, days: x.days.map(y => (y.id === id ? { ...y, ...patch } : y)) }));
+  function addDays(n: number) {
+    edit(x => {
+      let last = [...x.days].reverse().find(d => d.date)?.date ?? null;
+      const more = Array.from({ length: Math.max(1, Math.min(n, 31)) }, () => { last = last ? plusDays(last, 1) : null; return { id: newId(), label: "", date: last }; });
+      return { ...x, days: [...x.days, ...more] };
+    });
+  }
+  const moveDay = (id: string, by: -1 | 1) => edit(x => {
+    const i = x.days.findIndex(d => d.id === id), j = i + by;
+    if (i < 0 || j < 0 || j >= x.days.length) return x;
+    const days = [...x.days]; [days[i], days[j]] = [days[j], days[i]];
+    return { ...x, days };
+  });
+  /** Move every dated day so the first one lands on `start`, keeping the gaps between them. */
+  function shiftDates(start: string) {
+    const first = content!.days.find(d => d.date)?.date;
+    if (!first || !start) return;
+    const by = Math.round((Date.parse(`${start}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86_400_000);
+    if (by) edit(x => ({ ...x, days: x.days.map(d => (d.date ? { ...d, date: plusDays(d.date, by) } : d)) }));
+  }
+  const sortDays = () => edit(x => ({ ...x, days: [...x.days].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")) }));
   async function removeDay(id: string) {
     const used = content!.rows.some(r => r.days[id]);
     if (used && !(await confirmDialog("Remove this day? The days worked on it go too.", { confirmLabel: "Remove day" }))) return;
@@ -152,6 +177,46 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
       {/* Sign-off */}
       <SignOff c={c} panel={panel} setPanel={setPanel} form={form} setForm={setForm} approvers={approvers} act={act} U={U} />
 
+      {/* The dates: labels, dates, order; add or remove days */}
+      <div style={card} className="p-3">
+        <div className="flex flex-wrap items-center gap-2 justify-between">
+          <button type="button" onClick={() => setDatesOpen(o => !o)} className="text-sm font-semibold text-white">
+            {datesOpen ? "▾" : "▸"} Dates <span className="font-normal" style={muted}>· {content.days.length} {content.days.length === 1 ? "day" : "days"}{(() => { const ds = content.days.map(d => d.date).filter(Boolean).sort() as string[]; return ds.length ? `, ${fmtShort(ds[0])} to ${fmtShort(ds[ds.length - 1])}` : ""; })()}</span>
+          </button>
+          {!datesOpen && <button type="button" onClick={() => setDatesOpen(true)} disabled={locked} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>Change dates</button>}
+        </div>
+        {datesOpen && (
+          <div className="mt-3 space-y-3">
+            {locked && <p className="text-xs" style={muted}>It&apos;s waiting for sign-off. Take it back to change the dates.</p>}
+            <div className="space-y-1.5">
+              {content.days.map((d, i) => (
+                <div key={d.id} className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs w-6 text-right" style={muted}>{i + 1}</span>
+                  <input aria-label={`Label for day ${i + 1}`} value={d.label} maxLength={30} placeholder="e.g. Travel / In, Reh / Perf" disabled={locked} onChange={e => setDay(d.id, { label: e.target.value })} style={{ ...field, width: 200 }} />
+                  <input aria-label={`Date for day ${i + 1}`} type="date" value={d.date ?? ""} disabled={locked} onChange={e => setDay(d.id, { date: e.target.value || null })} style={{ ...field, width: 150 }} />
+                  <span className="text-xs w-9" style={muted}>{d.date ? WD[new Date(`${d.date}T00:00:00Z`).getUTCDay()] : "No date"}</span>
+                  <button type="button" disabled={locked || i === 0} onClick={() => moveDay(d.id, -1)} aria-label={`Move day ${i + 1} earlier`} className="text-xs px-1.5" style={muted}>↑</button>
+                  <button type="button" disabled={locked || i === content.days.length - 1} onClick={() => moveDay(d.id, 1)} aria-label={`Move day ${i + 1} later`} className="text-xs px-1.5" style={muted}>↓</button>
+                  <button type="button" disabled={locked} onClick={() => removeDay(d.id)} className="text-xs" style={{ color: "#fca5a5" }}>Remove</button>
+                </div>
+              ))}
+            </div>
+            {!locked && (
+              <div className="flex flex-wrap items-end gap-3 pt-2 border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                <button type="button" onClick={() => addDays(1)} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>+ Add a day</button>
+                <button type="button" onClick={() => addDays(7)} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>+ Add a week</button>
+                <button type="button" onClick={sortDays} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>Put in date order</button>
+                {content.days.some(d => d.date) && (
+                  <label className="text-xs flex items-center gap-2" style={muted}>Move all the dates to start on
+                    <input type="date" aria-label="New first date" value={content.days.find(d => d.date)?.date ?? ""} onChange={e => shiftDates(e.target.value)} style={{ ...field, width: 150 }} />
+                  </label>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* The grid */}
       <div style={card} className="overflow-x-auto">
         <table className="text-sm" style={{ borderCollapse: "separate", borderSpacing: 0, minWidth: "100%" }}>
@@ -162,16 +227,15 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
               <th className="px-1 py-2 text-xs font-semibold" style={muted}>PLI?</th>
               <th className="px-1 py-2 text-xs font-semibold" style={muted}>Rate</th>
               {content.days.map(d => (
-                <th key={d.id} className="px-1 py-1 align-bottom" style={{ minWidth: 70 }}>
-                  <div className="flex flex-col gap-1 items-center">
-                    <button type="button" className="text-[10px] leading-none" style={{ color: "#fca5a5" }} onClick={() => removeDay(d.id)} aria-label="Remove this day" disabled={locked}>✕</button>
-                    <input aria-label="Day label" value={d.label} maxLength={30} placeholder="Label" disabled={locked} onChange={e => edit(x => ({ ...x, days: x.days.map(y => (y.id === d.id ? { ...y, label: e.target.value } : y)) }))} style={{ ...field, padding: "3px 4px", fontSize: 11, textAlign: "center", textTransform: "uppercase", width: 74 }} />
-                    <input aria-label="Day date" type="date" value={d.date ?? ""} disabled={locked} onChange={e => edit(x => ({ ...x, days: x.days.map(y => (y.id === d.id ? { ...y, date: e.target.value || null } : y)) }))} style={{ ...field, padding: "3px 2px", fontSize: 10, width: 74 }} />
+                <th key={d.id} className="px-1 py-1 align-bottom" style={{ minWidth: 58 }}>
+                  <button type="button" onClick={() => setDatesOpen(true)} title="Change the dates" className="flex flex-col items-center w-full rounded hover:bg-white/5 px-1 py-1">
+                    <span className="text-[10px] font-semibold uppercase leading-tight text-center" style={{ color: "#c7d2fe", maxWidth: 70 }}>{d.label || "\u00a0"}</span>
                     <span className="text-[11px] font-semibold text-white">{d.date ? WD[new Date(`${d.date}T00:00:00Z`).getUTCDay()] : "No date"}</span>
-                  </div>
+                    <span className="text-[10px]" style={muted}>{d.date ? `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}/${d.date.slice(2, 4)}` : "\u00a0"}</span>
+                  </button>
                 </th>
               ))}
-              <th className="px-1 py-2 align-bottom"><button type="button" onClick={addDay} disabled={locked} className="text-xs font-semibold whitespace-nowrap" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>+ Day</button></th>
+              <th className="px-1 py-2 align-bottom"><button type="button" onClick={() => { addDay(); setDatesOpen(true); }} disabled={locked} className="text-xs font-semibold whitespace-nowrap" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>+ Day</button></th>
               <th className="px-2 py-2 text-xs font-semibold" style={muted}>Days</th>
               <th className="px-2 py-2 text-right text-xs font-semibold" style={muted}>Total</th>
               <th />

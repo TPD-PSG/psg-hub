@@ -40,7 +40,7 @@ Pick the first day and how many days to show. The first column is always **Paper
 
 ### Filling it in
 
-- **Days:** each day has a label (Travel / In, In, Reh / Perf, Prep…) and a date. Click **+ Day** to add one, or ✕ to remove it.
+- **Dates:** open **Dates** above the grid (or click a day's heading) to change each day's label (Travel / In, In, Reh / Perf, Prep…) and date. You can move a day up or down, remove it, add a day or a week, put the days in date order, or move every date to a new start (the gaps between them stay the same).
 - **Departments:** each department has its own account code. Add one with **+ Department**.
 - **Positions:** add a position with **+ Position**. For each one, pick a person from the crew list, type a name, or leave it as not yet chosen.
 - **Days worked:** type 1 for a full day or 0.5 for a half (quarters are allowed). **Fill** puts 1 on every dated day.
@@ -49,7 +49,7 @@ Pick the first day and how many days to show. The first column is always **Paper
 
 The notes cover travel and hotels. By default they say travel is charged at **£0.55 a mile** or a standard class rail fare.
 
-**Download PDF** gives a landscape copy laid out like the spreadsheet.
+**Download PDF** gives a landscape copy laid out like the spreadsheet. When there are more days than fit across one page, the rest carry on over the next pages, each with the names, rates and totals repeated.
 
 ### Signing it off
 

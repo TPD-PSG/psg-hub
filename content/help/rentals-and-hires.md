@@ -225,6 +225,19 @@ To record results, go to **Repairs → Inspections**:
 
 The page shows how many are failed, overdue, never done and due soon, and lists the units that need doing.
 
+## Reports
+
+**Reports** (in the space's menu) shows how the space is doing over a period. Pick **Last 12 months**, **This year**, **Last year** or **This month**, or set your own dates (up to 3 years).
+
+A hire counts in the month its kit **goes out**. Confirmed, out and returned hires are revenue; quotes show separately as **pipeline**; cancelled hires don't count. All figures are ex VAT.
+
+- **Revenue**: by month (with the pipeline beside it), by client, and by category (kit by its category after discounts, then crew and other charges).
+- **Margin**: each hire's revenue less what it cost us: the cost of its charges (crew pay included), its sub-hires, and repairs to kit damaged on it. What the client was charged for damage is in the revenue. Click a hire to open it.
+- **Kit use**: for each product, the unit-days it was booked (on confirmed, out and returned hires, less anything sub-hired) out of the unit-days you owned it, its revenue, repair costs, and its revenue against its replacement cost. Products that were never out are marked.
+- **Crew**: everyone booked on a hire in the period, with the jobs they did, their pay and what the client was charged for them.
+
+The tiles at the top give the totals. Each table has **Download CSV** (for Excel) and **Download PDF** (in PSG's letterhead).
+
 ## The Crew page
 
 - **Diary**: every crew job on this space's hires for the next three months, with who's booked and how many places are still to fill. Click a hire to ask people and book them.

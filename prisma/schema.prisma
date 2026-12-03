@@ -11,6 +11,9 @@ model User {
   rentalChecksDone    RentalCheckRecord[]  @relation("RentalCheckBy")
   rentalRepairsOpened RentalRepair[]       @relation("RentalRepairBy")
   rentalRepairsClosed RentalRepair[]       @relation("RentalRepairClosedBy")
+  rentalCountsStarted RentalCount[]        @relation("RentalCountBy")
+  rentalCountsClosed  RentalCount[]        @relation("RentalCountClosedBy")
+  rentalCountScans    RentalCountScan[]
   financeFlagsRaised  FinanceFlag[]        @relation("FinanceFlagBy")
   financeFlagsDone    FinanceFlag[]        @relation("FinanceFlagDoneBy")
   crewJobs            CrewJob[]            @relation("CrewJobBy")
@@ -544,6 +547,8 @@ model Entity {
   complianceItems     ComplianceItem[]
   spaceKind           String               @default("workshop") // workshop (TWS) | rentals (PSG Rentals & Crew): which tools its space shows
   rentalProducts      RentalProduct[]
+  rentalSites         RentalSite[]
+  rentalCounts        RentalCount[]
   rentalPackages      RentalPackage[]
   rentalHires         RentalHire[]
   crewRates           CrewRate[]
@@ -2756,7 +2761,10 @@ model RentalUnit {
   hireUnits    RentalHireUnit[]
   checkRecords RentalCheckRecord[]
   repairs      RentalRepair[]
-  location     String? // warehouse bay or shelf
+  location     String? // where it lives, as text: "Site · Bay" kept in step with locationId, or an old typed shelf
+  locationId   Int? // its set place (stock locations, 3 Dec 2026)
+  place        RentalLocation?     @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  countScans   RentalCountScan[]
   purchasedAt  DateTime?
   purchaseCost Float?
   notes        String?
@@ -2766,6 +2774,7 @@ model RentalUnit {
 
   @@index([productId])
   @@index([containerId])
+  @@index([locationId])
 }
 
 // A ready-made group of products for quoting (e.g. "Small PA"): adding it to a hire adds its lines
@@ -3243,4 +3252,82 @@ model RentalRepair {
 
   @@index([entityId, status])
   @@index([unitId])
+}
+
+// ── Stock locations and counts (Rentals & Crew, 3 Dec 2026) ─────────────────────────────────────
+// Sites (buildings or stores), each with a set list of places (bays, shelves); every unit can sit
+// in one. A count scans what's actually there; units not found go on a review list for a lead.
+model RentalSite {
+  id        Int              @id @default(autoincrement())
+  entityId  Int
+  entity    Entity           @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  name      String
+  address   String?
+  archived  Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  locations RentalLocation[]
+  counts    RentalCount[]
+
+  @@index([entityId])
+}
+
+model RentalLocation {
+  id        Int               @id @default(autoincrement())
+  siteId    Int
+  site      RentalSite        @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  name      String // "Bay A · Shelf 3"
+  code      String            @unique // on its label: LOC-<id>
+  archived  Boolean           @default(false)
+  createdAt DateTime          @default(now())
+  units     RentalUnit[]
+  counts    RentalCount[]
+  scans     RentalCountScan[] @relation("CountScanAt")
+  movedFrom RentalCountScan[] @relation("CountScanFrom")
+
+  @@index([siteId])
+}
+
+model RentalCount {
+  id          Int               @id @default(autoincrement())
+  entityId    Int
+  entity      Entity            @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  scope       String // all | site | location | category
+  siteId      Int?
+  site        RentalSite?       @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  locationId  Int?
+  location    RentalLocation?   @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  category    String?
+  note        String?
+  status      String            @default("counting") // counting | review | closed | cancelled
+  startedById Int?
+  startedBy   User?             @relation("RentalCountBy", fields: [startedById], references: [id], onDelete: SetNull)
+  closedById  Int?
+  closedBy    User?             @relation("RentalCountClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  closedAt    DateTime?
+  result      String? // JSON when closed: what was expected, found, moved and what happened to each missing unit
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  scans       RentalCountScan[]
+
+  @@index([entityId, status])
+}
+
+model RentalCountScan {
+  id             Int             @id @default(autoincrement())
+  countId        Int
+  count          RentalCount     @relation(fields: [countId], references: [id], onDelete: Cascade)
+  unitId         Int
+  unit           RentalUnit      @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  locationId     Int? // where it was found
+  location       RentalLocation? @relation("CountScanAt", fields: [locationId], references: [id], onDelete: SetNull)
+  fromLocationId Int? // where the Hub had it, when it was found somewhere else (and moved)
+  fromLocation   RentalLocation? @relation("CountScanFrom", fields: [fromLocationId], references: [id], onDelete: SetNull)
+  inCaseId       Int? // counted because its case was scanned
+  wasExpected    Boolean         @default(true) // the Hub had it in what's being counted before it was scanned
+  note           String? // "was marked lost", "out on H-12"…
+  scannedById    Int?
+  scannedBy      User?           @relation(fields: [scannedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+
+  @@unique([countId, unitId])
 }

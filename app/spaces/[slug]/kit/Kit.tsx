@@ -11,7 +11,7 @@ import { RentalsHeader, Chip, api, th, td } from "@/components/rentals/shared";
 import { gbp, day, HIRE_TONE, HIRE_LABEL, type RentalsData, type Product } from "@/components/rentals/format";
 import { ProductChecks, CheckChips, type Check, type CheckState } from "@/components/rentals/Inspections";
 
-type Unit = { id: number; barcode: string; serial: string | null; status: string; location: string | null; notes: string | null; containerId: number | null;
+type Unit = { id: number; barcode: string; serial: string | null; status: string; location: string | null; locationId?: number | null; notes: string | null; containerId: number | null;
   container: { id: number; barcode: string; product: { name: string } } | null; contents: { id: number; barcode: string; product: { name: string } }[];
   hireUnits?: { hire: { id: number; number: string; title: string } }[]; checks?: CheckState[]; repair?: { id: number; fault: string } | null };
 type Detail = Product & { units: Unit[]; checks: Check[]; hireLines: { id: number; quantity: number; hire: { id: number; number: string; title: string; status: string; outDate: string; returnDate: string } }[] };
@@ -19,6 +19,7 @@ type Form = { id?: number; name: string; category: string; manufacturer: string;
 
 const blank = (): Form => ({ name: "", category: "", manufacturer: "", model: "", dayRate: "", weekRate: "", replacementCost: "", weightKg: "", powerW: "", isCase: false, notes: "", count: "1", barcodes: "" });
 const num = (v: number | null) => (v == null ? "" : String(v));
+type Sites = { id: number; name: string; archived: boolean; locations: { id: number; name: string; archived: boolean }[] }[];
 
 export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; openId: number | null; q: string }) {
   const [data, setData] = useState(initial);
@@ -31,6 +32,8 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
   const [addUnits, setAddUnits] = useState({ count: "1", barcodes: "" });
   const [busy, setBusy] = useState(false);
   const S = `/api/spaces/${space.slug}/rentals`;
+  const [sites, setSites] = useState<Sites>([]); // set places for units (stock locations)
+  useEffect(() => { api<{ sites: Sites }>(`${S}/locations`).then(d => d && setSites(d.sites)); }, [S]);
 
   const reload = async () => { const d = await api<RentalsData>(S); if (d) setData(d); };
   const openProduct = async (id: number, barcode?: string) => {
@@ -180,7 +183,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
               <h3 className="font-bold text-sm">Units ({open.units.length})</h3>
               <div className="overflow-x-auto">
                 <table className="w-full" style={{ borderCollapse: "collapse" }}>
-                  <thead><tr><th style={th}>Barcode</th><th style={th}>Status</th><th style={th}>Serial · shelf</th><th style={th}>{open.isCase ? "Holds" : "Case"}</th><th style={th}><span className="sr-only">Remove</span></th></tr></thead>
+                  <thead><tr><th style={th}>Barcode</th><th style={th}>Status</th><th style={th}>Serial · place</th><th style={th}>{open.isCase ? "Holds" : "Case"}</th><th style={th}><span className="sr-only">Remove</span></th></tr></thead>
                   <tbody>{open.units.map(u => (
                     <tr key={u.id} style={hit === u.barcode ? { background: "var(--tws-accent-light)" } : undefined}>
                       <td style={{ ...td, fontFamily: "ui-monospace, monospace", fontWeight: 700 }}>{u.barcode}</td>
@@ -191,7 +194,10 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
                         <CheckChips checks={u.checks ?? []} /></td>
                       <td style={td}>
                         <input aria-label={`Serial of ${u.barcode}`} style={{ ...input, padding: "4px 6px" }} defaultValue={u.serial ?? ""} placeholder="Serial" onBlur={e => e.target.value !== (u.serial ?? "") && unit(u, { serial: e.target.value })} />
-                        <input aria-label={`Shelf of ${u.barcode}`} style={{ ...input, padding: "4px 6px", marginTop: 4 }} defaultValue={u.location ?? ""} placeholder="Shelf" onBlur={e => e.target.value !== (u.location ?? "") && unit(u, { location: e.target.value })} />
+                        <select aria-label={`Place of ${u.barcode}`} style={{ ...input, padding: "4px 6px", marginTop: 4 }} value={u.locationId ?? ""} onChange={e => unit(u, { locationId: e.target.value ? Number(e.target.value) : null })}>
+                          <option value="">{u.location && !u.locationId ? `Typed shelf: ${u.location}` : "No place"}</option>
+                          {sites.filter(si => !si.archived).map(si => <optgroup key={si.id} label={si.name}>{si.locations.filter(l => !l.archived || l.id === u.locationId).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>)}
+                        </select>
                       </td>
                       <td style={td}>{open.isCase ? (u.contents.length ? u.contents.map(c => c.barcode).join(", ") : <span style={muted}>Empty</span>)
                         : <input aria-label={`Case for ${u.barcode}`} style={{ ...input, padding: "4px 6px" }} defaultValue={u.container?.barcode ?? ""} placeholder="Case barcode" onBlur={e => e.target.value.trim().toUpperCase() !== (u.container?.barcode ?? "") && unit(u, { case: e.target.value })} />}</td>

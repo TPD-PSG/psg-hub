@@ -1,9 +1,10 @@
-// One unit: its barcode, serial, status (available, in repair, lost, retired), shelf, and the case it's packed in.
+// One unit: its barcode, serial, status (available, in repair, lost, retired), its place (or typed shelf), and the case it's packed in.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
 import { unitFields } from "@/lib/rentalFields";
 import { cleanBarcode } from "@/lib/rentals";
+import { findPlace, placeText } from "@/lib/rentalStock";
 
 const load = (id: number) => prisma.rentalUnit.findUnique({ where: { id }, select: { id: true, product: { select: { entityId: true, isCase: true } } } });
 
@@ -33,6 +34,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       f.data.containerId = c.id;
     }
   }
+  // Its place: { locationId } (null takes it off any place). Typing a shelf as text takes it off its place.
+  if ("locationId" in b) {
+    if (b.locationId == null || b.locationId === "") { f.data.locationId = null; f.data.location = null; }
+    else {
+      const p = await findPlace(u.product.entityId, Number(b.locationId));
+      if (!p) return bad("Pick a place that's in use");
+      f.data.locationId = p.id; f.data.location = placeText(p.site.name, p.name);
+    }
+  } else if ("location" in f.data) f.data.locationId = null;
   return NextResponse.json(await prisma.rentalUnit.update({ where: { id: u.id }, data: f.data }));
 }
 

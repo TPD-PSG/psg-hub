@@ -27,6 +27,7 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
     { href: `${base}/availability`, label: "Availability" },
     { href: `${base}/warehouse`, label: "Warehouse" },
     { href: `${base}/kit`, label: "Kit" },
+    { href: `${base}/stock`, label: "Stock" },
     { href: `${base}/repairs`, label: "Repairs" },
     { href: `${base}/packages`, label: "Packages" },
     { href: `${base}/crew`, label: "Crew" },

@@ -36,7 +36,7 @@ Click **+ Add product** and fill in:
 Click a product to see its units. For each unit you can set:
 
 - **Status**: Available, In repair, Lost or Retired. Only available units count towards what can go out.
-- **Serial** number and **shelf**.
+- **Serial** number and **place**: pick the bay or shelf it lives in (see **Stock: places and counts**).
 - **Case**: the barcode of the case it's packed in.
 
 To add more units later, use **Add units** at the bottom of the product. Delete a unit only if it was added by mistake. For real kit that's gone, mark it **Lost** or **Retired** so its history stays.
@@ -190,6 +190,35 @@ Open a hire from **Out now** and choose **Check in**, then scan each unit as it 
 When every unit is back (or marked missing), the hire is marked **Returned** automatically. A hire can't be marked returned or cancelled while units are still out.
 
 Damage photos also show on the hire itself, under **Damage photos**, with each unit's barcode. They're for the rentals team only: client logins don't see them. Deleting a photo can't be undone.
+
+## Stock: places and counts
+
+Open **Stock** from the space's menu. It has three tabs.
+
+### Places
+
+Add each **site** (the warehouse, an overflow store, a venue store), then its places, one a line: for example `Bay A · Shelf 1`. Every place gets a label code like `LOC-0012`. **Print labels** gives a sheet of QR labels for a site, 8 to an A4 page; stick them on the bays and shelves.
+
+Rename a site or place by typing over its name; every unit in it follows. **Stop using** hides a place from the pickers (move its kit out first). A place can only be deleted if it's empty and has never been in a count.
+
+If people typed shelves on units before places existed, they're listed under **Shelves typed on units**. Tick them, pick a site, and each becomes a place with its units in it.
+
+### Move kit
+
+Scan a place's label (or pick the place), then scan everything going there. A case brings everything packed in it. You can also set a unit's place on **Kit**.
+
+### Counts
+
+**Start a count** of one place, a whole site, a category, or everything. Then scan what you find, with a handheld scanner or the phone's camera:
+
+- Scan a place's label to say where you are.
+- Kit the Hub had somewhere else **moves to where you found it**, and the count notes where it was.
+- Scanning a case counts everything packed in it.
+- Kit out on a hire, or away at a supplier for repair, isn't expected on the shelf, so it's never "missing".
+- A unit marked lost that turns up goes back in stock.
+- **Take back** undoes a mis-scan, and puts the unit back where it was.
+
+**Finish counting** when you're done. Anything not found goes on the review list. A **lead** (someone an admin has ticked under **Count leads** at the bottom of the Counts tab; until anyone is, Hub admins) ticks which are lost and closes the count; the rest are left as they are. Nothing is marked lost until a lead closes it. Closed counts stay on the list with what was decided.
 
 ## Repairs
 

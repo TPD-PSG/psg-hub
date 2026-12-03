@@ -54,6 +54,9 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
   const [form, setForm] = useState({ name: "", email: "", approverId: "", agreedBy: "", date: new Date().toISOString().slice(0, 10), note: "" });
   const [missing, setMissing] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
+  const [dragDay, setDragDay] = useState<string | null>(null);
+  const [overDay, setOverDay] = useState<string | null>(null);
+  const [gripDay, setGripDay] = useState<string | null>(null); // drags start from the ⠿ handle only, so the boxes stay easy to type in
 
   const take = useCallback((o: Out) => { setC(o); setName(o.name); setContent(o.content); setDirty(false); }, []);
   useEffect(() => {
@@ -128,6 +131,20 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
     const by = Math.round((Date.parse(`${start}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86_400_000);
     if (by) edit(x => ({ ...x, days: x.days.map(d => (d.date ? { ...d, date: plusDays(d.date, by) } : d)) }));
   }
+  /** Drag and drop in the Dates panel: put the dragged day where it was dropped. */
+  const dropDay = (onto: string) => {
+    const from = dragDay;
+    setDragDay(null); setOverDay(null);
+    if (!from || from === onto) return;
+    edit(x => {
+      const days = [...x.days];
+      const i = days.findIndex(d => d.id === from), j = days.findIndex(d => d.id === onto);
+      if (i < 0 || j < 0) return x;
+      const [moved] = days.splice(i, 1);
+      days.splice(j, 0, moved);
+      return { ...x, days };
+    });
+  };
   const sortDays = () => edit(x => ({ ...x, days: [...x.days].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")) }));
   async function removeDay(id: string) {
     const used = content!.rows.some(r => r.days[id]);
@@ -190,7 +207,15 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
             {locked && <p className="text-xs" style={muted}>It&apos;s waiting for sign-off. Take it back to change the dates.</p>}
             <div className="space-y-1.5">
               {content.days.map((d, i) => (
-                <div key={d.id} className="flex flex-wrap items-center gap-2">
+                <div key={d.id} className="flex flex-wrap items-center gap-2 rounded"
+                  draggable={!locked && gripDay === d.id}
+                  onDragStart={e => { setDragDay(d.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", d.id); }}
+                  onDragOver={e => { if (!dragDay) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overDay !== d.id) setOverDay(d.id); }}
+                  onDragLeave={() => { if (overDay === d.id) setOverDay(null); }}
+                  onDrop={e => { e.preventDefault(); dropDay(d.id); }}
+                  onDragEnd={() => { setDragDay(null); setOverDay(null); setGripDay(null); }}
+                  style={{ opacity: dragDay === d.id ? 0.4 : 1, boxShadow: overDay === d.id && dragDay !== d.id ? "inset 0 2px 0 #93c5fd" : undefined }}>
+                  {!locked && <span aria-hidden title="Drag to move" onMouseDown={() => setGripDay(d.id)} onMouseUp={() => setGripDay(null)} className="cursor-grab select-none text-sm px-1" style={muted}>⠿</span>}
                   <span className="text-xs w-6 text-right" style={muted}>{i + 1}</span>
                   <input aria-label={`Label for day ${i + 1}`} value={d.label} maxLength={30} placeholder="e.g. Travel / In, Reh / Perf" disabled={locked} onChange={e => setDay(d.id, { label: e.target.value })} style={{ ...field, width: 200 }} />
                   <input aria-label={`Date for day ${i + 1}`} type="date" value={d.date ?? ""} disabled={locked} onChange={e => setDay(d.id, { date: e.target.value || null })} style={{ ...field, width: 150 }} />

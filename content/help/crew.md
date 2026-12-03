@@ -50,7 +50,7 @@ Only admins, and staff ticked **Can edit production settings** in Admin → User
 
 - **Dates:** open **Dates** above the grid (or click a day's heading) to change each day's label (Travel / In, In, Reh / Perf, Prep…) and date. You can drag a day by its ⠿ handle (or use ↑ ↓) to move it, remove it, add a day or a week, put the days in date order, or move every date to a new start (the gaps between them stay the same).
 - **Departments:** each department has its own account code. Add one with **+ Department**.
-- **Positions:** add a position with **+ Position**. For each one, pick a person from the crew list, type a name, or leave it as not yet chosen.
+- **Positions:** add a position with **+ Position**. Drag a position by its ⠿ handle to move it up or down within its department. For each one, pick a person from the crew list, type a name, or leave it as not yet chosen.
 - **Days worked:** type 1 for a full day or 0.5 for a half. You can go higher (up to 99, for example 3 for three people on one position), and leave cells blank where nobody's needed. Positions, names and rates can be left blank and filled in later. **Fill** puts 1 on every dated day.
 - **Totals:** each row's total is days × rate. You'll also see a total for each department, the cost and headcount for each day, and the grand total.
 - **PLI:** for people picked from the crew list, **PLI** shows whether their public liability insurance covers the last day.

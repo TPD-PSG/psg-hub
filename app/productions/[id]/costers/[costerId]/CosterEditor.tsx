@@ -56,7 +56,11 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
   const [datesOpen, setDatesOpen] = useState(false);
   const [dragDay, setDragDay] = useState<string | null>(null);
   const [overDay, setOverDay] = useState<string | null>(null);
-  const [gripDay, setGripDay] = useState<string | null>(null); // drags start from the ⠿ handle only, so the boxes stay easy to type in
+  const [gripDay, setGripDay] = useState<string | null>(null);
+  // Dragging positions into order, within their own department (from the ⠿ handle)
+  const [dragRow, setDragRow] = useState<string | null>(null);
+  const [overRow, setOverRow] = useState<string | null>(null);
+  const [gripRow, setGripRow] = useState<string | null>(null); // drags start from the ⠿ handle only, so the boxes stay easy to type in
 
   const take = useCallback((o: Out) => { setC(o); setName(o.name); setContent(o.content); setDirty(false); }, []);
   useEffect(() => {
@@ -150,6 +154,20 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
       const [moved] = days.splice(i, 1);
       days.splice(j, 0, moved);
       return { ...x, days };
+    });
+  };
+  const dragRowDept = dragRow ? content?.rows.find(r => r.id === dragRow)?.deptId ?? null : null;
+  const dropRow = (onto: string) => {
+    const from = dragRow;
+    setDragRow(null); setOverRow(null); setGripRow(null);
+    if (!from || from === onto) return;
+    edit(x => {
+      const rows = [...x.rows];
+      const i = rows.findIndex(r => r.id === from), j = rows.findIndex(r => r.id === onto);
+      if (i < 0 || j < 0 || rows[i].deptId !== rows[j].deptId) return x; // only within its department
+      const [moved] = rows.splice(i, 1);
+      rows.splice(j, 0, moved);
+      return { ...x, rows };
     });
   };
   const sortDays = () => edit(x => ({ ...x, days: [...x.days].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")) }));
@@ -293,8 +311,18 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
                   const t = rowTotal.get(r.id)!;
                   const pli = pliOf(r);
                   return (
-                    <tr key={r.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                    <tr key={r.id} className="border-t"
+                      draggable={!locked && gripRow === r.id}
+                      onDragStart={e => { setDragRow(r.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.id); }}
+                      onDragOver={e => { if (!dragRow || dragRowDept !== r.deptId) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overRow !== r.id) setOverRow(r.id); }}
+                      onDragLeave={() => { if (overRow === r.id) setOverRow(null); }}
+                      onDrop={e => { e.preventDefault(); dropRow(r.id); }}
+                      onDragEnd={() => { setDragRow(null); setOverRow(null); setGripRow(null); }}
+                      style={{ borderColor: "var(--psg-card-border)", opacity: dragRow === r.id ? 0.4 : 1, boxShadow: overRow === r.id && dragRow !== r.id ? "inset 0 2px 0 #93c5fd" : undefined }}>
                       <td className="sticky left-0 z-10 px-2 py-1" style={{ background: "var(--psg-card-bg)" }}>
+                        <div className="flex items-start gap-1">
+                        {!locked && <span aria-hidden title="Drag to move within the department" onMouseDown={() => setGripRow(r.id)} onMouseUp={() => setGripRow(null)} className="cursor-grab select-none text-sm pt-1.5" style={muted}>⠿</span>}
+                        <div className="min-w-0 flex-1">
                         <select aria-label={`Who for ${r.position}`} value={r.crewId ?? (r.name ? "typed" : "")} disabled={locked} onChange={e => { const v = e.target.value; setRow(r.id, v === "" ? { crewId: null, name: null } : v === "typed" ? { crewId: null, name: r.name ?? "" } : { crewId: Number(v), name: null }); }} style={field}>
                           <option value="">Not chosen yet</option>
                           <option value="typed">Type a name…</option>
@@ -302,6 +330,8 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
                           {r.crewId && !crewById.has(r.crewId) && <option value={r.crewId}>{c.crew[String(r.crewId)]?.name ?? "Someone"}</option>}
                         </select>
                         {!r.crewId && r.name !== null && <input aria-label="Name" value={r.name} maxLength={80} disabled={locked} onChange={e => setRow(r.id, { name: e.target.value })} placeholder="Name" style={{ ...field, marginTop: 4 }} />}
+                        </div>
+                        </div>
                       </td>
                       <td className="px-2 py-1"><input aria-label="Position" value={r.position} maxLength={80} disabled={locked} onChange={e => setRow(r.id, { position: e.target.value })} style={field} /></td>
                       <td className="px-1 py-1 text-center text-xs font-semibold" style={{ color: pli === "yes" ? "#86efac" : pli ? "#fca5a5" : "var(--psg-muted)" }} title={pli === "expires" ? "Their insurance runs out before the last day" : pli === "no" ? "No insurance on their crew record" : undefined}>{pli === "yes" ? "Yes" : pli === "expires" ? "Lapses" : pli === "no" ? "No" : "—"}</td>

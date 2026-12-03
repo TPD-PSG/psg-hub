@@ -5,7 +5,7 @@
 // account code), how much of each day each position works, and the totals. Then sign-off: the
 // producer by an emailed link, someone at PSG, or recorded as agreed outside the Hub. Signed off,
 // each department's total goes on the Budget as its own line.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
@@ -17,7 +17,9 @@ import type { CrewMember } from "../../shared";
 type Out = Omit<CosterOut, "decidedAt" | "sentAt" | "createdAt" | "updatedAt"> & { decidedAt: string | null; sentAt: string | null; message?: string };
 type Approver = { id: number; name: string | null };
 
-// The date row stays pinned while scrolling down a long coster; a line under it marks the edge.
+// The page scrolls as normal; once the date row goes under the top bar a copy of it floats there (kept in line
+// with the grid's sideways scroll), and the sideways scrollbar sits at the bottom of the screen.
+const TOP_BAR = 56;
 // Name and Position stay pinned on the left while scrolling across; fixed widths so Position knows where to sit.
 const NAME_W = 200, POS_W = 190;
 const nameCol: React.CSSProperties = { width: NAME_W, minWidth: NAME_W, maxWidth: NAME_W };
@@ -87,6 +89,46 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
   }, [dirty]);
 
   const totals = useMemo(() => (content ? costerTotals(content) : null), [content]);
+
+  // Floating date row + bottom scrollbar (see TOP_BAR above)
+  const boxRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const headRef = useRef<HTMLTableSectionElement>(null);
+  const floatRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [floatHead, setFloatHead] = useState(false);
+  const [colW, setColW] = useState<number[]>([]);
+  const [barW, setBarW] = useState(0);
+  const ready = !!(c && content);
+  useEffect(() => {
+    const box = boxRef.current, table = tableRef.current, headEl = headRef.current, bar = barRef.current;
+    if (!ready || !box || !table || !headEl || !bar) return;
+    const measure = () => {
+      const w = [...headEl.rows[0].cells].map(x => x.getBoundingClientRect().width);
+      setColW(old => (old.join() === w.join() ? old : w));
+      setBarW(box.scrollWidth);
+      bar.style.display = box.scrollWidth > box.clientWidth + 1 ? "" : "none";
+    };
+    const place = () => {
+      const h = headEl.getBoundingClientRect(), t = table.getBoundingClientRect();
+      setFloatHead(h.top < TOP_BAR && t.bottom > TOP_BAR + h.height * 2);
+    };
+    const sync = (from: HTMLElement) => () => {
+      const x = from.scrollLeft;
+      for (const el of [box, bar, floatRef.current]) if (el && el !== from && el.scrollLeft !== x) el.scrollLeft = x;
+    };
+    const onBox = sync(box), onBar = sync(bar);
+    measure(); place();
+    const ro = new ResizeObserver(() => { measure(); place(); onBox(); });
+    ro.observe(table); ro.observe(box);
+    box.addEventListener("scroll", onBox, { passive: true });
+    bar.addEventListener("scroll", onBar, { passive: true });
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", place);
+    return () => { ro.disconnect(); box.removeEventListener("scroll", onBox); bar.removeEventListener("scroll", onBar); window.removeEventListener("scroll", place); window.removeEventListener("resize", place); };
+  }, [ready]);
+  // A fresh float needs the current sideways position
+  useEffect(() => { if (floatHead && floatRef.current && boxRef.current) floatRef.current.scrollLeft = boxRef.current.scrollLeft; }, [floatHead, colW]);
   const crewById = useMemo(() => new Map(crewList.map(x => [x.id, x])), [crewList]);
 
   if (missing) return <div className="py-20 text-center" style={muted}>This coster isn&apos;t there, or you can&apos;t open this production&apos;s crew. <Link href={`/productions/${productionId}?section=crew`} className="underline">Back to the production</Link></div>;
@@ -204,6 +246,27 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
     return m ? pliState(m.insuranceExpiry, content.days) : (c.crew[String(r.crewId)]?.pli ?? null);
   };
   const locked = c.status === "sent";
+  const headCells = (
+    <>
+                <th className="sticky left-0 z-30 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, ...nameCol }}>Name</th>
+                <th className="sticky z-30 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, ...posCol, boxShadow: "inset -1px -1px 0 var(--psg-card-border)" }}>Position</th>
+                <th className="px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>PLI?</th>
+                <th className="px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>Rate</th>
+                {content.days.map(d => (
+                  <th key={d.id} className="px-1 py-1 align-bottom" style={{ ...head, minWidth: 58 }}>
+                    <button type="button" onClick={() => setDatesOpen(true)} title="Change the dates" className="flex flex-col items-center w-full rounded hover:bg-white/5 px-1 py-1">
+                      <span className="text-[10px] font-semibold uppercase leading-tight text-center" style={{ color: "#c7d2fe", maxWidth: 70 }}>{d.label || "\u00a0"}</span>
+                      <span className="text-[11px] font-semibold text-white">{d.date ? WD[new Date(`${d.date}T00:00:00Z`).getUTCDay()] : "No date"}</span>
+                      <span className="text-[10px]" style={muted}>{d.date ? `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}/${d.date.slice(2, 4)}` : "\u00a0"}</span>
+                    </button>
+                  </th>
+                ))}
+                <th className="px-1 py-2 align-bottom" style={head}><button type="button" onClick={() => { addDay(); setDatesOpen(true); }} disabled={locked} className="text-xs font-semibold whitespace-nowrap" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>+ Day</button></th>
+                <th className="px-2 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>Days</th>
+                <th className="px-2 py-2 text-right text-xs font-semibold" style={{ ...muted, ...head }}>Total</th>
+                <th style={head} />
+    </>
+  );
   return (
     <div className="space-y-4 pb-16">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -274,27 +337,21 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
       </div>
 
       {/* The grid */}
-      <div style={{ ...card, maxHeight: "calc(100vh - 90px)" }} className="overflow-auto">
-        <table className="text-sm" style={{ borderCollapse: "separate", borderSpacing: 0, minWidth: "100%" }}>
-          <thead>
+      <div className="relative">
+      {/* Floating copy of the date row, shown once the real one has gone under the top bar */}
+      <div className="sticky z-30" style={{ top: TOP_BAR, height: 0 }} aria-hidden={!floatHead}>
+        <div ref={floatRef} className="absolute inset-x-0 top-0 overflow-hidden" style={{ ...card, borderRadius: 0, borderTop: "none", boxShadow: "0 6px 12px rgba(0,0,0,0.35)", visibility: floatHead && colW.length ? "visible" : "hidden" }}>
+          <table className="text-sm" style={{ borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed", width: colW.reduce((a, b) => a + b, 0) }}>
+            <colgroup>{colW.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+            <thead><tr>{headCells}</tr></thead>
+          </table>
+        </div>
+      </div>
+      <div ref={boxRef} style={card} className="overflow-x-auto coster-grid">
+        <table ref={tableRef} className="text-sm" style={{ borderCollapse: "separate", borderSpacing: 0, minWidth: "100%" }}>
+          <thead ref={headRef}>
             <tr>
-              <th className="sticky left-0 top-0 z-30 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, ...nameCol }}>Name</th>
-              <th className="sticky top-0 z-30 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, ...posCol, boxShadow: "inset -1px -1px 0 var(--psg-card-border)" }}>Position</th>
-              <th className="sticky top-0 z-20 px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>PLI?</th>
-              <th className="sticky top-0 z-20 px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>Rate</th>
-              {content.days.map(d => (
-                <th key={d.id} className="sticky top-0 z-20 px-1 py-1 align-bottom" style={{ ...head, minWidth: 58 }}>
-                  <button type="button" onClick={() => setDatesOpen(true)} title="Change the dates" className="flex flex-col items-center w-full rounded hover:bg-white/5 px-1 py-1">
-                    <span className="text-[10px] font-semibold uppercase leading-tight text-center" style={{ color: "#c7d2fe", maxWidth: 70 }}>{d.label || "\u00a0"}</span>
-                    <span className="text-[11px] font-semibold text-white">{d.date ? WD[new Date(`${d.date}T00:00:00Z`).getUTCDay()] : "No date"}</span>
-                    <span className="text-[10px]" style={muted}>{d.date ? `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}/${d.date.slice(2, 4)}` : "\u00a0"}</span>
-                  </button>
-                </th>
-              ))}
-              <th className="sticky top-0 z-20 px-1 py-2 align-bottom" style={head}><button type="button" onClick={() => { addDay(); setDatesOpen(true); }} disabled={locked} className="text-xs font-semibold whitespace-nowrap" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>+ Day</button></th>
-              <th className="sticky top-0 z-20 px-2 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>Days</th>
-              <th className="sticky top-0 z-20 px-2 py-2 text-right text-xs font-semibold" style={{ ...muted, ...head }}>Total</th>
-              <th className="sticky top-0 z-20" style={head} />
+              {headCells}
             </tr>
           </thead>
           <tbody>
@@ -372,6 +429,10 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
           </tbody>
         </table>
       </div>
+      {/* Sideways scrollbar that stays at the bottom of the screen (the grid's own one is hidden) */}
+      <div ref={barRef} className="sticky bottom-0 z-20 overflow-x-auto" style={{ height: 14 }}><div style={{ width: barW, height: 1 }} /></div>
+      </div>
+      <style>{`.coster-grid{scrollbar-width:none}.coster-grid::-webkit-scrollbar{display:none}`}</style>
       <p className="text-xs" style={muted}>Each day: 1 for a full day, 0.5 for half, or more (e.g. 3 for three people on one position). Leave cells blank where nobody&apos;s needed. Contingency rows are just positions. Totals are ex VAT.</p>
 
       <div style={card} className="p-4 space-y-2">

@@ -17,6 +17,8 @@ import type { CrewMember } from "../../shared";
 type Out = Omit<CosterOut, "decidedAt" | "sentAt" | "createdAt" | "updatedAt"> & { decidedAt: string | null; sentAt: string | null; message?: string };
 type Approver = { id: number; name: string | null };
 
+// The date row stays pinned while scrolling down a long coster; a line under it marks the edge.
+const head: React.CSSProperties = { background: "var(--psg-card-bg)", boxShadow: "inset 0 -1px 0 var(--psg-card-border)" };
 const card: React.CSSProperties = { backgroundColor: "var(--psg-card-bg)", border: "1px solid var(--psg-card-border)", borderRadius: 8 };
 const muted: React.CSSProperties = { color: "var(--psg-muted)" };
 const field: React.CSSProperties = { backgroundColor: "var(--psg-dark-bg)", border: "1px solid var(--psg-card-border)", color: "#fff", borderRadius: 4, padding: "6px 8px", fontSize: 13, width: "100%" };
@@ -268,16 +270,16 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
       </div>
 
       {/* The grid */}
-      <div style={card} className="overflow-x-auto">
+      <div style={{ ...card, maxHeight: "calc(100vh - 90px)" }} className="overflow-auto">
         <table className="text-sm" style={{ borderCollapse: "separate", borderSpacing: 0, minWidth: "100%" }}>
           <thead>
             <tr>
-              <th className="sticky left-0 z-10 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, background: "var(--psg-card-bg)", minWidth: 180 }}>Name</th>
-              <th className="px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, minWidth: 190 }}>Position</th>
-              <th className="px-1 py-2 text-xs font-semibold" style={muted}>PLI?</th>
-              <th className="px-1 py-2 text-xs font-semibold" style={muted}>Rate</th>
+              <th className="sticky left-0 top-0 z-30 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, minWidth: 180 }}>Name</th>
+              <th className="sticky top-0 z-20 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, minWidth: 190 }}>Position</th>
+              <th className="sticky top-0 z-20 px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>PLI?</th>
+              <th className="sticky top-0 z-20 px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>Rate</th>
               {content.days.map(d => (
-                <th key={d.id} className="px-1 py-1 align-bottom" style={{ minWidth: 58 }}>
+                <th key={d.id} className="sticky top-0 z-20 px-1 py-1 align-bottom" style={{ ...head, minWidth: 58 }}>
                   <button type="button" onClick={() => setDatesOpen(true)} title="Change the dates" className="flex flex-col items-center w-full rounded hover:bg-white/5 px-1 py-1">
                     <span className="text-[10px] font-semibold uppercase leading-tight text-center" style={{ color: "#c7d2fe", maxWidth: 70 }}>{d.label || "\u00a0"}</span>
                     <span className="text-[11px] font-semibold text-white">{d.date ? WD[new Date(`${d.date}T00:00:00Z`).getUTCDay()] : "No date"}</span>
@@ -285,10 +287,10 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
                   </button>
                 </th>
               ))}
-              <th className="px-1 py-2 align-bottom"><button type="button" onClick={() => { addDay(); setDatesOpen(true); }} disabled={locked} className="text-xs font-semibold whitespace-nowrap" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>+ Day</button></th>
-              <th className="px-2 py-2 text-xs font-semibold" style={muted}>Days</th>
-              <th className="px-2 py-2 text-right text-xs font-semibold" style={muted}>Total</th>
-              <th />
+              <th className="sticky top-0 z-20 px-1 py-2 align-bottom" style={head}><button type="button" onClick={() => { addDay(); setDatesOpen(true); }} disabled={locked} className="text-xs font-semibold whitespace-nowrap" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>+ Day</button></th>
+              <th className="sticky top-0 z-20 px-2 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>Days</th>
+              <th className="sticky top-0 z-20 px-2 py-2 text-right text-xs font-semibold" style={{ ...muted, ...head }}>Total</th>
+              <th className="sticky top-0 z-20" style={head} />
             </tr>
           </thead>
           <tbody>

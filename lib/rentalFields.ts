@@ -83,7 +83,7 @@ export async function unitBarcodes(b: Record<string, unknown>, prefixFrom: strin
 }
 
 /** Package or hire lines: [{ productId, quantity }], each product from this company's kit. */
-export type LineIn = { productId: number; quantity: number; note: string | null; dayRate?: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null };
+export type LineIn = { productId: number; quantity: number; note: string | null; dayRate?: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; section?: number | null };
 const optNum = (l: Record<string, unknown>, k: string, max: number): number | null | undefined | "bad" => {
   if (!l || !(k in l)) return undefined;
   if (l[k] === null || l[k] === "") return null;
@@ -104,6 +104,12 @@ export async function lineList(raw: unknown, entityId: number, max = 300): Promi
       if (v === "bad") return { error: msg };
       if (v !== undefined) extra[k] = v;
     }
+    // On a hire: the event-quote section it's in, by its place in the hire's list of sections
+    if (l.section != null && l.section !== "") {
+      const sec = Number(l.section);
+      if (!Number.isInteger(sec) || sec < 0 || sec >= 40) return { error: "A line's section isn't one of the hire's" };
+      extra.section = sec;
+    }
     list.push({ productId, quantity, note: typeof l.note === "string" && l.note.trim() ? l.note.trim().slice(0, 200) : null, ...extra });
   }
   const ids = [...new Set(list.map(l => l.productId))];
@@ -113,7 +119,7 @@ export async function lineList(raw: unknown, entityId: number, max = 300): Promi
 }
 
 /** A sub-hire: what it stands in for, from whom, how many, what it costs us, and where it's got to. */
-export async function subHireFields(b: Record<string, unknown>, entityId: number, creating: boolean): Promise<{ data: Record<string, unknown> } | { error: string }> {
+export async function subHireFields(b: Record<string, unknown>, entityId: number, creating: boolean, hireId?: number): Promise<{ data: Record<string, unknown> } | { error: string }> {
   const d: Record<string, unknown> = {};
   if ("productId" in b) {
     if (b.productId == null || b.productId === "") d.productId = null;
@@ -150,5 +156,14 @@ export async function subHireFields(b: Record<string, unknown>, entityId: number
     d.status = b.status;
   }
   if ("notes" in b) d.notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim().slice(0, 1000) : null;
+  // The event-quote section its cost counts against
+  if ("sectionId" in b) {
+    if (b.sectionId == null || b.sectionId === "") d.sectionId = null;
+    else {
+      const s = hireId ? await prisma.rentalHireSection.findFirst({ where: { id: Number(b.sectionId), hireId }, select: { id: true } }) : null;
+      if (!s) return { error: "That section isn't on this hire" };
+      d.sectionId = s.id;
+    }
+  }
   return { data: d };
 }

@@ -11,10 +11,10 @@ import { jobFromRate, rateLabel, type CrewRateLike } from "@/lib/crewRates";
 
 type Offer = { id: number; status: string; reply: string | null; token: string; emailedTo: string | null; sentAt: string; respondedAt: string | null;
   crew: { id: number; name: string; discipline: string; email: string | null; phone: string | null } };
-type Job = { id: number; role: string; date: string; callTime: string | null; endTime: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; location: string | null; notes: string | null;
+type Job = { id: number; sectionId?: number | null; role: string; date: string; callTime: string | null; endTime: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; location: string | null; notes: string | null;
   offers: Offer[]; summary: { booked: number; open: number; full: boolean; available: number; waiting: number; payTotal: number | null; chargeTotal: number | null } };
 type CrewPick = { id: number; name: string; discipline: string; email: string | null };
-type Form = { id?: number; role: string; date: string; callTime: string; endTime: string; places: string; payRate: string; payUnit: string; hours: string; chargeRate: string; location: string; notes: string; rateId?: number };
+type Form = { id?: number; sectionId?: string; role: string; date: string; callTime: string; endTime: string; places: string; payRate: string; payUnit: string; hours: string; chargeRate: string; location: string; notes: string; rateId?: number };
 type Rate = CrewRateLike & { id: number };
 
 const STATUS: Record<string, string> = { offered: "Asked", available: "Available", unavailable: "Can't do it", booked: "Booked", released: "Released" };
@@ -27,7 +27,8 @@ const LOOKS = {
   hub: { card: "var(--psg-card-bg)", line: "var(--psg-card-border)", muted: "var(--psg-muted)", ink: "var(--psg-text, #fff)", link: "#60a5fa", tint: "rgba(255,255,255,0.04)", bad: "#f87171", good: "rgba(34,197,94,0.15)", input: "var(--psg-dark-bg)", btn: "var(--psg-blue)", onBtn: "#fff" },
 };
 
-export default function CrewJobs({ hireId, productionId, look = "space", defaultDate, charges = !!hireId, onChange }: { hireId?: number; productionId?: number; look?: keyof typeof LOOKS; defaultDate?: string; charges?: boolean; onChange?: () => void }) {
+/** sections: an event quote's saved sections; a job can be put in one, and its charge counts there. */
+export default function CrewJobs({ hireId, productionId, look = "space", defaultDate, charges = !!hireId, onChange, sections }: { hireId?: number; productionId?: number; look?: keyof typeof LOOKS; defaultDate?: string; charges?: boolean; onChange?: () => void; sections?: { id: number; name: string }[] }) {
   const L = LOOKS[look];
   const scope = hireId ? `hireId=${hireId}` : `productionId=${productionId}`;
   const [jobs, setJobs] = useState<Job[] | null>(null);
@@ -82,7 +83,7 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
     e.preventDefault();
     if (!form) return;
     setBusy(true);
-    const body = { role: form.role, date: form.date, callTime: form.callTime, endTime: form.endTime, places: form.places, payRate: form.payRate, payUnit: form.payUnit, hours: form.payUnit === "hour" ? form.hours : null, chargeRate: charges ? form.chargeRate : undefined, location: form.location, notes: form.notes };
+    const body = { role: form.role, date: form.date, callTime: form.callTime, endTime: form.endTime, places: form.places, payRate: form.payRate, payUnit: form.payUnit, hours: form.payUnit === "hour" ? form.hours : null, chargeRate: charges ? form.chargeRate : undefined, location: form.location, notes: form.notes, ...(sections?.length ? { sectionId: form.sectionId || null } : {}) };
     const r = form.id ? await call<Job>(`/api/crew-jobs/${form.id}`, "PATCH", body) : await call<Job>("/api/crew-jobs", "POST", { ...body, hireId, productionId });
     setBusy(false);
     if (r) { setForm(null); if (form.id) put(r); else setJobs(js => [...(js ?? []), r]); }
@@ -140,7 +141,7 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
         <div key={j.id} className="flex flex-col gap-2 p-3" style={{ border: `1px solid ${L.line}`, background: L.card, borderRadius: look === "hub" ? 8 : 0 }}>
           <div className="flex justify-between gap-2 items-start flex-wrap">
             <div className="min-w-0">
-              <div className="font-bold">{j.role} <span className="font-normal" style={{ color: L.muted }}>· {dayShort(j.date)}{j.callTime ? `, ${j.callTime}${j.endTime ? `–${j.endTime}` : ""}` : ""}{j.location ? ` · ${j.location}` : ""}</span></div>
+              <div className="font-bold">{sections?.length && j.sectionId ? <span className="text-xs font-bold mr-1 px-1.5 py-0.5" style={{ background: L.tint }}>{sections.find(s => s.id === j.sectionId)?.name}</span> : null}{j.role} <span className="font-normal" style={{ color: L.muted }}>· {dayShort(j.date)}{j.callTime ? `, ${j.callTime}${j.endTime ? `–${j.endTime}` : ""}` : ""}{j.location ? ` · ${j.location}` : ""}</span></div>
               <div className="text-xs" style={{ color: L.muted }}>
                 {j.summary.booked} of {j.places} booked{j.summary.available ? ` · ${j.summary.available} available` : ""}{j.summary.waiting ? ` · ${j.summary.waiting} not answered` : ""}
                 {j.payRate != null ? ` · pay ${gbp(j.payRate)} ${j.payUnit === "hour" ? `an hour${j.hours ? ` × ${j.hours}` : ""}` : j.payUnit === "job" ? "for the job" : "a day"}` : ""}
@@ -150,7 +151,7 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
             </div>
             <div className="flex gap-3 shrink-0">
               {!j.summary.full && <button type="button" style={linkBtn()} onClick={() => openAsk(j)}>Ask people</button>}
-              <button type="button" style={linkBtn()} onClick={() => openForm({ id: j.id, role: j.role, date: j.date.slice(0, 10), callTime: j.callTime ?? "", endTime: j.endTime ?? "", places: String(j.places), payRate: str(j.payRate), payUnit: j.payUnit, hours: str(j.hours), chargeRate: str(j.chargeRate), location: j.location ?? "", notes: j.notes ?? "" })}>Edit</button>
+              <button type="button" style={linkBtn()} onClick={() => openForm({ id: j.id, sectionId: j.sectionId ? String(j.sectionId) : "", role: j.role, date: j.date.slice(0, 10), callTime: j.callTime ?? "", endTime: j.endTime ?? "", places: String(j.places), payRate: str(j.payRate), payUnit: j.payUnit, hours: str(j.hours), chargeRate: str(j.chargeRate), location: j.location ?? "", notes: j.notes ?? "" })}>Edit</button>
               <button type="button" style={linkBtn(L.bad)} onClick={() => removeJob(j)}>Remove</button>
             </div>
           </div>
@@ -210,6 +211,11 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
                 </select></div>
             )}
             {hireId && !form.id && rates && rates.length === 0 && <p className="col-span-2 sm:col-span-4 text-xs" style={{ color: L.muted }}>Tip: set up crew rates on the Crew page, under Rates, and picking a role here fills in the pay and charge.</p>}
+            {sections && sections.length > 0 && (
+              <div className="col-span-2 sm:col-span-4"><label style={lbl} htmlFor="cj-section">Section</label>
+                <select id="cj-section" style={input} value={form.sectionId ?? ""} onChange={e => setForm({ ...form, sectionId: e.target.value })}>
+                  <option value="">Not in a section</option>{sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+            )}
             <div className="col-span-2"><label style={lbl} htmlFor="cj-role">Job</label><input id="cj-role" style={input} required maxLength={80} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} placeholder="e.g. Lighting technician" /></div>
             <div><label style={lbl} htmlFor="cj-date">Day</label><input id="cj-date" type="date" style={input} required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
             <div><label style={lbl} htmlFor="cj-places">People</label><input id="cj-places" style={input} inputMode="numeric" value={form.places} onChange={e => setForm({ ...form, places: e.target.value })} /></div>

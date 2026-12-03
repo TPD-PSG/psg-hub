@@ -29,8 +29,9 @@ export async function clientHires(clientId: number) {
       validUntil: true, terms: true, quoteSentAt: true, createdAt: true, requestedAt: true, acceptedAt: true, acceptedBy: true,
       createdBy: { select: { name: true } }, production: { select: { name: true } },
       entity: { select: { name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true } },
-      lines: { orderBy: { sortOrder: "asc" }, select: { quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, note: true, product: { select: { name: true, category: true } } } },
-      charges: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitPrice: true } },
+      lines: { orderBy: { sortOrder: "asc" }, select: { quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, note: true, sectionId: true, product: { select: { name: true, category: true } } } },
+      charges: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitPrice: true, sectionId: true } }, // never what it costs us
+      sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true } }, pdfDetail: true,
     },
     orderBy: { outDate: "desc" },
   });

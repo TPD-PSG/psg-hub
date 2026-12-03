@@ -8,9 +8,11 @@ export type EditLine = { productId: number; quantity: number; dayRate?: number |
 
 /** pricing: the hire's charged days. Each line then shows its price for the hire, which can be
  *  replaced by our own price per unit, and a discount. */
-export default function LineEditor({ products, packages, lines, onChange, free, label = "Kit", pricing }: {
+/** needOf: how many of a product the whole hire wants on these days (an event quote's other
+ *  sections count too); without it, just these lines. */
+export default function LineEditor({ products, packages, lines, onChange, free, label = "Kit", pricing, needOf, idPrefix = "" }: {
   products: Product[]; packages?: Pkg[]; lines: EditLine[]; onChange: (l: EditLine[]) => void;
-  free?: Map<number, number> | null; label?: string; pricing?: { days: number } | null;
+  free?: Map<number, number> | null; label?: string; pricing?: { days: number } | null; needOf?: (productId: number) => number; idPrefix?: string;
 }) {
   const prod = (id: number) => products.find(p => p.id === id);
   const numOrNull = (v: string) => (v.trim() === "" ? null : Math.max(0, Number(v) || 0));
@@ -37,7 +39,7 @@ export default function LineEditor({ products, packages, lines, onChange, free, 
       {lines.length === 0 && <p className="text-sm" style={{ color: "var(--tws-muted)" }}>Nothing added yet.</p>}
       {lines.map((l, i) => {
         const f = free?.get(l.productId);
-        const short = f != null && (need.get(l.productId) ?? 0) > f;
+        const short = f != null && (needOf ? needOf(l.productId) : need.get(l.productId) ?? 0) > f;
         return (
           <div key={`${l.productId}-${i}`} className="flex items-center gap-2 flex-wrap">
             <input aria-label={`Quantity of ${name(l.productId)}`} style={{ ...input, width: 70 }} inputMode="numeric" value={l.quantity}
@@ -65,12 +67,12 @@ export default function LineEditor({ products, packages, lines, onChange, free, 
         );
       })}
       <div className="flex gap-2 flex-wrap">
-        <select aria-label="Add a product" style={{ ...input, width: "auto", flex: 1, minWidth: 180 }} value="" onChange={e => e.target.value && add(Number(e.target.value))}>
+        <select aria-label={`Add a product${idPrefix ? ` to ${idPrefix}` : ""}`} style={{ ...input, width: "auto", flex: 1, minWidth: 180 }} value="" onChange={e => e.target.value && add(Number(e.target.value))}>
           <option value="">+ Add a product…</option>
           {products.map(p => <option key={p.id} value={p.id}>{p.name}{p.category ? ` (${p.category})` : ""}</option>)}
         </select>
         {packages && packages.length > 0 && (
-          <select aria-label="Add a package" style={{ ...input, width: "auto", flex: 1, minWidth: 160 }} value="" onChange={e => e.target.value && addPackage(Number(e.target.value))}>
+          <select aria-label={`Add a package${idPrefix ? ` to ${idPrefix}` : ""}`} style={{ ...input, width: "auto", flex: 1, minWidth: 160 }} value="" onChange={e => e.target.value && addPackage(Number(e.target.value))}>
             <option value="">+ Add a package…</option>
             {packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>

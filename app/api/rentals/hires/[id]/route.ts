@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
-import { hireFields, withRates, HIRE_INCLUDE, shortFor, holdsKit, hireOut } from "@/lib/rentalHires";
+import { hireFields, HIRE_INCLUDE, shortFor, holdsKit, hireOut, sectionsFor, datedFor, writeContents } from "@/lib/rentalHires";
 
 const load = (id: number) => prisma.rentalHire.findUnique({ where: { id }, select: { id: true, entityId: true, status: true, outDate: true, returnDate: true } });
 
@@ -25,10 +25,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (["returned", "cancelled"].includes(h.status) && f.lines) return bad("This hire is closed; reopen it as a quote to change its kit");
   if (b.quoteSent === true) f.data.quoteSentAt = new Date(); // marked as sent to the client
   if (b.quoteSent === false) f.data.quoteSentAt = null;
-  if (f.charges) {
-    await prisma.rentalHireCharge.deleteMany({ where: { hireId: h.id, crewJobId: null } }); // crew charges follow their bookings
-    f.data.charges = { create: f.charges };
-  }
   const status = (f.data.status as string | undefined) ?? h.status;
   // Leaving "out" while units are still out would strand them: check them in (or mark them missing) first
   if (h.status === "out" && status !== "out") {
@@ -36,16 +32,21 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (still) return bad(`${still} unit${still === 1 ? " is" : "s are"} still out on this hire. Check ${still === 1 ? "it" : "them"} in on Warehouse, or mark ${still === 1 ? "it" : "them"} missing, first.`, 409);
   }
   // Holding kit (confirming, or changing a confirmed hire) needs it free, unless they'll sub-hire the rest
+  // (Kit in an event-quote section with its own dates is checked for those days only)
   if (holdsKit(status)) {
-    const lines = f.lines ?? (await prisma.rentalHireLine.findMany({ where: { hireId: h.id }, select: { productId: true, quantity: true } }));
-    const short = await shortFor(h.entityId, { id: h.id, outDate: f.outDate, returnDate: f.returnDate, lines });
+    const lines = f.lines ?? (await prisma.rentalHireLine.findMany({ where: { hireId: h.id }, select: { productId: true, quantity: true, sectionId: true } }));
+    const secs = await sectionsFor(h.id, f.sections);
+    const short = await shortFor(h.entityId, { id: h.id, outDate: f.outDate, returnDate: f.returnDate, lines: datedFor({ outDate: f.outDate, returnDate: f.returnDate }, secs, lines) });
     if (short.length && b.allowShort !== true) return NextResponse.json({ error: `Not enough free: ${short.map(s => `${s.name} (${s.free} free, ${s.wanted} wanted)`).join("; ")}`, shortages: short }, { status: 409 });
   }
-  if (f.lines) {
-    await prisma.rentalHireLine.deleteMany({ where: { hireId: h.id } });
-    f.data.lines = { create: await withRates(f.lines) };
+  // Sections kept within the hire's dates when only the hire's dates change
+  if (!f.sections && ("outDate" in f.data || "returnDate" in f.data)) {
+    const outside = (await sectionsFor(h.id, null)).find(s => s.outDate && s.returnDate && (s.outDate < f.outDate || s.returnDate > f.returnDate));
+    if (outside) return bad(`${outside.name} has its own dates outside the new hire dates: change them too`);
   }
-  return NextResponse.json(await hireOut(await prisma.rentalHire.update({ where: { id: h.id }, data: f.data, include: HIRE_INCLUDE })));
+  await prisma.rentalHire.update({ where: { id: h.id }, data: f.data });
+  await writeContents(h.id, f);
+  return NextResponse.json(await hireOut((await prisma.rentalHire.findUnique({ where: { id: h.id }, include: HIRE_INCLUDE }))!));
 }
 
 /** Only quotes and cancelled hires can be deleted; anything that went out stays on record. */

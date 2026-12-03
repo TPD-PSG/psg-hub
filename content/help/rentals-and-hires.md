@@ -87,6 +87,22 @@ Each kit line costs its **day rate** for every **day charged**. If the product h
 
 The totals under the lines update as you type: kit, discounts, other charges, subtotal, VAT and total. Each hire's value (before VAT) also shows in the hire list.
 
+Each charge also has a **costs us** box: what it costs PSG each, such as the crew's pay or the fuel. It's never shown to the client. Under the totals, **Costs us** adds up those costs, booked crew's pay and sub-hire costs, and **Margin** is what's left, in pounds and as a percentage. Our own kit has no cost, so its hire price counts in full.
+
+## Event quotes: a hire in sections
+
+For a bigger job, split the quote into **sections**. Press **+ New event quote** (on the Hires page or the space's home), or **Split into sections** on any hire. Name each section however suits the job: an area (Main stage, Lobby, External), a department (Lighting, Sound), a day, or anything else.
+
+- Each section has its own **kit** (products and packages, with what's free) and its own **charges** (crew, transport, fees, expenses), each with what it costs us.
+- A section uses the hire's dates unless you tick **Its own dates**. Its kit is then held only on those days and charged for them; **Days charged** can be set lower. Its dates must sit inside the hire's dates.
+- Under each section: its **total**, what it **costs us**, its **margin** and the **weight** of its kit (from each product's weight). The table under the totals compares every section.
+- **↑ ↓** reorder sections; **Remove section** takes it off with everything in it.
+- **Crew jobs** and **sub-hires** can each be put in a section, so their charge and cost count there. A crew job left in no section shows under **Not in a section**.
+- The **Hire discount %** comes off every section's kit, shared in proportion.
+- On the PDF, each section is a heading with a subtotal (its dates shown when it has its own). Under **On the quote**, choose **On the PDF: One price for each section** to show the client each section's price without the lines.
+- Confirming checks what's free day by day, so two sections on different days can share the same kit.
+- Event quotes show as **Event · N sections** in the hire list. Clients see the sections in their login, but never costs or margin.
+
 ## The quote and confirmation PDF
 
 Open **On the quote** to fill in the payment terms, the client's PO number, whether they collect or we deliver (and where to), and the terms printed on the PDF. **Notes** are just for us and never go on the PDF.

@@ -69,6 +69,14 @@ export function jobFields(b: Record<string, unknown>, creating: boolean): { data
   return { data: d };
 }
 
+/** A crew job's event-quote section: one of its hire's, or none. Production jobs have none. */
+export async function jobSection(b: Record<string, unknown>, hireId: number | null): Promise<{ sectionId?: number | null } | { error: string }> {
+  if (!("sectionId" in b)) return {};
+  if (b.sectionId == null || b.sectionId === "") return { sectionId: null };
+  const s = hireId ? await prisma.rentalHireSection.findFirst({ where: { id: Number(b.sectionId), hireId }, select: { id: true } }) : null;
+  return s ? { sectionId: s.id } : { error: "That section isn't on this hire" };
+}
+
 export const newToken = () => crypto.randomBytes(24).toString("base64url");
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const dayLabel = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -108,13 +116,16 @@ export async function tellCrew(kind: "offer" | "booked" | "released", offer: { t
  * people booked at the job's charge each. No one booked (or no charge set) removes the line.
  */
 export async function syncHireCharge(jobId: number) {
-  const job = await prisma.crewJob.findUnique({ where: { id: jobId }, select: { id: true, hireId: true, role: true, date: true, chargeRate: true, offers: { where: { status: "booked" }, select: { id: true } }, charge: { select: { id: true } } } });
+  const job = await prisma.crewJob.findUnique({ where: { id: jobId }, select: { id: true, hireId: true, sectionId: true, role: true, date: true, chargeRate: true, payRate: true, payUnit: true, hours: true, offers: { where: { status: "booked" }, select: { id: true } }, charge: { select: { id: true } } } });
   if (!job?.hireId) return;
   const booked = job.offers.length;
   if (!booked || !job.chargeRate) { if (job.charge) await prisma.rentalHireCharge.delete({ where: { id: job.charge.id } }); return; }
   const description = `Crew: ${job.role}, ${job.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}`;
-  if (job.charge) await prisma.rentalHireCharge.update({ where: { id: job.charge.id }, data: { description, quantity: booked, unitPrice: job.chargeRate } });
-  else await prisma.rentalHireCharge.create({ data: { hireId: job.hireId, crewJobId: job.id, description, quantity: booked, unitPrice: job.chargeRate, sortOrder: 500 } });
+  // What each person costs us (their pay) goes on the charge too, for the hire's margin
+  const unitCost = job.payRate == null ? null : Math.round((job.payUnit === "hour" ? job.payRate * (job.hours ?? 0) : job.payRate) * 100) / 100;
+  const data = { description, quantity: booked, unitPrice: job.chargeRate, unitCost, sectionId: job.sectionId };
+  if (job.charge) await prisma.rentalHireCharge.update({ where: { id: job.charge.id }, data });
+  else await prisma.rentalHireCharge.create({ data: { ...data, hireId: job.hireId, crewJobId: job.id, sortOrder: 500 } });
 }
 
 /** Booked on a production: they're added to its crew (role, the day, day rate), and taken off again if released. */

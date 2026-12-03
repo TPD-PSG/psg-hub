@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffInRentals, ownedFor } from "@/lib/rentalAccess";
-import { holdsKit, hireTotals } from "@/lib/rentals";
+import { holdsKit, hireTotals, datedLines, dayOf } from "@/lib/rentals";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     prisma.rentalPackage.findMany({ where: { entityId: space.id, archived: false }, include: { items: { include: { product: { select: { id: true, name: true } } } } }, orderBy: { name: "asc" } }),
     prisma.rentalHire.findMany({
       where: { entityId: space.id, OR: [{ status: { in: ["quote", "confirmed", "out"] } }, { returnDate: { gte: new Date(now.getTime() - 30 * 86_400_000) } }] },
-      include: { lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true } }, charges: { select: { quantity: true, unitPrice: true } }, production: { select: { id: true, name: true } }, invoice: { select: { id: true, status: true } } },
+      include: { lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true } }, charges: { select: { quantity: true, unitPrice: true, sectionId: true } }, sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true } }, production: { select: { id: true, name: true } }, invoice: { select: { id: true, status: true } } },
       orderBy: { outDate: "asc" }, take: 300,
     }),
     prisma.production.findMany({ where: { archived: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -29,7 +29,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   // Held right now by hires out today
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const heldToday = new Map<number, number>();
-  for (const h of hires) if (holdsKit(h.status) && h.outDate.getTime() <= today && h.returnDate.getTime() >= today) for (const l of h.lines) heldToday.set(l.productId, (heldToday.get(l.productId) ?? 0) + l.quantity);
+  for (const h of hires) {
+    if (!holdsKit(h.status)) continue;
+    for (const l of datedLines(h, h.lines)) if (dayOf(l.outDate) <= today && dayOf(l.returnDate) >= today) heldToday.set(l.productId, (heldToday.get(l.productId) ?? 0) + l.quantity);
+  }
   return NextResponse.json({
     space, isAdmin: user.role === "admin",
     products: products.map(p => {
@@ -38,7 +41,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       return { ...p, units: { total, available: owned.get(p.id) ?? 0, repair: c.repair ?? 0, lost: c.lost ?? 0, retired: c.retired ?? 0 }, outToday: heldToday.get(p.id) ?? 0 };
     }),
     packages,
-    hires: hires.map(({ lines, charges, ...h }) => ({ ...h, items: lines.reduce((a, l) => a + l.quantity, 0), net: hireTotals({ ...h, lines, charges }).net })),
+    hires: hires.map(({ lines, charges, sections, ...h }) => ({ ...h, items: lines.reduce((a, l) => a + l.quantity, 0), sections: sections.length, net: hireTotals({ ...h, lines, charges, sections }).net })),
     productions, clients,
   });
 }

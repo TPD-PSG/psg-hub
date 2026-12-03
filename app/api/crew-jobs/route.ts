@@ -1,7 +1,7 @@
 // Crew jobs on a hire or a production: list them (with who's been asked and booked) or add one.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { jobAccess, jobFields, JOB_INCLUDE, jobSummary } from "@/lib/crewOffers";
+import { jobAccess, jobFields, jobSection, JOB_INCLUDE, jobSummary } from "@/lib/crewOffers";
 
 export const dynamic = "force-dynamic";
 const scope = (q: URLSearchParams | Record<string, unknown>) => {
@@ -27,6 +27,8 @@ export async function POST(req: Request) {
   if ("error" in a) return a.error;
   const f = jobFields(b, true);
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
-  const job = await prisma.crewJob.create({ data: { ...(f.data as { role: string; date: Date }), hireId: where.hireId, productionId: where.productionId, createdById: a.userId }, include: JOB_INCLUDE });
+  const sec = await jobSection(b, where.hireId);
+  if ("error" in sec) return NextResponse.json({ error: sec.error }, { status: 400 });
+  const job = await prisma.crewJob.create({ data: { ...(f.data as { role: string; date: Date }), ...sec, hireId: where.hireId, productionId: where.productionId, createdById: a.userId }, include: JOB_INCLUDE });
   return NextResponse.json({ ...job, summary: jobSummary(job) }, { status: 201 });
 }

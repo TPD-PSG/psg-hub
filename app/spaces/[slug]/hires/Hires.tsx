@@ -2,7 +2,8 @@
 
 // Hires: a hire starts as a quote (pencilled on availability, holds nothing), is confirmed (holds
 // its kit from going out to coming back), goes out and comes back. While editing, each line shows
-// what's free over the hire's dates, counting every other confirmed hire.
+// what's free over the hire's dates, counting every other confirmed hire. An event quote is a hire
+// split into sections (3 Dec 2026), each with its own kit, charges, dates if it needs them, and margin.
 import { useEffect, useMemo, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { hireDays, hireTotals } from "@/lib/rentals";
@@ -11,35 +12,39 @@ import { fmtDate } from "@/lib/format";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip, api } from "@/components/rentals/shared";
 import { gbp, day, todayIso, addDays, HIRE_TONE, HIRE_LABEL, type RentalsData, type HireRow } from "@/components/rentals/format";
-import LineEditor, { type EditLine } from "@/components/rentals/LineEditor";
+import LineEditor from "@/components/rentals/LineEditor";
+import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm } from "@/components/rentals/SectionsEditor";
 import CrewJobs from "@/components/CrewJobs";
 
 type Short = { productId: number; name: string; wanted: number; free: number; short: number };
-type Full = HireRow & Omit<HireForPdf, "lines" | "charges"> & { lines: (HireForPdf["lines"][number] & { productId: number })[]; shortages: Short[]; totals?: { net: number; gross: number };
+type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDetail"> & { lines: (HireForPdf["lines"][number] & { productId: number })[]; shortages: Short[]; totals?: { net: number; gross: number };
   invoice: { id: number; status: string; reference: string | null; netAmount: number; vatAmount: number; dueDate: string | null } | null;
-  subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; crewJobId?: number | null }[] };
-type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; product: { id: number; name: string } | null };
+  subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null }[];
+  sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[]; pdfDetail: string };
+type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; sectionId?: number | null; product: { id: number; name: string } | null };
 const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered", received: "Received", returned: "Sent back" };
-type Charge = { description: string; quantity: string; unitPrice: string };
-type Form = { id?: number; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: EditLine[];
-  chargeDays: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[] };
+type Charge = ChargeForm;
+type Form = { id?: number; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
+  chargeDays: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
+  sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
 
-export default function Hires({ initial, openId, startNew }: { initial: RentalsData; openId: number | null; startNew: boolean }) {
+export default function Hires({ initial, openId, startNew, startEvent = false }: { initial: RentalsData; openId: number | null; startNew: boolean; startEvent?: boolean }) {
   const [data, setData] = useState(initial);
   const { space, products, packages, productions } = data;
   const S = `/api/spaces/${space.slug}/rentals`;
-  const fresh = (): Form => ({ status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
-    chargeDays: "", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: [] });
-  const [form, setForm] = useState<Form | null>(startNew ? fresh() : null);
+  const fresh = (event = false): Form => ({ status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
+    chargeDays: "", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: [],
+    sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
+  const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent) : null);
   const [shorts, setShorts] = useState<Short[]>([]);
   const [free, setFree] = useState<Map<number, number> | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("live");
   const [busy, setBusy] = useState(false);
   const [full, setFull] = useState<Full | null>(null); // the hire as last saved (for its PDF and invoice)
   const [preview, setPreview] = useState<string | null>(null);
-  const [subForm, setSubForm] = useState<{ productId: string; quantity: string; supplierName: string; cost: string } | null>(null);
+  const [subForm, setSubForm] = useState<{ productId: string; quantity: string; supplierName: string; cost: string; sectionId: string } | null>(null);
 
   const reload = async () => { const d = await api<RentalsData>(S); if (d) setData(d); };
   const open = async (id: number) => {
@@ -49,10 +54,14 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
   };
   const loaded = (h: Full) => {
     setShorts(h.shortages); setFull(h);
+    const at = (sid: number | null | undefined) => { const i = sid == null ? -1 : h.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
     setForm({ id: h.id, status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
-      lines: h.lines.map(l => ({ productId: l.productId, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, note: l.note })),
+      lines: h.lines.map(l => ({ productId: l.productId, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, note: l.note, section: at(l.sectionId) })),
       chargeDays: str(h.chargeDays), discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
-      validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "", charges: h.charges.filter(c => !c.crewJobId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice) })) });
+      validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
+      charges: h.charges.filter(c => !c.crewJobId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId) })),
+      sections: h.sections.map(x => ({ id: x.id, name: x.name, ownDates: !!(x.outDate && x.returnDate), outDate: x.outDate?.slice(0, 10) ?? "", returnDate: x.returnDate?.slice(0, 10) ?? "", chargeDays: str(x.chargeDays) })),
+      pdfDetail: h.pdfDetail ?? "lines" });
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- opens the hire named in the link, once
   useEffect(() => { if (openId) open(openId); }, [openId]);
@@ -74,19 +83,26 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
     filter === "all" ? true : filter === "live" ? ["confirmed", "out"].includes(h.status) : filter === "done" ? h.status === "returned" : h.status === filter), [data.hires, filter]);
 
   const days = form && form.outDate && form.returnDate && form.returnDate >= form.outDate ? hireDays(form.outDate, form.returnDate) : 0;
-  // Crew charges come from bookings on the hire's crew jobs (read-only here)
-  const crewCharges = form?.id && full?.id === form.id ? full.charges.filter(c => c.crewJobId) : [];
-  // The money as the form stands (the same rules the server and PDF use)
+  // Crew charges come from bookings on the hire's crew jobs (read-only here), in their job's section
+  const secAt = (sid: number | null | undefined) => { const i = sid == null || !form ? -1 : form.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
+  const crewCharges = form?.id && full?.id === form.id ? full.charges.filter(c => c.crewJobId).map(c => ({ ...c, section: secAt(c.sectionId) })) : [];
+  // The money as the form stands (the same rules the server and PDF use); sections by their place in the list
   const charged = form && form.chargeDays.trim() !== "" ? Math.max(0, Number(form.chargeDays) || 0) : days;
+  const hireWin = { outDate: form?.outDate || todayIso(), returnDate: form?.returnDate || todayIso(), days: charged };
   const totals = form ? hireTotals({
-    chargeDays: charged, outDate: form.outDate || todayIso(), returnDate: form.returnDate || todayIso(), discountPct: Number(form.discountPct) || null, vatRate: Number(form.vatRate) || 0,
-    lines: form.lines.map(l => ({ quantity: l.quantity, unitPrice: l.unitPrice, discountPct: l.discountPct, dayRate: l.dayRate !== undefined ? l.dayRate : products.find(p => p.id === l.productId)?.dayRate ?? null, weekRate: l.weekRate !== undefined ? l.weekRate : products.find(p => p.id === l.productId)?.weekRate ?? null })),
-    charges: [...form.charges.map(c => ({ quantity: Number(c.quantity) || 0, unitPrice: Number(c.unitPrice) || 0 })), ...crewCharges],
+    chargeDays: charged, outDate: hireWin.outDate, returnDate: hireWin.returnDate, discountPct: Number(form.discountPct) || null, vatRate: Number(form.vatRate) || 0,
+    sections: form.sections.map((x, i) => ({ id: i, name: x.name, chargeDays: windowOf(x, hireWin).days })),
+    lines: form.lines.map(l => ({ quantity: l.quantity, unitPrice: l.unitPrice, discountPct: l.discountPct, sectionId: l.section ?? null, weightKg: products.find(p => p.id === l.productId)?.weightKg ?? null,
+      dayRate: l.dayRate !== undefined ? l.dayRate : products.find(p => p.id === l.productId)?.dayRate ?? null, weekRate: l.weekRate !== undefined ? l.weekRate : products.find(p => p.id === l.productId)?.weekRate ?? null })),
+    charges: [...form.charges.map(c => ({ quantity: Number(c.quantity) || 0, unitPrice: Number(c.unitPrice) || 0, unitCost: c.unitCost.trim() === "" ? null : Number(c.unitCost) || 0, sectionId: c.section })),
+      ...crewCharges.map(c => ({ quantity: c.quantity, unitPrice: c.unitPrice, unitCost: c.unitCost ?? null, sectionId: c.section }))],
+    subHires: form.id && full?.id === form.id ? full.subHires.map(x => ({ cost: x.cost, sectionId: secAt(x.sectionId) })) : [],
   }) : null;
   const body = (f: Form) => ({ title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, productionId: f.productionId || null, outDate: f.outDate, returnDate: f.returnDate, notes: f.notes,
+    sections: f.sections.map(x => ({ id: x.id ?? null, name: x.name, outDate: x.ownDates ? x.outDate : null, returnDate: x.ownDates ? x.returnDate : null, chargeDays: x.chargeDays })), pdfDetail: f.pdfDetail,
     ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo,
     delivery: f.delivery, deliveryTo: f.deliveryTo, validUntil: f.validUntil, terms: f.terms,
-    charges: f.charges.filter(c => c.description.trim()).map(c => ({ description: c.description, quantity: c.quantity || 1, unitPrice: c.unitPrice || 0 })) });
+    charges: f.charges.filter(c => c.description.trim()).map(c => ({ description: c.description, quantity: c.quantity || 1, unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section })) });
 
   async function save(status?: string, allowShort = false): Promise<boolean> {
     if (!form) return false;
@@ -150,7 +166,7 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
   async function addSub(e: React.FormEvent) {
     e.preventDefault();
     if (!form?.id || !subForm) return;
-    if (await api(`/api/rentals/hires/${form.id}/subhires`, "POST", { productId: subForm.productId || null, description: subForm.productId ? undefined : "Sub-hire", quantity: subForm.quantity, supplierName: subForm.supplierName, cost: subForm.cost })) { setSubForm(null); refreshSubs(); }
+    if (await api(`/api/rentals/hires/${form.id}/subhires`, "POST", { productId: subForm.productId || null, description: subForm.productId ? undefined : "Sub-hire", quantity: subForm.quantity, supplierName: subForm.supplierName, cost: subForm.cost, ...(subForm.sectionId ? { sectionId: subForm.sectionId } : {}) })) { setSubForm(null); refreshSubs(); }
   }
   async function subShort() {
     if (!form?.id) return;
@@ -158,6 +174,7 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
     refreshSubs();
   }
   async function subStatus(sh: SubHire, status: string) { if (await api(`/api/rentals/subhires/${sh.id}`, "PATCH", { status })) refreshSubs(); }
+  async function subSection(sh: SubHire, sectionId: string) { if (await api(`/api/rentals/subhires/${sh.id}`, "PATCH", { sectionId: sectionId || null })) refreshSubs(); }
   async function subRemove(sh: SubHire) {
     if (!(await confirmDialog(`Remove the sub-hire of ${sh.quantity} × ${sh.product?.name ?? sh.description}?`, { confirmLabel: "Remove" }))) return;
     if (await api(`/api/rentals/subhires/${sh.id}`, "DELETE")) refreshSubs();
@@ -169,13 +186,16 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
   }
 
   const closed = form && ["returned", "cancelled"].includes(form.status);
-  const setCharge = (i: number, k: keyof Charge, v: string) => setForm({ ...form!, charges: form!.charges.map((c, j) => (j === i ? { ...c, [k]: v } : c)) });
+  // Sections saved on the hire (crew jobs and sub-hires can be put in one)
+  const savedSections = form ? form.sections.filter((x): x is SecForm & { id: number } => x.id != null).map(x => ({ id: x.id, name: x.name })) : [];
+  const setCharge = (i: number, k: "description" | "quantity" | "unitPrice" | "unitCost", v: string) => setForm({ ...form!, charges: form!.charges.map((c, j) => (j === i ? { ...c, [k]: v } : c)) });
   const set = (k: keyof Form) => ({ value: form![k] as string, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form!, [k]: e.target.value }) });
 
   return (
     <>
       <RentalsHeader space={space} title="Hires" line={`${data.hires.filter(h => h.status === "out").length} out · ${data.hires.filter(h => h.status === "confirmed").length} confirmed · ${data.hires.filter(h => h.status === "quote").length} quotes`}>
-        <button type="button" style={btnSolid} disabled={!products.length} onClick={() => { setForm(fresh()); setShorts([]); }}>+ New hire</button>
+        <button type="button" style={btnLine} disabled={!products.length} onClick={() => { setForm(fresh(true)); setFull(null); setShorts([]); }}>+ New event quote</button>
+        <button type="button" style={btnSolid} disabled={!products.length} onClick={() => { setForm(fresh()); setFull(null); setShorts([]); }}>+ New hire</button>
       </RentalsHeader>
       <div className="px-4 sm:px-10 pt-6 pb-10 grid gap-6 xl:grid-cols-5 items-start">
         <section style={card} className="xl:col-span-2 flex flex-col gap-3 min-w-0" aria-label="Hires">
@@ -190,7 +210,7 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
                     <span className="font-semibold min-w-0 truncate">{h.number} · {h.title}</span>
                     <span className="text-[11px] font-bold px-2 py-0.5 shrink-0" style={HIRE_TONE[h.status]}>{HIRE_LABEL[h.status]}</span>
                   </span>
-                  <span className="text-xs" style={muted}>{day(h.outDate)} – {day(h.returnDate)} · {h.items} item{h.items === 1 ? "" : "s"}{h.clientName ? ` · ${h.clientName}` : ""}{h.production ? ` · ${h.production.name}` : ""}{h.net ? ` · ${gbp(h.net)} + VAT` : ""}{h.invoice ? " · invoiced" : ""}</span>
+                  <span className="text-xs" style={muted}>{h.sections ? `Event · ${h.sections} section${h.sections === 1 ? "" : "s"} · ` : ""}{day(h.outDate)} – {day(h.returnDate)} · {h.items} item{h.items === 1 ? "" : "s"}{h.clientName ? ` · ${h.clientName}` : ""}{h.production ? ` · ${h.production.name}` : ""}{h.net ? ` · ${gbp(h.net)} + VAT` : ""}{h.invoice ? " · invoiced" : ""}</span>
                   {(h.status === "quote" && (h.acceptedAt || h.requestedAt)) && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{h.acceptedAt ? `Accepted by ${h.acceptedBy ?? "the client"}: confirm it` : "Requested by the client: price it"}</span>}
                 </button>
               </li>
@@ -201,11 +221,11 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
         {form ? (
           <form onSubmit={e => { e.preventDefault(); save(); }} style={{ ...card, borderTop: "6px solid var(--tws-accent)" }} className="xl:col-span-3 flex flex-col gap-4 min-w-0" aria-label={form.id ? "Hire" : "New hire"}>
             <div className="flex justify-between items-start gap-3 flex-wrap">
-              <h2 style={h2}>{form.id ? (data.hires.find(h => h.id === form.id)?.number ?? "Hire") + " · " + form.title : "New hire"}</h2>
+              <h2 style={h2}>{form.id ? (data.hires.find(h => h.id === form.id)?.number ?? "Hire") + " · " + form.title : form.sections.length ? "New event quote" : "New hire"}</h2>
               {form.id && <span className="text-[11px] font-bold px-2 py-1" style={HIRE_TONE[form.status]}>{HIRE_LABEL[form.status]}</span>}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2"><label style={lbl} htmlFor="h-title">Name of the hire</label><input id="h-title" style={input} required maxLength={160} {...set("title")} placeholder="e.g. Lighting for the Lowry gala" /></div>
+              <div className="sm:col-span-2"><label style={lbl} htmlFor="h-title">Name of the hire</label><input id="h-title" style={input} required maxLength={160} {...set("title")} placeholder={form.sections.length ? "e.g. Awards dinner, Birmingham ICC" : "e.g. Lighting for the Lowry gala"} /></div>
               <div><label style={lbl} htmlFor="h-clientco">Client company <span className="font-normal">(their client logins see this hire)</span></label>
                 <select id="h-clientco" style={input} value={form.clientId} onChange={e => { const c = (data.clients ?? []).find(x => String(x.id) === e.target.value); setForm({ ...form, clientId: e.target.value, clientName: c ? c.name : form.clientName, clientEmail: c?.billingEmail && !form.clientEmail ? c.billingEmail : form.clientEmail }); }}>
                   <option value="">Not one of our clients yet</option>{(data.clients ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
@@ -225,9 +245,18 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
               <div><label style={lbl} htmlFor="h-valid">Quote valid until</label><input id="h-valid" type="date" style={input} {...set("validUntil")} /></div>
             </div>
             <p className="text-xs" style={muted}>Each line costs its day rate for each day charged; with a week rate, every full week costs the week rate. Type a price in “£ each” to use your own price for the whole hire instead.</p>
-            <fieldset disabled={!!closed} className="contents">
-              <LineEditor products={products} packages={packages} lines={form.lines} free={closed ? null : free} pricing={{ days: charged }} onChange={lines => setForm({ ...form, lines })} label="Kit on this hire" />
-            </fieldset>
+            {form.sections.length ? (
+              <SectionsEditor S={S} hireId={form.id} closed={!!closed} hire={hireWin} products={products} packages={packages} free={free}
+                sections={form.sections} lines={form.lines} charges={form.charges} crewCharges={crewCharges} groups={totals?.groups ?? []}
+                onChange={p => setForm({ ...form, ...p })} />
+            ) : (<>
+              <fieldset disabled={!!closed} className="contents">
+                <LineEditor products={products} packages={packages} lines={form.lines} free={closed ? null : free} pricing={{ days: charged }} onChange={lines => setForm({ ...form, lines })} label="Kit on this hire" />
+              </fieldset>
+              {!closed && <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}
+                onClick={() => setForm({ ...form, sections: [blankSection("Main")], lines: form.lines.map(l => ({ ...l, section: 0 })), charges: form.charges.map(c => ({ ...c, section: 0 })) })}>
+                Split into sections (event quote)</button>}
+            </>)}
             {shorts.length > 0 && (
               <div role="status" className="px-3 py-2 text-sm" style={{ background: "var(--tws-warn-bg)", border: "1px solid var(--tws-warn-line)", color: "var(--tws-warn-ink)" }}>
                 <strong>Short for these dates:</strong> {shorts.map(s => `${s.name} (${s.short} more than the ${s.free} free)`).join("; ")}. Sub-hire the rest, or change the dates.
@@ -242,6 +271,8 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
                     <span className="flex-1 min-w-[160px]"><strong>{sh.quantity} × {sh.product?.name ?? sh.description}</strong>{sh.supplierName ? ` from ${sh.supplierName}` : ""}{sh.cost != null ? ` · costs us ${gbp(sh.cost)}` : ""}</span>
                     <select aria-label="Sub-hire status" style={{ ...input, width: "auto", padding: "4px 6px" }} value={sh.status} onChange={e => subStatus(sh, e.target.value)}>
                       {Object.entries(SUB_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                    {savedSections.length > 0 && <select aria-label="Sub-hire section" style={{ ...input, width: "auto", padding: "4px 6px" }} value={sh.sectionId ?? ""} onChange={e => subSection(sh, e.target.value)}>
+                      <option value="">No section</option>{savedSections.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
                     <button type="button" className="text-xs font-semibold" style={{ color: "var(--tws-bad-ink)" }} onClick={() => subRemove(sh)}>Remove</button>
                   </div>
                 ))}
@@ -251,19 +282,22 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
                       {[...new Set(form.lines.map(l => l.productId))].map(id => <option key={id} value={id}>{products.find(p => p.id === id)?.name}</option>)}</select></div>
                     <div><label style={lbl} htmlFor="sh-q">How many</label><input id="sh-q" style={{ ...input, width: 70 }} inputMode="numeric" value={subForm.quantity} onChange={e => setSubForm({ ...subForm, quantity: e.target.value })} /></div>
                     <div><label style={lbl} htmlFor="sh-s">From</label><input id="sh-s" style={{ ...input, width: 180 }} maxLength={120} value={subForm.supplierName} onChange={e => setSubForm({ ...subForm, supplierName: e.target.value })} placeholder="Supplier" /></div>
+                    {savedSections.length > 0 && <div><label style={lbl} htmlFor="sh-sec">Section</label><select id="sh-sec" style={{ ...input, width: "auto" }} value={subForm.sectionId} onChange={e => setSubForm({ ...subForm, sectionId: e.target.value })}>
+                      <option value="">No section</option>{savedSections.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>}
                     <div><label style={lbl} htmlFor="sh-c">Costs us £</label><input id="sh-c" style={{ ...input, width: 100 }} inputMode="decimal" value={subForm.cost} onChange={e => setSubForm({ ...subForm, cost: e.target.value })} /></div>
                     <button type="button" style={btnSolid} onClick={addSub}>Add</button><button type="button" style={btnLine} onClick={() => setSubForm(null)}>Cancel</button>
                   </div>
-                ) : form.lines.length > 0 && <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setSubForm({ productId: String(form.lines[0].productId), quantity: "1", supplierName: "", cost: "" })}>+ Add a sub-hire</button>}
+                ) : form.lines.length > 0 && <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setSubForm({ productId: String(form.lines[0].productId), quantity: "1", supplierName: "", cost: "", sectionId: "" })}>+ Add a sub-hire</button>}
               </div>
             )}
-            <div className="flex flex-col gap-2">
+            {!form.sections.length && <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold">Other charges</span>
               {form.charges.map((c, i) => (
                 <div key={i} className="flex gap-2 items-center flex-wrap">
                   <input aria-label="Charge description" style={{ ...input, flex: 1, minWidth: 160 }} placeholder="e.g. Delivery and collection, Technician day" value={c.description} onChange={e => setCharge(i, "description", e.target.value)} />
                   <input aria-label="Charge quantity" style={{ ...input, width: 64 }} inputMode="decimal" value={c.quantity} onChange={e => setCharge(i, "quantity", e.target.value)} />
                   <label className="flex items-center gap-1 text-xs" style={muted}>£ each<input aria-label="Charge price each" style={{ ...input, width: 90 }} inputMode="decimal" value={c.unitPrice} onChange={e => setCharge(i, "unitPrice", e.target.value)} /></label>
+                  <label className="flex items-center gap-1 text-xs" style={muted}>costs us<input aria-label="Charge cost each" style={{ ...input, width: 84 }} inputMode="decimal" placeholder="0" value={c.unitCost} onChange={e => setCharge(i, "unitCost", e.target.value)} /></label>
                   <span className="text-sm font-bold w-20 text-right">{gbp((Number(c.quantity) || 0) * (Number(c.unitPrice) || 0))}</span>
                   <button type="button" onClick={() => setForm({ ...form, charges: form.charges.filter((_, j) => j !== i) })} className="text-xs font-semibold px-1" style={{ color: "var(--tws-bad-ink)" }}>Remove</button>
                 </div>
@@ -274,23 +308,40 @@ export default function Hires({ initial, openId, startNew }: { initial: RentalsD
                   <span>{c.quantity} × {gbp(c.unitPrice)}</span><span className="font-bold w-20 text-right">{gbp(c.quantity * c.unitPrice)}</span>
                 </div>
               ))}
-              <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setForm({ ...form, charges: [...form.charges, { description: "", quantity: "1", unitPrice: "" }] })}>+ Add a charge (transport, labour, damage…)</button>
-            </div>
-            {form.id && <CrewJobs key={form.id} hireId={form.id} defaultDate={form.outDate} />}
+              <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setForm({ ...form, charges: [...form.charges, { description: "", quantity: "1", unitPrice: "", unitCost: "", section: null }] })}>+ Add a charge (transport, labour, damage…)</button>
+            </div>}
+            {form.id && <CrewJobs key={form.id} hireId={form.id} defaultDate={form.outDate} sections={savedSections} onChange={refreshSubs} />}
 
             {totals && (
               <dl className="self-end w-full max-w-xs text-sm flex flex-col gap-1" aria-label="Totals">
                 {[["Kit", totals.kit + totals.lineDiscounts], totals.lineDiscounts ? ["Line discounts", -totals.lineDiscounts] : null, totals.hireDiscount ? [`Hire discount (${form.discountPct}%)`, -totals.hireDiscount] : null, totals.charges ? ["Other charges", totals.charges] : null, ["Subtotal", totals.net], [`VAT (${form.vatRate || 0}%)`, totals.vat]]
                   .filter((r): r is [string, number] => !!r).map(([k, v]) => <div key={k} className="flex justify-between"><dt style={muted}>{k}</dt><dd>{gbp(v)}</dd></div>)}
                 <div className="flex justify-between pt-1 font-extrabold text-base" style={{ borderTop: "2px solid var(--tws-char)" }}><dt>Total</dt><dd>{gbp(totals.gross)}</dd></div>
+                <div className="flex justify-between pt-2" style={muted}><dt>Costs us <span className="text-xs">(charges, crew, sub-hires)</span></dt><dd>{gbp(totals.cost)}</dd></div>
+                <div className="flex justify-between font-bold"><dt>Margin</dt><dd>{marginText(totals)}</dd></div>
               </dl>
             )}
+            {totals && form.sections.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm" aria-label="By section">
+                  <thead><tr>{["Section", "Total", "Costs us", "Margin", "Weight"].map((h, i) => <th key={h} className="py-1.5 px-2 font-semibold text-xs" style={{ ...muted, textAlign: i ? "right" : "left", borderBottom: "2px solid var(--tws-line)" }}>{h}</th>)}</tr></thead>
+                  <tbody>{totals.groups.map(g => (
+                    <tr key={g.sectionId ?? "none"} style={{ borderBottom: "1px solid var(--tws-line)" }}>
+                      <td className="py-1.5 px-2">{g.sectionId == null ? <span style={muted}>Not in a section</span> : form.sections[g.sectionId]?.name || `Section ${g.sectionId + 1}`}</td>
+                      <td className="py-1.5 px-2 text-right">{gbp(g.net)}</td><td className="py-1.5 px-2 text-right">{gbp(g.cost)}</td>
+                      <td className="py-1.5 px-2 text-right font-semibold">{marginText(g)}</td><td className="py-1.5 px-2 text-right">{g.weightKg ? kg(g.weightKg) : "—"}</td>
+                    </tr>))}</tbody>
+                </table>
+              </div>
+            )}
 
-            <details className="flex flex-col gap-3" open={!!(form.paymentTerms || form.customerPo || form.delivery || form.terms)}>
+            <details className="flex flex-col gap-3" open={!!(form.paymentTerms || form.customerPo || form.delivery || form.terms || form.pdfDetail !== "lines")}>
               <summary className="text-sm font-semibold cursor-pointer">On the quote: terms, delivery, PO</summary>
               <div className="grid gap-3 sm:grid-cols-2 mt-3">
                 <div><label style={lbl} htmlFor="h-pay">Payment terms</label><input id="h-pay" style={input} list="h-pay-list" maxLength={80} {...set("paymentTerms")} />
                   <datalist id="h-pay-list"><option value="In advance" /><option value="On collection" /><option value="30 days" /><option value="14 days" /><option value="50 / 50" /></datalist></div>
+                {form.sections.length > 0 && <div className="sm:col-span-2"><label style={lbl} htmlFor="h-pdf">On the PDF</label>
+                  <select id="h-pdf" style={input} {...set("pdfDetail")}><option value="lines">Every line, with a subtotal for each section</option><option value="sections">One price for each section (the lines stay here)</option></select></div>}
                 <div><label style={lbl} htmlFor="h-po">Client&apos;s PO number</label><input id="h-po" style={input} maxLength={80} {...set("customerPo")} /></div>
                 <div><label style={lbl} htmlFor="h-del">Delivery</label>
                   <select id="h-del" style={input} {...set("delivery")}><option value="">Not set</option><option value="collection">Client collects</option><option value="delivery">We deliver</option></select></div>

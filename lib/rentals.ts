@@ -61,7 +61,9 @@ export const hireDays = (outDate: Date | string, returnDate: Date | string) => M
 export const overlaps = (aOut: Date | string, aIn: Date | string, bOut: Date | string, bIn: Date | string) =>
   dayOf(aOut) <= dayOf(bIn) && dayOf(bOut) <= dayOf(aIn);
 
-export type HireForAvailability = { id: number; number?: string; title?: string; status: string; outDate: Date | string; returnDate: Date | string; lines: { productId: number; quantity: number }[] };
+/** A line's kit can have dates of its own (its event-quote section's), inside the hire's. */
+export type DatedLine = { productId: number; quantity: number; outDate?: Date | string | null; returnDate?: Date | string | null };
+export type HireForAvailability = { id: number; number?: string; title?: string; status: string; outDate: Date | string; returnDate: Date | string; lines: DatedLine[] };
 
 /**
  * For each product, what's free across a period: in-service units minus the most any one day of
@@ -82,11 +84,10 @@ export function availability(
   };
   for (const h of hires) {
     if (h.id === opts.excludeHireId || !(holdsKit(h.status) || isPencil(h.status))) continue;
-    const a = dayOf(h.outDate), b = dayOf(h.returnDate);
-    days.forEach((d, i) => {
-      if (d < a || d > b) return;
-      for (const l of h.lines) add(holdsKit(h.status) ? held : pencil, l.productId, i, l.quantity);
-    });
+    for (const l of h.lines) {
+      const a = dayOf(l.outDate ?? h.outDate), b = dayOf(l.returnDate ?? h.returnDate);
+      days.forEach((d, i) => { if (d >= a && d <= b) add(holdsKit(h.status) ? held : pencil, l.productId, i, l.quantity); });
+    }
   }
   const ids = new Set([...owned.keys(), ...held.keys(), ...pencil.keys()]);
   const out = new Map<number, { owned: number; held: number; pencilled: number; free: number; byDay: { day: string; held: number; pencilled: number; free: number }[] }>();
@@ -99,18 +100,34 @@ export function availability(
   return out;
 }
 
-/** What a hire is short of: lines asking for more than is free over its dates (other hires only). */
+/**
+ * What a hire is short of: on its worst day, a product wanted by more than is free (other hires
+ * only). Lines with their own dates (event-quote sections) count only on their own days.
+ */
 export function shortages(
-  hire: { id?: number; outDate: Date | string; returnDate: Date | string; lines: { productId: number; quantity: number }[] },
+  hire: { id?: number; outDate: Date | string; returnDate: Date | string; lines: DatedLine[] },
   owned: Map<number, number>, others: HireForAvailability[],
 ) {
-  const need = new Map<number, number>();
-  for (const l of hire.lines) need.set(l.productId, (need.get(l.productId) ?? 0) + l.quantity);
+  const days: number[] = [];
+  for (let d = dayOf(hire.outDate); d <= dayOf(hire.returnDate); d += DAY) days.push(d);
+  const need = new Map<number, number[]>();
+  for (const l of hire.lines) {
+    if (!need.has(l.productId)) need.set(l.productId, days.map(() => 0));
+    const a = dayOf(l.outDate ?? hire.outDate), b = dayOf(l.returnDate ?? hire.returnDate), n = need.get(l.productId)!;
+    days.forEach((d, i) => { if (d >= a && d <= b) n[i] += l.quantity; });
+  }
   const av = availability(owned, others, hire.outDate, hire.returnDate, { excludeHireId: hire.id });
   const short: { productId: number; wanted: number; free: number; short: number }[] = [];
-  for (const [pid, wanted] of need) {
-    const free = Math.max(0, av.get(pid)?.free ?? owned.get(pid) ?? 0);
-    if (wanted > free) short.push({ productId: pid, wanted, free, short: wanted - free });
+  for (const [pid, n] of need) {
+    const own = owned.get(pid) ?? 0, byDay = av.get(pid)?.byDay;
+    let worst: { wanted: number; free: number } | null = null;
+    n.forEach((wanted, i) => {
+      if (!wanted) return;
+      const free = Math.max(0, byDay?.[i]?.free ?? own);
+      if (!worst || wanted - free > worst.wanted - worst.free) worst = { wanted, free };
+    });
+    const w = worst as { wanted: number; free: number } | null;
+    if (w && w.wanted > w.free) short.push({ productId: pid, wanted: w.wanted, free: w.free, short: w.wanted - w.free });
   }
   return short;
 }
@@ -150,7 +167,7 @@ export function rateFor(days: number, dayRate: number | null, weekRate: number |
   return r2(weeks * weekRate + Math.min(rest * day, weekRate));
 }
 
-export type PricedLine = { quantity: number; dayRate: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null };
+export type PricedLine = { quantity: number; dayRate: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; sectionId?: number | null; weightKg?: number | null };
 /** A kit line: its price per unit for the hire (our own price, else the rates) and its amount after its discount. */
 export function linePrice(l: PricedLine, chargeDays: number) {
   const each = l.unitPrice != null ? r2(l.unitPrice) : rateFor(chargeDays, l.dayRate, l.weekRate ?? null);
@@ -163,20 +180,70 @@ export function linePrice(l: PricedLine, chargeDays: number) {
 export const chargedDays = (h: { chargeDays?: number | null; outDate: Date | string; returnDate: Date | string }) =>
   h.chargeDays != null && h.chargeDays >= 0 ? h.chargeDays : hireDays(h.outDate, h.returnDate);
 
-/** A hire's money: kit (after line discounts, then the hire's discount), other charges, VAT. */
+// ── Event quotes (3 Dec 2026) ─────────────────────────────────────────────────────────────────
+/** A section of an event quote: the hire's dates unless it has its own. */
+export type SectionDates = { id: number; name?: string; outDate?: Date | string | null; returnDate?: Date | string | null; chargeDays?: number | null };
+export const hasOwnDates = (s: { outDate?: Date | string | null; returnDate?: Date | string | null }) => !!(s.outDate && s.returnDate);
+/** A section's dates: its own, else the hire's. */
+export const sectionWindow = (h: { outDate: Date | string; returnDate: Date | string }, s?: SectionDates | null) =>
+  s && hasOwnDates(s) ? { outDate: s.outDate!, returnDate: s.returnDate! } : { outDate: h.outDate, returnDate: h.returnDate };
+/** Days charged for a section's kit: as set on it, else every day of its own dates, else the hire's days charged. */
+export function sectionDays(h: { chargeDays?: number | null; outDate: Date | string; returnDate: Date | string }, s?: SectionDates | null) {
+  if (s?.chargeDays != null && s.chargeDays >= 0) return s.chargeDays;
+  if (s && hasOwnDates(s)) return hireDays(s.outDate!, s.returnDate!);
+  return chargedDays(h);
+}
+/** The hire's lines with the dates their kit is away (their section's, else the hire's). */
+export function datedLines<L extends { productId: number; quantity: number; sectionId?: number | null }>(
+  h: { outDate: Date | string; returnDate: Date | string; sections?: SectionDates[] | null }, lines: L[],
+) {
+  const secs = new Map((h.sections ?? []).map(s => [s.id, s]));
+  return lines.map(l => ({ ...l, ...sectionWindow(h, l.sectionId != null ? secs.get(l.sectionId) : null) }));
+}
+
+type ChargeIn = { quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null };
+/**
+ * A hire's money: kit (after line discounts, then the hire's discount), other charges, VAT. Each
+ * kit line is charged for its section's days. Costs (charges' own costs and sub-hires) give the
+ * margin, and `groups` splits it all by section (sections in order, then anything in none).
+ */
 export function hireTotals(h: {
   chargeDays?: number | null; outDate: Date | string; returnDate: Date | string; discountPct?: number | null; vatRate: number;
-  lines: PricedLine[]; charges: { quantity: number; unitPrice: number }[];
+  lines: PricedLine[]; charges: ChargeIn[]; sections?: SectionDates[] | null; subHires?: { cost: number | null; sectionId?: number | null }[] | null;
 }) {
   const days = chargedDays(h);
-  const priced = h.lines.map(l => linePrice(l, days));
+  const secs = new Map((h.sections ?? []).map(s => [s.id, s]));
+  const lineDays = h.lines.map(l => (l.sectionId != null && secs.has(l.sectionId) ? sectionDays(h, secs.get(l.sectionId)) : days));
+  const priced = h.lines.map((l, i) => ({ ...linePrice(l, lineDays[i]), days: lineDays[i] }));
   const kit = r2(priced.reduce((a, p) => a + p.amount, 0));
   const lineDiscounts = r2(priced.reduce((a, p) => a + p.off, 0));
-  const hireDiscount = h.discountPct ? r2((kit * Math.min(100, Math.max(0, h.discountPct))) / 100) : 0;
+  const pct = Math.min(100, Math.max(0, h.discountPct ?? 0));
+  const hireDiscount = pct ? r2((kit * pct) / 100) : 0;
   const charges = r2(h.charges.reduce((a, c) => a + c.quantity * c.unitPrice, 0));
   const net = r2(kit - hireDiscount + charges);
   const vat = r2((net * h.vatRate) / 100);
-  return { days, priced, kit, lineDiscounts, hireDiscount, charges, net, vat, gross: r2(net + vat) };
+  // By section: a known section's id, else null (in no section)
+  const key = (sid: number | null | undefined) => (sid != null && secs.has(sid) ? sid : null);
+  const order: (number | null)[] = [...secs.keys()];
+  const g = new Map<number | null, { kit: number; charges: number; cost: number; weightKg: number }>(order.map(k => [k, { kit: 0, charges: 0, cost: 0, weightKg: 0 }]));
+  const at = (sid: number | null | undefined) => {
+    const k = key(sid);
+    if (!g.has(k)) { g.set(k, { kit: 0, charges: 0, cost: 0, weightKg: 0 }); order.push(k); }
+    return g.get(k)!;
+  };
+  h.lines.forEach((l, i) => { const x = at(l.sectionId); x.kit += priced[i].amount; x.weightKg += (l.weightKg ?? 0) * l.quantity; });
+  for (const c of h.charges) { const x = at(c.sectionId); x.charges += c.quantity * c.unitPrice; x.cost += c.quantity * (c.unitCost ?? 0); }
+  for (const s of h.subHires ?? []) if (s.cost) at(s.sectionId).cost += s.cost;
+  const groups = order.map(k => {
+    const x = g.get(k)!;
+    const discount = pct ? r2((x.kit * pct) / 100) : 0; // the hire's discount, shared by each section's kit
+    const gNet = r2(x.kit - discount + x.charges), cost = r2(x.cost);
+    return { sectionId: k, name: k == null ? null : secs.get(k)?.name ?? null, kit: r2(x.kit), discount, charges: r2(x.charges), net: gNet, cost,
+      margin: r2(gNet - cost), marginPct: gNet > 0 ? Math.round(((gNet - cost) / gNet) * 1000) / 10 : null, weightKg: Math.round(x.weightKg * 10) / 10 };
+  });
+  const cost = r2(groups.reduce((a, x) => a + x.cost, 0));
+  return { days, priced, kit, lineDiscounts, hireDiscount, charges, net, vat, gross: r2(net + vat), cost, margin: r2(net - cost),
+    marginPct: net > 0 ? Math.round(((net - cost) / net) * 1000) / 10 : null, groups };
 }
 
 /** When the invoice is due, from the payment terms: "30 days" → 30 days after issue; "In advance" → the day it goes out. */
@@ -217,13 +284,13 @@ export function prepProgress(
   return { rows, extra, toScan, ready: toScan === 0, outNow, allBack: scanned.length > 0 && outNow === 0 };
 }
 
-/** A hire's lines less what's sub-hired for it: what our own kit has to cover. */
-export function ourShare(lines: { productId: number; quantity: number }[], subHires: { productId: number | null; quantity: number }[]) {
+/** A hire's lines less what's sub-hired for it: what our own kit has to cover (each line keeps its dates). */
+export function ourShare<L extends { productId: number; quantity: number }>(lines: L[], subHires: { productId: number | null; quantity: number }[]) {
   const sub = new Map<number, number>();
   for (const s of subHires) if (s.productId != null) sub.set(s.productId, (sub.get(s.productId) ?? 0) + s.quantity);
   return lines.map(l => {
     const take = Math.min(l.quantity, sub.get(l.productId) ?? 0);
     sub.set(l.productId, (sub.get(l.productId) ?? 0) - take);
-    return { productId: l.productId, quantity: l.quantity - take };
+    return { ...l, quantity: l.quantity - take };
   }).filter(l => l.quantity > 0);
 }

@@ -41,6 +41,7 @@ export default function RentalsHome({ data, firstName }: { data: RentalsData; fi
           <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Hello, {firstName}</h1>
           <span className="text-sm" style={muted}>{products.length} products · {units} units in the kit</span></div>
         <div className="flex gap-3 flex-wrap">
+          <Link href={`${base}/hires?new=event`} style={btnLine}>+ New event quote</Link>
           <Link href={`${base}/hires?new=1`} style={btnSolid}>+ New hire</Link>
           <Link href={`${base}/availability`} style={btnLine}>Availability</Link>
         </div>

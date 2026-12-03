@@ -12,6 +12,7 @@ export type HireRow = {
   id: number; number: string; title: string; clientName: string | null; clientEmail: string | null; status: string;
   outDate: string; returnDate: string; notes: string | null; items: number; productionId: number | null; production: { id: number; name: string } | null;
   net?: number; invoice?: { id: number; status: string } | null; clientId?: number | null; requestedAt?: string | null; acceptedAt?: string | null; acceptedBy?: string | null;
+  sections?: number; // an event quote's number of sections
 };
 export type RentalsData = { space: SpaceTheme; isAdmin: boolean; products: Product[]; packages: Pkg[]; hires: HireRow[]; productions: { id: number; name: string }[]; clients?: { id: number; name: string; billingEmail: string | null }[] };
 

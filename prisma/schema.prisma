@@ -2783,28 +2783,28 @@ model RentalPackageItem {
 // A hire: quote → confirmed → out → returned (or cancelled). Confirmed and out hires hold their
 // kit from outDate to returnDate; quotes show as pencilled and hold nothing.
 model RentalHire {
-  id           Int                @id @default(autoincrement())
+  id           Int                 @id @default(autoincrement())
   entityId     Int
-  entity       Entity             @relation(fields: [entityId], references: [id], onDelete: Cascade)
-  number       String             @unique // H-2026-001
+  entity       Entity              @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  number       String              @unique // H-2026-001
   title        String
   clientName   String?
   clientEmail  String?
   clientId     Int? // the client company: its client logins see this hire (stage 5)
-  client       Client?            @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  client       Client?             @relation(fields: [clientId], references: [id], onDelete: SetNull)
   requestedAt  DateTime? // asked for by the client from their login
   acceptedAt   DateTime? // the client accepted the quote from their login (the team still confirms)
   acceptedBy   String?
   productionId Int?
-  production   Production?        @relation(fields: [productionId], references: [id], onDelete: SetNull)
-  status       String             @default("quote") // quote | confirmed | out | returned | cancelled
+  production   Production?         @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  status       String              @default("quote") // quote | confirmed | out | returned | cancelled
   outDate      DateTime // kit leaves (prep day included)
   returnDate   DateTime // kit back in
   notes        String? // internal, never on the client's PDF
   // Pricing and the quote (stage 2, 27 Nov 2026)
   chargeDays   Float? // days charged; null = every day it's away
   discountPct  Float? // off the kit, for the whole hire
-  vatRate      Float              @default(20)
+  vatRate      Float               @default(20)
   paymentTerms String?
   customerPo   String?
   delivery     String? // collection | delivery
@@ -2812,16 +2812,18 @@ model RentalHire {
   validUntil   DateTime?
   terms        String? // shown on the quote PDF
   quoteSentAt  DateTime?
-  invoiceId    Int?               @unique // the sales invoice raised for it, in Finance
-  invoice      CompanyInvoice?    @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  pdfDetail    String              @default("lines") // lines: every line on the PDF | sections: one price per section
+  sections     RentalHireSection[] // event quotes (3 Dec 2026): kit and charges grouped into sections
+  invoiceId    Int?                @unique // the sales invoice raised for it, in Finance
+  invoice      CompanyInvoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   charges      RentalHireCharge[]
   units        RentalHireUnit[] // scanned out and back (stage 3)
   crewJobs     CrewJob[]
   subHires     RentalSubHire[]
   createdById  Int?
-  createdBy    User?              @relation("RentalHireBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  createdBy    User?               @relation("RentalHireBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
   lines        RentalHireLine[]
 
   @@index([entityId, outDate])
@@ -2829,34 +2831,60 @@ model RentalHire {
 }
 
 model RentalHireLine {
-  id          Int           @id @default(autoincrement())
+  id          Int                @id @default(autoincrement())
   hireId      Int
-  hire        RentalHire    @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  hire        RentalHire         @relation(fields: [hireId], references: [id], onDelete: Cascade)
   productId   Int
-  product     RentalProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
-  quantity    Int           @default(1)
+  product     RentalProduct      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity    Int                @default(1)
   dayRate     Float? // copied from the product when added; editable on the quote
   weekRate    Float? // copied from the product too: 7 days cost this, not 7 day rates
   unitPrice   Float? // our own price per unit for the whole hire, instead of the rates
   discountPct Float? // off this line
   note        String?
-  sortOrder   Int           @default(0)
+  sortOrder   Int                @default(0)
+  sectionId   Int?
+  section     RentalHireSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
 
   @@index([hireId])
   @@index([productId])
+  @@index([sectionId])
+}
+
+// A section of an event quote (3 Dec 2026): named by the team (an area, a department, a day…).
+// It follows the hire's dates unless it has its own, which must sit inside the hire's; its kit is
+// held, and charged, for its own days.
+model RentalHireSection {
+  id         Int                @id @default(autoincrement())
+  hireId     Int
+  hire       RentalHire         @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  name       String
+  outDate    DateTime? // own dates; empty = the hire's
+  returnDate DateTime?
+  chargeDays Float? // days charged for its kit; empty = every day of its dates
+  sortOrder  Int                @default(0)
+  lines      RentalHireLine[]
+  charges    RentalHireCharge[]
+  crewJobs   CrewJob[]
+  subHires   RentalSubHire[]
+
+  @@index([hireId])
 }
 
 // Charges on a hire that aren't kit: transport, labour, consumables, damage…
 model RentalHireCharge {
-  id          Int        @id @default(autoincrement())
+  id          Int                @id @default(autoincrement())
   hireId      Int
-  hire        RentalHire @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  hire        RentalHire         @relation(fields: [hireId], references: [id], onDelete: Cascade)
   description String
-  quantity    Float      @default(1)
-  unitPrice   Float      @default(0) // ex VAT
-  sortOrder   Int        @default(0)
-  crewJobId   Int?       @unique // kept in step with the crew booked on that job (stage 4)
-  crewJob     CrewJob?   @relation(fields: [crewJobId], references: [id], onDelete: Cascade)
+  quantity    Float              @default(1)
+  unitPrice   Float              @default(0) // ex VAT
+  unitCost    Float? // what it costs us each, ex VAT (for the margin; never shown to the client)
+  sectionId   Int?
+  section     RentalHireSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  sortOrder   Int                @default(0)
+  crewJobId   Int?               @unique // kept in step with the crew booked on that job (stage 4)
+  crewJob     CrewJob?           @relation(fields: [crewJobId], references: [id], onDelete: Cascade)
 
   @@index([hireId])
 }
@@ -2884,21 +2912,23 @@ model RentalHireUnit {
 
 // Kit hired in from another company to cover what we're short of on a hire
 model RentalSubHire {
-  id           Int            @id @default(autoincrement())
+  id           Int                @id @default(autoincrement())
   hireId       Int
-  hire         RentalHire     @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  hire         RentalHire         @relation(fields: [hireId], references: [id], onDelete: Cascade)
   productId    Int? // the product it stands in for (counts against the hire's shortage)
-  product      RentalProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  product      RentalProduct?     @relation(fields: [productId], references: [id], onDelete: SetNull)
   description  String
-  quantity     Int            @default(1)
+  quantity     Int                @default(1)
   supplierId   Int?
-  supplier     Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplier     Supplier?          @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   supplierName String?
   cost         Float? // what it costs us in total, ex VAT
-  status       String         @default("needed") // needed | ordered | received | returned
+  status       String             @default("needed") // needed | ordered | received | returned
+  sectionId    Int? // the event-quote section its cost belongs to
+  section      RentalHireSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   notes        String?
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@index([hireId])
 }
@@ -2908,26 +2938,28 @@ model RentalSubHire {
 // offered to people from the crew directory; they say whether they're available (by a private
 // link, no login needed), and the team books who they want.
 model CrewJob {
-  id           Int               @id @default(autoincrement())
+  id           Int                @id @default(autoincrement())
   hireId       Int?
-  hire         RentalHire?       @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  hire         RentalHire?        @relation(fields: [hireId], references: [id], onDelete: Cascade)
   productionId Int?
-  production   Production?       @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  production   Production?        @relation(fields: [productionId], references: [id], onDelete: Cascade)
   role         String // e.g. Lighting technician, Stagehand
   date         DateTime // the day (midnight UTC)
   callTime     String? // "08:00"
   endTime      String?
-  places       Int               @default(1) // how many people
+  places       Int                @default(1) // how many people
   payRate      Float? // what each person is paid, ex VAT
-  payUnit      String            @default("day") // day | hour | job
+  payUnit      String             @default("day") // day | hour | job
   hours        Float? // for hourly pay
   chargeRate   Float? // what the client is charged for each person (hires)
   location     String?
   notes        String? // shown to the crew
+  sectionId    Int? // the event-quote section its charge belongs to (hires)
+  section      RentalHireSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   createdById  Int?
-  createdBy    User?             @relation("CrewJobBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+  createdBy    User?              @relation("CrewJobBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
   offers       CrewOffer[]
   charge       RentalHireCharge?
 

@@ -76,10 +76,21 @@ export default function MyHires({ initial, tab: tab0 }: { initial: MyHiresData; 
       </button>
       {open === h.id && (
         <div className="pb-4 flex flex-col gap-3">
-          <ul className="text-sm flex flex-col gap-1">
-            {h.lines.map((l, i) => <li key={i}>{l.quantity} × {l.product.name}{l.note ? ` (${l.note})` : ""}</li>)}
-            {h.charges.map((c, i) => <li key={`c${i}`} style={muted}>{c.description}{c.quantity !== 1 ? ` × ${c.quantity}` : ""}</li>)}
-          </ul>
+          {/* An event quote shows its kit and charges under each section */}
+          {[...(h.sections ?? []).map(s => ({ id: s.id as number | null, name: s.name })), { id: null, name: null }].map(sec => {
+            const known = (sid: number | null | undefined) => (sid != null && (h.sections ?? []).some(s => s.id === sid) ? sid : null);
+            const ls = h.lines.filter(l => known(l.sectionId) === sec.id), cs = h.charges.filter(c => known(c.sectionId) === sec.id);
+            if (!ls.length && !cs.length) return null;
+            return (
+              <div key={sec.id ?? "none"} className="flex flex-col gap-1">
+                {sec.name && <span className="text-sm font-bold">{sec.name}</span>}
+                <ul className="text-sm flex flex-col gap-1">
+                  {ls.map((l, i) => <li key={i}>{l.quantity} × {l.product.name}{l.note ? ` (${l.note})` : ""}</li>)}
+                  {cs.map((c, i) => <li key={`c${i}`} style={muted}>{c.description}{c.quantity !== 1 ? ` × ${c.quantity}` : ""}</li>)}
+                </ul>
+              </div>
+            );
+          })}
           {h.totals ? <p className="text-sm">{h.totals.days} day{h.totals.days === 1 ? "" : "s"} charged · <strong>{gbp(h.totals.net)}</strong> + VAT {gbp(h.totals.vat)} = <strong>{gbp(h.totals.gross)}</strong>{h.validUntil && h.status === "quote" ? ` · valid until ${day(h.validUntil)}` : ""}</p>
             : <p className="text-sm" style={muted}>We&apos;re pricing this. Your quote will show here once it&apos;s ready.</p>}
           <div className="flex gap-2 flex-wrap">

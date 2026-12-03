@@ -2,7 +2,7 @@
 // people booked tells them they're no longer needed.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { jobAccess, jobFields, JOB_INCLUDE, jobSummary, syncHireCharge, tellCrew } from "@/lib/crewOffers";
+import { jobAccess, jobFields, jobSection, JOB_INCLUDE, jobSummary, syncHireCharge, tellCrew } from "@/lib/crewOffers";
 
 const load = (id: number) => prisma.crewJob.findUnique({ where: { id }, select: { id: true, hireId: true, productionId: true, places: true } });
 
@@ -11,8 +11,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!j) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const a = await jobAccess(j);
   if ("error" in a) return a.error;
-  const f = jobFields(await req.json().catch(() => ({})), false);
+  const b = await req.json().catch(() => ({}));
+  const f = jobFields(b, false);
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
+  const sec = await jobSection(b, j.hireId);
+  if ("error" in sec) return NextResponse.json({ error: sec.error }, { status: 400 });
+  Object.assign(f.data, sec);
   if (f.data.places !== undefined) {
     const booked = await prisma.crewOffer.count({ where: { jobId: j.id, status: "booked" } });
     if ((f.data.places as number) < booked) return NextResponse.json({ error: `${booked} people are booked: release some before cutting the places to ${f.data.places}` }, { status: 409 });

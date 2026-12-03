@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffInRentals, bad } from "@/lib/rentalAccess";
-import { hireFields, withRates, HIRE_INCLUDE, hireOut } from "@/lib/rentalHires";
+import { hireFields, HIRE_INCLUDE, hireOut, writeContents } from "@/lib/rentalHires";
 import { nextHireNumber } from "@/lib/rentals";
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -11,16 +11,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const b = await req.json().catch(() => ({}));
   const f = await hireFields({ ...b, status: "quote" }, s.space.id, true);
   if ("error" in f) return bad(f.error!);
-  const lines = await withRates(f.lines ?? []);
   const year = f.outDate.getUTCFullYear();
   for (let attempt = 0; attempt < 3; attempt++) {
     const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: `H-${year}-` } }, select: { number: true } })).map(h => h.number);
     try {
       const hire = await prisma.rentalHire.create({
-        data: { ...(f.data as { title: string; outDate: Date; returnDate: Date }), entityId: s.space.id, number: nextHireNumber(year, existing), createdById: s.user.userId, lines: { create: lines }, ...(f.charges ? { charges: { create: f.charges } } : {}) },
-        include: HIRE_INCLUDE,
+        data: { ...(f.data as { title: string; outDate: Date; returnDate: Date }), entityId: s.space.id, number: nextHireNumber(year, existing), createdById: s.user.userId },
+        select: { id: true },
       });
-      return NextResponse.json(await hireOut(hire), { status: 201 });
+      await writeContents(hire.id, f); // sections first, then the kit and charges in them
+      return NextResponse.json(await hireOut((await prisma.rentalHire.findUnique({ where: { id: hire.id }, include: HIRE_INCLUDE }))!), { status: 201 });
     } catch (e) {
       if ((e as { code?: string }).code !== "P2002") throw e; // number taken at the same moment: try the next
     }

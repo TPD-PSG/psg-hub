@@ -41,10 +41,13 @@ export async function ownedFor(entityId: number) {
 export async function hiresAround(entityId: number, from: Date, to: Date): Promise<HireForAvailability[]> {
   const hires = await prisma.rentalHire.findMany({
     where: { entityId, status: { in: ["quote", "confirmed", "out"] }, outDate: { lte: to }, returnDate: { gte: from } },
-    select: { id: true, number: true, title: true, status: true, outDate: true, returnDate: true, lines: { select: { productId: true, quantity: true } }, subHires: { select: { productId: true, quantity: true } } },
+    select: { id: true, number: true, title: true, status: true, outDate: true, returnDate: true, lines: { select: { productId: true, quantity: true, section: { select: { outDate: true, returnDate: true } } } }, subHires: { select: { productId: true, quantity: true } } },
   });
-  // A hire holds only what our own kit covers: what's sub-hired for it comes from elsewhere
-  return hires.filter(h => holdsKit(h.status) || isPencil(h.status)).map(({ subHires, ...h }) => ({ ...h, lines: ourShare(h.lines, subHires) }));
+  // A hire holds only what our own kit covers: what's sub-hired for it comes from elsewhere. Kit in
+  // an event-quote section with its own dates is held for those days only.
+  return hires.filter(h => holdsKit(h.status) || isPencil(h.status)).map(({ subHires, ...h }) => ({
+    ...h, lines: ourShare(h.lines.map(({ section, ...l }) => ({ ...l, ...(section && section.outDate && section.returnDate ? { outDate: section.outDate, returnDate: section.returnDate } : {}) })), subHires),
+  }));
 }
 
 /** The date given as YYYY-MM-DD (or an ISO date), as midnight UTC; null if it isn't one. */

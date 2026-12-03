@@ -1,10 +1,11 @@
 // A hire as a PDF for the client (PSG Rentals & Crew): a Hire Quote while it's a quote, a Hire
 // Confirmation once confirmed. The sales-quote layout in PSG's own letterhead (PSG logo, navy,
 // PSG blue). Kit grouped by category, then other charges; discounts shown as their own lines.
-// Never shows internal notes.
+// An event quote (3 Dec 2026) is grouped by its sections instead, each with its subtotal, or one
+// price per section when the hire says so. Never shows internal notes or what anything costs us.
 import { buildQuotePDF, PSG_SALES_BRAND, type QuoteForPdf } from "@/lib/quotePdf";
 import { fetchLogoAsset } from "@/lib/exports";
-import { hireTotals, type PricedLine } from "@/lib/rentals";
+import { hireTotals, hasOwnDates, type PricedLine, type SectionDates } from "@/lib/rentals";
 import { fmtDate } from "@/lib/format";
 
 export type HireForPdf = {
@@ -15,21 +16,44 @@ export type HireForPdf = {
   createdBy: { name: string } | null; production: { name: string } | null;
   entity: QuoteForPdf["entity"];
   lines: (PricedLine & { note: string | null; product: { name: string; category: string | null } })[];
-  charges: { description: string; quantity: number; unitPrice: number }[];
+  charges: { description: string; quantity: number; unitPrice: number; sectionId?: number | null }[];
+  sections?: (SectionDates & { name: string })[] | null; pdfDetail?: string | null;
 };
+
+const short = (iso: Date | string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export function hireToQuote(h: HireForPdf): QuoteForPdf {
   const t = hireTotals(h);
   const daysLabel = `${t.days} day${t.days === 1 ? "" : "s"}`;
   const lines: QuoteForPdf["lines"] = [];
-  h.lines.forEach((l, i) => {
+  const secs = h.sections ?? [];
+  if (secs.length) {
+    // Event quote: a heading per section (with its own dates when it has them), kit then its charges
+    const label = new Map(secs.map(s => [s.id, hasOwnDates(s) ? `${s.name} (${short(s.outDate!)} – ${short(s.returnDate!)})` : s.name]));
+    const head = (sid: number | null | undefined) => (sid != null && label.has(sid) ? label.get(sid)! : null);
+    const order = [...secs.map(s => s.id as number | null), null];
+    for (const sid of order) {
+      h.lines.forEach((l, i) => {
+        if ((l.sectionId != null && label.has(l.sectionId) ? l.sectionId : null) !== sid) return;
+        const p = t.priced[i], sec = head(sid) ?? "Kit";
+        lines.push({ section: sec, description: `${l.product.name}${l.note ? ` (${l.note})` : ""} · ${p.days} day${p.days === 1 ? "" : "s"}`, quantity: l.quantity, unit: "each", unitCost: 0, unitPrice: p.each, kind: "kit" });
+        if (p.off) lines.push({ section: sec, description: `Discount on ${l.product.name} (${l.discountPct}%)`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -p.off, kind: "discount" });
+      });
+      for (const c of h.charges) {
+        if ((c.sectionId != null && label.has(c.sectionId) ? c.sectionId : null) !== sid) continue;
+        const crew = /^crew:/i.test(c.description);
+        lines.push({ section: head(sid) ?? (crew ? "Crew" : "Other charges"), description: c.description, quantity: c.quantity, unit: "each", unitCost: 0, unitPrice: c.unitPrice, kind: crew ? "labour" : "charge" });
+      }
+    }
+    if (t.hireDiscount) lines.push({ section: null, description: `Discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
+  } else h.lines.forEach((l, i) => {
     const p = t.priced[i];
     lines.push({ section: l.product.category || "Kit", description: `${l.product.name}${l.note ? ` (${l.note})` : ""} · ${daysLabel}`, quantity: l.quantity, unit: "each", unitCost: 0, unitPrice: p.each, kind: "kit" });
     if (p.off) lines.push({ section: l.product.category || "Kit", description: `Discount on ${l.product.name} (${l.discountPct}%)`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -p.off, kind: "discount" });
   });
   // The hire's discount sits on its own after the kit (no heading of its own)
-  if (t.hireDiscount) lines.push({ section: null, description: `Hire discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
-  for (const c of h.charges) {
+  if (!secs.length && t.hireDiscount) lines.push({ section: null, description: `Hire discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
+  if (!secs.length) for (const c of h.charges) {
     const transport = /transport|deliver|collect|van|truck/i.test(c.description);
     lines.push({ section: transport ? "Transport" : "Other charges", description: c.description, quantity: c.quantity, unit: "each", unitCost: 0, unitPrice: c.unitPrice, kind: transport ? "transport" : "charge" });
   }
@@ -37,6 +61,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
   return {
     kind: confirmed ? "Hire Confirmation" : "Hire Quote",
     number: h.number, title: h.title, vatRate: h.vatRate,
+    showSubtotals: secs.length > 0, pdfDetail: secs.length && h.pdfDetail === "sections" ? "items" : "lines",
     validUntil: confirmed ? null : h.validUntil, terms: h.terms, createdAt: h.createdAt, sentAt: h.quoteSentAt,
     extraLines: [`Kit out ${fmtDate(h.outDate)}, back ${fmtDate(h.returnDate)}: ${daysLabel} charged${h.production ? ` · for ${h.production.name}` : ""}`],
     entity: h.entity,

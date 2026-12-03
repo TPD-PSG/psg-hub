@@ -2,10 +2,11 @@
 import { prisma } from "@/lib/prisma";
 import { ownedFor, hiresAround, parseDay, text } from "@/lib/rentalAccess";
 import { lineList, type LineIn } from "@/lib/rentalFields";
-import { shortages, HIRE_STATUS, holdsKit, hireTotals, ourShare } from "@/lib/rentals";
+import { shortages, HIRE_STATUS, holdsKit, hireTotals, ourShare, hasOwnDates, dayOf, type DatedLine, type SectionDates } from "@/lib/rentals";
 
 export const HIRE_INCLUDE = {
-  lines: { orderBy: { sortOrder: "asc" as const }, include: { product: { select: { id: true, name: true, category: true, dayRate: true, weekRate: true } } } },
+  lines: { orderBy: { sortOrder: "asc" as const }, include: { product: { select: { id: true, name: true, category: true, dayRate: true, weekRate: true, weightKg: true } } } },
+  sections: { orderBy: { sortOrder: "asc" as const } },
   charges: { orderBy: { sortOrder: "asc" as const } },
   invoice: { select: { id: true, status: true, reference: true, netAmount: true, vatAmount: true, issueDate: true, dueDate: true } },
   subHires: { orderBy: { createdAt: "asc" as const }, include: { product: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } } } },
@@ -14,8 +15,8 @@ export const HIRE_INCLUDE = {
   createdBy: { select: { id: true, name: true } },
 };
 
-/** What a hire is short of over its dates, after what's sub-hired for it. */
-export async function shortFor(entityId: number, hire: { id?: number; outDate: Date; returnDate: Date; lines: { productId: number; quantity: number }[] }) {
+/** What a hire is short of over its dates, after what's sub-hired for it. Lines may carry their section's dates. */
+export async function shortFor(entityId: number, hire: { id?: number; outDate: Date; returnDate: Date; lines: DatedLine[] }) {
   const [owned, others, subs] = await Promise.all([
     ownedFor(entityId), hiresAround(entityId, hire.outDate, hire.returnDate),
     hire.id ? prisma.rentalSubHire.findMany({ where: { hireId: hire.id }, select: { productId: true, quantity: true } }) : [],
@@ -85,7 +86,39 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
     if (b.validUntil == null || b.validUntil === "") data.validUntil = null;
     else { const d = parseDay(b.validUntil); if (!d) return { error: "Valid until isn't a date" }; data.validUntil = d; }
   }
-  let charges: { description: string; quantity: number; unitPrice: number; sortOrder: number }[] | null = null;
+  if ("pdfDetail" in b) {
+    if (b.pdfDetail !== "lines" && b.pdfDetail !== "sections") return { error: "The PDF shows every line or one price per section" };
+    data.pdfDetail = b.pdfDetail;
+  }
+  // Event-quote sections: [{ id?, name, outDate?, returnDate?, chargeDays? }]; lines and charges name theirs by its place in this list
+  let sections: SectionIn[] | null = null;
+  if ("sections" in b) {
+    if (!Array.isArray(b.sections) || b.sections.length > 40) return { error: "Sections must be a list of up to 40" };
+    sections = [];
+    for (const [i, x] of (b.sections as Record<string, unknown>[]).entries()) {
+      const name = text(x?.name, 80);
+      if (!name) return { error: "Give each section a name" };
+      const own = !!(x?.outDate || x?.returnDate);
+      const o = own ? parseDay(x.outDate) : null, r = own ? parseDay(x.returnDate) : null;
+      if (own && (!o || !r)) return { error: `${name}: give both the date its kit goes out and the date it's back, or neither to use the hire's dates` };
+      if (o && r && r < o) return { error: `${name}: its kit can't come back before it goes out` };
+      if (o && r && outDate && returnDate && (dayOf(o) < dayOf(outDate) || dayOf(r) > dayOf(returnDate))) return { error: `${name}: its dates must sit inside the hire's dates` };
+      let chargeDays: number | null = null;
+      if (x?.chargeDays != null && x.chargeDays !== "") {
+        const n = Number(x.chargeDays);
+        if (!isFinite(n) || n < 0 || n > 1000) return { error: `${name}: days charged is 0 to 1000` };
+        chargeDays = Math.round(n * 100) / 100;
+      }
+      const id = Number(x?.id);
+      sections.push({ id: Number.isInteger(id) && id > 0 ? id : null, name, outDate: o, returnDate: r, chargeDays, sortOrder: i });
+    }
+  }
+  const sectionAt = (v: unknown): number | null | "bad" => {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 0 && n < 40 ? n : "bad";
+  };
+  let charges: { description: string; quantity: number; unitPrice: number; unitCost: number | null; section: number | null; sortOrder: number }[] | null = null;
   if ("charges" in b) {
     if (!Array.isArray(b.charges) || b.charges.length > 50) return { error: "Charges must be a list of up to 50" };
     charges = [];
@@ -95,7 +128,11 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
       if (!description) return { error: "Each charge needs a description" };
       if (!isFinite(quantity) || quantity <= 0 || quantity > 10_000) return { error: "A charge's quantity is more than 0" };
       if (!isFinite(unitPrice) || Math.abs(unitPrice) > 1e7) return { error: "A charge's price is a number" };
-      charges.push({ description, quantity, unitPrice: Math.round(unitPrice * 100) / 100, sortOrder: i });
+      const cost = c?.unitCost == null || c.unitCost === "" ? null : Number(c.unitCost);
+      if (cost != null && (!isFinite(cost) || cost < 0 || cost > 1e7)) return { error: "A charge's cost is a number of 0 or more" };
+      const section = sectionAt(c?.section);
+      if (section === "bad") return { error: "A charge's section isn't one of the hire's" };
+      charges.push({ description, quantity, unitPrice: Math.round(unitPrice * 100) / 100, unitCost: cost == null ? null : Math.round(cost * 100) / 100, section, sortOrder: i });
     }
   }
   let lines: Awaited<ReturnType<typeof lineList>> | null = null;
@@ -103,7 +140,56 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
     lines = await lineList(b.lines, entityId);
     if ("error" in lines) return { error: lines.error };
   }
-  return { data, charges, lines: lines && "list" in lines ? lines.list : null, outDate: outDate!, returnDate: returnDate! };
+  const list = lines && "list" in lines ? lines.list : null;
+  if (list?.some(l => l.section != null && sections && l.section >= sections.length) || charges?.some(c => c.section != null && sections && c.section >= sections.length))
+    return { error: "A line's section isn't one of the hire's" };
+  return { data, charges, lines: list, sections, outDate: outDate!, returnDate: returnDate! };
+}
+
+export type SectionIn = { id: number | null; name: string; outDate: Date | null; returnDate: Date | null; chargeDays: number | null; sortOrder: number };
+
+/** The sections a save works with: the ones sent, else the hire's own (in order). */
+export async function sectionsFor(hireId: number | null, sent: SectionIn[] | null): Promise<SectionIn[]> {
+  if (sent) return sent;
+  if (!hireId) return [];
+  return (await prisma.rentalHireSection.findMany({ where: { hireId }, orderBy: { sortOrder: "asc" } })).map(s => ({ id: s.id, name: s.name, outDate: s.outDate, returnDate: s.returnDate, chargeDays: s.chargeDays, sortOrder: s.sortOrder }));
+}
+
+/** Lines with the dates their kit is away, for checking what's free: by section place (as sent) or id (as saved). */
+export function datedFor(hire: { outDate: Date; returnDate: Date }, secs: SectionIn[], lines: { productId: number; quantity: number; section?: number | null; sectionId?: number | null }[]): DatedLine[] {
+  return lines.map(l => {
+    const s = l.section != null ? secs[l.section] : l.sectionId != null ? secs.find(x => x.id === l.sectionId) : null;
+    return { productId: l.productId, quantity: l.quantity, ...(s && hasOwnDates(s) ? { outDate: s.outDate!, returnDate: s.returnDate! } : { outDate: hire.outDate, returnDate: hire.returnDate }) };
+  });
+}
+
+/**
+ * Write a hire's sections (kept by id, so crew jobs and sub-hires stay with theirs), then its kit
+ * lines and its own charges, each in the section at its place in the list. Crew charges follow
+ * their bookings and are left alone.
+ */
+export async function writeContents(hireId: number, f: { sections: SectionIn[] | null; lines: LineIn[] | null; charges: { description: string; quantity: number; unitPrice: number; unitCost: number | null; section: number | null; sortOrder: number }[] | null }) {
+  let ids: number[];
+  if (f.sections) {
+    const had = new Set((await prisma.rentalHireSection.findMany({ where: { hireId }, select: { id: true } })).map(s => s.id));
+    const keep = new Set(f.sections.map(s => s.id).filter((x): x is number => x != null && had.has(x)));
+    await prisma.rentalHireSection.deleteMany({ where: { hireId, id: { notIn: [...keep] } } });
+    ids = [];
+    for (const s of f.sections) {
+      const data = { name: s.name, outDate: s.outDate, returnDate: s.returnDate, chargeDays: s.chargeDays, sortOrder: s.sortOrder };
+      ids.push(s.id != null && keep.has(s.id) ? (await prisma.rentalHireSection.update({ where: { id: s.id }, data })).id : (await prisma.rentalHireSection.create({ data: { ...data, hireId } })).id);
+    }
+  } else ids = (await prisma.rentalHireSection.findMany({ where: { hireId }, orderBy: { sortOrder: "asc" }, select: { id: true } })).map(s => s.id);
+  const sid = (i: number | null | undefined) => (i != null && ids[i] != null ? ids[i] : null);
+  if (f.lines) {
+    await prisma.rentalHireLine.deleteMany({ where: { hireId } });
+    const rated = await withRates(f.lines);
+    if (rated.length) await prisma.rentalHireLine.createMany({ data: rated.map((l, i) => ({ ...l, hireId, sectionId: sid(f.lines![i].section) })) });
+  }
+  if (f.charges) {
+    await prisma.rentalHireCharge.deleteMany({ where: { hireId, crewJobId: null } });
+    if (f.charges.length) await prisma.rentalHireCharge.createMany({ data: f.charges.map(({ section, ...c }) => ({ ...c, hireId, sectionId: sid(section) })) });
+  }
 }
 
 /** Day and week rates copied from the products for lines that don't give their own */
@@ -118,9 +204,12 @@ export async function withRates(lines: LineIn[]) {
 }
 
 type HireForTotals = Parameters<typeof hireTotals>[0];
-/** A hire as the API sends it: with its money and what it's short of */
-export async function hireOut<T extends HireForTotals & { id: number; entityId: number; outDate: Date; returnDate: Date; lines: { productId: number; quantity: number }[] }>(h: T) {
-  return { ...h, totals: hireTotals(h), shortages: await shortFor(h.entityId, h) };
+type LineWithProduct = { productId: number; quantity: number; sectionId: number | null; product: { weightKg: number | null } };
+/** A hire as the API sends it (to PSG staff): with its money, margin by section, and what it's short of */
+export async function hireOut<T extends Omit<HireForTotals, "lines"> & { id: number; entityId: number; outDate: Date; returnDate: Date; sections: SectionDates[]; lines: (HireForTotals["lines"][number] & LineWithProduct)[] }>(h: T) {
+  const lines = h.lines.map(l => ({ ...l, weightKg: l.product.weightKg }));
+  const secs: SectionIn[] = h.sections.map((s, i) => ({ id: s.id, name: s.name ?? "", outDate: s.outDate ? new Date(s.outDate) : null, returnDate: s.returnDate ? new Date(s.returnDate) : null, chargeDays: s.chargeDays ?? null, sortOrder: i }));
+  return { ...h, totals: hireTotals({ ...h, lines }), shortages: await shortFor(h.entityId, { id: h.id, outDate: h.outDate, returnDate: h.returnDate, lines: datedFor(h, secs, h.lines) }) };
 }
 
 export { holdsKit };

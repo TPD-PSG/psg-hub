@@ -13,7 +13,7 @@ export async function warehouseView(hireId: number) {
       subHires: { include: { product: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
       units: {
         orderBy: { outAt: "desc" },
-        include: { unit: { select: { id: true, barcode: true, serial: true, location: true, containerId: true, product: { select: { id: true, name: true, category: true, replacementCost: true } } } }, outBy: { select: { name: true } }, backBy: { select: { name: true } } },
+        include: { unit: { select: { id: true, barcode: true, serial: true, location: true, containerId: true, product: { select: { id: true, name: true, category: true, replacementCost: true } } } }, outBy: { select: { name: true } }, backBy: { select: { name: true } }, photos: { orderBy: { id: "asc" }, select: { id: true } } },
       },
     },
   });

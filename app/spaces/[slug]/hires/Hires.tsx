@@ -16,11 +16,13 @@ import LineEditor from "@/components/rentals/LineEditor";
 import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm } from "@/components/rentals/SectionsEditor";
 import CrewJobs from "@/components/CrewJobs";
 import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
+import DamagePhotos, { type PhotoRow } from "@/components/rentals/DamagePhotos";
 
 type Short = { productId: number; name: string; wanted: number; free: number; short: number };
 type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDetail"> & { lines: (HireForPdf["lines"][number] & { productId: number })[]; shortages: Short[]; totals?: { net: number; gross: number };
   invoice: { id: number; status: string; reference: string | null; netAmount: number; vatAmount: number; dueDate: string | null } | null;
   financeFlags: Flag[]; // its "ready to invoice" flag
+  photos: PhotoRow[]; // damage photos from its check-in
   versions: Version[]; quoteChanged: boolean | null; copiedFrom: string | null; acceptedVersion: number | null;
   subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null }[];
   sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[]; pdfDetail: string };
@@ -315,6 +317,12 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                     <button type="button" style={btnSolid} onClick={addSub}>Add</button><button type="button" style={btnLine} onClick={() => setSubForm(null)}>Cancel</button>
                   </div>
                 ) : form.lines.length > 0 && <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setSubForm({ productId: String(form.lines[0].productId), quantity: "1", supplierName: "", cost: "", sectionId: "" })}>+ Add a sub-hire</button>}
+              </div>
+            )}
+            {form.id && (full?.photos?.length ?? 0) > 0 && (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-semibold">Damage photos <span className="font-normal" style={muted}>· taken when it came back (add more on Warehouse or Repairs)</span></span>
+                <DamagePhotos photos={full!.photos} showUnit canAdd={false} onChange={refreshSubs} />
               </div>
             )}
             {!form.sections.length && <div className="flex flex-col gap-2">

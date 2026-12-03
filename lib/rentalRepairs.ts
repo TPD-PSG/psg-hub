@@ -70,5 +70,6 @@ export const REPAIR_INCLUDE = {
   supplier: { select: { id: true, name: true } },
   openedBy: { select: { name: true } },
   closedBy: { select: { name: true } },
+  photos: { orderBy: { id: "asc" as const }, select: { id: true, caption: true, createdAt: true, takenBy: { select: { name: true } } } }, // damage photos (3 Dec 2026)
   financeFlag: { select: { id: true, kind: true, status: true, netAmount: true, vatAmount: true, reference: true, flaggedAt: true, doneAt: true, flaggedBy: { select: { name: true } }, doneBy: { select: { name: true } } } },
 } as const;

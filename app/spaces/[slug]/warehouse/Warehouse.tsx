@@ -12,12 +12,13 @@ import type { SpaceTheme } from "@/lib/spaces";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip, api, th, td } from "@/components/rentals/shared";
 import { gbp, day, HIRE_TONE, HIRE_LABEL } from "@/components/rentals/format";
+import DamagePhotos, { PhotoPicker, uploadPhotos } from "@/components/rentals/DamagePhotos";
 
 const CameraScanner = dynamic(() => import("@/components/rentals/CameraScanner"), { ssr: false });
 
 type ListHire = { id: number; number: string; title: string; status: string; clientName: string | null; outDate: string; returnDate: string; toScan: number; scanned: number; outNow: number; wanted: number; subHiresWaiting: number };
 export type WarehouseList = { space: SpaceTheme; hires: ListHire[] };
-type HU = { id: number; outAt: string; backAt: string | null; condition: string | null; note: string | null; outBy: { name: string } | null; backBy: { name: string } | null;
+type HU = { id: number; outAt: string; backAt: string | null; condition: string | null; note: string | null; outBy: { name: string } | null; backBy: { name: string } | null; photos?: { id: number }[];
   unit: { id: number; barcode: string; serial: string | null; location: string | null; containerId: number | null; product: { id: number; name: string; category: string | null; replacementCost: number | null } } };
 type View = {
   hire: { id: number; number: string; title: string; status: string; clientName: string | null; outDate: string; returnDate: string; delivery: string | null; deliveryTo: string | null;
@@ -36,7 +37,7 @@ export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: W
   const [flash, setFlash] = useState<Flash>(null);
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [damage, setDamage] = useState<{ hu: HU; condition: "damaged" | "missing"; note: string; charge: string } | null>(null);
+  const [damage, setDamage] = useState<{ hu: HU; condition: "damaged" | "missing"; note: string; charge: string; files?: File[] } | null>(null);
   const [quick, setQuick] = useState("");
   const box = useRef<HTMLInputElement>(null);
 
@@ -76,7 +77,14 @@ export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: W
     setBusy(true);
     const r = await api<{ view: View }>(`/api/rentals/hire-units/${damage.hu.id}`, "PATCH", { condition: damage.condition, note: damage.note, charge: damage.charge });
     setBusy(false);
-    if (r) { setView(r.view); setDamage(null); setFlash({ ok: true, text: `${damage.hu.unit.product.name} ${damage.hu.unit.barcode} marked ${damage.condition}${damage.condition === "damaged" ? " and put into repair" : " and lost"}${damage.charge ? `, ${gbp(Number(damage.charge))} charged on the hire` : ""}` }); }
+    if (!r) return;
+    // Its photos go on the check-in (and the repair it opened) once it's saved
+    const files = damage.condition === "damaged" ? damage.files ?? [] : [];
+    let shot = true;
+    if (files.length) { setBusy(true); shot = await uploadPhotos({ hireUnitId: damage.hu.id }, files); setBusy(false); }
+    const v = files.length ? (await api<View>(`/api/rentals/hires/${r.view.hire.id}/warehouse`)) ?? r.view : r.view;
+    setView(v); setDamage(null);
+    setFlash({ ok: shot, text: `${damage.hu.unit.product.name} ${damage.hu.unit.barcode} marked ${damage.condition}${damage.condition === "damaged" ? " and put into repair" : " and lost"}${damage.charge ? `, ${gbp(Number(damage.charge))} charged on the hire` : ""}${files.length ? (shot ? `, with ${files.length} photo${files.length === 1 ? "" : "s"}` : ". The photos didn't save: add them again below") : ""}` });
   }
   async function backOk(hu: HU) {
     const r = await api<{ view: View }>(`/api/rentals/hire-units/${hu.id}`, "PATCH", { condition: "ok" });
@@ -221,6 +229,7 @@ export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: W
                     <span className="text-xs font-bold" style={hu.condition === "ok" ? muted : { color: "var(--tws-bad-ink)" }}>{hu.condition === "ok" ? "OK" : hu.condition === "damaged" ? "Damaged" : "Missing"}</span>
                     {hu.condition === "ok" ? <button type="button" className="text-xs font-semibold" style={{ color: "var(--tws-warn-ink)" }} onClick={() => setDamage({ hu, condition: "damaged", note: "", charge: "" })}>Found damage…</button>
                       : <button type="button" className="text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => backOk(hu)}>{hu.condition === "missing" ? "Turned up OK" : "Back in service"}</button>}
+                    {hu.condition === "damaged" && <div className="w-full"><DamagePhotos photos={hu.photos ?? []} target={{ hireUnitId: hu.id }} onChange={() => open(hire.id, "in")} /></div>}
                   </li>))}</ul>
               </details>
             )}
@@ -233,6 +242,7 @@ export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: W
               <div><label style={lbl} htmlFor="dmg-note">{damage.condition === "damaged" ? "What's wrong" : "Note"}</label><input id="dmg-note" style={input} required={damage.condition === "damaged"} maxLength={500} value={damage.note} onChange={e => setDamage({ ...damage, note: e.target.value })} /></div>
               <div><label style={lbl} htmlFor="dmg-charge">Charge the client £ (optional; added to the hire)</label><input id="dmg-charge" style={{ ...input, maxWidth: 160 }} inputMode="decimal" value={damage.charge} onChange={e => setDamage({ ...damage, charge: e.target.value })} />
                 {damage.hu.unit.product.replacementCost != null && <span className="text-xs" style={muted}> Replacement cost {gbp(damage.hu.unit.product.replacementCost)}</span>}</div>
+              {damage.condition === "damaged" && <PhotoPicker id="dmg-photos" files={damage.files ?? []} onChange={files => setDamage({ ...damage, files })} />}
               <div className="flex gap-2"><button type="submit" disabled={busy} style={btnSolid}>Save</button><button type="button" style={btnLine} onClick={() => setDamage(null)}>Cancel</button></div>
             </form>
           )}

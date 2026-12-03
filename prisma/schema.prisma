@@ -19,6 +19,7 @@ model User {
   rentalBacks         RentalHireUnit[]     @relation("RentalUnitBack")
   rentalHires         RentalHire[]         @relation("RentalHireBy")
   rentalQuoteVersions RentalQuoteVersion[]
+  rentalPhotos        RentalPhoto[]
   buildLessons        BuildLesson[]        @relation("BuildLessonAuthor")
   homeRole            String? // new look home: director | pm | office (admins set it in Users; none = director for admins, else pm)
   workshopManager     Boolean              @default(false) // approves reschedule requests on its workshop's calendar
@@ -2761,6 +2762,7 @@ model RentalUnit {
   notes        String?
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
+  photos       RentalPhoto[]
 
   @@index([productId])
   @@index([containerId])
@@ -2837,6 +2839,7 @@ model RentalHire {
   repairs         RentalRepair[]
   financeFlags    FinanceFlag[] // ready to invoice, crew pay and sub-hire costs flagged to Finance (3 Dec 2026)
   versions        RentalQuoteVersion[] // the quote as it stood each time it was sent (or kept)
+  photos          RentalPhoto[] // damage photos from its check-in
   createdById     Int?
   createdBy       User?                @relation("RentalHireBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt       DateTime             @default(now())
@@ -2889,6 +2892,33 @@ model RentalHireSection {
 }
 
 // A quote version (3 Dec 2026): the hire's quote as it stood when it was sent to the client (or kept
+// A damage photo on rental kit (3 Dec 2026): taken at check-in (on the hire, and the repair it opened)
+// or on a repair later. Kept with the unit, so its history shows every one.
+model RentalPhoto {
+  id         Int             @id @default(autoincrement())
+  entityId   Int
+  unitId     Int
+  unit       RentalUnit      @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  hireId     Int?
+  hire       RentalHire?     @relation(fields: [hireId], references: [id], onDelete: SetNull)
+  hireUnitId Int?
+  hireUnit   RentalHireUnit? @relation(fields: [hireUnitId], references: [id], onDelete: SetNull)
+  repairId   Int?
+  repair     RentalRepair?   @relation(fields: [repairId], references: [id], onDelete: SetNull)
+  caption    String?
+  name       String
+  mime       String
+  data       String          @default("") // base64 when there's no object storage
+  fileKey    String? // object key in R2 when there is
+  takenById  Int?
+  takenBy    User?           @relation(fields: [takenById], references: [id], onDelete: SetNull)
+  createdAt  DateTime        @default(now())
+
+  @@index([unitId])
+  @@index([hireId])
+  @@index([repairId])
+}
+
 // on purpose), so an older one can be seen, downloaded again, or gone back to.
 model RentalQuoteVersion {
   id          Int        @id @default(autoincrement())
@@ -2929,19 +2959,20 @@ model RentalHireCharge {
 // ── Warehouse (stage 3) ──────────────────────────────────────────────────────────────────────
 // Each unit scanned out on a hire, and how it came back. Out on a hire = backAt is empty.
 model RentalHireUnit {
-  id        Int        @id @default(autoincrement())
+  id        Int           @id @default(autoincrement())
   hireId    Int
-  hire      RentalHire @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  hire      RentalHire    @relation(fields: [hireId], references: [id], onDelete: Cascade)
   unitId    Int
-  unit      RentalUnit @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  outAt     DateTime   @default(now())
+  unit      RentalUnit    @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  outAt     DateTime      @default(now())
   outById   Int?
-  outBy     User?      @relation("RentalUnitOut", fields: [outById], references: [id], onDelete: SetNull)
+  outBy     User?         @relation("RentalUnitOut", fields: [outById], references: [id], onDelete: SetNull)
   backAt    DateTime?
   backById  Int?
-  backBy    User?      @relation("RentalUnitBack", fields: [backById], references: [id], onDelete: SetNull)
+  backBy    User?         @relation("RentalUnitBack", fields: [backById], references: [id], onDelete: SetNull)
   condition String? // ok | damaged | missing, once it's checked in (or given up on)
   note      String?
+  photos    RentalPhoto[]
 
   @@unique([hireId, unitId])
   @@index([unitId, backAt])
@@ -3181,19 +3212,19 @@ model RentalCheckRecord {
 // hand. Fixed in-house or sent to a supplier; its cost can be flagged to Finance and charged to the
 // client of the hire it came back damaged from; beyond repair, it's written off (retired).
 model RentalRepair {
-  id            Int          @id @default(autoincrement())
+  id            Int           @id @default(autoincrement())
   entityId      Int
-  entity        Entity       @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  entity        Entity        @relation(fields: [entityId], references: [id], onDelete: Cascade)
   unitId        Int
-  unit          RentalUnit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unit          RentalUnit    @relation(fields: [unitId], references: [id], onDelete: Cascade)
   hireId        Int? // the hire it came back damaged from
-  hire          RentalHire?  @relation(fields: [hireId], references: [id], onDelete: SetNull)
-  source        String       @default("manual") // checkin | inspection | manual
+  hire          RentalHire?   @relation(fields: [hireId], references: [id], onDelete: SetNull)
+  source        String        @default("manual") // checkin | inspection | manual
   fault         String
-  status        String       @default("open") // open | fixed | written_off
-  where         String       @default("in_house") // in_house | supplier
+  status        String        @default("open") // open | fixed | written_off
+  where         String        @default("in_house") // in_house | supplier
   supplierId    Int?
-  supplier      Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplier      Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   supplierName  String?
   sentAt        DateTime?
   backAt        DateTime? // back from the supplier
@@ -3201,13 +3232,14 @@ model RentalRepair {
   workDone      String?
   chargedAmount Float? // charged to the hire's client
   openedById    Int?
-  openedBy      User?        @relation("RentalRepairBy", fields: [openedById], references: [id], onDelete: SetNull)
+  openedBy      User?         @relation("RentalRepairBy", fields: [openedById], references: [id], onDelete: SetNull)
   closedById    Int?
-  closedBy      User?        @relation("RentalRepairClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  closedBy      User?         @relation("RentalRepairClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
   closedAt      DateTime?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
   financeFlag   FinanceFlag?
+  photos        RentalPhoto[]
 
   @@index([entityId, status])
   @@index([unitId])

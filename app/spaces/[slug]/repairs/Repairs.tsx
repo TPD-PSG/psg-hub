@@ -12,13 +12,14 @@ import { RentalsHeader, Chip, api } from "@/components/rentals/shared";
 import { gbp, type RentalsData } from "@/components/rentals/format";
 import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
 import { CheckChips, type CheckState } from "@/components/rentals/Inspections";
+import DamagePhotos, { type PhotoRow } from "@/components/rentals/DamagePhotos";
 
 type Repair = {
   id: number; source: "checkin" | "inspection" | "manual"; fault: string; status: "open" | "fixed" | "written_off"; where: "in_house" | "supplier"; supplierName: string | null;
   sentAt: string | null; backAt: string | null; cost: number | null; workDone: string | null; chargedAmount: number | null; createdAt: string; closedAt: string | null;
   unit: { id: number; barcode: string; status: string; product: { id: number; name: string; replacementCost: number | null } };
   hire: { id: number; number: string; title: string; status: string; clientName: string | null } | null;
-  openedBy: { name: string } | null; closedBy: { name: string } | null; financeFlag: Flag | null;
+  openedBy: { name: string } | null; closedBy: { name: string } | null; financeFlag: Flag | null; photos?: PhotoRow[];
 };
 type Due = { rows: { unit: { id: number; barcode: string; status: string; location: string | null; outOn: string | null; product: { id: number; name: string } }; checks: CheckState[] }[];
   counts: { units: number; failed: number; overdue: number; never: number; soon: number }; kinds: { kind: string; label: string | null; name: string }[] };
@@ -111,6 +112,7 @@ function RepairCard({ r, slug, act, onFlag, highlight }: { r: Repair; slug: stri
           {open ? where : r.status === "fixed" ? `Fixed ${r.closedAt ? fmtDate(r.closedAt) : ""}` : "Written off"}</span>
       </div>
       <p className="text-sm whitespace-pre-wrap"><strong>Fault:</strong> {r.fault}</p>
+      <DamagePhotos photos={r.photos ?? []} target={{ repairId: r.id }} onChange={onFlag} canAdd={open} />
 
       <div className="flex gap-3 flex-wrap items-end">
         <div className="flex-1 min-w-[200px]"><label style={lbl} htmlFor={`wd-${r.id}`}>Work done</label><input id={`wd-${r.id}`} style={input} maxLength={1000} value={edit.workDone} onChange={e => setEdit({ ...edit, workDone: e.target.value })} /></div>

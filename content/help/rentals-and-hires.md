@@ -183,10 +183,13 @@ In **Prep: scan out**:
 Open a hire from **Out now** and choose **Check in**, then scan each unit as it comes off the truck. Scanning a case checks in what's packed in it. If a unit was out on a different hire, it's checked in on that one and the message says so. To check something in without finding its hire first, use **Check something in** at the top of Warehouse.
 
 - **Damaged…**: say what's wrong. The unit goes **into repair** and a repair is opened on the **Repairs** page, linked to the hire, so it can't go out until it's fixed. Add a charge if the client is paying for it; it's added to the hire's other charges. Damage found later can be reported from **Back in** with **Found damage…**.
+- **Photos of the damage**: on the Damaged form, add up to 6 photos (on a phone you can take them there and then). They go on the check-in, on the hire and on the repair it opened. To add more afterwards, use **+ Add photos** under the unit in **Back in**, or on its repair.
 - **Missing…**: the unit is marked **lost**, with a charge if you like (it starts at the replacement cost). If it turns up, click **Turned up OK** to put it back in service.
 - **Mark the rest missing** marks everything still out as missing in one go.
 
 When every unit is back (or marked missing), the hire is marked **Returned** automatically. A hire can't be marked returned or cancelled while units are still out.
+
+Damage photos also show on the hire itself, under **Damage photos**, with each unit's barcode. They're for the rentals team only: client logins don't see them. Deleting a photo can't be undone.
 
 ## Repairs
 
@@ -198,6 +201,7 @@ The **Repairs** page lists every unit in repair. A repair is opened when a unit:
 
 While a repair is open the unit can't go out on a hire. On each repair you can:
 
+- See its **damage photos** (click one to open it full size), and add more with **+ Add photos** while it's open. Up to 12 photos on a repair.
 - Note the **work done** and the **cost** (ex VAT), then **Save**.
 - **Send to a supplier**: who it's going to and when. Click **Back from…** when it returns.
 - **Ready to pay**: once a supplier's repair has a cost, flag the bill to Finance (see Flagging to Finance).

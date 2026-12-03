@@ -173,7 +173,7 @@ In **Prep: scan out**:
 
 - The **pick list** shows each product, how many are needed from our kit, how many are scanned, and which **shelves** to find the rest on.
 - Each scan is checked. A unit that isn't on the hire, is in repair or lost, has failed an inspection, is still out on another hire, or is one more than needed is refused, with a red message saying why.
-- A unit whose inspection is overdue (or has never been done) still goes out, with a warning under the green message, so you can swap it for another if there's time.
+- A unit whose inspection is overdue still goes out, with a warning under the green message, so you can swap it for another if there's time. One that has never had the inspection goes out with no warning; it shows on **Inspections** as never done.
 - **Scanning a case scans everything packed in it.** Cases ride along without being on the hire.
 - The first scan marks the hire **Out**.
 - **Take off** removes a unit scanned by mistake.

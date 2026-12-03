@@ -1,7 +1,7 @@
 import { run } from "./lib.mjs";
 
 // Repairs and inspections on rental kit (3 Dec 2026): inspections set on the product, results kept per
-// unit; a failed one blocks scanning out, an overdue one warns; checked in damaged opens a repair;
+// unit; a failed one blocks scanning out, an overdue one warns (never done is quiet); checked in damaged opens a repair;
 // repairs are fixed in-house or sent out, their cost flagged to Finance, charged to the client, or
 // written off.
 export default () => run("rental-repairs", async ({ db, users, login, results }) => {
@@ -24,7 +24,7 @@ export default () => run("rental-repairs", async ({ db, users, login, results })
     // ── Inspections on a product ─────────────────────────────────────────────
     entity = await db.entity.create({ data: { name: "Rental repairs co", shortName: "RR", slug: "rental-repairs", hasSpace: true, spaceKind: "rentals" } });
     const S = "/api/spaces/rental-repairs/rentals";
-    const spot = await json(await send(m, `${S}/products`, "POST", { name: "Repair spot", category: "Lighting", dayRate: 50, barcodes: "RRT-1\nRRT-2\nRRT-3" }));
+    const spot = await json(await send(m, `${S}/products`, "POST", { name: "Repair spot", category: "Lighting", dayRate: 50, barcodes: "RRT-1\nRRT-2\nRRT-3\nRRT-4" }));
     const P = `/api/rentals/products/${spot.id}/checks`;
     ok((await send(f, P, "PUT", { checks: [{ kind: "pat", intervalMonths: 12 }] })).status === 403, "a freelancer can't set inspections");
     ok((await send(m, P, "PUT", { checks: [{ kind: "nonsense", intervalMonths: 12 }] })).status === 400, "a check is PAT, LOLER, visual, service, calibration or other");
@@ -55,7 +55,7 @@ export default () => run("rental-repairs", async ({ db, users, login, results })
     ok(due.counts.failed === 1 && due.counts.overdue === 1 && due.rows.some(x => x.unit.barcode === "RRT-2") && !due.rows.some(x => x.unit.barcode === "RRT-1"), "the inspections list shows what's failed and overdue, not what's fine");
 
     // ── On Warehouse ─────────────────────────────────────────────────────────
-    const hire = await json(await send(m, `${S}/hires`, "POST", { title: "Repairs test hire", clientName: "Damage Client (test)", outDate: "2099-08-01", returnDate: "2099-08-03", lines: [{ productId: spot.id, quantity: 2 }] }));
+    const hire = await json(await send(m, `${S}/hires`, "POST", { title: "Repairs test hire", clientName: "Damage Client (test)", outDate: "2099-08-01", returnDate: "2099-08-03", lines: [{ productId: spot.id, quantity: 3 }] }));
     await send(m, `/api/rentals/hires/${hire.id}`, "PATCH", { status: "confirmed", allowShort: true });
     const SC = `/api/rentals/hires/${hire.id}/scan`;
     // Make RRT-3 available again but leave its failed PAT: it still can't go out
@@ -69,6 +69,9 @@ export default () => run("rental-repairs", async ({ db, users, login, results })
     r = await send(m, SC, "POST", { barcode: "RRT-1", mode: "out" });
     j = await json(r);
     ok(r.status === 200 && !j.warning, "an up-to-date one goes out with no warning");
+    r = await send(m, SC, "POST", { barcode: "RRT-4", mode: "out" });
+    j = await json(r);
+    ok(r.status === 200 && !j.warning, "one never inspected goes out quietly (it shows on Inspections instead)");
 
     // Checked in damaged opens a repair
     await send(m, SC, "POST", { barcode: "RRT-2", mode: "in" });

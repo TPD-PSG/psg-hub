@@ -61,7 +61,7 @@ export async function scanOut(hireId: number, rawCode: unknown, userId: number):
   const units = await prisma.rentalUnit.findMany({ where: { id: { in: allIds } }, select: { id: true, barcode: true, status: true } });
   const notReady = units.find(u => u.status !== "available");
   if (notReady) return { ok: false, message: `${notReady.barcode} is marked ${notReady.status === "repair" ? "in repair" : notReady.status}, so it can't go out`, status: 409 };
-  // Inspections (3 Dec 2026): a failed one keeps it in; an overdue one goes out with a warning
+  // Inspections (3 Dec 2026): a failed one keeps it in; an overdue one goes out with a warning; never done goes out quietly
   const gate = await checkGate(units);
   if (gate.block) return { ok: false, message: gate.block, status: 409 };
   // Only what the hire needs from our kit (cases, and things packed in them, ride along)

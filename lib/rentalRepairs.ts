@@ -33,7 +33,7 @@ export async function checkGate(units: { id: number; barcode: string }[]): Promi
     for (const s of states.get(u.id) ?? []) {
       if (s.state === "failed") return { block: `${u.barcode} failed its ${s.name}${s.lastDone ? ` on ${fmt(s.lastDone)}` : ""}. Record a pass before it goes out.`, warn: null };
       if (s.state === "overdue") warns.push(`${u.barcode}: ${s.name} overdue (was due ${fmt(s.nextDue!)})`);
-      if (s.state === "never") warns.push(`${u.barcode}: no ${s.name} on record`);
+      // Never done: silent on scan-out (3 Dec 2026, Toby); it still shows on Inspections and Kit
     }
   }
   return { block: null, warn: warns.length ? warns.slice(0, 3).join("; ") + (warns.length > 3 ? ` and ${warns.length - 3} more` : "") : null };

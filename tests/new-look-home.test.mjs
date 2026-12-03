@@ -56,6 +56,21 @@ export default () => run("new-look-home", async ({ db, users, login, results }) 
     h = await home(a);
     ok(many.every(t => !h.includes(`Task overdue: ${t.title}`)), "hiding several quickly keeps every one hidden after a reload");
     await db.task.deleteMany({ where: { id: { in: many.map(t => t.id) } } });
+    // Deleting a line (3 Dec): off Home even when it changes, until brought back
+    const gone = await db.task.create({ data: { title: "NLH deleted task", assigneeUserId: admin.id, dueDate: new Date(Date.now() - 2 * 86400e3) } });
+    h = await home(a);
+    ok(h.includes("Delete from Needs you: Task overdue: NLH deleted task") && h.includes("Hide from Needs you: Task overdue: NLH deleted task"), "each line can be hidden or deleted");
+    ok((await a("/api/me/needs", { method: "PUT", body: JSON.stringify({ key: `task:${gone.id}`, version: "deleted" }) })).status === 400, "'deleted' isn't a version you can hide at");
+    ok((await a("/api/me/needs", { method: "PUT", body: JSON.stringify({ key: `task:${gone.id}`, delete: true }) })).status === 200, "a person deletes a line");
+    await db.task.update({ where: { id: gone.id }, data: { dueDate: new Date(Date.now() - 1 * 86400e3) } });
+    h = await home(a);
+    ok(!h.includes("Task overdue: NLH deleted task") && /1 deleted/.test(h) && h.includes("Bring back"), "a deleted line stays off when it changes, with '1 deleted' and Bring back");
+    ok((await db.task.findUnique({ where: { id: gone.id } })).status !== "done", "deleting the line doesn't touch the task");
+    await a("/api/me/needs", { method: "DELETE" });
+    ok(!(await home(a)).includes("Task overdue: NLH deleted task"), "'Show them again' leaves deleted ones deleted");
+    await a("/api/me/needs?deleted=1", { method: "DELETE" });
+    ok((await home(a)).includes("Task overdue: NLH deleted task"), "Bring back shows deleted ones again");
+    await db.task.delete({ where: { id: gone.id } });
     // An import problem stays hidden when the next import runs (its version used to be the run's time)
     const attKey = "report-import:attention";
     const oldAtt = await db.setting.findUnique({ where: { key: attKey } });

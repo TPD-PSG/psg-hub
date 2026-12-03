@@ -6,7 +6,7 @@
 // Square corners throughout; only avatars are round.
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { ChevronRight, Search as SearchIcon, X } from "lucide-react";
+import { ChevronRight, EyeOff, Search as SearchIcon, X } from "lucide-react";
 import Icon from "@/components/Icon";
 
 // ── Navigation ────────────────────────────────────────────────────────────────
@@ -169,14 +169,18 @@ export function ListRow({ href, dot, title, line, chip, end }: { href?: string; 
 }
 
 /** "Needs you": the amber strip of things waiting for this person. Renders nothing when empty. */
-export function NeedsYou({ items, onHide, hidden = 0, onShowHidden }: {
+export function NeedsYou({ items, onHide, onDelete, hidden = 0, onShowHidden, deleted = 0, onBringBack }: {
   items: { href: string; text: React.ReactNode; when?: string; label?: string }[];
-  /** Give this to let people hide a line (it isn't done, just off their Home) */
+  /** Give this to let people hide a line (it isn't done, just off their Home until it changes) */
   onHide?: (index: number) => void;
-  /** How many the person has hidden, with a way to show them again */
-  hidden?: number; onShowHidden?: () => void;
+  /** …or delete it (off their Home even if it changes) */
+  onDelete?: (index: number) => void;
+  /** How many the person has hidden (and deleted), with a way to show them again */
+  hidden?: number; onShowHidden?: () => void; deleted?: number; onBringBack?: () => void;
 }) {
-  if (!items.length && !hidden) return null;
+  if (!items.length && !hidden && !deleted) return null;
+  const sideBtn = { color: "var(--nl-warn)", background: "none", border: "none", cursor: "pointer", borderLeft: "1px solid rgba(201,154,58,0.35)" } as const;
+  const linkBtn = { background: "none", border: "none", cursor: "pointer", color: "inherit", padding: 0 } as const;
   return (
     <section aria-label="Needs you" style={{ background: "var(--nl-warn-bg)", border: "1px solid var(--nl-warn-border)" }}>
       <h2 className="nl-caps m-0 px-4 pt-3 pb-1" style={{ color: "var(--nl-warn)" }}>Needs you · {items.length}</h2>
@@ -189,18 +193,26 @@ export function NeedsYou({ items, onHide, hidden = 0, onShowHidden }: {
               <Icon icon={ChevronRight} size={16} className="shrink-0" />
             </Link>
             {onHide && (
-              <button type="button" onClick={() => onHide(i)} className="nl-focus shrink-0 px-3 flex items-center" style={{ color: "var(--nl-warn)", background: "none", border: "none", cursor: "pointer", borderLeft: "1px solid rgba(201,154,58,0.35)" }}
-                aria-label={`Hide from Needs you: ${it.label ?? (typeof it.text === "string" ? it.text : "this item")}`} title="Hide from here (it comes back if it changes)">
+              <button type="button" onClick={() => onHide(i)} className="nl-focus shrink-0 px-3 flex items-center" style={sideBtn}
+                aria-label={`Hide from Needs you: ${it.label ?? (typeof it.text === "string" ? it.text : "this item")}`} title="Hide (it comes back if it changes)">
+                <Icon icon={EyeOff} size={16} />
+              </button>
+            )}
+            {onDelete && (
+              <button type="button" onClick={() => onDelete(i)} className="nl-focus shrink-0 px-3 flex items-center" style={sideBtn}
+                aria-label={`Delete from Needs you: ${it.label ?? (typeof it.text === "string" ? it.text : "this item")}`} title="Delete (it won't come back, even if it changes)">
                 <Icon icon={X} size={16} />
               </button>
             )}
           </li>
         ))}
       </ul>}
-      {hidden > 0 && (
+      {(hidden > 0 || deleted > 0) && (
         <p className="m-0 px-4 py-2 text-xs flex gap-2 flex-wrap items-center" style={{ color: "var(--nl-warn)", borderTop: items.length ? "1px solid rgba(201,154,58,0.35)" : undefined }}>
-          {items.length === 0 ? "Nothing else needs you. " : ""}{hidden} hidden
-          {onShowHidden && <button type="button" onClick={onShowHidden} className="nl-focus font-semibold underline" style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", padding: 0 }}>Show them again</button>}
+          {items.length === 0 ? "Nothing else needs you. " : ""}
+          {hidden > 0 && <>{hidden} hidden{onShowHidden && <button type="button" onClick={onShowHidden} className="nl-focus font-semibold underline" style={linkBtn}>Show them again</button>}</>}
+          {hidden > 0 && deleted > 0 && <span aria-hidden="true">·</span>}
+          {deleted > 0 && <>{deleted} deleted{onBringBack && <button type="button" onClick={onBringBack} className="nl-focus font-semibold underline" style={linkBtn}>Bring back</button>}</>}
         </p>
       )}
     </section>

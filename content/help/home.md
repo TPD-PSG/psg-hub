@@ -27,7 +27,10 @@ Home shows what needs you, what is on today and where to go next. It only shows 
 
 Things waiting for you, newest first. Click a line to go where it is done. It can include expenses and purchase invoices to approve (if you have Finance), your tasks due today or overdue, sales tasks due, over-budget lines on your shows, and show reports that didn't import (admins). If nothing needs you, the panel is not shown.
 
-To clear a line you don't need to see, click the **×** at its end. This only hides it from your own Home: the expense isn't approved and the task isn't done. A hidden line comes back by itself if it changes, for example if a task gets a new due date. The panel shows how many you've hidden; click **Show them again** to bring them all back.
+Each line has two buttons at its end. Neither changes the thing itself: the expense isn't approved and the task isn't done. They only take the line off your own Home.
+
+- **Hide** (the eye with a line through it): the line comes back by itself if it changes, for example if a task gets a new due date. Click **Show them again** to bring back everything you've hidden.
+- **Delete** (the **×**): the line stays off your Home even if it changes. If you delete one by mistake, click **Bring back** next to the number deleted.
 
 ### Space cards
 

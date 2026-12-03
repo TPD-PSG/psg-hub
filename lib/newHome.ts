@@ -6,7 +6,7 @@ import { canAccess, parsePerms, hiddenSectionsFor } from "./permissions";
 import { companyLimit } from "./companyScope";
 import { readAttention } from "./importAttention";
 import { visibleWhere } from "./incidents";
-import { homeRoleOf, pinsFor, PIN_DEFAULTS, hiddenNeedsFor, setHiddenNeeds, type HomeRole } from "./newLook";
+import { homeRoleOf, pinsFor, PIN_DEFAULTS, hiddenNeedsFor, setHiddenNeeds, NEEDS_DELETED, type HomeRole } from "./newLook";
 import { createHash } from "crypto";
 import type { EntityOverviewRow } from "./entityOverview";
 
@@ -63,10 +63,12 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
   // (An import problem's version is its email's time, not the import run's: that changed every run, so hidden ones came back. 3 Dec)
   // What the person has hidden stays hidden until it changes. Hidden things that have gone are forgotten.
   const hidden = await hiddenNeedsFor(viewer.id);
-  const needs = all.filter(n => hidden[n.key] !== n.version);
-  const hiddenNeeds = all.length - needs.length;
+  // (Deleted ones stay off even when they change, 3 Dec)
+  const needs = all.filter(n => hidden[n.key] !== n.version && hidden[n.key] !== NEEDS_DELETED);
+  const deletedNeeds = all.filter(n => hidden[n.key] === NEEDS_DELETED).length;
+  const hiddenNeeds = all.length - needs.length - deletedNeeds;
   const current = new Set(all.map(n => n.key));
-  if (Object.keys(hidden).some(k => !current.has(k))) await setHiddenNeeds(viewer.id, {}, current).catch(() => null);
+  if (Object.keys(hidden).some(k => !current.has(k) && hidden[k] !== NEEDS_DELETED)) await setHiddenNeeds(viewer.id, {}, current).catch(() => null);
 
   // ── On today and coming up (schedule and key dates) ──────────────────────────────────────
   const start = new Date(now); start.setHours(0, 0, 0, 0);
@@ -126,7 +128,7 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
   }));
 
   return {
-    homeRole, needs, hiddenNeeds, today, comingUp, showsToday, director, mine, office, companies, spaces,
+    homeRole, needs, hiddenNeeds, deletedNeeds, today, comingUp, showsToday, director, mine, office, companies, spaces,
     tasks: myTasks.slice(0, 8).map(t => ({ ...t, dueDate: t.dueDate?.toISOString() ?? null })),
     pins: (await pinsFor(viewer.id)) ?? PIN_DEFAULTS[homeRole],
     seeFinance: can("finance"), seeBd: can("bd"),

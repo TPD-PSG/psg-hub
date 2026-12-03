@@ -27,14 +27,17 @@ export default function NewHome({ viewer, data }: { viewer: { name: string; role
   // Needs you: hiding a line takes it off Home (not done, just hidden) until it changes
   const [needs, setNeeds] = useState(data.needs);
   const [hiddenNeeds, setHiddenNeeds] = useState(data.hiddenNeeds);
-  const hideNeed = async (i: number) => {
+  const [deletedNeeds, setDeletedNeeds] = useState(data.deletedNeeds);
+  // Hide: back if it changes. Delete (3 Dec): stays off even if it changes, until brought back.
+  const takeOff = async (i: number, del: boolean) => {
     const n = needs[i];
     if (!n) return;
-    setNeeds(ns => ns.filter(x => x.key !== n.key)); setHiddenNeeds(h => h + 1);
-    const res = await fetch("/api/me/needs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: n.key, version: n.version }) }).catch(() => null);
-    if (!res?.ok) { setNeeds(data.needs.filter(x => x.key === n.key || needs.some(y => y.key === x.key))); setHiddenNeeds(h => h - 1); }
+    const count = del ? setDeletedNeeds : setHiddenNeeds;
+    setNeeds(ns => ns.filter(x => x.key !== n.key)); count(h => h + 1);
+    const res = await fetch("/api/me/needs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(del ? { key: n.key, delete: true } : { key: n.key, version: n.version }) }).catch(() => null);
+    if (!res?.ok) { setNeeds(data.needs.filter(x => x.key === n.key || needs.some(y => y.key === x.key))); count(h => h - 1); }
   };
-  const showHidden = async () => { const res = await fetch("/api/me/needs", { method: "DELETE" }).catch(() => null); if (res?.ok) window.location.reload(); };
+  const showHidden = async (alsoDeleted = false) => { const res = await fetch(`/api/me/needs${alsoDeleted ? "?deleted=1" : ""}`, { method: "DELETE" }).catch(() => null); if (res?.ok) window.location.reload(); };
   const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -69,7 +72,7 @@ export default function NewHome({ viewer, data }: { viewer: { name: string; role
       </div>
 
       {/* 2. Needs you (hidden completely when nothing needs the person and nothing's hidden) */}
-      <div className="nl-o-1"><NeedsYou items={needs.slice(0, 8).map(n => ({ href: n.href, text: n.text, when: n.when }))} onHide={hideNeed} hidden={hiddenNeeds} onShowHidden={showHidden} /></div>
+      <div className="nl-o-1"><NeedsYou items={needs.slice(0, 8).map(n => ({ href: n.href, text: n.text, when: n.when }))} onHide={i => takeOff(i, false)} onDelete={i => takeOff(i, true)} hidden={hiddenNeeds} onShowHidden={() => showHidden()} deleted={deletedNeeds} onBringBack={() => showHidden(true)} /></div>
 
       {/* 3. Space cards */}
       <div className="nl-o-7 grid gap-3 md:grid-cols-3">

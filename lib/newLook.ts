@@ -59,7 +59,9 @@ export async function setPins(userId: number, hrefs: string[] | null) {
 
 // ── Needs you: things a person has hidden from their Home (28 Nov 2026) ─────────────────────
 // Kept in their preferences as { key: version }. A hidden item comes back by itself if it changes
-// (a new due date, an updated budget line), since its version no longer matches.
+// (a new due date, an updated budget line), since its version no longer matches. A deleted one
+// (3 Dec 2026) is kept as "deleted" and stays off Home even when it changes, until brought back.
+export const NEEDS_DELETED = "deleted";
 export const NEEDS_HIDDEN_KEY = "needsHidden";
 export const NEED_KEY = /^[a-z]+:[\w:.\-]{1,120}$/;
 
@@ -68,15 +70,19 @@ export async function hiddenNeedsFor(userId: number): Promise<Record<string, str
   const h = safeJson<Record<string, unknown>>(u?.preferences ?? null, {})[NEEDS_HIDDEN_KEY];
   return h && typeof h === "object" && !Array.isArray(h) ? Object.fromEntries(Object.entries(h).filter((e): e is [string, string] => typeof e[1] === "string")) : {};
 }
-/** Change what's hidden: `change` maps key → version to hide, or null to show again; `all: null` shows everything. */
-export async function setHiddenNeeds(userId: number, change: Record<string, string | null> | null, keepOnly?: Set<string>) {
+/**
+ * Change what's hidden: `change` maps key → version to hide (or "deleted"), or null to show again.
+ * `change: null` shows every hidden one again (deleted ones too if `alsoDeleted`). `keepOnly` forgets
+ * hidden ones that have gone; deleted ones are kept, so they stay deleted if they come back.
+ */
+export async function setHiddenNeeds(userId: number, change: Record<string, string | null> | null, keepOnly?: Set<string>, alsoDeleted = false) {
   let out: Record<string, string> = {};
   await updatePrefs(userId, prefs => {
     const h = prefs[NEEDS_HIDDEN_KEY];
     const had = h && typeof h === "object" && !Array.isArray(h) ? Object.fromEntries(Object.entries(h).filter((e): e is [string, string] => typeof e[1] === "string")) : {};
-    let hidden: Record<string, string> = change === null ? {} : { ...had };
+    let hidden: Record<string, string> = change === null ? (alsoDeleted ? {} : Object.fromEntries(Object.entries(had).filter(([, v]) => v === NEEDS_DELETED))) : { ...had };
     for (const [k, v] of Object.entries(change ?? {})) { if (v === null) delete hidden[k]; else hidden[k] = v; }
-    if (keepOnly) hidden = Object.fromEntries(Object.entries(hidden).filter(([k]) => keepOnly.has(k)));
+    if (keepOnly) hidden = Object.fromEntries(Object.entries(hidden).filter(([k, v]) => v === NEEDS_DELETED || keepOnly.has(k)));
     // Never let the list grow without end: keep the newest 200
     const entries = Object.entries(hidden).slice(-200);
     if (entries.length) prefs[NEEDS_HIDDEN_KEY] = Object.fromEntries(entries); else delete prefs[NEEDS_HIDDEN_KEY];

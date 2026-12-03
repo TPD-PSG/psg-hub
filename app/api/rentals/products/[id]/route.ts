@@ -1,5 +1,6 @@
 // One rental product: its units, and the hires it's on from today.
 import { NextResponse } from "next/server";
+import { checkStates } from "@/lib/rentalRepairs";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
 import { productFields } from "@/lib/rentalFields";
@@ -20,9 +21,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         hireUnits: { where: { backAt: null }, select: { hire: { select: { id: true, number: true, title: true } } } }, // out on a hire right now
       } },
       hireLines: { where: { hire: { returnDate: { gte: today }, status: { in: ["quote", "confirmed", "out"] } } }, include: { hire: { select: { id: true, number: true, title: true, status: true, outDate: true, returnDate: true } } } },
+      checks: { orderBy: { sortOrder: "asc" } },
     },
   });
-  return NextResponse.json(product);
+  // Each unit's inspections, and any repair open on it (3 Dec 2026)
+  const ids = product!.units.map(u => u.id);
+  const [states, repairs] = await Promise.all([checkStates(ids), prisma.rentalRepair.findMany({ where: { unitId: { in: ids }, status: "open" }, select: { id: true, unitId: true, fault: true } })]);
+  return NextResponse.json({ ...product, units: product!.units.map(u => ({ ...u, checks: states.get(u.id) ?? [], repair: repairs.find(r => r.unitId === u.id) ?? null })) });
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {

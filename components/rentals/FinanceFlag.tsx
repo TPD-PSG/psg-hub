@@ -13,23 +13,25 @@ export type Flag = { id: number; kind: string; status: string; netAmount: number
 const link = { color: "var(--tws-accent-ink)" } as const;
 
 /** `body` says what's flagged; `now` is what it would come to if flagged again (to spot a change). */
-export default function FinanceFlag({ hireId, flag, body, label, now, small = false, before, onChange }: {
-  hireId: number; flag: Flag | null | undefined; body: Record<string, unknown>; label: string; now?: number | null; small?: boolean;
+export default function FinanceFlag({ hireId, url, flag, body, label, now, small = false, before, onChange }: {
+  hireId?: number; url?: string; // where to flag: a hire's flags, or e.g. a repair's flag route
+  flag: Flag | null | undefined; body: Record<string, unknown>; label: string; now?: number | null; small?: boolean;
   before?: () => Promise<boolean>; onChange: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const base = url ?? `/api/rentals/hires/${hireId}/flags`;
   const cls = `${small ? "text-xs" : "text-sm"} font-semibold`;
   async function raise() {
     setBusy(true);
     try {
       if (before && !(await before())) return;
-      if (await api(`/api/rentals/hires/${hireId}/flags`, "POST", body)) onChange();
+      if (await api(base, "POST", body)) onChange();
     } finally { setBusy(false); }
   }
   async function withdraw() {
     if (!flag || !(await confirmDialog("Withdraw this from Finance? They'll no longer see it to do.", { confirmLabel: "Withdraw" }))) return;
     setBusy(true);
-    try { if (await api(`/api/rentals/hires/${hireId}/flags?flag=${flag.id}`, "DELETE")) onChange(); } finally { setBusy(false); }
+    try { if (await api(`${base}?flag=${flag.id}`, "DELETE")) onChange(); } finally { setBusy(false); }
   }
   if (!flag) return <button type="button" disabled={busy} className={cls} style={link} onClick={raise}>{label}</button>;
   if (flag.status === "done") return (

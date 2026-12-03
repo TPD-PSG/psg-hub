@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
 import { warehouseView, closeIfAllBack } from "@/lib/rentalWarehouse";
+import { openRepair } from "@/lib/rentalRepairs";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const row = await prisma.rentalHireUnit.findUnique({ where: { id: parseInt((await params).id) }, include: { hire: { select: { id: true, entityId: true } }, unit: { select: { id: true, barcode: true, status: true, product: { select: { name: true } } } } } });
@@ -27,6 +28,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     prisma.rentalUnit.update({ where: { id: row.unit.id }, data: { status: unitStatus, ...(b.condition !== "ok" && note ? { notes: `${b.condition === "damaged" ? "Damaged" : "Missing"} on hire: ${note}` } : {}) } }),
     ...(charge ? [prisma.rentalHireCharge.create({ data: { hireId: row.hire.id, description: `${b.condition === "missing" ? "Missing" : "Damage"}: ${label}${note ? ` (${note})` : ""}`.slice(0, 200), quantity: 1, unitPrice: charge, sortOrder: 1000 } })] : []),
   ]);
+  // Damaged opens a repair (3 Dec 2026), unless this unit already has one open from this hire
+  if (b.condition === "damaged" && !(await prisma.rentalRepair.count({ where: { unitId: row.unit.id, hireId: row.hire.id, status: "open" } })))
+    await openRepair({ entityId: row.hire.entityId, unitId: row.unit.id, hireId: row.hire.id, source: "checkin", fault: note!, userId: a.user.userId, chargedAmount: charge });
+  // Back OK after all: a repair opened from this hire's check-in (with no work done yet) is closed
+  if (b.condition === "ok") {
+    const mistaken = await prisma.rentalRepair.findMany({ where: { unitId: row.unit.id, hireId: row.hire.id, source: "checkin", status: "open", where: "in_house", cost: null, workDone: null }, select: { id: true } });
+    if (mistaken.length) await prisma.rentalRepair.updateMany({ where: { id: { in: mistaken.map(m => m.id) } }, data: { status: "fixed", workDone: "Checked in OK after all", closedAt: new Date(), closedById: a.user.userId } });
+  }
   await closeIfAllBack(row.hire.id);
   return NextResponse.json({ view: await warehouseView(row.hire.id) });
 }

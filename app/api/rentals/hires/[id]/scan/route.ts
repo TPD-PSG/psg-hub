@@ -16,7 +16,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (b.mode !== "out" && b.mode !== "in") return bad("Say whether you're scanning out or in");
   const r = b.mode === "out" ? await scanOut(h.id, b.barcode, a.user.userId) : await scanIn(h.entityId, b.barcode, a.user.userId, h.id);
   if (!r.ok) return NextResponse.json({ error: r.message }, { status: r.status });
-  return NextResponse.json({ message: r.message, barcodes: r.barcodes, hireId: r.hireId, view: await warehouseView(h.id) });
+  return NextResponse.json({ message: r.message, warning: "warning" in r ? r.warning ?? null : null, barcodes: r.barcodes, hireId: r.hireId, view: await warehouseView(h.id) });
 }
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {

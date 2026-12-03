@@ -18,6 +18,7 @@ The space's menu has:
 - **Crew**: the crew diary, who's free on a day, the crew directory, and crew rates.
 - **Rate card**: the price list clients see, with a PDF to send out.
 - **Kit**: every product and every unit.
+- **Repairs**: kit in repair, and the PAT tests and other inspections every unit needs.
 - **Packages**: ready-made groups of kit.
 
 An admin makes a company's space a rentals space in **Admin → Settings**, under **Entities and revenue targets**: click **Space** on the company's row and choose **Rentals & Crew** under **Kind of space** (see [Hub settings](/help/hub-settings)).
@@ -121,6 +122,7 @@ The rentals team doesn't do the invoicing or the paying. Instead you **flag** ea
 - **Ready to invoice**: on a confirmed, out or returned hire, click **Flag ready to invoice**. Finance gets the client, the hire's total and VAT, when it's due (from the payment terms: "30 days" or any number of days after today, "In advance" by the day the kit goes out, otherwise 30 days), the customer's PO and who to send it to. Nothing is made in the Hub's own invoices.
 - **Crew ready to pay**: on a hire's crew job, each booked person has **Ready to pay**. Each person is flagged on their own, for their pay (by the day or the job, or the hourly rate × the hours).
 - **Sub-hire ready to pay**: each sub-hire with a supplier and a cost has **Ready to pay**.
+- **Repair ready to pay**: a repair sent to a supplier, once it has a cost (see Repairs).
 
 Once flagged, you'll see **With Finance**, the amount and the day it was flagged. If the hire (or the pay, or the cost) changes, it says what it comes to **now**: click **Update Finance** to send the new amount. **Withdraw** takes it back while Finance hasn't done it yet. Releasing a booked person, removing a sub-hire or cancelling the hire withdraws its open flags too.
 
@@ -149,7 +151,8 @@ Scan with any of these:
 In **Prep: scan out**:
 
 - The **pick list** shows each product, how many are needed from our kit, how many are scanned, and which **shelves** to find the rest on.
-- Each scan is checked. A unit that isn't on the hire, is in repair or lost, is still out on another hire, or is one more than needed is refused, with a red message saying why.
+- Each scan is checked. A unit that isn't on the hire, is in repair or lost, has failed an inspection, is still out on another hire, or is one more than needed is refused, with a red message saying why.
+- A unit whose inspection is overdue (or has never been done) still goes out, with a warning under the green message, so you can swap it for another if there's time.
 - **Scanning a case scans everything packed in it.** Cases ride along without being on the hire.
 - The first scan marks the hire **Out**.
 - **Take off** removes a unit scanned by mistake.
@@ -158,11 +161,44 @@ In **Prep: scan out**:
 
 Open a hire from **Out now** and choose **Check in**, then scan each unit as it comes off the truck. Scanning a case checks in what's packed in it. If a unit was out on a different hire, it's checked in on that one and the message says so. To check something in without finding its hire first, use **Check something in** at the top of Warehouse.
 
-- **Damaged…**: say what's wrong. The unit goes **into repair** on Kit, so it can't go out until it's fixed. Add a charge if the client is paying for it; it's added to the hire's other charges. Damage found later can be reported from **Back in** with **Found damage…**.
+- **Damaged…**: say what's wrong. The unit goes **into repair** and a repair is opened on the **Repairs** page, linked to the hire, so it can't go out until it's fixed. Add a charge if the client is paying for it; it's added to the hire's other charges. Damage found later can be reported from **Back in** with **Found damage…**.
 - **Missing…**: the unit is marked **lost**, with a charge if you like (it starts at the replacement cost). If it turns up, click **Turned up OK** to put it back in service.
 - **Mark the rest missing** marks everything still out as missing in one go.
 
 When every unit is back (or marked missing), the hire is marked **Returned** automatically. A hire can't be marked returned or cancelled while units are still out.
+
+## Repairs
+
+The **Repairs** page lists every unit in repair. A repair is opened when a unit:
+
+- comes back **damaged** (on Warehouse),
+- **fails an inspection**, or
+- is reported with **+ Report a fault** (scan or type its barcode and say what's wrong).
+
+While a repair is open the unit can't go out on a hire. On each repair you can:
+
+- Note the **work done** and the **cost** (ex VAT), then **Save**.
+- **Send to a supplier**: who it's going to and when. Click **Back from…** when it returns.
+- **Ready to pay**: once a supplier's repair has a cost, flag the bill to Finance (see Flagging to Finance).
+- **Charge the client**: for kit that came back damaged, add a damage charge to the hire it came back from. It shows what's been charged so far.
+- **Fixed**: the unit goes back into service. If it failed an inspection, type who **retested** it to record a pass today; otherwise it stays blocked until a pass is recorded.
+- **Write off**: beyond repair. Say why under Work done; the unit is **retired** and can't be hired again.
+
+**Show finished repairs** lists the last 50 fixed or written off. **Open again** puts one back in repair.
+
+## Inspections
+
+Inspections are set on the **product**, and every unit of it needs them. On **Kit**, open a product and click **+ Add inspections**: pick the check (PAT test, LOLER examination, visual inspection, service, calibration, or another you name) and how often, in months. Each unit keeps its own results.
+
+On Kit, under each unit's status, you'll see where it stands: ✓ and when it's next due, **due** within 30 days, **overdue**, **no result on record**, or **failed**.
+
+To record results, go to **Repairs → Inspections**:
+
+1. Pick the check, who did it (a name or contractor), the date, and **Pass** or **Fail**.
+2. Scan or type a barcode and press Enter. The form stays as it is, so on a PAT day you can scan one unit after another.
+3. For a fail, say what failed in **Notes**. The unit goes into repair.
+
+The page shows how many are failed, overdue, never done and due soon, and lists the units that need doing.
 
 ## The Crew page
 

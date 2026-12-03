@@ -7,7 +7,7 @@ import { notify } from "@/lib/clientPortal";
 import { HIRE_INCLUDE } from "@/lib/rentalHires";
 import { hireTotals, invoiceDue } from "@/lib/rentals";
 
-export const FLAG_KINDS = { invoice: "Ready to invoice", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay" } as const;
+export const FLAG_KINDS = { invoice: "Ready to invoice", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay" } as const;
 export type FlagKind = keyof typeof FLAG_KINDS;
 
 
@@ -26,7 +26,7 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export const payEach = (j: { payRate: number | null; payUnit: string; hours: number | null }) =>
   j.payRate == null ? null : r2(j.payUnit === "hour" ? j.payRate * (j.hours ?? 0) : j.payRate);
 
-type Draft = { key: string; entityId: number; kind: FlagKind; hireId: number; crewOfferId?: number; subHireId?: number; party: string; description: string; netAmount: number; vatAmount: number; dueDate: Date | null; details: string | null };
+export type Draft = { key: string; entityId: number; kind: FlagKind; hireId: number | null; crewOfferId?: number; subHireId?: number; repairId?: number; party: string; description: string; netAmount: number; vatAmount: number; dueDate: Date | null; details: string | null };
 
 /** Work out the flag for something on a hire, or say why it can't be flagged yet. */
 export async function draftFlag(hireId: number, b: { kind?: unknown; offerId?: unknown; subHireId?: unknown }): Promise<{ draft: Draft } | { error: string; status?: number }> {

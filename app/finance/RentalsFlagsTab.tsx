@@ -9,14 +9,14 @@ import { fmtDate } from "@/lib/format";
 import { inp, inpStyle } from "./financeTypes";
 
 type Flag = {
-  id: number; kind: "invoice" | "crew_pay" | "subhire"; status: "open" | "done"; party: string; description: string; netAmount: number; vatAmount: number;
+  id: number; kind: "invoice" | "crew_pay" | "subhire" | "repair"; status: "open" | "done"; party: string; description: string; netAmount: number; vatAmount: number;
   dueDate: string | null; details: string | null; reference: string | null; notes: string | null; flaggedAt: string; doneAt: string | null;
-  entity: { id: number; name: string; slug: string }; hire: { id: number; number: string; title: string };
+  entity: { id: number; name: string; slug: string }; hire: { id: number; number: string; title: string } | null;
   flaggedBy: { name: string } | null; doneBy: { name: string } | null;
 };
 
 const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const KIND = { invoice: "Invoice", crew_pay: "Crew pay", subhire: "Sub-hire" } as const;
+const KIND = { invoice: "Invoice", crew_pay: "Crew pay", subhire: "Sub-hire", repair: "Repair" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
 
 export default function RentalsFlagsTab() {
@@ -61,7 +61,7 @@ export default function RentalsFlagsTab() {
       </div>
       {f.details && <p className="text-xs whitespace-pre-line" style={muted}>{f.details}</p>}
       <p className="text-xs" style={muted}>
-        {f.entity.name} · <Link href={`/spaces/${f.entity.slug}/hires?hire=${f.hire.id}`} className="underline">{f.hire.number}</Link> · flagged {fmtDate(f.flaggedAt)}{f.flaggedBy ? ` by ${f.flaggedBy.name}` : ""}
+        {f.entity.name} · {f.hire ? <Link href={`/spaces/${f.entity.slug}/hires?hire=${f.hire.id}`} className="underline">{f.hire.number}</Link> : <Link href={`/spaces/${f.entity.slug}/repairs`} className="underline">Repairs</Link>} · flagged {fmtDate(f.flaggedAt)}{f.flaggedBy ? ` by ${f.flaggedBy.name}` : ""}
         {f.status === "done" && <> · done {f.doneAt ? fmtDate(f.doneAt) : ""}{f.doneBy ? ` by ${f.doneBy.name}` : ""}{f.reference ? ` · ref ${f.reference}` : ""}</>}
       </p>
       {f.status === "open" ? (

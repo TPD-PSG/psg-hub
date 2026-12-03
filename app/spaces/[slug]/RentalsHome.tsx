@@ -51,7 +51,7 @@ export default function RentalsHome({ data, firstName }: { data: RentalsData; fi
           {tile("Going out", goingOut.length, "confirmed, in the next 7 days", `${base}/hires`)}
           {tile("Out now", out.length, `${dueBack.length} due back this week`, `${base}/hires`)}
           {tile("Quotes", quotes.length, "pencilled, holding nothing", `${base}/hires`)}
-          {tile("In repair", repair.reduce((a, p) => a + p.units.repair, 0), repair.length ? repair.slice(0, 2).map(p => p.name).join(", ") : "nothing in repair", `${base}/kit`)}
+          {tile("In repair", repair.reduce((a, p) => a + p.units.repair, 0), repair.length ? repair.slice(0, 2).map(p => p.name).join(", ") : "nothing in repair", `${base}/repairs`)}
         </div>
         {products.length === 0 && (
           <section style={{ ...card, borderTop: "6px solid var(--tws-accent)" }} className="flex flex-col gap-2">

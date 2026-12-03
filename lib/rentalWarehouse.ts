@@ -2,6 +2,7 @@
 // damage and missing kit, and prep progress against the hire's lines and sub-hires.
 import { prisma } from "@/lib/prisma";
 import { prepProgress, cleanBarcode } from "@/lib/rentals";
+import { checkGate } from "@/lib/rentalRepairs";
 
 export async function warehouseView(hireId: number) {
   const hire = await prisma.rentalHire.findUnique({
@@ -32,7 +33,7 @@ export async function warehouseView(hireId: number) {
   };
 }
 
-type ScanResult = { ok: true; message: string; barcodes: string[]; hireId: number } | { ok: false; message: string; status: number };
+type ScanResult = { ok: true; message: string; barcodes: string[]; hireId: number; warning?: string | null } | { ok: false; message: string; status: number };
 
 /**
  * Scan a unit out on a hire. A case brings everything packed in it. Units of products that
@@ -60,6 +61,9 @@ export async function scanOut(hireId: number, rawCode: unknown, userId: number):
   const units = await prisma.rentalUnit.findMany({ where: { id: { in: allIds } }, select: { id: true, barcode: true, status: true } });
   const notReady = units.find(u => u.status !== "available");
   if (notReady) return { ok: false, message: `${notReady.barcode} is marked ${notReady.status === "repair" ? "in repair" : notReady.status}, so it can't go out`, status: 409 };
+  // Inspections (3 Dec 2026): a failed one keeps it in; an overdue one goes out with a warning
+  const gate = await checkGate(units);
+  if (gate.block) return { ok: false, message: gate.block, status: 409 };
   // Only what the hire needs from our kit (cases, and things packed in them, ride along)
   const row = progress.rows.find(r => r.productId === unit.product.id);
   if (!unit.product.isCase) {
@@ -75,7 +79,7 @@ export async function scanOut(hireId: number, rawCode: unknown, userId: number):
     ...(hire.status === "confirmed" ? [prisma.rentalHire.update({ where: { id: hire.id }, data: { status: "out" } })] : []), // the first scan sends it out
   ]);
   const inside = fresh.length - 1;
-  return { ok: true, hireId: hire.id, barcodes: fresh.map(g => g.barcode), message: `${unit.product.name} ${code} out${inside > 0 ? `, with the ${inside} unit${inside === 1 ? "" : "s"} packed in it` : ""}` };
+  return { ok: true, hireId: hire.id, barcodes: fresh.map(g => g.barcode), warning: gate.warn, message: `${unit.product.name} ${code} out${inside > 0 ? `, with the ${inside} unit${inside === 1 ? "" : "s"} packed in it` : ""}` };
 }
 
 /**

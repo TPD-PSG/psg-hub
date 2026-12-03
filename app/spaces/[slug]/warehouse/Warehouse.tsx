@@ -24,7 +24,7 @@ type View = {
     subHires: { id: number; description: string; quantity: number; status: string; supplierName: string | null; product: { name: string } | null }[]; units: HU[] };
   progress: { rows: { productId: number; name: string; wanted: number; subHired: number; fromUs: number; scanned: number; toScan: number; back: number; shelves: string[] }[]; extra: { productId: number; name: string; scanned: number; back: number }[]; toScan: number; ready: boolean; outNow: number; allBack: boolean };
 };
-type Flash = { ok: boolean; text: string } | null;
+type Flash = { ok: boolean; text: string; warn?: string | null } | null;
 
 export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: WarehouseList; hireId: number | null; mode: "out" | "in" }) {
   const [list, setList] = useState(initial);
@@ -61,7 +61,7 @@ export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: W
     setBusy(false);
     setCode("");
     if (!r.ok) { setFlash({ ok: false, text: j.error ?? "That didn't scan" }); try { navigator.vibrate?.([80, 60, 80]); } catch { /* */ } }
-    else { setFlash({ ok: true, text: j.message }); setView(j.view); }
+    else { setFlash({ ok: true, text: j.message, warn: j.warning ?? null }); setView(j.view); }
     box.current?.focus();
   }, [view, mode, busy]);
 
@@ -104,7 +104,7 @@ export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: W
   const toPrep = list.hires.filter(h => h.status === "confirmed" || (h.status === "out" && h.toScan > 0));
   const outNow = list.hires.filter(h => h.status === "out");
   const flashBox = flash && (
-    <div role={flash.ok ? "status" : "alert"} className="px-4 py-3 text-base font-semibold" style={flash.ok ? { background: "var(--tws-accent-light)", color: "var(--tws-ink)", borderLeft: "6px solid var(--tws-accent)" } : { background: "var(--tws-bad-bg)", color: "var(--tws-bad-ink)", borderLeft: "6px solid var(--tws-bad-ink)" }}>{flash.text}</div>
+    <div role={flash.ok ? "status" : "alert"} className="px-4 py-3 text-base font-semibold" style={flash.ok ? { background: "var(--tws-accent-light)", color: "var(--tws-ink)", borderLeft: "6px solid var(--tws-accent)" } : { background: "var(--tws-bad-bg)", color: "var(--tws-bad-ink)", borderLeft: "6px solid var(--tws-bad-ink)" }}>{flash.text}{flash.ok && flash.warn && <span className="block text-sm font-normal mt-1" style={{ color: "var(--tws-warn-ink)" }}>⚠ {flash.warn}</span>}</div>
   );
 
   if (!view) return (

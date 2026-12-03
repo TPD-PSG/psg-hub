@@ -1,9 +1,9 @@
 ---
 title: Crew
-summary: Booking crew onto a production, asking crew if they're free by a private link, and the crew directory
+summary: Costing crew with staffing costers, booking crew onto a production, asking crew if they're free by a private link, and the crew directory
 section: Productions
 order: 6
-paths: /productions/*?section=crew, /crew
+paths: /productions/*?section=crew, /productions/*/costers/*, /crew
 ---
 ## The crew directory
 
@@ -23,6 +23,49 @@ Hover over a row and click **Edit** to change someone, or **Delete** to remove t
 ### Insurance warnings
 
 Insurance shows as **Valid**, **Expiring** (within 60 days) or **Expired**. Banners at the top of the directory count expired policies and those expiring within 60 days, so you can chase them before people go on site.
+
+## Staffing costers
+
+A staffing coster works out what the crew will cost, day by day, before anyone is booked. It is laid out like PSG's costing spreadsheet. Find **Staffing costers** at the top of a production's **Crew** tab.
+
+### Making one
+
+Click **+ New coster** and give it a name, such as Get-in or Week 1. A production can have as many costers as you need. You can start one of three ways:
+
+- **From PSG's template:** Carpenters, Lighting, Sound and Video, with the usual positions and day rates.
+- **Blank.**
+- **As a copy of another coster.**
+
+Pick the first day and how many days to show. The first column is always **Paperwork / Advance**, which has no date.
+
+### Filling it in
+
+- **Days:** each day has a label (Travel / In, In, Reh / Perf, Prep…) and a date. Click **+ Day** to add one, or ✕ to remove it.
+- **Departments:** each department has its own account code. Add one with **+ Department**.
+- **Positions:** add a position with **+ Position**. For each one, pick a person from the crew list, type a name, or leave it as not yet chosen.
+- **Days worked:** type 1 for a full day or 0.5 for a half (quarters are allowed). **Fill** puts 1 on every dated day.
+- **Totals:** each row's total is days × rate. You'll also see a total for each department, the cost and headcount for each day, and the grand total.
+- **PLI:** for people picked from the crew list, **PLI** shows whether their public liability insurance covers the last day.
+
+The notes cover travel and hotels. By default they say travel is charged at **£0.55 a mile** or a standard class rail fare.
+
+**Download PDF** gives a landscape copy laid out like the spreadsheet.
+
+### Signing it off
+
+There are three ways to get a coster signed off:
+
+- **Send to the producer:** they get an email with a private link. They can see the costs and sign them off, or ask for changes, without logging in. The link shows people's names only, never their contact details. If their email has a Hub login, they get a notification as well. You can copy the link yourself if email isn't working.
+- **Ask someone at PSG:** they get a notification and sign it off in the Hub. Only that person or an admin can decide it.
+- **Agreed outside the Hub:** record who agreed it, when, and how (on the phone, by email). Your name is kept with it.
+
+While it is waiting, the coster can't be edited. Click **Take it back** to edit it again. If the producer asks for changes, you'll be told what they said. Change the coster and send it again: each send gets a new link, and the old one stops working.
+
+If you change a coster after it's been signed off, it goes back to a draft. It then needs signing off again.
+
+### On the Budget
+
+When a coster is signed off, each department's total goes onto the production's **Budget** as its own line. The line uses the department's account code as its nominal code and is described as "Staffing: <coster name>". If you sign off the same coster again, those same lines are updated rather than new ones added. If a department has been taken off the coster, its line goes to £0 rather than vanishing. Deleting a coster leaves its budget lines in place, because spend may already be recorded against them.
 
 ## Crew on a production
 

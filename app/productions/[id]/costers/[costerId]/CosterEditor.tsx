@@ -1,0 +1,326 @@
+"use client";
+
+// A staffing coster (3 Dec 2026): the PM's day-by-day crew costing, like PSG's spreadsheet.
+// Days across the top (label + date), positions down the side grouped by department (each with its
+// account code), how much of each day each position works, and the totals. Then sign-off: the
+// producer by an emailed link, someone at PSG, or recorded as agreed outside the Hub. Signed off,
+// each department's total goes on the Budget as its own line.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { costerTotals, newId, pliState, COSTER_STATUS, SIGNOFF_ROUTE, type CosterContent, type CosterRow, type CosterStatus } from "@/lib/staffingCoster";
+import { downloadCosterPDF } from "@/lib/costerPdf";
+import type { CosterOut } from "@/lib/staffingCosterServer";
+import type { CrewMember } from "../../shared";
+
+type Out = Omit<CosterOut, "decidedAt" | "sentAt" | "createdAt" | "updatedAt"> & { decidedAt: string | null; sentAt: string | null; message?: string };
+type Approver = { id: number; name: string | null };
+
+const card: React.CSSProperties = { backgroundColor: "var(--psg-card-bg)", border: "1px solid var(--psg-card-border)", borderRadius: 8 };
+const muted: React.CSSProperties = { color: "var(--psg-muted)" };
+const field: React.CSSProperties = { backgroundColor: "var(--psg-dark-bg)", border: "1px solid var(--psg-card-border)", color: "#fff", borderRadius: 4, padding: "6px 8px", fontSize: 13, width: "100%" };
+const cell: React.CSSProperties = { ...field, padding: "4px 2px", textAlign: "center", width: 44 };
+const btn: React.CSSProperties = { backgroundColor: "var(--psg-blue)", color: "#fff", borderRadius: 6, padding: "8px 14px", fontSize: 13, fontWeight: 600 };
+const btnLine: React.CSSProperties = { border: "1px solid var(--psg-card-border)", color: "#fff", borderRadius: 6, padding: "8px 14px", fontSize: 13, fontWeight: 600 };
+const money = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const STATUS_TONE: Record<CosterStatus, React.CSSProperties> = {
+  draft: { background: "rgba(255,255,255,0.08)", color: "#fff" },
+  sent: { background: "rgba(245,158,11,0.18)", color: "#fcd34d" },
+  changes: { background: "rgba(239,68,68,0.18)", color: "#fca5a5" },
+  signed_off: { background: "rgba(34,197,94,0.18)", color: "#86efac" },
+};
+
+async function call<T>(url: string, method: string, body?: unknown): Promise<T | null> {
+  const r = await fetch(url, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { await alertDialog(j.error ?? "That didn't work. Try again."); return null; }
+  return j as T;
+}
+
+export default function CosterEditor({ productionId, costerId }: { productionId: number; costerId: number }) {
+  const U = `/api/costers/${costerId}`;
+  const router = useRouter();
+  const [c, setC] = useState<Out | null>(null);
+  const [name, setName] = useState("");
+  const [content, setContent] = useState<CosterContent | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [crewList, setCrewList] = useState<CrewMember[]>([]);
+  const [approvers, setApprovers] = useState<Approver[]>([]);
+  const [panel, setPanel] = useState<null | "client" | "psg" | "manual" | "changes">(null);
+  const [form, setForm] = useState({ name: "", email: "", approverId: "", agreedBy: "", date: new Date().toISOString().slice(0, 10), note: "" });
+  const [missing, setMissing] = useState(false);
+
+  const take = useCallback((o: Out) => { setC(o); setName(o.name); setContent(o.content); setDirty(false); }, []);
+  useEffect(() => {
+    (async () => {
+      const r = await fetch(U);
+      if (!r.ok) { setMissing(true); return; }
+      take(await r.json());
+      const [crew, list] = await Promise.all([fetch("/api/crew").then(x => (x.ok ? x.json() : [])), fetch(`/api/productions/${productionId}/costers`).then(x => (x.ok ? x.json() : null))]);
+      setCrewList(Array.isArray(crew) ? crew : crew.crew ?? []);
+      if (list) setApprovers(list.approvers);
+    })();
+  }, [U, productionId, take]);
+  // Leaving with unsaved changes
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => { if (dirty) { e.preventDefault(); } };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const totals = useMemo(() => (content ? costerTotals(content) : null), [content]);
+  const crewById = useMemo(() => new Map(crewList.map(x => [x.id, x])), [crewList]);
+
+  if (missing) return <div className="py-20 text-center" style={muted}>This coster isn&apos;t there, or you can&apos;t open this production&apos;s crew. <Link href={`/productions/${productionId}?section=crew`} className="underline">Back to the production</Link></div>;
+  if (!c || !content || !totals) return <div className="py-20 text-center" style={muted}>Loading…</div>;
+
+  const edit = (f: (x: CosterContent) => CosterContent) => { setContent(x => (x ? f(x) : x)); setDirty(true); };
+  const setRow = (id: string, patch: Partial<CosterRow>) => edit(x => ({ ...x, rows: x.rows.map(r => (r.id === id ? { ...r, ...patch } : r)) }));
+  const rowTotal = new Map(totals.rows.map(r => [r.id, r]));
+
+  async function save() {
+    if (!content) return;
+    if (c && c.status !== "draft" && !(await confirmDialog(c.status === "signed_off" ? "This coster is signed off. Saving changes makes it a draft again, and it will need signing off again (its budget lines stay until then)." : "This coster is waiting for sign-off. Saving changes takes it back: you'll need to send it again.", { confirmLabel: "Save changes" }))) return;
+    setSaving(true);
+    const o = await call<Out>(U, "PUT", { name, content });
+    setSaving(false);
+    if (o) take(o);
+  }
+  async function act(url: string, method: string, body?: unknown) {
+    if (dirty && !(await confirmDialog("Save your changes first? Sign-off uses the coster as it's saved.", { confirmLabel: "Save and carry on" }))) return;
+    if (dirty) { const o = await call<Out>(U, "PUT", { name, content }); if (!o) return; take(o); }
+    const o = await call<Out>(url, method, body);
+    if (o) { take(o); setPanel(null); if (o.message) await alertDialog(o.message); }
+  }
+  async function remove() {
+    if (!(await confirmDialog(`Delete the coster "${c!.name}"? This can't be undone. Budget lines made from it stay on the Budget.`, { danger: true, confirmLabel: "Delete" }))) return;
+    if (await call(U, "DELETE")) router.push(`/productions/${productionId}?section=crew`);
+  }
+  function addDay() {
+    const lastDate = [...content!.days].reverse().find(d => d.date)?.date;
+    const date = lastDate ? new Date(Date.parse(`${lastDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : null;
+    edit(x => ({ ...x, days: [...x.days, { id: newId(), label: "", date }] }));
+  }
+  async function removeDay(id: string) {
+    const used = content!.rows.some(r => r.days[id]);
+    if (used && !(await confirmDialog("Remove this day? The days worked on it go too.", { confirmLabel: "Remove day" }))) return;
+    edit(x => ({ ...x, days: x.days.filter(d => d.id !== id), rows: x.rows.map(r => ({ ...r, days: Object.fromEntries(Object.entries(r.days).filter(([k]) => k !== id)) })) }));
+  }
+  function addDept() {
+    const d = { id: newId(), name: `Department ${content!.departments.length + 1}`, code: null };
+    edit(x => ({ ...x, departments: [...x.departments, d], rows: [...x.rows, { id: newId(), deptId: d.id, position: "Position", crewId: null, name: null, rate: null, days: {} }] }));
+  }
+  async function removeDept(id: string) {
+    if (!(await confirmDialog("Remove this department and its positions?", { confirmLabel: "Remove" }))) return;
+    edit(x => ({ ...x, departments: x.departments.filter(d => d.id !== id), rows: x.rows.filter(r => r.deptId !== id) }));
+  }
+  const addRow = (deptId: string) => edit(x => {
+    const last = [...x.rows].reverse().findIndex(r => r.deptId === deptId);
+    const at = last === -1 ? x.rows.length : x.rows.length - last;
+    const rows = [...x.rows]; rows.splice(at, 0, { id: newId(), deptId, position: "", crewId: null, name: null, rate: null, days: {} });
+    return { ...x, rows };
+  });
+  const fillRow = (r: CosterRow) => setRow(r.id, { days: Object.fromEntries(content!.days.filter(d => d.date).map(d => [d.id, 1])) });
+
+  const pliOf = (r: CosterRow) => {
+    if (!r.crewId) return null;
+    const m = crewById.get(r.crewId);
+    return m ? pliState(m.insuranceExpiry, content.days) : (c.crew[String(r.crewId)]?.pli ?? null);
+  };
+  const locked = c.status === "sent";
+  return (
+    <div className="space-y-4 pb-16">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="text-xs" style={muted}><Link href={`/productions/${productionId}?section=crew`} className="hover:underline">{c.production?.name ?? "Production"} › Crew</Link> › Staffing coster</div>
+          <input aria-label="Coster name" value={name} maxLength={80} onChange={e => { setName(e.target.value); setDirty(true); }} className="text-2xl font-bold text-white bg-transparent border-b border-transparent focus:border-white/30 outline-none" style={{ minWidth: 260 }} />
+          <div className="flex flex-wrap gap-2 items-center text-sm">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded" style={STATUS_TONE[c.status as CosterStatus]}>{COSTER_STATUS[c.status as CosterStatus]}</span>
+            {c.production?.productionManager && <span style={muted}>Production Manager: {c.production.productionManager}</span>}
+          </div>
+        </div>
+        <div className="flex gap-2 flex-wrap items-center">
+          <span className="text-2xl font-bold text-white mr-2">{money(totals.total)}</span>
+          <button type="button" style={btnLine} onClick={() => downloadCosterPDF({ ...c, content, name, crew: Object.fromEntries(content.rows.filter(r => r.crewId).map(r => [String(r.crewId), { name: crewById.get(r.crewId!)?.name ?? c.crew[String(r.crewId)]?.name ?? "", pli: pliOf(r) ?? undefined }])) })}>Download PDF</button>
+          <button type="button" style={{ ...btn, opacity: dirty ? 1 : 0.5 }} disabled={!dirty || saving} onClick={save}>{saving ? "Saving…" : dirty ? "Save" : "Saved"}</button>
+        </div>
+      </div>
+
+      {/* Sign-off */}
+      <SignOff c={c} panel={panel} setPanel={setPanel} form={form} setForm={setForm} approvers={approvers} act={act} U={U} />
+
+      {/* The grid */}
+      <div style={card} className="overflow-x-auto">
+        <table className="text-sm" style={{ borderCollapse: "separate", borderSpacing: 0, minWidth: "100%" }}>
+          <thead>
+            <tr>
+              <th className="sticky left-0 z-10 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, background: "var(--psg-card-bg)", minWidth: 180 }}>Name</th>
+              <th className="px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, minWidth: 190 }}>Position</th>
+              <th className="px-1 py-2 text-xs font-semibold" style={muted}>PLI?</th>
+              <th className="px-1 py-2 text-xs font-semibold" style={muted}>Rate</th>
+              {content.days.map(d => (
+                <th key={d.id} className="px-1 py-1 align-bottom" style={{ minWidth: 70 }}>
+                  <div className="flex flex-col gap-1 items-center">
+                    <button type="button" className="text-[10px] leading-none" style={{ color: "#fca5a5" }} onClick={() => removeDay(d.id)} aria-label="Remove this day" disabled={locked}>✕</button>
+                    <input aria-label="Day label" value={d.label} maxLength={30} placeholder="Label" disabled={locked} onChange={e => edit(x => ({ ...x, days: x.days.map(y => (y.id === d.id ? { ...y, label: e.target.value } : y)) }))} style={{ ...field, padding: "3px 4px", fontSize: 11, textAlign: "center", textTransform: "uppercase", width: 74 }} />
+                    <input aria-label="Day date" type="date" value={d.date ?? ""} disabled={locked} onChange={e => edit(x => ({ ...x, days: x.days.map(y => (y.id === d.id ? { ...y, date: e.target.value || null } : y)) }))} style={{ ...field, padding: "3px 2px", fontSize: 10, width: 74 }} />
+                    <span className="text-[11px] font-semibold text-white">{d.date ? WD[new Date(`${d.date}T00:00:00Z`).getUTCDay()] : "No date"}</span>
+                  </div>
+                </th>
+              ))}
+              <th className="px-1 py-2 align-bottom"><button type="button" onClick={addDay} disabled={locked} className="text-xs font-semibold whitespace-nowrap" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>+ Day</button></th>
+              <th className="px-2 py-2 text-xs font-semibold" style={muted}>Days</th>
+              <th className="px-2 py-2 text-right text-xs font-semibold" style={muted}>Total</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {content.departments.map(dept => {
+              const dt = totals.departments.find(x => x.id === dept.id)!;
+              return [
+                <tr key={`h${dept.id}`} style={{ background: "rgba(255,255,255,0.04)" }}>
+                  <td className="sticky left-0 z-10 px-2 py-2" style={{ background: "#1b2540" }} colSpan={1}>
+                    <input aria-label="Department" value={dept.name} maxLength={60} disabled={locked} onChange={e => edit(x => ({ ...x, departments: x.departments.map(y => (y.id === dept.id ? { ...y, name: e.target.value } : y)) }))} style={{ ...field, fontWeight: 700, textTransform: "uppercase", background: "transparent" }} />
+                  </td>
+                  <td className="px-2 py-2" colSpan={3}>
+                    <input aria-label={`Account code for ${dept.name}`} value={dept.code ?? ""} maxLength={30} placeholder="Account code" disabled={locked} onChange={e => edit(x => ({ ...x, departments: x.departments.map(y => (y.id === dept.id ? { ...y, code: e.target.value || null } : y)) }))} style={{ ...field, width: 140, fontFamily: "ui-monospace, monospace" }} />
+                  </td>
+                  <td colSpan={content.days.length + 1} />
+                  <td className="px-2 text-center text-xs font-semibold text-white">{dt.days || ""}</td>
+                  <td className="px-2 text-right text-xs font-semibold text-white whitespace-nowrap">{money(dt.total)}</td>
+                  <td className="px-2"><button type="button" onClick={() => removeDept(dept.id)} disabled={locked} className="text-xs" style={{ color: "#fca5a5" }} aria-label={`Remove ${dept.name}`}>✕</button></td>
+                </tr>,
+                ...content.rows.filter(r => r.deptId === dept.id).map(r => {
+                  const t = rowTotal.get(r.id)!;
+                  const pli = pliOf(r);
+                  return (
+                    <tr key={r.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                      <td className="sticky left-0 z-10 px-2 py-1" style={{ background: "var(--psg-card-bg)" }}>
+                        <select aria-label={`Who for ${r.position}`} value={r.crewId ?? (r.name ? "typed" : "")} disabled={locked} onChange={e => { const v = e.target.value; setRow(r.id, v === "" ? { crewId: null, name: null } : v === "typed" ? { crewId: null, name: r.name ?? "" } : { crewId: Number(v), name: null }); }} style={field}>
+                          <option value="">Not chosen yet</option>
+                          <option value="typed">Type a name…</option>
+                          {crewList.map(m => <option key={m.id} value={m.id}>{m.name}{m.discipline ? ` · ${m.discipline}` : ""}</option>)}
+                          {r.crewId && !crewById.has(r.crewId) && <option value={r.crewId}>{c.crew[String(r.crewId)]?.name ?? "Someone"}</option>}
+                        </select>
+                        {!r.crewId && r.name !== null && <input aria-label="Name" value={r.name} maxLength={80} disabled={locked} onChange={e => setRow(r.id, { name: e.target.value })} placeholder="Name" style={{ ...field, marginTop: 4 }} />}
+                      </td>
+                      <td className="px-2 py-1"><input aria-label="Position" value={r.position} maxLength={80} disabled={locked} onChange={e => setRow(r.id, { position: e.target.value })} style={field} /></td>
+                      <td className="px-1 py-1 text-center text-xs font-semibold" style={{ color: pli === "yes" ? "#86efac" : pli ? "#fca5a5" : "var(--psg-muted)" }} title={pli === "expires" ? "Their insurance runs out before the last day" : pli === "no" ? "No insurance on their crew record" : undefined}>{pli === "yes" ? "Yes" : pli === "expires" ? "Lapses" : pli === "no" ? "No" : "—"}</td>
+                      <td className="px-1 py-1"><input aria-label={`Day rate for ${r.position}`} inputMode="decimal" value={r.rate ?? ""} disabled={locked} onChange={e => setRow(r.id, { rate: e.target.value === "" ? null : (e.target.value as unknown as number) })} style={{ ...field, width: 76, textAlign: "right" }} placeholder="£" /></td>
+                      {content.days.map(d => (
+                        <td key={d.id} className="px-1 py-1 text-center">
+                          <input aria-label={`${r.position}, ${d.label || d.date || "day"}`} inputMode="decimal" value={r.days[d.id] ?? ""} disabled={locked}
+                            onChange={e => { const v = e.target.value.trim(); const days = { ...r.days }; if (v === "" || v === "0") delete days[d.id]; else days[d.id] = v as unknown as number; setRow(r.id, { days }); }}
+                            onBlur={e => { const v = e.target.value.trim(); if (v && !isNaN(Number(v))) setRow(r.id, { days: { ...r.days, [d.id]: Number(v) } }); }} style={cell} />
+                        </td>
+                      ))}
+                      <td className="px-1"><button type="button" className="text-[11px] whitespace-nowrap" style={muted} onClick={() => fillRow(r)} disabled={locked} title="1 on every dated day">Fill</button></td>
+                      <td className="px-2 text-center text-white">{t.days || ""}</td>
+                      <td className="px-2 text-right text-white whitespace-nowrap">{t.total ? money(t.total) : "—"}</td>
+                      <td className="px-2"><button type="button" disabled={locked} onClick={() => edit(x => ({ ...x, rows: x.rows.filter(y => y.id !== r.id) }))} className="text-xs" style={{ color: "#fca5a5" }} aria-label={`Remove ${r.position}`}>✕</button></td>
+                    </tr>
+                  );
+                }),
+                <tr key={`a${dept.id}`}><td className="sticky left-0 px-2 pb-2" style={{ background: "var(--psg-card-bg)" }}><button type="button" disabled={locked} onClick={() => addRow(dept.id)} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>+ Position</button></td><td colSpan={content.days.length + 8} /></tr>,
+              ];
+            })}
+            <tr className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+              <td className="sticky left-0 px-2 py-2" style={{ background: "var(--psg-card-bg)" }}><button type="button" disabled={locked} onClick={addDept} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>+ Department</button></td>
+              <td colSpan={3} className="px-2 py-2 text-right text-xs font-semibold" style={muted}>Each day</td>
+              {totals.perDay.map(d => <td key={d.id} className="px-1 py-2 text-center text-[11px]" style={muted}>{d.cost ? <>{money(d.cost)}<br />{d.people} {d.people === 1 ? "person" : "people"}</> : ""}</td>)}
+              <td />
+              <td className="px-2 py-2 text-center font-bold text-white">{totals.days}</td>
+              <td className="px-2 py-2 text-right font-bold text-white whitespace-nowrap">{money(totals.total)}</td>
+              <td />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs" style={muted}>Each day: 1 for a full day, 0.5 for half (quarters and up to 2 are fine). Contingency rows are just positions. Totals are ex VAT.</p>
+
+      <div style={card} className="p-4 space-y-2">
+        <label className="text-sm font-semibold text-white" htmlFor="coster-notes">Notes on the coster</label>
+        <textarea id="coster-notes" rows={3} value={content.notes ?? ""} disabled={locked} onChange={e => edit(x => ({ ...x, notes: e.target.value }))} style={field} />
+        <p className="text-xs" style={muted}>Printed at the top of the PDF and shown to the producer, e.g. travel and hotel terms.</p>
+      </div>
+
+      {c.budgetLines.length > 0 && (
+        <div style={card} className="p-4 space-y-2">
+          <h2 className="text-sm font-semibold text-white">On the Budget</h2>
+          <ul className="text-sm space-y-1">{c.budgetLines.map(l => <li key={l.department} style={l.missing ? muted : undefined}>{l.department}: {l.missing ? "line deleted from the Budget (made again when it's next signed off)" : money(l.budgeted ?? 0)}</li>)}</ul>
+          <Link href={`/productions/${productionId}?section=budget`} className="text-xs underline" style={muted}>Open the Budget</Link>
+        </div>
+      )}
+      <div className="flex justify-end"><button type="button" onClick={remove} className="text-xs font-semibold" style={{ color: "#fca5a5" }}>Delete this coster</button></div>
+    </div>
+  );
+}
+
+function SignOff({ c, panel, setPanel, form, setForm, approvers, act, U }: {
+  c: Out; panel: null | "client" | "psg" | "manual" | "changes"; setPanel: (p: null | "client" | "psg" | "manual" | "changes") => void;
+  form: { name: string; email: string; approverId: string; agreedBy: string; date: string; note: string }; setForm: (f: { name: string; email: string; approverId: string; agreedBy: string; date: string; note: string }) => void;
+  approvers: Approver[]; act: (url: string, method: string, body?: unknown) => Promise<void>; U: string;
+}) {
+  const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+  async function copy(link: string) {
+    const url = `${window.location.origin}${link}`;
+    try { await navigator.clipboard.writeText(url); await alertDialog("Link copied. Send it to the producer."); } catch { await alertDialog(url); }
+  }
+  return (
+    <div style={card} className="p-4 space-y-3">
+      <div className="flex flex-wrap gap-3 items-center justify-between">
+        <div className="text-sm text-white">
+          {c.status === "draft" && <>Not sent for sign-off yet. People can be booked from it once it&apos;s signed off.</>}
+          {c.status === "sent" && <>Waiting for {c.sentToName ?? "sign-off"}{c.route ? ` (${SIGNOFF_ROUTE[c.route as keyof typeof SIGNOFF_ROUTE].toLowerCase()})` : ""} since {day(c.sentAt)}.</>}
+          {c.status === "changes" && <><strong>{c.decidedBy}</strong> asked for changes on {day(c.decidedAt)}{c.decisionNote ? <>: &ldquo;{c.decisionNote}&rdquo;</> : ""}. Change it and send it again.</>}
+          {c.status === "signed_off" && <>Signed off by <strong>{c.decidedBy}</strong> on {day(c.decidedAt)}{c.signedTotal != null ? ` at ${money(c.signedTotal)}` : ""}{c.decisionNote ? <> · <span style={muted}>{c.decisionNote}</span></> : ""}.</>}
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          {c.status !== "sent" && c.status !== "signed_off" && <>
+            <button type="button" style={btnLine} onClick={() => setPanel("client")}>Send to the producer</button>
+            <button type="button" style={btnLine} onClick={() => setPanel("psg")}>Ask someone at PSG</button>
+            <button type="button" style={btnLine} onClick={() => setPanel("manual")}>Agreed outside the Hub</button>
+          </>}
+          {c.status === "sent" && c.link && <button type="button" style={btnLine} onClick={() => copy(c.link!)}>Copy the producer&apos;s link</button>}
+          {c.status === "sent" && <button type="button" style={btnLine} onClick={() => act(`${U}/send`, "DELETE")}>Take it back</button>}
+          {c.canDecide && <>
+            <button type="button" style={btn} onClick={() => act(`${U}/decide`, "POST", { decision: "approve" })}>Sign it off</button>
+            <button type="button" style={btnLine} onClick={() => setPanel("changes")}>Ask for changes</button>
+          </>}
+        </div>
+      </div>
+      {panel === "client" && (
+        <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); act(`${U}/send`, "POST", { route: "client", name: form.name, email: form.email }); }}>
+          <div className="min-w-[180px]"><label className="text-xs" style={muted} htmlFor="p-name">Producer&apos;s name</label><input id="p-name" style={field} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="min-w-[220px] flex-1"><label className="text-xs" style={muted} htmlFor="p-email">Their email</label><input id="p-email" type="email" style={field} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
+          <button type="submit" style={btn}>Email it</button><button type="button" style={btnLine} onClick={() => setPanel(null)}>Cancel</button>
+          <p className="w-full text-xs" style={muted}>They get a private link to see the coster and sign it off or ask for changes. No login needed.</p>
+        </form>
+      )}
+      {panel === "psg" && (
+        <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); act(`${U}/send`, "POST", { route: "psg", approverId: Number(form.approverId) }); }}>
+          <div className="min-w-[220px]"><label className="text-xs" style={muted} htmlFor="p-appr">Who signs it off</label>
+            <select id="p-appr" style={field} value={form.approverId} onChange={e => setForm({ ...form, approverId: e.target.value })}><option value="">Pick someone</option>{approvers.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
+          <button type="submit" style={btn}>Send</button><button type="button" style={btnLine} onClick={() => setPanel(null)}>Cancel</button>
+        </form>
+      )}
+      {panel === "manual" && (
+        <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); act(`${U}/signoff`, "POST", { agreedBy: form.agreedBy, date: form.date, note: form.note }); }}>
+          <div className="min-w-[180px]"><label className="text-xs" style={muted} htmlFor="m-by">Who agreed it</label><input id="m-by" style={field} value={form.agreedBy} onChange={e => setForm({ ...form, agreedBy: e.target.value })} /></div>
+          <div><label className="text-xs" style={muted} htmlFor="m-date">When</label><input id="m-date" type="date" style={field} value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+          <div className="min-w-[220px] flex-1"><label className="text-xs" style={muted} htmlFor="m-note">How (optional)</label><input id="m-note" style={field} maxLength={900} placeholder="e.g. by email" value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} /></div>
+          <button type="submit" style={btn}>Mark signed off</button><button type="button" style={btnLine} onClick={() => setPanel(null)}>Cancel</button>
+        </form>
+      )}
+      {panel === "changes" && (
+        <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); act(`${U}/decide`, "POST", { decision: "changes", note: form.note }); }}>
+          <div className="min-w-[260px] flex-1"><label className="text-xs" style={muted} htmlFor="c-note">What needs changing</label><input id="c-note" style={field} maxLength={1000} value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} /></div>
+          <button type="submit" style={btn}>Send back</button><button type="button" style={btnLine} onClick={() => setPanel(null)}>Cancel</button>
+        </form>
+      )}
+    </div>
+  );
+}

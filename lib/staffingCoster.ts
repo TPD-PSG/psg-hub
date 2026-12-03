@@ -1,0 +1,136 @@
+// Staffing costers (crewing on productions, 3 Dec 2026): the PM's day-by-day crew costing, like
+// PSG's spreadsheet. Columns are days (each with a label such as "Travel / In" or "Prep" and a
+// date, or no date for paperwork/advance); rows are positions grouped by department, each with a
+// day rate and how much of each day they work (1, 0.5…). Row total = days × rate. Kept free of the
+// database so the tests can check the sums.
+
+export type CosterDay = { id: string; label: string; date: string | null };
+export type CosterDept = { id: string; name: string; code: string | null };
+export type CosterRow = { id: string; deptId: string; position: string; crewId: number | null; name: string | null; rate: number | null; days: Record<string, number> };
+export type CosterContent = { days: CosterDay[]; departments: CosterDept[]; rows: CosterRow[]; notes: string | null };
+
+export const COSTER_STATUS = { draft: "Draft", sent: "Waiting for sign-off", changes: "Changes asked for", signed_off: "Signed off" } as const;
+export type CosterStatus = keyof typeof COSTER_STATUS;
+export const SIGNOFF_ROUTE = { client: "The producer (emailed link)", psg: "Someone at PSG", manual: "Agreed outside the Hub" } as const;
+export const DEFAULT_NOTES = "Travel charged at cost: £0.55 a mile or standard class rail fare.\nHotel accommodation provided with breakfast.";
+export const MAX_DAYS = 60, MAX_ROWS = 200, MAX_DEPTS = 20;
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().replace(/\s+/g, " ").slice(0, max) : null);
+const isId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9]{1,24}$/i.test(v);
+let seq = 0;
+export const newId = () => `${Date.now().toString(36)}${(seq++ % 1296).toString(36).padStart(2, "0")}${Math.random().toString(36).slice(2, 6)}`;
+const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : null);
+
+/** Check and tidy what the editor sends. Unknown ids are dropped; days worked are 0 to 2 in quarters. */
+export function cleanContent(b: Record<string, unknown>): { data: CosterContent } | { error: string } {
+  const rawDays = Array.isArray(b.days) ? b.days : [];
+  const rawDepts = Array.isArray(b.departments) ? b.departments : [];
+  const rawRows = Array.isArray(b.rows) ? b.rows : [];
+  if (rawDays.length > MAX_DAYS) return { error: `Up to ${MAX_DAYS} days on one coster` };
+  if (rawDepts.length > MAX_DEPTS) return { error: `Up to ${MAX_DEPTS} departments` };
+  if (rawRows.length > MAX_ROWS) return { error: `Up to ${MAX_ROWS} rows` };
+  const days: CosterDay[] = [];
+  for (const d of rawDays as Record<string, unknown>[]) {
+    if (!d || !isId(d.id) || days.some(x => x.id === d.id)) return { error: "A day is missing its id" };
+    if (d.date != null && d.date !== "" && !day(d.date)) return { error: "A day's date isn't a date" };
+    days.push({ id: d.id, label: str(d.label, 30) ?? "", date: day(d.date) });
+  }
+  const departments: CosterDept[] = [];
+  for (const d of rawDepts as Record<string, unknown>[]) {
+    if (!d || !isId(d.id) || departments.some(x => x.id === d.id)) return { error: "A department is missing its id" };
+    const name = str(d.name, 60);
+    if (!name) return { error: "Give every department a name" };
+    if (departments.some(x => x.name.toLowerCase() === name.toLowerCase())) return { error: `${name} is on the coster twice` };
+    departments.push({ id: d.id, name, code: str(d.code, 30) });
+  }
+  const dayIds = new Set(days.map(d => d.id)), deptIds = new Set(departments.map(d => d.id));
+  const rows: CosterRow[] = [];
+  for (const r of rawRows as Record<string, unknown>[]) {
+    if (!r || !isId(r.id) || rows.some(x => x.id === r.id)) return { error: "A row is missing its id" };
+    if (!isId(r.deptId) || !deptIds.has(r.deptId)) return { error: "Every row needs a department" };
+    const position = str(r.position, 80);
+    if (!position) return { error: "Give every row a position" };
+    let rate: number | null = null;
+    if (r.rate != null && r.rate !== "") {
+      rate = Number(r.rate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100000) return { error: `${position}: the rate must be a number of 0 or more` };
+      rate = r2(rate);
+    }
+    const worked: Record<string, number> = {};
+    for (const [k, v] of Object.entries((r.days && typeof r.days === "object" ? r.days : {}) as Record<string, unknown>)) {
+      if (!dayIds.has(k) || v === "" || v == null) continue;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0 || n > 2 || Math.round(n * 4) !== n * 4) return { error: `${position}: a day is 0 to 2, in quarters (e.g. 0.5 or 1)` };
+      if (n) worked[k] = n;
+    }
+    const crewId = r.crewId == null || r.crewId === "" ? null : Number(r.crewId);
+    if (crewId !== null && !(Number.isInteger(crewId) && crewId > 0)) return { error: `${position}: pick someone from the crew list` };
+    rows.push({ id: r.id, deptId: r.deptId, position, crewId, name: crewId ? null : str(r.name, 80), rate, days: worked });
+  }
+  const notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim().slice(0, 2000) : null;
+  return { data: { days, departments, rows, notes } };
+}
+
+/** Days worked and cost: per row, per department and in all. */
+export function costerTotals(c: Pick<CosterContent, "departments" | "rows" | "days">) {
+  const dayIds = new Set(c.days.map(d => d.id));
+  const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; }; // the editor holds what's being typed
+  const rows = c.rows.map(r => {
+    const days = r2(Object.entries(r.days).filter(([k]) => dayIds.has(k)).reduce((a, [, v]) => a + n(v), 0));
+    return { id: r.id, deptId: r.deptId, days, total: r2(days * n(r.rate)) };
+  });
+  const departments = c.departments.map(d => {
+    const mine = rows.filter(r => r.deptId === d.id);
+    return { id: d.id, name: d.name, code: d.code, days: r2(mine.reduce((a, r) => a + r.days, 0)), total: r2(mine.reduce((a, r) => a + r.total, 0)) };
+  });
+  const perDay = c.days.map(d => ({ id: d.id, people: c.rows.filter(r => n(r.days[d.id]) > 0).length, cost: r2(c.rows.reduce((a, r) => a + n(r.days[d.id]) * n(r.rate), 0)) }));
+  return { rows, departments, perDay, days: r2(rows.reduce((a, r) => a + r.days, 0)), total: r2(rows.reduce((a, r) => a + r.total, 0)) };
+}
+
+/** Public liability for someone from the crew list: covered through the last dated day? */
+export function pliState(expiry: Date | string | null | undefined, days: CosterDay[]): "yes" | "expires" | "no" {
+  if (!expiry) return "no";
+  const dated = days.map(d => d.date).filter(Boolean).sort() as string[];
+  const until = dated.length ? Date.parse(`${dated[dated.length - 1]}T00:00:00Z`) : Date.now();
+  return new Date(expiry).getTime() >= until ? "yes" : "expires";
+}
+
+/** A fresh coster: from PSG's usual departments and positions (template) or empty. Days from a start date. */
+export function starterContent(o: { template: boolean; start?: string | null; count?: number }): CosterContent {
+  const days: CosterDay[] = [{ id: newId(), label: "Paperwork / Advance", date: null }];
+  const start = day(o.start ?? null);
+  const n = Math.min(Math.max(o.count ?? 8, 1), 31);
+  for (let i = 0; i < n; i++) {
+    const date = start ? new Date(Date.parse(`${start}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10) : null;
+    days.push({ id: newId(), label: i === 0 ? "Travel / In" : i === 1 ? "In" : "", date });
+  }
+  if (!o.template) return { days, departments: [], rows: [], notes: DEFAULT_NOTES };
+  const plan: [string, [string, number | null][]][] = [
+    ["Carpenters", [["Production Carpenter Lead", 355], ["Production Carpenter", 355], ["Contingency", 350]]],
+    ["Lighting", [["Production Electrician", 375], ["Production Electrician", 355], ["Lighting Programmer", 375], ["Contingency", null]]],
+    ["Sound", [["Production Sound Engineer", 385], ["Production Sound Engineer 2", 355], ["Contingency", 355]]],
+    ["Video", [["Lead Production Video Engineer", null], ["Production Video Engineer", null], ["Video Programmer", 385], ["Video Systems Engineer", 385], ["Contingency", null]]],
+  ];
+  const departments: CosterDept[] = [], rows: CosterRow[] = [];
+  for (const [name, positions] of plan) {
+    const d = { id: newId(), name, code: null };
+    departments.push(d);
+    for (const [position, rate] of positions) rows.push({ id: newId(), deptId: d.id, position, crewId: null, name: null, rate, days: {} });
+  }
+  return { days, departments, rows, notes: DEFAULT_NOTES };
+}
+
+/** A copy with new ids (copying a coster to start another). */
+export function copyContent(c: CosterContent): CosterContent {
+  const dayMap = new Map(c.days.map(d => [d.id, newId()])), deptMap = new Map(c.departments.map(d => [d.id, newId()]));
+  return {
+    notes: c.notes,
+    days: c.days.map(d => ({ ...d, id: dayMap.get(d.id)! })),
+    departments: c.departments.map(d => ({ ...d, id: deptMap.get(d.id)! })),
+    rows: c.rows.map(r => ({ ...r, id: newId(), deptId: deptMap.get(r.deptId)!, days: Object.fromEntries(Object.entries(r.days).filter(([k]) => dayMap.has(k)).map(([k, v]) => [dayMap.get(k)!, v])) })),
+  };
+}
+
+/** The same content, for spotting a change after it was sent or signed off. */
+export const contentKey = (c: CosterContent) => JSON.stringify([c.days, c.departments, c.rows, c.notes]);

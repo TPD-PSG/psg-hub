@@ -36,6 +36,8 @@ export const NOTIFY_KINDS = [
   { key: "handover", label: "A leaver's work handed to you", area: "Tasks & meetings", audience: "staff" },
   { key: "key_date", label: "A key date coming up on your production", area: "Productions", audience: "staff", needs: { module: "productions" } },
   { key: "budget_alert", label: "A budget nearly spent or over", area: "Productions", audience: "staff", needs: { module: "productions" } },
+  { key: "coster_signoff", label: "You're asked to sign off a staffing coster", area: "Productions", audience: "staff" },
+  { key: "coster_decided", label: "A staffing coster you sent is signed off, or changes are asked for", area: "Productions", audience: "staff", needs: { module: "productions" } },
   { key: "weekly_digest", label: "Monday round-up of your shows' week", area: "Productions", audience: "staff", needs: { module: "productions" } },
   { key: "crew_offer_answered", label: "Crew answer an offer", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },

@@ -14,6 +14,8 @@ model User {
   rentalCountsStarted RentalCount[]        @relation("RentalCountBy")
   rentalCountsClosed  RentalCount[]        @relation("RentalCountClosedBy")
   rentalCountScans    RentalCountScan[]
+  costersMade         StaffingCoster[]     @relation("CosterBy")
+  costersToApprove    StaffingCoster[]     @relation("CosterApprover")
   financeFlagsRaised  FinanceFlag[]        @relation("FinanceFlagBy")
   financeFlagsDone    FinanceFlag[]        @relation("FinanceFlagDoneBy")
   crewJobs            CrewJob[]            @relation("CrewJobBy")
@@ -180,6 +182,7 @@ model Production {
   meetings             Meeting[]
   crewJobs             CrewJob[]
   documentFolders      DocumentFolder[]
+  staffingCosters      StaffingCoster[] // crew costings, signed off before booking (3 Dec 2026)
 }
 
 model PerformanceSchedule {
@@ -3330,4 +3333,36 @@ model RentalCountScan {
   createdAt      DateTime        @default(now())
 
   @@unique([countId, unitId])
+}
+
+// ── Staffing costers (crewing on productions, 3 Dec 2026) ───────────────────────────────────────
+// The PM's day-by-day crew costing (positions × days × day rate), like PSG's spreadsheet. Several
+// per production. Signed off by the producer (emailed link), someone at PSG, or recorded as agreed
+// outside the Hub; then each department's total goes onto the Budget as its own line.
+model StaffingCoster {
+  id           Int        @id @default(autoincrement())
+  productionId Int
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  name         String
+  content      String // JSON: { days, departments, rows, notes } (lib/staffingCoster.ts)
+  status       String     @default("draft") // draft | sent | changes | signed_off
+  route        String? // how it's being signed off: client | psg | manual
+  sentAt       DateTime?
+  sentToName   String?
+  sentToEmail  String?
+  approverId   Int? // the PSG person asked to sign it off
+  approver     User?      @relation("CosterApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  token        String?    @unique // the producer's link while it's waiting for them
+  sentContent  String? // what was sent: the version they're signing off
+  decidedAt    DateTime?
+  decidedBy    String? // who signed it off or asked for changes
+  decisionNote String?
+  signedTotal  Float?
+  budgetLines  String? // JSON: { [departmentName]: budgetLineId } made from it
+  createdById  Int?
+  createdBy    User?      @relation("CosterBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([productionId])
 }

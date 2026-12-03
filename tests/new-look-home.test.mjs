@@ -50,6 +50,29 @@ export default () => run("new-look-home", async ({ db, users, login, results }) 
     const v2 = `${(await db.task.findUnique({ where: { id: task.id } })).dueDate.toISOString()}:late`;
     await a("/api/me/needs", { method: "PUT", body: JSON.stringify({ key, version: v2 }) });
     ok((await a("/api/me/needs", { method: "DELETE" })).status === 200 && (await home(a)).includes("Task overdue: NLH overdue task"), "'Show them again' brings everything back");
+    // Hiding several at once keeps them all hidden (each save used to overwrite the others, 3 Dec)
+    const many = await Promise.all([1, 2, 3, 4, 5].map(n => db.task.create({ data: { title: `NLH quick ${n}`, assigneeUserId: admin.id, dueDate: new Date(Date.now() - 2 * 86400e3) } })));
+    await Promise.all(many.map(t => a("/api/me/needs", { method: "PUT", body: JSON.stringify({ key: `task:${t.id}`, version: `${t.dueDate.toISOString()}:late` }) })));
+    h = await home(a);
+    ok(many.every(t => !h.includes(`Task overdue: ${t.title}`)), "hiding several quickly keeps every one hidden after a reload");
+    await db.task.deleteMany({ where: { id: { in: many.map(t => t.id) } } });
+    // An import problem stays hidden when the next import runs (its version used to be the run's time)
+    const attKey = "report-import:attention";
+    const oldAtt = await db.setting.findUnique({ where: { key: attKey } });
+    const item = { subject: "NLH broken report", receivedAt: "2099-01-01T10:00:00.000Z", reason: "test" };
+    await db.setting.upsert({ where: { key: attKey }, update: { value: JSON.stringify({ at: new Date().toISOString(), items: [item] }) }, create: { key: attKey, value: JSON.stringify({ at: new Date().toISOString(), items: [item] }) } });
+    try {
+      h = await home(a);
+      const m1 = h.match(/Show report didn(?:&#x27;|')t import: NLH broken report/);
+      const crypto = await import("crypto");
+      const ikey = `import:${crypto.createHash("sha1").update(`${item.subject}|${item.receivedAt}`).digest("hex").slice(0, 12)}`;
+      await a("/api/me/needs", { method: "PUT", body: JSON.stringify({ key: ikey, version: item.receivedAt }) });
+      await db.setting.update({ where: { key: attKey }, data: { value: JSON.stringify({ at: new Date(Date.now() + 3600e3).toISOString(), items: [item] }) } });
+      h = await home(a);
+      ok(!!m1 && !h.includes("NLH broken report"), "a hidden import problem stays hidden when the next import runs");
+    } finally {
+      if (oldAtt) await db.setting.update({ where: { key: attKey }, data: { value: oldAtt.value } }); else await db.setting.delete({ where: { key: attKey } }).catch(() => {});
+    }
     const anonStatus = (await fetch(new URL("/api/me/needs", (await import("./lib.mjs")).BASE), { method: "DELETE", redirect: "manual" })).status;
     ok(anonStatus === 401 || anonStatus === 307, "signed-out people can't (sent to sign in)");
     await a("/api/me/needs", { method: "PUT", body: JSON.stringify({ key, version: v2 }) });

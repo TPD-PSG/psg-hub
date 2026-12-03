@@ -58,8 +58,9 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
     }),
     ...salesTasks.map(t => ({ key: `sales:${t.id}`, version: (t.dueDate ?? now).toISOString(), href: "/sales?tab=tasks", text: `Sales task: ${t.title}`, at: (t.dueDate ?? now).toISOString(), when: t.dueDate ? ago(t.dueDate, now) : "" })),
     ...overBudget.map(b => ({ key: `budget:${b.id}`, version: b.updatedAt.toISOString(), href: `/productions/${b.production.id}?section=budget`, text: `Over budget: ${b.department}: ${b.description} · ${b.production.name}`, at: b.updatedAt.toISOString(), when: ago(b.updatedAt, now) })),
-    ...(attention?.items ?? []).map(i => ({ key: `import:${short(`${i.subject}|${i.receivedAt ?? ""}`)}`, version: attention!.at, href: "/admin/settings", text: `Show report didn't import: ${i.subject}`, at: i.receivedAt ?? attention!.at, when: ago(new Date(i.receivedAt ?? attention!.at), now) })),
+    ...(attention?.items ?? []).map(i => ({ key: `import:${short(`${i.subject}|${i.receivedAt ?? ""}`)}`, version: i.receivedAt ?? "1", href: "/admin/settings", text: `Show report didn't import: ${i.subject}`, at: i.receivedAt ?? attention!.at, when: ago(new Date(i.receivedAt ?? attention!.at), now) })),
   ].sort((a, b) => (a.at < b.at ? 1 : -1));
+  // (An import problem's version is its email's time, not the import run's: that changed every run, so hidden ones came back. 3 Dec)
   // What the person has hidden stays hidden until it changes. Hidden things that have gone are forgotten.
   const hidden = await hiddenNeedsFor(viewer.id);
   const needs = all.filter(n => hidden[n.key] !== n.version);

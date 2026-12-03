@@ -2,7 +2,8 @@ import { run } from "./lib.mjs";
 
 // Duplicate hire and quote versions (3 Dec 2026). Duplicating makes a new quote with the same kit,
 // charges, sections and crew needed, moved to new dates. Sending a quote keeps it as v1, v2…; an old
-// version's PDF can be had again, or the hire put back to it; the client's acceptance names the version.
+// version's PDF can be had again, or the hire put back to it; the client sees the last sent version and
+// their acceptance names it.
 export default () => run("quote-versions", async ({ db, users, login, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [free, client, member] = users;
@@ -42,6 +43,11 @@ export default () => run("quote-versions", async ({ db, users, login, results })
     ok(hire.quoteChanged === false, "internal notes and our costs aren't a change to the quote");
     hire = await json(await send(m, H, "PATCH", { lines: [{ productId: lamp.id, quantity: 6, section: 0 }, { productId: desk.id, quantity: 1, section: 1, unitPrice: 300 }] }));
     ok(hire.quoteChanged === true, "changing the kit shows it's changed since v1");
+    // The client sees the quote as last sent, not unsent changes
+    const mine = async () => (await json(await c("/api/my-hires"))).hires.find(x => x.id === hire.id);
+    let seen = await mine();
+    ok(seen.version === 1 && seen.lines.find(l => l.product.name === "Version lamp").quantity === 4 && seen.totals.net === 980, "the client sees v1 as it was sent, not the changes since");
+    ok(seen.charges.every(ch => !("unitCost" in ch)) && !("notes" in seen), "…with nothing of our costs or notes");
     r = await send(m, `${H}/versions`, "POST", { note: "Option with more lamps" });
     let v = await json(r);
     ok(r.status === 201 && v.version === 2 && !v.versions[0].sentAt && v.versions[0].note === "Option with more lamps", "it can be kept as v2 without sending");
@@ -49,6 +55,8 @@ export default () => run("quote-versions", async ({ db, users, login, results })
     ok(hire.quoteChanged === false && hire.versions.length === 2, "…and then it's no longer changed");
     hire = await json(await send(m, `${H}/versions`, "POST", { sent: true }).then(() => m(H)));
     ok(hire.versions.length === 2 && hire.versions[0].sentAt, "sending v2 marks it sent rather than making v3");
+    seen = await mine();
+    ok(seen.version === 2 && seen.lines.find(l => l.product.name === "Version lamp").quantity === 6, "once v2 is sent the client sees v2");
     const sent = await Promise.all([send(m, H, "PATCH", { discountPct: 10 }).then(() => Promise.all([send(m, `${H}/versions`, "POST", { sent: true }), send(m, `${H}/versions`, "POST", { sent: true })]))]);
     ok(sent[0].every(x => x.status === 201) && (await db.rentalQuoteVersion.count({ where: { hireId: hire.id } })) === 3, "two sends at once make one new version");
 

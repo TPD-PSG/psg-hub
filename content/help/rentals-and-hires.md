@@ -126,7 +126,7 @@ Each time you mark a quote as sent, the quote is kept as it stood: **v1**, **v2*
 - Marking it sent again when nothing has changed doesn't make another version.
 - When a client accepts a quote from their login, the hire shows which version they'd been sent: **Accepted by … (v2): confirm it**.
 
-Versions are for quotes. Once a hire is confirmed its versions stay listed, but no new ones are kept.
+Versions are for quotes. The client's login shows the latest version you sent, so you can work on changes without them seeing until you send again. Once a hire is confirmed its versions stay listed, but no new ones are kept.
 
 ## Duplicating a hire
 
@@ -296,7 +296,7 @@ A client company's logins get a **Hires** tab. (An admin sets a login up in **Ad
 
 To link a hire to a client company, choose it under **Client company** on the hire. Its name and billing email fill in.
 
-- **What they see**: confirmed, out and past hires, plus **quotes once you've marked them as sent**. Quotes you're still working on stay hidden. They see the kit, dates, charges and totals. They never see internal notes, sub-hires or what kit costs us.
+- **What they see**: confirmed, out and past hires, plus **quotes once you've marked them as sent**. Quotes you're still working on stay hidden. They see the kit, dates, charges and totals. They never see internal notes, sub-hires or what kit costs us. A quote shows **as you last sent it** (with its version number): changes you make afterwards stay hidden until you send it again. Once a hire is confirmed they see the hire as it stands.
 - **PDFs**: they can download the quote or confirmation PDF.
 - **Accept quote**: on a quote they've been sent that's still in date. You're told (with a notification), and the hire shows **Accepted by …: confirm it**. Accepting doesn't book anything: you confirm the hire as usual, and the kit check runs then.
 - **Ask for a quote**: they give a name, dates, collection or delivery, and pick kit and quantities from the rate card, with a note for anything else. It arrives as a new quote marked **Requested by the client: price it**, with their note in the hire's internal notes. Price it, then send it (and mark it sent) so it shows on their login.

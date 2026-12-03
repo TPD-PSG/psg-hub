@@ -1,6 +1,6 @@
 // PSG Rentals & Crew for client logins (stage 5, 27 Nov 2026): a client company's hires, the rate
 // card, accepting a quote and asking for one. Clients never see internal notes, sub-hires, what
-// kit costs us, or a quote the team hasn't sent them yet.
+// kit costs us, or a quote the team hasn't sent them yet. A quote shows as it was last sent.
 import { prisma } from "@/lib/prisma";
 import { spaceLogoUrl } from "@/lib/entities";
 import { hireTotals } from "@/lib/rentals";
@@ -35,16 +35,48 @@ export async function clientHires(clientId: number) {
     },
     orderBy: { outDate: "desc" },
   });
+  // A quote shows as it was last sent to them (3 Dec 2026): changes the team hasn't sent yet stay ours
+  const sent = await prisma.rentalQuoteVersion.findMany({
+    where: { hireId: { in: hires.filter(h => h.status === "quote").map(h => h.id) }, sentAt: { not: null } },
+    orderBy: { number: "desc" }, select: { hireId: true, number: true, sentAt: true, snapshot: true },
+  });
+  const lastSent = new Map<number, (typeof sent)[number]>();
+  for (const v of sent) if (!lastSent.has(v.hireId)) lastSent.set(v.hireId, v);
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
-  return hires.map(h => {
+  return hires.map(live => {
+    const v = live.status === "quote" ? lastSent.get(live.id) : undefined;
+    const h = v ? { ...live, ...asSent(v.snapshot), quoteSentAt: v.sentAt } : live;
     const t = hireTotals(h);
     // A requested quote isn't priced until the team sends it
     const priced = h.status !== "quote" || !!h.quoteSentAt;
     return {
       ...h, totals: priced ? { days: t.days, net: t.net, vat: t.vat, gross: t.gross } : null, priced,
-      canAccept: h.status === "quote" && !!h.quoteSentAt && !h.acceptedAt && (!h.validUntil || h.validUntil >= today),
+      canAccept: h.status === "quote" && !!h.quoteSentAt && !h.acceptedAt && (!h.validUntil || new Date(h.validUntil) >= today),
+      version: v?.number ?? null,
     };
   });
+}
+
+type Snap = {
+  title: string; clientName: string | null; clientEmail: string | null; outDate: string; returnDate: string; chargeDays: number | null; discountPct: number | null; vatRate: number;
+  paymentTerms: string | null; customerPo: string | null; delivery: string | null; deliveryTo: string | null; validUntil: string | null; terms: string | null; pdfDetail: string | null;
+  production: { name: string } | null; createdBy: { name: string | null } | null;
+  sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[];
+  lines: { quantity: number; dayRate: number | null; weekRate: number | null; unitPrice: number | null; discountPct: number | null; note: string | null; sectionId: number | null; product: { name: string; category: string | null } }[];
+  charges: { description: string; quantity: number; unitPrice: number; sectionId: number | null }[];
+};
+/** A sent version's content in the shape the client sees: only what was on the quote, never our costs. */
+function asSent(json: string) {
+  const s = JSON.parse(json) as Snap;
+  const d = (x: string | null | undefined) => (x ? new Date(x) : null);
+  return {
+    title: s.title, clientName: s.clientName, clientEmail: s.clientEmail, outDate: new Date(s.outDate), returnDate: new Date(s.returnDate), chargeDays: s.chargeDays, discountPct: s.discountPct, vatRate: s.vatRate,
+    paymentTerms: s.paymentTerms, customerPo: s.customerPo, delivery: s.delivery, deliveryTo: s.deliveryTo, validUntil: d(s.validUntil), terms: s.terms, pdfDetail: s.pdfDetail,
+    production: s.production ? { name: s.production.name } : null, createdBy: s.createdBy ? { name: s.createdBy.name } : null,
+    sections: s.sections.map(x => ({ id: x.id, name: x.name, outDate: d(x.outDate), returnDate: d(x.returnDate), chargeDays: x.chargeDays })),
+    lines: s.lines.map(l => ({ quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate, unitPrice: l.unitPrice, discountPct: l.discountPct, note: l.note, sectionId: l.sectionId, product: { name: l.product.name, category: l.product.category } })),
+    charges: s.charges.map(c => ({ description: c.description, quantity: c.quantity, unitPrice: c.unitPrice, sectionId: c.sectionId })),
+  };
 }
 
 /** PSG staff to tell about a client's request or acceptance: the space's people, else admins. */

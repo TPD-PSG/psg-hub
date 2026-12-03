@@ -11,7 +11,7 @@ import type { SpaceTheme } from "@/lib/spaces";
 import RateCardView from "@/components/rentals/RateCardView";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl, caps } from "@/lib/twsUi";
 
-type Hire = HireForPdf & { id: number; acceptedAt: string | null; acceptedBy: string | null; requestedAt: string | null; priced: boolean; canAccept: boolean; totals: { days: number; net: number; vat: number; gross: number } | null };
+type Hire = HireForPdf & { id: number; acceptedAt: string | null; acceptedBy: string | null; requestedAt: string | null; priced: boolean; canAccept: boolean; version?: number | null; totals: { days: number; net: number; vat: number; gross: number } | null };
 export type MyHiresData = { me: { name: string; company: string }; hires: Hire[]; companies: { id: number; name: string }[]; brand: SpaceTheme | null };
 const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n);
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -93,6 +93,7 @@ export default function MyHires({ initial, tab: tab0 }: { initial: MyHiresData; 
           })}
           {h.totals ? <p className="text-sm">{h.totals.days} day{h.totals.days === 1 ? "" : "s"} charged · <strong>{gbp(h.totals.net)}</strong> + VAT {gbp(h.totals.vat)} = <strong>{gbp(h.totals.gross)}</strong>{h.validUntil && h.status === "quote" ? ` · valid until ${day(h.validUntil)}` : ""}</p>
             : <p className="text-sm" style={muted}>We&apos;re pricing this. Your quote will show here once it&apos;s ready.</p>}
+          {h.version && h.quoteSentAt && <p className="text-xs" style={muted}>Version {h.version}, sent {day(h.quoteSentAt)}</p>}
           <div className="flex gap-2 flex-wrap">
             {h.canAccept && <button type="button" style={btnSolid} disabled={busy} onClick={() => accept(h)}>Accept quote</button>}
             {h.priced && <button type="button" style={btnLine} onClick={() => downloadHirePDF(h)}>Download {h.status === "quote" ? "quote" : "confirmation"} PDF</button>}

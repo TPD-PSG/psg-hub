@@ -104,6 +104,13 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
     if (!(await confirmDialog(`Delete the coster "${c!.name}"? This can't be undone. Budget lines made from it stay on the Budget.`, { danger: true, confirmLabel: "Delete" }))) return;
     if (await call(U, "DELETE")) router.push(`/productions/${productionId}?section=crew`);
   }
+  async function saveAsSetup() {
+    if (dirty) { await alertDialog("Save your changes first, then save it as the standard setup."); return; }
+    if (!(await confirmDialog("Make this coster's layout the standard setup for every new coster? That's its departments and account codes, positions and rates, notes and day labels, but not people, dates or days worked. Costers already made don't change.", { confirmLabel: "Save as the standard setup" }))) return;
+    const r = await fetch(`/api/costers/${c!.id}/setup`, { method: "POST" });
+    const j = await r.json().catch(() => ({}));
+    await alertDialog(r.ok ? `Saved. New costers will start with these ${j.departments} departments and ${j.positions} positions.` : j.error ?? "That didn't work");
+  }
   function addDay() {
     const lastDate = [...content!.days].reverse().find(d => d.date)?.date;
     const date = lastDate ? new Date(Date.parse(`${lastDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : null;
@@ -343,7 +350,10 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
           <Link href={`/productions/${productionId}?section=budget`} className="text-xs underline" style={muted}>Open the Budget</Link>
         </div>
       )}
-      <div className="flex justify-end"><button type="button" onClick={remove} className="text-xs font-semibold" style={{ color: "#fca5a5" }}>Delete this coster</button></div>
+      <div className="flex flex-wrap justify-between gap-3">
+        {c.canSaveSetup ? <button type="button" onClick={saveAsSetup} className="text-xs font-semibold" style={{ color: "#93c5fd" }} title="New costers made from the standard setup will start with these departments, account codes, positions, rates, notes and day labels">Save as the standard setup</button> : <span />}
+        <button type="button" onClick={remove} className="text-xs font-semibold" style={{ color: "#fca5a5" }}>Delete this coster</button>
+      </div>
     </div>
   );
 }

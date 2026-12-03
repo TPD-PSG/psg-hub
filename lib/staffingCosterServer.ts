@@ -7,7 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { requireProductionAccess } from "@/lib/access";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
-import { costerTotals, pliState, contentKey, type CosterContent } from "@/lib/staffingCoster";
+import { costerTotals, pliState, contentKey, parseTemplate, PSG_TEMPLATE, type CosterContent, type CosterTemplate } from "@/lib/staffingCoster";
+import { canEditProductions } from "@/lib/permissions";
 
 const ORIGIN = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -18,11 +19,32 @@ export const parseContent = (s: string | null | undefined): CosterContent => {
 };
 
 /** PSG staff who can open the production's Crew tab. */
-export async function productionCrewStaff(productionId: number): Promise<{ userId: number; role: string } | { error: NextResponse }> {
+export async function productionCrewStaff(productionId: number): Promise<{ userId: number; role: string; canSetup: boolean } | { error: NextResponse }> {
   const a = await requireProductionAccess(productionId, "crew");
   if ("error" in a) return a;
   if (a.role !== "admin" && a.role !== "member") return { error: NextResponse.json({ error: "PSG staff only" }, { status: 403 }) };
-  return { userId: a.userId, role: a.role };
+  const perms = (a.session.user as { permissions?: string | null } | undefined)?.permissions ?? null;
+  return { userId: a.userId, role: a.role, canSetup: canEditProductions(a.role, perms) };
+}
+
+// ── The standard setup new costers start from (4 Dec 2026) ───────────────────
+// Saved from a coster by an admin or staff ticked "Can edit production settings". Until then, PSG's original.
+export const SETUP_KEY = "staffing_coster_setup";
+export type SavedSetup = { setup: CosterTemplate; savedBy: string | null; savedAt: string | null; from: string | null; original: boolean };
+export async function loadSetup(): Promise<SavedSetup> {
+  const row = await prisma.setting.findUnique({ where: { key: SETUP_KEY } });
+  if (row) {
+    try {
+      const v = JSON.parse(row.value);
+      const setup = parseTemplate(v.setup);
+      if (setup) return { setup, savedBy: v.savedBy ?? null, savedAt: v.savedAt ?? null, from: v.from ?? null, original: false };
+    } catch { /* fall back to PSG's original */ }
+  }
+  return { setup: PSG_TEMPLATE, savedBy: null, savedAt: null, from: null, original: true };
+}
+export async function saveSetup(setup: CosterTemplate, savedBy: string | null, from: string) {
+  const value = JSON.stringify({ setup, savedBy, savedAt: new Date().toISOString(), from });
+  await prisma.setting.upsert({ where: { key: SETUP_KEY }, create: { key: SETUP_KEY, value }, update: { value } });
 }
 
 /** One coster, checked against its production. */
@@ -43,7 +65,7 @@ async function crewOf(content: CosterContent) {
 }
 
 /** What the coster page gets. */
-export async function costerOut(c: Coster, viewer?: { userId: number; role: string }) {
+export async function costerOut(c: Coster, viewer?: { userId: number; role: string; canSetup?: boolean }) {
   const content = parseContent(c.content);
   const crew = await crewOf(content);
   const [production, approver] = await Promise.all([
@@ -63,6 +85,7 @@ export async function costerOut(c: Coster, viewer?: { userId: number; role: stri
     content, totals: costerTotals(content), crew: Object.fromEntries(crew), budgetLines: lines,
     link: c.token && c.status === "sent" ? `/coster/${c.token}` : null, // the producer's link, to copy if email isn't set up
     changedSinceSent: !!c.sentContent && contentKey(parseContent(c.sentContent)) !== contentKey(content),
+    canSaveSetup: !!viewer?.canSetup,
     canDecide: !!viewer && c.status === "sent" && c.route === "psg" && (viewer.userId === c.approverId || viewer.role === "admin"),
   };
 }

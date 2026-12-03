@@ -1,5 +1,5 @@
 import { run, BASE } from "./lib.mjs";
-import { cleanContent, costerTotals, pliState, starterContent, copyContent, contentKey } from "../lib/staffingCoster.ts";
+import { cleanContent, costerTotals, pliState, starterContent, copyContent, contentKey, templateFrom, parseTemplate } from "../lib/staffingCoster.ts";
 
 // Staffing costers (crewing on productions, 3 Dec 2026): the PM's day-by-day crew costing, sent for
 // sign-off three ways (the producer by an emailed link, someone at PSG, or agreed outside the Hub).
@@ -42,17 +42,29 @@ export default () => run("staffing-costers", async ({ db, users, login, results 
   ok(s.days.length === 4 && s.days[0].date === null && s.days[1].label === "Travel / In" && s.days[3].date === "2099-03-04", "a new coster: paperwork day, then a day per date");
   ok(s.departments.map(d => d.name).join() === "Carpenters,Lighting,Sound,Video" && s.rows.length === 15 && s.notes.includes("£0.55 a mile"), "the template's departments, positions and travel note (55p a mile)");
   ok(starterContent({ template: false }).rows.length === 0, "or start blank");
+  // The standard setup
+  const tp = templateFrom({ ...cleanContent(pure).data, days: [...D, { id: "d3", label: "", date: "2099-03-04" }] });
+  ok(tp.days.length === 3 && tp.days[0].dated === false && tp.days[1].label === "Travel / In" && tp.departments[1].code === "4020" && tp.departments[1].rows.length === 2, "a coster's layout as the standard setup (trailing blank days left off)");
+  ok(!JSON.stringify(tp).includes("d1") && tp.departments[0].rows[0].rate === 355, "…with positions and rates but no days worked");
+  const fromSetup = starterContent({ template: true, start: "2099-05-01", count: 3, setup: tp });
+  ok(fromSetup.departments.map(d => d.name).join() === "Carpenters,Lighting" && fromSetup.departments[0].code === "4010" && fromSetup.rows.length === 3, "a new coster from a saved setup: its departments, codes and positions");
+  ok(fromSetup.days.length === 4 && fromSetup.days[0].label === "Paperwork / Advance" && fromSetup.days[1].label === "Travel / In" && fromSetup.days[1].date === "2099-05-01" && fromSetup.days[3].label === "", "…and its day labels, on the new dates");
+  ok(parseTemplate({ days: [], departments: [{ name: "", rows: [] }, { name: "LX", rows: [{ position: "Elec", rate: -1 }] }] }).departments.length === 1 && parseTemplate({}) === null, "a saved setup is checked when read back");
   const cp = copyContent(cleanContent(pure).data);
   ok(cp.days[1].id !== "d1" && costerTotals(cp).total === 1450 && contentKey(cp) !== contentKey(cleanContent(pure).data), "a copy has new ids and the same sums");
 
   // ── On the Hub ─────────────────────────────────────────────────────────────
   const [free, client, member, admin] = users;
+  const memberPerms = (await db.user.findUnique({ where: { id: member.id }, select: { permissions: true } })).permissions;
   const m = await login(member.email), f = await login(free.email), cl = await login(client.email), a = await login(admin.email);
   const json = r => r.json();
   const send = (who, url, method, body) => who(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   const anon = (path, init = {}) => fetch(BASE + path, { ...init, headers: { "Content-Type": "application/json", ...(init.headers ?? {}) }, redirect: "manual" });
   let prod = null;
   const crewIds = [];
+  const SETUP = "staffing_coster_setup";
+  const setupBefore = await db.setting.findUnique({ where: { key: SETUP } });
+  await db.setting.deleteMany({ where: { key: SETUP } });
   try {
     prod = await db.production.create({ data: { name: "Coster test show", type: "play", status: "planning", productionManager: "Pat PM", startDate: new Date("2099-03-02") } });
     await db.productionTeam.create({ data: { productionId: prod.id, userId: member.id } });
@@ -180,11 +192,37 @@ export default () => run("staffing-costers", async ({ db, users, login, results 
     ok(lines.length === 4 && lines.filter(l => l.description === "Staffing: Week 2").length === 2, "the second coster has budget lines of its own");
     ok((await send(m, `/api/costers/${copyId}/signoff`, "POST", { agreedBy: "Pro" })).status === 409, "already signed off");
 
+    // ── The standard setup ───────────────────────────────────────────────────
+    ok((await f("/api/coster-setup")).status === 403, "freelancers can't see the standard setup");
+    let st = await json(await m("/api/coster-setup"));
+    ok(st.original === true && st.canSave === false, "it starts as PSG's original; staff without the tick can't change it");
+    ok((await send(m, `/api/costers/${id}/setup`, "POST")).status === 403, "staff without the tick can't save a coster as the standard setup");
+    ok((await json(await m(`/api/costers/${id}`))).canSaveSetup === false && (await json(await a(`/api/costers/${id}`))).canSaveSetup === true, "only those who can see the button");
+    ok((await send(a, `/api/costers/${blankId}/setup`, "POST")).status === 400, "an empty coster can't be the standard setup");
+    r = await send(a, `/api/costers/${id}/setup`, "POST");
+    const sj = await json(r);
+    ok(r.status === 200 && sj.departments === 2 && sj.positions === 2, "an admin saves the Get-in coster as the standard setup");
+    st = await json(await m("/api/coster-setup"));
+    ok(st.original === false && st.savedBy && st.from.startsWith("Get-in"), "staff see who saved it and from where");
+    r = await send(m, `/api/productions/${prod.id}/costers`, "POST", { name: "From the setup", from: "template", count: 2 });
+    g = await json(await m(`/api/costers/${(await json(r)).id}`));
+    ok(g.content.departments.map(d => `${d.name}:${d.code}`).join() === "Carpenters:4010,Lighting:4020" && g.content.rows.length === 2 && g.content.rows.every(x => !x.crewId && !Object.keys(x.days).length), "new costers start from it, without people or days worked");
+    ok(g.content.rows.find(x => x.position === "Production Electrician").rate === 400, "…at its rates");
+    ok((await send(m, "/api/coster-setup", "DELETE")).status === 403, "staff without the tick can't reset it");
+    await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ modules: ["productions"], allProductions: false, editProductions: true }) } });
+    const m2 = await login(member.email);
+    st = await json(await send(m2, "/api/coster-setup", "DELETE"));
+    ok(st.original === true, "ticked staff can go back to PSG's original");
+    await db.user.update({ where: { id: member.id }, data: { permissions: memberPerms } });
+
     // ── Delete ────────────────────────────────────────────────────────────────
     ok((await send(f, `/api/costers/${blankId}`, "DELETE")).status === 403, "a freelancer can't delete one");
     ok((await send(m, `/api/costers/${copyId}`, "DELETE")).status === 200 && !(await db.staffingCoster.findUnique({ where: { id: copyId } })), "delete a coster");
     ok((await db.budgetLine.count({ where: { productionId: prod.id } })) === 4, "its budget lines stay (spend may be on them)");
   } finally {
+    await db.user.update({ where: { id: member.id }, data: { permissions: memberPerms } });
+    await db.setting.deleteMany({ where: { key: SETUP } });
+    if (setupBefore) await db.setting.create({ data: { key: SETUP, value: setupBefore.value } });
     if (prod) {
       await db.notification.deleteMany({ where: { kind: { in: ["coster_signoff", "coster_decided"] }, userId: { in: users.map(u => u.id) } } });
       await db.production.delete({ where: { id: prod.id } }).catch(() => {});

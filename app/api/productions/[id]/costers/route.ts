@@ -3,7 +3,7 @@
 // { name, copyOf: <coster id> } to start from another.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { productionCrewStaff, parseContent } from "@/lib/staffingCosterServer";
+import { productionCrewStaff, parseContent, loadSetup } from "@/lib/staffingCosterServer";
 import { starterContent, copyContent, costerTotals } from "@/lib/staffingCoster";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   } else {
     const prod = await prisma.production.findUnique({ where: { id: pid }, select: { startDate: true } });
     const start = typeof b.start === "string" && b.start ? b.start : prod?.startDate ? prod.startDate.toISOString().slice(0, 10) : null;
-    content = starterContent({ template: b.from !== "blank", start, count: Number(b.count) || 8 });
+    content = starterContent({ template: b.from !== "blank", start, count: Number(b.count) || 8, setup: b.from === "blank" ? null : (await loadSetup()).setup });
   }
   const c = await prisma.staffingCoster.create({ data: { productionId: pid, name, content: JSON.stringify(content), createdById: a.userId } });
   return NextResponse.json({ id: c.id }, { status: 201 });

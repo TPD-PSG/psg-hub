@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { alertDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { COSTER_STATUS, type CosterStatus } from "@/lib/staffingCoster";
 
 type Row = { id: number; name: string; status: CosterStatus; total: number; days: number; people: number; decidedAt: string | null; decidedBy: string | null; sentAt: string | null; createdBy: string | null };
@@ -20,9 +20,19 @@ export default function StaffingCosters({ productionId, startDate }: { productio
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [making, setMaking] = useState<{ name: string; from: string; start: string; count: string } | null>(null);
+  // The standard setup new costers start from: PSG's original, or one saved from a coster
+  const [setup, setSetup] = useState<{ original: boolean; savedBy: string | null; savedAt: string | null; from: string | null; canSave: boolean } | null>(null);
+  const loadSetup = useCallback(async () => { const r = await fetch("/api/coster-setup"); if (r.ok) setSetup(await r.json()); }, []);
   const load = useCallback(async () => { const r = await fetch(`/api/productions/${productionId}/costers`); if (r.ok) setRows((await r.json()).costers); else setRows([]); }, [productionId]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the list when the tab opens
   useEffect(() => { load(); }, [load]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the standard setup when the form opens
+  useEffect(() => { if (making && !setup) loadSetup(); }, [making, setup, loadSetup]);
+  async function resetSetup() {
+    if (!(await confirmDialog("Go back to PSG's original standard setup (Carpenters, Lighting, Sound and Video with the usual rates)? Costers already made don't change.", { confirmLabel: "Go back to the original" }))) return;
+    const r = await fetch("/api/coster-setup", { method: "DELETE" });
+    if (r.ok) setSetup({ ...(await r.json()), canSave: true }); else await alertDialog((await r.json().catch(() => ({}))).error ?? "That didn't work");
+  }
 
   async function make(e: React.FormEvent) {
     e.preventDefault();
@@ -44,7 +54,7 @@ export default function StaffingCosters({ productionId, startDate }: { productio
           <div><label className="text-xs block" style={muted} htmlFor="sc-name">Name</label><input id="sc-name" autoFocus style={field} maxLength={80} value={making.name} onChange={e => setMaking({ ...making, name: e.target.value })} placeholder="e.g. Get-in, Week 1" /></div>
           <div><label className="text-xs block" style={muted} htmlFor="sc-from">Start from</label>
             <select id="sc-from" style={field} value={making.from} onChange={e => setMaking({ ...making, from: e.target.value })}>
-              <option value="template">PSG&apos;s usual departments and positions</option><option value="blank">An empty coster</option>
+              <option value="template">The standard setup</option><option value="blank">An empty coster</option>
               {rows?.map(r => <option key={r.id} value={`copy:${r.id}`}>A copy of {r.name}</option>)}
             </select></div>
           {!making.from.startsWith("copy:") && <>
@@ -53,6 +63,14 @@ export default function StaffingCosters({ productionId, startDate }: { productio
           </>}
           <button type="submit" className="text-white px-4 py-2 rounded text-sm font-medium" style={{ backgroundColor: "var(--psg-blue)" }}>Make it</button>
           <button type="button" className="px-4 py-2 rounded text-sm" style={{ border: "1px solid var(--psg-card-border)", color: "#fff" }} onClick={() => setMaking(null)}>Cancel</button>
+          {making.from === "template" && setup && (
+            <p className="text-xs w-full" style={muted}>
+              {setup.original
+                ? "The standard setup is PSG's original: Carpenters, Lighting, Sound and Video with the usual rates. To change it, open a coster laid out how you want and click Save as the standard setup."
+                : `The standard setup was saved${setup.savedBy ? ` by ${setup.savedBy}` : ""}${setup.savedAt ? ` on ${new Date(setup.savedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}${setup.from ? `, from ${setup.from}` : ""}.`}
+              {!setup.original && setup.canSave && <> <button type="button" onClick={resetSetup} className="underline">Go back to PSG&apos;s original</button></>}
+            </p>
+          )}
         </form>
       )}
       {rows === null ? <p className="text-sm" style={muted}>Loading…</p> : rows.length === 0 ? <p className="text-sm" style={muted}>No staffing costers yet.</p> : (

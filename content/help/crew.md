@@ -32,11 +32,19 @@ A staffing coster works out what the crew will cost, day by day, before anyone i
 
 Click **+ New coster** and give it a name, such as Get-in or Week 1. A production can have as many costers as you need. You can start one of three ways:
 
-- **From PSG's template:** Carpenters, Lighting, Sound and Video, with the usual positions and day rates.
+- **From the standard setup:** PSG's usual departments, positions and day rates (see below to change it).
 - **Blank.**
 - **As a copy of another coster.**
 
 Pick the first day and how many days to show. The first column is always **Paperwork / Advance**, which has no date.
+
+### Changing the standard setup
+
+The standard setup starts as PSG's original: Carpenters, Lighting, Sound and Video, with the usual positions and day rates.
+
+To change it, lay a coster out the way you want new ones to start, save it, then click **Save as the standard setup** at the bottom. New costers made from the standard setup then start with that coster's departments and account codes, positions and rates, notes, and day labels. People, dates and days worked aren't copied, and costers already made don't change.
+
+Only admins, and staff ticked **Can edit production settings** in Admin → Users, see the button. When you make a new coster, the form says who saved the standard setup and when. **Go back to PSG's original** puts it back.
 
 ### Filling it in
 

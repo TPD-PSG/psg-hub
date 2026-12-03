@@ -96,29 +96,77 @@ export function pliState(expiry: Date | string | null | undefined, days: CosterD
   return new Date(expiry).getTime() >= until ? "yes" : "expires";
 }
 
-/** A fresh coster: from PSG's usual departments and positions (template) or empty. Days from a start date. */
-export function starterContent(o: { template: boolean; start?: string | null; count?: number }): CosterContent {
-  const days: CosterDay[] = [{ id: newId(), label: "Paperwork / Advance", date: null }];
-  const start = day(o.start ?? null);
-  const n = Math.min(Math.max(o.count ?? 8, 1), 31);
-  for (let i = 0; i < n; i++) {
-    const date = start ? new Date(Date.parse(`${start}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10) : null;
-    days.push({ id: newId(), label: i === 0 ? "Travel / In" : i === 1 ? "In" : "", date });
-  }
-  if (!o.template) return { days, departments: [], rows: [], notes: DEFAULT_NOTES };
-  const plan: [string, [string, number | null][]][] = [
+/**
+ * The standard setup new costers start from (4 Dec 2026): departments with their account codes,
+ * positions with day rates, the notes, and the run of day labels. No people, dates or days worked.
+ * PSG's original (from the spreadsheet) until someone saves a coster as the standard setup.
+ */
+export type CosterTemplate = {
+  days: { label: string; dated: boolean }[];
+  departments: { name: string; code: string | null; rows: { position: string; rate: number | null }[] }[];
+  notes: string | null;
+};
+export const PSG_TEMPLATE: CosterTemplate = {
+  days: [{ label: "Paperwork / Advance", dated: false }, { label: "Travel / In", dated: true }, { label: "In", dated: true }],
+  departments: ([
     ["Carpenters", [["Production Carpenter Lead", 355], ["Production Carpenter", 355], ["Contingency", 350]]],
     ["Lighting", [["Production Electrician", 375], ["Production Electrician", 355], ["Lighting Programmer", 375], ["Contingency", null]]],
     ["Sound", [["Production Sound Engineer", 385], ["Production Sound Engineer 2", 355], ["Contingency", 355]]],
     ["Video", [["Lead Production Video Engineer", null], ["Production Video Engineer", null], ["Video Programmer", 385], ["Video Systems Engineer", 385], ["Contingency", null]]],
-  ];
-  const departments: CosterDept[] = [], rows: CosterRow[] = [];
-  for (const [name, positions] of plan) {
-    const d = { id: newId(), name, code: null };
-    departments.push(d);
-    for (const [position, rate] of positions) rows.push({ id: newId(), deptId: d.id, position, crewId: null, name: null, rate, days: {} });
+  ] as [string, [string, number | null][]][]).map(([name, rows]) => ({ name, code: null, rows: rows.map(([position, rate]) => ({ position, rate })) })),
+  notes: DEFAULT_NOTES,
+};
+
+/** A coster's layout as the standard setup (people, dates and days worked left out). */
+export function templateFrom(c: CosterContent): CosterTemplate {
+  // Day labels up to the last one that has a label (trailing blank days aren't part of the pattern)
+  let end = c.days.length;
+  while (end > 0 && !c.days[end - 1].label) end--;
+  return {
+    days: c.days.slice(0, end).map(d => ({ label: d.label, dated: !!d.date })),
+    departments: c.departments.map(d => ({ name: d.name, code: d.code, rows: c.rows.filter(r => r.deptId === d.id).map(r => ({ position: r.position, rate: r.rate == null ? null : Number(r.rate) })) })),
+    notes: c.notes,
+  };
+}
+
+/** A saved standard setup, checked (it's read back from the database). */
+export function parseTemplate(v: unknown): CosterTemplate | null {
+  const t = v as Partial<CosterTemplate> | null;
+  if (!t || !Array.isArray(t.departments) || !Array.isArray(t.days)) return null;
+  const s = (x: unknown, max: number) => (typeof x === "string" ? x.slice(0, max) : "");
+  return {
+    days: t.days.slice(0, MAX_DAYS).map(d => ({ label: s(d?.label, 30), dated: !!d?.dated })),
+    departments: t.departments.slice(0, MAX_DEPTS).filter(d => s(d?.name, 60).trim()).map(d => ({
+      name: s(d.name, 60), code: s(d.code, 30) || null,
+      rows: (Array.isArray(d.rows) ? d.rows : []).slice(0, MAX_ROWS).filter(r => s(r?.position, 80).trim()).map(r => ({ position: s(r.position, 80), rate: typeof r.rate === "number" && Number.isFinite(r.rate) && r.rate >= 0 ? r.rate : null })),
+    })),
+    notes: typeof t.notes === "string" ? t.notes.slice(0, 2000) : null,
+  };
+}
+
+/**
+ * A fresh coster: from the standard setup (template) or empty. The undated days in the setup (such
+ * as Paperwork / Advance) come first; then `count` days from the start date, labelled in turn.
+ */
+export function starterContent(o: { template: boolean; start?: string | null; count?: number; setup?: CosterTemplate | null }): CosterContent {
+  const setup = o.setup ?? PSG_TEMPLATE;
+  const start = day(o.start ?? null);
+  const n = Math.min(Math.max(o.count ?? 8, 1), 31);
+  const undated = o.template ? setup.days.filter(d => !d.dated) : [{ label: "Paperwork / Advance", dated: false }];
+  const datedLabels = o.template ? setup.days.filter(d => d.dated).map(d => d.label) : ["Travel / In", "In"];
+  const days: CosterDay[] = undated.map(d => ({ id: newId(), label: d.label, date: null }));
+  for (let i = 0; i < n; i++) {
+    const date = start ? new Date(Date.parse(`${start}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10) : null;
+    days.push({ id: newId(), label: datedLabels[i] ?? "", date });
   }
-  return { days, departments, rows, notes: DEFAULT_NOTES };
+  if (!o.template) return { days, departments: [], rows: [], notes: DEFAULT_NOTES };
+  const departments: CosterDept[] = [], rows: CosterRow[] = [];
+  for (const dep of setup.departments) {
+    const d = { id: newId(), name: dep.name, code: dep.code };
+    departments.push(d);
+    for (const r of dep.rows) rows.push({ id: newId(), deptId: d.id, position: r.position, crewId: null, name: null, rate: r.rate, days: {} });
+  }
+  return { days, departments, rows, notes: setup.notes };
 }
 
 /** A copy with new ids (copying a coster to start another). */

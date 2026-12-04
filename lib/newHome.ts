@@ -1,6 +1,7 @@
 // The new look's Home (build brief stage 4): what needs me, what's happening now, where next.
 // Everything here is scoped to what the person may see (their modules, teams and companies).
 // No cash or bank figures for any role.
+import { LEAVE_KIND, leaveWhen, daysText, type LeaveKind } from "./leave.ts";
 import { prisma } from "./prisma";
 import { canAccess, parsePerms, hiddenSectionsFor } from "./permissions";
 import { companyLimit } from "./companyScope";
@@ -46,11 +47,15 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
     can("productions") && seeBudget ? prisma.budgetLine.findMany({ where: { alertLevel: 100, production: { archived: false, team: { some: { userId: viewer.id } }, ...(limit ? { entityId: { in: limit } } : {}) } }, select: { id: true, department: true, description: true, updatedAt: true, production: { select: { id: true, name: true } } }, take: 10 }) : [],
     viewer.role === "admin" ? readAttention(prisma).catch(() => null) : null,
   ]);
+  // Holidays waiting for me: my named people's, and (admins) anyone's without a named approver still here
+  const leave = staff ? await prisma.leaveRequest.findMany({ where: { status: "pending", userId: { not: viewer.id }, user: { OR: [{ leaveApproverId: viewer.id }, ...(viewer.role === "admin" ? [{ leaveApproverId: null }, { leaveApprover: { deactivatedAt: { not: null } } }] : [])] } },
+    select: { id: true, kind: true, startDate: true, endDate: true, startHalf: true, endHalf: true, days: true, createdAt: true, user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 20 }) : [];
 
   // ── Needs you: one line each, newest first, each linking to where it's done ─────────────
   const short = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 12);
   const all: NeedsItem[] = [
     ...expenses.map(e => ({ key: `expense:${e.id}`, version: e.createdAt.toISOString(), href: "/finance?tab=expenses", text: `Approve expense: ${e.description}${e.submittedByUser ? ` (${e.submittedByUser.name})` : ""}${e.productionLink ? ` · ${e.productionLink.name}` : ""}`, at: e.createdAt.toISOString(), when: ago(e.createdAt, now) })),
+    ...leave.map(l => ({ key: `leave:${l.id}`, version: l.createdAt.toISOString(), href: "/leave?tab=approve", text: `Approve ${LEAVE_KIND[l.kind as LeaveKind]?.toLowerCase() ?? "leave"}: ${l.user.name}, ${leaveWhen({ startDate: l.startDate.toISOString(), endDate: l.endDate.toISOString(), startHalf: l.startHalf, endHalf: l.endHalf })} (${daysText(l.days)})`, at: l.createdAt.toISOString(), when: ago(l.createdAt, now) })),
     ...purchases.map(p => ({ key: `purchase:${p.id}`, version: p.createdAt.toISOString(), href: "/finance?tab=purchase", text: `Approve purchase invoice: ${p.party}${p.reference ? ` ${p.reference}` : ""}`, at: p.createdAt.toISOString(), when: ago(p.createdAt, now) })),
     ...myTasks.filter(t => t.dueDate && t.dueDate <= endOfToday).map(t => {
       const overdue = t.dueDate! < new Date(now.getFullYear(), now.getMonth(), now.getDate());

@@ -46,6 +46,8 @@ export const NOTIFY_KINDS = [
   { key: "finance_flag", label: "Rentals & Crew flag something to invoice or pay", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "bid_review", label: "A bid answer sent to you for review, or your answer approved or commented on", area: "Business", audience: "staff" },
   { key: "show_closed", label: "A show closed: time to follow up with the client", area: "Business", audience: "staff" }, // goes to the deal's owner, so it's theirs whatever their modules
+  { key: "leave_request", label: "Someone asks for a holiday or leave you approve (or cancels one)", area: "Holidays", audience: "staff", email: true },
+  { key: "leave_decided", label: "Your holiday or leave is approved or declined", area: "Holidays", audience: "staff", email: true },
   { key: "ticket_resolved", label: "A help desk ticket you raised is resolved", area: "Hub", audience: "staff" },
   { key: "idea_done", label: "A roadmap idea you raised is done", area: "Hub", audience: "staff" },
   { key: "fun_roundup", label: "The Fun Corner round-up", area: "Hub", audience: "staff", needs: { module: "fun" } },

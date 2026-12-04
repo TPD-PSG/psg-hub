@@ -39,6 +39,14 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
     title: "Calendar",
     items: [{ label: "Calendar", href: "/calendar" }],
   },
+  "/planner": {
+    title: "Resource planning",
+    items: [{ label: "Resource planner", href: "/planner" }, { label: "Holidays and leave", href: "/leave" }],
+  },
+  "/leave": {
+    title: "Resource planning",
+    items: [{ label: "Resource planner", href: "/planner" }, { label: "Holidays and leave", href: "/leave" }],
+  },
   "/schedule": {
     title: "Schedule",
     items: [{ label: "All Productions", href: "/schedule" }],

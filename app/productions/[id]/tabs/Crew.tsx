@@ -8,7 +8,7 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { BOOKED_VIA, bookedLabel, payRateFor, type BookedVia } from "@/lib/crewBooking";
 import CrewJobs from "@/components/CrewJobs";
 import StaffingCosters from "@/components/StaffingCosters";
-import { F, Modal, Btns, inp, inpStyle, fmt, fmtShortDate, sendJson, useList, type CrewMember, type TabProps } from "../shared";
+import { F, Modal, Btns, inp, inpStyle, fmt, fmtShortDate, useList, type CrewMember, type TabProps } from "../shared";
 
 export default function CrewTab({ prod, reload }: TabProps) {
   const id = String(prod.id);
@@ -44,9 +44,15 @@ export default function CrewTab({ prod, reload }: TabProps) {
 
   async function saveCrewAssignment(e: React.FormEvent) {
     e.preventDefault();
-    const r = editing ? await fetch(`/api/production-crew/${editing}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(crewForm) }) : null;
-    if (r && !r.ok) { await alertDialog((await r.json().catch(() => ({}))).error ?? "That didn't save"); return; }
-    if (!editing) await sendJson(`/api/productions/${id}/crew`, "POST", crewForm);
+    const send = (confirmClash: boolean) => fetch(editing ? `/api/production-crew/${editing}` : `/api/productions/${id}/crew`, { method: editing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...crewForm, confirmClash }) });
+    let r = await send(false);
+    let j = await r.json().catch(() => ({}));
+    // A clash (they're on something else those days): warn, then let them carry on (resource planning)
+    if (r.status === 409 && j.clash) {
+      if (!(await confirmDialog(j.error, { confirmLabel: "Book anyway" }))) return;
+      r = await send(true); j = await r.json().catch(() => ({}));
+    }
+    if (!r.ok) { await alertDialog(j.error ?? "That didn't save"); return; }
     closeForm();
     reload();
   }

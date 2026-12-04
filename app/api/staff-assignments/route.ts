@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { requireProductionAccess } from "@/lib/access";
 import { missingDates, toDate } from "@/lib/parse";
+import { staffClash } from "@/lib/plannerServer";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export async function POST(req: NextRequest) {
   if (badDate) return badDate;
   const access = await requireProductionAccess(body.productionId);
   if ("error" in access) return access.error;
+  const clash = await staffClash(body); // warn, then let them carry on (resource planning)
+  if (clash) return clash;
   const assignment = await prisma.staffAssignment.create({
     data: {
       userId: Number(body.userId),

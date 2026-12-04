@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { requireRecordAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse";
+import { staffClash } from "@/lib/plannerServer";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const rec = await requireRecordAccess("staffAssignment", id);
   if ("error" in rec) return rec.error;
   const body = await req.json().catch(() => ({}));
+  const clash = await staffClash(body, Number(id)); // warn, then let them carry on (resource planning)
+  if (clash) return clash;
   const assignment = await prisma.staffAssignment.update({
     where: { id: Number(id) },
     data: {

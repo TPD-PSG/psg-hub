@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { Fragment, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
@@ -363,6 +363,8 @@ function ScheduleView({ year, month, assignments, productions, events, onRefresh
   const [showModal, setShowModal] = useState(false);
   const [editAssignment, setEditAssignment] = useState<StaffAssignment | null>(null);
   const [form, setForm] = useState({ userId: "", productionId: "", startDate: "", endDate: "", activityType: "", notes: "" });
+  const [clashMsg, setClashMsg] = useState<string | null>(null); // clash warning: warn, then let them carry on
+  const [saveErr, setSaveErr] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/users").then(r => r.json()).then(d => { if (Array.isArray(d)) setUsers(d); });
@@ -439,30 +441,29 @@ function ScheduleView({ year, month, assignments, productions, events, onRefresh
     setEditAssignment(null);
     const presetActivity = date && productionId ? (kdLookup[productionId]?.[date]?.activity ?? "") : "";
     setForm({ userId: "", productionId: productionId ? String(productionId) : "", startDate: date ?? "", endDate: date ?? "", activityType: presetActivity, notes: "" });
+    setClashMsg(null); setSaveErr(null);
     setShowModal(true);
   }
 
   function openEdit(a: StaffAssignment) {
     setEditAssignment(a);
     setForm({ userId: String(a.userId), productionId: String(a.production.id), startDate: a.startDate.slice(0, 10), endDate: a.endDate.slice(0, 10), activityType: a.activityType ?? "", notes: a.notes ?? "" });
+    setClashMsg(null); setSaveErr(null);
     setShowModal(true);
   }
 
-  async function saveModal() {
+  async function saveModal(confirmClash = false) {
     if (!form.userId || !form.productionId || !form.startDate || !form.endDate) return;
-    if (editAssignment) {
-      await fetch(`/api/staff-assignments/${editAssignment.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: form.userId, productionId: form.productionId, startDate: form.startDate, endDate: form.endDate, activityType: form.activityType || null, notes: form.notes || null }),
-      });
-    } else {
-      await fetch("/api/staff-assignments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: form.userId, productionId: form.productionId, startDate: form.startDate, endDate: form.endDate, activityType: form.activityType || null, notes: form.notes || null }),
-      });
-    }
+    setSaveErr(null);
+    const r = await fetch(editAssignment ? `/api/staff-assignments/${editAssignment.id}` : "/api/staff-assignments", {
+      method: editAssignment ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: form.userId, productionId: form.productionId, startDate: form.startDate, endDate: form.endDate, activityType: form.activityType || null, notes: form.notes || null, confirmClash }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 409 && j.clash) { setClashMsg(j.error); return; }
+    if (!r.ok) { setSaveErr(j.error ?? "Couldn't save that"); return; }
+    setClashMsg(null);
     setShowModal(false);
     onRefresh();
   }
@@ -562,7 +563,7 @@ function ScheduleView({ year, month, assignments, productions, events, onRefresh
                       const actFromKd = !cellItems[0]?.activityType && !!actType;
                       const venueLabel = actFromKd ? kdCell?.venue : null;
                       return (
-                        <>
+                        <Fragment key={p.id}>
                           <td key={`${p.id}-act-${dateStr}`} className="border-r text-center cursor-pointer hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", backgroundColor: actColor ? actColor + (actFromKd ? "55" : "dd") : "transparent", width: 96, minWidth: 96 }} onClick={() => openAdd(dateStr, p.id)}>
                             {actType && <span className="font-bold text-white px-1 py-0.5 block leading-5" style={{ fontSize: 10, opacity: actFromKd ? 0.7 : 1 }}>{actType}</span>}
                             {venueLabel && <span className="text-white block px-0.5 leading-3 pb-0.5" style={{ fontSize: 8, opacity: 0.85 }}>{venueLabel}</span>}
@@ -580,7 +581,7 @@ function ScheduleView({ year, month, assignments, productions, events, onRefresh
                               <span className="block text-center leading-4 cursor-pointer opacity-0 hover:opacity-100 transition-opacity" style={{ fontSize: 10, color: "var(--psg-muted)" }} onClick={() => openAdd(dateStr, p.id)}>+</span>
                             </div>
                           </td>
-                        </>
+                        </Fragment>
                       );
                     })}
                   </tr>
@@ -642,6 +643,15 @@ function ScheduleView({ year, month, assignments, productions, events, onRefresh
                 <input className={inp} style={inpStyle} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder="Optional" />
               </div>
             </div>
+            {clashMsg && <div role="alert" className="rounded-lg border p-3 text-sm space-y-2" style={{ borderColor: "rgba(248,113,113,0.5)", backgroundColor: "rgba(248,113,113,0.1)", color: "#fecaca" }}>
+              <p className="m-0"><strong>Clash:</strong> {clashMsg}</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => saveModal(true)} className="px-3 py-1.5 text-sm rounded-lg font-medium text-white" style={{ backgroundColor: "#b91c1c" }}>Book anyway</button>
+                <button type="button" onClick={() => setClashMsg(null)} className="px-3 py-1.5 text-sm rounded-lg border" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Change it</button>
+                <a href={`/planner?from=${form.startDate}`} className="px-3 py-1.5 text-sm" style={{ color: "#93c5fd" }}>See the planner</a>
+              </div>
+            </div>}
+            {saveErr && <p role="alert" className="text-sm m-0" style={{ color: "#f87171" }}>{saveErr}</p>}
             <div className="flex justify-between gap-3 pt-2">
               <div>
                 {editAssignment && (
@@ -650,7 +660,7 @@ function ScheduleView({ year, month, assignments, productions, events, onRefresh
               </div>
               <div className="flex gap-2">
                 <button onClick={() => setShowModal(false)} className="px-4 py-2 text-sm rounded-lg border hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
-                <button onClick={saveModal} disabled={!form.userId || !form.productionId || !form.startDate || !form.endDate} className="px-4 py-2 text-sm rounded-lg font-medium text-white transition-colors disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>Save</button>
+                <button onClick={() => saveModal()} disabled={!!clashMsg || !form.userId || !form.productionId || !form.startDate || !form.endDate} className="px-4 py-2 text-sm rounded-lg font-medium text-white transition-colors disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>Save</button>
               </div>
             </div>
           </div>

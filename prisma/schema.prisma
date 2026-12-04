@@ -122,6 +122,14 @@ model User {
   teamsConversationId String?
   teamsServiceUrl     String?
   teamsLinkedAt       DateTime?
+  // Holidays (resource planning, Dec 2026): who approves their leave (none = the admins) and their
+  // days a year (none = the Hub's default, Setting "leaveDefaultAllowance")
+  leaveApproverId     Int?
+  leaveApprover       User?                @relation("LeaveApprover", fields: [leaveApproverId], references: [id], onDelete: SetNull)
+  leaveApprovees      User[]               @relation("LeaveApprover")
+  leaveAllowance      Float?
+  leaveRequests       LeaveRequest[]       @relation("LeaveOwner")
+  leaveDecided        LeaveRequest[]       @relation("LeaveDecider")
   teamsLogs           TeamsLog[]
 }
 
@@ -3837,4 +3845,31 @@ model ProposalVersion {
   createdAt   DateTime @default(now())
 
   @@index([tenderId, createdAt])
+}
+
+// A holiday or other leave (resource planning, Dec 2026). The person asks; their approver (or an
+// admin) approves or declines. Days are working days (Mon–Fri, not bank holidays), worked out when
+// it's asked for; half days at either end. Only holidays count against the allowance.
+model LeaveRequest {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  user         User      @relation("LeaveOwner", fields: [userId], references: [id], onDelete: Cascade)
+  kind         String    @default("holiday") // holiday | toil | unpaid | other
+  startDate    DateTime
+  endDate      DateTime
+  startHalf    Boolean   @default(false) // off from midday on the first day
+  endHalf      Boolean   @default(false) // back at midday on the last day
+  days         Float
+  status       String    @default("pending") // pending | approved | declined | cancelled
+  note         String?
+  decidedById  Int?
+  decidedBy    User?     @relation("LeaveDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  decisionNote String?
+  createdById  Int? // an admin who put it in for them
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([status])
 }

@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { requireRecordAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
 import { cleanBooking } from "@/lib/crewBooking";
+import { productionCrewClash } from "@/lib/plannerServer";
 
 export async function PUT(req: NextRequest, {
  params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +18,11 @@ export async function PUT(req: NextRequest, {
   // (left as it is when the edit doesn't say)
   const booking = "bookedVia" in body ? cleanBooking(body) : {};
   if ("error" in booking) return NextResponse.json({ error: booking.error }, { status: 400 });
+  const cur = await prisma.productionCrew.findUnique({ where: { id: Number(id) }, select: { crewId: true, productionId: true, runDays: true, crewOffer: { select: { id: true } } } });
+  if (cur && !cur.crewOffer) { // a booked crew job's line is checked when it's booked
+    const clash = await productionCrewClash(body, cur.crewId, cur.productionId, Number(id), cur.runDays); // warn, then let them carry on (resource planning)
+    if (clash) return clash;
+  }
   const link = await prisma.productionCrew.update({
     where: { id: Number(id) },
     data: {

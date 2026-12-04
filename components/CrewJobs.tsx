@@ -112,8 +112,16 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
   }
   async function act(o: Offer, body: Record<string, unknown>, ask?: string) {
     if (ask && !(await confirmDialog(ask))) return;
-    const r = await call<Job>(`/api/crew-offers/${o.id}`, "PATCH", body);
-    if (r) put(r);
+    let res = await fetch(`/api/crew-offers/${o.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let j = await res.json().catch(() => ({}));
+    // A clash (they're on something else those days): warn, then let them carry on (resource planning)
+    if (res.status === 409 && j.clash) {
+      if (!(await confirmDialog(j.error, { confirmLabel: "Book anyway" }))) return;
+      res = await fetch(`/api/crew-offers/${o.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, confirmClash: true }) });
+      j = await res.json().catch(() => ({}));
+    }
+    if (!res.ok) { await alertDialog(j.error ?? "That didn't work. Try again."); return; }
+    put(j as Job);
   }
   async function withdraw(o: Offer) {
     if (!(await confirmDialog(`Withdraw the offer to ${o.crew.name}? Their link will stop working.`))) return;

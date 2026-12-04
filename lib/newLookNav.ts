@@ -23,8 +23,11 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
       subs: [{ label: "Productions", href: "/productions", keywords: ["new production", "archived"] }, { label: "Venues", href: "/venues" }, { label: "Hotels", href: "/hotels" }, { label: "Haulage", href: "/haulage", keywords: ["trucks", "movements"] }],
       show: (v, can) => can("productions") || can("venues"),
       subShow: { "/productions": (v, can) => can("productions"), "/venues": (v, can) => can("venues"), "/hotels": (v, can) => can("productions"), "/haulage": (v, can) => staff(v) && can("productions") } },
-    { key: "calendar", label: "Calendar and schedule", href: "/calendar", icon: "CalendarDays", match: ["/calendar", "/schedule"],
-      subs: [{ label: "Calendar", href: "/calendar" }, { label: "Schedule", href: "/schedule" }], show: (v, can) => can("productions") },
+    // Resource planner and Holidays (resource planning, Dec 2026): every PSG staff login
+    { key: "calendar", label: "Calendar and schedule", href: "/calendar", icon: "CalendarDays", match: ["/calendar", "/schedule", "/planner", "/leave"],
+      subs: [{ label: "Calendar", href: "/calendar" }, { label: "Schedule", href: "/schedule" }, { label: "Resource planner", href: "/planner", keywords: ["who's free", "clashes", "staff", "crew", "resources"] }, { label: "Holidays and leave", href: "/leave", keywords: ["holiday", "annual leave", "time off", "toil"] }],
+      show: (v, can) => can("productions") || staff(v),
+      subShow: { "/calendar": (v, can) => can("productions"), "/schedule": (v, can) => can("productions"), "/planner": v => staff(v), "/leave": v => staff(v) } },
     { key: "jobs", label: "Jobs and quotes", href: "/jobs", icon: "BriefcaseBusiness", match: ["/jobs", "/bd/quotes"],
       subs: [{ label: "Jobs", href: "/jobs" }, { label: "Quotes", href: "/bd/quotes" }], show: v => staff(v),
       subShow: { "/bd/quotes": (v, can) => staff(v) && can("bd") } },

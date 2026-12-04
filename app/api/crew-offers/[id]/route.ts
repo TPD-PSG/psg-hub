@@ -2,6 +2,7 @@
 // ask again, or withdraw an offer nobody's booked on.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { offerClash } from "@/lib/plannerServer";
 import { jobAccess, JOB_INCLUDE, jobSummary, syncHireCharge, syncProductionCrew, tellCrew } from "@/lib/crewOffers";
 
 const load = (id: number) => prisma.crewOffer.findUnique({ where: { id }, include: { crew: { select: { name: true, email: true } }, job: { include: JOB_INCLUDE } } });
@@ -20,6 +21,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (o.status === "unavailable") return bad(`${o.crew.name} said they can't do it. Note their new answer first if they've changed their mind.`, 409);
       const booked = o.job.offers.filter(x => x.status === "booked").length;
       if (booked >= o.job.places) return bad(`All ${o.job.places} place${o.job.places === 1 ? " is" : "s are"} booked. Add a place to book another.`, 409);
+      const clash = await offerClash(b, o); // warn, then let them carry on (resource planning)
+      if (clash) return clash;
       // Claim the place, then check nobody else took the last one at the same moment (audit 1 Dec)
       const claimed = await prisma.crewOffer.updateMany({ where: { id: o.id, status: { notIn: ["booked", "unavailable"] } }, data: { status: "booked", bookedAt: new Date(), bookedById: a.userId } });
       if (!claimed.count) return bad(`${o.crew.name} is already booked`, 409);

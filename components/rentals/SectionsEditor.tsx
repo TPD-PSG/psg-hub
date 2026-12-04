@@ -15,7 +15,7 @@ export type SecForm = { id?: number; name: string; ownDates: boolean; outDate: s
 export type ChargeForm = { description: string; quantity: string; unitPrice: string; unitCost: string; section: number | null; crew?: CrewLineForm };
 export type SecLine = EditLine & { section?: number | null };
 export type Group = { sectionId: number | null; kit: number; discount: number; charges: number; net: number; cost: number; margin: number; marginPct: number | null; weightKg: number };
-export type CrewCharge = { description: string; quantity: number; unitPrice: number; unitCost?: number | null; section: number | null; crewRole?: string | null };
+export type CrewCharge = { description: string; quantity: number; unitPrice: number; unitCost?: number | null; section: number | null; crewRole?: string | null; note?: string };
 
 export const blankSection = (name: string): SecForm => ({ name, ownDates: false, outDate: "", returnDate: "", chargeDays: "" });
 const validOwn = (s: SecForm) => s.ownDates && !!s.outDate && !!s.returnDate && s.returnDate >= s.outDate;
@@ -100,7 +100,7 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
       ) : null))}
       {crewCharges.filter(c => c.section === sec).map((c, k) => (
         <div key={`crew${k}`} className="flex gap-2 items-center flex-wrap text-sm">
-          <span className="flex-1 min-w-[160px]">{c.description} <span style={muted}>· {c.crewRole ? "quoted crew, now a crew job below" : "from the crew booked"}{c.unitCost != null ? `, costs us ${gbp(c.unitCost)} each` : ""}</span></span>
+          <span className="flex-1 min-w-[160px]">{c.description} <span style={muted}>· {c.note ?? (c.crewRole ? "quoted crew, now a crew job below" : "from the crew booked")}{c.unitCost != null ? `, costs us ${gbp(c.unitCost)} each` : ""}</span></span>
           <span>{c.quantity} × {gbp(c.unitPrice)}</span><span className="font-bold w-20 text-right">{gbp(c.quantity * c.unitPrice)}</span>
         </div>
       ))}

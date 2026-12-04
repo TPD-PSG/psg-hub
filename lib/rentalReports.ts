@@ -15,6 +15,8 @@ export type ReportHire = {
   lines: (PricedLine & { productId: number; sectionId: number | null })[];
   charges: { quantity: number; unitPrice: number; unitCost: number | null; sectionId: number | null; crewJobId: number | null }[];
   sections: SectionDates[]; subHires: { productId: number | null; quantity: number; cost: number | null; sectionId: number | null }[];
+  /** Travel and stay (hotels, travel, mileage, per diems, expenses): what each costs us. */
+  costs?: { quantity: number; unitCost: number; sectionId: number | null }[];
 };
 export type ReportProduct = { id: number; name: string; category: string | null; replacementCost: number | null; owned: number };
 export type ReportRepair = { hireId: number | null; productId: number; cost: number | null; createdAt: Date | string };
@@ -45,7 +47,9 @@ export function rentalReports(input: { from: Date | string; to: Date | string; h
     const crew = r2(h.charges.filter(c => c.crewJobId != null).reduce((a, c) => a + c.quantity * c.unitPrice, 0));
     const repairs = r2(repairsByHire.get(h.id) ?? 0);
     const cost = r2(t.cost + repairs);
-    return { h, net: t.net, kitBy, crew, other: r2(t.charges - crew), cost, chargeCost: r2(t.cost - h.subHires.reduce((a, s) => a + (s.cost ?? 0), 0)), subHireCost: r2(h.subHires.reduce((a, s) => a + (s.cost ?? 0), 0)), repairs, counted: COUNTED.includes(h.status) };
+    const subHireCost = r2(h.subHires.reduce((a, s) => a + (s.cost ?? 0), 0));
+    const travel = r2((h.costs ?? []).reduce((a, c) => a + c.quantity * c.unitCost, 0));
+    return { h, net: t.net, kitBy, crew, other: r2(t.charges - crew), cost, chargeCost: r2(t.cost - subHireCost - travel), subHireCost, travel, repairs, counted: COUNTED.includes(h.status) };
   });
   const counted = priced.filter(p => p.counted), quotes = priced.filter(p => !p.counted);
 
@@ -75,7 +79,7 @@ export function rentalReports(input: { from: Date | string; to: Date | string; h
 
   // ── Margin, hire by hire ─────────────────────────────────────────────────────────────────
   const hires = counted.map(p => ({ id: p.h.id, number: p.h.number, title: p.h.title, client: p.h.clientName, outDate: p.h.outDate, status: p.h.status,
-    net: p.net, charges: p.chargeCost, subHires: p.subHireCost, repairs: p.repairs, cost: p.cost, margin: r2(p.net - p.cost), marginPct: pct(p.net - p.cost, p.net) }))
+    net: p.net, charges: p.chargeCost, subHires: p.subHireCost, travel: p.travel, repairs: p.repairs, cost: p.cost, margin: r2(p.net - p.cost), marginPct: pct(p.net - p.cost, p.net) }))
     .sort((a, b) => dayOf(a.outDate) - dayOf(b.outDate));
   const cost = r2(counted.reduce((a, p) => a + p.cost, 0));
 

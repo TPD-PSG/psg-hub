@@ -9,14 +9,14 @@ import { fmtDate } from "@/lib/format";
 import { inp, inpStyle } from "./financeTypes";
 
 type Flag = {
-  id: number; kind: "invoice" | "crew_pay" | "subhire" | "repair"; status: "open" | "done"; party: string; description: string; netAmount: number; vatAmount: number;
+  id: number; kind: "invoice" | "crew_pay" | "subhire" | "repair" | "cost"; status: "open" | "done"; party: string; description: string; netAmount: number; vatAmount: number;
   dueDate: string | null; details: string | null; reference: string | null; notes: string | null; flaggedAt: string; doneAt: string | null;
   entity: { id: number; name: string; slug: string }; hire: { id: number; number: string; title: string } | null;
   flaggedBy: { name: string } | null; doneBy: { name: string } | null;
 };
 
 const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const KIND = { invoice: "Invoice", crew_pay: "Crew pay", subhire: "Sub-hire", repair: "Repair" } as const;
+const KIND = { invoice: "Invoice", crew_pay: "Crew pay", subhire: "Sub-hire", repair: "Repair", cost: "Travel and stay" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
 
 export default function RentalsFlagsTab() {

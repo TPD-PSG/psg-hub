@@ -134,7 +134,7 @@ Versions are for quotes. The client's login shows the latest version you sent, s
 
 The copy has the same client, kit, prices, charges, sections, crew needed, terms, delivery and notes, as last saved. It gets a fresh **Quote valid until** 30 days from today. It shows **Duplicated from H-…** so you can find the original.
 
-Crew lines on the quote come across as crew lines (they become crew jobs again when the copy is confirmed). These stay on the original: scans, crew offers and bookings (other crew jobs come across with nobody on them), sub-hires, Finance flags, the client's PO number, when it was sent or accepted, and its quote versions.
+Crew lines on the quote come across as crew lines (they become crew jobs again when the copy is confirmed). Travel and stay comes across too, on the new dates, every item set back to **To book** with no booking reference. These stay on the original: scans, crew offers and bookings (other crew jobs come across with nobody on them), sub-hires, Finance flags, the client's PO number, when it was sent or accepted, and its quote versions.
 
 ## Flagging to Finance
 
@@ -144,6 +144,7 @@ The rentals team doesn't do the invoicing or the paying. Instead you **flag** ea
 - **Crew ready to pay**: on a hire's crew job, each booked person has **Ready to pay**. Each person is flagged on their own, for their pay (by the day or the job, or the hourly rate × the hours).
 - **Sub-hire ready to pay**: each sub-hire with a supplier and a cost has **Ready to pay**.
 - **Repair ready to pay**: a repair sent to a supplier, once it has a cost (see Repairs).
+- **Travel and stay ready to pay**: each hotel, ticket, mileage claim, per diem or expense on a confirmed hire has **Ready to pay**. A hotel or ticket is paid to its supplier; mileage and per diems to the person they're for.
 
 Once flagged, you'll see **With Finance**, the amount and the day it was flagged. If the hire (or the pay, or the cost) changes, it says what it comes to **now**: click **Update Finance** to send the new amount. **Withdraw** takes it back while Finance hasn't done it yet. Releasing a booked person, removing a sub-hire or cancelling the hire withdraws its open flags too.
 
@@ -173,6 +174,23 @@ To price crew on a quote, use **+ Add crew** under the charges (or in a section 
 The quoted line stays on the hire at what was quoted, whoever is booked: it shows **quoted crew, now a crew job below**. Change the job's places or rates and the line follows. If you remove the job, its line stays on the hire as a plain charge, so the price agreed with the client isn't lost; remove that charge too if it's no longer wanted.
 
 A quote that's only crew, with no kit, can still be confirmed.
+
+## Travel and stay
+
+Under the crew on a saved hire, **Travel and stay** keeps what it costs to get the crew there and put them up: hotels, travel, mileage, per diems and other expenses.
+
+- **+ Add a hotel**: pick it from the **Hotels** list (or type its name), who it's for, the **check-in** and **check-out** dates and how many **rooms**. The nights are worked out for you: 2 nights × 2 rooms counts as 4. Give what it **costs us** a room a night.
+- **+ Add travel, mileage or an expense**: pick **Travel** (tickets), **Mileage** (miles, at 55p a mile unless you change it), **Per diem** (days) or **Expense** (items), say how many and what each costs us.
+- **For**: anyone booked on the hire's crew jobs, or type a name (for example **Driver** or **Whole crew**). Put it in a section of an event quote if you want it in that section's margin.
+- **To book** or **Booked**, with the booking reference and notes. The heading counts what's still to book.
+
+Everything here counts in the hire's cost and margin (and the section's), and in the **Margin** report as **Travel & stay**.
+
+**Charge the client**: give a **£ each** and it's added to the hire's charges, marked **from Travel and stay below**, and on the quote and PDF. Change the stay or the price and the charge follows; clear the price and the charge goes. Its cost is only counted once.
+
+**Rooms to book**: anyone booked on the hire for a run of days in a row needs a room for the nights in between (a single day needs none). Those not yet covered by a hotel on the hire are listed; **Book a room** fills in a hotel for them with the dates.
+
+On a confirmed hire, each one can be flagged **Ready to pay** to Finance (see Flagging to Finance). Removing one withdraws its open flag; once Finance has paid it, it stays.
 
 ## Warehouse: prepping and scanning out
 
@@ -276,7 +294,7 @@ The page shows how many are failed, overdue, never done and due soon, and lists 
 A hire counts in the month its kit **goes out**. Confirmed, out and returned hires are revenue; quotes show separately as **pipeline**; cancelled hires don't count. All figures are ex VAT.
 
 - **Revenue**: by month (with the pipeline beside it), by client, and by category (kit by its category after discounts, then crew and other charges).
-- **Margin**: each hire's revenue less what it cost us: the cost of its charges (crew pay included), its sub-hires, and repairs to kit damaged on it. What the client was charged for damage is in the revenue. Click a hire to open it.
+- **Margin**: each hire's revenue less what it cost us: the cost of its charges (crew pay included), its sub-hires, its travel and stay, and repairs to kit damaged on it. What the client was charged for damage is in the revenue. Click a hire to open it.
 - **Kit use**: for each product, the unit-days it was booked (on confirmed, out and returned hires, less anything sub-hired) out of the unit-days you owned it, its revenue, repair costs, and its revenue against its replacement cost. Products that were never out are marked.
 - **Crew**: everyone booked on a hire in the period, with the jobs they did, their pay and what the client was charged for them.
 

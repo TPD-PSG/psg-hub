@@ -6,11 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad, text, parseDay } from "@/lib/rentalAccess";
 import { HIRE_INCLUDE, hireOut } from "@/lib/rentalHires";
 import { nextHireNumber } from "@/lib/rentals";
+import { syncCostCharge } from "@/lib/hireCostsServer";
 
 const DAY = 86_400_000;
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const was = await prisma.rentalHire.findUnique({ where: { id: parseInt((await params).id) }, include: { sections: { orderBy: { sortOrder: "asc" } }, lines: { orderBy: { sortOrder: "asc" } }, charges: { where: { OR: [{ crewJobId: null }, { crewRole: { not: null } }] }, orderBy: { sortOrder: "asc" } }, crewJobs: { include: { charge: { select: { crewRole: true } } } } } });
+  const was = await prisma.rentalHire.findUnique({ where: { id: parseInt((await params).id) }, include: { sections: { orderBy: { sortOrder: "asc" } }, lines: { orderBy: { sortOrder: "asc" } }, charges: { where: { costId: null, OR: [{ crewJobId: null }, { crewRole: { not: null } }] }, orderBy: { sortOrder: "asc" } }, costs: { orderBy: { sortOrder: "asc" } }, crewJobs: { include: { charge: { select: { crewRole: true } } } } } });
   if (!was) return notFound();
   const a = await staffForEntity(was.entityId);
   if ("error" in a) return a.error;
@@ -54,6 +55,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       hireId: id, role: j.role, date: move(j.date), callTime: j.callTime, endTime: j.endTime, places: j.places, payRate: j.payRate, payUnit: j.payUnit,
       hours: j.hours, chargeRate: j.chargeRate, location: j.location, notes: j.notes, sectionId: inSec(j.sectionId), createdById: a.user.userId,
     })) });
+    // Travel and stay come across to book again (on the moved dates), with no booking refs or Finance flags
+    for (const c of was.costs) {
+      const copy = await prisma.rentalHireCost.create({ data: {
+        hireId: id, sectionId: inSec(c.sectionId), kind: c.kind, what: c.what, description: c.description, crewId: c.crewId, who: c.who, hotelId: c.hotelId,
+        date: move(c.date), endDate: move(c.endDate), quantity: c.quantity, unitCost: c.unitCost, unitPrice: c.unitPrice, supplierName: c.supplierName,
+        status: "needed", notes: c.notes, sortOrder: c.sortOrder,
+      } });
+      await syncCostCharge(copy.id);
+    }
     return NextResponse.json(await hireOut((await prisma.rentalHire.findUnique({ where: { id }, include: HIRE_INCLUDE }))!), { status: 201 });
   }
   return bad("Couldn't number the hire; try again", 409);

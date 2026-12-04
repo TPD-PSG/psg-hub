@@ -17,6 +17,7 @@ export const HIRE_INCLUDE = {
   sections: { orderBy: { sortOrder: "asc" as const } },
   charges: { orderBy: { sortOrder: "asc" as const } },
   invoice: { select: { id: true, status: true, reference: true, netAmount: true, vatAmount: true, issueDate: true, dueDate: true } },
+  costs: { select: { quantity: true, unitCost: true, sectionId: true } }, // travel and stay, for the margin (the panel loads them in full)
   subHires: { orderBy: { createdAt: "asc" as const }, include: { product: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } }, financeFlag: { select: FLAG_SELECT } } },
   financeFlags: { where: { kind: "invoice" }, select: FLAG_SELECT }, // the hire's own "ready to invoice" flag (3 Dec 2026)
   photos: { orderBy: { id: "asc" as const }, select: { id: true, caption: true, createdAt: true, unit: { select: { barcode: true, product: { select: { name: true } } } } } }, // damage photos from check-in
@@ -203,7 +204,7 @@ export async function writeContents(hireId: number, f: { sections: SectionIn[] |
     if (rated.length) await prisma.rentalHireLine.createMany({ data: rated.map((l, i) => ({ ...l, hireId, sectionId: sid(f.lines![i].section) })) });
   }
   if (f.charges) {
-    await prisma.rentalHireCharge.deleteMany({ where: { hireId, crewJobId: null } });
+    await prisma.rentalHireCharge.deleteMany({ where: { hireId, crewJobId: null, costId: null } }); // crew and travel-and-stay lines follow their own
     if (f.charges.length) await prisma.rentalHireCharge.createMany({ data: f.charges.map(({ section, ...c }) => ({ ...c, hireId, sectionId: sid(section) })) });
   }
 }

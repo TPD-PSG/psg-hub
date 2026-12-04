@@ -210,6 +210,7 @@ type ChargeIn = { quantity: number; unitPrice: number; unitCost?: number | null;
 export function hireTotals(h: {
   chargeDays?: number | null; outDate: Date | string; returnDate: Date | string; discountPct?: number | null; vatRate: number;
   lines: PricedLine[]; charges: ChargeIn[]; sections?: SectionDates[] | null; subHires?: { cost: number | null; sectionId?: number | null }[] | null;
+  costs?: { quantity: number; unitCost: number; sectionId?: number | null }[] | null; // travel and stay: what they cost us
 }) {
   const days = chargedDays(h);
   const secs = new Map((h.sections ?? []).map(s => [s.id, s]));
@@ -234,6 +235,7 @@ export function hireTotals(h: {
   h.lines.forEach((l, i) => { const x = at(l.sectionId); x.kit += priced[i].amount; x.weightKg += (l.weightKg ?? 0) * l.quantity; });
   for (const c of h.charges) { const x = at(c.sectionId); x.charges += c.quantity * c.unitPrice; x.cost += c.quantity * (c.unitCost ?? 0); }
   for (const s of h.subHires ?? []) if (s.cost) at(s.sectionId).cost += s.cost;
+  for (const c of h.costs ?? []) at(c.sectionId).cost += c.quantity * c.unitCost;
   const groups = order.map(k => {
     const x = g.get(k)!;
     const discount = pct ? r2((x.kit * pct) / 100) : 0; // the hire's discount, shared by each section's kit

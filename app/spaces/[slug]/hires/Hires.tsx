@@ -15,6 +15,7 @@ import { gbp, day, todayIso, addDays, HIRE_TONE, HIRE_LABEL, type RentalsData, t
 import LineEditor from "@/components/rentals/LineEditor";
 import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm } from "@/components/rentals/SectionsEditor";
 import CrewJobs from "@/components/CrewJobs";
+import HireCosts from "@/components/rentals/HireCosts";
 import CrewLineRow, { blankCrewLine, chargeQty, type CrewRatePick } from "@/components/rentals/CrewLineRow";
 import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
 import DamagePhotos, { type PhotoRow } from "@/components/rentals/DamagePhotos";
@@ -25,7 +26,8 @@ type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDe
   financeFlags: Flag[]; // its "ready to invoice" flag
   photos: PhotoRow[]; // damage photos from its check-in
   versions: Version[]; quoteChanged: boolean | null; copiedFrom: string | null; acceptedVersion: number | null;
-  subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null }[];
+  subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null; costId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null }[];
+  costs?: { quantity: number; unitCost: number; sectionId: number | null }[]; // travel and stay, for the margin
   sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[]; pdfDetail: string };
 type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; sectionId?: number | null; product: { id: number; name: string } | null; financeFlag?: Flag | null };
 type Version = { id: number; number: number; netAmount: number; grossAmount: number; sentAt: string | null; note: string | null; createdAt: string; createdBy: { name: string } | null };
@@ -72,7 +74,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
       lines: h.lines.map(l => ({ productId: l.productId, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, note: l.note, section: at(l.sectionId) })),
       chargeDays: str(h.chargeDays), discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
       validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
-      charges: h.charges.filter(c => !c.crewJobId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId),
+      charges: h.charges.filter(c => !c.crewJobId && !c.costId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId),
         ...(c.crewRole ? { crew: { role: c.crewRole, people: str(c.crewPeople ?? 1), days: str(c.crewDays ?? 1) } } : {}) })),
       sections: h.sections.map(x => ({ id: x.id, name: x.name, ownDates: !!(x.outDate && x.returnDate), outDate: x.outDate?.slice(0, 10) ?? "", returnDate: x.returnDate?.slice(0, 10) ?? "", chargeDays: str(x.chargeDays) })),
       pdfDetail: h.pdfDetail ?? "lines" };
@@ -99,7 +101,9 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
   const days = form && form.outDate && form.returnDate && form.returnDate >= form.outDate ? hireDays(form.outDate, form.returnDate) : 0;
   // Crew charges come from bookings on the hire's crew jobs (read-only here), in their job's section
   const secAt = (sid: number | null | undefined) => { const i = sid == null || !form ? -1 : form.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
-  const crewCharges = form?.id && full?.id === form.id ? full.charges.filter(c => c.crewJobId).map(c => ({ ...c, crewRole: c.crewRole ?? null, section: secAt(c.sectionId) })) : [];
+  // (and travel and stay the client is charged for, from its panel below)
+  const crewCharges = form?.id && full?.id === form.id ? full.charges.filter(c => c.crewJobId || c.costId).map(c => ({ ...c, crewRole: c.crewRole ?? null, section: secAt(c.sectionId),
+    ...(c.costId ? { note: "from Travel and stay below" } : {}) })) : [];
   // The money as the form stands (the same rules the server and PDF use); sections by their place in the list
   const charged = form && form.chargeDays.trim() !== "" ? Math.max(0, Number(form.chargeDays) || 0) : days;
   const hireWin = { outDate: form?.outDate || todayIso(), returnDate: form?.returnDate || todayIso(), days: charged };
@@ -111,6 +115,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     charges: [...form.charges.map(c => ({ quantity: chargeQty(c), unitPrice: Number(c.unitPrice) || 0, unitCost: c.unitCost.trim() === "" ? null : Number(c.unitCost) || 0, sectionId: c.section })),
       ...crewCharges.map(c => ({ quantity: c.quantity, unitPrice: c.unitPrice, unitCost: c.unitCost ?? null, sectionId: c.section }))],
     subHires: form.id && full?.id === form.id ? full.subHires.map(x => ({ cost: x.cost, sectionId: secAt(x.sectionId) })) : [],
+    costs: form.id && full?.id === form.id ? (full.costs ?? []).map(x => ({ quantity: x.quantity, unitCost: x.unitCost, sectionId: secAt(x.sectionId) })) : [],
   }) : null;
   const body = (f: Form) => ({ title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, productionId: f.productionId || null, outDate: f.outDate, returnDate: f.returnDate, notes: f.notes,
     sections: f.sections.map(x => ({ id: x.id ?? null, name: x.name, outDate: x.ownDates ? x.outDate : null, returnDate: x.ownDates ? x.returnDate : null, chargeDays: x.chargeDays })), pdfDetail: f.pdfDetail,
@@ -353,7 +358,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
               ))}
               {crewCharges.map((c, i) => (
                 <div key={`crew${i}`} className="flex gap-2 items-center flex-wrap text-sm">
-                  <span className="flex-1 min-w-[160px]">{c.description} <span style={muted}>· {c.crewRole ? "quoted crew, now a crew job below" : "from the crew booked below"}</span></span>
+                  <span className="flex-1 min-w-[160px]">{c.description} <span style={muted}>· {c.note ?? (c.crewRole ? "quoted crew, now a crew job below" : "from the crew booked below")}</span></span>
                   <span>{c.quantity} × {gbp(c.unitPrice)}</span><span className="font-bold w-20 text-right">{gbp(c.quantity * c.unitPrice)}</span>
                 </div>
               ))}
@@ -363,13 +368,14 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
               </div>
             </div>}
             {form.id && <CrewJobs key={form.id} hireId={form.id} defaultDate={form.outDate} sections={savedSections} onChange={refreshSubs} />}
+            {form.id && <HireCosts key={`costs${form.id}`} hireId={form.id} status={form.status} defaultDate={form.outDate} sections={savedSections} onChange={refreshSubs} />}
 
             {totals && (
               <dl className="self-end w-full max-w-xs text-sm flex flex-col gap-1" aria-label="Totals">
                 {[["Kit", totals.kit + totals.lineDiscounts], totals.lineDiscounts ? ["Line discounts", -totals.lineDiscounts] : null, totals.hireDiscount ? [`Hire discount (${form.discountPct}%)`, -totals.hireDiscount] : null, totals.charges ? ["Other charges", totals.charges] : null, ["Subtotal", totals.net], [`VAT (${form.vatRate || 0}%)`, totals.vat]]
                   .filter((r): r is [string, number] => !!r).map(([k, v]) => <div key={k} className="flex justify-between"><dt style={muted}>{k}</dt><dd>{gbp(v)}</dd></div>)}
                 <div className="flex justify-between pt-1 font-extrabold text-base" style={{ borderTop: "2px solid var(--tws-char)" }}><dt>Total</dt><dd>{gbp(totals.gross)}</dd></div>
-                <div className="flex justify-between pt-2" style={muted}><dt>Costs us <span className="text-xs">(charges, crew, sub-hires)</span></dt><dd>{gbp(totals.cost)}</dd></div>
+                <div className="flex justify-between pt-2" style={muted}><dt>Costs us <span className="text-xs">(charges, crew, sub-hires, travel and stay)</span></dt><dd>{gbp(totals.cost)}</dd></div>
                 <div className="flex justify-between font-bold"><dt>Margin</dt><dd>{marginText(totals)}</dd></div>
               </dl>
             )}

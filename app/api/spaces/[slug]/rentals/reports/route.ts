@@ -25,6 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
         charges: { select: { quantity: true, unitPrice: true, unitCost: true, sectionId: true, crewJobId: true } },
         sections: { select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true } },
         subHires: { select: { productId: true, quantity: true, cost: true, sectionId: true } },
+        costs: { select: { quantity: true, unitCost: true, sectionId: true } },
       },
     }),
     prisma.rentalProduct.findMany({ where: { entityId }, select: { id: true, name: true, category: true, replacementCost: true, archived: true, _count: { select: { units: { where: { status: { notIn: ["retired", "lost"] } } } } } }, orderBy: { name: "asc" } }),

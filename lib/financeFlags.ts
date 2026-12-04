@@ -7,7 +7,7 @@ import { notify } from "@/lib/clientPortal";
 import { HIRE_INCLUDE } from "@/lib/rentalHires";
 import { hireTotals, invoiceDue } from "@/lib/rentals";
 
-export const FLAG_KINDS = { invoice: "Ready to invoice", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay" } as const;
+export const FLAG_KINDS = { invoice: "Ready to invoice", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay", cost: "Travel or stay ready to pay" } as const;
 export type FlagKind = keyof typeof FLAG_KINDS;
 
 
@@ -26,10 +26,10 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export const payEach = (j: { payRate: number | null; payUnit: string; hours: number | null }) =>
   j.payRate == null ? null : r2(j.payUnit === "hour" ? j.payRate * (j.hours ?? 0) : j.payRate);
 
-export type Draft = { key: string; entityId: number; kind: FlagKind; hireId: number | null; crewOfferId?: number; subHireId?: number; repairId?: number; party: string; description: string; netAmount: number; vatAmount: number; dueDate: Date | null; details: string | null };
+export type Draft = { key: string; entityId: number; kind: FlagKind; hireId: number | null; crewOfferId?: number; subHireId?: number; repairId?: number; costId?: number; party: string; description: string; netAmount: number; vatAmount: number; dueDate: Date | null; details: string | null };
 
 /** Work out the flag for something on a hire, or say why it can't be flagged yet. */
-export async function draftFlag(hireId: number, b: { kind?: unknown; offerId?: unknown; subHireId?: unknown }): Promise<{ draft: Draft } | { error: string; status?: number }> {
+export async function draftFlag(hireId: number, b: { kind?: unknown; offerId?: unknown; subHireId?: unknown; costId?: unknown }): Promise<{ draft: Draft } | { error: string; status?: number }> {
   const hire = await prisma.rentalHire.findUnique({ where: { id: hireId }, include: HIRE_INCLUDE });
   if (!hire) return { error: "Not found", status: 404 };
   const base = { entityId: hire.entityId, hireId: hire.id };
@@ -62,7 +62,19 @@ export async function draftFlag(hireId: number, b: { kind?: unknown; offerId?: u
     return { draft: { ...base, key: `subhire:${s.id}`, kind: "subhire", subHireId: s.id, party, description: `Sub-hire: ${s.quantity} × ${s.description} · hire ${hire.number}`, netAmount: r2(s.cost), vatAmount: 0, dueDate: null,
       details: [`${hire.title} · out ${day(hire.outDate)}, back ${day(hire.returnDate)}`, `Status: ${s.status}`].join("\n") } };
   }
-  return { error: "Flag an invoice, crew pay or a sub-hire" };
+  if (b.kind === "cost") {
+    const id = Number(b.costId);
+    const c = Number.isInteger(id) ? await prisma.rentalHireCost.findFirst({ where: { id, hireId: hire.id }, include: { crew: { select: { name: true } } } }) : null;
+    if (!c) return { error: "That isn't on this hire's travel and stay", status: 404 };
+    // Mileage and per diems are paid to the person; anything else to whoever it's booked with
+    const party = c.supplierName ?? (["mileage", "per_diem"].includes(c.kind) ? c.crew?.name ?? c.who : null);
+    if (!party) return { error: "Add who's paid first" };
+    const net = r2(c.quantity * c.unitCost);
+    if (net <= 0) return { error: "Add what it costs first" };
+    return { draft: { ...base, key: `cost:${c.id}`, kind: "cost", costId: c.id, party, description: `${c.description} · hire ${hire.number}`, netAmount: net, vatAmount: 0, dueDate: null,
+      details: [hire.title, c.date ? `${day(c.date)}${c.endDate ? ` to ${day(c.endDate)}` : ""}` : null, c.reference ? `Ref ${c.reference}` : null, c.notes].filter(Boolean).join("\n") } };
+  }
+  return { error: "Flag an invoice, crew pay, a sub-hire or a travel and stay cost" };
 }
 
 /** Raise the flag, or bring an open one up to date. A done one is left alone (409). */

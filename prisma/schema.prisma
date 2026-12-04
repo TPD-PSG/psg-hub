@@ -381,7 +381,8 @@ model Hotel {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  bookings HotelBooking[]
+  bookings  HotelBooking[]
+  hireCosts RentalHireCost[] // rooms booked for hires (Rentals & Crew)
 }
 
 model HotelBooking {
@@ -426,14 +427,15 @@ model Crew {
   hotelBookings HotelBooking[]
   callSheetRows CallSheetEntry[]
   offers        CrewOffer[]
+  hireCosts     RentalHireCost[] // travel and stay on hires, for this person
 }
 
 model ProductionCrew {
-  id           Int        @id @default(autoincrement())
+  id           Int             @id @default(autoincrement())
   crewId       Int
-  crew         Crew       @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crew         Crew            @relation(fields: [crewId], references: [id], onDelete: Cascade)
   productionId Int
-  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  production   Production      @relation(fields: [productionId], references: [id], onDelete: Cascade)
   role         String?
   startDate    DateTime?
   endDate      DateTime?
@@ -441,7 +443,7 @@ model ProductionCrew {
   notes        String?
   // How they're booked (crew booking, 5 Dec 2026): via PSG (PSG pays them), through another company
   // (named in viaCompany), or direct with the producer. Only via PSG is PSG's cost.
-  bookedVia    String     @default("psg") // psg | company | direct
+  bookedVia    String          @default("psg") // psg | company | direct
   viaCompany   String?
   // From a signed-off staffing coster (crew booking part 2): the row it came from, and its exact
   // days as JSON [{ label, date, days }] (date null for an undated day such as Paperwork).
@@ -449,8 +451,8 @@ model ProductionCrew {
   coster       StaffingCoster? @relation(fields: [costerId], references: [id], onDelete: SetNull)
   costerRowId  String?
   runDays      String?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
   crewOffer    CrewOffer? // booked through a crew offer
 
   @@index([costerId])
@@ -2894,6 +2896,7 @@ model RentalHire {
   units           RentalHireUnit[] // scanned out and back (stage 3)
   crewJobs        CrewJob[]
   subHires        RentalSubHire[]
+  costs           RentalHireCost[] // travel, hotels and expenses (5 Dec 2026)
   repairs         RentalRepair[]
   financeFlags    FinanceFlag[] // ready to invoice, crew pay and sub-hire costs flagged to Finance (3 Dec 2026)
   versions        RentalQuoteVersion[] // the quote as it stood each time it was sent (or kept)
@@ -2945,6 +2948,7 @@ model RentalHireSection {
   charges    RentalHireCharge[]
   crewJobs   CrewJob[]
   subHires   RentalSubHire[]
+  costs      RentalHireCost[]
 
   @@index([hireId])
 }
@@ -3008,6 +3012,8 @@ model RentalHireCharge {
   sectionId   Int?
   section     RentalHireSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   sortOrder   Int                @default(0)
+  costId      Int?               @unique // a travel or stay cost recharged to the client (kept in step with it)
+  cost        RentalHireCost?    @relation(fields: [costId], references: [id], onDelete: Cascade)
   crewJobId   Int?               @unique // kept in step with the crew booked on that job (stage 4)
   crewJob     CrewJob?           @relation(fields: [crewJobId], references: [id], onDelete: Cascade)
   // A crew line on the quote (5 Dec 2026): a role, how many people, how many days. quantity =
@@ -3018,6 +3024,42 @@ model RentalHireCharge {
   crewDays    Float?
 
   @@index([hireId])
+}
+
+// Travel and stay on a hire (5 Dec 2026): hotels, travel, mileage, per diems and other expenses for
+// the crew going out with it. What it costs us counts in the hire's (and its section's) margin and
+// can be flagged to Finance to pay; when the client is charged for it, a charge line follows it.
+model RentalHireCost {
+  id           Int                @id @default(autoincrement())
+  hireId       Int
+  hire         RentalHire         @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  sectionId    Int?
+  section      RentalHireSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  kind         String // hotel | travel | mileage | per_diem | expense
+  what         String? // what it is, as typed: the hotel, "Train to Glasgow", "Parking"
+  description  String
+  crewId       Int? // who it's for (or who's paid, for mileage and per diems)
+  crew         Crew?              @relation(fields: [crewId], references: [id], onDelete: SetNull)
+  who          String? // typed name when they're not in the crew directory
+  hotelId      Int? // a hotel from the Hotels directory
+  hotel        Hotel?             @relation(fields: [hotelId], references: [id], onDelete: SetNull)
+  date         DateTime? // the day; a hotel's check-in
+  endDate      DateTime? // a hotel's check-out
+  quantity     Float              @default(1) // nights, miles, days or items
+  unitCost     Float              @default(0) // what it costs us each, ex VAT
+  unitPrice    Float? // what the client is charged each, ex VAT; empty = not recharged
+  supplierName String? // who's paid: the hotel, the train company, the person
+  reference    String? // booking or confirmation number
+  status       String             @default("needed") // needed | booked
+  notes        String?
+  sortOrder    Int                @default(0)
+  charge       RentalHireCharge?
+  financeFlag  FinanceFlag?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([hireId])
+  @@index([crewId])
 }
 
 // ── Warehouse (stage 3) ──────────────────────────────────────────────────────────────────────
@@ -3210,33 +3252,35 @@ model BuildLesson {
 // a booked person ready to pay, or a sub-hire cost ready to pay is flagged here and shows in Finance →
 // Rentals & Crew. Finance does the work in Sage, ticks the flag off and can note the reference.
 model FinanceFlag {
-  id          Int            @id @default(autoincrement())
-  key         String         @unique // invoice:<hireId> | crew:<offerId> | subhire:<subHireId> | repair:<repairId>: one flag each
+  id          Int             @id @default(autoincrement())
+  key         String          @unique // invoice:<hireId> | crew:<offerId> | subhire:<subHireId> | repair:<repairId>: one flag each
   entityId    Int
-  entity      Entity         @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  entity      Entity          @relation(fields: [entityId], references: [id], onDelete: Cascade)
   kind        String // invoice | crew_pay | subhire | repair
   hireId      Int? // none for a repair that didn't come from a hire
-  hire        RentalHire?    @relation(fields: [hireId], references: [id], onDelete: Cascade)
-  crewOfferId Int?           @unique
-  crewOffer   CrewOffer?     @relation(fields: [crewOfferId], references: [id], onDelete: SetNull)
-  subHireId   Int?           @unique
-  subHire     RentalSubHire? @relation(fields: [subHireId], references: [id], onDelete: SetNull)
-  repairId    Int?           @unique
-  repair      RentalRepair?  @relation(fields: [repairId], references: [id], onDelete: SetNull)
+  hire        RentalHire?     @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  crewOfferId Int?            @unique
+  crewOffer   CrewOffer?      @relation(fields: [crewOfferId], references: [id], onDelete: SetNull)
+  subHireId   Int?            @unique
+  subHire     RentalSubHire?  @relation(fields: [subHireId], references: [id], onDelete: SetNull)
+  repairId    Int?            @unique
+  repair      RentalRepair?   @relation(fields: [repairId], references: [id], onDelete: SetNull)
+  costId      Int?            @unique
+  cost        RentalHireCost? @relation(fields: [costId], references: [id], onDelete: SetNull)
   party       String // who's invoiced, or who's paid
   description String
   netAmount   Float
-  vatAmount   Float          @default(0)
+  vatAmount   Float           @default(0)
   dueDate     DateTime? // invoices: from the payment terms
   details     String? // dates, PO and so on, for Finance
-  status      String         @default("open") // open | done
+  status      String          @default("open") // open | done
   reference   String? // the Sage invoice or payment reference
   notes       String? // Finance's note
   flaggedById Int?
-  flaggedBy   User?          @relation("FinanceFlagBy", fields: [flaggedById], references: [id], onDelete: SetNull)
-  flaggedAt   DateTime       @default(now())
+  flaggedBy   User?           @relation("FinanceFlagBy", fields: [flaggedById], references: [id], onDelete: SetNull)
+  flaggedAt   DateTime        @default(now())
   doneById    Int?
-  doneBy      User?          @relation("FinanceFlagDoneBy", fields: [doneById], references: [id], onDelete: SetNull)
+  doneBy      User?           @relation("FinanceFlagDoneBy", fields: [doneById], references: [id], onDelete: SetNull)
   doneAt      DateTime?
 
   @@index([entityId, status])
@@ -3399,19 +3443,19 @@ model RentalCountScan {
 // per production. Signed off by the producer (emailed link), someone at PSG, or recorded as agreed
 // outside the Hub; then each department's total goes onto the Budget as its own line.
 model StaffingCoster {
-  id           Int        @id @default(autoincrement())
+  id           Int              @id @default(autoincrement())
   productionId Int
-  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  production   Production       @relation(fields: [productionId], references: [id], onDelete: Cascade)
   name         String
   content      String // JSON: { days, departments, rows, notes } (lib/staffingCoster.ts)
-  status       String     @default("draft") // draft | sent | changes | signed_off
+  status       String           @default("draft") // draft | sent | changes | signed_off
   route        String? // how it's being signed off: client | psg | manual
   sentAt       DateTime?
   sentToName   String?
   sentToEmail  String?
   approverId   Int? // the PSG person asked to sign it off
-  approver     User?      @relation("CosterApprover", fields: [approverId], references: [id], onDelete: SetNull)
-  token        String?    @unique // the producer's link while it's waiting for them
+  approver     User?            @relation("CosterApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  token        String?          @unique // the producer's link while it's waiting for them
   sentContent  String? // what was sent: the version they're signing off
   decidedAt    DateTime?
   decidedBy    String? // who signed it off or asked for changes
@@ -3419,9 +3463,9 @@ model StaffingCoster {
   signedTotal  Float?
   budgetLines  String? // JSON: { [departmentName]: budgetLineId } made from it
   createdById  Int?
-  createdBy    User?      @relation("CosterBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  createdBy    User?            @relation("CosterBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
   crewJobs     CrewJob[]
   crewBookings ProductionCrew[]
 

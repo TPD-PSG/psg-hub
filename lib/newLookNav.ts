@@ -33,7 +33,7 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
       show: (v, can) => can("bd") || can("sales"), subShow: { "/bd": (v, can) => can("bd"), "/sales": (v, can) => can("sales"), "/sales?tab=tasks": (v, can) => can("sales") } },
     // Tenders and bids (build brief, 4 Dec 2026): directors and BD; others reach the bids they're on by link
     { key: "tenders", label: "Tenders and bids", href: "/tenders", icon: "FileText", match: ["/tenders"], keywords: ["tender", "bid", "itt", "procurement"],
-      subs: [{ label: "Pipeline", href: "/tenders", keywords: ["tenders"] }, { label: "Answer library", href: "/tenders/library", keywords: ["case studies", "bid cvs", "company profile", "library"] }], show: (v, can) => staff(v) && can("bd") },
+      subs: [{ label: "Pipeline", href: "/tenders", keywords: ["tenders"] }, { label: "Answer library", href: "/tenders/library", keywords: ["case studies", "bid cvs", "company profile", "library"] }, { label: "Results", href: "/tenders/results", keywords: ["won", "lost", "feedback", "win rate"] }], show: (v, can) => staff(v) && can("bd") },
   ] },
   { label: "Money", items: [
     { key: "finance", label: "Finance", href: "/finance", icon: "PoundSterling", count: "finance", match: ["/finance"],
@@ -97,20 +97,22 @@ export function navPages(groups: NavGroup[]): { label: string; href: string; wor
 }
 
 // The top of Tenders and bids (brief, "Section menu (top level)"): the pipeline, then the library's
-// tabs (stage 2). Find new, Calendar and Results arrive with later stages.
+// tabs (stage 2), and Results (stage 6). Find new and Calendar come later.
 export const TENDER_TOP_GROUPS = [
   { label: "Tenders", sections: [{ key: "pipeline", label: "Pipeline" }] },
   { label: "Library", sections: [
     { key: "answers", label: "Answer library" }, { key: "cases", label: "Case studies" }, { key: "policies", label: "Policies and certificates" },
     { key: "profile", label: "Company profile" }, { key: "cvs", label: "CVs" },
   ] },
+  { label: "Results", sections: [{ key: "results", label: "Won and lost" }, { key: "feedback", label: "Feedback" }] },
 ];
 
 // A bid's sections (build brief): stage 1 has Overview and Go / no-go, stage 3 the buyer's documents
-// and Questions, Forms and the Proposal; results and the checklist arrive stage by stage.
+// and Questions, Forms, the Proposal and (stage 6) the Result; the submit checklist comes later.
 export const TENDER_GROUPS = [
   { label: "Plan", sections: [{ key: "overview", label: "Overview" }, { key: "gonogo", label: "Go / no-go" }, { key: "documents", label: "Documents from buyer" }] },
   { label: "Respond", sections: [{ key: "questions", label: "Questions" }, { key: "forms", label: "Forms" }, { key: "proposal", label: "Proposal" }] },
+  { label: "Result", sections: [{ key: "result", label: "Result" }] },
 ];
 
 // A production's sections, grouped as in the brief (same ?section= values as today). A production

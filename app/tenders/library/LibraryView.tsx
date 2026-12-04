@@ -128,7 +128,7 @@ function Answers({ data, setData, adding, setAdding }: TabProps) {
                 <span className="font-bold text-sm min-w-0">{a.title}</span>
                 <span className="nl-chip">{TOPIC_LABEL[a.topic] ?? a.topic}</span>
                 <span className="text-xs" style={muted}>{a.reviewedAt ? `Reviewed ${day(a.reviewedAt)}` : "Not reviewed"}</span>
-                <span className="text-xs" style={muted}>{a.timesUsed} {a.timesUsed === 1 ? "bid" : "bids"}</span>
+                <span className="text-xs" style={muted}>{a.timesUsed} {a.timesUsed === 1 ? "bid" : "bids"}{a.avgScore != null ? ` · avg ${a.avgScore}%` : ""}</span>
                 <Chip tone={a.status === "current" ? "good" : "warn"}>{ANSWER_STATUS_LABEL[a.status]}</Chip>
               </button>
             ))}
@@ -154,6 +154,7 @@ function Answers({ data, setData, adding, setAdding }: TabProps) {
         <section className="nl-panel flex flex-col gap-2 p-4" aria-label="Learns from results">
           <h2 className="m-0 text-base font-bold">Learns from results</h2>
           <p className="m-0 text-sm" style={muted}>When a bid is won or lost, the buyer&apos;s scores and feedback are stored against each answer used, so the best-scoring version rises to the top.</p>
+          <Link href="/tenders/results?tab=feedback" className="text-sm underline" style={{ color: "var(--nl-text)" }}>Library answers by score →</Link>
         </section>
       </div>
 

@@ -513,6 +513,7 @@ model Opportunity {
   production     Production?  @relation("OpportunityProduction", fields: [productionId], references: [id], onDelete: SetNull)
   activities     BDActivity[]
   quotes         Quote[]
+  tender         Tender?      @relation("TenderOpportunity")
   job            Job?
 
   @@index([entityId])
@@ -3432,6 +3433,14 @@ model Tender {
   forms            BidForm[]
   proposalSections ProposalSection[]
   proposalVersions ProposalVersion[]
+  // Stage 6: the result (4 Dec 2026). Scores are % of the marks available.
+  ourScore         Float?
+  winnerScore      Float?
+  priceRank        Int? // 1 = cheapest
+  bidders          Int?
+  feedback         String? // the buyer's feedback, as they sent it
+  opportunityId    Int?              @unique // the BD deal a won tender became
+  opportunity      Opportunity?      @relation("TenderOpportunity", fields: [opportunityId], references: [id], onDelete: SetNull)
 
   @@index([stage])
   @@index([closesAt])
@@ -3637,6 +3646,8 @@ model BidQuestion {
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
   versions         BidAnswerVersion[]
+  score            Float? // the buyer's mark for our answer, as a % (stage 6)
+  scoreNote        String? // what the buyer said about it
   proposalSections ProposalSection[]
 
   @@index([tenderId, sortOrder])

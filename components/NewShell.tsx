@@ -43,8 +43,10 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
   const tenderId = pathname.match(/^\/tenders\/(\d+)/)?.[1] ?? null;
   const section = new URLSearchParams(query).get("section") ?? "overview";
   // The top of Tenders (pipeline and library) has its own section menu
-  const tenderTop = pathname === "/tenders" || pathname === "/tenders/library";
-  const tenderTopActive = pathname === "/tenders" ? "pipeline" : new URLSearchParams(query).get("tab") ?? "answers";
+  const tenderTop = pathname === "/tenders" || pathname === "/tenders/library" || pathname === "/tenders/results";
+  const tenderTopActive = pathname === "/tenders" ? "pipeline"
+    : pathname === "/tenders/results" ? (new URLSearchParams(query).get("tab") === "feedback" ? "feedback" : "results")
+    : new URLSearchParams(query).get("tab") ?? "answers";
   // The production's menu: tour stops only for tours; sections hidden for this person's role left out
   const [prod, setProd] = useState<{ id: string; name: string; isTour: boolean; color: string | null } | null>(null);
   useEffect(() => {
@@ -91,7 +93,7 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
         ) : tenderTop ? (
           <div className="flex h-full">
             <Rail groups={groups} active={active} onSearch={() => setSearch(true)} />
-            <SectionMenu groups={TENDER_TOP_GROUPS} active={tenderTopActive} hrefFor={k => (k === "pipeline" ? "/tenders" : `/tenders/library?tab=${k}`)} color="#F2C46B" />
+            <SectionMenu groups={TENDER_TOP_GROUPS} active={tenderTopActive} hrefFor={k => (k === "pipeline" ? "/tenders" : k === "results" ? "/tenders/results" : k === "feedback" ? "/tenders/results?tab=feedback" : `/tenders/library?tab=${k}`)} color="#F2C46B" />
           </div>
         ) : (
           <SidebarNav groups={groups} active={active} pathname={pathname} count={count} spaces={spaces} onSearch={() => setSearch(true)} />

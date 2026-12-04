@@ -149,6 +149,30 @@ Drag sections up and down the outline (or use the arrows) to change the order; t
 
 The count at the top shows any [placeholders] still to fill. **Preview whole proposal** opens the PDF to read through. **Download PDF** saves it and keeps a copy under **Saved PDFs**, so there's a record of what was sent. Directors, BD and the bid lead can delete saved PDFs.
 
+## Results
+
+When the buyer tells us how a bid went, mark it **Won**, **Lost** or **Withdrawn** (directors and BD), on the board, the bid's Overview or its **Result** page.
+
+On the bid's **Result** page, directors, BD and the bid lead record:
+
+- **our score** and **the winner's score**, as a % of the marks available;
+- where **our price ranked** (1 = cheapest) and how many bid;
+- **the buyer's feedback**, pasted in as they sent it;
+- **a mark for each answer** (as a %), with what the buyer said about it.
+
+Everyone on the bid can read it. Where the buyer gave weightings, the page shows what the answers' marks add up to.
+
+**The library learns from results.** Each library answer's average score comes from the marks of every answer it went into, so the answers that score well are easy to spot. The average shows beside the answer in the Answer library, and is worked out again whenever a result is saved or a tender is deleted.
+
+**Make it a BD deal**: on a won tender, directors and BD turn it into a Won deal in BD, with its title, value, dates and the bid lead as owner. If the buyer is already a client in BD (same name), the deal is linked to them; if not, add them on the deal. **Open the BD deal** takes you to it.
+
+**Results** in the Tenders menu has two pages:
+
+- **Won and lost**: every bid with a result, with our score, the winner's and our price ranking. Above it: the win rate and value won over the last 12 months (frameworks left out), how far behind the winner we were on average when we lost, and how many we didn't bid for.
+- **Feedback**: what buyers said, the lowest-marked answers, and (directors and BD) the library answers by average score.
+
+New matches from Find a Tender and Contracts Finder come in every day: see "New matches" above.
+
 ## Coming next
 
-Next: results and feedback, so the library learns which answers score well.
+Still to come from the brief: Find new, the calendar, clarifications, pricing, and the submit checklist.

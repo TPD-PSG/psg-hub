@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { setMembers, tenderDetail, tenderFields, tenderFor, tenderViewer } from "@/lib/tenders";
+import { recomputeLibraryScores } from "@/lib/tenderResults";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -46,5 +47,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   const found = await tenderFor(v, (await params).id);
   if ("error" in found) return found.error;
   await prisma.tender.delete({ where: { id: found.tender.id } });
+  // Its answers' marks no longer count towards the library's average scores
+  await recomputeLibraryScores();
   return NextResponse.json({ ok: true });
 }

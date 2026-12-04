@@ -88,6 +88,16 @@ export default function BDView({ initial }: { initial: BDInitial }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!initial) reload(); }, []);
 
+  // /bd?deal=12 opens that deal (e.g. from a won tender's Result page)
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("deal"));
+    const opp = id ? initial?.opps.find(o => o.id === id) : undefined;
+    if (!opp) return;
+    const timer = setTimeout(() => openOpp(opp), 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function reload() {
     const [o, c, en, us] = await Promise.all([
       fetch("/api/opportunities").then(r => r.json()),

@@ -513,6 +513,7 @@ model Opportunity {
   production     Production?  @relation("OpportunityProduction", fields: [productionId], references: [id], onDelete: SetNull)
   activities     BDActivity[]
   quotes         Quote[]
+  caseStudies    CaseStudy[]  @relation("CaseStudyOpportunity")
   tender         Tender?      @relation("TenderOpportunity")
   job            Job?
 
@@ -3518,25 +3519,27 @@ model LibraryAnswer {
 
 // A past event we can point to in a bid; only named in a bid when the client has said OK
 model CaseStudy {
-  id           Int              @id @default(autoincrement())
-  title        String
-  client       String?
-  venue        String?
-  startDate    DateTime?
-  endDate      DateTime?
-  audience     Int? // audience size
-  sectors      String? // comma-separated tags, e.g. "festival, council"
-  whatWeDid    String?
-  results      String? // outcome, figures, client quote
-  productionId Int?
-  production   Production?      @relation(fields: [productionId], references: [id], onDelete: SetNull)
-  jobId        Int?
-  job          Job?             @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  okToName     Boolean          @default(false) // the client has agreed we can name them
-  archived     Boolean          @default(false)
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-  photos       CaseStudyPhoto[]
+  id            Int              @id @default(autoincrement())
+  title         String
+  client        String?
+  venue         String?
+  startDate     DateTime?
+  endDate       DateTime?
+  audience      Int? // audience size
+  sectors       String? // comma-separated tags, e.g. "festival, council"
+  whatWeDid     String?
+  results       String? // outcome, figures, client quote
+  productionId  Int?
+  production    Production?      @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  jobId         Int?
+  job           Job?             @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  opportunityId Int? // the BD deal it came from ("pull from BD", 4 Dec 2026)
+  opportunity   Opportunity?     @relation("CaseStudyOpportunity", fields: [opportunityId], references: [id], onDelete: SetNull)
+  okToName      Boolean          @default(false) // the client has agreed we can name them
+  archived      Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  photos        CaseStudyPhoto[]
 }
 
 model CaseStudyPhoto {
@@ -3544,6 +3547,7 @@ model CaseStudyPhoto {
   caseStudyId Int
   caseStudy   CaseStudy @relation(fields: [caseStudyId], references: [id], onDelete: Cascade)
   name        String
+  kind        String    @default("photo") // photo | document (a PDF or Word file: a client letter, plan, report)
   mime        String
   fileKey     String?
   data        String    @default("")

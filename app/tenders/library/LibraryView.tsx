@@ -19,8 +19,13 @@ type Person = { id: number; name: string };
 type Answer = { id: number; title: string; topic: string; text: string; ownerId: number | null; owner: Person | null; reviewedAt: string | null; reviewMonths: number; timesUsed: number; avgScore: number | null; status: AnswerStatus; reviewDue: string | null };
 type Case = {
   id: number; title: string; client: string | null; venue: string | null; startDate: string | null; endDate: string | null; audience: number | null; sectors: string | null;
-  whatWeDid: string | null; results: string | null; productionId: number | null; jobId: number | null; okToName: boolean;
-  production: { id: number; name: string } | null; job: { id: number; number: string; title: string } | null; photos: { id: number; name: string }[];
+  whatWeDid: string | null; results: string | null; productionId: number | null; jobId: number | null; opportunityId: number | null; okToName: boolean;
+  production: { id: number; name: string } | null; job: { id: number; number: string; title: string } | null; opportunity: { id: number; title: string } | null;
+  photos: { id: number; name: string; kind: string; mime: string }[];
+};
+type Deal = {
+  id: number; title: string; type: string; closeDate: string | null; client: string | null; clientType: string | null; venue: string | null;
+  startDate: string | null; endDate: string | null; productionId: number | null; jobId: number | null; summary: string | null; used: boolean;
 };
 type Policy = { id: number; category: string; name: string; issuer: string | null; cover: string | null; expiresAt: string | null; reviewAt: string | null; version: string | null; entity: { name: string; shortName: string | null } | null; documents: number; status: ComplianceStatus };
 type Turnover = { year: number; amount: number };
@@ -29,6 +34,7 @@ type Cv = { id: number; name: string; role: string | null; userId: number | null
 export type LibraryPageData = {
   answers: Answer[]; cases: Case[]; policies: Policy[]; profiles: Profile[]; cvs: Cv[];
   staff: Person[]; productions: { id: number; name: string; startDate: string | null }[]; jobs: { id: number; number: string; title: string }[];
+  deals: Deal[];
 };
 
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }) : null);
@@ -218,27 +224,42 @@ function AnswerForm({ a, staff, onClose, setData }: { a: Answer | null; staff: P
 
 // ── Case studies ──────────────────────────────────────────────────────────────
 
+const sectorsOf = (c: { sectors: string | null }) => (c.sectors ?? "").split(", ").filter(Boolean);
+
 function Cases({ data, setData, adding, setAdding }: TabProps) {
   const [open, setOpen] = useState<Case | null>(null);
+  const [sector, setSector] = useState<string | null>(null);
   const current = open ? data.cases.find(c => c.id === open.id) ?? null : null;
+  // Every sector tag in use, most used first: click one to see its case studies, photos and documents
+  const tags = [...data.cases.flatMap(sectorsOf).reduce((m, t) => m.set(t, (m.get(t) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const shown = sector ? data.cases.filter(c => sectorsOf(c).includes(sector)) : data.cases;
   return (
     <>
+      {tags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by sector">
+          <span className="nl-caps mr-1">Sector</span>
+          <button type="button" className={`nl-chip nl-focus${sector === null ? " nl-chip-good" : ""}`} aria-pressed={sector === null} onClick={() => setSector(null)} style={{ cursor: "pointer" }}>All {data.cases.length}</button>
+          {tags.map(([t, n]) => <button key={t} type="button" className={`nl-chip nl-focus${sector === t ? " nl-chip-good" : ""}`} aria-pressed={sector === t} onClick={() => setSector(sector === t ? null : t)} style={{ cursor: "pointer" }}>{t} {n}</button>)}
+        </div>
+      )}
       {data.cases.length === 0 ? (
         <div className="nl-panel"><EmptyState title="No case studies yet" line="Add 3 or 4 past events you'd point a buyer to, with photos. Link each to its production or job." /></div>
       ) : (
         <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" }}>
-          {data.cases.map(c => (
+          {shown.map(c => (
             <button key={c.id} type="button" onClick={() => setOpen(c)} className="nl-panel nl-focus flex flex-col gap-2 p-0 text-left overflow-hidden" style={{ color: "var(--nl-text)", cursor: "pointer" }}>
-              {c.photos[0]
+              {c.photos.find(p => p.kind === "photo")
                 // eslint-disable-next-line @next/next/no-img-element -- our own uploads
-                ? <img src={`/api/tenders/library/photos/${c.photos[0].id}`} alt="" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", maxWidth: "100%" }} />
+                ? <img src={`/api/tenders/library/photos/${c.photos.find(p => p.kind === "photo")!.id}`} alt="" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", maxWidth: "100%" }} />
                 : <span style={{ width: "100%", aspectRatio: "16 / 9", background: "var(--nl-bg)", display: "block" }} />}
               <span className="flex flex-col gap-1.5 px-3 pb-3">
                 <span className="font-bold text-sm">{c.title}</span>
                 <span className="text-xs" style={muted}>{[c.client, c.venue, dateRange(c.startDate, c.endDate), c.audience ? `${c.audience.toLocaleString("en-GB")} audience` : null].filter(Boolean).join(" · ") || "No details yet"}</span>
                 <span className="flex flex-wrap gap-1.5">
                   {!c.okToName && <Chip tone="warn">Not cleared to name</Chip>}
-                  {(c.sectors ?? "").split(", ").filter(Boolean).map(s => <span key={s} className="nl-chip">{s}</span>)}
+                  {sectorsOf(c).map(s => <span key={s} className="nl-chip">{s}</span>)}
+                  {c.photos.some(p => p.kind === "document") && <span className="nl-chip">{c.photos.filter(p => p.kind === "document").length} doc{c.photos.filter(p => p.kind === "document").length === 1 ? "" : "s"}</span>}
+                  {c.opportunity && <span className="nl-chip">From BD</span>}
                 </span>
               </span>
             </button>
@@ -258,8 +279,21 @@ function dateRange(a: string | null, b: string | null) {
 function CaseForm({ c, data, onClose, setData, onCreated }: { c: Case | null; data: LibraryPageData; onClose: () => void; setData: (d: LibraryPageData) => void; onCreated: (id: number) => void }) {
   const [f, setF] = useState({
     title: c?.title ?? "", client: c?.client ?? "", venue: c?.venue ?? "", startDate: dayInput(c?.startDate), endDate: dayInput(c?.endDate), audience: c?.audience != null ? String(c.audience) : "",
-    sectors: c?.sectors ?? "", whatWeDid: c?.whatWeDid ?? "", results: c?.results ?? "", productionId: c?.productionId ? String(c.productionId) : "", jobId: c?.jobId ? String(c.jobId) : "", okToName: c?.okToName ?? false,
+    sectors: c?.sectors ?? "", whatWeDid: c?.whatWeDid ?? "", results: c?.results ?? "", productionId: c?.productionId ? String(c.productionId) : "", jobId: c?.jobId ? String(c.jobId) : "",
+    opportunityId: c?.opportunityId ? String(c.opportunityId) : "", okToName: c?.okToName ?? false,
   });
+  // Start from a won BD deal: its title, client, venue, dates, production or job and a sector guess
+  function fromDeal(id: string) {
+    const d = data.deals.find(x => String(x.id) === id);
+    if (!d) return set("opportunityId", "");
+    const tags = [...new Set([d.type, d.clientType].filter((t): t is string => !!t && t !== "other" && t !== "acquisition"))];
+    setF(p => ({
+      ...p, opportunityId: String(d.id), title: p.title || d.title, client: p.client || (d.client ?? ""), venue: p.venue || (d.venue ?? ""),
+      startDate: p.startDate || dayInput(d.startDate ?? d.closeDate), endDate: p.endDate || dayInput(d.endDate),
+      productionId: p.productionId || (d.productionId ? String(d.productionId) : ""), jobId: p.jobId || (d.jobId ? String(d.jobId) : ""),
+      sectors: p.sectors || tags.join(", "), whatWeDid: p.whatWeDid || (d.summary ?? ""),
+    }));
+  }
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f, v: string | boolean) => setF(p => ({ ...p, [k]: v }));
@@ -279,17 +313,21 @@ function CaseForm({ c, data, onClose, setData, onCreated }: { c: Case | null; da
     setData(d.library);
     onCreated(d.id); // stay open so photos can be added
   }
-  async function upload(file: File | undefined) {
-    if (!c || !file) return;
-    const fd = new FormData();
-    fd.append("file", file);
+  async function upload(files: File[]) {
+    if (!c || !files.length) return;
     setBusy(true);
-    const e2 = await send(`/api/tenders/library/cases/${c.id}/file`, "POST", fd, setData);
+    const errors: string[] = [];
+    for (const file of files) {
+      const fd = new FormData();
+      fd.append("file", file);
+      const e2 = await send(`/api/tenders/library/cases/${c.id}/file`, "POST", fd, setData);
+      if (e2) errors.push(`${file.name}: ${e2}`);
+    }
     setBusy(false);
-    if (e2) await alertDialog(e2);
+    if (errors.length) await alertDialog(errors.join("\n"));
   }
   async function removePhoto(id: number) {
-    if (!(await confirmDialog("Remove this photo? It can't be brought back.", { confirmLabel: "Remove", danger: true }))) return;
+    if (!(await confirmDialog("Remove this file? It can't be brought back.", { confirmLabel: "Remove", danger: true }))) return;
     const e2 = await send(`/api/tenders/library/photos/${id}`, "DELETE", undefined, setData);
     if (e2) await alertDialog(e2);
   }
@@ -302,6 +340,14 @@ function CaseForm({ c, data, onClose, setData, onCreated }: { c: Case | null; da
   return (
     <Modal title={c ? "Case study" : "New case study"} onClose={onClose}>
       <form onSubmit={save} className="flex flex-col gap-3">
+        {(!c || f.opportunityId) && data.deals.length > 0 && (
+          <Field label={c ? "From the BD deal" : "Start from a won BD deal (optional)"}>
+            <select value={f.opportunityId} onChange={e => fromDeal(e.target.value)} style={inp}>
+              <option value="">{c ? "None" : "Pick a deal to fill in what BD knows"}</option>
+              {data.deals.map(d => <option key={d.id} value={d.id}>{d.title}{d.client ? ` · ${d.client}` : ""}{d.used && String(d.id) !== f.opportunityId ? " (has a case study)" : ""}</option>)}
+            </select>
+          </Field>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Title" wide><input value={f.title} onChange={e => set("title", e.target.value)} style={inp} required /></Field>
           <Field label="Client"><input value={f.client} onChange={e => set("client", e.target.value)} style={inp} /></Field>
@@ -323,10 +369,11 @@ function CaseForm({ c, data, onClose, setData, onCreated }: { c: Case | null; da
           <input type="checkbox" checked={f.okToName} onChange={e => set("okToName", e.target.checked)} /> The client has said we can name them in bids
         </label>
         {c && (
-          <div className="flex flex-col gap-2">
+          <FileDrop onFiles={upload} disabled={busy} label="Drop photos or documents here" className="flex flex-col gap-2">
             <span className="nl-caps">Photos</span>
             <div className="flex flex-wrap gap-2">
-              {c.photos.map(p => (
+              {c.photos.filter(p => p.kind === "photo").length === 0 && <span className="text-xs" style={muted}>None yet.</span>}
+              {c.photos.filter(p => p.kind === "photo").map(p => (
                 <span key={p.id} className="flex flex-col gap-1" style={{ width: 120 }}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- our own uploads */}
                   <img src={`/api/tenders/library/photos/${p.id}`} alt={p.name} style={{ width: 120, height: 80, objectFit: "cover" }} />
@@ -334,10 +381,21 @@ function CaseForm({ c, data, onClose, setData, onCreated }: { c: Case | null; da
                 </span>
               ))}
             </div>
-            <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Add a photo" onChange={e => { upload(e.target.files?.[0]); e.target.value = ""; }} disabled={busy} />
-          </div>
+            <span className="nl-caps">Documents</span>
+            <ul className="m-0 flex flex-col gap-1 p-0" style={{ listStyle: "none" }}>
+              {c.photos.filter(p => p.kind === "document").length === 0 && <li className="text-xs" style={muted}>None yet: a client&apos;s letter, a site plan, a post-event report (PDF or Word).</li>}
+              {c.photos.filter(p => p.kind === "document").map(p => (
+                <li key={p.id} className="flex items-center gap-2 text-sm">
+                  <a href={`/api/tenders/library/photos/${p.id}`} target="_blank" rel="noopener noreferrer" className="underline min-w-0" style={{ color: "var(--nl-text)", overflowWrap: "anywhere" }}>{p.name}</a>
+                  <button type="button" className="text-xs underline nl-focus" style={{ color: "var(--nl-text-muted)", background: "none", border: 0, cursor: "pointer" }} onClick={() => removePhoto(p.id)} aria-label={`Remove ${p.name}`}>Remove</button>
+                </li>
+              ))}
+            </ul>
+            <span className="text-xs" style={muted}>They&apos;re tagged with this case study&apos;s sectors. Drag files here, or:</span>
+            <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx" aria-label="Add photos or documents" onChange={e => { void upload(Array.from(e.target.files ?? [])); e.target.value = ""; }} disabled={busy} />
+          </FileDrop>
         )}
-        {!c && <span className="text-xs" style={muted}>Add photos once it&apos;s saved.</span>}
+        {!c && <span className="text-xs" style={muted}>Add photos and documents once it&apos;s saved.</span>}
         {err && <p role="alert" className="m-0 text-sm" style={{ color: "var(--nl-bad)" }}>{err}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="nl-btn nl-btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>

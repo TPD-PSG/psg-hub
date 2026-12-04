@@ -6,7 +6,7 @@ import { run, BASE } from "./lib.mjs";
 export default () => run("tender-library", async ({ db, users, login, anon, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [free, client, member, admin] = users;
-  let entityId = null, itemId = null;
+  let entityId = null, itemId = null, dealId = null;
   try {
     const core = await import("../lib/tenderLibraryCore.ts");
     const now = new Date("2026-12-04T09:00:00Z");
@@ -64,6 +64,22 @@ export default () => run("tender-library", async ({ db, users, login, anon, resu
     ok((await f(`/api/tenders/library/photos/${photo.id}`)).status === 403, "but not to freelancers");
     ok((await a(`/api/tenders/library/photos/${photo.id}`, { method: "DELETE" })).status === 200 && !(await db.caseStudyPhoto.findUnique({ where: { id: photo.id } })), "a photo can be removed");
 
+    // Documents beside the photos, and a case study started from a won BD deal
+    r = await upload(a, `/api/tenders/library/cases/${cs.id}/file`, new File(["%PDF-1.4 letter"], "client-letter.pdf", { type: "application/pdf" }));
+    d = await r.json();
+    const doc = d.cases.find(x => x.id === cs.id).photos.find(x => x.name === "client-letter.pdf");
+    ok(r.status === 201 && doc?.kind === "document" && doc.mime === "application/pdf", "a case study takes documents (PDF or Word) as well as photos");
+    g = await a(`/api/tenders/library/photos/${doc.id}`);
+    ok(g.status === 200 && (await g.text()).startsWith("%PDF"), "and a document opens");
+    const deal = await db.opportunity.create({ data: { title: "ZZLIB Won festival deal", type: "event", stage: "won" } });
+    dealId = deal.id;
+    d = await (await a("/api/tenders/library")).json();
+    ok(d.deals.some(x => x.id === deal.id && x.type === "event" && x.used === false), "won BD deals are offered to start a case study from");
+    ok((await a("/api/tenders/library/cases", { method: "POST", body: JSON.stringify({ title: "ZZLIB x", opportunityId: 999999 }) })).status === 400, "only a real BD deal can be linked");
+    r = await a("/api/tenders/library/cases", { method: "POST", body: JSON.stringify({ title: "ZZLIB From BD", opportunityId: deal.id, sectors: "event" }) });
+    d = await r.json();
+    ok(r.status === 201 && d.library.cases.find(x => x.id === d.id)?.opportunity?.title === "ZZLIB Won festival deal" && d.library.deals.find(x => x.id === deal.id)?.used === true, "a case study made from a deal stays linked to it");
+
     // CVs
     r = await a("/api/tenders/library/cvs", { method: "POST", body: JSON.stringify({ userId: member.id }) });
     d = await r.json();
@@ -105,5 +121,6 @@ export default () => run("tender-library", async ({ db, users, login, anon, resu
     await db.bidCv.deleteMany({ where: { userId: member.id } }).catch(() => {});
     if (itemId) await db.complianceItem.delete({ where: { id: itemId } }).catch(() => {});
     if (entityId) await db.entity.delete({ where: { id: entityId } }).catch(() => {});
+    if (dealId) await db.opportunity.delete({ where: { id: dealId } }).catch(() => {});
   }
 });

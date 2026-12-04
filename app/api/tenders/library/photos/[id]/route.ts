@@ -1,4 +1,4 @@
-// A case study photo: view it, or remove it (the page confirms first).
+// A case study photo or document: view it, or remove it (the page confirms first).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { fileHeaders } from "@/lib/fileHeaders";

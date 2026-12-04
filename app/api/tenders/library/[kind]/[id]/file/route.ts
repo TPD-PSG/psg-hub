@@ -1,4 +1,4 @@
-// Files in the library: POST adds a photo to a case study or sets a CV's file; GET downloads a CV.
+// Files in the library: POST adds a photo or document to a case study or sets a CV's file; GET downloads a CV.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { fileHeaders } from "@/lib/fileHeaders";

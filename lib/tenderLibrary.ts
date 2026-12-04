@@ -20,11 +20,11 @@ const PERSON = { select: { id: true, name: true } };
 
 /** Everything the library page shows. */
 export async function library(now = new Date()) {
-  const [answers, cases, policies, entities, cvs, staff, productions, jobs] = await Promise.all([
+  const [answers, cases, policies, entities, cvs, staff, productions, jobs, deals] = await Promise.all([
     prisma.libraryAnswer.findMany({ where: { archived: false }, include: { owner: PERSON }, orderBy: [{ topic: "asc" }, { title: "asc" }] }),
     prisma.caseStudy.findMany({
       where: { archived: false },
-      include: { production: { select: { id: true, name: true } }, job: { select: { id: true, number: true, title: true } }, photos: { select: { id: true, name: true }, orderBy: { id: "asc" } } },
+      include: { production: { select: { id: true, name: true } }, job: { select: { id: true, number: true, title: true } }, opportunity: { select: { id: true, title: true } }, photos: { select: { id: true, name: true, kind: true, mime: true }, orderBy: { id: "asc" } } },
       orderBy: [{ startDate: "desc" }, { id: "desc" }],
     }),
     prisma.complianceItem.findMany({
@@ -37,6 +37,18 @@ export async function library(now = new Date()) {
     prisma.user.findMany({ where: { role: { in: ["admin", "member"] }, deactivatedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.production.findMany({ select: { id: true, name: true, startDate: true }, orderBy: [{ startDate: "desc" }, { id: "desc" }], take: 400 }),
     prisma.job.findMany({ select: { id: true, number: true, title: true }, orderBy: { id: "desc" }, take: 400 }),
+    // Won BD deals, to start a case study from (brief: "pull from BD")
+    prisma.opportunity.findMany({
+      where: { stage: "won" },
+      select: {
+        id: true, title: true, type: true, value: true, closeDate: true, description: true,
+        client: { select: { name: true, type: true } },
+        production: { select: { id: true, name: true, venue: true, startDate: true, endDate: true, venueRef: { select: { name: true } } } },
+        job: { select: { id: true, number: true, title: true, startDate: true, endDate: true } },
+        caseStudies: { select: { id: true } },
+      },
+      orderBy: [{ closeDate: "desc" }, { id: "desc" }], take: 200,
+    }),
   ]);
   return {
     answers: answers.map(a => ({ ...a, status: answerStatus(a, now), reviewDue: reviewDue(a) })),
@@ -51,6 +63,12 @@ export async function library(now = new Date()) {
       saved: !!e.companyProfile,
     })),
     cvs, staff, productions, jobs,
+    deals: deals.map(d => ({
+      id: d.id, title: d.title, type: d.type, closeDate: d.closeDate, client: d.client?.name ?? null, clientType: d.client?.type ?? null,
+      venue: d.production?.venueRef?.name ?? d.production?.venue ?? null,
+      startDate: d.production?.startDate ?? d.job?.startDate ?? null, endDate: d.production?.endDate ?? d.job?.endDate ?? null,
+      productionId: d.production?.id ?? null, jobId: d.job?.id ?? null, summary: d.description, used: d.caseStudies.length > 0,
+    })),
   };
 }
 export type LibraryData = Awaited<ReturnType<typeof library>>;
@@ -107,6 +125,11 @@ export async function caseFields(b: Record<string, unknown>, creating: boolean):
     if (id !== null && (Number.isNaN(id) || !(await prisma.job.count({ where: { id } })))) return { error: "Unknown job" };
     data.jobId = id;
   }
+  if (has("opportunityId")) {
+    const id = intOrNull(b.opportunityId);
+    if (id !== null && (Number.isNaN(id) || !(await prisma.opportunity.count({ where: { id } })))) return { error: "Unknown BD deal" };
+    data.opportunityId = id;
+  }
   if (has("okToName")) data.okToName = b.okToName === true;
   if ("archived" in b) data.archived = !!b.archived;
   return { data };
@@ -161,13 +184,15 @@ export function profileFields(b: Record<string, unknown>): Fields {
 const PHOTO = ["image/jpeg", "image/png", "image/webp"];
 const DOC = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"];
 
-/** Add a photo to a case study. */
+/** Add a photo, or a document (a client's letter, a plan, a report: PDF or Word), to a case study.
+ *  Its files carry the case study's sector tags, so they're found by sector with it. */
 export async function addCasePhoto(caseStudyId: number, file: File) {
-  if (!PHOTO.includes(file.type)) return { error: "Upload a JPEG, PNG or WebP picture" };
-  if (file.size > 15 * 1024 * 1024) return { error: "That picture is too big (15 MB at most)" };
-  if ((await prisma.caseStudyPhoto.count({ where: { caseStudyId } })) >= 12) return { error: "12 photos at most per case study" };
+  const kind = PHOTO.includes(file.type) ? "photo" : DOC.includes(file.type) ? "document" : null;
+  if (!kind) return { error: "Upload a picture (JPEG, PNG or WebP) or a document (PDF or Word)" };
+  if (file.size > 15 * 1024 * 1024) return { error: "That file is too big (15 MB at most)" };
+  if ((await prisma.caseStudyPhoto.count({ where: { caseStudyId, kind } })) >= 12) return { error: `12 ${kind}s at most per case study` };
   const saved = await saveFile("tender-library", file.name, Buffer.from(await file.arrayBuffer()), file.type);
-  await prisma.caseStudyPhoto.create({ data: { caseStudyId, name: file.name.slice(0, 160), mime: file.type, fileKey: saved.key, data: saved.base64 ?? "" } });
+  await prisma.caseStudyPhoto.create({ data: { caseStudyId, kind, name: file.name.slice(0, 160), mime: file.type, fileKey: saved.key, data: saved.base64 ?? "" } });
   return { ok: true };
 }
 

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { BUILD_STAGES } from "@/lib/buildStages";
 
 /** A company space's sign-in look (e.g. /tws): its name, logo and colours, and where to go afterwards. */
 export type LoginBrand = { name: string; shortName: string; logo: string | null; accent: string; accentInk: string; home: string };
@@ -42,8 +41,8 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
   }
 
   // A company's own sign-in page (e.g. /tws), in the same look as its space in the Hub: the night top
-  // bar with the accent rule and logo tiles, warm paper, square cards, Montserrat with wide Josefin caps,
-  // and the build stages as a strip. The --tws-* tokens and fonts are set by the page around this.
+  // bar with the accent rule and logo tiles, warm paper, square cards and Montserrat with wide Josefin caps.
+  // The --tws-* tokens and fonts are set by the page around this.
   if (brand) {
     const caps: React.CSSProperties = { fontFamily: "var(--tws-caps-font), var(--tws-font), sans-serif", letterSpacing: "0.3em", textTransform: "uppercase" };
     const fieldCls = "w-full px-3.5 py-3 text-[15px] focus:outline-none focus:ring-2";
@@ -75,15 +74,6 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
               <h2 className="m-0 font-extrabold tracking-tight" style={{ fontSize: "clamp(1.9rem, 3.6vw, 2.8rem)", lineHeight: 1.1, textWrap: "balance" }}>{greeting}. Sign in to the workshop.</h2>
               <p className="text-[15px] m-0" style={{ color: "var(--tws-muted)" }}>Builds, the planner, materials and everything else for the shop floor, in one place.</p>
             </div>
-            {/* The build stages, as on the build board */}
-            <ol aria-label="Build stages" className="hidden sm:flex flex-wrap gap-1 m-0 p-0 list-none">
-              {BUILD_STAGES.map((st, i) => (
-                <li key={st.key} className="px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap"
-                  style={i < 5 ? { background: "var(--tws-char)", color: "#fff" } : i === 5 ? { background: "var(--tws-accent)", color: "var(--tws-ink)" } : { background: "var(--tws-tint)", color: "#4e545b" }}>
-                  {st.label}
-                </li>
-              ))}
-            </ol>
           </section>
 
           {/* Sign in, as a space card */}

@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { canAccess, parsePerms } from "@/lib/permissions";
+import { answerStatus } from "@/lib/tenderLibraryCore";
 import { isOutcome, isSource, isTenderStage, parseChecks, CHECKS, isScore, ukLocal, type Checks } from "@/lib/tendersCore";
 
 export type TenderViewer = { userId: number; role: string; full: boolean };
@@ -157,6 +158,11 @@ export async function setMembers(tenderId: number, raw: unknown): Promise<string
 }
 
 /** Library health: compliance items (insurances, policies…) past their date. Case studies join in stage 2. */
+/** Library health: expired register items plus library answers due a review (stage 2). */
 export async function outOfDateCount(now = new Date()) {
-  return prisma.complianceItem.count({ where: { archived: false, OR: [{ expiresAt: { lt: now } }, { expiresAt: null, reviewAt: { lt: now } }] } });
+  const [register, answers] = await Promise.all([
+    prisma.complianceItem.count({ where: { archived: false, OR: [{ expiresAt: { lt: now } }, { expiresAt: null, reviewAt: { lt: now } }] } }),
+    prisma.libraryAnswer.findMany({ where: { archived: false }, select: { reviewedAt: true, reviewMonths: true } }),
+  ]);
+  return register + answers.filter(a => answerStatus(a, now) === "review").length;
 }

@@ -33,7 +33,7 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
       show: (v, can) => can("bd") || can("sales"), subShow: { "/bd": (v, can) => can("bd"), "/sales": (v, can) => can("sales"), "/sales?tab=tasks": (v, can) => can("sales") } },
     // Tenders and bids (build brief, 4 Dec 2026): directors and BD; others reach the bids they're on by link
     { key: "tenders", label: "Tenders and bids", href: "/tenders", icon: "FileText", match: ["/tenders"], keywords: ["tender", "bid", "itt", "procurement"],
-      subs: [{ label: "Pipeline", href: "/tenders", keywords: ["tenders"] }], show: (v, can) => staff(v) && can("bd") },
+      subs: [{ label: "Pipeline", href: "/tenders", keywords: ["tenders"] }, { label: "Answer library", href: "/tenders/library", keywords: ["case studies", "bid cvs", "company profile", "library"] }], show: (v, can) => staff(v) && can("bd") },
   ] },
   { label: "Money", items: [
     { key: "finance", label: "Finance", href: "/finance", icon: "PoundSterling", count: "finance", match: ["/finance"],
@@ -95,6 +95,16 @@ export function navPages(groups: NavGroup[]): { label: string; href: string; wor
     ...(i.subs ?? []).filter(s => s.label !== i.label).map(s => ({ label: `${i.label} › ${s.label}`, href: s.href, words: [s.label, ...(s.keywords ?? [])].join(" ").toLowerCase() })),
   ]));
 }
+
+// The top of Tenders and bids (brief, "Section menu (top level)"): the pipeline, then the library's
+// tabs (stage 2). Find new, Calendar and Results arrive with later stages.
+export const TENDER_TOP_GROUPS = [
+  { label: "Tenders", sections: [{ key: "pipeline", label: "Pipeline" }] },
+  { label: "Library", sections: [
+    { key: "answers", label: "Answer library" }, { key: "cases", label: "Case studies" }, { key: "policies", label: "Policies and certificates" },
+    { key: "profile", label: "Company profile" }, { key: "cvs", label: "CVs" },
+  ] },
+];
 
 // A bid's sections (build brief): stage 1 has Overview and Go / no-go; the rest arrive stage by stage.
 export const TENDER_GROUPS = [

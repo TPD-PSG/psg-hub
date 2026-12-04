@@ -24,7 +24,7 @@ Above the board you can see:
 - **Closing in 7 days**: open tenders that close this week, with the first one named.
 - **In play**: the value of everything not yet in Result. Frameworks are left out, because their headline value isn't ours to win.
 - **Win rate**: tenders won out of those won or lost in the last 12 months.
-- **Library health**: insurances, accreditations and policies on the compliance register that are past their date.
+- **Library health**: insurances, accreditations and policies on the compliance register that are past their date, plus library answers due a review.
 
 An amber **Decide today** banner shows when a tender closes in 3 days or fewer and nobody has decided go or no-go.
 
@@ -68,6 +68,16 @@ On the Overview, log the hours you spend on a bid (in quarter hours). The total 
 
 The bid lead and the bid team get a Hub notification 7, 3 and 1 days before a tender closes and on the day. They get one 3 and 1 days before clarification questions close and on the day. A tender with no lead or team reminds the admins.
 
+## The library
+
+Open **Tenders and bids → Answer library** (directors and BD). Write each thing once and reuse it in every bid. It has five tabs:
+
+- **Answers**: the answers we give in most bids (approach, health and safety, sustainability, social value, EDI and so on). Each has a topic, an owner and a review date. Answers are reviewed every 6 months unless you change it on the answer. Past that date an answer shows **Review due** until someone ticks "I've reviewed it". Leave [square brackets] for anything that changes from bid to bid. **Archive** takes an answer out of the library without deleting it.
+- **Case studies**: past events we'd point a buyer to. Add the client, venue, dates, audience size, sector tags, what we did and the results, and up to 12 photos (add photos once it's saved). Link it to its production or job. Tick **The client has said we can name them** only when they have; until then it shows **Not cleared to name**.
+- **Policies and certificates**: read straight from the compliance register, with each item's status. Renew or upload there and every bid sees it.
+- **Company profile**: the facts supplier questionnaires ask for, one per company: registered name, company, VAT and ICO numbers, addresses, website, bids email, year founded, employees, a short "about us", and turnover for the last few years (typed from the accounts until the Sage link exists). A company starts from its name, address and phone in Hub settings.
+- **CVs**: a short bid CV for each person we put forward, with their role, experience and qualifications, and their CV file (PDF or Word).
+
 ## Coming next
 
-The answer library, the buyer's questions with AI drafts, the buyer's forms and the proposal PDF (the bid builder) arrive in later stages.
+The bid builder comes next: the buyer's questions with AI drafts that use the library, the buyer's forms filled from the company profile and register, and the proposal PDF.

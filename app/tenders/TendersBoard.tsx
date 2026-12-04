@@ -55,7 +55,7 @@ export default function TendersBoard({ initial }: { initial: BoardData }) {
         <StatTile label="In play" value={shortMoney(stats.inPlay) || "£0"} line="excludes frameworks" />
         <StatTile label="Win rate" value={stats.winRate == null ? "–" : `${stats.winRate}%`} line={stats.decidedCount ? `last 12 months · ${stats.decidedCount} decided` : "last 12 months · no results yet"} />
         {initial.outOfDate != null && (
-          <StatTile label="Library health" value={`${initial.outOfDate} out of date`} tone={initial.outOfDate ? "warn" : undefined} line="insurances, accreditations, policies" href="/compliance" />
+          <StatTile label="Library health" value={`${initial.outOfDate} out of date`} tone={initial.outOfDate ? "warn" : undefined} line="register items and library answers" href="/tenders/library" />
         )}
       </div>
 

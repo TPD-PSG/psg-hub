@@ -13,6 +13,8 @@ model User {
   tendersDecided      Tender[]             @relation("TenderDecidedBy")
   tenderMemberships   TenderMember[]
   tenderTime          TenderTime[]
+  libraryAnswers      LibraryAnswer[]      @relation("LibraryAnswerOwner")
+  bidCvs              BidCv[]
   rentalChecksDone    RentalCheckRecord[]  @relation("RentalCheckBy")
   rentalRepairsOpened RentalRepair[]       @relation("RentalRepairBy")
   rentalRepairsClosed RentalRepair[]       @relation("RentalRepairClosedBy")
@@ -118,6 +120,7 @@ model User {
 
 model Production {
   id                  Int          @id @default(autoincrement())
+  caseStudies         CaseStudy[]
   rentalHires         RentalHire[]
   name                String
   logoUrl             String?
@@ -512,6 +515,7 @@ model Opportunity {
 // A company in the group (deals, productions and revenue targets belong to one). Admins manage them.
 model Entity {
   id                  Int                  @id @default(autoincrement())
+  companyProfile      CompanyProfile?
   rentalRepairs       RentalRepair[]
   financeFlags        FinanceFlag[]
   name                String               @unique
@@ -1453,6 +1457,7 @@ model QuoteTemplate {
 // Run move… Costs and staff time are logged against it; its price comes from the accepted quote.
 model Job {
   id              Int               @id @default(autoincrement())
+  caseStudies     CaseStudy[]
   number          String            @unique // J-2026-001
   title           String
   jobType         String            @default("pm")
@@ -3465,4 +3470,99 @@ model TenderMatch {
 
   @@unique([source, externalId])
   @@index([status])
+}
+
+// ── Tenders and bids, stage 2: the library (4 Dec 2026) ─────────────────────────────────────────
+// Write it once, reuse it in every bid. Answers are reviewed every 6 months by default (Toby, 4 Dec).
+model LibraryAnswer {
+  id           Int       @id @default(autoincrement())
+  title        String
+  topic        String // approach | hs | sustainability | social | edi | delivery | compliance | team | other
+  text         String    @default("")
+  ownerId      Int?
+  owner        User?     @relation("LibraryAnswerOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  reviewMonths Int       @default(6)
+  timesUsed    Int       @default(0) // bids it went into (stage 3 counts them)
+  avgScore     Float? // buyers' average score as a % (stage 6)
+  archived     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+// A past event we can point to in a bid; only named in a bid when the client has said OK
+model CaseStudy {
+  id           Int              @id @default(autoincrement())
+  title        String
+  client       String?
+  venue        String?
+  startDate    DateTime?
+  endDate      DateTime?
+  audience     Int? // audience size
+  sectors      String? // comma-separated tags, e.g. "festival, council"
+  whatWeDid    String?
+  results      String? // outcome, figures, client quote
+  productionId Int?
+  production   Production?      @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  jobId        Int?
+  job          Job?             @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  okToName     Boolean          @default(false) // the client has agreed we can name them
+  archived     Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  photos       CaseStudyPhoto[]
+}
+
+model CaseStudyPhoto {
+  id          Int       @id @default(autoincrement())
+  caseStudyId Int
+  caseStudy   CaseStudy @relation(fields: [caseStudyId], references: [id], onDelete: Cascade)
+  name        String
+  mime        String
+  fileKey     String?
+  data        String    @default("")
+  createdAt   DateTime  @default(now())
+
+  @@index([caseStudyId])
+}
+
+// The facts every supplier questionnaire asks, one per company
+model CompanyProfile {
+  id                Int      @id @default(autoincrement())
+  entityId          Int      @unique
+  entity            Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  legalName         String?
+  companyNumber     String?
+  vatNumber         String?
+  icoNumber         String?
+  registeredAddress String?
+  tradingAddress    String?
+  website           String?
+  email             String?
+  phone             String?
+  founded           Int? // year
+  employees         Int?
+  about             String? // short description for "about us"
+  turnover          String? // JSON [{ year, amount }], typed in until the Sage link exists
+  updatedAt         DateTime @updatedAt
+}
+
+// A bid CV: a person's role, experience and qualifications, with their CV file if there is one
+model BidCv {
+  id             Int       @id @default(autoincrement())
+  name           String
+  role           String?
+  userId         Int?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  summary        String?
+  experience     String?
+  qualifications String?
+  reviewedAt     DateTime?
+  fileName       String?
+  fileMime       String?
+  fileKey        String?
+  fileData       String?
+  archived       Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 }

@@ -3,7 +3,8 @@
 // Final Approval (TWS stage rework step 5): each finished piece is photographed and sent to the
 // designer, who approves it or says it requires attention. Then put it right, re-photograph it and
 // send it again. The PM can record an approval the designer gave in person. For PSG staff on the
-// stage page and staff logins in My work.
+// stage page and staff logins in My work. Photos are live pictures (the camera), except that the
+// build's PM, workshop managers and admins can also upload one already taken.
 import { useCallback, useEffect, useState } from "react";
 import { alertDialog } from "@/components/Dialogs";
 import { card, h2, muted, input, label as lbl, btnSolid, btnLine } from "@/lib/twsUi";
@@ -94,7 +95,21 @@ export default function FinalApprovalPanel({ jobId, onChange }: { jobId: number;
                   {!p.sendWhy && (
                     <div className="flex flex-col gap-2 p-3" style={{ background: "var(--tws-tint)" }}>
                       <label style={lbl} htmlFor={`fa-photo-${p.id}`}>{p.status === "attention" ? "New photo, once it's put right" : "Photo of the finished piece"}</label>
-                      <input id={`fa-photo-${p.id}`} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => setFile({ ...file, [p.id]: e.target.files?.[0] ?? null })} />
+                      {/* Live pictures only (the camera opens on phones); the build's PM, workshop managers and
+                          admins can also upload a photo already taken (5 Dec 2026) */}
+                      {data.me.pm ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label style={btnLine} className="cursor-pointer">Take a photo
+                            <input id={`fa-photo-${p.id}`} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={e => setFile({ ...file, [p.id]: e.target.files?.[0] ?? null })} />
+                          </label>
+                          <label style={btnLine} className="cursor-pointer">Upload a photo
+                            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={`Upload a photo of ${p.label}`} onChange={e => setFile({ ...file, [p.id]: e.target.files?.[0] ?? null })} />
+                          </label>
+                          {file[p.id] && <span className="text-sm" style={muted}>{file[p.id]!.name}</span>}
+                        </div>
+                      ) : (
+                        <input id={`fa-photo-${p.id}`} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => setFile({ ...file, [p.id]: e.target.files?.[0] ?? null })} />
+                      )}
                       <label style={lbl} htmlFor={`fa-note-${p.id}`}>Note to the designer (optional)</label>
                       <textarea id={`fa-note-${p.id}`} rows={2} maxLength={2000} style={input} value={note[p.id] ?? ""} onChange={e => setNote({ ...note, [p.id]: e.target.value })} placeholder={p.status === "attention" ? "e.g. Repainted the base darker as asked" : "e.g. Shown under workshop lights"} />
                       <div><button type="button" style={btnSolid} disabled={busy || !file[p.id]} onClick={() => send(p)}>{p.status === "attention" ? "Send it again" : "Send to the designer"}</button></div>

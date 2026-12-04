@@ -137,3 +137,25 @@ ${sources.map(s => `- ${s.key}: ${s.label}`).join("\n")}
 
 Choose a profile, insurance, policy or accreditation source only when the field asks for exactly that. Use declaration for statements we must confirm or declare (exclusion grounds, non-collusion, conflicts of interest, yes/no confirmations). Use manual for everything else, including prices and anything about this particular contract. Don't fill in any values.${isExcel ? " Give the anchor cell where each answer should be typed." : ""}`;
 }
+
+// ── The proposal's executive summary (stage 5) ────────────────────────────────
+
+export const SUMMARY_SYSTEM = `You write the executive summary at the front of a tender proposal for Production Solutions Group (PSG), an event management and production company in Stoke-on-Trent. Write in plain British English, in the first person plural ("we"), for the buyer's evaluation panel: why we understand what they want, what we will do, and why we are a safe pair of hands.
+
+Rules you must follow:
+- Use only the facts in the material you are given: the tender, our answers to the buyer's questions and the company facts. Never invent facts, figures, names, clients, venues, dates, prices, qualifications, accreditations or case studies.
+- Where the summary needs something you haven't been given, write a short placeholder in square brackets saying what is needed, e.g. [number of events delivered last year].
+- Keep any [square bracket] placeholders that are already in the material.
+- About 250 to 350 words. Plain paragraphs; one short list is fine if it helps.
+- Reply with the summary text only: no heading, no preamble, no notes to the reader.`;
+
+export function summaryPrompt(d: { tender: { title: string; buyer: string | null; summary: string | null; venue: string | null }; answers: { number: string; wording: string; answer: string }[]; profile: string | null; current: string }) {
+  return [
+    `Tender: ${d.tender.title}${d.tender.buyer ? `, for ${d.tender.buyer}` : ""}.${d.tender.venue ? ` Venue: ${d.tender.venue}.` : ""}`,
+    d.tender.summary ? `What the buyer wants: ${d.tender.summary}` : null,
+    d.answers.length ? `Our answers to the buyer's questions:\n\n${d.answers.map(a => `--- Question ${a.number}: ${a.wording} ---\n${a.answer.slice(0, 3000)}`).join("\n\n")}` : "We haven't answered the buyer's questions yet.",
+    d.profile ? `Company facts:\n${d.profile}` : null,
+    d.current.trim() ? `The current draft (improve it, keeping what's good):\n${d.current}` : null,
+    "Write the executive summary now.",
+  ].filter(Boolean).join("\n\n");
+}

@@ -20,6 +20,7 @@ model User {
   bidQuestionsOked    BidQuestion[]        @relation("BidQuestionApprover")
   bidAnswerVersions   BidAnswerVersion[]
   bidFormFields       BidFormField[]
+  proposalVersions    ProposalVersion[]    @relation("ProposalVersionBy")
   bidCvs              BidCv[]
   rentalChecksDone    RentalCheckRecord[]  @relation("RentalCheckBy")
   rentalRepairsOpened RentalRepair[]       @relation("RentalRepairBy")
@@ -3389,46 +3390,48 @@ model StaffingCoster {
 // result. Directors and BD (the bd module) see them all; anyone else only the bids they're on.
 // The Hub never submits a bid or signs in to a portal; no portal passwords are stored.
 model Tender {
-  id             Int             @id @default(autoincrement())
-  title          String
-  buyer          String?
-  source         String          @default("manual") // manual | find_a_tender | contracts_finder
-  noticeUrl      String?
-  portal         String? // In-tend, The Chest, Atamis, Panacea…
-  portalRef      String?
-  value          Float? // estimated contract value, ex VAT
-  framework      Boolean         @default(false) // frameworks don't count in "value in play"
-  closesAt       DateTime? // closing date and time
-  clarifyBy      DateTime? // clarification (enquiries) deadline
-  contractStart  DateTime?
-  contractEnd    DateTime?
-  cpv            String? // CPV codes, comma-separated
-  venue          String?
-  summary        String? // what the buyer wants
-  awardCriteria  String? // e.g. "Quality 60% · Price 40%"
-  stage          String          @default("watching") // watching | deciding | bidding | submitted | result
-  leadId         Int?
-  lead           User?           @relation("TenderLead", fields: [leadId], references: [id], onDelete: SetNull)
-  checks         String? // go / no-go: JSON { fit: { score, note }, … } (lib/tendersCore.ts)
-  decision       String? // go | nogo
-  decisionReason String?
-  decidedById    Int?
-  decidedBy      User?           @relation("TenderDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
-  decidedAt      DateTime?
-  outcome        String? // won | lost | withdrawn | nogo (in Result)
-  resultAt       DateTime?
-  notes          String?
-  createdById    Int?
-  createdBy      User?           @relation("TenderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  members        TenderMember[]
-  time           TenderTime[]
-  documents      BuyerDocument[]
-  questions      BidQuestion[]
-  bidEntityId    Int? // the company we're bidding as (its profile fills the forms)
-  bidEntity      Entity?         @relation("TenderBidEntity", fields: [bidEntityId], references: [id], onDelete: SetNull)
-  forms          BidForm[]
+  id               Int               @id @default(autoincrement())
+  title            String
+  buyer            String?
+  source           String            @default("manual") // manual | find_a_tender | contracts_finder
+  noticeUrl        String?
+  portal           String? // In-tend, The Chest, Atamis, Panacea…
+  portalRef        String?
+  value            Float? // estimated contract value, ex VAT
+  framework        Boolean           @default(false) // frameworks don't count in "value in play"
+  closesAt         DateTime? // closing date and time
+  clarifyBy        DateTime? // clarification (enquiries) deadline
+  contractStart    DateTime?
+  contractEnd      DateTime?
+  cpv              String? // CPV codes, comma-separated
+  venue            String?
+  summary          String? // what the buyer wants
+  awardCriteria    String? // e.g. "Quality 60% · Price 40%"
+  stage            String            @default("watching") // watching | deciding | bidding | submitted | result
+  leadId           Int?
+  lead             User?             @relation("TenderLead", fields: [leadId], references: [id], onDelete: SetNull)
+  checks           String? // go / no-go: JSON { fit: { score, note }, … } (lib/tendersCore.ts)
+  decision         String? // go | nogo
+  decisionReason   String?
+  decidedById      Int?
+  decidedBy        User?             @relation("TenderDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt        DateTime?
+  outcome          String? // won | lost | withdrawn | nogo (in Result)
+  resultAt         DateTime?
+  notes            String?
+  createdById      Int?
+  createdBy        User?             @relation("TenderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  members          TenderMember[]
+  time             TenderTime[]
+  documents        BuyerDocument[]
+  questions        BidQuestion[]
+  bidEntityId      Int? // the company we're bidding as (its profile fills the forms)
+  bidEntity        Entity?           @relation("TenderBidEntity", fields: [bidEntityId], references: [id], onDelete: SetNull)
+  forms            BidForm[]
+  proposalSections ProposalSection[]
+  proposalVersions ProposalVersion[]
 
   @@index([stage])
   @@index([closesAt])
@@ -3488,19 +3491,20 @@ model TenderMatch {
 // ── Tenders and bids, stage 2: the library (4 Dec 2026) ─────────────────────────────────────────
 // Write it once, reuse it in every bid. Answers are reviewed every 6 months by default (Toby, 4 Dec).
 model LibraryAnswer {
-  id           Int       @id @default(autoincrement())
-  title        String
-  topic        String // approach | hs | sustainability | social | edi | delivery | compliance | team | other
-  text         String    @default("")
-  ownerId      Int?
-  owner        User?     @relation("LibraryAnswerOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  reviewedAt   DateTime?
-  reviewMonths Int       @default(6)
-  timesUsed    Int       @default(0) // bids it went into (stage 3 counts them)
-  avgScore     Float? // buyers' average score as a % (stage 6)
-  archived     Boolean   @default(false)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id               Int               @id @default(autoincrement())
+  title            String
+  topic            String // approach | hs | sustainability | social | edi | delivery | compliance | team | other
+  text             String            @default("")
+  ownerId          Int?
+  owner            User?             @relation("LibraryAnswerOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  reviewedAt       DateTime?
+  reviewMonths     Int               @default(6)
+  timesUsed        Int               @default(0) // bids it went into (stage 3 counts them)
+  avgScore         Float? // buyers' average score as a % (stage 6)
+  archived         Boolean           @default(false)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  proposalSections ProposalSection[]
 }
 
 // A past event we can point to in a bid; only named in a bid when the client has said OK
@@ -3606,33 +3610,34 @@ model BuyerDocument {
 
 // One question from the buyer, with our current answer. Ready only once someone approves it.
 model BidQuestion {
-  id           Int                @id @default(autoincrement())
-  tenderId     Int
-  tender       Tender             @relation(fields: [tenderId], references: [id], onDelete: Cascade)
-  number       String // as the buyer numbers it, e.g. "3.2"
-  wording      String // exactly as the buyer wrote it
-  weighting    Float? // % of the score
-  wordLimit    Int?
-  charLimit    Int?
-  guidance     String? // what the documents say the answer must cover (from AI reading, editable)
-  sortOrder    Int                @default(0)
-  ownerId      Int?
-  owner        User?              @relation("BidQuestionOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  dueAt        DateTime?
-  status       String             @default("not_started") // not_started | drafted | library | review | ready
-  answer       String             @default("")
-  libraryUsed  String? // JSON ids of library answers inserted
-  casesUsed    String? // JSON ids of case studies inserted
-  check        String? // JSON { at, gaps: [] } from the last "Check against question"
-  reviewerId   Int?
-  reviewer     User?              @relation("BidQuestionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
-  reviewNote   String?
-  approvedById Int?
-  approvedBy   User?              @relation("BidQuestionApprover", fields: [approvedById], references: [id], onDelete: SetNull)
-  approvedAt   DateTime?
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
-  versions     BidAnswerVersion[]
+  id               Int                @id @default(autoincrement())
+  tenderId         Int
+  tender           Tender             @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  number           String // as the buyer numbers it, e.g. "3.2"
+  wording          String // exactly as the buyer wrote it
+  weighting        Float? // % of the score
+  wordLimit        Int?
+  charLimit        Int?
+  guidance         String? // what the documents say the answer must cover (from AI reading, editable)
+  sortOrder        Int                @default(0)
+  ownerId          Int?
+  owner            User?              @relation("BidQuestionOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  dueAt            DateTime?
+  status           String             @default("not_started") // not_started | drafted | library | review | ready
+  answer           String             @default("")
+  libraryUsed      String? // JSON ids of library answers inserted
+  casesUsed        String? // JSON ids of case studies inserted
+  check            String? // JSON { at, gaps: [] } from the last "Check against question"
+  reviewerId       Int?
+  reviewer         User?              @relation("BidQuestionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewNote       String?
+  approvedById     Int?
+  approvedBy       User?              @relation("BidQuestionApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  versions         BidAnswerVersion[]
+  proposalSections ProposalSection[]
 
   @@index([tenderId, sortOrder])
 }
@@ -3689,4 +3694,48 @@ model BidFormField {
   updatedAt        DateTime        @updatedAt
 
   @@index([formId])
+}
+
+// Tenders and bids, stage 5 (4 Dec 2026): the proposal document. An ordered outline of sections;
+// each one either pulls live content (a question's answer, a library answer, case studies, CVs,
+// the company profile, in-date policies) or holds its own text. Changing an answer in Questions
+// changes the proposal too. Each PDF made is kept as a version.
+model ProposalSection {
+  id              Int            @id @default(autoincrement())
+  tenderId        Int
+  tender          Tender         @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  sortOrder       Int            @default(0)
+  kind            String         @default("text") // cover | summary | about | question | library | cases | team | policies | price | text
+  title           String
+  subtitle        String? // e.g. the buyer's name on the cover, or a line under the heading
+  text            String         @default("") // own text (summary, text, price) or an intro above pulled content
+  questionId      Int?
+  question        BidQuestion?   @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  libraryAnswerId Int?
+  libraryAnswer   LibraryAnswer? @relation(fields: [libraryAnswerId], references: [id], onDelete: SetNull)
+  caseIds         String? // JSON ids of case studies
+  cvIds           String? // JSON ids of bid CVs
+  imageName       String?
+  imageMime       String?
+  imageKey        String?
+  imageData       String         @default("")
+  updatedAt       DateTime       @updatedAt
+  createdAt       DateTime       @default(now())
+
+  @@index([tenderId, sortOrder])
+}
+
+model ProposalVersion {
+  id          Int      @id @default(autoincrement())
+  tenderId    Int
+  tender      Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  name        String
+  size        Int      @default(0)
+  fileKey     String?
+  data        String   @default("")
+  createdById Int?
+  createdBy   User?    @relation("ProposalVersionBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([tenderId, createdAt])
 }

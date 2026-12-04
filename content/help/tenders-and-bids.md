@@ -129,6 +129,26 @@ Directors, BD and the bid lead can delete forms. The Hub never submits anything;
 
 The company profile now also has the **Central Digital Platform ID**, which most supplier questionnaires ask for.
 
+## Proposal
+
+**Proposal** builds the document you upload with your answers: a PSG-branded PDF, landscape A4. Choose **Start the proposal** for the usual outline: a cover, an executive summary, about us, a section for each question, your team, case studies, health and safety, and the price. Change any of it after.
+
+The outline on the left lists the sections in order, numbered after the cover. Under each heading it says where the words come from:
+
+- **From Question 1** (and so on): the current answer from Questions. Change the answer there and the proposal changes too. A section whose answer isn't approved yet says so.
+- **From library**: a library answer, or (for About us) the company profile's "about us", with when we were founded, how many people and our turnover.
+- **Picked from library**: the case studies you tick. A client is only named once they've said OK.
+- **From CVs**: the people you tick, with their role, summary and qualifications.
+- **From the compliance register**: in-date insurance, accreditations, certificates and policies. Anything expired is left out.
+- **From pricing schedule**: the filled-in pricing form on Forms, if there is one, under anything you write.
+- **Written for this bid**: words you type here, like the executive summary.
+
+Choose a section to see it as a page of the proposal, and edit it underneath. In the words box, a blank line starts a new paragraph, a line starting "- " is a bullet, and a line starting "## " is a subheading. **Add a picture** (PNG or JPEG, or drag one on) to put a room plan, CAD drawing or photo beside the words. On the executive summary, **Draft with AI** writes one from the tender, your answers and the company facts. It never makes up facts: anything it needs and wasn't given is left as a [placeholder]. Check it, then save.
+
+Drag sections up and down the outline (or use the arrows) to change the order; the cover stays first. **Add section** adds another question, a library answer, your own text and so on. **Take out** removes a section from the proposal; the answer, case study or CV it used isn't touched.
+
+The count at the top shows any [placeholders] still to fill. **Preview whole proposal** opens the PDF to read through. **Download PDF** saves it and keeps a copy under **Saved PDFs**, so there's a record of what was sent. Directors, BD and the bid lead can delete saved PDFs.
+
 ## Coming next
 
-Next: the proposal, a PSG-branded PDF built from the same answers.
+Next: results and feedback, so the library learns which answers score well.

@@ -19,6 +19,7 @@ model User {
   bidQuestionsReview  BidQuestion[]        @relation("BidQuestionReviewer")
   bidQuestionsOked    BidQuestion[]        @relation("BidQuestionApprover")
   bidAnswerVersions   BidAnswerVersion[]
+  bidFormFields       BidFormField[]
   bidCvs              BidCv[]
   rentalChecksDone    RentalCheckRecord[]  @relation("RentalCheckBy")
   rentalRepairsOpened RentalRepair[]       @relation("RentalRepairBy")
@@ -521,6 +522,7 @@ model Opportunity {
 model Entity {
   id                  Int                  @id @default(autoincrement())
   companyProfile      CompanyProfile?
+  tendersBidAs        Tender[]             @relation("TenderBidEntity")
   rentalRepairs       RentalRepair[]
   financeFlags        FinanceFlag[]
   name                String               @unique
@@ -2613,25 +2615,26 @@ model EquipmentCheckRecord {
 // policies, certificates and registrations. One register for the group; each item records which
 // company owns it (none = group-wide). Staff see and download; admins and the item's owner manage.
 model ComplianceItem {
-  id        Int                  @id @default(autoincrement())
-  entityId  Int? // the company it belongs to; null = the whole group
-  entity    Entity?              @relation(fields: [entityId], references: [id], onDelete: SetNull)
-  category  String // insurance | accreditation | policy | certificate | registration | other
-  name      String
-  issuer    String? // insurer, scheme or body
-  reference String? // policy or certificate number
-  cover     String? // e.g. "£10m public liability"
-  validFrom DateTime?
-  expiresAt DateTime? // renewal date (insurances, accreditations)
-  reviewAt  DateTime? // next review (policies)
-  version   String? // e.g. "v3, Nov 2026" for a policy
-  ownerId   Int?
-  owner     User?                @relation("ComplianceOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  notes     String?
-  archived  Boolean              @default(false)
-  createdAt DateTime             @default(now())
-  updatedAt DateTime             @updatedAt
-  documents ComplianceDocument[]
+  id            Int                  @id @default(autoincrement())
+  entityId      Int? // the company it belongs to; null = the whole group
+  entity        Entity?              @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  category      String // insurance | accreditation | policy | certificate | registration | other
+  name          String
+  issuer        String? // insurer, scheme or body
+  reference     String? // policy or certificate number
+  cover         String? // e.g. "£10m public liability"
+  validFrom     DateTime?
+  expiresAt     DateTime? // renewal date (insurances, accreditations)
+  reviewAt      DateTime? // next review (policies)
+  version       String? // e.g. "v3, Nov 2026" for a policy
+  ownerId       Int?
+  owner         User?                @relation("ComplianceOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  notes         String?
+  archived      Boolean              @default(false)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  documents     ComplianceDocument[]
+  bidFormFields BidFormField[]
 
   @@index([entityId])
   @@index([expiresAt])
@@ -3423,6 +3426,9 @@ model Tender {
   time           TenderTime[]
   documents      BuyerDocument[]
   questions      BidQuestion[]
+  bidEntityId    Int? // the company we're bidding as (its profile fills the forms)
+  bidEntity      Entity?         @relation("TenderBidEntity", fields: [bidEntityId], references: [id], onDelete: SetNull)
+  forms          BidForm[]
 
   @@index([stage])
   @@index([closesAt])
@@ -3542,6 +3548,7 @@ model CompanyProfile {
   companyNumber     String?
   vatNumber         String?
   icoNumber         String?
+  cdpId             String? // Central Digital Platform unique identifier (Procurement Act 2023)
   registeredAddress String?
   tradingAddress    String?
   website           String?
@@ -3592,6 +3599,7 @@ model BuyerDocument {
   uploadedById Int?
   uploadedBy   User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   createdAt    DateTime  @default(now())
+  forms        BidForm[]
 
   @@index([tenderId])
 }
@@ -3641,4 +3649,44 @@ model BidAnswerVersion {
   createdAt  DateTime    @default(now())
 
   @@index([questionId, createdAt])
+}
+
+// Tenders and bids, stage 4 (4 Dec 2026): the buyer's forms (supplier questionnaire, pricing
+// schedule, form of tender, declarations). Each field says where its value came from and whether
+// it was filled from the Hub, attached from the compliance register, or needs a person.
+model BidForm {
+  id         Int            @id @default(autoincrement())
+  tenderId   Int
+  tender     Tender         @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  name       String
+  kind       String         @default("sq") // sq | pricing | tender | declarations | other
+  documentId Int? // the buyer's own Word or Excel form, for the filled-in download
+  document   BuyerDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  sortOrder  Int            @default(0)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  fields     BidFormField[]
+
+  @@index([tenderId])
+}
+
+model BidFormField {
+  id               Int             @id @default(autoincrement())
+  formId           Int
+  form             BidForm         @relation(fields: [formId], references: [id], onDelete: Cascade)
+  part             String? // the form's heading it sits under, e.g. "Part 1 · About your organisation"
+  label            String
+  hint             String? // what the buyer asks for, if more than the label
+  source           String          @default("manual") // where the value comes from: profile.legalName, insurance.public_liability, manual, declaration…
+  value            String          @default("")
+  status           String          @default("needs") // hub | attached | needs | done (a person filled it)
+  complianceItemId Int?
+  complianceItem   ComplianceItem? @relation(fields: [complianceItemId], references: [id], onDelete: SetNull)
+  anchor           String? // where it goes in the buyer's file: an Excel cell ("Sheet1!C7"); Word uses the label
+  sortOrder        Int             @default(0)
+  updatedById      Int?
+  updatedBy        User?           @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt        DateTime        @updatedAt
+
+  @@index([formId])
 }

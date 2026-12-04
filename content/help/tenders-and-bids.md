@@ -8,7 +8,7 @@ paths: /tenders
 ## Who can use it
 
 - Directors and anyone with **BD** access see every tender, add tenders, decide go or no-go, record results and delete tenders.
-- Anyone else from PSG sees only the bids they lead or have been added to. They can edit the details, fill in the go / no-go checks, add notes, log their own time, upload the buyer's documents and write answers. Directors, BD and the bid lead approve answers.
+- Anyone else from PSG sees only the bids they lead or have been added to. They can edit the details, fill in the go / no-go checks, add notes, log their own time, upload the buyer's documents, write answers and fill in forms. Directors, BD and the bid lead approve answers.
 - Clients and freelancers never see tenders.
 
 Open it from **Tenders and bids** in the menu, just after BD pipeline.
@@ -103,6 +103,32 @@ Directors, BD and the bid lead can delete documents.
 
 **Send for review** sends the answer to someone (the bid lead unless you choose) and tells them. Directors, BD and the bid lead can **Approve** an answer, which makes it **Ready**, or **Ask for changes** with a note, which goes back to whoever wrote it. Changing a Ready answer, or its question's wording, takes the approval away so it's reviewed again.
 
+## Forms
+
+**Forms** holds the buyer's forms: supplier questionnaire, pricing schedule, form of tender, declarations. Each one is a tab. **Add a form** to:
+
+- start from a standard **Supplier questionnaire** or **Form of tender**, then match the labels to the buyer's own form;
+- have AI **read the buyer's form** (PDF, Word or Excel, uploaded in Documents from buyer). AI only lists the fields and says which Hub fact fills each; it never makes up an answer;
+- start a blank form and add the fields yourself.
+
+Every field shows its answer, where it came from, and a status:
+
+- **Filled from Hub**: from the company profile of the company we're bidding as (choose it at the top if the group has more than one).
+- **Attached**: an in-date insurance, policy or accreditation from the compliance register, with its cover and expiry.
+- **Needs you**: nothing to fill it from yet, a certificate that has expired, or a declaration a person must make. **Show only "Needs you"** hides the rest.
+- **Filled in**: someone typed or confirmed it. The Hub never overwrites it. **Use the Hub's** puts the Hub's value back.
+
+**Refresh from Hub** fills everything again after you've updated the company profile or renewed something in the register. Choose **Edit** on a field to change its label, its part of the form, or where it fills from.
+
+To send the answers:
+
+- **Copy** beside a field copies that answer; **Copy answers for the portal** copies the whole form, part by part, to paste into the portal.
+- **Download as filled-in form** gives you the buyer's own Word or Excel form with our answers typed in. Link the buyer's file in **Form settings** first (a form AI has read is linked already). In Word, each answer goes in the table cell beside its label. In Excel, it goes in the field's cell, or else the empty cell to the right of its label. Check the file before you upload it: anything the Hub couldn't place is left blank.
+
+Directors, BD and the bid lead can delete forms. The Hub never submits anything; you upload through the buyer's portal.
+
+The company profile now also has the **Central Digital Platform ID**, which most supplier questionnaires ask for.
+
 ## Coming next
 
-Next: the buyer's forms filled from the company profile and compliance register, then the proposal PDF.
+Next: the proposal, a PSG-branded PDF built from the same answers.

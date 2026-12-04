@@ -396,6 +396,7 @@ const PROFILE_FIELDS: { k: string; label: string; wide?: boolean; long?: boolean
   { k: "companyNumber", label: "Company number", placeholder: "09876543" },
   { k: "vatNumber", label: "VAT number" },
   { k: "icoNumber", label: "ICO registration", placeholder: "ZA123456" },
+  { k: "cdpId", label: "Central Digital Platform ID", placeholder: "Unique identifier" },
   { k: "founded", label: "Founded (year)" },
   { k: "employees", label: "Employees" },
   { k: "website", label: "Website" },

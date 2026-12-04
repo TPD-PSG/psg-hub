@@ -144,6 +144,7 @@ export function profileFields(b: Record<string, unknown>): Fields {
     if (c && !isIcoNumber(c)) return { error: "An ICO registration number looks like ZA123456" };
     data.icoNumber = c;
   }
+  if ("cdpId" in b) data.cdpId = text(b.cdpId, 40);
   if ("website" in b && data.website && !/^https?:\/\//i.test(data.website as string)) data.website = `https://${data.website}`;
   if ("email" in b && data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email as string)) return { error: "That email doesn't look right" };
   for (const k of ["founded", "employees"] as const) if (k in b) {

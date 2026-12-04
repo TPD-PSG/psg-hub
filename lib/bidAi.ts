@@ -105,3 +105,35 @@ export const IMPORT_SCHEMA = obj({
 });
 
 export const IMPORT_PROMPT = `This is one of our past tender submissions (Production Solutions Group, event management and production). Split it into reusable answers for our answer library: one per question we answered. Keep our wording exactly; don't rewrite, shorten or add to it. Replace anything specific to that one bid that would be wrong in another (the buyer's name, the event's dates, prices) with a short [square bracket] placeholder. Leave out the buyer's question text, cover pages, forms and pricing tables.`;
+
+// ── Read a buyer's form (stage 4) ─────────────────────────────────────────────
+// Lists the form's fields and says which Hub fact fills each; the Hub fills them itself from the
+// company profile and compliance register, so AI never supplies a value.
+
+export function formSchema(sourceKeys: string[]) {
+  return obj({
+    name: { type: "string", description: "The form's title, e.g. \"Supplier questionnaire\" or \"Appendix C – Form of tender\"" },
+    kind: { type: "string", enum: ["sq", "pricing", "tender", "declarations", "other"] },
+    fields: {
+      type: "array",
+      items: obj({
+        part: nul("string", "The heading or part of the form it sits under"),
+        label: { type: "string", description: "The field's label or question, as the form words it (without its number)" },
+        hint: nul("string", "Any extra instruction the form gives for this field, in a short sentence"),
+        source: { type: "string", enum: sourceKeys, description: "Which fact fills it; manual if none fits; declaration for statements the bidder must confirm" },
+        anchor: nul("string", "Excel only: the cell the answer goes in, e.g. \"Sheet1!C7\" (usually the empty cell beside or below the label). Null for Word and PDF."),
+      }),
+    },
+  });
+}
+
+export function formPrompt(sources: { key: string; label: string }[], isExcel: boolean) {
+  return `This is a form from a public-sector tender that we (Production Solutions Group, an event management and production company) must fill in.${isExcel ? " It's an Excel workbook, shown as cells with their addresses." : ""}
+
+List every field we have to answer, in order, with the part of the form it's under. Leave out the buyer's own instructions, headings with nothing to fill, and anything the buyer fills in.
+
+For each field, choose the source that fills it:
+${sources.map(s => `- ${s.key}: ${s.label}`).join("\n")}
+
+Choose a profile, insurance, policy or accreditation source only when the field asks for exactly that. Use declaration for statements we must confirm or declare (exclusion grounds, non-collusion, conflicts of interest, yes/no confirmations). Use manual for everything else, including prices and anything about this particular contract. Don't fill in any values.${isExcel ? " Give the anchor cell where each answer should be typed." : ""}`;
+}

@@ -13,6 +13,7 @@ import {
 } from "@/lib/tendersCore";
 import BidDocuments from "./BidDocuments";
 import BidQuestions from "./BidQuestions";
+import BidForms, { type FormsData } from "./BidForms";
 import type { BidData } from "./bidTypes";
 import { BID_ACCENT, Countdown, Field, TenderForm, formBody, inp, toLocalInput, type Person } from "../tenderUi";
 
@@ -26,7 +27,7 @@ export type TenderDetail = {
   canDecide: boolean; canDelete: boolean; full: boolean;
 };
 
-const SECTIONS = [{ key: "overview", label: "Overview" }, { key: "gonogo", label: "Go / no-go" }, { key: "documents", label: "Documents" }, { key: "questions", label: "Questions" }] as const;
+const SECTIONS = [{ key: "overview", label: "Overview" }, { key: "gonogo", label: "Go / no-go" }, { key: "documents", label: "Documents" }, { key: "questions", label: "Questions" }, { key: "forms", label: "Forms" }] as const;
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }) : "—");
 const money = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
 
@@ -36,7 +37,7 @@ async function send(url: string, method: string, body?: unknown): Promise<{ ok: 
   return res.ok ? { ok: true, data: d } : { ok: false, error: d.error ?? "Couldn't save that" };
 }
 
-export default function TenderView({ initial, staff, section, bid }: { initial: TenderDetail; staff: { id: number; name: string }[]; section: "overview" | "gonogo" | "documents" | "questions"; bid?: BidData | null }) {
+export default function TenderView({ initial, staff, section, bid, forms }: { initial: TenderDetail; staff: { id: number; name: string }[]; section: "overview" | "gonogo" | "documents" | "questions" | "forms"; bid?: BidData | null; forms?: FormsData | null }) {
   const router = useRouter();
   const [t, setT] = useState(initial);
   const [editing, setEditing] = useState(false);
@@ -93,6 +94,7 @@ export default function TenderView({ initial, staff, section, bid }: { initial: 
       {section === "gonogo" ? <GoNoGo t={t} setT={setT} patch={patch} />
         : section === "documents" && bid ? <BidDocuments t={t} initial={bid} onTender={setT} />
         : section === "questions" && bid ? <BidQuestions t={t} initial={bid} />
+        : section === "forms" && forms ? <BidForms t={t} initial={forms} />
         : <Overview t={t} team={team} staff={staff} patch={patch} save={save} />}
 
       {editing && (

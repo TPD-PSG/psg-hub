@@ -110,7 +110,7 @@ export const TENDER_TOP_GROUPS = [
 // and Questions; forms, pricing, the proposal and the checklist arrive stage by stage.
 export const TENDER_GROUPS = [
   { label: "Plan", sections: [{ key: "overview", label: "Overview" }, { key: "gonogo", label: "Go / no-go" }, { key: "documents", label: "Documents from buyer" }] },
-  { label: "Respond", sections: [{ key: "questions", label: "Questions" }] },
+  { label: "Respond", sections: [{ key: "questions", label: "Questions" }, { key: "forms", label: "Forms" }] },
 ];
 
 // A production's sections, grouped as in the brief (same ?section= values as today). A production

@@ -9,11 +9,14 @@ import { safeJson } from "@/lib/parse";
 import { DEFAULT_FEED_SETTINGS, matchReason, noticeFrom, type FeedSettings, type FeedSource } from "@/lib/tenderFeedsCore";
 
 const SETTINGS_KEY = "tenderFeeds";
-const STATUS_KEY = "tenderFeedsStatus";
+// v2 (5 Dec 2026): a fresh start, so the first check after the Find a Tender fix re-reads the last 7 days
+const STATUS_KEY = "tenderFeedsStatus2";
 
 const SOURCES: { key: FeedSource; label: string; host: string; url: (from: string, to: string) => string }[] = [
   { key: "find_a_tender", label: "Find a Tender", host: "www.find-tender.service.gov.uk",
-    url: (from, to) => `https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?updatedFrom=${from}&updatedTo=${to}&stages=tender&limit=50` },
+    // No stages filter here: Find a Tender's "stages=tender" drops most open notices (5 Dec 2026: 22 of
+    // 315 in two days, missing event tenders). noticeFrom keeps tender and planning notices itself.
+    url: (from, to) => `https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?updatedFrom=${from}&updatedTo=${to}&limit=100` },
   { key: "contracts_finder", label: "Contracts Finder", host: "www.contractsfinder.service.gov.uk",
     url: (from, to) => `https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?publishedFrom=${from}&publishedTo=${to}&stages=tender&limit=100` },
 ];
@@ -60,14 +63,14 @@ async function checkFeeds(now = new Date()): Promise<FeedStatus> {
   const status = await feedStatus();
   for (const src of SOURCES) {
     const prev = status[src.key];
-    const since = prev?.lastGood ? new Date(Math.max(new Date(prev.lastGood).getTime() - 3600e3, now.getTime() - 7 * 86400e3)) : new Date(now.getTime() - 3 * 86400e3);
+    const since = prev?.lastGood ? new Date(Math.max(new Date(prev.lastGood).getTime() - 3600e3, now.getTime() - 7 * 86400e3)) : new Date(now.getTime() - 7 * 86400e3);
     let found = 0, added = 0, done = since;
     const save = () => prisma.setting.upsert({ where: { key: STATUS_KEY }, create: { key: STATUS_KEY, value: JSON.stringify(status) }, update: { value: JSON.stringify(status) } });
     try {
       while (done.getTime() < now.getTime()) {
         const end = new Date(Math.min(done.getTime() + CHUNK, now.getTime()));
         let url: string | null = src.url(stamp(done), stamp(end));
-        for (let page = 0; url && page < 20; page++) {
+        for (let page = 0; url && page < 40; page++) {
           const pkg = (await getJson(url)) as { releases?: unknown[]; links?: { next?: string } };
           for (const rel of pkg.releases ?? []) {
             const n = noticeFrom(src.key, rel);

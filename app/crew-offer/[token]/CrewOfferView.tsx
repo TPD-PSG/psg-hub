@@ -1,12 +1,13 @@
 "use client";
 
 // What a crew member sees from their offer link: the job, the day and times, where, their pay,
-// and two big buttons. Made for a phone, with no login and no Hub menus.
+// and two big buttons. A run of days from a staffing coster lists each day, and the pay is the
+// day rate × the days (a half day paid half). Made for a phone, with no login and no Hub menus.
 import { useState } from "react";
 
 export type OfferView = {
   name: string; status: string; reply: string | null; canAnswer: boolean; message: string;
-  job: { role: string; for: string | null; date: string; time: string | null; location: string | null; notes: string | null; pay: string | null; company: string; phone: string | null };
+  job: { role: string; for: string | null; date: string; days?: string[] | null; time: string | null; location: string | null; notes: string | null; pay: string | null; company: string; phone: string | null };
 };
 
 const page: React.CSSProperties = { minHeight: "100vh", background: "#f4f5f7", color: "#1a1d21", fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", padding: "24px max(16px, env(safe-area-inset-left, 0px))" };
@@ -44,6 +45,14 @@ export default function CrewOfferView({ token, initial }: { token: string; initi
         <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto 1fr", gap: "8px 16px" }}>
           {rows.filter(([, val]) => val).map(([k, val]) => <div key={k} style={{ display: "contents" }}><dt style={{ color: "#5f626a" }}>{k}</dt><dd style={{ margin: 0, fontWeight: 700 }}>{val}</dd></div>)}
         </dl>
+        {v.job.days && v.job.days.length > 0 && (
+          <div>
+            <h2 style={{ fontSize: 14, margin: "0 0 6px", color: "#5f626a", fontWeight: 600 }}>The days</h2>
+            <ul style={{ margin: 0, padding: 0, listStyle: "none", border: "1px solid #dfe2e7", borderRadius: 8 }}>
+              {v.job.days.map((d, i) => <li key={i} style={{ padding: "8px 12px", borderTop: i ? "1px solid #dfe2e7" : "none", fontSize: 15 }}>{d}</li>)}
+            </ul>
+          </div>
+        )}
         {v.job.notes && <p style={{ margin: 0, whiteSpace: "pre-wrap", background: "#f4f5f7", padding: 12, borderRadius: 8 }}>{v.job.notes}</p>}
         {v.canAnswer && (
           <>

@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { jobAccess, jobFields, jobSection, JOB_INCLUDE, jobSummary, syncHireCharge, tellCrew } from "@/lib/crewOffers";
 
-const load = (id: number) => prisma.crewJob.findUnique({ where: { id }, select: { id: true, hireId: true, productionId: true, places: true } });
+const load = (id: number) => prisma.crewJob.findUnique({ where: { id }, select: { id: true, hireId: true, productionId: true, places: true, runDays: true } });
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const j = await load(parseInt((await params).id));
@@ -17,6 +17,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const sec = await jobSection(b, j.hireId);
   if ("error" in sec) return NextResponse.json({ error: sec.error }, { status: 400 });
   Object.assign(f.data, sec);
+  // A run of days from a staffing coster keeps its days (they change with the coster) and is paid by the day
+  if (j.runDays) { delete f.data.date; if (f.data.payUnit !== undefined && f.data.payUnit !== "day") return NextResponse.json({ error: "A run of days is paid by the day" }, { status: 400 }); }
   if (f.data.places !== undefined) {
     const booked = await prisma.crewOffer.count({ where: { jobId: j.id, status: "booked" } });
     if ((f.data.places as number) < booked) return NextResponse.json({ error: `${booked} people are booked: release some before cutting the places to ${f.data.places}` }, { status: 409 });

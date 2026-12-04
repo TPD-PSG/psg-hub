@@ -86,6 +86,23 @@ If you change a coster after it's been signed off, it goes back to a draft. It t
 
 When a coster is signed off, each department's total goes onto the production's **Budget** as its own line. The line uses the department's account code as its nominal code and is described as "Staffing: <coster name>". If you sign off the same coster again, those same lines are updated rather than new ones added. If a department has been taken off the coster, its line goes to £0 rather than vanishing. Deleting a coster leaves its budget lines in place, because spend may already be recorded against them.
 
+### Booking the crew from it
+
+Once a coster is signed off, a **Book the crew** panel appears on it. It lists every row that works at least one day. Contingency rows are never booked.
+
+1. For each row, choose how the person is booked:
+   - **Via PSG**: makes one crew job for the row's whole run of days. The person named on the row is asked if they're free. If no one is named, click **Pick people** and choose a shortlist from the crew directory to ask. Check the **Pay £ a day**: it fills in from the standard pay rates, and you can change it. This is what PSG pays them, not what the producer is charged.
+   - **Via a company**: type the company's name. They go straight on the production's crew list, tagged with the company, with no offer and no PSG pay.
+   - **Direct with the producer**: they go straight on the crew list, tagged as direct.
+   - **Leave for now**: nothing happens to that row yet.
+2. If a name was typed on the coster rather than picked from the crew directory, add their email or phone. They're added to the crew directory first.
+3. Add a call time, where, and notes for the crew if you want them on the offers.
+4. Click **Move across**.
+
+Each row moves across once, and then shows how it's going: who's been asked and who's booked. If you remove its crew job, the row can be moved across again.
+
+The person's link shows each day of the run (with half days marked), and their pay as days × day rate = total. A half day is paid at half the day rate. They never see what the producer is charged. When you book them, they go on the production's crew list from the first to the last dated day of their run, at their day rate.
+
 ## Crew on a production
 
 Open the production and choose **Crew**. By default, clients and freelancers do not see this section.

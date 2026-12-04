@@ -1,15 +1,17 @@
 // What a crew member sees on their private offer link, and whether they can still answer.
 import { dayLabel, payLabel } from "@/lib/crewOffers";
+import { parseRun, runLabel, runLines, runSpan } from "@/lib/crewRun";
 
 type O = {
   status: string; reply: string | null; crew: { name: string };
-  job: { role: string; date: Date; callTime: string | null; endTime: string | null; location: string | null; notes: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null;
+  job: { role: string; date: Date; runDays?: string | null; callTime: string | null; endTime: string | null; location: string | null; notes: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null;
     hire: { title: string; entity: { name: string; phone: string | null } } | null; production: { name: string } | null; offers: { status: string }[] };
 };
 
 export function offerForCrew(o: O) {
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
-  const past = o.job.date < today;
+  const run = parseRun(o.job.runDays), span = run ? runSpan(run) : null;
+  const past = (span ? new Date(`${span.last}T00:00:00Z`) : o.job.date) < today; // a run is past once its last day is
   const full = o.job.offers.filter(x => x.status === "booked").length >= o.job.places;
   const booked = o.status === "booked", released = o.status === "released";
   const canAnswer = !past && !booked && !released && !full;
@@ -18,7 +20,8 @@ export function offerForCrew(o: O) {
   return {
     name: o.crew.name.split(/\s+/)[0], status: o.status, reply: o.reply, canAnswer, message,
     job: {
-      role: o.job.role, for: o.job.hire?.title ?? o.job.production?.name ?? null, date: dayLabel(o.job.date),
+      role: o.job.role, for: o.job.hire?.title ?? o.job.production?.name ?? null, date: run ? runLabel(run, true) : dayLabel(o.job.date),
+      days: run ? runLines(run) : null, // a run: each day, with half days shown
       time: o.job.callTime ? `Call ${o.job.callTime}${o.job.endTime ? ` to ${o.job.endTime}` : ""}` : null,
       location: o.job.location, notes: o.job.notes, pay: payLabel(o.job),
       company: o.job.hire?.entity.name ?? "Production Solutions Group", phone: o.job.hire?.entity.phone ?? null,

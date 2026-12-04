@@ -10,6 +10,7 @@ import { requireProductionAccess } from "@/lib/access";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
 import { FLAG_SELECT } from "@/lib/rentalHires";
+import { parseRun, runLabel, runPayLabel, runPay, runSpan, type RunDay } from "@/lib/crewRun";
 
 export const OFFER_STATUS = { offered: "Asked", available: "Available", unavailable: "Can't do it", booked: "Booked", released: "Released" } as const;
 export const PAY_UNIT = { day: "a day", hour: "an hour", job: "for the job" } as const;
@@ -81,18 +82,24 @@ export async function jobSection(b: Record<string, unknown>, hireId: number | nu
 export const newToken = () => crypto.randomBytes(24).toString("base64url");
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 export const dayLabel = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-export const payLabel = (j: { payRate: number | null; payUnit: string; hours: number | null }) =>
+export const payLabel = (j: { payRate: number | null; payUnit: string; hours: number | null; runDays?: string | null }) => {
+  const run = parseRun(j.runDays);
+  return run ? runPayLabel(j.payRate, run) : payLabelOne(j);
+};
+const payLabelOne = (j: { payRate: number | null; payUnit: string; hours: number | null }) =>
   j.payRate == null ? null : `£${j.payRate.toFixed(2).replace(/\.00$/, "")} ${PAY_UNIT[j.payUnit as keyof typeof PAY_UNIT] ?? ""}${j.payUnit === "hour" && j.hours ? ` (${j.hours} hours)` : ""}`;
 
-type JobForMail = { role: string; date: Date; callTime: string | null; endTime: string | null; location: string | null; payRate: number | null; payUnit: string; hours: number | null; notes: string | null; hire: { title: string } | null; production: { name: string } | null };
+type JobForMail = { role: string; date: Date; runDays?: string | null; callTime: string | null; endTime: string | null; location: string | null; payRate: number | null; payUnit: string; hours: number | null; notes: string | null; hire: { title: string } | null; production: { name: string } | null };
 const what = (j: JobForMail) => j.hire?.title ?? j.production?.name ?? "a job";
 
 /** Email (when there's an address and the Hub can send) and notify a Hub login with the same email. */
 const ORIGIN = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
 export async function tellCrew(kind: "offer" | "booked" | "released", offer: { token: string; crew: { name: string; email: string | null } }, job: JobForMail) {
   const link = `${ORIGIN()}/crew-offer/${offer.token}`;
-  const when = `${dayLabel(job.date)}${job.callTime ? `, call ${job.callTime}${job.endTime ? ` to ${job.endTime}` : ""}` : ""}`;
-  const subject = kind === "offer" ? `Are you free? ${job.role} on ${dayLabel(job.date)}` : kind === "booked" ? `You're booked: ${job.role} on ${dayLabel(job.date)}` : `Change of plan: ${job.role} on ${dayLabel(job.date)}`;
+  const run = parseRun(job.runDays);
+  const on = run ? runLabel(run) : `on ${dayLabel(job.date)}`; // a run: "Mon 8 Dec to Fri 12 Dec (5 days)"
+  const when = `${run ? runLabel(run, true) : dayLabel(job.date)}${job.callTime ? `, call ${job.callTime}${job.endTime ? ` to ${job.endTime}` : ""}` : ""}`;
+  const subject = kind === "offer" ? `Are you free? ${job.role}, ${on}` : kind === "booked" ? `You're booked: ${job.role}, ${on}` : `Change of plan: ${job.role}, ${on}`;
   const line = kind === "offer" ? "We'd like to know if you're available for this. Tap the button to say yes or no." : kind === "booked" ? "You're booked for this. Thank you! The details are below and on the link." : "We no longer need you for this one. Sorry for the change, and thank you for being available.";
   const pay = payLabel(job);
   let emailed: string | null = null;
@@ -129,12 +136,18 @@ export async function syncHireCharge(jobId: number) {
   else await prisma.rentalHireCharge.create({ data: { ...data, hireId: job.hireId, crewJobId: job.id, sortOrder: 500 } });
 }
 
-/** Booked on a production: they're added to its crew (role, the day, day rate), and taken off again if released. */
+/** Booked on a production: they're added to its crew (role, the day or run of days, day rate, via PSG), and taken off again if released. */
 export async function syncProductionCrew(offerId: number) {
   const o = await prisma.crewOffer.findUnique({ where: { id: offerId }, include: { job: true } });
   if (!o?.job.productionId) return;
   if (o.status === "booked" && !o.productionCrewId) {
-    const pc = await prisma.productionCrew.create({ data: { productionId: o.job.productionId, crewId: o.crewId, role: o.job.role, startDate: o.job.date, endDate: o.job.date, dayRate: o.job.payUnit === "day" ? o.job.payRate : null, notes: "Booked through a crew offer" } });
+    const run = parseRun(o.job.runDays), span = run ? runSpan(run) : null;
+    const pc = await prisma.productionCrew.create({ data: {
+      productionId: o.job.productionId, crewId: o.crewId, role: o.job.role, bookedVia: "psg",
+      startDate: span ? new Date(`${span.first}T00:00:00Z`) : run ? null : o.job.date, endDate: span ? new Date(`${span.last}T00:00:00Z`) : run ? null : o.job.date,
+      dayRate: o.job.payUnit === "day" ? o.job.payRate : null, notes: "Booked through a crew offer",
+      ...(run ? { runDays: o.job.runDays, costerId: o.job.costerId, costerRowId: o.job.costerRowId } : {}),
+    } });
     await prisma.crewOffer.update({ where: { id: o.id }, data: { productionCrewId: pc.id } });
   } else if (o.status !== "booked" && o.productionCrewId) {
     await prisma.productionCrew.delete({ where: { id: o.productionCrewId } }).catch(() => {});
@@ -143,13 +156,15 @@ export async function syncProductionCrew(offerId: number) {
 }
 
 /** The job's totals: places, who's booked, what they're paid and what the client is charged. */
-export function jobSummary(j: { places: number; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; offers: { status: string }[] }) {
+export function jobSummary(j: { places: number; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; runDays?: string | null; offers: { status: string }[] }) {
   const booked = j.offers.filter(o => o.status === "booked").length;
-  const each = j.payRate == null ? null : j.payUnit === "hour" ? j.payRate * (j.hours ?? 0) : j.payRate;
+  const run = parseRun(j.runDays);
+  const each = run ? runPay(j.payRate, run) : j.payRate == null ? null : j.payUnit === "hour" ? j.payRate * (j.hours ?? 0) : j.payRate;
   return {
     booked, open: Math.max(0, j.places - booked), full: booked >= j.places,
     available: j.offers.filter(o => o.status === "available").length, waiting: j.offers.filter(o => o.status === "offered").length,
     payTotal: each == null ? null : Math.round(each * booked * 100) / 100,
     chargeTotal: j.chargeRate == null ? null : Math.round(j.chargeRate * booked * 100) / 100,
+    run: run as RunDay[] | null,
   };
 }

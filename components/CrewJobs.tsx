@@ -9,13 +9,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { jobFromRate, rateLabel, type CrewRateLike } from "@/lib/crewRates";
 import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
+import { runLabel, runLines, type RunDay } from "@/lib/crewRun";
 
 type Offer = { id: number; status: string; reply: string | null; financeFlag?: Flag | null; token: string; emailedTo: string | null; sentAt: string; respondedAt: string | null;
   crew: { id: number; name: string; discipline: string; email: string | null; phone: string | null } };
 type Job = { id: number; sectionId?: number | null; role: string; date: string; callTime: string | null; endTime: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; location: string | null; notes: string | null;
-  offers: Offer[]; summary: { booked: number; open: number; full: boolean; available: number; waiting: number; payTotal: number | null; chargeTotal: number | null } };
+  costerId?: number | null; offers: Offer[]; summary: { run?: RunDay[] | null; booked: number; open: number; full: boolean; available: number; waiting: number; payTotal: number | null; chargeTotal: number | null } };
 type CrewPick = { id: number; name: string; discipline: string; email: string | null };
-type Form = { id?: number; sectionId?: string; role: string; date: string; callTime: string; endTime: string; places: string; payRate: string; payUnit: string; hours: string; chargeRate: string; location: string; notes: string; rateId?: number };
+type Form = { run?: boolean; id?: number; sectionId?: string; role: string; date: string; callTime: string; endTime: string; places: string; payRate: string; payUnit: string; hours: string; chargeRate: string; location: string; notes: string; rateId?: number };
 type Rate = CrewRateLike & { id: number };
 
 /** What each booked person is paid (as lib/financeFlags payEach). */
@@ -86,13 +87,13 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
     e.preventDefault();
     if (!form) return;
     setBusy(true);
-    const body = { role: form.role, date: form.date, callTime: form.callTime, endTime: form.endTime, places: form.places, payRate: form.payRate, payUnit: form.payUnit, hours: form.payUnit === "hour" ? form.hours : null, chargeRate: charges ? form.chargeRate : undefined, location: form.location, notes: form.notes, ...(sections?.length ? { sectionId: form.sectionId || null } : {}) };
+    const body = { role: form.role, date: form.run ? undefined : form.date, callTime: form.callTime, endTime: form.endTime, places: form.places, payRate: form.payRate, payUnit: form.payUnit, hours: form.payUnit === "hour" ? form.hours : null, chargeRate: charges ? form.chargeRate : undefined, location: form.location, notes: form.notes, ...(sections?.length ? { sectionId: form.sectionId || null } : {}) };
     const r = form.id ? await call<Job>(`/api/crew-jobs/${form.id}`, "PATCH", body) : await call<Job>("/api/crew-jobs", "POST", { ...body, hireId, productionId });
     setBusy(false);
     if (r) { setForm(null); if (form.id) put(r); else setJobs(js => [...(js ?? []), r]); }
   }
   async function removeJob(j: Job) {
-    if (!(await confirmDialog(`Remove the ${j.role} job on ${dayShort(j.date)}?${j.summary.booked ? ` The ${j.summary.booked} booked will be told they're no longer needed.` : ""} This can't be undone.`, { danger: true, confirmLabel: "Remove" }))) return;
+    if (!(await confirmDialog(`Remove the ${j.role} job, ${j.summary.run ? runLabel(j.summary.run) : dayShort(j.date)}?${j.summary.booked ? ` The ${j.summary.booked} booked will be told they're no longer needed.` : ""} This can't be undone.`, { danger: true, confirmLabel: "Remove" }))) return;
     if (await call(`/api/crew-jobs/${j.id}`, "DELETE")) { setJobs(js => (js ?? []).filter(x => x.id !== j.id)); onChange?.(); }
   }
   async function openAsk(j: Job) {
@@ -144,9 +145,10 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
         <div key={j.id} className="flex flex-col gap-2 p-3" style={{ border: `1px solid ${L.line}`, background: L.card, borderRadius: look === "hub" ? 8 : 0 }}>
           <div className="flex justify-between gap-2 items-start flex-wrap">
             <div className="min-w-0">
-              <div className="font-bold">{sections?.length && j.sectionId ? <span className="text-xs font-bold mr-1 px-1.5 py-0.5" style={{ background: L.tint }}>{sections.find(s => s.id === j.sectionId)?.name}</span> : null}{j.role} <span className="font-normal" style={{ color: L.muted }}>· {dayShort(j.date)}{j.callTime ? `, ${j.callTime}${j.endTime ? `–${j.endTime}` : ""}` : ""}{j.location ? ` · ${j.location}` : ""}</span></div>
+              <div className="font-bold">{sections?.length && j.sectionId ? <span className="text-xs font-bold mr-1 px-1.5 py-0.5" style={{ background: L.tint }}>{sections.find(s => s.id === j.sectionId)?.name}</span> : null}{j.role} <span className="font-normal" style={{ color: L.muted }}>· {j.summary.run ? runLabel(j.summary.run) : dayShort(j.date)}{j.callTime ? `, ${j.callTime}${j.endTime ? `–${j.endTime}` : ""}` : ""}{j.location ? ` · ${j.location}` : ""}</span></div>
               <div className="text-xs" style={{ color: L.muted }}>
                 {j.summary.booked} of {j.places} booked{j.summary.available ? ` · ${j.summary.available} available` : ""}{j.summary.waiting ? ` · ${j.summary.waiting} not answered` : ""}
+                {j.summary.run ? " · from the staffing coster" : ""}
                 {j.payRate != null ? ` · pay ${gbp(j.payRate)} ${j.payUnit === "hour" ? `an hour${j.hours ? ` × ${j.hours}` : ""}` : j.payUnit === "job" ? "for the job" : "a day"}` : ""}
                 {charges && j.chargeRate != null ? ` · client charged ${gbp(j.chargeRate)} each` : ""}
                 {j.summary.payTotal ? ` · costs us ${gbp(j.summary.payTotal)}` : ""}
@@ -154,10 +156,14 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
             </div>
             <div className="flex gap-3 shrink-0">
               {!j.summary.full && <button type="button" style={linkBtn()} onClick={() => openAsk(j)}>Ask people</button>}
-              <button type="button" style={linkBtn()} onClick={() => openForm({ id: j.id, sectionId: j.sectionId ? String(j.sectionId) : "", role: j.role, date: j.date.slice(0, 10), callTime: j.callTime ?? "", endTime: j.endTime ?? "", places: String(j.places), payRate: str(j.payRate), payUnit: j.payUnit, hours: str(j.hours), chargeRate: str(j.chargeRate), location: j.location ?? "", notes: j.notes ?? "" })}>Edit</button>
+              <button type="button" style={linkBtn()} onClick={() => openForm({ run: !!j.summary.run, id: j.id, sectionId: j.sectionId ? String(j.sectionId) : "", role: j.role, date: j.date.slice(0, 10), callTime: j.callTime ?? "", endTime: j.endTime ?? "", places: String(j.places), payRate: str(j.payRate), payUnit: j.payUnit, hours: str(j.hours), chargeRate: str(j.chargeRate), location: j.location ?? "", notes: j.notes ?? "" })}>Edit</button>
               <button type="button" style={linkBtn(L.bad)} onClick={() => removeJob(j)}>Remove</button>
             </div>
           </div>
+          {j.summary.run && j.summary.run.length > 1 && (
+            <details className="text-xs" style={{ color: L.muted }}><summary className="cursor-pointer">The days</summary>
+              <ul className="mt-1 flex flex-col gap-0.5">{runLines(j.summary.run).map((d, i) => <li key={i}>{d}</li>)}</ul></details>
+          )}
           {j.offers.length > 0 && (
             <ul className="flex flex-col">
               {j.offers.map(o => (
@@ -222,13 +228,14 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
                   <option value="">Not in a section</option>{sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
             )}
             <div className="col-span-2"><label style={lbl} htmlFor="cj-role">Job</label><input id="cj-role" style={input} required maxLength={80} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} placeholder="e.g. Lighting technician" /></div>
-            <div><label style={lbl} htmlFor="cj-date">Day</label><input id="cj-date" type="date" style={input} required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>
+            {form.run ? <p className="text-xs self-end" style={{ color: L.muted }}>The days come from the staffing coster.</p>
+              : <div><label style={lbl} htmlFor="cj-date">Day</label><input id="cj-date" type="date" style={input} required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>}
             <div><label style={lbl} htmlFor="cj-places">People</label><input id="cj-places" style={input} inputMode="numeric" value={form.places} onChange={e => setForm({ ...form, places: e.target.value })} /></div>
             <div><label style={lbl} htmlFor="cj-call">Call time</label><input id="cj-call" type="time" style={input} value={form.callTime} onChange={e => setForm({ ...form, callTime: e.target.value })} /></div>
             <div><label style={lbl} htmlFor="cj-end">Finish</label><input id="cj-end" type="time" style={input} value={form.endTime} onChange={e => setForm({ ...form, endTime: e.target.value })} /></div>
             <div className="col-span-2"><label style={lbl} htmlFor="cj-loc">Where</label><input id="cj-loc" style={input} maxLength={200} value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} /></div>
-            <div><label style={lbl} htmlFor="cj-pay">Pay £ (each)</label><input id="cj-pay" style={input} inputMode="decimal" value={form.payRate} onChange={e => setForm({ ...form, payRate: e.target.value })} /></div>
-            <div><label style={lbl} htmlFor="cj-unit">Per</label><select id="cj-unit" style={input} value={form.payUnit} onChange={e => setForm({ ...form, payUnit: e.target.value })}><option value="day">Day</option><option value="hour">Hour</option><option value="job">Job</option></select></div>
+            <div><label style={lbl} htmlFor="cj-pay">{form.run ? "Pay £ a day" : "Pay £ (each)"}</label><input id="cj-pay" style={input} inputMode="decimal" value={form.payRate} onChange={e => setForm({ ...form, payRate: e.target.value })} /></div>
+            {!form.run && <div><label style={lbl} htmlFor="cj-unit">Per</label><select id="cj-unit" style={input} value={form.payUnit} onChange={e => setForm({ ...form, payUnit: e.target.value })}><option value="day">Day</option><option value="hour">Hour</option><option value="job">Job</option></select></div>}
             {form.payUnit === "hour" && <div><label style={lbl} htmlFor="cj-hours">Hours</label><input id="cj-hours" style={input} inputMode="decimal" value={form.hours} onChange={e => setHours(form, e.target.value)} /></div>}
             {charges && <div><label style={lbl} htmlFor="cj-charge">Charge the client £ (each)</label><input id="cj-charge" style={input} inputMode="decimal" value={form.chargeRate} onChange={e => setForm({ ...form, chargeRate: e.target.value })} /></div>}
             <div className="col-span-2 sm:col-span-4"><label style={lbl} htmlFor="cj-notes">Notes for the crew (what to wear, parking, who to ask for)</label><textarea id="cj-notes" style={input} rows={2} maxLength={2000} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></div>

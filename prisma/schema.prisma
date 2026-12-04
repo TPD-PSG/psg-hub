@@ -443,9 +443,17 @@ model ProductionCrew {
   // (named in viaCompany), or direct with the producer. Only via PSG is PSG's cost.
   bookedVia    String     @default("psg") // psg | company | direct
   viaCompany   String?
+  // From a signed-off staffing coster (crew booking part 2): the row it came from, and its exact
+  // days as JSON [{ label, date, days }] (date null for an undated day such as Paperwork).
+  costerId     Int?
+  coster       StaffingCoster? @relation(fields: [costerId], references: [id], onDelete: SetNull)
+  costerRowId  String?
+  runDays      String?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   crewOffer    CrewOffer? // booked through a crew offer
+
+  @@index([costerId])
 }
 
 // Standard crew pay by position (crew booking, 5 Dec 2026): what PSG pays someone a day, separate
@@ -3081,8 +3089,15 @@ model CrewJob {
   updatedAt    DateTime           @updatedAt
   offers       CrewOffer[]
   charge       RentalHireCharge?
+  // A run of days from a signed-off staffing coster (crew booking part 2): one job for the whole
+  // run, paid payRate a day × the days. runDays is JSON [{ label, date, days }]; date is its first day.
+  costerId     Int?
+  coster       StaffingCoster?    @relation(fields: [costerId], references: [id], onDelete: SetNull)
+  costerRowId  String?
+  runDays      String?
 
   @@index([hireId])
+  @@index([costerId])
   @@index([productionId])
   @@index([date])
 }
@@ -3401,6 +3416,8 @@ model StaffingCoster {
   createdBy    User?      @relation("CosterBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
+  crewJobs     CrewJob[]
+  crewBookings ProductionCrew[]
 
   @@index([productionId])
 }

@@ -13,6 +13,7 @@ import { costerTotals, insertDay, isContingency, CONTINGENCY, newId, pliState, C
 import { downloadCosterPDF } from "@/lib/costerPdf";
 import type { CosterOut } from "@/lib/staffingCosterServer";
 import type { CrewMember } from "../../shared";
+import CosterCrewing from "@/components/CosterCrewing";
 
 type Out = Omit<CosterOut, "decidedAt" | "sentAt" | "createdAt" | "updatedAt"> & { decidedAt: string | null; sentAt: string | null; message?: string };
 type Approver = { id: number; name: string | null };
@@ -308,6 +309,7 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
 
       {/* Sign-off */}
       <SignOff c={c} panel={panel} setPanel={setPanel} form={form} setForm={setForm} approvers={approvers} act={act} U={U} />
+      {c.status === "signed_off" && !dirty && <CosterCrewing key={c.decidedAt ?? "x"} costerId={costerId} productionId={productionId} />}
 
       {/* The dates: labels, dates, order; add or remove days */}
       <div style={card} className="p-3">

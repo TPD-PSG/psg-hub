@@ -11,6 +11,9 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import {
   CHECKS, OUTCOME_LABEL, SCORES, SOURCES, TENDER_STAGES, closeLabel, shortMoney, timeTotals, type Checks, type CheckKey, type Score,
 } from "@/lib/tendersCore";
+import BidDocuments from "./BidDocuments";
+import BidQuestions from "./BidQuestions";
+import type { BidData } from "./bidTypes";
 import { BID_ACCENT, Countdown, Field, TenderForm, formBody, inp, toLocalInput, type Person } from "../tenderUi";
 
 export type TenderDetail = {
@@ -23,7 +26,7 @@ export type TenderDetail = {
   canDecide: boolean; canDelete: boolean; full: boolean;
 };
 
-const SECTIONS = [{ key: "overview", label: "Overview" }, { key: "gonogo", label: "Go / no-go" }] as const;
+const SECTIONS = [{ key: "overview", label: "Overview" }, { key: "gonogo", label: "Go / no-go" }, { key: "documents", label: "Documents" }, { key: "questions", label: "Questions" }] as const;
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }) : "—");
 const money = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
 
@@ -33,7 +36,7 @@ async function send(url: string, method: string, body?: unknown): Promise<{ ok: 
   return res.ok ? { ok: true, data: d } : { ok: false, error: d.error ?? "Couldn't save that" };
 }
 
-export default function TenderView({ initial, staff, section }: { initial: TenderDetail; staff: { id: number; name: string }[]; section: "overview" | "gonogo" }) {
+export default function TenderView({ initial, staff, section, bid }: { initial: TenderDetail; staff: { id: number; name: string }[]; section: "overview" | "gonogo" | "documents" | "questions"; bid?: BidData | null }) {
   const router = useRouter();
   const [t, setT] = useState(initial);
   const [editing, setEditing] = useState(false);
@@ -59,9 +62,10 @@ export default function TenderView({ initial, staff, section }: { initial: Tende
       <style>{`:root[data-new-look] .tender-tabs { display: none; } @media (max-width: 899px) { :root[data-new-look] .tender-tabs { display: flex; } }`}</style>
       <nav aria-label="Tender sections" className="tender-tabs flex flex-wrap items-center gap-2">
         <Link href="/tenders" className="text-sm nl-focus" style={{ color: "var(--nl-text-muted)" }}>← Tenders pipeline</Link>
-        <span className="nl-seg ml-auto">
+        <span className="nl-seg ml-auto" style={{ maxWidth: "100%", overflowX: "auto" }}>
           {SECTIONS.map(s => <Link key={s.key} href={`/tenders/${t.id}?section=${s.key}`} aria-current={section === s.key ? "page" : undefined} className="nl-focus"
-            style={{ minHeight: 36, padding: "0 14px", display: "inline-flex", alignItems: "center", fontSize: 13, fontWeight: 600, textDecoration: "none", background: section === s.key ? "var(--nl-accent)" : "transparent", color: section === s.key ? "var(--nl-accent-ink)" : "var(--nl-text-muted)" }}>{s.label}</Link>)}
+            ref={el => { if (el && section === s.key) el.parentElement?.scrollTo({ left: el.offsetLeft - 8 }); }}
+            style={{ minHeight: 36, padding: "0 14px", display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", flexShrink: 0, fontSize: 13, fontWeight: 600, textDecoration: "none", background: section === s.key ? "var(--nl-accent)" : "transparent", color: section === s.key ? "var(--nl-accent-ink)" : "var(--nl-text-muted)" }}>{s.label}</Link>)}
         </span>
       </nav>
 
@@ -86,7 +90,10 @@ export default function TenderView({ initial, staff, section }: { initial: Tende
         </div>
       </header>
 
-      {section === "gonogo" ? <GoNoGo t={t} setT={setT} patch={patch} /> : <Overview t={t} team={team} staff={staff} patch={patch} save={save} />}
+      {section === "gonogo" ? <GoNoGo t={t} setT={setT} patch={patch} />
+        : section === "documents" && bid ? <BidDocuments t={t} initial={bid} onTender={setT} />
+        : section === "questions" && bid ? <BidQuestions t={t} initial={bid} />
+        : <Overview t={t} team={team} staff={staff} patch={patch} save={save} />}
 
       {editing && (
         <TenderForm title="Edit tender" staff={staff} full={t.full} onClose={() => setEditing(false)}

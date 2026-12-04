@@ -3,10 +3,10 @@
 // The tenders library (build brief, screen 6, stage 2): answers, case studies, policies and
 // certificates (from the compliance register), each company's profile, and bid CVs. Write it once,
 // reuse it in every bid.
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { FileUp, Plus } from "lucide-react";
 import { Button, Chip, EmptyState } from "@/components/nl";
 import { Modal } from "@/components/Modal";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
@@ -50,6 +50,7 @@ export default function LibraryView({ initial }: { initial: LibraryPageData }) {
   const tab = LIBRARY_TABS.some(t => t.key === q?.get("tab")) ? (q!.get("tab") as string) : "answers";
   const counts: Record<string, number | null> = { answers: data.answers.length, cases: data.cases.length, policies: data.policies.length, profile: null, cvs: data.cvs.length };
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const addLabel = tab === "answers" ? "New answer" : tab === "cases" ? "New case study" : tab === "cvs" ? "New CV" : null;
 
   return (
@@ -59,7 +60,12 @@ export default function LibraryView({ initial }: { initial: LibraryPageData }) {
           <h1 className="m-0" style={{ fontSize: 28, fontWeight: 800 }}>{LIBRARY_TABS.find(t => t.key === tab)!.label}</h1>
           <p className="m-0 text-sm" style={muted}>Write it once, reuse it in every bid. Each answer has an owner and a review date.</p>
         </div>
-        {addLabel && <div className="ml-auto"><Button icon={Plus} onClick={() => setAdding(true)}>{addLabel}</Button></div>}
+        {addLabel && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            {tab === "answers" && <Button kind="outline" icon={FileUp} onClick={() => setImporting(true)}>Import from an old bid</Button>}
+            <Button icon={Plus} onClick={() => setAdding(true)}>{addLabel}</Button>
+          </div>
+        )}
       </div>
 
       <nav aria-label="Library" className="flex flex-wrap gap-1" style={{ borderBottom: "1px solid var(--nl-border)" }}>
@@ -76,6 +82,7 @@ export default function LibraryView({ initial }: { initial: LibraryPageData }) {
       {tab === "policies" && <Policies data={data} />}
       {tab === "profile" && <Profiles data={data} setData={setData} />}
       {tab === "cvs" && <Cvs data={data} setData={setData} adding={adding} setAdding={setAdding} />}
+      {importing && <ImportModal onClose={() => setImporting(false)} setData={setData} />}
     </div>
   );
 }
@@ -560,6 +567,113 @@ function CvForm({ c, staff, onClose, setData, onCreated }: { c: Cv | null; staff
           {c && <button type="button" className="nl-btn nl-btn-outline ml-auto" onClick={archive}>Archive</button>}
         </div>
       </form>
+    </Modal>
+  );
+}
+
+// ── Import from an old bid ────────────────────────────────────────────────────
+// AI splits a past submission into answers (in the background); nothing reaches the library until
+// someone ticks what to keep. The list waits on the server, so closing the box doesn't lose it.
+
+type Found = { title: string; topic: string; text: string; keep: boolean; open: boolean };
+type ImportResult = { at: string; ok: true; source: string; answers: { title: string; topic: string; text: string }[] } | { at: string; ok: false; source: string; error: string };
+
+function ImportModal({ onClose, setData }: { onClose: () => void; setData: (d: LibraryPageData) => void }) {
+  const [state, setState] = useState<{ running: boolean; result: ImportResult | null } | null>(null);
+  const [found, setFound] = useState<Found[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const load = useCallback(() => fetch("/api/tenders/library/import").then(r => (r.ok ? r.json() : null)).catch(() => null).then(d => {
+    if (!d) return setErr("Couldn't check the import");
+    setState(d);
+    if (d.result?.ok) setFound(d.result.answers.map((a: Found) => ({ ...a, keep: true, open: false })));
+  }), []);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/tenders/library/import").then(r => (r.ok ? r.json() : null)).catch(() => null).then(d => {
+      if (!alive) return;
+      if (!d) return setErr("Couldn't check the import");
+      setState(d);
+      if (d.result?.ok) setFound(d.result.answers.map((a: Found) => ({ ...a, keep: true, open: false })));
+    });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    if (!state?.running) return;
+    const t = setInterval(() => void load(), 5000);
+    return () => clearInterval(t);
+  }, [state?.running, load]);
+
+  async function upload(file: File) {
+    setErr(null);
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch("/api/tenders/library/import", { method: "POST", body: fd });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return setErr(d.error ?? "Couldn't send that file");
+    setState({ running: true, result: null });
+  }
+  async function clear() {
+    await fetch("/api/tenders/library/import", { method: "DELETE" });
+    setFound([]);
+    setState({ running: false, result: null });
+  }
+  async function keep() {
+    const chosen = found.filter(f => f.keep && f.title.trim() && f.text.trim());
+    setSaving(true);
+    let failed = 0;
+    for (const f of chosen) {
+      const e = await send("/api/tenders/library/answers", "POST", { title: f.title, topic: f.topic, text: f.text }, setData);
+      if (e) failed++;
+    }
+    setSaving(false);
+    if (failed) return setErr(`${chosen.length - failed} added; ${failed} didn't save. Check their titles and try again.`);
+    await clear();
+    onClose();
+  }
+  const set = (i: number, p: Partial<Found>) => setFound(list => list.map((f, j) => (j === i ? { ...f, ...p } : f)));
+  const kept = found.filter(f => f.keep).length;
+  const r = state?.result;
+
+  return (
+    <Modal title="Import from an old bid" onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        {!state ? <p className="text-sm m-0" style={muted}>Loading…</p>
+          : state.running ? <p role="status" className="text-sm m-0">Reading the old bid and splitting it into answers. This takes a minute or two; you can close this box and come back.</p>
+          : r?.ok ? (
+            <>
+              <p className="text-sm m-0" style={muted}>Found {r.answers.length} {r.answers.length === 1 ? "answer" : "answers"} in {r.source}. Our wording is kept as it was; anything specific to that bid is now a [placeholder]. Tick what to keep, and tidy titles and topics.</p>
+              {found.map((f, i) => (
+                <div key={i} className="flex flex-col gap-2 py-2" style={{ borderTop: "1px solid var(--nl-border)" }}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input type="checkbox" checked={f.keep} onChange={e => set(i, { keep: e.target.checked })} aria-label={`Keep ${f.title}`} />
+                    <input value={f.title} onChange={e => set(i, { title: e.target.value })} aria-label="Title" style={{ ...inp, flex: "1 1 220px", minHeight: 36 }} />
+                    <select value={f.topic} onChange={e => set(i, { topic: e.target.value })} aria-label="Topic" style={{ ...inp, flex: "0 1 200px", minHeight: 36 }}>
+                      {TOPICS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select>
+                  </div>
+                  <span className="flex gap-3 text-xs" style={muted}>
+                    {wordCount(f.text)} words
+                    <button type="button" className="underline nl-focus" style={{ ...muted, background: "none", border: 0, cursor: "pointer", padding: 0 }} onClick={() => set(i, { open: !f.open })}>{f.open ? "Hide the text" : "Show and edit the text"}</button>
+                  </span>
+                  {f.open && <textarea value={f.text} onChange={e => set(i, { text: e.target.value })} aria-label={`Text of ${f.title}`} style={{ ...area, minHeight: 200 }} />}
+                </div>
+              ))}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="nl-btn nl-btn-primary" disabled={!kept || saving} onClick={keep}>{saving ? "Adding…" : `Add ${kept} to the library`}</button>
+                <button type="button" className="nl-btn nl-btn-outline" disabled={saving} onClick={async () => { if (await confirmDialog("Throw this list away? Nothing from it has been added to the library.", { confirmLabel: "Throw it away" })) await clear(); }}>Start again</button>
+              </div>
+            </>
+          ) : (
+            <>
+              {r && !r.ok && <p role="alert" className="text-sm m-0" style={{ color: "var(--nl-bad)" }}>{r.source}: {r.error}</p>}
+              <p className="text-sm m-0" style={muted}>Upload a bid we&apos;ve sent before (PDF or Word). AI splits it into answers, one per question we answered, for you to check before anything&apos;s added.</p>
+              <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-label="The old bid"
+                onChange={e => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
+            </>
+          )}
+        {err && <p role="alert" className="text-sm m-0" style={{ color: "var(--nl-bad)" }}>{err}</p>}
+      </div>
     </Modal>
   );
 }

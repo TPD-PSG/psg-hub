@@ -106,9 +106,11 @@ export const TENDER_TOP_GROUPS = [
   ] },
 ];
 
-// A bid's sections (build brief): stage 1 has Overview and Go / no-go; the rest arrive stage by stage.
+// A bid's sections (build brief): stage 1 has Overview and Go / no-go, stage 3 the buyer's documents
+// and Questions; forms, pricing, the proposal and the checklist arrive stage by stage.
 export const TENDER_GROUPS = [
-  { label: "Plan", sections: [{ key: "overview", label: "Overview" }, { key: "gonogo", label: "Go / no-go" }] },
+  { label: "Plan", sections: [{ key: "overview", label: "Overview" }, { key: "gonogo", label: "Go / no-go" }, { key: "documents", label: "Documents from buyer" }] },
+  { label: "Respond", sections: [{ key: "questions", label: "Questions" }] },
 ];
 
 // A production's sections, grouped as in the brief (same ?section= values as today). A production

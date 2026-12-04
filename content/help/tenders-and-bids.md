@@ -8,7 +8,7 @@ paths: /tenders
 ## Who can use it
 
 - Directors and anyone with **BD** access see every tender, add tenders, decide go or no-go, record results and delete tenders.
-- Anyone else from PSG sees only the bids they lead or have been added to. They can edit the details, fill in the go / no-go checks, add notes and log their own time.
+- Anyone else from PSG sees only the bids they lead or have been added to. They can edit the details, fill in the go / no-go checks, add notes, log their own time, upload the buyer's documents and write answers. Directors, BD and the bid lead approve answers.
 - Clients and freelancers never see tenders.
 
 Open it from **Tenders and bids** in the menu, just after BD pipeline.
@@ -78,6 +78,31 @@ Open **Tenders and bids → Answer library** (directors and BD). Write each thin
 - **Company profile**: the facts supplier questionnaires ask for, one per company: registered name, company, VAT and ICO numbers, addresses, website, bids email, year founded, employees, a short "about us", and turnover for the last few years (typed from the accounts until the Sage link exists). A company starts from its name, address and phone in Hub settings.
 - **CVs**: a short bid CV for each person we put forward, with their role, experience and qualifications, and their CV file (PDF or Word).
 
+**Import from an old bid** (on the Answers tab) reads a bid we've sent before (PDF or Word) and splits it into answers, one per question we answered. Our wording is kept; anything that only fitted that bid (the buyer's name, dates, prices) becomes a [placeholder]. Nothing is added until you tick what to keep. Reading takes a minute or two; you can close the box and come back.
+
+## Documents from the buyer
+
+On a tender, open **Documents from buyer**. Upload the ITT, specification, pricing schedule, contract, forms and clarifications (PDF, Word, Excel, text or zip; several at once). The Hub guesses each document's kind from its name; change it if it's wrong, and note the version when the buyer issues a new one.
+
+Tick the ITT and specification and press **Read … ticked**. AI lists every written question with its number, wording, weighting and word or character limit, plus what the documents say a good answer must cover. It also picks out the closing date, clarification deadline, award criteria and a summary. Nothing changes until you've checked the list: untick anything that isn't a question, choose whether to update the tender's dates, then press **Add** to add the questions. It leaves out yes/no declarations and the standard supplier questionnaire, which are forms.
+
+Directors, BD and the bid lead can delete documents.
+
+## Answering the questions
+
+**Questions** lists every question with its weighting, limit and status: **Not started**, **Drafted**, **From library**, **In review** or **Ready**. Pick one to answer it.
+
+- **Use from the library** suggests the answers and case studies most like the question; search for anything else. **Insert** adds the text to your answer. Tick **Use in AI draft** to give it to AI instead. A case study's client and event are only named once the client has said we can.
+- **Draft with AI** writes an answer from the question, what it must cover, the library answers and case studies you ticked, and the company profile. It builds on what's already in the box. AI never makes up facts, figures, clients or case studies: where something's missing it leaves a [placeholder] for you to fill.
+- The word count turns red past the buyer's limit.
+- **Check against question** lists anything the question or the buyer's guidance asks for that the answer doesn't cover yet, and how many [placeholders] are left.
+- Every save is kept. **History** shows each version, who saved it and why; put an old one back in the editor if you need it.
+- Give each question an owner and a draft due date with **Edit question**.
+
+## Review
+
+**Send for review** sends the answer to someone (the bid lead unless you choose) and tells them. Directors, BD and the bid lead can **Approve** an answer, which makes it **Ready**, or **Ask for changes** with a note, which goes back to whoever wrote it. Changing a Ready answer, or its question's wording, takes the approval away so it's reviewed again.
+
 ## Coming next
 
-The bid builder comes next: the buyer's questions with AI drafts that use the library, the buyer's forms filled from the company profile and register, and the proposal PDF.
+Next: the buyer's forms filled from the company profile and compliance register, then the proposal PDF.

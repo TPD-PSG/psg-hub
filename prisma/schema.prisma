@@ -14,6 +14,11 @@ model User {
   tenderMemberships   TenderMember[]
   tenderTime          TenderTime[]
   libraryAnswers      LibraryAnswer[]      @relation("LibraryAnswerOwner")
+  buyerDocuments      BuyerDocument[]
+  bidQuestionsOwned   BidQuestion[]        @relation("BidQuestionOwner")
+  bidQuestionsReview  BidQuestion[]        @relation("BidQuestionReviewer")
+  bidQuestionsOked    BidQuestion[]        @relation("BidQuestionApprover")
+  bidAnswerVersions   BidAnswerVersion[]
   bidCvs              BidCv[]
   rentalChecksDone    RentalCheckRecord[]  @relation("RentalCheckBy")
   rentalRepairsOpened RentalRepair[]       @relation("RentalRepairBy")
@@ -3381,15 +3386,15 @@ model StaffingCoster {
 // result. Directors and BD (the bd module) see them all; anyone else only the bids they're on.
 // The Hub never submits a bid or signs in to a portal; no portal passwords are stored.
 model Tender {
-  id             Int            @id @default(autoincrement())
+  id             Int             @id @default(autoincrement())
   title          String
   buyer          String?
-  source         String         @default("manual") // manual | find_a_tender | contracts_finder
+  source         String          @default("manual") // manual | find_a_tender | contracts_finder
   noticeUrl      String?
   portal         String? // In-tend, The Chest, Atamis, Panacea…
   portalRef      String?
   value          Float? // estimated contract value, ex VAT
-  framework      Boolean        @default(false) // frameworks don't count in "value in play"
+  framework      Boolean         @default(false) // frameworks don't count in "value in play"
   closesAt       DateTime? // closing date and time
   clarifyBy      DateTime? // clarification (enquiries) deadline
   contractStart  DateTime?
@@ -3398,24 +3403,26 @@ model Tender {
   venue          String?
   summary        String? // what the buyer wants
   awardCriteria  String? // e.g. "Quality 60% · Price 40%"
-  stage          String         @default("watching") // watching | deciding | bidding | submitted | result
+  stage          String          @default("watching") // watching | deciding | bidding | submitted | result
   leadId         Int?
-  lead           User?          @relation("TenderLead", fields: [leadId], references: [id], onDelete: SetNull)
+  lead           User?           @relation("TenderLead", fields: [leadId], references: [id], onDelete: SetNull)
   checks         String? // go / no-go: JSON { fit: { score, note }, … } (lib/tendersCore.ts)
   decision       String? // go | nogo
   decisionReason String?
   decidedById    Int?
-  decidedBy      User?          @relation("TenderDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedBy      User?           @relation("TenderDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
   decidedAt      DateTime?
   outcome        String? // won | lost | withdrawn | nogo (in Result)
   resultAt       DateTime?
   notes          String?
   createdById    Int?
-  createdBy      User?          @relation("TenderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  createdBy      User?           @relation("TenderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   members        TenderMember[]
   time           TenderTime[]
+  documents      BuyerDocument[]
+  questions      BidQuestion[]
 
   @@index([stage])
   @@index([closesAt])
@@ -3565,4 +3572,73 @@ model BidCv {
   archived       Boolean   @default(false)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+}
+
+// ── Tenders and bids, stage 3: the buyer's documents and the questions (4 Dec 2026) ─────────────
+// The buyer's documents stay with the bid (the brief: kept for [3] years, in line with our records policy)
+model BuyerDocument {
+  id           Int       @id @default(autoincrement())
+  tenderId     Int
+  tender       Tender    @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  name         String
+  mime         String
+  size         Int       @default(0)
+  fileKey      String?
+  data         String    @default("")
+  kind         String    @default("itt") // itt | spec | pricing | contract | form | other
+  version      String?
+  receivedAt   DateTime  @default(now())
+  readAt       DateTime? // when AI last read its questions
+  uploadedById Int?
+  uploadedBy   User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+
+  @@index([tenderId])
+}
+
+// One question from the buyer, with our current answer. Ready only once someone approves it.
+model BidQuestion {
+  id           Int                @id @default(autoincrement())
+  tenderId     Int
+  tender       Tender             @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  number       String // as the buyer numbers it, e.g. "3.2"
+  wording      String // exactly as the buyer wrote it
+  weighting    Float? // % of the score
+  wordLimit    Int?
+  charLimit    Int?
+  guidance     String? // what the documents say the answer must cover (from AI reading, editable)
+  sortOrder    Int                @default(0)
+  ownerId      Int?
+  owner        User?              @relation("BidQuestionOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  dueAt        DateTime?
+  status       String             @default("not_started") // not_started | drafted | library | review | ready
+  answer       String             @default("")
+  libraryUsed  String? // JSON ids of library answers inserted
+  casesUsed    String? // JSON ids of case studies inserted
+  check        String? // JSON { at, gaps: [] } from the last "Check against question"
+  reviewerId   Int?
+  reviewer     User?              @relation("BidQuestionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewNote   String?
+  approvedById Int?
+  approvedBy   User?              @relation("BidQuestionApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt   DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  versions     BidAnswerVersion[]
+
+  @@index([tenderId, sortOrder])
+}
+
+// Every saved answer, newest last: the version history
+model BidAnswerVersion {
+  id         Int         @id @default(autoincrement())
+  questionId Int
+  question   BidQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String
+  note       String? // "AI draft", "From the library", "Edited", "Approved"…
+  savedById  Int?
+  savedBy    User?       @relation(fields: [savedById], references: [id], onDelete: SetNull)
+  createdAt  DateTime    @default(now())
+
+  @@index([questionId, createdAt])
 }

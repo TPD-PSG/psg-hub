@@ -1,5 +1,5 @@
 import { run, BASE } from "./lib.mjs";
-import { cleanContent, costerTotals, pliState, starterContent, copyContent, contentKey, templateFrom, parseTemplate } from "../lib/staffingCoster.ts";
+import { cleanContent, costerTotals, insertDay, pliState, starterContent, copyContent, contentKey, templateFrom, parseTemplate } from "../lib/staffingCoster.ts";
 
 // Staffing costers (crewing on productions, 3 Dec 2026): the PM's day-by-day crew costing, sent for
 // sign-off three ways (the producer by an emailed link, someone at PSG, or agreed outside the Hub).
@@ -24,6 +24,19 @@ export default () => run("staffing-costers", async ({ db, users, login, results 
   ok(t.rows.find(r => r.id === "r3").total === 0 && t.rows.find(r => r.id === "r3").days === 1, "no rate yet: the days count, the cost is 0");
   ok(t.departments.find(d => d.id === "lx").total === 562.5 && t.departments.find(d => d.id === "lx").days === 2.5, "department totals");
   ok(t.total === 1450 && t.days === 5, "grand total £1,450 over 5 days");
+  {
+    // Add a day before or after another (5 Dec 2026)
+    const run = { departments: [], notes: null, rows: [{ id: "r", deptId: "x", position: "", crewId: null, name: null, rate: 100, days: { a: 1, c: 1 } }],
+      days: [{ id: "p", label: "Paperwork", date: null }, { id: "a", label: "In", date: "2026-12-07" }, { id: "b", label: "", date: "2026-12-08" }, { id: "c", label: "", date: "2026-12-09" }, { id: "e", label: "", date: "2026-12-12" }] };
+    const ds = c => c.days.map(d => `${d.id}:${d.date ?? "-"}`).join(" ");
+    ok(ds(insertDay(run, "a", "after", "n")) === "p:- a:2026-12-07 n:2026-12-08 b:2026-12-09 c:2026-12-10 e:2026-12-12", "a day after Monday takes Tuesday; the days after move along, and the gap before Saturday soaks it up");
+    ok(ds(insertDay(run, "a", "before", "n")) === "p:- n:2026-12-06 a:2026-12-07 b:2026-12-08 c:2026-12-09 e:2026-12-12", "a day before the first day takes the day before it");
+    ok(ds(insertDay(run, "c", "before", "n")) === "p:- a:2026-12-06 b:2026-12-07 n:2026-12-08 c:2026-12-09 e:2026-12-12", "a day before Wednesday takes Tuesday; the days before move back");
+    ok(ds(insertDay(run, "e", "after", "n")) === "p:- a:2026-12-07 b:2026-12-08 c:2026-12-09 e:2026-12-12 n:2026-12-13", "a day after the last day goes on the end");
+    ok(ds(insertDay(run, "p", "after", "n")) === "p:- n:- a:2026-12-07 b:2026-12-08 c:2026-12-09 e:2026-12-12", "next to an undated day, the new day has no date");
+    const moved = insertDay(run, "a", "after", "n");
+    ok(moved.rows[0].days.a === 1 && moved.rows[0].days.c === 1 && !moved.rows[0].days.n && insertDay(run, "zz", "after") === run, "days worked stay with their day; an unknown day changes nothing");
+  }
   ok(t.perDay.find(d => d.id === "d1").people === 3 && t.perDay.find(d => d.id === "d1").cost === 730, "each day: people and cost");
   let c = cleanContent({ ...pure, rows: [{ ...pure.rows[0], days: { d1: 3, d2: 12.5 } }] });
   ok(!("error" in c) && c.data.rows[0].days.d1 === 3 && c.data.rows[0].days.d2 === 12.5, "a cell can be more than 2 (e.g. 3 people on one position)");

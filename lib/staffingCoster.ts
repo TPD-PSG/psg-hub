@@ -173,6 +173,45 @@ export function starterContent(o: { template: boolean; start?: string | null; co
   return { days, departments, rows, notes: setup.notes };
 }
 
+const shiftDate = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Put a new day straight before or after another (5 Dec 2026). It takes the day before or after
+ * that day's date (no date if that day has none). Days it would clash with move along one at a time,
+ * only as far as needed: a later gap (a day off) soaks it up. Days worked on the others don't change.
+ */
+export function insertDay(c: CosterContent, nextTo: string, where: "before" | "after", id = newId()): CosterContent {
+  const i = c.days.findIndex(d => d.id === nextTo);
+  if (i < 0 || c.days.length >= MAX_DAYS) return c;
+  const base = c.days[i].date;
+  const fresh: CosterDay = { id, label: "", date: base ? shiftDate(base, where === "after" ? 1 : -1) : null };
+  const days = [...c.days];
+  const at = where === "after" ? i + 1 : i;
+  days.splice(at, 0, fresh);
+  if (fresh.date) {
+    if (where === "after") {
+      let prev = fresh.date;
+      for (let k = at + 1; k < days.length; k++) {
+        const d = days[k].date;
+        if (!d) continue;
+        if (d > prev) break;
+        days[k] = { ...days[k], date: shiftDate(prev, 1) };
+        prev = days[k].date!;
+      }
+    } else {
+      let next = fresh.date;
+      for (let k = at - 1; k >= 0; k--) {
+        const d = days[k].date;
+        if (!d) continue;
+        if (d < next) break;
+        days[k] = { ...days[k], date: shiftDate(next, -1) };
+        next = days[k].date!;
+      }
+    }
+  }
+  return { ...c, days };
+}
+
 /** A copy with new ids (copying a coster to start another). */
 export function copyContent(c: CosterContent): CosterContent {
   const dayMap = new Map(c.days.map(d => [d.id, newId()])), deptMap = new Map(c.departments.map(d => [d.id, newId()]));

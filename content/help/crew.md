@@ -38,6 +38,10 @@ Click **+ New coster** and give it a name, such as Get-in or Week 1. A productio
 
 Pick the first day and how many days to show. The first column is always **Paperwork / Advance**, which has no date.
 
+### Adding a day before or after another
+
+To slot in an extra day, such as a prep day before the get-in, hover over that day's column heading and click the **+** on its left (a day before) or its right (a day after). In the **Dates** panel, each day also has **+ Before** and **+ After**. The new day takes the date next to it. Any days it would clash with move along by one, but only as far as the next gap, so a day off later in the run stays put. Days worked on the other days don't change. Give the new day a label, fill in who works it, then **Save**.
+
 ### Changing the standard setup
 
 The standard setup starts as PSG's original: Carpenters, Lighting, Sound and Video, with the usual positions and day rates.

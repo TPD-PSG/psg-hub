@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { costerTotals, newId, pliState, COSTER_STATUS, SIGNOFF_ROUTE, type CosterContent, type CosterRow, type CosterStatus } from "@/lib/staffingCoster";
+import { costerTotals, insertDay, newId, pliState, COSTER_STATUS, SIGNOFF_ROUTE, type CosterContent, type CosterRow, type CosterStatus } from "@/lib/staffingCoster";
 import { downloadCosterPDF } from "@/lib/costerPdf";
 import type { CosterOut } from "@/lib/staffingCosterServer";
 import type { CrewMember } from "../../shared";
@@ -177,6 +177,8 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
       return { ...x, days: [...x.days, ...more] };
     });
   }
+  const addNextTo = (id: string, where: "before" | "after") => edit(x => insertDay(x, id, where));
+  const dayName = (d: { label: string; date: string | null }, i: number) => d.date ? `${WD[new Date(`${d.date}T00:00:00Z`).getUTCDay()]} ${fmtShort(d.date)}` : d.label || `day ${i + 1}`;
   const moveDay = (id: string, by: -1 | 1) => edit(x => {
     const i = x.days.findIndex(d => d.id === id), j = i + by;
     if (i < 0 || j < 0 || j >= x.days.length) return x;
@@ -252,8 +254,14 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
                 <th className="sticky z-30 px-2 py-2 text-left text-xs font-semibold" style={{ ...muted, ...head, ...posCol, boxShadow: "inset -1px -1px 0 var(--psg-card-border)" }}>Position</th>
                 <th className="px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>PLI?</th>
                 <th className="px-1 py-2 text-xs font-semibold" style={{ ...muted, ...head }}>Rate</th>
-                {content.days.map(d => (
-                  <th key={d.id} className="px-1 py-1 align-bottom" style={{ ...head, minWidth: 58 }}>
+                {content.days.map((d, i) => (
+                  <th key={d.id} className="group relative px-1 py-1 align-bottom" style={{ ...head, minWidth: 58 }}>
+                    {!locked && (
+                      <>
+                        <button type="button" onClick={() => addNextTo(d.id, "before")} aria-label={`Add a day before ${dayName(d, i)}`} title="Add a day before" className="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute top-1/2 z-20 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-[12px] font-bold leading-none" style={{ left: -8, color: "#0f172a", background: "#93c5fd", boxShadow: "0 0 0 2px var(--psg-card-bg, #0f172a)" }}>+</button>
+                        <button type="button" onClick={() => addNextTo(d.id, "after")} aria-label={`Add a day after ${dayName(d, i)}`} title="Add a day after" className="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute top-1/2 z-20 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-[12px] font-bold leading-none" style={{ right: -8, color: "#0f172a", background: "#93c5fd", boxShadow: "0 0 0 2px var(--psg-card-bg, #0f172a)" }}>+</button>
+                      </>
+                    )}
                     <button type="button" onClick={() => setDatesOpen(true)} title="Change the dates" className="flex flex-col items-center w-full rounded hover:bg-white/5 px-1 py-1">
                       <span className="text-[10px] font-semibold uppercase leading-tight text-center" style={{ color: "#c7d2fe", maxWidth: 70 }}>{d.label || "\u00a0"}</span>
                       <span className="text-[11px] font-semibold text-white">{d.date ? WD[new Date(`${d.date}T00:00:00Z`).getUTCDay()] : "No date"}</span>
@@ -316,6 +324,8 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
                   <span className="text-xs w-9" style={muted}>{d.date ? WD[new Date(`${d.date}T00:00:00Z`).getUTCDay()] : "No date"}</span>
                   <button type="button" disabled={locked || i === 0} onClick={() => moveDay(d.id, -1)} aria-label={`Move day ${i + 1} earlier`} className="text-xs px-1.5" style={muted}>↑</button>
                   <button type="button" disabled={locked || i === content.days.length - 1} onClick={() => moveDay(d.id, 1)} aria-label={`Move day ${i + 1} later`} className="text-xs px-1.5" style={muted}>↓</button>
+                  <button type="button" disabled={locked} onClick={() => addNextTo(d.id, "before")} aria-label={`Add a day before ${dayName(d, i)}`} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>+ Before</button>
+                  <button type="button" disabled={locked} onClick={() => addNextTo(d.id, "after")} aria-label={`Add a day after ${dayName(d, i)}`} className="text-xs font-semibold" style={{ color: "#93c5fd" }}>+ After</button>
                   <button type="button" disabled={locked} onClick={() => removeDay(d.id)} className="text-xs" style={{ color: "#fca5a5" }}>Remove</button>
                 </div>
               ))}

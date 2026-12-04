@@ -14,6 +14,14 @@ export type CosterStatus = keyof typeof COSTER_STATUS;
 export const SIGNOFF_ROUTE = { client: "The producer (emailed link)", psg: "Someone at PSG", manual: "Agreed outside the Hub" } as const;
 export const DEFAULT_NOTES = "Travel charged at cost: £0.55 a mile or standard class rail fare.\nHotel accommodation provided with breakfast.";
 export const MAX_DAYS = 60, MAX_ROWS = 200, MAX_DEPTS = 20;
+/** Every department ends with a Contingency row (5 Dec 2026): an ordinary row, with a rate and days. */
+export const CONTINGENCY = "Contingency";
+export const isContingency = (position: string | null | undefined) => (position ?? "").trim().toLowerCase() === "contingency";
+/** A department's rows with its Contingency row last (added, with no rate, if it has none). */
+export function contingencyLast<T extends { position: string }>(rows: T[], make: () => T): T[] {
+  const others = rows.filter(r => !isContingency(r.position)), cont = rows.filter(r => isContingency(r.position));
+  return [...others, ...(cont.length ? cont : [make()])];
+}
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().replace(/\s+/g, " ").slice(0, max) : null);
@@ -168,7 +176,7 @@ export function starterContent(o: { template: boolean; start?: string | null; co
   for (const dep of setup.departments) {
     const d = { id: newId(), name: dep.name, code: dep.code };
     departments.push(d);
-    for (const r of dep.rows) rows.push({ id: newId(), deptId: d.id, position: r.position, crewId: null, name: null, rate: r.rate, days: {} });
+    for (const r of contingencyLast(dep.rows, () => ({ position: CONTINGENCY, rate: null }))) rows.push({ id: newId(), deptId: d.id, position: r.position, crewId: null, name: null, rate: r.rate, days: {} });
   }
   return { days, departments, rows, notes: setup.notes };
 }

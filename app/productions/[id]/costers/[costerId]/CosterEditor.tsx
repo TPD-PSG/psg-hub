@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { costerTotals, insertDay, newId, pliState, COSTER_STATUS, SIGNOFF_ROUTE, type CosterContent, type CosterRow, type CosterStatus } from "@/lib/staffingCoster";
+import { costerTotals, insertDay, isContingency, CONTINGENCY, newId, pliState, COSTER_STATUS, SIGNOFF_ROUTE, type CosterContent, type CosterRow, type CosterStatus } from "@/lib/staffingCoster";
 import { downloadCosterPDF } from "@/lib/costerPdf";
 import type { CosterOut } from "@/lib/staffingCosterServer";
 import type { CrewMember } from "../../shared";
@@ -158,10 +158,20 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
   }
   async function saveAsSetup() {
     if (dirty) { await alertDialog("Save your changes first, then save it as the standard setup."); return; }
-    if (!(await confirmDialog("Make this coster's layout the standard setup for every new coster? That's its departments and account codes, positions and rates, notes and day labels, but not people, dates or days worked. Costers already made don't change.", { confirmLabel: "Save as the standard setup" }))) return;
-    const r = await fetch(`/api/costers/${c!.id}/setup`, { method: "POST" });
+    if (!(await confirmDialog("Make this coster's departments, account codes, positions and rates the standard setup for every new coster? People, dates and days worked aren't copied, and costers already made don't change.", { confirmLabel: "Save as the standard setup" }))) return;
+    // Its day labels (and notes) only go in if asked: they're often particular to one show
+    let labels = content!.days.map(d => d.label);
+    while (labels.length && !labels[labels.length - 1]) labels = labels.slice(0, -1);
+    const now = await fetch("/api/coster-setup").then(r => (r.ok ? r.json() : null)).catch(() => null) as { setup?: { days?: { label: string }[] } } | null;
+    const nowLabels = (now?.setup?.days ?? []).map(d => d.label);
+    let withDays = false;
+    if (labels.length && labels.join("|") !== nowLabels.join("|")) {
+      const shown = labels.slice(0, 4).filter(Boolean).join(", ");
+      withDays = await confirmDialog(`Use this coster's day labels and notes too (${shown}${labels.length > 4 ? "…" : ""}, ${labels.length} days)? Otherwise new costers keep the standard's days${nowLabels.length ? `: ${nowLabels.filter(Boolean).join(", ")}` : ""}.`, { confirmLabel: "Use its days too", cancelLabel: "Keep the standard's days" });
+    }
+    const r = await fetch(`/api/costers/${c!.id}/setup`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ withDays }) });
     const j = await r.json().catch(() => ({}));
-    await alertDialog(r.ok ? `Saved. New costers will start with these ${j.departments} departments and ${j.positions} positions.` : j.error ?? "That didn't work");
+    await alertDialog(r.ok ? `Saved. New costers will start with these ${j.departments} departments and ${j.positions} positions${j.withDays ? ", and this coster's day labels" : ""}.` : j.error ?? "That didn't work");
   }
   function addDay() {
     const lastDate = [...content!.days].reverse().find(d => d.date)?.date;
@@ -228,7 +238,8 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
   }
   function addDept() {
     const d = { id: newId(), name: `Department ${content!.departments.length + 1}`, code: null };
-    edit(x => ({ ...x, departments: [...x.departments, d], rows: [...x.rows, { id: newId(), deptId: d.id, position: "Position", crewId: null, name: null, rate: null, days: {} }] }));
+    const blank = { deptId: d.id, crewId: null, name: null, rate: null, days: {} };
+    edit(x => ({ ...x, departments: [...x.departments, d], rows: [...x.rows, { ...blank, id: newId(), position: "Position" }, { ...blank, id: newId(), position: CONTINGENCY }] }));
   }
   async function removeDept(id: string) {
     if (!(await confirmDialog("Remove this department and its positions?", { confirmLabel: "Remove" }))) return;
@@ -236,7 +247,9 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
   }
   const addRow = (deptId: string) => edit(x => {
     const last = [...x.rows].reverse().findIndex(r => r.deptId === deptId);
-    const at = last === -1 ? x.rows.length : x.rows.length - last;
+    let at = last === -1 ? x.rows.length : x.rows.length - last;
+    // New positions go above the department's Contingency row, which stays last
+    if (at > 0 && x.rows[at - 1].deptId === deptId && isContingency(x.rows[at - 1].position)) at--;
     const rows = [...x.rows]; rows.splice(at, 0, { id: newId(), deptId, position: "", crewId: null, name: null, rate: null, days: {} });
     return { ...x, rows };
   });
@@ -459,7 +472,7 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
         </div>
       )}
       <div className="flex flex-wrap justify-between gap-3">
-        {c.canSaveSetup ? <button type="button" onClick={saveAsSetup} className="text-xs font-semibold" style={{ color: "#93c5fd" }} title="New costers made from the standard setup will start with these departments, account codes, positions, rates, notes and day labels">Save as the standard setup</button> : <span />}
+        {c.canSaveSetup ? <button type="button" onClick={saveAsSetup} className="text-xs font-semibold" style={{ color: "#93c5fd" }} title="New costers made from the standard setup will start with these departments, account codes, positions and rates (and, if you choose, its day labels and notes)">Save as the standard setup</button> : <span />}
         <button type="button" onClick={remove} className="text-xs font-semibold" style={{ color: "#fca5a5" }}>Delete this coster</button>
       </div>
     </div>

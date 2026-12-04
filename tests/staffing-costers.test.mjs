@@ -1,5 +1,5 @@
 import { run, BASE } from "./lib.mjs";
-import { cleanContent, costerTotals, insertDay, pliState, starterContent, copyContent, contentKey, templateFrom, parseTemplate } from "../lib/staffingCoster.ts";
+import { cleanContent, costerTotals, insertDay, isContingency, pliState, starterContent, copyContent, contentKey, templateFrom, parseTemplate } from "../lib/staffingCoster.ts";
 
 // Staffing costers (crewing on productions, 3 Dec 2026): the PM's day-by-day crew costing, sent for
 // sign-off three ways (the producer by an emailed link, someone at PSG, or agreed outside the Hub).
@@ -25,6 +25,17 @@ export default () => run("staffing-costers", async ({ db, users, login, results 
   ok(t.departments.find(d => d.id === "lx").total === 562.5 && t.departments.find(d => d.id === "lx").days === 2.5, "department totals");
   ok(t.total === 1450 && t.days === 5, "grand total £1,450 over 5 days");
   {
+    // Every department ends with a Contingency row (5 Dec 2026)
+    const setup = { days: [], notes: null, departments: [
+      { name: "Rigging", code: null, rows: [{ position: "Lead Rigger", rate: 385 }, { position: "Rigger", rate: 360 }] },
+      { name: "Sound", code: null, rows: [{ position: "contingency", rate: 360 }, { position: "Sound No 1", rate: 385 }] },
+    ] };
+    const sc = starterContent({ template: true, start: "2027-01-04", count: 2, setup });
+    const by = name => sc.rows.filter(r => r.deptId === sc.departments.find(d => d.name === name).id).map(r => r.position);
+    ok(JSON.stringify(by("Rigging")) === JSON.stringify(["Lead Rigger", "Rigger", "Contingency"]) && sc.rows.find(r => r.position === "Contingency").rate === null, "a department with no Contingency row gets one at the end");
+    ok(JSON.stringify(by("Sound")) === JSON.stringify(["Sound No 1", "contingency"]) && sc.rows.find(r => r.position === "contingency").rate === 360, "a Contingency row moves to the end and keeps its rate");
+    const psg = starterContent({ template: true, count: 1 });
+    ok(psg.departments.every(d => { const rs = psg.rows.filter(r => r.deptId === d.id); return isContingency(rs[rs.length - 1].position); }), "every department in PSG's standard setup ends with Contingency");
     // Add a day before or after another (5 Dec 2026)
     const run = { departments: [], notes: null, rows: [{ id: "r", deptId: "x", position: "", crewId: null, name: null, rate: 100, days: { a: 1, c: 1 } }],
       days: [{ id: "p", label: "Paperwork", date: null }, { id: "a", label: "In", date: "2026-12-07" }, { id: "b", label: "", date: "2026-12-08" }, { id: "c", label: "", date: "2026-12-09" }, { id: "e", label: "", date: "2026-12-12" }] };
@@ -62,7 +73,7 @@ export default () => run("staffing-costers", async ({ db, users, login, results 
   ok(tp.days.length === 3 && tp.days[0].dated === false && tp.days[1].label === "Travel / In" && tp.departments[1].code === "4020" && tp.departments[1].rows.length === 2, "a coster's layout as the standard setup (trailing blank days left off)");
   ok(!JSON.stringify(tp).includes("d1") && tp.departments[0].rows[0].rate === 355, "…with positions and rates but no days worked");
   const fromSetup = starterContent({ template: true, start: "2099-05-01", count: 3, setup: tp });
-  ok(fromSetup.departments.map(d => d.name).join() === "Carpenters,Lighting" && fromSetup.departments[0].code === "4010" && fromSetup.rows.length === 3, "a new coster from a saved setup: its departments, codes and positions");
+  ok(fromSetup.departments.map(d => d.name).join() === "Carpenters,Lighting" && fromSetup.departments[0].code === "4010" && fromSetup.rows.length === 4 && fromSetup.rows.filter(r => r.position === "Contingency").length === 2, "a new coster from a saved setup: its departments, codes and positions, each department ending in Contingency");
   ok(fromSetup.days.length === 4 && fromSetup.days[0].label === "Paperwork / Advance" && fromSetup.days[1].label === "Travel / In" && fromSetup.days[1].date === "2099-05-01" && fromSetup.days[3].label === "", "…and its day labels, on the new dates");
   ok(parseTemplate({ days: [], departments: [{ name: "", rows: [] }, { name: "LX", rows: [{ position: "Elec", rate: -1 }] }] }).departments.length === 1 && parseTemplate({}) === null, "a saved setup is checked when read back");
   const cp = copyContent(cleanContent(pure).data);
@@ -219,9 +230,18 @@ export default () => run("staffing-costers", async ({ db, users, login, results 
     ok(r.status === 200 && sj.departments === 2 && sj.positions === 2, "an admin saves the Get-in coster as the standard setup");
     st = await json(await m("/api/coster-setup"));
     ok(st.original === false && st.savedBy && st.from.startsWith("Get-in"), "staff see who saved it and from where");
+    ok(st.setup.days.map(d => d.label).join("|") === "Paperwork / Advance|Travel / In|In" && sj.withDays === false, "by default only its departments, positions and rates go in: the standard keeps its own days");
+    {
+      const own = (await json(await a(`/api/costers/${id}`))).content.days.map(d => d.label);
+      while (own.length && !own[own.length - 1]) own.pop();
+      r = await send(a, `/api/costers/${id}/setup`, "POST", { withDays: true });
+      const st2 = await json(await m("/api/coster-setup"));
+      ok(r.status === 200 && (await json(r)).withDays === true && st2.setup.days.map(d => d.label).join("|") === own.join("|"), "asked to, its day labels go in too");
+      await send(a, `/api/costers/${id}/setup`, "POST");
+    }
     r = await send(m, `/api/productions/${prod.id}/costers`, "POST", { name: "From the setup", from: "template", count: 2 });
     g = await json(await m(`/api/costers/${(await json(r)).id}`));
-    ok(g.content.departments.map(d => `${d.name}:${d.code}`).join() === "Carpenters:4010,Lighting:4020" && g.content.rows.length === 2 && g.content.rows.every(x => !x.crewId && !Object.keys(x.days).length), "new costers start from it, without people or days worked");
+    ok(g.content.departments.map(d => `${d.name}:${d.code}`).join() === "Carpenters:4010,Lighting:4020" && g.content.rows.length === 4 && g.content.rows.filter(x => x.position === "Contingency").length === 2 && g.content.rows.every(x => !x.crewId && !Object.keys(x.days).length), "new costers start from it, without people or days worked");
     ok(g.content.rows.find(x => x.position === "Production Electrician").rate === 400, "…at its rates");
     ok((await send(m, "/api/coster-setup", "DELETE")).status === 403, "staff without the tick can't reset it");
     await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ modules: ["productions"], allProductions: false, editProductions: true }) } });

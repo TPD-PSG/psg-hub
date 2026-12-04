@@ -46,7 +46,7 @@ To slot in an extra day, such as a prep day before the get-in, hover over that d
 
 The standard setup starts as PSG's original: Carpenters, Lighting, Sound and Video, with the usual positions and day rates.
 
-To change it, lay a coster out the way you want new ones to start, save it, then click **Save as the standard setup** at the bottom. New costers made from the standard setup then start with that coster's departments and account codes, positions and rates, notes, and day labels. People, dates and days worked aren't copied, and costers already made don't change.
+To change it, lay a coster out the way you want new ones to start, save it, then click **Save as the standard setup** at the bottom. New costers made from the standard setup then start with that coster's departments and account codes, positions and rates. If its day labels are different from the standard's, you're asked whether to use them (and its notes) too. Choose **Keep the standard's days** when they only fit that show. People, dates and days worked aren't copied, and costers already made don't change.
 
 Only admins, and staff ticked **Can edit production settings** in Admin → Users, see the button. When you make a new coster, the form says who saved the standard setup and when. **Go back to PSG's original** puts it back.
 
@@ -54,8 +54,8 @@ Only admins, and staff ticked **Can edit production settings** in Admin → User
 
 - **Dates:** open **Dates** above the grid (or click a day's heading) to change each day's label (Travel / In, In, Reh / Perf, Prep…) and date. You can drag a day by its ⠿ handle (or use ↑ ↓) to move it, remove it, add a day or a week, put the days in date order, or move every date to a new start (the gaps between them stay the same).
 - **Long costers:** as you scroll down, the dates stay pinned under the top bar, and the names and positions stay on the left as you scroll across. The sideways scrollbar stays at the bottom of the screen.
-- **Departments:** each department has its own account code. Add one with **+ Department**.
-- **Positions:** add a position with **+ Position**. Drag a position by its ⠿ handle to move it up or down within its department. For each one, pick a person from the crew list, type a name, or leave it as not yet chosen.
+- **Departments:** each department has its own account code. Add one with **+ Department**. Every department ends with a **Contingency** row: fill in its rate and days like any other row, and it counts towards the total.
+- **Positions:** add a position with **+ Position**. It goes in above the department's Contingency row. Drag a position by its ⠿ handle to move it up or down within its department. For each one, pick a person from the crew list, type a name, or leave it as not yet chosen.
 - **Days worked:** type 1 for a full day or 0.5 for a half. You can go higher (up to 99, for example 3 for three people on one position), and leave cells blank where nobody's needed. Positions, names and rates can be left blank and filled in later. **Fill** puts 1 on every dated day.
 - **Totals:** each row's total is days × rate. You'll also see a total for each department, the cost and headcount for each day, and the grand total.
 - **PLI:** for people picked from the crew list, **PLI** shows whether their public liability insurance covers the last day.

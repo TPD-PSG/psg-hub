@@ -9,6 +9,8 @@ paths: /spaces/*, /spaces/*/board, /spaces/*/jobs, /spaces/*/staff, /spaces/*/sa
 
 The Workshop Stoke (TWS) has its own space in the PSG Hub, with its own logo, colours and menu. It uses the same login and data as the rest of the Hub.
 
+**TWS sign-in page:** give TWS people the Hub address followed by **/tws**. It's the normal sign-in, in TWS's logo and colours, and it takes them straight to the TWS home. Anyone already signed in goes straight to the TWS home. The logo and colour come from TWS in **Admin → Companies**.
+
 The menu down the left lists the space's own pages: **Home**, **My work**, **Build board**, **Build jobs**, **Planner**, **Workshop calendar**, **Staff**, **Samples**, **Quotes**, **Materials & kit**, **Storage**, **Aftercare**, **Safety**, **Tablet mode**, **Noticeboard**, **Fun Corner** and **Roadmap**. On a phone, tap the three lines at the top left. **Shared with PSG** links to **My tasks**, **Calendar** and **Help desk**.
 
 ## Who sees what

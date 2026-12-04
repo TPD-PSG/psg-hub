@@ -85,6 +85,9 @@ export const proxy = auth((req) => {
     pathname === "/api/backup";
   if (selfGuarded) return NextResponse.next();
 
+  // TWS's own sign-in page (4 Dec 2026): open to everyone; anyone already signed in goes to the TWS home
+  if (pathname === "/tws") return isLoggedIn ? NextResponse.redirect(new URL("/spaces/tws", req.url)) : NextResponse.next();
+
   // Already signed in: the sign-in page goes straight on to the Hub (roadmap, 30 Nov)
   if (pathname === "/login" && isLoggedIn) {
     const back = req.nextUrl.searchParams.get("callbackUrl");

@@ -1,8 +1,8 @@
 // A staffing coster as a PDF (3 Dec 2026), laid out like PSG's spreadsheet: landscape, PSG
-// letterhead, the production and PM, the notes (travel, hotels), then name / position / PLI / rate,
+// letterhead (on every page, 5 Dec 2026), the production and PM, the notes (travel, hotels), then name / position / PLI / rate,
 // a column per day (label, weekday, date), days and total for each row, departments as headings,
 // and the grand total. Signed-off costers say who signed them off and when.
-import { basePDF, autoTable, addFooters, fetchLogoAsset } from "@/lib/exports";
+import { basePDF, autoTable, addFooters, drawHeaderBar, fetchLogoAsset } from "@/lib/exports";
 import { costerTotals, type CosterContent } from "@/lib/staffingCoster";
 
 export type CosterForPdf = {
@@ -21,7 +21,8 @@ const dayParts = (d: string | null) => (d ? { wd: WD[new Date(`${d}T00:00:00Z`).
 export async function downloadCosterPDF(c: CosterForPdf, filename?: string) {
   const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), c.production?.logoUrl ? fetchLogoAsset(c.production.logoUrl) : Promise.resolve(null)]);
   const prodName = c.production?.name ?? "";
-  const doc = basePDF(`Staffing costs: ${prodName}`, `${c.name}${c.production?.productionManager ? ` · Production Manager: ${c.production.productionManager}` : ""}`, logo, prodLogo ?? undefined);
+  const title = `Staffing costs: ${prodName}`;
+  const doc = basePDF(title, `${c.name}${c.production?.productionManager ? ` · Production Manager: ${c.production.productionManager}` : ""}`, logo, prodLogo ?? undefined);
   let y = 32;
   doc.setFontSize(8);
   doc.setTextColor(60, 60, 60);
@@ -55,9 +56,9 @@ export async function downloadCosterPDF(c: CosterForPdf, filename?: string) {
     if (k > 0) {
       doc.addPage();
       doc.setFontSize(9); doc.setTextColor(60, 60, 60); doc.setFont("helvetica", "bold");
-      doc.text(`Staffing costs: ${prodName} · ${c.name} (continued, days ${k * size + 1} to ${k * size + days.length} of ${content.days.length})`, 10, 12);
+      doc.text(`${c.name} (continued, days ${k * size + 1} to ${k * size + days.length} of ${content.days.length})`, 10, 27);
       doc.setFont("helvetica", "normal");
-      y = 14;
+      y = 29;
     }
     const head = [
       [...fixed.map(() => ""), ...days.map(d => d.label.toUpperCase()), "", ""],
@@ -87,9 +88,13 @@ export async function downloadCosterPDF(c: CosterForPdf, filename?: string) {
       styles: { fontSize: small ? 5.5 : 7, cellPadding: small ? 0.8 : 1.2, lineColor: [210, 214, 224], lineWidth: 0.1, overflow: "linebreak" },
       headStyles: { fillColor: [10, 25, 65], halign: "center", fontSize: small ? 5 : 6.5 },
       columnStyles: { 0: { cellWidth: 30 }, 1: { cellWidth: 40 }, 2: { cellWidth: 10, halign: "center" }, 3: { cellWidth: 15, halign: "right" }, ...dayCols, [width - 2]: { halign: "center", cellWidth: 10 }, [width - 1]: { halign: "right", cellWidth: 20 } },
-      margin: { left: 10, right: 10 },
+      // Rows that run on to another page start below the header bar
+      margin: { left: 10, right: 10, top: 26, bottom: 14 },
     });
   });
+  // The same header bar on every page
+  const pages = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
+  for (let i = 2; i <= pages; i++) { doc.setPage(i); drawHeaderBar(doc, title, logo, prodLogo ?? undefined); }
   addFooters(doc);
   doc.save(filename ?? `staffing-${prodName}-${c.name}`.replace(/[^a-z0-9]+/gi, "-").toLowerCase().replace(/^-|-$/g, "") + ".pdf");
 }

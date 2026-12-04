@@ -129,6 +129,18 @@ export function drawPsgLogo(doc: jsPDF, logo: NonNullable<LogoAsset>, x: number,
 
 export function basePDF(title: string, subtitle?: string, logo?: LogoAsset, prodLogo?: LogoAsset): jsPDF {
   const doc = pdfSafe(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }));
+  drawHeaderBar(doc, title, logo, prodLogo);
+  if (subtitle) {
+    doc.setTextColor(60, 60, 60);
+    doc.setFontSize(9);
+    doc.text(subtitle, 10, 27);
+  }
+  doc.setTextColor(0, 0, 0);
+  return doc;
+}
+
+/** The navy bar across the top of a landscape page: PSG logo and name, the production's logo, the title. */
+export function drawHeaderBar(doc: jsPDF, title: string, logo?: LogoAsset, prodLogo?: LogoAsset) {
   doc.setFillColor(10, 25, 65);
   doc.rect(0, 0, 297, 20, "F");
 
@@ -167,13 +179,7 @@ export function basePDF(title: string, subtitle?: string, logo?: LogoAsset, prod
   doc.setFontSize(11);
   doc.setFont("helvetica", "normal");
   doc.text(title, titleX, 13, { align: "right" });
-  if (subtitle) {
-    doc.setTextColor(60, 60, 60);
-    doc.setFontSize(9);
-    doc.text(subtitle, 10, 27);
-  }
   doc.setTextColor(0, 0, 0);
-  return doc;
 }
 
 export function addFooters(doc: jsPDF, landscape = true) {

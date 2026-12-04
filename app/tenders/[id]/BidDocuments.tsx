@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { Sparkles, Upload } from "lucide-react";
 import { Button, Chip, EmptyState } from "@/components/nl";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { FileDrop } from "@/components/FileDrop";
 import { DOC_KINDS } from "@/lib/bidCore";
 import { BID_ACCENT, inp } from "../tenderUi";
 import { sendBid, type BidData, type ReadResult } from "./bidTypes";
@@ -42,10 +43,10 @@ export default function BidDocuments({ t, initial, onTender }: { t: TenderDetail
     return () => { live = false; clearInterval(timer); };
   }, [t.id, reading]);
 
-  async function upload(files: FileList | null) {
-    if (!files?.length) return;
+  async function upload(files: File[]) {
+    if (!files.length || busy) return;
     const fd = new FormData();
-    for (const f of Array.from(files)) fd.append("file", f);
+    for (const f of files) fd.append("file", f);
     setBusy(true);
     const res = await fetch(`/api/tenders/${t.id}/documents`, { method: "POST", body: fd });
     const d = await res.json().catch(() => ({}));
@@ -74,17 +75,18 @@ export default function BidDocuments({ t, initial, onTender }: { t: TenderDetail
 
   return (
     <div className="flex flex-col gap-4">
+      <FileDrop onFiles={upload} disabled={busy} label="Drop the buyer's documents to upload them">
       <section className="nl-panel flex flex-col gap-3 p-4" aria-label="Documents from the buyer">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="m-0 text-base font-bold">Documents from the buyer</h2>
           <label className="nl-btn nl-btn-outline ml-auto" style={{ cursor: busy ? "wait" : "pointer" }}>
             <Upload size={16} aria-hidden="true" /> {busy ? "Uploading…" : "Upload documents"}
-            <input type="file" multiple hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" onChange={e => { upload(e.target.files); e.target.value = ""; }} disabled={busy} />
+            <input type="file" multiple hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" onChange={e => { upload(Array.from(e.target.files ?? [])); e.target.value = ""; }} disabled={busy} />
           </label>
         </div>
-        <p className="m-0 text-sm" style={muted}>Everything the buyer sent: the ITT, specification, pricing schedule, contract and forms. They stay with the bid.</p>
+        <p className="m-0 text-sm" style={muted}>Everything the buyer sent: the ITT, specification, pricing schedule, contract and forms. Drag files here or choose Upload documents. They stay with the bid.</p>
         {bid.documents.length === 0 ? (
-          <EmptyState title="No documents yet" line="Download the tender pack from the buyer's portal and upload it here." />
+          <div style={{ border: "2px dashed var(--nl-border)" }}><EmptyState title="No documents yet" line="Download the tender pack from the buyer's portal, then drag the files here or choose Upload documents." /></div>
         ) : (
           <div className="flex flex-col">
             {bid.documents.map(d => (
@@ -106,6 +108,7 @@ export default function BidDocuments({ t, initial, onTender }: { t: TenderDetail
           </div>
         )}
       </section>
+      </FileDrop>
 
       {readable.length > 0 && (
         <section className="nl-panel flex flex-col gap-3 p-4" aria-label="Read the questions" style={{ borderColor: reading ? BID_ACCENT : undefined }}>

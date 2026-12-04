@@ -10,6 +10,7 @@ import { FileUp, Plus } from "lucide-react";
 import { Button, Chip, EmptyState } from "@/components/nl";
 import { Modal } from "@/components/Modal";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { FileDrop } from "@/components/FileDrop";
 import { CATEGORY_LABEL, STATUS_LABEL, type ComplianceStatus } from "@/lib/complianceCore";
 import { ANSWER_STATUS_LABEL, LIBRARY_TABS, REVIEW_MONTHS_DEFAULT, TOPICS, TOPIC_LABEL, wordCount, type AnswerStatus } from "@/lib/tenderLibraryCore";
 import { BID_ACCENT, Field, inp } from "../tenderUi";
@@ -669,8 +670,13 @@ function ImportModal({ onClose, setData }: { onClose: () => void; setData: (d: L
             <>
               {r && !r.ok && <p role="alert" className="text-sm m-0" style={{ color: "var(--nl-bad)" }}>{r.source}: {r.error}</p>}
               <p className="text-sm m-0" style={muted}>Upload a bid we&apos;ve sent before (PDF or Word). AI splits it into answers, one per question we answered, for you to check before anything&apos;s added.</p>
-              <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-label="The old bid"
-                onChange={e => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
+              <FileDrop onFiles={fs => void upload(fs[0])} label="Drop the old bid to read it">
+                <div className="flex flex-col gap-2 p-4" style={{ border: "2px dashed var(--nl-border)" }}>
+                  <span className="text-sm">Drag the old bid here, or choose it:</span>
+                  <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-label="The old bid"
+                    onChange={e => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
+                </div>
+              </FileDrop>
             </>
           )}
         {err && <p role="alert" className="text-sm m-0" style={{ color: "var(--nl-bad)" }}>{err}</p>}

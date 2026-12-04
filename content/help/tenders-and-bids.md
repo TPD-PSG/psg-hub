@@ -82,7 +82,7 @@ Open **Tenders and bids → Answer library** (directors and BD). Write each thin
 
 ## Documents from the buyer
 
-On a tender, open **Documents from buyer**. Upload the ITT, specification, pricing schedule, contract, forms and clarifications (PDF, Word, Excel, text or zip; several at once). The Hub guesses each document's kind from its name; change it if it's wrong, and note the version when the buyer issues a new one.
+On a tender, open **Documents from buyer**. Upload the ITT, specification, pricing schedule, contract, forms and clarifications (PDF, Word, Excel, text or zip; several at once): drag them onto the page or choose **Upload documents**. The Hub guesses each document's kind from its name; change it if it's wrong, and note the version when the buyer issues a new one.
 
 Tick the ITT and specification and press **Read … ticked**. AI lists every written question with its number, wording, weighting and word or character limit, plus what the documents say a good answer must cover. It also picks out the closing date, clarification deadline, award criteria and a summary. Nothing changes until you've checked the list: untick anything that isn't a question, choose whether to update the tender's dates, then press **Add** to add the questions. It leaves out yes/no declarations and the standard supplier questionnaire, which are forms.
 

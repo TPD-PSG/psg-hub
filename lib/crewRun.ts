@@ -175,3 +175,21 @@ export function cleanMove(raw: Record<string, unknown>, row: CosterRow): { data:
   const notes = typeof raw.notes === "string" && raw.notes.trim() ? raw.notes.trim().slice(0, 2000) : null;
   return { data: { rowId: row.id, via, viaCompany, payRate, crewIds, newCrew, callTime, location: txt(raw.location, 200), notes } };
 }
+
+// ── Changes after booking (crew booking part 4) ─────────────────────────────
+const runKey = (run: RunDay[]) => JSON.stringify(run.map(d => [d.date, d.days, d.label]));
+export const sameRun = (a: RunDay[], b: RunDay[]) => runKey(a) === runKey(b);
+export const CHANGE = { days: "Days changed", person: "Someone else on the coster now", removed: "Taken off the coster" } as const;
+export type Change = keyof typeof CHANGE;
+
+/**
+ * How a row moved across has changed since, once the coster is signed off again. row is the row as
+ * it is now (null if it's gone, is Contingency now, or has no days). people: who the job was
+ * offered to (a crew job), or who's on the crew list (company or direct).
+ */
+export function rowChange(row: { crewId: number | null; run: RunDay[] } | null, moved: { runDays: string | null; people: number[] }): Change | null {
+  if (!row) return "removed";
+  if (row.crewId && !moved.people.includes(row.crewId)) return "person";
+  const was = parseRun(moved.runDays);
+  return was && !sameRun(was, row.run) ? "days" : null;
+}

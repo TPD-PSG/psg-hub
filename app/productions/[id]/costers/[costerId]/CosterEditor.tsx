@@ -309,7 +309,7 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
 
       {/* Sign-off */}
       <SignOff c={c} panel={panel} setPanel={setPanel} form={form} setForm={setForm} approvers={approvers} act={act} U={U} />
-      {c.status === "signed_off" && !dirty && <CosterCrewing key={c.decidedAt ?? "x"} costerId={costerId} productionId={productionId} />}
+      {!dirty && <CosterCrewing key={`${c.status}-${c.decidedAt ?? "x"}-${c.totals.total}-${c.totals.days}`} costerId={costerId} productionId={productionId} status={c.status} />}
 
       {/* The dates: labels, dates, order; add or remove days */}
       <div style={card} className="p-3">

@@ -1,6 +1,6 @@
 // Crew booking part 2 (5 Dec 2026): from a signed-off staffing coster into crewing.
 // GET: each row that can be booked (not Contingency, working at least a day), its run of days, the
-// standard pay for its position, and whether it's already been moved across (and how it's going).
+// charge, pay and margin (PSG staff only), whether it's been moved across, and what's changed since.
 // POST { moves: [...] }: each row is booked via PSG (a crew job for the whole run, offered to the
 // row's person or a shortlist), via a named company, or direct with the producer (straight on to
 // the production's crew list by name, tagged, with no offer and no PSG pay). Names typed on the
@@ -8,36 +8,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { costerFor, parseContent } from "@/lib/staffingCosterServer";
-import { bookableRows, cleanMove, runSpan, runTotal, type Move } from "@/lib/crewRun";
-import { payRateFor } from "@/lib/crewBooking";
+import { bookableRows, cleanMove, runSpan, type Move } from "@/lib/crewRun";
+import { crewingState as state } from "@/lib/costerCrewingServer";
 import { newToken, tellCrew, JOB_INCLUDE } from "@/lib/crewOffers";
 
 export const dynamic = "force-dynamic";
-
-async function state(costerId: number, productionId: number, content: ReturnType<typeof parseContent>) {
-  const rows = bookableRows(content);
-  const [jobs, bookings, rates] = await Promise.all([
-    prisma.crewJob.findMany({ where: { costerId }, select: { id: true, costerRowId: true, payRate: true, offers: { select: { status: true, crew: { select: { name: true } } } } } }),
-    prisma.productionCrew.findMany({ where: { costerId, crewOffer: { is: null } }, select: { id: true, costerRowId: true, bookedVia: true, viaCompany: true, crew: { select: { name: true } } } }),
-    prisma.crewPayRate.findMany({ select: { position: true, dayRate: true } }),
-  ]);
-  const ids = [...new Set(rows.map(r => r.row.crewId).filter((x): x is number => !!x))];
-  const crew = new Map((ids.length ? await prisma.crew.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, phone: true } }) : []).map(c => [c.id, c]));
-  return {
-    productionId,
-    rows: rows.map(({ row, department, run }) => {
-      const job = jobs.find(j => j.costerRowId === row.id);
-      const pc = bookings.find(b => b.costerRowId === row.id);
-      const person = row.crewId ? crew.get(row.crewId) : null;
-      return {
-        rowId: row.id, department, position: row.position, crewId: row.crewId, name: person?.name ?? row.name, onCrewList: !!person, hasContact: !!(person?.email || person?.phone),
-        run, days: runTotal(run), span: runSpan(run), standardPay: payRateFor(row.position, rates),
-        moved: job ? { kind: "job" as const, jobId: job.id, payRate: job.payRate, booked: job.offers.filter(o => o.status === "booked").map(o => o.crew.name), asked: job.offers.length, available: job.offers.filter(o => o.status === "available").length }
-          : pc ? { kind: "crew" as const, bookedVia: pc.bookedVia, viaCompany: pc.viaCompany, name: pc.crew.name } : null,
-      };
-    }),
-  };
-}
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const r = await costerFor((await params).id);

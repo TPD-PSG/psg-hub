@@ -94,13 +94,13 @@ const what = (j: JobForMail) => j.hire?.title ?? j.production?.name ?? "a job";
 
 /** Email (when there's an address and the Hub can send) and notify a Hub login with the same email. */
 const ORIGIN = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
-export async function tellCrew(kind: "offer" | "booked" | "released", offer: { token: string; crew: { name: string; email: string | null } }, job: JobForMail) {
+export async function tellCrew(kind: "offer" | "booked" | "released" | "changed", offer: { token: string; crew: { name: string; email: string | null } }, job: JobForMail) {
   const link = `${ORIGIN()}/crew-offer/${offer.token}`;
   const run = parseRun(job.runDays);
   const on = run ? runLabel(run) : `on ${dayLabel(job.date)}`; // a run: "Mon 8 Dec to Fri 12 Dec (5 days)"
   const when = `${run ? runLabel(run, true) : dayLabel(job.date)}${job.callTime ? `, call ${job.callTime}${job.endTime ? ` to ${job.endTime}` : ""}` : ""}`;
-  const subject = kind === "offer" ? `Are you free? ${job.role}, ${on}` : kind === "booked" ? `You're booked: ${job.role}, ${on}` : `Change of plan: ${job.role}, ${on}`;
-  const line = kind === "offer" ? "We'd like to know if you're available for this. Tap the button to say yes or no." : kind === "booked" ? "You're booked for this. Thank you! The details are below and on the link." : "We no longer need you for this one. Sorry for the change, and thank you for being available.";
+  const subject = kind === "offer" ? `Are you free? ${job.role}, ${on}` : kind === "booked" ? `You're booked: ${job.role}, ${on}` : kind === "changed" ? `New days: ${job.role}, ${on}` : `Change of plan: ${job.role}, ${on}`;
+  const line = kind === "changed" ? "The days for this have changed. The new days and pay are below, and on your link." : kind === "offer" ? "We'd like to know if you're available for this. Tap the button to say yes or no." : kind === "booked" ? "You're booked for this. Thank you! The details are below and on the link." : "We no longer need you for this one. Sorry for the change, and thank you for being available.";
   const pay = payLabel(job);
   let emailed: string | null = null;
   if (offer.crew.email && mailConfigured()) {

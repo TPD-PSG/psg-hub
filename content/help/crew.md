@@ -110,6 +110,26 @@ When you book them:
 - they're on [call sheets](/help/call-sheets) and the [calendar](/help/calendar-and-schedule) on exactly their days, not the days off in between
 - the hotel rooms they need show under **Rooms to book** on [Accommodation](/help/accommodation-and-hotels)
 
+### If the coster changes after booking
+
+Saving a change to a signed-off coster makes it a draft again, and it needs signing off again. Until then, a note on the coster says how many rows have already been moved across. Nothing is sent to the crew yet.
+
+Once it's signed off again, **Changes to send** lists each row that changed:
+
+- **Days changed**: everyone asked or booked is emailed the new days and pay. Anyone booked stays booked, on the new days, and their call sheets, calendar and rooms to book follow.
+- **Someone else on the coster now**: the crew job is removed, and the people on it are told they're no longer needed. Then move the row across again for the new person.
+- **Taken off the coster**: the same, or their place on the crew list goes if they were booked via a company or direct.
+
+Untick anything you don't want to send yet, then click **Send**.
+
+### Pay and margin
+
+**Pay and margin**, on every coster, shows each row's charge (what the producer pays), PSG's pay, and the margin, with totals. Only PSG staff see it. It's never on the producer's copy, the PDF or anything the crew see.
+
+- Pay is the day rate on the crew job once a row is moved across via PSG. Before that, it's the standard pay rate for the position, marked with *, as a guide.
+- People booked via a company or direct aren't paid by PSG, so they're left out of the margin.
+- Contingency isn't counted, as it's never booked.
+
 ## Crew on a production
 
 Open the production and choose **Crew**. By default, clients and freelancers do not see this section.

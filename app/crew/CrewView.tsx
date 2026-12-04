@@ -6,6 +6,7 @@ import ExportMenu from "@/components/ExportMenu";
 import { exportCrewPDF, exportCrewXLSX } from "@/lib/exports";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
+import CrewPayRates from "@/components/CrewPayRates";
 
 export type CrewMember = {
   id: number;
@@ -140,6 +141,9 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
           </button>
         </div>
       </div>
+
+      {/* Standard pay by position: PSG staff only (it hides itself for anyone else) */}
+      <CrewPayRates />
 
       {/* Insurance alerts */}
       {(expiredCount > 0 || expiringSoonCount > 0) && (

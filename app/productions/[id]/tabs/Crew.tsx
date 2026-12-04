@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ExportMenu from "@/components/ExportMenu";
 import { exportCrewPDF, exportCrewXLSX } from "@/lib/exports";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { BOOKED_VIA, bookedLabel, payRateFor, type BookedVia } from "@/lib/crewBooking";
 import CrewJobs from "@/components/CrewJobs";
 import StaffingCosters from "@/components/StaffingCosters";
 import { F, Modal, Btns, inp, inpStyle, fmt, fmtShortDate, sendJson, useList, type CrewMember, type TabProps } from "../shared";
@@ -12,17 +13,41 @@ import { F, Modal, Btns, inp, inpStyle, fmt, fmtShortDate, sendJson, useList, ty
 export default function CrewTab({ prod, reload }: TabProps) {
   const id = String(prod.id);
   const [allCrew] = useList<CrewMember>("/api/crew");
-  const BLANK_CREW = { crewId: "", role: "", startDate: "", endDate: "", dayRate: "", notes: "" };
+  const BLANK_CREW = { crewId: "", role: "", startDate: "", endDate: "", dayRate: "", notes: "", bookedVia: "psg" as BookedVia, viaCompany: "" };
   const [showCrewForm, setShowCrewForm] = useState(false);
   const [crewForm, setCrewForm] = useState(BLANK_CREW);
+  const [editing, setEditing] = useState<number | null>(null); // the crew-list row being edited
+  // Standard pay by position (PSG staff only): fills in the day rate for people booked via PSG
+  const [payRates, setPayRates] = useState<{ position: string; dayRate: number }[]>([]);
+  useEffect(() => { fetch("/api/crew-pay-rates").then(r => (r.ok ? r.json() : null)).then(d => { if (d?.rates) setPayRates(d.rates); }).catch(() => {}); }, []);
+  const roleOf = (f: typeof crewForm) => f.role || allCrew.find(c => String(c.id) === f.crewId)?.discipline || "";
+  /** Change the form; via PSG with no day rate typed, the standard pay for the role fills it in */
+  const setForm = (patch: Partial<typeof crewForm>) => setCrewForm(f => {
+    const next = { ...f, ...patch };
+    if (next.bookedVia === "psg" && !f.dayRate && ("role" in patch || "crewId" in patch || "bookedVia" in patch)) {
+      const rate = payRateFor(roleOf(next), payRates);
+      if (rate != null) next.dayRate = String(rate);
+    }
+    return next;
+  });
+  function openEdit(pc: TabProps["prod"]["crew"][number]) {
+    setEditing(pc.id);
+    setCrewForm({
+      crewId: String(pc.crewId), role: pc.role ?? "", startDate: pc.startDate?.slice(0, 10) ?? "", endDate: pc.endDate?.slice(0, 10) ?? "",
+      dayRate: pc.dayRate != null ? String(pc.dayRate) : "", notes: pc.notes ?? "", bookedVia: (pc.bookedVia as BookedVia) ?? "psg", viaCompany: pc.viaCompany ?? "",
+    });
+    setShowCrewForm(true);
+  }
+  const closeForm = () => { setShowCrewForm(false); setEditing(null); setCrewForm(BLANK_CREW); };
   // Read the clock once when the tab opens (calling Date.now() during render is impure)
   const [nowMs] = useState(() => Date.now());
 
   async function saveCrewAssignment(e: React.FormEvent) {
     e.preventDefault();
-    await sendJson(`/api/productions/${id}/crew`, "POST", crewForm);
-    setShowCrewForm(false);
-    setCrewForm(BLANK_CREW);
+    const r = editing ? await fetch(`/api/production-crew/${editing}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(crewForm) }) : null;
+    if (r && !r.ok) { await alertDialog((await r.json().catch(() => ({}))).error ?? "That didn't save"); return; }
+    if (!editing) await sendJson(`/api/productions/${id}/crew`, "POST", crewForm);
+    closeForm();
     reload();
   }
 
@@ -62,6 +87,7 @@ export default function CrewTab({ prod, reload }: TabProps) {
                   <th className="px-4 py-3 text-left font-medium text-white">Name</th>
                   <th className="px-4 py-3 text-left font-medium text-white">Role on This Show</th>
                   <th className="px-4 py-3 text-left font-medium text-white">Dates</th>
+                  <th className="px-4 py-3 text-left font-medium text-white">Booked</th>
                   <th className="px-4 py-3 text-left font-medium text-white">Day Rate</th>
                   <th className="px-4 py-3 text-left font-medium text-white">Contact</th>
                   <th className="px-4 py-3 text-left font-medium text-white">Insurance</th>
@@ -82,6 +108,9 @@ export default function CrewTab({ prod, reload }: TabProps) {
                       <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>
                         {pc.startDate ? fmtShortDate(pc.startDate) : "—"} → {pc.endDate ? fmtShortDate(pc.endDate) : "—"}
                       </td>
+                      <td className="px-4 py-3 text-xs">
+                        <span className="px-2 py-0.5 rounded-full font-medium whitespace-nowrap" style={pc.bookedVia && pc.bookedVia !== "psg" ? { background: "rgba(255,255,255,0.08)", color: "var(--psg-muted)" } : { background: "rgba(59,130,246,0.18)", color: "#93c5fd" }}>{bookedLabel(pc.bookedVia, pc.viaCompany)}</span>
+                      </td>
                       <td className="px-4 py-3 text-sm" style={{ color: "var(--psg-muted)" }}>
                         {pc.dayRate ? fmt(pc.dayRate) + "/day" : "—"}
                       </td>
@@ -97,7 +126,10 @@ export default function CrewTab({ prod, reload }: TabProps) {
                         ) : <span style={{ color: "var(--psg-muted)" }}>—</span>}
                       </td>
                       <td className="px-4 py-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => removeCrewFromProduction(pc.id, pc.crew.name)} className="text-xs text-red-400 hover:text-red-300">Remove</button>
+                        <span className="flex gap-3">
+                          <button onClick={() => openEdit(pc)} aria-label={`Edit ${pc.crew.name}'s booking`} className="text-xs text-blue-300 hover:text-blue-200">Edit</button>
+                          <button onClick={() => removeCrewFromProduction(pc.id, pc.crew.name)} aria-label={`Remove ${pc.crew.name}`} className="text-xs text-red-400 hover:text-red-300">Remove</button>
+                        </span>
                       </td>
                     </tr>
                   );
@@ -108,10 +140,10 @@ export default function CrewTab({ prod, reload }: TabProps) {
         )}
       </div>
       {showCrewForm && (
-        <Modal title="Add Crew to Production" onClose={() => setShowCrewForm(false)}>
+        <Modal title={editing ? "Edit their booking" : "Add Crew to Production"} onClose={closeForm}>
           <form onSubmit={saveCrewAssignment} className="space-y-3">
             <F label="Crew Member *">
-              <select required className={inp} style={inpStyle} value={crewForm.crewId} onChange={(e) => setCrewForm((f) => ({ ...f, crewId: e.target.value }))}>
+              <select required disabled={!!editing} className={inp} style={inpStyle} value={crewForm.crewId} onChange={(e) => setForm({ crewId: e.target.value })}>
                 <option value="">— select —</option>
                 {allCrew.map((c) => (
                   <option key={c.id} value={c.id}>{c.name} · {c.discipline}</option>
@@ -119,15 +151,23 @@ export default function CrewTab({ prod, reload }: TabProps) {
               </select>
             </F>
             <F label="Role on this Production">
-              <input className={inp} style={inpStyle} value={crewForm.role} onChange={(e) => setCrewForm((f) => ({ ...f, role: e.target.value }))} placeholder="Leave blank to use their discipline" />
+              <input className={inp} style={inpStyle} value={crewForm.role} onChange={(e) => setForm({ role: e.target.value })} placeholder="Leave blank to use their discipline" />
             </F>
+            <F label="How they're booked">
+              <select className={inp} style={inpStyle} value={crewForm.bookedVia} onChange={(e) => setForm({ bookedVia: e.target.value as BookedVia })}>
+                {(Object.keys(BOOKED_VIA) as BookedVia[]).map(k => <option key={k} value={k}>{BOOKED_VIA[k]}</option>)}
+              </select>
+            </F>
+            {crewForm.bookedVia === "company" && (
+              <F label="Company *"><input required className={inp} style={inpStyle} value={crewForm.viaCompany} maxLength={120} onChange={(e) => setForm({ viaCompany: e.target.value })} placeholder="The agency or crewing company" /></F>
+            )}
             <div className="grid grid-cols-2 gap-3">
-              <F label="Start Date"><input type="date" className={inp} style={inpStyle} value={crewForm.startDate} onChange={(e) => setCrewForm((f) => ({ ...f, startDate: e.target.value }))} /></F>
-              <F label="End Date"><input type="date" className={inp} style={inpStyle} value={crewForm.endDate} onChange={(e) => setCrewForm((f) => ({ ...f, endDate: e.target.value }))} /></F>
+              <F label="Start Date"><input type="date" className={inp} style={inpStyle} value={crewForm.startDate} onChange={(e) => setForm({ startDate: e.target.value })} /></F>
+              <F label="End Date"><input type="date" className={inp} style={inpStyle} value={crewForm.endDate} onChange={(e) => setForm({ endDate: e.target.value })} /></F>
             </div>
-            <F label="Day Rate (£)"><input type="number" step="0.01" className={inp} style={inpStyle} value={crewForm.dayRate} onChange={(e) => setCrewForm((f) => ({ ...f, dayRate: e.target.value }))} /></F>
-            <F label="Notes"><textarea rows={2} className={inp} style={inpStyle} value={crewForm.notes} onChange={(e) => setCrewForm((f) => ({ ...f, notes: e.target.value }))} /></F>
-            <Btns onCancel={() => setShowCrewForm(false)} label="Add to Production" />
+            <F label={crewForm.bookedVia === "psg" ? "Day Rate (£), what PSG pays them" : "Day Rate (£), for reference"}><input type="number" step="0.01" className={inp} style={inpStyle} value={crewForm.dayRate} onChange={(e) => setForm({ dayRate: e.target.value })} /></F>
+            <F label="Notes"><textarea rows={2} className={inp} style={inpStyle} value={crewForm.notes} onChange={(e) => setForm({ notes: e.target.value })} /></F>
+            <Btns onCancel={closeForm} label={editing ? "Save" : "Add to Production"} />
           </form>
         </Modal>
       )}

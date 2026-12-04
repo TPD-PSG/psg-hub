@@ -439,9 +439,26 @@ model ProductionCrew {
   endDate      DateTime?
   dayRate      Float?
   notes        String?
+  // How they're booked (crew booking, 5 Dec 2026): via PSG (PSG pays them), through another company
+  // (named in viaCompany), or direct with the producer. Only via PSG is PSG's cost.
+  bookedVia    String     @default("psg") // psg | company | direct
+  viaCompany   String?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   crewOffer    CrewOffer? // booked through a crew offer
+}
+
+// Standard crew pay by position (crew booking, 5 Dec 2026): what PSG pays someone a day, separate
+// from what the producer is charged on a staffing coster. Matched to a position by name, ignoring case.
+model CrewPayRate {
+  id        Int      @id @default(autoincrement())
+  position  String
+  key       String   @unique // the position, trimmed and lower case
+  dayRate   Float
+  notes     String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Client {

@@ -20,6 +20,12 @@ Search by name, discipline or company, or pick a discipline from the list to nar
 
 Hover over a row and click **Edit** to change someone, or **Delete** to remove them from the database.
 
+### Standard pay rates
+
+**Standard pay rates**, at the top of the directory, lists what PSG pays someone booked via PSG for each position, per day. Only PSG staff see it. Admins, and staff who can edit production settings, change it: click **+ Position**, fill in the position, day rate and any notes, then click **Save**.
+
+These rates are separate from what a staffing coster charges the producer. Producers, clients and freelancers never see them. When you book someone via PSG, their day rate is filled in from the position that matches their role (or their discipline). You can change it for that booking.
+
 ### Insurance warnings
 
 Insurance shows as **Valid**, **Expiring** (within 60 days) or **Expired**. Banners at the top of the directory count expired policies and those expiring within 60 days, so you can chase them before people go on site.
@@ -89,10 +95,14 @@ Open the production and choose **Crew**. By default, clients and freelancers do 
 1. Click **+ Add Crew Member**.
 2. Pick the **Crew Member** from the database. Add them to the directory first if they are new.
 3. Add their **Role on this Production**. Leave it blank to use their discipline.
-4. Set the **Start Date** and **End Date** they are booked for. Leave the dates blank if they are on the whole run.
-5. Add a **Day Rate (£)** and any **Notes**, then click **Add to Production**.
+4. Choose **How they're booked**:
+   - **Via PSG**: PSG books and pays them. The day rate fills in from the standard pay rates in the crew directory.
+   - **Via a company**: they come through an agency or crewing company. Type the **Company** name.
+   - **Direct with the producer**: a freelancer the producer engages themselves.
+5. Set the **Start Date** and **End Date** they are booked for. Leave the dates blank if they are on the whole run.
+6. Check the **Day Rate (£)**, add any **Notes**, then click **Add to Production**.
 
-The table shows each person's role, dates, day rate, contact details and insurance status. Hover over a row and click **Remove** to take them off the show. This does not delete them from the directory.
+The table shows each person's role, dates, how they're booked, day rate, contact details and insurance status. Hover over a row and click **Edit** to change their booking, or **Remove** to take them off the show. Removing someone does not delete them from the directory.
 
 ### Where bookings are used
 

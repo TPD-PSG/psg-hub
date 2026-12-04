@@ -82,6 +82,8 @@ export type ProductionCrew = {
   endDate: string | null;
   dayRate: number | null;
   notes: string | null;
+  bookedVia?: string; // psg | company | direct (crew booking, 5 Dec 2026)
+  viaCompany?: string | null;
 };
 export type Event = {
   id: number;

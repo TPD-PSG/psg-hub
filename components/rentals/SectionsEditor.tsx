@@ -9,12 +9,13 @@ import { hireDays, overlaps } from "@/lib/rentals";
 import { input, label as lbl, muted } from "@/lib/twsUi";
 import LineEditor, { type EditLine } from "./LineEditor";
 import { gbp, type Product, type Pkg } from "./format";
+import CrewLineRow, { blankCrewLine, type CrewLineForm, type CrewRatePick } from "./CrewLineRow";
 
 export type SecForm = { id?: number; name: string; ownDates: boolean; outDate: string; returnDate: string; chargeDays: string };
-export type ChargeForm = { description: string; quantity: string; unitPrice: string; unitCost: string; section: number | null };
+export type ChargeForm = { description: string; quantity: string; unitPrice: string; unitCost: string; section: number | null; crew?: CrewLineForm };
 export type SecLine = EditLine & { section?: number | null };
 export type Group = { sectionId: number | null; kit: number; discount: number; charges: number; net: number; cost: number; margin: number; marginPct: number | null; weightKg: number };
-export type CrewCharge = { description: string; quantity: number; unitPrice: number; unitCost?: number | null; section: number | null };
+export type CrewCharge = { description: string; quantity: number; unitPrice: number; unitCost?: number | null; section: number | null; crewRole?: string | null };
 
 export const blankSection = (name: string): SecForm => ({ name, ownDates: false, outDate: "", returnDate: "", chargeDays: "" });
 const validOwn = (s: SecForm) => s.ownDates && !!s.outDate && !!s.returnDate && s.returnDate >= s.outDate;
@@ -30,11 +31,11 @@ type Props = {
   S: string; hireId?: number; closed: boolean;
   hire: { outDate: string; returnDate: string; days: number };
   products: Product[]; packages: Pkg[]; free: Map<number, number> | null;
-  sections: SecForm[]; lines: SecLine[]; charges: ChargeForm[]; crewCharges: CrewCharge[]; groups: Group[];
+  sections: SecForm[]; lines: SecLine[]; charges: ChargeForm[]; crewCharges: CrewCharge[]; groups: Group[]; crewRates: CrewRatePick[];
   onChange: (p: { sections?: SecForm[]; lines?: SecLine[]; charges?: ChargeForm[] }) => void;
 };
 
-export default function SectionsEditor({ S, hireId, closed, hire, products, packages, free, sections, lines, charges, crewCharges, groups, onChange }: Props) {
+export default function SectionsEditor({ S, hireId, closed, hire, products, packages, free, sections, lines, charges, crewCharges, groups, crewRates, onChange }: Props) {
   // What's free over each section's own dates (sections on the hire's dates use the hire's lookup)
   const [freeBy, setFreeBy] = useState<Record<string, Map<number, number>>>({});
   const keys = useMemo(() => [...new Set(sections.filter(validOwn).map(s => `${s.outDate}|${s.returnDate}`))].sort(), [sections]);
@@ -85,7 +86,9 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
 
   const chargeRows = (sec: number | null) => (
     <>
-      {charges.map((c, k) => (c.section === sec ? (
+      {charges.map((c, k) => (c.section === sec && c.crew ? (
+        <CrewLineRow key={k} c={c} rates={crewRates} listId={`crew-roles-${sec ?? "x"}-${k}`} onChange={p => setCharge(k, p)} onRemove={() => onChange({ charges: charges.filter((_, j) => j !== k) })} />
+      ) : c.section === sec ? (
         <div key={k} className="flex gap-2 items-center flex-wrap">
           <input aria-label="Charge description" style={{ ...input, flex: 1, minWidth: 160 }} placeholder="e.g. Delivery, Rigging labour, Generator fuel" value={c.description} onChange={e => setCharge(k, { description: e.target.value })} />
           <input aria-label="Charge quantity" style={{ ...input, width: 60 }} inputMode="decimal" value={c.quantity} onChange={e => setCharge(k, { quantity: e.target.value })} />
@@ -97,7 +100,7 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
       ) : null))}
       {crewCharges.filter(c => c.section === sec).map((c, k) => (
         <div key={`crew${k}`} className="flex gap-2 items-center flex-wrap text-sm">
-          <span className="flex-1 min-w-[160px]">{c.description} <span style={muted}>· from the crew booked{c.unitCost != null ? `, costs us ${gbp(c.unitCost)} each` : ""}</span></span>
+          <span className="flex-1 min-w-[160px]">{c.description} <span style={muted}>· {c.crewRole ? "quoted crew, now a crew job below" : "from the crew booked"}{c.unitCost != null ? `, costs us ${gbp(c.unitCost)} each` : ""}</span></span>
           <span>{c.quantity} × {gbp(c.unitPrice)}</span><span className="font-bold w-20 text-right">{gbp(c.quantity * c.unitPrice)}</span>
         </div>
       ))}
@@ -139,8 +142,12 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
             <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold">Charges in {s.name || `section ${i + 1}`}</span>
               {chargeRows(i)}
-              <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}
-                onClick={() => onChange({ charges: [...charges, { description: "", quantity: "1", unitPrice: "", unitCost: "", section: i }] })}>+ Add a charge (crew, transport, fees, expenses…)</button>
+              <div className="flex gap-4 flex-wrap">
+                <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}
+                  onClick={() => onChange({ charges: [...charges, blankCrewLine(i)] })}>+ Add crew</button>
+                <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}
+                  onClick={() => onChange({ charges: [...charges, { description: "", quantity: "1", unitPrice: "", unitCost: "", section: i }] })}>+ Add a charge (transport, fees, expenses…)</button>
+              </div>
             </div>
             {g && (
               <p className="text-sm flex flex-wrap gap-x-4 gap-y-1 pt-2" style={{ borderTop: "1px solid var(--tws-line)" }} aria-label={`${s.name || "Section"} totals`}>

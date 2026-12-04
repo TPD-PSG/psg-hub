@@ -16,7 +16,7 @@ export type HireForPdf = {
   createdBy: { name: string } | null; production: { name: string } | null;
   entity: QuoteForPdf["entity"];
   lines: (PricedLine & { note: string | null; product: { name: string; category: string | null } })[];
-  charges: { description: string; quantity: number; unitPrice: number; sectionId?: number | null }[];
+  charges: { description: string; quantity: number; unitPrice: number; sectionId?: number | null; crewRole?: string | null }[];
   sections?: (SectionDates & { name: string })[] | null; pdfDetail?: string | null;
 };
 
@@ -42,7 +42,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
       for (const c of h.charges) {
         if ((c.sectionId != null && label.has(c.sectionId) ? c.sectionId : null) !== sid) continue;
         const crew = /^crew:/i.test(c.description);
-        lines.push({ section: head(sid) ?? (crew ? "Crew" : "Other charges"), description: c.description, quantity: c.quantity, unit: "each", unitCost: 0, unitPrice: c.unitPrice, kind: crew ? "labour" : "charge" });
+        lines.push({ section: head(sid) ?? (crew ? "Crew" : "Other charges"), description: c.description, quantity: c.quantity, unit: c.crewRole ? "day" : "each", unitCost: 0, unitPrice: c.unitPrice, kind: crew ? "labour" : "charge" });
       }
     }
     if (t.hireDiscount) lines.push({ section: null, description: `Discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
@@ -54,6 +54,8 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
   // The hire's discount sits on its own after the kit (no heading of its own)
   if (!secs.length && t.hireDiscount) lines.push({ section: null, description: `Hire discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
   if (!secs.length) for (const c of h.charges) {
+    // A crew line from the quote: people × days at a day's price each
+    if (c.crewRole) { lines.push({ section: "Crew", description: c.description, quantity: c.quantity, unit: "day", unitCost: 0, unitPrice: c.unitPrice, kind: "labour" }); continue; }
     const transport = /transport|deliver|collect|van|truck/i.test(c.description);
     lines.push({ section: transport ? "Transport" : "Other charges", description: c.description, quantity: c.quantity, unit: "each", unitCost: 0, unitPrice: c.unitPrice, kind: transport ? "transport" : "charge" });
   }

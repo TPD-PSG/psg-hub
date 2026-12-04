@@ -10,7 +10,8 @@ import { requireProductionAccess } from "@/lib/access";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
 import { FLAG_SELECT } from "@/lib/rentalHires";
-import { parseRun, runLabel, runLines, runPayLabel, runPay, runSpan, type RunDay } from "@/lib/crewRun";
+import { parseRun, runLabel, runLines, runPayLabel, runPay, runSpan, runTotal, type RunDay } from "@/lib/crewRun";
+import { crewLineRun, crewLineText, crewQuantity, dayPay } from "@/lib/crewLines";
 
 export const OFFER_STATUS = { offered: "Asked", available: "Available", unavailable: "Can't do it", booked: "Booked", released: "Released" } as const;
 export const PAY_UNIT = { day: "a day", hour: "an hour", job: "for the job" } as const;
@@ -122,20 +123,55 @@ export async function tellCrew(kind: "offer" | "booked" | "released" | "changed"
 }
 
 /**
- * Keep a hire's crew charge in step with who's booked: one charge line per job, the number of
- * people booked at the job's charge each. No one booked (or no charge set) removes the line.
+ * Keep a hire's crew charge in step with its job. A crew line from the quote follows the job's
+ * places, days and rates (what was quoted and agreed, not who's booked). Any other job has one
+ * charge line for the people booked, at the job's charge each; no one booked (or no charge set)
+ * removes it.
  */
 export async function syncHireCharge(jobId: number) {
-  const job = await prisma.crewJob.findUnique({ where: { id: jobId }, select: { id: true, hireId: true, sectionId: true, role: true, date: true, chargeRate: true, payRate: true, payUnit: true, hours: true, offers: { where: { status: "booked" }, select: { id: true } }, charge: { select: { id: true } } } });
+  const job = await prisma.crewJob.findUnique({ where: { id: jobId }, select: { id: true, hireId: true, sectionId: true, role: true, date: true, places: true, runDays: true, chargeRate: true, payRate: true, payUnit: true, hours: true, offers: { where: { status: "booked" }, select: { id: true } }, charge: { select: { id: true, crewRole: true } } } });
   if (!job?.hireId) return;
+  const unitCost = dayPay(job);
+  if (job.charge?.crewRole) {
+    const run = parseRun(job.runDays), days = run ? runTotal(run) : 1;
+    await prisma.rentalHireCharge.update({ where: { id: job.charge.id }, data: {
+      description: crewLineText(job.role, job.places, days), quantity: crewQuantity(job.places, days), unitPrice: job.chargeRate ?? 0, unitCost,
+      crewRole: job.role, crewPeople: job.places, crewDays: days, sectionId: job.sectionId,
+    } });
+    return;
+  }
   const booked = job.offers.length;
   if (!booked || !job.chargeRate) { if (job.charge) await prisma.rentalHireCharge.delete({ where: { id: job.charge.id } }); return; }
   const description = `Crew: ${job.role}, ${job.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}`;
   // What each person costs us (their pay) goes on the charge too, for the hire's margin
-  const unitCost = job.payRate == null ? null : Math.round((job.payUnit === "hour" ? job.payRate * (job.hours ?? 0) : job.payRate) * 100) / 100;
   const data = { description, quantity: booked, unitPrice: job.chargeRate, unitCost, sectionId: job.sectionId };
   if (job.charge) await prisma.rentalHireCharge.update({ where: { id: job.charge.id }, data });
   else await prisma.rentalHireCharge.create({ data: { ...data, hireId: job.hireId, crewJobId: job.id, sortOrder: 500 } });
+}
+
+/**
+ * A confirmed hire's crew lines become crew jobs to fill (5 Dec 2026): one job per line, for its
+ * people, from the first day of its section (or the hire), over its days; paid and charged by the
+ * day as quoted. Lines already made into jobs are left alone. Returns how many jobs were made.
+ */
+export async function crewLinesToJobs(hireId: number, userId: number | null) {
+  const hire = await prisma.rentalHire.findUnique({ where: { id: hireId }, select: { status: true, outDate: true, sections: { select: { id: true, outDate: true } }, charges: { where: { crewRole: { not: null }, crewJobId: null }, orderBy: { sortOrder: "asc" } } } });
+  if (!hire || !["confirmed", "out"].includes(hire.status)) return 0;
+  let made = 0;
+  for (const c of hire.charges) {
+    const sec = c.sectionId != null ? hire.sections.find(s => s.id === c.sectionId) : null;
+    const first = (sec?.outDate ?? hire.outDate).toISOString().slice(0, 10);
+    const run = crewLineRun(first, c.crewDays ?? 1);
+    const job = await prisma.crewJob.create({ data: {
+      hireId, role: c.crewRole!, date: new Date(`${first}T00:00:00Z`), places: c.crewPeople ?? 1, payRate: c.unitCost, payUnit: "day",
+      chargeRate: c.unitPrice, sectionId: c.sectionId, runDays: run ? JSON.stringify(run) : null, createdById: userId,
+    } });
+    // Linked only if no other save got there first; else this job goes again
+    const linked = await prisma.rentalHireCharge.updateMany({ where: { id: c.id, crewJobId: null }, data: { crewJobId: job.id } });
+    if (!linked.count) { await prisma.crewJob.delete({ where: { id: job.id } }); continue; }
+    made++;
+  }
+  return made;
 }
 
 /** Booked on a production: they're added to its crew (role, the day or run of days, day rate, via PSG), and taken off again if released. */
@@ -166,7 +202,8 @@ export function jobSummary(j: { places: number; payRate: number | null; payUnit:
     booked, open: Math.max(0, j.places - booked), full: booked >= j.places,
     available: j.offers.filter(o => o.status === "available").length, waiting: j.offers.filter(o => o.status === "offered").length,
     payTotal: each == null ? null : Math.round(each * booked * 100) / 100,
-    chargeTotal: j.chargeRate == null ? null : Math.round(j.chargeRate * booked * 100) / 100,
+    // A run is charged by the day, like its pay
+    chargeTotal: j.chargeRate == null ? null : Math.round(j.chargeRate * (run ? runTotal(run) : 1) * booked * 100) / 100,
     run: run as RunDay[] | null,
   };
 }

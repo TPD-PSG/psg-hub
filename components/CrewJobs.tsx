@@ -148,9 +148,9 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
               <div className="font-bold">{sections?.length && j.sectionId ? <span className="text-xs font-bold mr-1 px-1.5 py-0.5" style={{ background: L.tint }}>{sections.find(s => s.id === j.sectionId)?.name}</span> : null}{j.role} <span className="font-normal" style={{ color: L.muted }}>· {j.summary.run ? runLabel(j.summary.run) : dayShort(j.date)}{j.callTime ? `, ${j.callTime}${j.endTime ? `–${j.endTime}` : ""}` : ""}{j.location ? ` · ${j.location}` : ""}</span></div>
               <div className="text-xs" style={{ color: L.muted }}>
                 {j.summary.booked} of {j.places} booked{j.summary.available ? ` · ${j.summary.available} available` : ""}{j.summary.waiting ? ` · ${j.summary.waiting} not answered` : ""}
-                {j.summary.run ? " · from the staffing coster" : ""}
+                {j.summary.run ? (j.costerId ? " · from the staffing coster" : " · from the quote") : ""}
                 {j.payRate != null ? ` · pay ${gbp(j.payRate)} ${j.payUnit === "hour" ? `an hour${j.hours ? ` × ${j.hours}` : ""}` : j.payUnit === "job" ? "for the job" : "a day"}` : ""}
-                {charges && j.chargeRate != null ? ` · client charged ${gbp(j.chargeRate)} each` : ""}
+                {charges && j.chargeRate != null ? ` · client charged ${gbp(j.chargeRate)} ${j.summary.run ? "a day " : ""}each` : ""}
                 {j.summary.payTotal ? ` · costs us ${gbp(j.summary.payTotal)}` : ""}
               </div>
             </div>
@@ -228,7 +228,7 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
                   <option value="">Not in a section</option>{sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
             )}
             <div className="col-span-2"><label style={lbl} htmlFor="cj-role">Job</label><input id="cj-role" style={input} required maxLength={80} value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} placeholder="e.g. Lighting technician" /></div>
-            {form.run ? <p className="text-xs self-end" style={{ color: L.muted }}>The days come from the staffing coster.</p>
+            {form.run ? <p className="text-xs self-end" style={{ color: L.muted }}>{hireId ? "The days come from the quote's crew line." : "The days come from the staffing coster."}</p>
               : <div><label style={lbl} htmlFor="cj-date">Day</label><input id="cj-date" type="date" style={input} required value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} /></div>}
             <div><label style={lbl} htmlFor="cj-places">People</label><input id="cj-places" style={input} inputMode="numeric" value={form.places} onChange={e => setForm({ ...form, places: e.target.value })} /></div>
             <div><label style={lbl} htmlFor="cj-call">Call time</label><input id="cj-call" type="time" style={input} value={form.callTime} onChange={e => setForm({ ...form, callTime: e.target.value })} /></div>
@@ -237,7 +237,7 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
             <div><label style={lbl} htmlFor="cj-pay">{form.run ? "Pay £ a day" : "Pay £ (each)"}</label><input id="cj-pay" style={input} inputMode="decimal" value={form.payRate} onChange={e => setForm({ ...form, payRate: e.target.value })} /></div>
             {!form.run && <div><label style={lbl} htmlFor="cj-unit">Per</label><select id="cj-unit" style={input} value={form.payUnit} onChange={e => setForm({ ...form, payUnit: e.target.value })}><option value="day">Day</option><option value="hour">Hour</option><option value="job">Job</option></select></div>}
             {form.payUnit === "hour" && <div><label style={lbl} htmlFor="cj-hours">Hours</label><input id="cj-hours" style={input} inputMode="decimal" value={form.hours} onChange={e => setHours(form, e.target.value)} /></div>}
-            {charges && <div><label style={lbl} htmlFor="cj-charge">Charge the client £ (each)</label><input id="cj-charge" style={input} inputMode="decimal" value={form.chargeRate} onChange={e => setForm({ ...form, chargeRate: e.target.value })} /></div>}
+            {charges && <div><label style={lbl} htmlFor="cj-charge">{form.run ? "Charge the client £ a day (each)" : "Charge the client £ (each)"}</label><input id="cj-charge" style={input} inputMode="decimal" value={form.chargeRate} onChange={e => setForm({ ...form, chargeRate: e.target.value })} /></div>}
             <div className="col-span-2 sm:col-span-4"><label style={lbl} htmlFor="cj-notes">Notes for the crew (what to wear, parking, who to ask for)</label><textarea id="cj-notes" style={input} rows={2} maxLength={2000} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></div>
           </div>
           {charges && form.rateId && form.payUnit === "hour" && !form.hours && <p className="text-xs" style={{ color: L.bad }}>Put in the hours: the client charge is the hourly rate × the hours.</p>}

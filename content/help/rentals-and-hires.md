@@ -134,7 +134,7 @@ Versions are for quotes. The client's login shows the latest version you sent, s
 
 The copy has the same client, kit, prices, charges, sections, crew needed, terms, delivery and notes, as last saved. It gets a fresh **Quote valid until** 30 days from today. It shows **Duplicated from H-…** so you can find the original.
 
-These stay on the original: scans, crew offers and bookings (the crew jobs come across with nobody on them), sub-hires, Finance flags, the client's PO number, when it was sent or accepted, and its quote versions.
+Crew lines on the quote come across as crew lines (they become crew jobs again when the copy is confirmed). These stay on the original: scans, crew offers and bookings (other crew jobs come across with nobody on them), sub-hires, Finance flags, the client's PO number, when it was sent or accepted, and its quote versions.
 
 ## Flagging to Finance
 
@@ -157,7 +157,22 @@ Saved hires have a **Crew** panel: add a crew job (for example 2 technicians goi
 
 If the space has crew rates (see below), pick one under **Crew rate** when you add the job: it fills in the role, the pay and the client charge. You can still change them for this hire. For an hourly rate, the client charge is the hourly charge × the hours, and it follows the hours if you change them.
 
-On a hire, a crew job also has **Charge the client £ (each)**. When people are booked, a crew line is added to the hire's other charges (the charge × how many are booked), and it's kept up to date as people are booked or released. These crew lines show on the hire, its PDF and its invoice, and aren't edited by hand.
+On a hire, a crew job also has **Charge the client £ (each)**. For a job added here (not from a crew line on the quote), when people are booked, a crew line is added to the hire's other charges (the charge × how many are booked), and it's kept up to date as people are booked or released. These crew lines show on the hire, its PDF and its invoice, and aren't edited by hand.
+
+## Crew on the quote
+
+To price crew on a quote, use **+ Add crew** under the charges (or in a section of an event quote). Give the **role**, how many **people** and how many **days** (whole or half days), with **£ a day** (what the client is charged for each person each day) and **pay a day** (what each person is paid). Typing or picking a role from the space's crew rates fills in both; an hourly rate becomes a day at its usual hours. The line reads, for example, **Crew: 2 × Lighting technician, 3 days**, and counts 2 × 3 = 6 days in the quote's total, cost and margin. It shows like that on the PDF, under Crew, priced by the day.
+
+**When the hire is confirmed**, each crew line becomes a crew job in the **Crew** panel, ready to ask people and book them:
+
+- It has the line's people as its places, and its pay and charge a day.
+- One day: the job is on the hire's first day (or its section's, when the section has its own dates). Change the date on the job if it's another day.
+- More than one day: the job is a run of days in a row from that first day, and each person is booked for the whole run.
+- A message tells you how many crew jobs were made. A crew line added to a hire that's already confirmed becomes a job when you save.
+
+The quoted line stays on the hire at what was quoted, whoever is booked: it shows **quoted crew, now a crew job below**. Change the job's places or rates and the line follows. If you remove the job, its line stays on the hire as a plain charge, so the price agreed with the client isn't lost; remove that charge too if it's no longer wanted.
+
+A quote that's only crew, with no kit, can still be confirmed.
 
 ## Warehouse: prepping and scanning out
 

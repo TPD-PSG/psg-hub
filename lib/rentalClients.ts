@@ -30,7 +30,7 @@ export async function clientHires(clientId: number) {
       createdBy: { select: { name: true } }, production: { select: { name: true } },
       entity: { select: { name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true } },
       lines: { orderBy: { sortOrder: "asc" }, select: { quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, note: true, sectionId: true, product: { select: { name: true, category: true } } } },
-      charges: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitPrice: true, sectionId: true } }, // never what it costs us
+      charges: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitPrice: true, sectionId: true, crewRole: true } }, // never what it costs us
       sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true } }, pdfDetail: true,
     },
     orderBy: { outDate: "desc" },
@@ -63,7 +63,7 @@ type Snap = {
   production: { name: string } | null; createdBy: { name: string | null } | null;
   sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[];
   lines: { quantity: number; dayRate: number | null; weekRate: number | null; unitPrice: number | null; discountPct: number | null; note: string | null; sectionId: number | null; product: { name: string; category: string | null } }[];
-  charges: { description: string; quantity: number; unitPrice: number; sectionId: number | null }[];
+  charges: { description: string; quantity: number; unitPrice: number; sectionId: number | null; crewRole?: string | null }[];
 };
 /** A sent version's content in the shape the client sees: only what was on the quote, never our costs. */
 function asSent(json: string) {
@@ -75,7 +75,7 @@ function asSent(json: string) {
     production: s.production ? { name: s.production.name } : null, createdBy: s.createdBy ? { name: s.createdBy.name } : null,
     sections: s.sections.map(x => ({ id: x.id, name: x.name, outDate: d(x.outDate), returnDate: d(x.returnDate), chargeDays: x.chargeDays })),
     lines: s.lines.map(l => ({ quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate, unitPrice: l.unitPrice, discountPct: l.discountPct, note: l.note, sectionId: l.sectionId, product: { name: l.product.name, category: l.product.category } })),
-    charges: s.charges.map(c => ({ description: c.description, quantity: c.quantity, unitPrice: c.unitPrice, sectionId: c.sectionId })),
+    charges: s.charges.map(c => ({ description: c.description, quantity: c.quantity, unitPrice: c.unitPrice, sectionId: c.sectionId, crewRole: c.crewRole ?? null })),
   };
 }
 

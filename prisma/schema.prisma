@@ -3010,6 +3010,12 @@ model RentalHireCharge {
   sortOrder   Int                @default(0)
   crewJobId   Int?               @unique // kept in step with the crew booked on that job (stage 4)
   crewJob     CrewJob?           @relation(fields: [crewJobId], references: [id], onDelete: Cascade)
+  // A crew line on the quote (5 Dec 2026): a role, how many people, how many days. quantity =
+  // people × days, priced a day each. Confirming the hire makes it a crew job to fill (crewJobId),
+  // and the charge then follows that job's places and rates (not who's booked).
+  crewRole    String?
+  crewPeople  Int?
+  crewDays    Float?
 
   @@index([hireId])
 }

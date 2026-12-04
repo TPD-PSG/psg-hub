@@ -41,7 +41,9 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (pcs.length) await prisma.productionCrew.deleteMany({ where: { id: { in: pcs } } });
   // Open "ready to pay" flags go; ones Finance has paid stay on record
   await prisma.financeFlag.deleteMany({ where: { crewOfferId: { in: job.offers.map(o => o.id) }, status: "open" } });
-  await prisma.crewJob.delete({ where: { id: j.id } }); // its offers and hire charge go with it
+  // A crew line from the quote keeps its price on the hire, as a plain charge (take it off the charges if it's no longer wanted)
+  await prisma.rentalHireCharge.updateMany({ where: { crewJobId: j.id, crewRole: { not: null } }, data: { crewJobId: null, crewRole: null, crewPeople: null, crewDays: null } });
+  await prisma.crewJob.delete({ where: { id: j.id } }); // its offers and any other hire charge go with it
   for (const o of booked) await tellCrew("released", o, job).catch(() => null);
   return NextResponse.json({ deleted: true, told: booked.length });
 }

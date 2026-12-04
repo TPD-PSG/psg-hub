@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
 import { saveVersion } from "@/lib/rentalQuoteVersions";
+import { crewLinesToJobs } from "@/lib/crewOffers";
 import { hireFields, HIRE_INCLUDE, shortFor, holdsKit, hireOut, sectionsFor, datedFor, writeContents } from "@/lib/rentalHires";
 
 const load = (id: number) => prisma.rentalHire.findUnique({ where: { id }, select: { id: true, entityId: true, status: true, outDate: true, returnDate: true } });
@@ -46,10 +47,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   await prisma.rentalHire.update({ where: { id: h.id }, data: f.data });
   await writeContents(h.id, f);
+  // Confirmed (or out): the quote's crew lines become crew jobs to fill
+  const crewMade = holdsKit(status) ? await crewLinesToJobs(h.id, a.user.userId) : 0;
   if (b.quoteSent === true) await saveVersion(h.id, a.user.userId, { sent: true }); // marked as sent: kept as a quote version
   // A cancelled hire isn't invoiced or paid: its open Finance flags are withdrawn (done ones stay)
   if (status === "cancelled" && h.status !== "cancelled") await prisma.financeFlag.deleteMany({ where: { hireId: h.id, status: "open" } });
-  return NextResponse.json(await hireOut((await prisma.rentalHire.findUnique({ where: { id: h.id }, include: HIRE_INCLUDE }))!));
+  return NextResponse.json({ ...(await hireOut((await prisma.rentalHire.findUnique({ where: { id: h.id }, include: HIRE_INCLUDE }))!)), crewMade });
 }
 
 /** Only quotes and cancelled hires can be deleted; anything that went out stays on record. */

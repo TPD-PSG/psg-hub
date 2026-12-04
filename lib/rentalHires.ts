@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { ownedFor, hiresAround, parseDay, text } from "@/lib/rentalAccess";
 import { lineList, type LineIn } from "@/lib/rentalFields";
 import { changedSince } from "@/lib/rentalQuoteVersions";
+import { crewLineFields, crewLineText, crewQuantity } from "@/lib/crewLines";
 import { shortages, HIRE_STATUS, holdsKit, hireTotals, ourShare, hasOwnDates, dayOf, type DatedLine, type SectionDates } from "@/lib/rentals";
 
 // What the rentals side sees of a Finance flag (lib/financeFlags)
@@ -128,13 +129,16 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
     const n = Number(v);
     return Number.isInteger(n) && n >= 0 && n < 40 ? n : "bad";
   };
-  let charges: { description: string; quantity: number; unitPrice: number; unitCost: number | null; section: number | null; sortOrder: number }[] | null = null;
+  let charges: HireChargeIn[] | null = null;
   if ("charges" in b) {
     if (!Array.isArray(b.charges) || b.charges.length > 50) return { error: "Charges must be a list of up to 50" };
     charges = [];
     for (const [i, c] of (b.charges as Record<string, unknown>[]).entries()) {
-      const description = text(c?.description, 200);
-      const quantity = Number(c?.quantity ?? 1), unitPrice = Number(c?.unitPrice ?? 0);
+      // A crew line (a role, people and days) writes its own description and quantity
+      const crew = c?.crewRole != null && c.crewRole !== "" ? crewLineFields(c) : null;
+      if (crew && "error" in crew) return { error: crew.error };
+      const description = crew ? crewLineText(crew.role, crew.people, crew.days) : text(c?.description, 200);
+      const quantity = crew ? crewQuantity(crew.people, crew.days) : Number(c?.quantity ?? 1), unitPrice = Number(c?.unitPrice ?? 0);
       if (!description) return { error: "Each charge needs a description" };
       if (!isFinite(quantity) || quantity <= 0 || quantity > 10_000) return { error: "A charge's quantity is more than 0" };
       if (!isFinite(unitPrice) || Math.abs(unitPrice) > 1e7) return { error: "A charge's price is a number" };
@@ -142,7 +146,8 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
       if (cost != null && (!isFinite(cost) || cost < 0 || cost > 1e7)) return { error: "A charge's cost is a number of 0 or more" };
       const section = sectionAt(c?.section);
       if (section === "bad") return { error: "A charge's section isn't one of the hire's" };
-      charges.push({ description, quantity, unitPrice: Math.round(unitPrice * 100) / 100, unitCost: cost == null ? null : Math.round(cost * 100) / 100, section, sortOrder: i });
+      charges.push({ description, quantity, unitPrice: Math.round(unitPrice * 100) / 100, unitCost: cost == null ? null : Math.round(cost * 100) / 100, section, sortOrder: i,
+        crewRole: crew?.role ?? null, crewPeople: crew?.people ?? null, crewDays: crew?.days ?? null });
     }
   }
   let lines: Awaited<ReturnType<typeof lineList>> | null = null;
@@ -178,7 +183,8 @@ export function datedFor(hire: { outDate: Date; returnDate: Date }, secs: Sectio
  * lines and its own charges, each in the section at its place in the list. Crew charges follow
  * their bookings and are left alone.
  */
-export async function writeContents(hireId: number, f: { sections: SectionIn[] | null; lines: LineIn[] | null; charges: { description: string; quantity: number; unitPrice: number; unitCost: number | null; section: number | null; sortOrder: number }[] | null }) {
+export type HireChargeIn = { description: string; quantity: number; unitPrice: number; unitCost: number | null; section: number | null; sortOrder: number; crewRole: string | null; crewPeople: number | null; crewDays: number | null };
+export async function writeContents(hireId: number, f: { sections: SectionIn[] | null; lines: LineIn[] | null; charges: HireChargeIn[] | null }) {
   let ids: number[];
   if (f.sections) {
     const had = new Set((await prisma.rentalHireSection.findMany({ where: { hireId }, select: { id: true } })).map(s => s.id));

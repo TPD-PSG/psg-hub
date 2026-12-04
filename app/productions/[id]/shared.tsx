@@ -84,6 +84,7 @@ export type ProductionCrew = {
   notes: string | null;
   bookedVia?: string; // psg | company | direct (crew booking, 5 Dec 2026)
   viaCompany?: string | null;
+  runDays?: string | null; // a run of days from a staffing coster: JSON [{ label, date, days }]
 };
 export type Event = {
   id: number;

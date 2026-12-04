@@ -4,6 +4,8 @@ import { useState } from "react";
 import ExportMenu from "@/components/ExportMenu";
 import { exportAccommodationPDF, exportAccommodationXLSX } from "@/lib/exports";
 import { confirmDialog } from "@/components/Dialogs";
+import { parseRun, runStays, nightsToBook } from "@/lib/crewRun";
+import { bookedLabel } from "@/lib/crewBooking";
 import { F, Modal, Btns, inp, inpStyle, fmt, fmtShortDate, sendJson, useList, type CrewMember, type HotelBooking, type HotelInfo, type TabProps } from "../shared";
 
 export default function AccommodationTab({ prod, reload }: TabProps) {
@@ -49,9 +51,43 @@ export default function AccommodationTab({ prod, reload }: TabProps) {
     setShowBookingForm(true);
   }
 
+  // Rooms to book (crew booking part 3): everyone on the crew list for a run of days from a staffing
+  // coster needs a room for each stretch of back-to-back days, checking out on the last day. Nights
+  // already covered by one of their hotel bookings here drop off.
+  const DAY = 86_400_000;
+  const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
+  const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const toBook = prod.crew.flatMap(pc => {
+    const run = parseRun(pc.runDays);
+    if (!run) return [];
+    const mine = prod.hotelBookings.filter(b => b.crewId === pc.crewId).map(b => ({ checkIn: b.checkIn, checkOut: b.checkOut }));
+    return runStays(run).map(st => ({ pc, stay: st, nights: nightsToBook(st, mine) })).filter(x => x.nights.length > 0);
+  });
+  function bookRoom(crewId: number, nights: string[]) {
+    setBookingForm({ ...BLANK_BOOKING, crewId: String(crewId), checkIn: nights[0], checkOut: nextDay(nights[nights.length - 1]) });
+    setEditBooking(null);
+    setShowBookingForm(true);
+  }
+
   return (
     <>
       <div className="space-y-4">
+        {toBook.length > 0 && (
+          <section className="rounded-lg border p-4 space-y-2" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }} aria-label="Rooms to book">
+            <h2 className="text-sm font-semibold text-white m-0">Rooms to book <span className="font-normal" style={{ color: "var(--psg-muted)" }}>· {toBook.reduce((a, x) => a + x.nights.length, 0)} nights for crew booked from the staffing coster</span></h2>
+            <ul className="divide-y" style={{ borderColor: "var(--psg-card-border)" }}>
+              {toBook.map(x => (
+                <li key={`${x.pc.id}-${x.stay.checkIn}`} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <span className="font-semibold text-white">{x.pc.crew.name}</span>
+                  <span className="text-xs" style={{ color: "var(--psg-muted)" }}>{x.pc.role ?? x.pc.crew.discipline} · {bookedLabel(x.pc.bookedVia, x.pc.viaCompany)}</span>
+                  <span className="text-xs text-white">{x.nights.length === x.stay.nights ? `In ${short(x.stay.checkIn)}, out ${short(x.stay.checkOut)}` : `Still to book: ${x.nights.map(short).join(", ")}`} · {x.nights.length} {x.nights.length === 1 ? "night" : "nights"}</span>
+                  <button type="button" onClick={() => bookRoom(x.pc.crewId, x.nights)} className="ml-auto text-xs font-semibold" style={{ color: "#93c5fd" }}>Book a room</button>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs m-0" style={{ color: "var(--psg-muted)" }}>One room for each run of back-to-back days, checking out on the last day. Once a booking for them covers the nights, they drop off this list.</p>
+          </section>
+        )}
         <div className="flex items-center justify-between gap-4 flex-wrap">
           {prod.hotelBookings.length > 0 && (
             <div className="flex gap-4 text-sm">

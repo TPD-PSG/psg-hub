@@ -3,7 +3,7 @@ import { serverApi } from "@/lib/serverApi";
 import Link from "next/link";
 
 export const metadata = { title: "My crew offers · PSG Hub" };
-type Row = { link: string; status: string; role: string; date: string; callTime: string | null; for: string | null };
+type Row = { link: string; status: string; role: string; date: string; when?: string | null; callTime: string | null; for: string | null };
 const LABEL: Record<string, string> = { offered: "Waiting for your answer", available: "You said you're available", unavailable: "You said you can't", booked: "Booked", released: "No longer needed" };
 
 export default async function MyOffersPage() {
@@ -18,7 +18,7 @@ export default async function MyOffersPage() {
           {offers.map(o => (
             <li key={o.link}><Link href={o.link} className="block px-4 py-3 hover:bg-white/5">
               <span className="font-semibold text-white">{o.role}</span>{o.for ? <span style={{ color: "var(--psg-muted)" }}> · {o.for}</span> : null}
-              <span className="block text-sm" style={{ color: "var(--psg-muted)" }}>{new Date(o.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}{o.callTime ? `, call ${o.callTime}` : ""} · {LABEL[o.status] ?? o.status}</span>
+              <span className="block text-sm" style={{ color: "var(--psg-muted)" }}>{o.when ?? new Date(o.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}{o.callTime ? `, call ${o.callTime}` : ""} · {LABEL[o.status] ?? o.status}</span>
             </Link></li>
           ))}
         </ul>

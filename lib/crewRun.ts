@@ -59,6 +59,71 @@ const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigit
 /** "£250 a day × 5½ days = £1,375" */
 export const runPayLabel = (dayRate: number | null, run: RunDay[]) => (dayRate == null ? null : `${gbp(dayRate)} a day × ${daysWord(runTotal(run))} = ${gbp(runPay(dayRate, run)!)}`);
 
+// ── Following the exact days (crew booking part 3) ──────────────────────────
+const addDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Is someone with this run on, on this day? null when there's no run (go by their start and end
+ * dates instead). A run with no dated days at all also gives null: its dates aren't set yet.
+ */
+export function onDay(runDays: string | null | undefined, iso: string): boolean | null {
+  const run = parseRun(runDays);
+  if (!run || !run.some(d => d.date)) return null;
+  return run.some(d => d.date === iso);
+}
+/** Any of a run's days in [from, to) (ISO dates)? null with no run, as onDay. */
+export function onAnyDay(runDays: string | null | undefined, from: string, to: string): boolean | null {
+  const run = parseRun(runDays);
+  if (!run || !run.some(d => d.date)) return null;
+  return run.some(d => !!d.date && d.date >= from && d.date < to);
+}
+/** How much of a day they work, when it isn't a whole day ("½ day"), for call sheets. */
+export function partOfDay(runDays: string | null | undefined, iso: string): string | null {
+  const d = parseRun(runDays)?.find(x => x.date === iso);
+  return d && d.days !== 1 ? daysWord(d.days) : null;
+}
+
+/**
+ * Hotel stays a run needs: each stretch of back-to-back dated days is one stay, checking in on its
+ * first day and out on its last (they travel home after the last day). A single day on its own
+ * needs no room.
+ */
+export function runStays(run: RunDay[]): { checkIn: string; checkOut: string; nights: number }[] {
+  const dates = [...new Set(run.map(d => d.date).filter((x): x is string => !!x))].sort();
+  const out: { checkIn: string; checkOut: string; nights: number }[] = [];
+  let start: string | null = null, prev: string | null = null;
+  for (const d of [...dates, null]) {
+    if (d && prev && addDay(prev, 1) === d) { prev = d; continue; }
+    if (start && prev && prev !== start) out.push({ checkIn: start, checkOut: prev, nights: Math.round((Date.parse(prev) - Date.parse(start)) / 86_400_000) });
+    start = prev = d;
+  }
+  return out;
+}
+/** The nights of a stay that no hotel booking covers yet (each night as its date). */
+export function nightsToBook(stay: { checkIn: string; checkOut: string }, bookings: { checkIn: string; checkOut: string }[]): string[] {
+  const need: string[] = [];
+  for (let n = stay.checkIn; n < stay.checkOut; n = addDay(n, 1)) {
+    if (!bookings.some(b => b.checkIn.slice(0, 10) <= n && b.checkOut.slice(0, 10) > n)) need.push(n);
+  }
+  return need;
+}
+
+/** A calendar file (.ics) with each dated day of a run as an all-day event, for the crew's own calendar. */
+export function runIcs(o: { uid: string; role: string; what: string; run: RunDay[]; callTime?: string | null; location?: string | null; stamp?: Date }): string {
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const ymd = (iso: string) => iso.replace(/-/g, "");
+  const stamp = (o.stamp ?? new Date()).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Production Solutions Group//PSG Hub//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+  for (const d of o.run) {
+    if (!d.date) continue;
+    const desc = [d.label, d.days !== 1 ? daysWord(d.days) : null, o.callTime ? `Call ${o.callTime}` : null].filter(Boolean).join(" · ");
+    lines.push("BEGIN:VEVENT", `UID:${o.uid}-${ymd(d.date)}@psg-hub`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ymd(d.date)}`, `DTEND;VALUE=DATE:${ymd(addDay(d.date, 1))}`,
+      `SUMMARY:${esc(`${o.role} · ${o.what}`)}`, ...(desc ? [`DESCRIPTION:${esc(desc)}`] : []), ...(o.location ? [`LOCATION:${esc(o.location)}`] : []), "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n") + "\r\n";
+}
+
 // ── Moving a signed-off coster's rows into crewing ──────────────────────────
 export const MOVE_VIA = { psg: "Via PSG", company: "Via a company", direct: "Direct with the producer" } as const;
 export type MoveVia = keyof typeof MOVE_VIA;

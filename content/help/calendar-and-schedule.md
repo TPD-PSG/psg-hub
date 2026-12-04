@@ -21,6 +21,7 @@ The calendar shows:
 - tour stops, with load in, performances and get out at each venue
 - performances, marked as evening or matinee
 - tasks on their due date
+- crew booked from a staffing coster, on exactly the days they work (PSG staff only). Each day shows how many are booked, for example "Beau — Crew: 6". Open it to see who, with half days marked
 
 Use **‹** and **›** to change month, and **Today** to come back to this month.
 

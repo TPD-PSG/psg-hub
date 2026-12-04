@@ -7,7 +7,7 @@ import { useState } from "react";
 
 export type OfferView = {
   name: string; status: string; reply: string | null; canAnswer: boolean; message: string;
-  job: { role: string; for: string | null; date: string; days?: string[] | null; time: string | null; location: string | null; notes: string | null; pay: string | null; company: string; phone: string | null };
+  job: { role: string; for: string | null; date: string; days?: string[] | null; calendar?: string | null; time: string | null; location: string | null; notes: string | null; pay: string | null; company: string; phone: string | null };
 };
 
 const page: React.CSSProperties = { minHeight: "100vh", background: "#f4f5f7", color: "#1a1d21", fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", padding: "24px max(16px, env(safe-area-inset-left, 0px))" };
@@ -53,6 +53,7 @@ export default function CrewOfferView({ token, initial }: { token: string; initi
             </ul>
           </div>
         )}
+        {v.job.calendar && <a href={`/api/crew-offer/${token}/ics`} style={{ display: "block", textAlign: "center", padding: "12px 16px", fontWeight: 700, borderRadius: 10, border: "2px solid #1a1d21", color: "#1a1d21", textDecoration: "none" }}>Add the days to my calendar</a>}
         {v.job.notes && <p style={{ margin: 0, whiteSpace: "pre-wrap", background: "#f4f5f7", padding: 12, borderRadius: 8 }}>{v.job.notes}</p>}
         {v.canAnswer && (
           <>

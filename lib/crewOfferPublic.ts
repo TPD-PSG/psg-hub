@@ -22,6 +22,7 @@ export function offerForCrew(o: O) {
     job: {
       role: o.job.role, for: o.job.hire?.title ?? o.job.production?.name ?? null, date: run ? runLabel(run, true) : dayLabel(o.job.date),
       days: run ? runLines(run) : null, // a run: each day, with half days shown
+      calendar: booked && run?.some(d => d.date) ? "ics" : null, // booked: their days as a calendar file
       time: o.job.callTime ? `Call ${o.job.callTime}${o.job.endTime ? ` to ${o.job.endTime}` : ""}` : null,
       location: o.job.location, notes: o.job.notes, pay: payLabel(o.job),
       company: o.job.hire?.entity.name ?? "Production Solutions Group", phone: o.job.hire?.entity.phone ?? null,

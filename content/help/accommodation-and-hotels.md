@@ -21,6 +21,10 @@ Use **Edit** to change a hotel. **Delete** removes the hotel and all its booking
 
 Open the production and choose **Accommodation**. The top of the section shows the **Total cost** of all bookings and how many are **Paid**.
 
+### Rooms to book
+
+When crew are booked from a [staffing coster](/help/crew), **Rooms to book** lists the rooms they need. Each stretch of back-to-back days needs one room, checking in on the first day and out on the last. A day on its own needs no room. Click **Book a room** to open a new booking with their name and dates filled in. Pick the hotel, add the rest, and save. Once their bookings cover the nights, they drop off the list.
+
 ### Adding a booking
 
 1. Click **+ Add Booking**.

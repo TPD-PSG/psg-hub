@@ -2,6 +2,7 @@
 // emailed to, and marking a sheet changed so a sent one can go again as UPDATED.
 import { prisma } from "./prisma";
 import { byCallTime } from "./callSheetTimes.ts";
+import { onDay, partOfDay } from "./crewRun.ts";
 export { byCallTime, callMinutes } from "./callSheetTimes.ts";
 
 const DAY = 86_400_000;
@@ -13,13 +14,17 @@ export function dayRange(date: Date) {
 
 export type PersonRow = { discipline: string; name: string; role: string | null; crewId: number | null; userId: number | null };
 
-/** Crew on the show whose dates cover the day (no dates = the whole run) and PSG staff assigned that day. */
+/**
+ * Crew on the show whose dates cover the day (no dates = the whole run) and PSG staff assigned that
+ * day. Crew booked for a run of days from a staffing coster are on only their exact days (a half day
+ * is marked on their role).
+ */
 export async function peopleForDay(productionId: number, date: Date): Promise<PersonRow[]> {
   const { start, end } = dayRange(date);
   const [crew, staff] = await Promise.all([
     prisma.productionCrew.findMany({
       where: { productionId, AND: [{ OR: [{ startDate: null }, { startDate: { lt: end } }] }, { OR: [{ endDate: null }, { endDate: { gte: start } }] }] },
-      select: { role: true, crew: { select: { id: true, name: true, discipline: true } } },
+      select: { role: true, runDays: true, crew: { select: { id: true, name: true, discipline: true } } },
       orderBy: { crew: { name: "asc" } },
     }),
     prisma.staffAssignment.findMany({
@@ -30,10 +35,12 @@ export async function peopleForDay(productionId: number, date: Date): Promise<Pe
   ]);
   const rows: PersonRow[] = [];
   const seenCrew = new Set<number>(), seenUser = new Set<number>();
+  const iso = start.toISOString().slice(0, 10);
   for (const c of crew) {
-    if (seenCrew.has(c.crew.id)) continue;
+    if (seenCrew.has(c.crew.id) || onDay(c.runDays, iso) === false) continue;
     seenCrew.add(c.crew.id);
-    rows.push({ discipline: c.crew.discipline, name: c.crew.name, role: c.role, crewId: c.crew.id, userId: null });
+    const part = partOfDay(c.runDays, iso);
+    rows.push({ discipline: c.crew.discipline, name: c.crew.name, role: part ? `${c.role ?? c.crew.discipline} (${part})` : c.role, crewId: c.crew.id, userId: null });
   }
   for (const s of staff) {
     if (seenUser.has(s.user.id)) continue;

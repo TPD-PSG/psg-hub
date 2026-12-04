@@ -101,7 +101,14 @@ Once a coster is signed off, a **Book the crew** panel appears on it. It lists e
 
 Each row moves across once, and then shows how it's going: who's been asked and who's booked. If you remove its crew job, the row can be moved across again.
 
-The person's link shows each day of the run (with half days marked), and their pay as days × day rate = total. A half day is paid at half the day rate. They never see what the producer is charged. When you book them, they go on the production's crew list from the first to the last dated day of their run, at their day rate.
+The person's link shows each day of the run (with half days marked), and their pay as days × day rate = total. A half day is paid at half the day rate. They never see what the producer is charged.
+
+When you book them:
+
+- they go on the production's crew list for their run, at their day rate
+- their confirmation email lists each day, with a link to add the days to their own calendar. The same **Add the days to my calendar** button is on their link
+- they're on [call sheets](/help/call-sheets) and the [calendar](/help/calendar-and-schedule) on exactly their days, not the days off in between
+- the hotel rooms they need show under **Rooms to book** on [Accommodation](/help/accommodation-and-hotels)
 
 ## Crew on a production
 

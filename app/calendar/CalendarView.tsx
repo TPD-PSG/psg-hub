@@ -8,7 +8,7 @@ import Link from "next/link";
 
 export type CalEvent = {
   id: string;
-  type: "key_date" | "task" | "tour_stop" | "performance";
+  type: "key_date" | "task" | "tour_stop" | "performance" | "crew";
   kdType?: string;
   title: string;
   production: string | null;
@@ -280,6 +280,7 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
                     {ev.production && <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: ev.color + "22", color: ev.color }}>{ev.production}</span>}
                     {ev.type === "task" && <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/50">Task</span>}
                     {ev.type === "tour_stop" && <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/50">Tour Stop</span>}
+                    {ev.type === "crew" && <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/50">Crew booked</span>}
                     {ev.type === "performance" && !ev.evening && ev.matinee && <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#7c3aed33", color: "#c4b5fd" }}>Matinee only</span>}
                     {ev.type === "performance" && ev.evening && !ev.matinee && <span className="text-xs px-2 py-0.5 rounded-full bg-green-900/60 text-green-300">Evening</span>}
                     {ev.type === "performance" && ev.evening && ev.matinee && <><span className="text-xs px-2 py-0.5 rounded-full bg-green-900/60 text-green-300">Evening</span><span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#7c3aed33", color: "#c4b5fd" }}>+ Matinee</span></>}

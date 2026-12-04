@@ -10,7 +10,7 @@ import { requireProductionAccess } from "@/lib/access";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
 import { FLAG_SELECT } from "@/lib/rentalHires";
-import { parseRun, runLabel, runPayLabel, runPay, runSpan, type RunDay } from "@/lib/crewRun";
+import { parseRun, runLabel, runLines, runPayLabel, runPay, runSpan, type RunDay } from "@/lib/crewRun";
 
 export const OFFER_STATUS = { offered: "Asked", available: "Available", unavailable: "Can't do it", booked: "Booked", released: "Released" } as const;
 export const PAY_UNIT = { day: "a day", hour: "an hour", job: "for the job" } as const;
@@ -107,7 +107,9 @@ export async function tellCrew(kind: "offer" | "booked" | "released", offer: { t
     const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px">
       <p>Hi ${esc(offer.crew.name.split(/\s+/)[0])},</p><p>${esc(line)}</p>
       <table style="border-collapse:collapse;margin:12px 0">${[["Job", job.role], ["For", what(job)], ["When", when], job.location ? ["Where", job.location] : null, pay ? ["Pay", pay] : null].filter(Boolean).map(r => `<tr><td style="padding:4px 12px 4px 0;color:#5f626a">${esc(r![0])}</td><td style="padding:4px 0;font-weight:bold">${esc(r![1])}</td></tr>`).join("")}</table>
+      ${run && run.length > 1 ? `<p style="margin:12px 0 4px;color:#5f626a">The days</p><ul style="margin:0 0 12px;padding-left:18px">${runLines(run).map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       ${job.notes ? `<p style="white-space:pre-wrap">${esc(job.notes)}</p>` : ""}
+      ${kind === "booked" && run?.some(d => d.date) ? `<p><a href="${ORIGIN()}/api/crew-offer/${offer.token}/ics" style="color:#1a1d21">Add the days to your calendar</a></p>` : ""}
       <p><a href="${link}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">${kind === "offer" ? "Say if you're free" : "See the details"}</a></p>
       <p style="color:#5f626a;font-size:12px">PSG Rentals &amp; Crew · Production Solutions Group. This link is just for you.</p></div>`;
     try { await sendEmail({ to: offer.crew.email, subject, html }); emailed = offer.crew.email; } catch (e) { console.error("[crew offers] email", e instanceof Error ? e.message : e); }

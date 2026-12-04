@@ -18,7 +18,7 @@ Open the production and choose **Call sheets**. There is one sheet per day, list
 
 ## Who gets filled in
 
-The sheet adds crew whose dates on the [Crew](/help/crew) section cover that day. Crew with no dates count as booked for the whole run. It also adds PSG staff assigned to the show that day, under the department **PSG**.
+The sheet adds crew whose dates on the [Crew](/help/crew) section cover that day. Crew with no dates count as booked for the whole run. Crew booked for a run of days from a [staffing coster](/help/crew) are added only on their exact days, so a day off in the middle of their run leaves them off. A half day shows after their role, for example "Carpenter (½ day)". It also adds PSG staff assigned to the show that day, under the department **PSG**.
 
 If bookings change, click **Add people booked that day**. It only adds people not already on the sheet.
 

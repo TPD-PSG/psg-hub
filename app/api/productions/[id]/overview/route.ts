@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireProductionAccess } from "@/lib/access";
 import { buildBudgetReport } from "@/lib/budgetReport";
 import { buildDigest } from "@/lib/showDigestCore";
+import { onAnyDay } from "@/lib/crewRun";
 
 export const dynamic = "force-dynamic";
 const DAY = 86_400_000;
@@ -26,7 +27,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const [stops, events, crew, tasks, reports, budget] = await Promise.all([
     prisma.tourStop.findMany({ where: { productionId: pid }, select: { id: true, stopNumber: true, loadInDate: true, startDate: true, endDate: true, advancingStatus: true, venue: { select: { name: true, city: true } } }, orderBy: { stopNumber: "asc" } }),
     see("schedule") ? prisma.event.findMany({ where: { productionId: pid, startAt: { gte: start, lt: weekEnd } }, select: { id: true, title: true, type: true, startAt: true, location: true }, orderBy: { startAt: "asc" }, take: 12 }) : [],
-    see("crew") ? prisma.productionCrew.findMany({ where: { productionId: pid, AND: [{ OR: [{ startDate: null }, { startDate: { lt: weekEnd } }] }, { OR: [{ endDate: null }, { endDate: { gte: start } }] }] }, select: { role: true, crew: { select: { name: true, discipline: true } } }, take: 40 }) : [],
+    see("crew") ? prisma.productionCrew.findMany({ where: { productionId: pid, AND: [{ OR: [{ startDate: null }, { startDate: { lt: weekEnd } }] }, { OR: [{ endDate: null }, { endDate: { gte: start } }] }] }, select: { role: true, runDays: true, crew: { select: { name: true, discipline: true } } }, take: 80 }) : [],
     see("tasks") ? prisma.task.findMany({ where: { productionId: pid, status: { not: "done" } }, select: { id: true, title: true, dueDate: true, assigneeUser: { select: { name: true } } }, orderBy: [{ dueDate: "asc" }, { id: "asc" }], take: 50 }) : [],
     see("reports") ? prisma.showReport.findMany({ where: { productionId: pid, reportDate: { gte: weekAgo } }, select: { id: true, reportDate: true, performance: true, performanceNumber: true, venue: true, attendance: true, houseCapacity: true, runningTime: true, notes: true, flags: true }, orderBy: { reportDate: "desc" } }) : [],
     see("budget") ? prisma.budgetLine.findMany({ where: { productionId: pid }, select: { id: true, department: true, description: true, budgeted: true, alertLevel: true, expenses: { select: { phase: true, description: true, estimated: true, committed: true, spent: true, supplier: true, poNumber: true, paymentDue: true, issuedForPayment: true, vatExempt: true, notes: true, isPSGExpense: true } } } }) : null,
@@ -60,7 +61,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     week: see("schedule") ? week : null,
     // A tour with no more stops still shows the panel, saying so (status null)
     advancing: see("advancing") ? (p.isTour ? (nextStop ? { venue: place(nextStop.venue), status: nextStop.advancingStatus || "triage" } : { venue: null, status: null }) : { venue: p.venueRef ? place(p.venueRef) : p.venue, status: p.advancingStatus || "triage" }) : null,
-    crew: see("crew") ? crew.map(c => ({ name: c.crew.name, role: c.role ?? c.crew.discipline })) : null,
+    crew: see("crew") ? crew.filter(c => onAnyDay(c.runDays, start.toISOString().slice(0, 10), weekEnd.toISOString().slice(0, 10)) !== false).slice(0, 40).map(c => ({ name: c.crew.name, role: c.role ?? c.crew.discipline })) : null,
     tasks: see("tasks") ? { open: tasks.length, top: tasks.slice(0, 4).map(t => ({ id: t.id, title: t.title, due: t.dueDate?.toISOString() ?? null, who: t.assigneeUser?.name ?? null })) } : null,
     latestReport: latest ? { id: latest.id, at: latest.reportDate.toISOString(), performance: latest.performance, venue: latest.venue, flags: (() => { try { return (JSON.parse(latest.flags ?? "[]") as string[]).length; } catch { return 0; } })() } : null,
   });

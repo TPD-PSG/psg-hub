@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { parsePerms } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import { parseRun } from "@/lib/crewRun";
 
 
 export const dynamic = "force-dynamic";
@@ -193,6 +194,28 @@ export async function GET() {
       });
     });
   });
+
+  // Crew booked for a run of days from a staffing coster (crew booking part 3): one entry a day per
+  // production, on exactly the days they're on. PSG staff only.
+  if (role === "admin" || role === "member") {
+    const ids = productions.map(p => p.id);
+    const booked = ids.length ? await prisma.productionCrew.findMany({ where: { productionId: { in: ids }, runDays: { not: null } }, select: { productionId: true, role: true, runDays: true, crew: { select: { name: true } } } }) : [];
+    const byDay = new Map<string, { pid: number; date: string; people: string[] }>();
+    for (const b of booked) for (const d of parseRun(b.runDays) ?? []) {
+      if (!d.date) continue;
+      const k = `${b.productionId}:${d.date}`;
+      const e = byDay.get(k) ?? { pid: b.productionId, date: d.date, people: [] };
+      e.people.push(`${b.crew.name}${b.role ? ` (${b.role}${d.days !== 1 ? `, ${d.days === 0.5 ? "½" : d.days} day` : ""})` : ""}`);
+      byDay.set(k, e);
+    }
+    productions.forEach((prod, idx) => {
+      const color = (prod as { color?: string | null }).color || PROD_COLORS[idx % PROD_COLORS.length];
+      for (const e of byDay.values()) {
+        if (e.pid !== prod.id) continue;
+        events.push({ id: `crew-${prod.id}-${e.date}`, type: "crew", title: `${prod.name} — Crew: ${e.people.length}`, production: prod.name, productionId: prod.id, startDate: e.date, endDate: null, notes: e.people.join(", "), color, href: `/productions/${prod.id}?section=crew` });
+      }
+    });
+  }
 
   tasks.forEach(t => {
     if (!t.dueDate) return;

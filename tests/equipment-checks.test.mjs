@@ -88,7 +88,7 @@ export default () => run("equipment-checks", async ({ db, users, login, results 
     if (!secret) results.push("PASS  check reminders skipped: NOTIFY_SECRET isn't set here (it is in CI)");
     else {
       await m(`/api/machines/${saw.id}/checks`, { method: "POST", body: JSON.stringify({ kind: "calibration", intervalMonths: 12, firstDue: day(14) }) });
-      await fetch(`${BASE}/api/notify/daily`, { method: "POST", headers: { "x-notify-secret": secret } });
+      await fetch(`${BASE}/api/notify/daily?feeds=0`, { method: "POST", headers: { "x-notify-secret": secret } });
       ok((await db.notification.count({ where: { userId: member.id, createdAt: { gte: since }, title: "Panel saw: Calibration due in 14 days" } })) === 1, "the workshop's staff are reminded 14 days before a check");
     }
   } finally {

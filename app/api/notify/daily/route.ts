@@ -10,6 +10,7 @@ import { REMIND_DAYS } from "@/lib/complianceCore";
 import { ukDay, daysUntilUk } from "@/lib/dateRules";
 import { incidentRef } from "@/lib/incidentsCore";
 import { deliver } from "@/lib/notifyPrefs";
+import { startFeeds } from "@/lib/tenderFeeds";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
@@ -201,6 +202,37 @@ async function runDaily(req: NextRequest): Promise<Response> {
       }
     }
   });
+
+  // ── 4d2. Tenders and bids (4 Dec 2026): the bid lead and team (else the admins), before the
+  // tender closes (7, 3, 1 days and on the day) and before clarifications close (3, 1 and on the day)
+  await section("tender records", async () => {
+    const soon = { gte: new Date(now.getTime() - 86400e3), lte: new Date(now.getTime() + 8 * 86400e3) };
+    const bids = await prisma.tender.findMany({
+      where: { stage: { in: ["watching", "deciding", "bidding"] }, OR: [{ closesAt: soon }, { clarifyBy: soon }] },
+      select: { id: true, title: true, buyer: true, closesAt: true, clarifyBy: true, leadId: true, members: { select: { userId: true } } },
+    });
+    const fmt = (d: Date) => d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+    for (const t of bids) {
+      const people = [...new Set([...(t.leadId ? [t.leadId] : []), ...t.members.map(m => m.userId)])];
+      const to = people.length ? people : admins.map(a => a.id);
+      for (const [what, d, stages] of [["closes", t.closesAt, [7, 3, 1, 0]], ["clarify", t.clarifyBy, [3, 1, 0]]] as const) {
+        if (!d || d.getTime() < now.getTime()) continue;
+        const left = daysUntil(d);
+        const stage = stageFor(left, [...stages]);
+        if (stage === null) continue;
+        const title = (what === "closes" ? `Tender closes ${inDays(left)}: ${t.title}` : `Clarification questions close ${inDays(left)}: ${t.title}`).slice(0, 200);
+        for (const uid of to) {
+          sendOnce({ userId: uid, title, body: [t.buyer, fmt(d)].filter(Boolean).join(" · "), link: `/tenders/${t.id}?w=${what}&r=${stage}` }, `tender-rec-${t.id}-${what}-${uid}`);
+        }
+      }
+    }
+  });
+
+  // ── 4d3. Tender feeds: new notices from Find a Tender and Contracts Finder that match our CPV
+  // codes and keywords land under "New matches" on the tenders pipeline. Find a Tender can take
+  // minutes, so the check carries on after this job answers; how it went shows on the pipeline.
+  // (?feeds=0 skips it: the tests)
+  if (req.nextUrl.searchParams.get("feeds") !== "0") startFeeds(now).catch(e => console.error("[tender-feeds]", e));
 
   // ── 4e. A show from a won deal closed yesterday: nudge whoever won it to follow up ────
   await section("closed shows", async () => {

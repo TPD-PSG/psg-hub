@@ -8,6 +8,11 @@ datasource db {
 }
 
 model User {
+  tendersLed          Tender[]             @relation("TenderLead")
+  tendersAdded        Tender[]             @relation("TenderCreatedBy")
+  tendersDecided      Tender[]             @relation("TenderDecidedBy")
+  tenderMemberships   TenderMember[]
+  tenderTime          TenderTime[]
   rentalChecksDone    RentalCheckRecord[]  @relation("RentalCheckBy")
   rentalRepairsOpened RentalRepair[]       @relation("RentalRepairBy")
   rentalRepairsClosed RentalRepair[]       @relation("RentalRepairClosedBy")
@@ -3365,4 +3370,99 @@ model StaffingCoster {
   updatedAt    DateTime   @updatedAt
 
   @@index([productionId])
+}
+
+// Tenders and bids (build brief, stage 1, 4 Dec 2026): public-sector tenders from first match to
+// result. Directors and BD (the bd module) see them all; anyone else only the bids they're on.
+// The Hub never submits a bid or signs in to a portal; no portal passwords are stored.
+model Tender {
+  id             Int            @id @default(autoincrement())
+  title          String
+  buyer          String?
+  source         String         @default("manual") // manual | find_a_tender | contracts_finder
+  noticeUrl      String?
+  portal         String? // In-tend, The Chest, Atamis, Panacea…
+  portalRef      String?
+  value          Float? // estimated contract value, ex VAT
+  framework      Boolean        @default(false) // frameworks don't count in "value in play"
+  closesAt       DateTime? // closing date and time
+  clarifyBy      DateTime? // clarification (enquiries) deadline
+  contractStart  DateTime?
+  contractEnd    DateTime?
+  cpv            String? // CPV codes, comma-separated
+  venue          String?
+  summary        String? // what the buyer wants
+  awardCriteria  String? // e.g. "Quality 60% · Price 40%"
+  stage          String         @default("watching") // watching | deciding | bidding | submitted | result
+  leadId         Int?
+  lead           User?          @relation("TenderLead", fields: [leadId], references: [id], onDelete: SetNull)
+  checks         String? // go / no-go: JSON { fit: { score, note }, … } (lib/tendersCore.ts)
+  decision       String? // go | nogo
+  decisionReason String?
+  decidedById    Int?
+  decidedBy      User?          @relation("TenderDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt      DateTime?
+  outcome        String? // won | lost | withdrawn | nogo (in Result)
+  resultAt       DateTime?
+  notes          String?
+  createdById    Int?
+  createdBy      User?          @relation("TenderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  members        TenderMember[]
+  time           TenderTime[]
+
+  @@index([stage])
+  @@index([closesAt])
+}
+
+// People added to a bid (they see it even without the bd module)
+model TenderMember {
+  id       Int    @id @default(autoincrement())
+  tenderId Int
+  tender   Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  userId   Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenderId, userId])
+}
+
+// Bid-writing hours, to show what bidding really costs (Toby, 4 Dec 2026)
+model TenderTime {
+  id        Int      @id @default(autoincrement())
+  tenderId  Int
+  tender    Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime
+  hours     Float
+  dayRate   Float? // the person's cost rate when logged (per hour = ÷ 8)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([tenderId])
+}
+
+// New matches from the daily feeds (Find a Tender and Contracts Finder, 4 Dec 2026): notices that
+// match our CPV codes or keywords, waiting for someone to Watch (becomes a Tender) or Dismiss.
+model TenderMatch {
+  id          Int       @id @default(autoincrement())
+  source      String // find_a_tender | contracts_finder
+  externalId  String // the notice's OCDS id (ocid)
+  title       String
+  buyer       String?
+  description String?
+  value       Float?
+  closesAt    DateTime?
+  noticeUrl   String?
+  cpv         String?
+  matchedOn   String? // why it matched, e.g. "CPV 79952000" or "keyword: festival"
+  publishedAt DateTime?
+  status      String    @default("new") // new | watched | dismissed
+  tenderId    Int? // the tender made from it (Watch)
+  decidedById Int?
+  createdAt   DateTime  @default(now())
+
+  @@unique([source, externalId])
+  @@index([status])
 }

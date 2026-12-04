@@ -499,6 +499,7 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <CompactTile href="/bd" icon="📈" title="Pipeline"
               sub={(() => { const active = opportunities.filter(o => !["won","lost"].includes(o.stage)).length; return active > 0 ? `${active} active opportunit${active !== 1 ? "ies" : "y"}` : "No active opportunities"; })()} />
+            {(role === "admin" || role === "member") && <CompactTile href="/tenders" icon="📄" title="Tenders and bids" sub="Public tenders from first match to result" />}
           </div>
         </>
       )}

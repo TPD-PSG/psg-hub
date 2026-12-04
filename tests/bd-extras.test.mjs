@@ -36,12 +36,12 @@ export default () => run("bd-extras", async ({ db, users, login, results }) => {
     made.opps.push(won.id);
     made.prod = await db.production.create({ data: { name: "BDX show", type: "Other", endDate: new Date(Date.parse(ukToday) - 86400e3 + 19 * 3600e3) } });
     await db.opportunity.update({ where: { id: won.id }, data: { productionId: made.prod.id } });
-    r = await fetch(`${BASE}/api/notify/daily`, { method: "POST", headers: { "x-notify-secret": secret } });
+    r = await fetch(`${BASE}/api/notify/daily?feeds=0`, { method: "POST", headers: { "x-notify-secret": secret } });
     ok(r.status === 200, "the daily job runs");
     const mine = await db.notification.findMany({ where: { userId: member.id, createdAt: { gte: since } } });
     ok(mine.some(n => n.title === "Tender due in 3 days: BDX tender" && n.body.includes("BDX Theatre")), "the owner is reminded 3 days before the tender deadline");
     ok(mine.some(n => n.title === "BDX show closed yesterday: follow up with BDX Theatre" && n.link === `/bd/clients/${made.client.id}`), "and nudged to follow up the day after the show closed");
-    await fetch(`${BASE}/api/notify/daily`, { method: "POST", headers: { "x-notify-secret": secret } });
+    await fetch(`${BASE}/api/notify/daily?feeds=0`, { method: "POST", headers: { "x-notify-secret": secret } });
     ok((await db.notification.count({ where: { userId: member.id, createdAt: { gte: since }, title: { startsWith: "Tender due" } } })) === 1, "no repeats the same day");
   } finally {
     await db.notification.deleteMany({ where: { createdAt: { gte: since }, OR: [{ title: { contains: "BDX" } }, { body: { contains: "BDX" } }] } }).catch(() => {});

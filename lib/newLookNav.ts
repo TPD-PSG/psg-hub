@@ -31,6 +31,9 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
     { key: "bd", label: "BD pipeline", href: "/bd", icon: "Megaphone", count: "deals", match: ["/bd", "/sales"],
       subs: [{ label: "Pipeline", href: "/bd", keywords: ["deals", "clients"] }, { label: "Brands", href: "/sales" }, { label: "Sales tasks", href: "/sales?tab=tasks" }],
       show: (v, can) => can("bd") || can("sales"), subShow: { "/bd": (v, can) => can("bd"), "/sales": (v, can) => can("sales"), "/sales?tab=tasks": (v, can) => can("sales") } },
+    // Tenders and bids (build brief, 4 Dec 2026): directors and BD; others reach the bids they're on by link
+    { key: "tenders", label: "Tenders and bids", href: "/tenders", icon: "FileText", match: ["/tenders"], keywords: ["tender", "bid", "itt", "procurement"],
+      subs: [{ label: "Pipeline", href: "/tenders", keywords: ["tenders"] }], show: (v, can) => staff(v) && can("bd") },
   ] },
   { label: "Money", items: [
     { key: "finance", label: "Finance", href: "/finance", icon: "PoundSterling", count: "finance", match: ["/finance"],
@@ -92,6 +95,11 @@ export function navPages(groups: NavGroup[]): { label: string; href: string; wor
     ...(i.subs ?? []).filter(s => s.label !== i.label).map(s => ({ label: `${i.label} › ${s.label}`, href: s.href, words: [s.label, ...(s.keywords ?? [])].join(" ").toLowerCase() })),
   ]));
 }
+
+// A bid's sections (build brief): stage 1 has Overview and Go / no-go; the rest arrive stage by stage.
+export const TENDER_GROUPS = [
+  { label: "Plan", sections: [{ key: "overview", label: "Overview" }, { key: "gonogo", label: "Go / no-go" }] },
+];
 
 // A production's sections, grouped as in the brief (same ?section= values as today). A production
 // opens on Overview in the new look (stage 5).

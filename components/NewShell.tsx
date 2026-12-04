@@ -10,19 +10,19 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type { LucideIcon } from "lucide-react";
 import {
-  BriefcaseBusiness, CalendarDays, CheckSquare, Clapperboard, Hammer, Home, LayoutGrid, LifeBuoy, Megaphone, PartyPopper, PoundSterling, Search, Settings, Share2, Star, Wrench, X,
+  BriefcaseBusiness, CalendarDays, CheckSquare, Clapperboard, FileText, Hammer, Home, LayoutGrid, LifeBuoy, Megaphone, PartyPopper, PoundSterling, Search, Settings, Share2, Star, Wrench, X,
 } from "lucide-react";
 import Icon from "@/components/Icon";
 import NotificationBell from "@/components/NotificationBell";
 import HelpLink from "@/components/HelpLink";
 import UserNav from "@/components/UserNav";
-import { activeKey, navFor, navPages, PRODUCTION_GROUPS, type NavGroup } from "@/lib/newLookNav";
+import { activeKey, navFor, navPages, PRODUCTION_GROUPS, TENDER_GROUPS, type NavGroup } from "@/lib/newLookNav";
 import { SectionMenu } from "@/components/nl";
 import { useDialogFocus } from "@/components/useDialogFocus";
 import { DEFAULT_HIDDEN_SECTIONS, parsePerms } from "@/lib/permissions";
 
 
-const ICONS: Record<string, LucideIcon> = { Home, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer };
+const ICONS: Record<string, LucideIcon> = { FileText, Home, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer };
 type Counts = { tasks: number | null; productions: number | null; deals: number | null; finance: number | null };
 type Hit = { type: string; label: string; line?: string | null; href: string };
 export type ShellSpace = { slug: string; name: string };
@@ -40,6 +40,7 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
   const [more, setMore] = useState(false);
   const prodId = pathname.match(/^\/productions\/(\d+)/)?.[1] ?? null;
   const inProduction = !!prodId;
+  const tenderId = pathname.match(/^\/tenders\/(\d+)/)?.[1] ?? null;
   const section = new URLSearchParams(query).get("section") ?? "overview";
   // The production's menu: tour stops only for tours; sections hidden for this person's role left out
   const [prod, setProd] = useState<{ id: string; name: string; isTour: boolean; color: string | null } | null>(null);
@@ -78,6 +79,11 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
           <div className="flex h-full">
             <Rail groups={groups} active={active} onSearch={() => setSearch(true)} />
             <SectionMenu groups={prodGroups} active={section} hrefFor={k => `/productions/${prodId}?section=${k}`} color={prod?.color ?? undefined} back={{ href: "/productions", label: "Productions" }} />
+          </div>
+        ) : tenderId ? (
+          <div className="flex h-full">
+            <Rail groups={groups} active={active} onSearch={() => setSearch(true)} />
+            <SectionMenu groups={TENDER_GROUPS} active={section} hrefFor={k => `/tenders/${tenderId}?section=${k}`} color="#F2C46B" back={{ href: "/tenders", label: "Tenders pipeline" }} />
           </div>
         ) : (
           <SidebarNav groups={groups} active={active} pathname={pathname} count={count} spaces={spaces} onSearch={() => setSearch(true)} />

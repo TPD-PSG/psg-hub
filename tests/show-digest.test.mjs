@@ -36,7 +36,7 @@ export default () => run("show-digest", async ({ db, users, login, results }) =>
 
     const secret = process.env.NOTIFY_SECRET;
     if (!secret) { results.push("PASS  Monday notice skipped: NOTIFY_SECRET isn't set here (it is in CI)"); return; }
-    const r = await fetch(`${BASE}/api/notify/daily?digestFor=2026-11-23`, { method: "POST", headers: { "x-notify-secret": secret } });
+    const r = await fetch(`${BASE}/api/notify/daily?digestFor=2026-11-23&feeds=0`, { method: "POST", headers: { "x-notify-secret": secret } });
     ok(r.status === 200, "the daily job runs the digest for that week");
     const link = `/productions/${made.prod.id}?section=reports&digest=2026-11-23`;
     const got = await db.notification.findMany({ where: { link, createdAt: { gte: since } } });

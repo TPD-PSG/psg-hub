@@ -67,7 +67,7 @@ export default () => run("audit-round2-doubles", async ({ db, users, login, resu
     else {
       const d = n => { const x = new Date(); x.setUTCHours(0, 0, 0, 0); return new Date(x.getTime() + n * 86400e3); };
       made.reg = await db.complianceItem.create({ data: { name: "ZZ Stage test policy", category: "policy", reviewAt: d(25), expiresAt: d(5) } });
-      const runJob = () => fetch(`${BASE}/api/notify/daily`, { method: "POST", headers: { "x-notify-secret": secret } });
+      const runJob = () => fetch(`${BASE}/api/notify/daily?feeds=0`, { method: "POST", headers: { "x-notify-secret": secret } });
       await runJob();
       const got = await db.notification.findMany({ where: { userId: admin.id, createdAt: { gte: since }, link: { startsWith: `/compliance?item=${made.reg.id}` } } });
       ok(got.some(n => n.title === "ZZ Stage test policy: review due in 25 days" && n.link.endsWith("&r=30")), "a review 25 days off is sent as the 30-day stage (not missed for being off the exact day)");

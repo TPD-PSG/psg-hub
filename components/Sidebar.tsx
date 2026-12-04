@@ -71,6 +71,10 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
     title: "Business Dev",
     items: [{ label: "Pipeline", href: "/bd" }, { label: "Quotes", href: "/bd/quotes" }],
   },
+  "/tenders": {
+    title: "Tenders and bids",
+    items: [{ label: "Pipeline", href: "/tenders" }],
+  },
   "/finance": {
     title: "Finance",
     items: [

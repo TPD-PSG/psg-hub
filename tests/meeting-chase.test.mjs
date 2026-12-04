@@ -19,7 +19,7 @@ export default () => run("meeting-chase", async ({ db, users, results }) => {
       { productionId: made.prod.id, meetingId: mt.id, title: "Done already", assigneeName: "Jo", status: "done", dueDate: past(5), createdByUserId: admin.id },
       { productionId: made.prod.id, meetingId: mt.id, title: "Not due yet", assigneeName: "Jo", dueDate: new Date(Date.now() + 5 * 86400e3), createdByUserId: admin.id },
     ] });
-    const runJob = () => fetch(`${BASE}/api/notify/daily`, { method: "POST", headers: { "x-notify-secret": secret } });
+    const runJob = () => fetch(`${BASE}/api/notify/daily?feeds=0`, { method: "POST", headers: { "x-notify-secret": secret } });
     ok((await fetch(`${BASE}/api/notify/daily`, { method: "POST" })).status === 401, "the job needs its secret");
     const r = await runJob();
     ok(r.status === 200, "the daily job runs");

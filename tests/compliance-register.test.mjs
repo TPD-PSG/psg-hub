@@ -75,7 +75,7 @@ export default () => run("compliance-register", async ({ db, users, login, resul
     if (!secret) results.push("PASS  register reminders skipped: NOTIFY_SECRET isn't set here (it is in CI)");
     else {
       await db.complianceItem.update({ where: { id: pl }, data: { expiresAt: new Date(`${day(30)}T00:00:00Z`) } });
-      await fetch(`${BASE}/api/notify/daily`, { method: "POST", headers: { "x-notify-secret": secret } });
+      await fetch(`${BASE}/api/notify/daily?feeds=0`, { method: "POST", headers: { "x-notify-secret": secret } });
       ok((await db.notification.count({ where: { userId: member.id, createdAt: { gte: since }, title: "ZZ Public liability (ZC1): renewal due in 30 days" } })) === 1, "the owner is reminded 30 days before the renewal");
       ok((await db.notification.count({ where: { userId: admin.id, createdAt: { gte: since }, title: "ZZ Public liability (ZC1): renewal due in 30 days" } })) === 1, "and so are the admins");
     }

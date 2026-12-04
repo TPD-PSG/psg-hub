@@ -140,7 +140,7 @@ export default () => run("incidents", async ({ db, users, login, anon, results }
     else {
       const late = await db.incident.create({ data: { productionId: pid, year: 1999, number: 1, kind: "accident", occurredAt: new Date(Date.now() - 12 * 86400e3), description: "Old one", reporterName: "x", riddor: "specified", riddorDueDate: new Date(Date.now() - 2 * 86400e3) } });
       await db.incidentAction.create({ data: { incidentId: late.id, text: "Retrain the fly crew", ownerId: member.id, dueDate: new Date(Date.now() - 3 * 86400e3) } });
-      ok((await fetch(`${BASE}/api/notify/daily`, { method: "POST", headers: { "x-notify-secret": secret } })).status === 200, "the daily job runs");
+      ok((await fetch(`${BASE}/api/notify/daily?feeds=0`, { method: "POST", headers: { "x-notify-secret": secret } })).status === 200, "the daily job runs");
       const got = await db.notification.findMany({ where: { userId: member.id, createdAt: { gte: since } } });
       ok(got.some(n => n.title === "Overdue incident action: Retrain the fly crew"), "the owner of an overdue action is chased");
       ok(got.some(n => n.title.startsWith("RIDDOR report overdue: INC-1999-001")), "an overdue RIDDOR report is chased with the show's staff");

@@ -63,7 +63,7 @@ export default function BuildChecklist({ jobId, kind, checks, onChange, dark = f
       <form onSubmit={add} className="flex gap-2 mt-1">
         <label htmlFor={`add-${kind}`} className="sr-only">{placeholder}</label>
         <input id={`add-${kind}`} style={{ ...input, padding: "6px 8px", fontSize: 13 }} value={text} onChange={e => setText(e.target.value)} placeholder={placeholder} />
-        <button type="submit" disabled={busy || !text.trim()} className="text-[13px] font-bold px-3 shrink-0 disabled:opacity-40" style={dark ? { background: "var(--tws-accent)", color: "var(--tws-ink)" } : { background: "var(--tws-char)", color: "#fff" }}>Add</button>
+        <button type="submit" disabled={busy || !text.trim()} className="text-[13px] font-bold px-3 shrink-0 disabled:opacity-40" style={dark ? { background: "var(--tws-accent)", color: "var(--tws-ink)" } : { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" }}>Add</button>
       </form>
     </div>
   );

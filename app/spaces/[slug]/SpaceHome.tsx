@@ -134,7 +134,7 @@ export default function SpaceHome({ data, firstName, board }: { data: SpaceData;
 
         {/* Collections and deliveries */}
         <section style={darkCard} className="flex flex-col gap-3.5">
-          <h2 style={{ ...h2, color: "#fff" }}>Collections due</h2>
+          <h2 style={{ ...h2, color: "var(--tws-on-char, #fff)" }}>Collections due</h2>
           {collections.length === 0 ? <p className="text-sm" style={{ color: "var(--tws-night-muted)" }}>Nothing going out in the next four weeks.</p> : collections.slice(0, 6).map(j => {
             const late = utcDay(j.endDate!) < today;
             return (
@@ -161,7 +161,7 @@ export default function SpaceHome({ data, firstName, board }: { data: SpaceData;
                 <span />
                 {week.map(d => {
                   const isToday = d === today, wkend = new Date(d).getUTCDay() % 6 === 0;
-                  return <strong key={d} className="text-center py-1" style={isToday ? { background: "var(--tws-char)", color: "#fff" } : wkend ? { background: "var(--tws-tint-2)" } : undefined}>{new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" })}</strong>;
+                  return <strong key={d} className="text-center py-1" style={isToday ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : wkend ? { background: "var(--tws-tint-2)" } : undefined}>{new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" })}</strong>;
                 })}
                 {weekRows.map(({ j, cells, crew }) => (
                   <div key={j.id} className="contents">
@@ -169,7 +169,7 @@ export default function SpaceHome({ data, firstName, board }: { data: SpaceData;
                     {runs(cells).map((r, i) => (
                       <span key={i} className="px-2 py-1.5 font-semibold truncate" style={{
                         gridColumn: `span ${r.span}`,
-                        ...(r.kind === "on" ? { background: "var(--tws-accent)" } : r.kind === "out" ? { background: "var(--tws-char)", color: "#fff" } : { background: "transparent" }),
+                        ...(r.kind === "on" ? { background: "var(--tws-accent)" } : r.kind === "out" ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "transparent" }),
                       }}>
                         {r.kind === "on" && i === runs(cells).findIndex(x => x.kind === "on") ? `${buildStageLabel(j.stage)}${crew ? ` · ${crew} crew` : ""}` : r.kind === "out" ? (j.deliveryMethod === "delivery" ? "Delivery" : "Out") : ""}
                       </span>

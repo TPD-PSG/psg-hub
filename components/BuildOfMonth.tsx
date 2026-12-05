@@ -58,7 +58,7 @@ export default function BuildOfMonth({ slug, initial, compact = false, canOpenBu
               <img src={n.photo.url} alt="" className="w-12 h-12 object-cover shrink-0" style={{ background: "var(--tws-accent-light)" }} />
               <span className="flex-1 min-w-0 text-sm font-semibold truncate">{title(n.job)}<span className="block text-xs font-normal">{n.votes} vote{n.votes === 1 ? "" : "s"}</span></span>
               <button type="button" disabled={busy || mine} onClick={() => vote(n.job.id)} aria-pressed={mine} aria-label={mine ? `Your vote: ${n.job.title}` : `Vote for ${n.job.title}`}
-                className="text-xs font-bold px-2.5 py-1.5 shrink-0" style={mine ? { background: "var(--tws-char)", color: "#fff", border: "2px solid var(--tws-char)" } : { background: "transparent", color: "var(--tws-ink)", border: "2px solid var(--tws-ink)" }}>
+                className="text-xs font-bold px-2.5 py-1.5 shrink-0" style={mine ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)", border: "2px solid var(--tws-char)" } : { background: "transparent", color: "var(--tws-ink)", border: "2px solid var(--tws-ink)" }}>
                 {mine ? "✓ Your vote" : "Vote"}
               </button>
             </div>

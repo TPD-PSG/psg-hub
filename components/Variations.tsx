@@ -26,7 +26,7 @@ const toRow = (l: Line): Row => ({ section: l.section ?? "", description: l.desc
 const STATUS: Record<string, { label: string; style: React.CSSProperties }> = {
   draft: { label: "Draft", style: { background: "var(--tws-tint)", color: "#4e545b" } },
   sent: { label: "With the client", style: { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)", border: "1px solid var(--tws-warn-line)" } },
-  approved: { label: "Approved", style: { background: "var(--tws-char)", color: "#fff" } },
+  approved: { label: "Approved", style: { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } },
   declined: { label: "Declined", style: { background: "var(--tws-bad-bg)", color: "var(--tws-bad-ink)", border: "1px solid var(--tws-bad-line)" } },
 };
 const small: React.CSSProperties = { ...btnLine, padding: "6px 10px", fontSize: 13 };

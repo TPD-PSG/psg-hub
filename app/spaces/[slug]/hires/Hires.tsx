@@ -474,7 +474,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
       </div>
       {preview && (
         <div role="dialog" aria-modal="true" aria-label="PDF preview" className="fixed inset-0 z-50 flex flex-col" style={{ background: "rgba(0,0,0,0.6)" }}>
-          <div className="flex justify-end p-3"><button type="button" style={{ ...btnSolid, background: "#fff", color: "var(--tws-ink)" }} onClick={() => { URL.revokeObjectURL(preview); setPreview(null); }}>Close preview</button></div>
+          <div className="flex justify-end p-3"><button type="button" style={{ ...btnSolid, background: "var(--tws-card)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }} onClick={() => { URL.revokeObjectURL(preview); setPreview(null); }}>Close preview</button></div>
           <iframe title="PDF preview" src={preview} className="flex-1 mx-3 mb-3 bg-white" />
         </div>
       )}

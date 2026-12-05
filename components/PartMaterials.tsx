@@ -76,7 +76,7 @@ export default function PartMaterials({ jobId, partId, entityId, materials, onCh
               {materials.map(m => (
                 <tr key={m.id} style={{ borderTop: "1px solid var(--tws-line-soft)" }}>
                   <td className="py-1 pr-1">{m.description}{m.section ? <span style={muted}> · {m.section}</span> : null}
-                    {ordered(m) && <span className="ml-1.5 text-[11px] font-bold px-1.5 py-0.5" style={{ background: "var(--tws-char)", color: "#fff" }}>{m.stockMoveId ? "Booked out of stock" : `On ${m.po!.number}`}</span>}
+                    {ordered(m) && <span className="ml-1.5 text-[11px] font-bold px-1.5 py-0.5" style={{ background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" }}>{m.stockMoveId ? "Booked out of stock" : `On ${m.po!.number}`}</span>}
                     {!ordered(m) && m.stockItemId && <span className="ml-1.5 text-[11px]" style={muted}>(from stock)</span>}</td>
                   <td className="py-1 pr-1"><input aria-label={`Quantity of ${m.description}`} type="number" step="any" min={0} disabled={ordered(m)} style={cell} defaultValue={m.quantity} onBlur={e => Number(e.target.value) !== m.quantity && update(m, { quantity: e.target.value })} /></td>
                   <td className="py-1 pr-1">{m.unit ?? ""}</td>

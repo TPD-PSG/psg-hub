@@ -16,7 +16,7 @@ export type Override = { id: number; text: string; createdAt: string };
 
 const STATUS: Record<string, { label: string; style: React.CSSProperties }> = {
   pending: { label: "Awaiting sign-off", style: { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)", border: "1px solid var(--tws-warn-line)" } },
-  approved: { label: "Approved", style: { background: "var(--tws-char)", color: "#fff" } },
+  approved: { label: "Approved", style: { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } },
   changes: { label: "Changes requested", style: { background: "var(--tws-bad-bg)", color: "var(--tws-bad-ink)", border: "1px solid var(--tws-bad-line)" } },
   superseded: { label: "Superseded", style: { background: "transparent", color: "var(--tws-muted)", textDecoration: "line-through" } },
 };

@@ -33,7 +33,7 @@ export type MyBuildsData = { me: { name: string; company: string }; builds: Buil
 
 const STATUS: Record<string, { label: string; style: React.CSSProperties }> = {
   pending: { label: "Awaiting your sign-off", style: { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)", border: "1px solid var(--tws-warn-line)" } },
-  approved: { label: "Approved", style: { background: "var(--tws-char)", color: "#fff", border: "1px solid var(--tws-char)" } },
+  approved: { label: "Approved", style: { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)", border: "1px solid var(--tws-char)" } },
   changes: { label: "Changes requested", style: { background: "var(--tws-bad-bg)", color: "var(--tws-bad-ink)", border: "1px solid var(--tws-bad-line)" } },
 };
 const chip: React.CSSProperties = { fontSize: 11, fontWeight: 700, padding: "3px 8px", whiteSpace: "nowrap" };

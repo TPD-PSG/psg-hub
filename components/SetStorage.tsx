@@ -120,7 +120,7 @@ export default function SetStorage({ slug, initial, jobId, base }: { slug: strin
             <Link href={`${base}/pieces/${p.id}`} className="text-[15px] font-bold break-words min-w-0 hover:underline" style={{ color: "var(--tws-ink)" }}>{p.name}{p.quantity > 1 ? ` ×${p.quantity}` : ""}</Link>
             {!jobId && p.job && <Link href={`${base}/jobs/${p.job.id}`} className="text-[13px]" style={link}>{p.job.title}</Link>}
             {!jobId && p.job?.client && <span className="text-xs" style={muted}>{p.job.client.name}</span>}
-            <span className="ml-auto text-[13px] font-bold px-2 py-0.5" style={p.outAt ? { background: "var(--tws-tint)", color: "#4e545b" } : p.location ? { background: "var(--tws-char)", color: "#fff" } : { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)", border: "1px solid var(--tws-warn-line)" }}>
+            <span className="ml-auto text-[13px] font-bold px-2 py-0.5" style={p.outAt ? { background: "var(--tws-tint)", color: "#4e545b" } : p.location ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)", border: "1px solid var(--tws-warn-line)" }}>
               {p.outAt ? "Gone out" : p.location ? p.location.name : "Not placed"}
             </span>
           </div>
@@ -184,7 +184,7 @@ export default function SetStorage({ slug, initial, jobId, base }: { slug: strin
           <span className="flex gap-3"><Link href={`${base}/labels?job=${jobId}`} className="text-[13px]" style={link}>Print QR labels</Link><Link href={`${base}/storage`} className="text-[13px]" style={link}>Storage →</Link></span>
         </div>
         <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Show">
-          {([["in", "In store"], ["out", "Gone out"], ["all", "All"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)} className="text-xs font-bold px-2.5 py-1" style={show === k ? { background: "var(--tws-char)", color: "#fff" } : { background: "var(--tws-ground)", border: "1px solid var(--tws-line)", color: "var(--tws-ink)" }}>{l} ({data.pieces.filter(p => k === "all" || (k === "in" ? !p.outAt : !!p.outAt)).length})</button>)}
+          {([["in", "In store"], ["out", "Gone out"], ["all", "All"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)} className="text-xs font-bold px-2.5 py-1" style={show === k ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-ground)", border: "1px solid var(--tws-line)", color: "var(--tws-ink)" }}>{l} ({data.pieces.filter(p => k === "all" || (k === "in" ? !p.outAt : !!p.outAt)).length})</button>)}
         </div>
         {list}
         {staff && (adding ? addForm : <button type="button" onClick={() => setAdding({ names: "", jobId: String(jobId), locationId: "", notes: "" })} className="self-start text-[13px] font-semibold" style={link}>+ Put pieces into store</button>)}
@@ -211,7 +211,7 @@ export default function SetStorage({ slug, initial, jobId, base }: { slug: strin
             </select>
           </div>
           <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Show">
-            {([["in", "In store"], ["out", "Gone out"], ["all", "All"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)} className="text-xs font-bold px-2.5 py-1.5" style={show === k ? { background: "var(--tws-char)", color: "#fff" } : { background: "var(--tws-ground)", border: "1px solid var(--tws-line)", color: "var(--tws-ink)" }}>{l} ({data.pieces.filter(p => k === "all" || (k === "in" ? !p.outAt : !!p.outAt)).length})</button>)}
+            {([["in", "In store"], ["out", "Gone out"], ["all", "All"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)} className="text-xs font-bold px-2.5 py-1.5" style={show === k ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-ground)", border: "1px solid var(--tws-line)", color: "var(--tws-ink)" }}>{l} ({data.pieces.filter(p => k === "all" || (k === "in" ? !p.outAt : !!p.outAt)).length})</button>)}
           </div>
           {list}
         </section>

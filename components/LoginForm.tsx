@@ -50,7 +50,7 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
   if (brand) {
     const caps: React.CSSProperties = { fontFamily: "var(--tws-caps-font), var(--tws-font), sans-serif", letterSpacing: "0.3em", textTransform: "uppercase" };
     const fieldCls = "w-full px-3.5 py-3 text-[15px] focus:outline-none focus:ring-2";
-    const field: React.CSSProperties = { background: "#fff", color: "var(--tws-ink)", border: "1px solid var(--tws-line)", borderRadius: 0, ["--tw-ring-color" as string]: "var(--tws-accent)" };
+    const field: React.CSSProperties = { background: "var(--tws-field, #fff)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)", borderRadius: 0, ["--tw-ring-color" as string]: "var(--tws-accent)" };
     const hour = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/London" }));
     const greeting = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
     const logoTile = (h: string) => brand.logo
@@ -96,7 +96,7 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
                 </div>
                 {error && <p role="alert" className="text-sm px-3 py-2 m-0" style={{ background: "var(--tws-bad-bg)", border: "1px solid var(--tws-bad-line)", color: "var(--tws-bad-ink)" }}>{error}</p>}
                 <button type="submit" disabled={loading} className="group w-full flex items-center justify-center gap-2 py-3.5 text-[15px] font-bold transition-opacity hover:opacity-90 disabled:opacity-50"
-                  style={{ background: "var(--tws-char)", color: "#fff", border: "2px solid var(--tws-char)", boxShadow: "inset 0 -4px 0 var(--tws-accent)" }}>
+                  style={{ background: "var(--tws-char)", color: "var(--tws-on-char, #fff)", border: "2px solid var(--tws-char)", boxShadow: "inset 0 -4px 0 var(--tws-accent)" }}>
                   {loading ? "Signing in…" : <>Sign in <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span></>}
                 </button>
                 <p className="text-xs text-center m-0" style={{ color: "var(--tws-muted)" }}>

@@ -38,7 +38,7 @@ const STATUS_TONE: Record<string, React.CSSProperties> = {
   awaiting_approval: { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)", border: "1px solid var(--tws-warn-line)" },
   approved: { background: "var(--tws-accent-light)", color: "var(--tws-ink)" },
   ordered: { background: "var(--tws-accent)", color: "var(--tws-ink)" },
-  delivered: { background: "var(--tws-char)", color: "#fff" },
+  delivered: { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" },
   cancelled: { background: "transparent", color: "var(--tws-muted)", textDecoration: "line-through", border: "1px solid var(--tws-line)" },
 };
 const FILTERS = [["open", "Open"], ["awaiting_approval", "Awaiting approval"], ["delivered", "Delivered"], ["all", "All"]] as const;
@@ -237,7 +237,7 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
                     {[{ section: "all", items }, ...groups].map(g => {
                       const nLow = g.items.filter(i => i.low).length;
                       return <button key={g.section} type="button" aria-pressed={sec === g.section} onClick={() => setSection(g.section)} className="text-xs font-bold px-2.5 py-1.5"
-                        style={sec === g.section ? { background: "var(--tws-char)", color: "#fff" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>
+                        style={sec === g.section ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>
                         {g.section === "all" ? "All" : g.section} ({g.items.length}){nLow > 0 && <span style={{ color: sec === g.section ? "var(--tws-accent)" : "var(--tws-bad-ink)" }}> · {nLow} low</span>}</button>;
                     })}
                   </div>
@@ -316,7 +316,7 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
               {FILTERS.map(([k, l]) => {
                 const n = k === "all" ? pos.length : k === "open" ? pos.filter(p => !["delivered", "cancelled"].includes(p.status)).length : pos.filter(p => p.status === k).length;
                 return <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className="text-xs font-bold px-2.5 py-1.5"
-                  style={filter === k ? { background: "var(--tws-char)", color: "#fff" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{l} ({n})</button>;
+                  style={filter === k ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{l} ({n})</button>;
               })}
             </div>
             {shown.length === 0 ? <p className="text-sm py-2" style={muted}>{pos.length ? "None here." : "No purchase orders yet."}</p> : (

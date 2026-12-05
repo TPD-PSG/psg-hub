@@ -111,7 +111,7 @@ export default function Tablet({ initial }: { initial: TabletData }) {
   return (
     <div className="px-4 sm:px-8 py-6 flex flex-col gap-6 select-none" style={{ minHeight: "calc(100vh - 64px)" }}>
       {warn && <div role="alert" className="text-xl font-bold px-5 py-4 flex items-start gap-3" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)", borderLeft: "8px solid var(--tws-warn-line)" }}><span aria-hidden="true">⚠</span><span className="flex-1">{warn}</span><button type="button" onClick={() => setWarn(null)} className="text-base underline">OK</button></div>}
-      {toast && <div role="status" className="text-xl font-bold px-5 py-4" style={{ background: "var(--tws-char)", color: "#fff", borderLeft: "8px solid var(--tws-accent)" }}>{toast}</div>}
+      {toast && <div role="status" className="text-xl font-bold px-5 py-4" style={{ background: "var(--tws-char)", color: "var(--tws-on-char, #fff)", borderLeft: "8px solid var(--tws-accent)" }}>{toast}</div>}
 
       {!person ? (
         <>
@@ -121,7 +121,7 @@ export default function Tablet({ initial }: { initial: TabletData }) {
           </div>
           <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
             {data.team.map(p => (
-              <button key={p.id} type="button" onClick={() => { setWho(p.id); setMode("menu"); }} style={{ ...tile, ...(p.on ? { background: "var(--tws-char)", color: "#fff" } : {}) }}>
+              <button key={p.id} type="button" onClick={() => { setWho(p.id); setMode("menu"); }} style={{ ...tile, ...(p.on ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : {}) }}>
                 {p.name}
                 <span className="block text-sm font-semibold mt-1" style={{ color: p.on ? "var(--tws-accent-light)" : "var(--tws-muted)" }}>{p.on ? `On ${jobName(p.on.jobId)} since ${hm(p.on.startAt)}` : "Not clocked on"}</span>
               </button>
@@ -141,7 +141,7 @@ export default function Tablet({ initial }: { initial: TabletData }) {
             <div className="grid gap-4 sm:grid-cols-2">
               {person.on ? <>
                 <button type="button" disabled={busy} onClick={() => clock("off")} style={{ ...big, background: "var(--tws-bad-ink)", color: "#fff" }}>Clock off</button>
-                <button type="button" disabled={busy} onClick={() => setMode("clock")} style={{ ...big, background: "var(--tws-char)", color: "#fff" }}>Switch build</button>
+                <button type="button" disabled={busy} onClick={() => setMode("clock")} style={{ ...big, background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" }}>Switch build</button>
               </> : (
                 <button type="button" disabled={busy} onClick={() => setMode("clock")} style={{ ...big, background: "var(--tws-accent)", color: "var(--tws-ink)" }} className="sm:col-span-2">Clock on</button>
               )}
@@ -169,7 +169,7 @@ export default function Tablet({ initial }: { initial: TabletData }) {
             <form onSubmit={sendSnag} className="flex flex-col gap-4">
               <h2 className="text-2xl font-extrabold m-0">Snag on {jobName(jobFor)}</h2>
               <label htmlFor="tab-snag" className="sr-only">What&apos;s the snag?</label>
-              <textarea id="tab-snag" autoFocus rows={3} value={snag} onChange={e => setSnag(e.target.value)} placeholder="What needs sorting?" className="text-xl p-4" style={{ border: "2px solid var(--tws-char)", background: "#fff", color: "var(--tws-ink)" }} />
+              <textarea id="tab-snag" autoFocus rows={3} value={snag} onChange={e => setSnag(e.target.value)} placeholder="What needs sorting?" className="text-xl p-4" style={{ border: "2px solid var(--tws-char)", background: "var(--tws-field, #fff)", color: "var(--tws-ink)" }} />
               <div className="flex gap-3 flex-wrap">
                 <button type="submit" disabled={busy || !snag.trim()} style={{ ...big, background: "var(--tws-accent)", color: "var(--tws-ink)", opacity: snag.trim() ? 1 : 0.5 }}>Add snag</button>
                 <button type="button" onClick={() => setJobFor(null)} className="text-lg underline" style={{ color: "var(--tws-muted)" }}>Different build</button>

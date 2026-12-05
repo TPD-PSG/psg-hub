@@ -31,7 +31,7 @@ export default function CollectionPanel({ space, job, setJob, parts, productions
   return (
     <section style={darkCard} className="flex flex-col gap-2.5">
       <div className="flex justify-between items-baseline gap-3">
-        <h2 style={{ ...h2, color: "#fff" }}>{job.deliveryMethod === "delivery" ? "Delivery" : "Collection"}</h2>
+        <h2 style={{ ...h2, color: "var(--tws-on-char, #fff)" }}>{job.deliveryMethod === "delivery" ? "Delivery" : "Collection"}</h2>
         <button type="button" onClick={() => setEditOut(v => !v)} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-light)" }}>{editOut ? "Close" : "Edit"}</button>
       </div>
       {!editOut ? (

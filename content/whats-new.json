@@ -1,5 +1,13 @@
 [
  {
+  "key": "psg-rentals-white-text",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "No more white-on-white text in PSG Rentals",
+  "summary": "The Close preview button on hire PDFs, the selected filter chips, today's date in the planners, and the Collections due headings were white text on a white or pale background in PSG Rentals. They now use navy text you can read.",
+  "link": "/whats-new"
+ },
+ {
   "key": "buttons-never-stuck",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "hub",

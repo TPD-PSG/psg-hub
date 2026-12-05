@@ -47,7 +47,7 @@ export default function BuildJobs({ space, jobs, seeMoney, canEdit }: { space: S
             <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Show">
               {FILTERS.map(([k, l]) => (
                 <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className="text-xs font-bold px-2.5 py-1.5"
-                  style={filter === k ? { background: "var(--tws-char)", color: "#fff" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>
+                  style={filter === k ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>
                   {l} ({k === "all" ? jobs.length : jobs.filter(j => j.status === k).length})
                 </button>
               ))}

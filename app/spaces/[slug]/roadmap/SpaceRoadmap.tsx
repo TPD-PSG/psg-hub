@@ -100,7 +100,7 @@ export default function SpaceRoadmap({ initial }: { initial: RoadmapData }) {
         <div className="flex gap-2 flex-wrap items-center" role="group" aria-label="Show">
           {([["all", `Everything (${items.length})`], ["ours", `Raised by ${short} (${ours})`]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setOnly(k)} aria-pressed={only === k}
-              style={{ ...small, padding: "6px 12px", ...(only === k ? { background: "var(--tws-char)", color: "#fff", borderColor: "var(--tws-char)" } : {}) }}>{l}</button>
+              style={{ ...small, padding: "6px 12px", ...(only === k ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)", borderColor: "var(--tws-char)" } : {}) }}>{l}</button>
           ))}
         </div>
 

@@ -252,7 +252,7 @@ export default function Planner({ initial }: { initial: PlannerData }) {
               <span style={{ ...caps, letterSpacing: "0.2em", alignSelf: "center" }}>Crew</span>
               {days.map(d => {
                 const wk = new Date(d).getUTCDay() % 6 === 0;
-                return <span key={d} className="text-center py-1.5" style={d === today ? { background: "var(--tws-char)", color: "#fff" } : { background: wk ? "#e2d9ca" : "var(--tws-ground)" }}>{dname(d)}</span>;
+                return <span key={d} className="text-center py-1.5" style={d === today ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: wk ? "#e2d9ca" : "var(--tws-ground)" }}>{dname(d)}</span>;
               })}
             </div>
             {crew.length === 0 && <p className="text-sm py-3" style={muted}>No crew yet. Set people&apos;s company to {space.name} in Admin → Users, or add someone below.</p>}
@@ -328,7 +328,7 @@ export default function Planner({ initial }: { initial: PlannerData }) {
             <div className="flex gap-1.5 flex-wrap" role="group" aria-label="How far ahead">
               {([[8, "8 weeks"], [13, "3 months"], [26, "6 months"], [52, "1 year"]] as const).map(([n, l]) => (
                 <button key={n} type="button" aria-pressed={weeks === n} onClick={() => setWeeks(n)} className="text-xs font-bold px-2.5 py-1.5"
-                  style={weeks === n ? { background: "var(--tws-char)", color: "#fff" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{l}</button>
+                  style={weeks === n ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{l}</button>
               ))}
             </div>
           </div>

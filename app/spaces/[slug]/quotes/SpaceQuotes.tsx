@@ -15,7 +15,7 @@ const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", c
 const STATUS: Record<string, { label: string; style: React.CSSProperties }> = {
   draft: { label: "Draft", style: { background: "var(--tws-tint)", color: "#4e545b" } },
   sent: { label: "Sent", style: { background: "var(--tws-accent-light)", color: "var(--tws-ink)" } },
-  accepted: { label: "Accepted", style: { background: "var(--tws-char)", color: "#fff" } },
+  accepted: { label: "Accepted", style: { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } },
   declined: { label: "Declined", style: { background: "transparent", color: "var(--tws-bad-ink)", border: "1px solid var(--tws-bad-line)" } },
 };
 const FILTERS = [["open", "Open"], ["accepted", "Accepted"], ["declined", "Declined"], ["all", "All"]] as const;
@@ -111,7 +111,7 @@ export default function SpaceQuotes({ space, canQuote, quotes, templates, client
                 <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Show">
                   {FILTERS.map(([k, l]) => (
                     <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className="text-xs font-bold px-2.5 py-1.5"
-                      style={filter === k ? { background: "var(--tws-char)", color: "#fff" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{l}</button>
+                      style={filter === k ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{l}</button>
                   ))}
                 </div>
               </div>

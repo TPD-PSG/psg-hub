@@ -117,7 +117,7 @@ export default function Aftercare({ initial }: { initial: AftercareData }) {
         )}
 
         <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Show">
-          {TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className="text-xs font-bold px-2.5 py-1.5" style={tab === k ? { background: "var(--tws-char)", color: "#fff" } : { background: "var(--tws-card)", border: "1px solid var(--tws-line)", color: "var(--tws-ink)" }}>{l} ({count(k)})</button>)}
+          {TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className="text-xs font-bold px-2.5 py-1.5" style={tab === k ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-card)", border: "1px solid var(--tws-line)", color: "var(--tws-ink)" }}>{l} ({count(k)})</button>)}
         </div>
 
         <section style={card} className="flex flex-col" aria-label="Repairs">

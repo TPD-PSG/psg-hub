@@ -3,8 +3,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { toDate } from "@/lib/parse";
-import { INVOICE_SELECT, invoiceOut, poOptions, requireFinanceStaff } from "@/lib/emailedInvoices";
-import { normPo, rankPos, netOf } from "@/lib/invoiceInbox";
+import { INVOICE_SELECT, invoiceOut, poOptions, requireFinanceStaff, findCrew, crewBookings } from "@/lib/emailedInvoices";
+import { normPo, rankPos, netOf, jobNumberIn, suggestFileAs } from "@/lib/invoiceInbox";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -16,13 +16,25 @@ export async function GET(_: NextRequest, ctx: Ctx) {
   const id = await idOf(ctx);
   const inv = id ? await prisma.emailedInvoice.findUnique({ where: { id }, select: INVOICE_SELECT }) : null;
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const [pos, jobs] = await Promise.all([
+  const extra = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: { crewId: true } });
+  const [pos, jobs, crewList, matched] = await Promise.all([
     poOptions(),
     prisma.job.findMany({ where: { status: "active" }, select: { id: true, number: true, title: true }, orderBy: { id: "desc" }, take: 400 }),
+    // Freelancers: only project.invoices@ invoices are offered the crew list
+    inv.mailbox === "project" ? prisma.crew.findMany({ select: { id: true, name: true, email: true }, orderBy: { name: "asc" }, take: 3000 }) : Promise.resolve([]),
+    inv.mailbox !== "project" ? null
+      : extra.crewId ? prisma.crew.findUnique({ where: { id: extra.crewId }, select: { id: true, name: true, email: true, company: true } })
+      : findCrew(inv.fromAddress, inv.supplier, inv.fromName),
   ]);
+  const suggestedPos = rankPos({ poNumber: inv.poNumber, supplier: inv.supplier, net: netOf(inv) }, pos);
+  const jobNo = jobNumberIn(inv.poNumber, inv.subject, inv.summary);
+  const jobSeen = jobNo ? jobs.find(j => j.number === jobNo) ?? null : null;
   return NextResponse.json({
     invoice: invoiceOut(inv),
-    suggestedPos: rankPos({ poNumber: inv.poNumber, supplier: inv.supplier, net: netOf(inv) }, pos),
+    suggestedAs: suggestFileAs(inv.mailbox, { crew: !!matched, job: !!jobSeen, po: suggestedPos[0]?.why === "PO number on the invoice" }),
+    suggestedJobId: jobSeen?.id ?? null,
+    crew: matched, bookings: matched ? await crewBookings(matched.id) : [], crewList,
+    suggestedPos,
     pos: pos.filter(p => p.status !== "delivered" || p.total - p.invoiced > 0.01).slice(0, 600),
     jobs,
   });

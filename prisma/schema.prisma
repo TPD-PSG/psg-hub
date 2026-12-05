@@ -4107,6 +4107,11 @@ model EmailedInvoice {
   jobCost          JobCost?        @relation(fields: [jobCostId], references: [id], onDelete: SetNull)
   companyInvoiceId Int?            @unique
   companyInvoice   CompanyInvoice? @relation(fields: [companyInvoiceId], references: [id], onDelete: SetNull)
+  // Freelancers (project.invoices@): who it's from on the crew list and the booking it pays (plain ids, a record)
+  crewId           Int?
+  crewOfferId      Int?
+  productionCrewId Int?
+  financeFlagId    Int? // the crew pay flag it ticked off
   setAsideReason   String?
   doneById         Int?
   doneBy           User?           @relation("EmailedInvoiceDoneBy", fields: [doneById], references: [id], onDelete: SetNull)

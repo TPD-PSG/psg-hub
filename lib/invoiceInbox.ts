@@ -5,13 +5,14 @@
 import { sameSupplier } from "./invoiceMatchCore.ts";
 
 export type MailboxKey = "finance" | "project" | "workshop";
-export type FileAs = "overhead" | "budget" | "po" | "job";
+export type FileAs = "overhead" | "budget" | "po" | "job" | "freelancer";
 export const MAILBOXES: { key: MailboxKey; env: string; label: string; fileAs: FileAs }[] = [
   { key: "finance", env: "FINANCE_INVOICES_MAILBOX", label: "Overheads (finance@)", fileAs: "overhead" },
+  // project.invoices@ gets show invoices, internal job invoices and freelancers' invoices: the kind is suggested
   { key: "project", env: "PROJECT_INVOICES_MAILBOX", label: "Projects (project.invoices@)", fileAs: "budget" },
   { key: "workshop", env: "WORKSHOP_INVOICES_MAILBOX", label: "Workshop (workshop.invoices@)", fileAs: "po" },
 ];
-export const FILE_AS_LABEL: Record<FileAs, string> = { overhead: "Company overhead", budget: "Show budget", po: "Workshop PO", job: "Job costs" };
+export const FILE_AS_LABEL: Record<FileAs, string> = { overhead: "Company overhead", budget: "Show budget", po: "Workshop PO", job: "Job costs", freelancer: "Freelancer" };
 export const isMailbox = (s: unknown): s is MailboxKey => MAILBOXES.some(m => m.key === s);
 export const isFileAs = (s: unknown): s is FileAs => typeof s === "string" && s in FILE_AS_LABEL;
 export const defaultFileAs = (m: string): FileAs => MAILBOXES.find(x => x.key === m)?.fileAs ?? "overhead";
@@ -70,5 +71,49 @@ export function rankPos(inv: { poNumber?: string | null; supplier?: string | nul
 export function netOf(i: { net?: number | null; vat?: number | null; gross?: number | null }) {
   if (i.net != null) return i.net;
   if (i.gross != null) return Math.round((i.gross - (i.vat ?? 0)) * 100) / 100;
+  return null;
+}
+
+/** A job number written on the invoice or in the email ("J-2026-412"), our way. */
+export function jobNumberIn(...texts: (string | null | undefined)[]): string | null {
+  for (const t of texts) {
+    const m = t?.match(/\bJ[\s-]?(20\d\d)[\s-/]0*(\d{1,6})\b/i);
+    if (m) return `J-${m[1]}-${m[2].padStart(3, "0")}`;
+  }
+  return null;
+}
+
+/** Which kind an invoice most likely is. project.invoices@: a freelancer on the crew list, else a job
+ *  number or one of our POs on it, else a show budget. The others keep their mailbox's default. */
+export function suggestFileAs(mailbox: string, seen: { crew: boolean; job: boolean; po: boolean }): FileAs {
+  if (mailbox !== "project") return defaultFileAs(mailbox);
+  if (seen.crew) return "freelancer";
+  if (seen.po) return "po";
+  if (seen.job) return "job";
+  return "budget";
+}
+
+/** Days in a coster run (JSON [{ label, date, days }]); null when there's no run. */
+export function runDayCount(runDays: string | null | undefined): number | null {
+  if (!runDays) return null;
+  try {
+    const a = JSON.parse(runDays);
+    return Array.isArray(a) ? a.reduce((n: number, d: { days?: unknown }) => n + (Number(d?.days) || 0), 0) : null;
+  } catch { return null; }
+}
+const dayDiff = (a: Date, b: Date) => Math.round((Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate()) - Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate())) / 86400e3) + 1;
+/** What a booking should cost us, ex VAT: a crew job's rate for its unit (a day, the hours, or the job)
+ *  or a show booking's day rate for its days. null when there's no rate. */
+export function expectedPay(b: { payRate?: number | null; payUnit?: string | null; hours?: number | null; runDays?: string | null; startDate?: Date | null; endDate?: Date | null; dayRate?: number | null }): number | null {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  if (b.payRate != null) {
+    if (b.payUnit === "hour") return b.hours != null ? r2(b.payRate * b.hours) : null;
+    if (b.payUnit === "job") return r2(b.payRate);
+    return r2(b.payRate * (runDayCount(b.runDays) ?? 1));
+  }
+  if (b.dayRate != null) {
+    const days = runDayCount(b.runDays) ?? (b.startDate && b.endDate ? Math.max(1, dayDiff(b.startDate, b.endDate)) : null);
+    return days != null ? r2(b.dayRate * days) : null;
+  }
   return null;
 }

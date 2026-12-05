@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import type { Prisma } from "@prisma/client";
 import type { PoOption } from "./invoiceInbox.ts";
+import { expectedPay } from "./invoiceInbox.ts";
+import { sameSupplier } from "./invoiceMatchCore.ts";
 
 export async function requireFinanceStaff(): Promise<{ userId: number } | { error: NextResponse }> {
   const session = await auth();
@@ -24,7 +26,7 @@ export const INVOICE_SELECT = {
   doneAt: true, doneBy: { select: { name: true } }, createdAt: true,
 } satisfies Prisma.EmailedInvoiceSelect;
 
-const ymd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const ymd = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 export function invoiceOut(i: Prisma.EmailedInvoiceGetPayload<{ select: typeof INVOICE_SELECT }>) {
   return { ...i, issueDate: ymd(i.issueDate), dueDate: ymd(i.dueDate), doneBy: i.doneBy?.name ?? null };
 }
@@ -47,4 +49,53 @@ export async function poOptions(): Promise<PoOption[]> {
     total: r2(p.lines.reduce((a, l) => a + l.quantity * l.unitCost, 0)),
     invoiced: r2(p.emailedInvoices.reduce((a, i) => a + (i.net ?? (i.gross != null ? i.gross - (i.vat ?? 0) : 0)), 0)),
   }));
+}
+
+// ── Freelancers (project.invoices@) ──────────────────────────────────────────
+
+/** The freelancer an invoice is from: the sender's email on the crew list, else the name on it. */
+export async function findCrew(fromAddress: string | null, ...names: (string | null)[]) {
+  const email = fromAddress?.trim().toLowerCase();
+  const crew = await prisma.crew.findMany({ select: { id: true, name: true, email: true, company: true } });
+  return crew.find(c => email && c.email?.trim().toLowerCase() === email)
+    ?? crew.find(c => names.some(n => n && (sameSupplier(n, c.name) || (c.company && sameSupplier(n, c.company)))))
+    ?? null;
+}
+
+export type Booking = {
+  key: string; // offer:<id> | pcrew:<id>
+  kind: "hire" | "show";
+  label: string; role: string | null; from: string | null; to: string | null;
+  expected: number | null; productionId: number | null;
+  flag: { id: number; status: string } | null; // hires: their crew pay flag in Rentals & Crew
+};
+/** A freelancer's bookings PSG pays for, from four months back to a month ahead, latest first. */
+export async function crewBookings(crewId: number): Promise<Booking[]> {
+  const from = new Date(Date.now() - 122 * 86400e3), to = new Date(Date.now() + 31 * 86400e3);
+  const [offers, places] = await Promise.all([
+    prisma.crewOffer.findMany({
+      where: { crewId, status: "booked", job: { date: { gte: from, lte: to } } },
+      select: {
+        id: true, financeFlag: { select: { id: true, status: true } },
+        job: { select: { role: true, date: true, payRate: true, payUnit: true, hours: true, runDays: true, productionId: true, production: { select: { name: true } }, hire: { select: { number: true, title: true } } } },
+      },
+    }),
+    prisma.productionCrew.findMany({
+      where: { crewId, bookedVia: "psg", crewOffer: null, OR: [{ endDate: { gte: from } }, { endDate: null }] },
+      select: { id: true, role: true, startDate: true, endDate: true, dayRate: true, runDays: true, productionId: true, production: { select: { name: true } } },
+    }),
+  ]);
+  const out: Booking[] = [
+    ...offers.map(o => ({
+      key: `offer:${o.id}`, kind: (o.job.productionId ? "show" : "hire") as Booking["kind"],
+      label: o.job.production?.name ?? (o.job.hire ? `${o.job.hire.number} ${o.job.hire.title}` : "Crew job"),
+      role: o.job.role, from: ymd(o.job.date), to: null,
+      expected: expectedPay(o.job), productionId: o.job.productionId, flag: o.financeFlag,
+    })),
+    ...places.map(p => ({
+      key: `pcrew:${p.id}`, kind: "show" as const, label: p.production.name, role: p.role, from: ymd(p.startDate), to: ymd(p.endDate),
+      expected: expectedPay(p), productionId: p.productionId, flag: null,
+    })),
+  ];
+  return out.sort((a, b) => (b.from ?? "").localeCompare(a.from ?? ""));
 }

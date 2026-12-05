@@ -3,10 +3,13 @@
 //   po:       against a workshop purchase order; if the PO is for a job, its net goes on the job's costs
 //   job:      straight onto a job's costs (no PO)
 //   budget:   it's already been filed on a show budget's spend item (the matcher did that); record where
+//   freelancer: against one of their bookings: a rentals hire ticks off their crew pay in Rentals & Crew;
+//             a show booking has already been filed on that show's budget by the matcher (expenseId)
 // An invoice number already filed from the same supplier comes back as a 409 unless confirmDuplicate.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFinanceStaff, INVOICE_SELECT, invoiceOut } from "@/lib/emailedInvoices";
+import { requireFinanceStaff, INVOICE_SELECT, invoiceOut, crewBookings } from "@/lib/emailedInvoices";
+import { COST_CATEGORIES } from "@/lib/jobCosting";
 import { isFileAs, netOf } from "@/lib/invoiceInbox";
 import { sameSupplier } from "@/lib/invoiceMatchCore";
 import { fmtMoney } from "@/lib/format";
@@ -41,9 +44,10 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const what = `${inv.supplier} invoice${inv.invoiceNumber ? ` ${inv.invoiceNumber}` : ""}`;
   const done = { status: "filed", filedAs: as, doneById: who.userId, doneAt: new Date() };
   const claim = { id: inv.id, status: "waiting" }; // only if no one else filed it meanwhile
+  const category = typeof b.category === "string" && COST_CATEGORIES.includes(b.category) ? b.category : "Materials";
   const costLine = (jobId: number, poNumber?: string) => ({
     jobId, date: inv.issueDate ?? inv.receivedAt, description: `${what}${poNumber ? ` (${poNumber})` : ""}`.slice(0, 300),
-    supplier: inv.supplier, category: "materials", amount: net, createdById: who.userId,
+    supplier: inv.supplier, category, amount: net, createdById: who.userId,
   });
 
   try {
@@ -80,6 +84,31 @@ export async function POST(req: NextRequest, ctx: Ctx) {
         const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, jobCostId: cost.id, filedNote: `Job ${job.number} costs · ${fmtMoney(net)} net` } });
         if (n.count !== 1) throw new Error("taken");
       });
+    } else if (as === "freelancer") {
+      const crewId = intOf(b.crewId);
+      const crew = crewId ? await prisma.crew.findUnique({ where: { id: crewId }, select: { id: true, name: true } }) : null;
+      if (!crew) return NextResponse.json({ error: "Choose the freelancer" }, { status: 400 });
+      const booking = (await crewBookings(crew.id)).find(x => x.key === b.booking);
+      if (!booking) return NextResponse.json({ error: "Pick the booking it's for" }, { status: 400 });
+      const [kind, rawId] = booking.key.split(":");
+      const link = kind === "offer" ? { crewOfferId: Number(rawId) } : { productionCrewId: Number(rawId) };
+      if (booking.kind === "show") {
+        const expenseId = intOf(b.expenseId);
+        const exp = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId }, select: { id: true, budgetLine: { select: { productionId: true, department: true, description: true } } } }) : null;
+        if (!exp || exp.budgetLine.productionId !== booking.productionId) return NextResponse.json({ error: `File it on ${booking.label}'s budget first` }, { status: 400 });
+        const n = await prisma.emailedInvoice.updateMany({ where: claim, data: { ...done, crewId: crew.id, ...link, expenseId: exp.id, filedNote: `${crew.name} · ${booking.label} › ${exp.budgetLine.department}: ${exp.budgetLine.description}`.slice(0, 300) } });
+        if (n.count !== 1) throw new Error("taken");
+      } else {
+        await prisma.$transaction(async tx => {
+          const f = booking.flag;
+          if (f?.status === "open") await tx.financeFlag.update({ where: { id: f.id }, data: { status: "done", doneAt: new Date(), doneById: who.userId, reference: inv.invoiceNumber?.slice(0, 100) ?? undefined, notes: `Their invoice came by email: ${fmtMoney(gross)}` } });
+          const n = await tx.emailedInvoice.updateMany({
+            where: claim,
+            data: { ...done, crewId: crew.id, ...link, financeFlagId: f?.id ?? null, filedNote: `${crew.name} · crew pay for ${booking.label}${f ? (f.status === "open" ? " (ticked off in Rentals & Crew)" : " (already ticked off)") : " (not yet flagged to pay)"}`.slice(0, 300) },
+          });
+          if (n.count !== 1) throw new Error("taken");
+        });
+      }
     } else {
       const expenseId = intOf(b.expenseId);
       const exp = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId }, select: { id: true, description: true, budgetLine: { select: { department: true, description: true, production: { select: { name: true } } } } } }) : null;

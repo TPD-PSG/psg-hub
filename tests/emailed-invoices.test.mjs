@@ -9,7 +9,7 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
   const a = await login(admin.email), f = await login(free.email), m = await login(member.email);
   const json = r => r.json().catch(() => ({}));
   const send = (who, url, method, body) => who(url, { method, body: JSON.stringify(body) });
-  const made = { inv: [], ci: [], po: null, job: null, entity: null, prod: null };
+  const made = { inv: [], ci: [], po: null, job: null, entity: null, prod: null, crew: null, hire: null, prod2: null };
   try {
     // ── The rules, on their own ──────────────────────────────────────────────
     const R = await import("../lib/invoiceInbox.ts");
@@ -36,6 +36,13 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     ok(picks[0]?.id === 3 && picks[0].why === "PO number on the invoice", "the PO number on the invoice comes first");
     ok(picks.slice(1).map(p => p.id).join() === "2,1", "then the same supplier's POs, closest in value first");
     ok(!picks.some(p => p.id === 4), "a cancelled PO is never offered");
+    ok(R.jobNumberIn(null, "Re: J 2026/41 lights") === "J-2026-041" && R.jobNumberIn("no job here") === null, "a job number on the invoice is spotted");
+    ok(R.suggestFileAs("project", { crew: true, job: true, po: true }) === "freelancer", "project.invoices@: someone on the crew list is a freelancer");
+    ok(R.suggestFileAs("project", { crew: false, job: true, po: true }) === "po" && R.suggestFileAs("project", { crew: false, job: true, po: false }) === "job", "then a PO, then a job number");
+    ok(R.suggestFileAs("project", { crew: false, job: false, po: false }) === "budget" && R.suggestFileAs("finance", { crew: true, job: true, po: true }) === "overhead", "else a show budget; other mailboxes keep their own");
+    ok(R.expectedPay({ payRate: 200, payUnit: "day" }) === 200 && R.expectedPay({ payRate: 20, payUnit: "hour", hours: 10 }) === 200 && R.expectedPay({ payRate: 150, payUnit: "job" }) === 150, "a crew job's pay by day, hour or job");
+    ok(R.expectedPay({ payRate: 200, payUnit: "day", runDays: JSON.stringify([{ days: 2 }, { days: 1.5 }]) }) === 700, "a run's days count");
+    ok(R.expectedPay({ dayRate: 100, startDate: new Date("2026-11-02"), endDate: new Date("2026-11-06") }) === 500 && R.expectedPay({}) === null, "a show booking's day rate for its days; no rate, no amount");
 
     // ── Access ───────────────────────────────────────────────────────────────
     ok((await f("/api/emailed-invoices")).status === 403, "a freelancer can't see emailed invoices");
@@ -120,6 +127,46 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     d = await json(r);
     ok(r.status === 201 && d.invoice.filedNote === "EI test show › LX: Hire › Moving lights", "it records which show, line and item it went on");
 
+    // Freelancers (project.invoices@): matched to the crew list, filed against a booking
+    made.crew = await db.crew.create({ data: { name: "EI Test Freelancer", discipline: "LX", email: "ei-freelancer@example.test" } });
+    made.hire = await db.rentalHire.create({ data: { number: "H-2099-951", title: "EI test gig", entityId: made.entity.id, outDate: new Date(), returnDate: new Date() } });
+    const cj = await db.crewJob.create({ data: { hireId: made.hire.id, role: "LX tech", date: new Date(), payRate: 220, payUnit: "day" } });
+    const off = await db.crewOffer.create({ data: { jobId: cj.id, crewId: made.crew.id, token: `ei-test-${Math.random()}`, status: "booked" } });
+    const flag = await db.financeFlag.create({ data: { key: `crew:${off.id}`, entityId: made.entity.id, kind: "crew_pay", hireId: made.hire.id, crewOfferId: off.id, party: "EI Test Freelancer", description: "Crew pay", netAmount: 220 } });
+    made.prod2 = await db.production.create({ data: { name: "EI test tour", type: "play", status: "planning" } });
+    const pc = await db.productionCrew.create({ data: { crewId: made.crew.id, productionId: made.prod2.id, role: "Production LX", startDate: new Date(), endDate: new Date(Date.now() + 2 * 86400e3), dayRate: 250 } });
+    const tourLine = await db.budgetLine.create({ data: { productionId: made.prod2.id, department: "Crew", description: "Production LX", budgeted: 1000 } });
+    const tourExp = await db.expense.create({ data: { budgetLineId: tourLine.id, description: "EI Test Freelancer" } });
+    const fl = await mk({ mailbox: "project", fromAddress: "EI-Freelancer@example.test", supplier: "EI Test Freelancer", invoiceNumber: "F-1", net: 250 });
+    made.inv.push(fl.id);
+    d = await json(await a(`/api/emailed-invoices/${fl.id}`));
+    ok(d.crew?.id === made.crew.id && d.suggestedAs === "freelancer", "a freelancer's invoice is matched to them by email, and suggested as freelancer");
+    const bkHire = d.bookings?.find(b => b.key === `offer:${off.id}`), bkShow = d.bookings?.find(b => b.key === `pcrew:${pc.id}`);
+    ok(bkHire?.kind === "hire" && bkHire.expected === 220 && bkHire.flag?.status === "open", "their hire booking is listed with its pay and its open crew-pay flag");
+    ok(bkShow?.kind === "show" && bkShow.expected === 750 && bkShow.productionId === made.prod2.id, "and their show booking, at its day rate for its days");
+    ok(d.crewList?.some(c => c.id === made.crew.id), "the crew list is there to choose someone else");
+    d = await json(await a(`/api/emailed-invoices/crew-bookings?crewId=${made.crew.id}`));
+    ok(d.bookings?.length === 2, "bookings can be looked up for whoever is chosen");
+    ok((await send(a, `/api/emailed-invoices/${fl.id}/file-it`, "POST", { as: "freelancer", crewId: made.crew.id })).status === 400, "filing for a freelancer needs the booking");
+    ok((await send(a, `/api/emailed-invoices/${fl.id}/file-it`, "POST", { as: "freelancer", crewId: made.crew.id, booking: `pcrew:${pc.id}`, expenseId: exp.id })).status === 400, "a show booking has to go on that show's budget");
+    r = await send(a, `/api/emailed-invoices/${fl.id}/file-it`, "POST", { as: "freelancer", crewId: made.crew.id, booking: `pcrew:${pc.id}`, expenseId: tourExp.id });
+    const ffs = await db.emailedInvoice.findUnique({ where: { id: fl.id } });
+    ok(r.status === 201 && ffs.crewId === made.crew.id && ffs.productionCrewId === pc.id && ffs.expenseId === tourExp.id && ffs.filedNote.includes("EI test tour"), "a show booking is recorded against the show's budget item");
+    const fh = await mk({ mailbox: "project", fromAddress: "ei-freelancer@example.test", supplier: "EI Test Freelancer", invoiceNumber: "F-2", net: 220 });
+    made.inv.push(fh.id);
+    r = await send(a, `/api/emailed-invoices/${fh.id}/file-it`, "POST", { as: "freelancer", crewId: made.crew.id, booking: `offer:${off.id}` });
+    const ffh = await db.emailedInvoice.findUnique({ where: { id: fh.id } }), fflag = await db.financeFlag.findUnique({ where: { id: flag.id } });
+    ok(r.status === 201 && ffh.crewOfferId === off.id && ffh.financeFlagId === flag.id && ffh.filedNote.includes("ticked off"), "a hire booking is filed against their crew pay");
+    ok(fflag.status === "done" && fflag.reference === "F-2", "and their crew pay is ticked off in Rentals & Crew, with the invoice number");
+    // An internal job's invoice on project.invoices@, with its job number on it
+    const ij = await mk({ mailbox: "project", supplier: "EI Test Scenic Hire", invoiceNumber: "S-1", poNumber: "Job J-2099-951", net: 90 });
+    made.inv.push(ij.id);
+    d = await json(await a(`/api/emailed-invoices/${ij.id}`));
+    ok(d.suggestedAs === "job" && d.suggestedJobId === made.job.id && !d.crew, "an internal job's invoice is suggested for that job");
+    r = await send(a, `/api/emailed-invoices/${ij.id}/file-it`, "POST", { as: "job", jobId: made.job.id, category: "Hire" });
+    const fij = await db.emailedInvoice.findUnique({ where: { id: ij.id }, include: { jobCost: true } });
+    ok(r.status === 201 && fij.jobCost?.category === "Hire" && fij.jobCost.amount === 90, "it goes on the job's costs under the cost type chosen");
+
     // Setting aside, and putting back
     const st = await mk({ supplier: "EI Test Statement Co", gross: 10 });
     made.inv.push(st.id);
@@ -136,6 +183,9 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     if (made.ci.length) await db.companyInvoice.deleteMany({ where: { id: { in: made.ci } } });
     if (made.job) await db.jobCost.deleteMany({ where: { jobId: made.job.id } });
     if (made.po) { await db.purchaseOrderLine.deleteMany({ where: { poId: made.po.id } }); await db.purchaseOrder.delete({ where: { id: made.po.id } }); }
+    if (made.hire) await db.rentalHire.delete({ where: { id: made.hire.id } });
+    if (made.crew) await db.crew.delete({ where: { id: made.crew.id } });
+    if (made.prod2) await db.production.delete({ where: { id: made.prod2.id } });
     if (made.job) await db.job.delete({ where: { id: made.job.id } });
     if (made.entity) await db.entity.delete({ where: { id: made.entity.id } });
     if (made.prod) await db.production.delete({ where: { id: made.prod.id } });

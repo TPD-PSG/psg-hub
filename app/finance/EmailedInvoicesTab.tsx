@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtMoney } from "@/lib/format";
 import InvoiceMatcher from "@/components/InvoiceMatcher";
-import { FILE_AS_LABEL, defaultFileAs, type FileAs, type MailboxKey, type PoPick, type PoOption } from "@/lib/invoiceInbox";
+import { FILE_AS_LABEL, type FileAs, type MailboxKey, type PoPick, type PoOption } from "@/lib/invoiceInbox";
+import { COST_CATEGORIES } from "@/lib/jobCosting";
+import type { Booking } from "@/lib/emailedInvoices";
 
 type Inv = {
   id: number; mailbox: MailboxKey; subject: string | null; fromAddress: string | null; fromName: string | null; receivedAt: string; name: string; mime: string;
@@ -15,7 +17,13 @@ type Inv = {
   status: "waiting" | "filed" | "set_aside"; filedAs: FileAs | null; filedNote: string | null; setAsideReason: string | null; doneAt: string | null; doneBy: string | null;
 };
 type Box = { key: MailboxKey; label: string; on: boolean; waiting: number };
-type Detail = { invoice: Inv; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[] };
+type CrewOpt = { id: number; name: string; email: string | null };
+type Detail = {
+  invoice: Inv; suggestedAs: FileAs; suggestedJobId: number | null; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[];
+  crew: CrewOpt | null; bookings: Booking[]; crewList: CrewOpt[];
+};
+// Which choices each mailbox offers, most likely first
+const CHOICES: Record<MailboxKey, FileAs[]> = { finance: ["overhead", "po", "job", "budget"], project: ["budget", "job", "freelancer", "po", "overhead"], workshop: ["po", "job", "overhead", "budget"] };
 type Fields = { supplier: string; invoiceNumber: string; poNumber: string; issueDate: string; dueDate: string; net: string; vat: string; gross: string; summary: string };
 
 const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -126,6 +134,10 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
   const [jobId, setJobId] = useState<number | null>(null);
   const [poSearch, setPoSearch] = useState("");
   const [matchFile, setMatchFile] = useState<File | null>(null);
+  const [category, setCategory] = useState("Materials");
+  const [crewId, setCrewId] = useState<number | null>(null);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookingKey, setBookingKey] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [aside, setAside] = useState<string | null>(null);
@@ -145,8 +157,10 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
     fetch(`/api/emailed-invoices/${id}`).then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
       if (!live) return;
       if (!ok) { setError(j.error ?? "Couldn't open it"); return; }
-      setD(j); setF(toFields(j.invoice)); setAs(defaultFileAs(j.invoice.mailbox));
-      setPoId(j.suggestedPos[0]?.id ?? null);
+      setD(j); setF(toFields(j.invoice)); setAs(j.suggestedAs);
+      setPoId(j.suggestedPos[0]?.id ?? null); setJobId(j.suggestedJobId);
+      setCrewId(j.crew?.id ?? null); setBookings(j.bookings); setBookingKey(j.bookings.length === 1 ? j.bookings[0].key : null);
+      if (j.crew) setCategory("Subcontract");
     }).catch(() => live && setError("Couldn't reach the Hub."));
     return () => { live = false; };
   }, [id]);
@@ -159,6 +173,14 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
     const sugg = new Set((d?.suggestedPos ?? []).map(p => p.id));
     return (d?.pos ?? []).filter(p => !sugg.has(p.id) && (!w.length || w.every(x => `${p.number} ${p.supplier ?? ""} ${p.jobLabel ?? ""}`.toLowerCase().includes(x)))).slice(0, 50);
   }, [d, poSearch]);
+  const booking = bookings.find(x => x.key === bookingKey) ?? null;
+  async function pickCrew(id: number | null) {
+    setCrewId(id); setBookings([]); setBookingKey(null);
+    if (!id) return;
+    const r = await fetch(`/api/emailed-invoices/crew-bookings?crewId=${id}`).catch(() => null);
+    const j = r?.ok ? await r.json() : null;
+    if (j) { setBookings(j.bookings); setBookingKey(j.bookings.length === 1 ? j.bookings[0].key : null); }
+  }
   const chosenPo = d?.pos.find(p => p.id === poId) ?? d?.suggestedPos.find(p => p.id === poId) ?? null;
 
   async function save(): Promise<boolean> {
@@ -173,7 +195,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
     setBusy("filing"); setError("");
     try {
       if (!(await save())) return;
-      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, ...extra, confirmDuplicate }) });
+      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, category, crewId, booking: bookingKey, ...extra, confirmDuplicate }) });
       const j = await res.json().catch(() => ({}));
       if (res.status === 409 && j.duplicate) {
         setBusy("");
@@ -262,7 +284,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                 <fieldset className="space-y-1.5">
                   <legend className="text-xs mb-1" style={muted}>File it as</legend>
                   <div className="flex flex-wrap gap-1.5">
-                    {(["overhead", "po", "job", "budget"] as const).map(k => (
+                    {CHOICES[inv.mailbox].map(k => (
                       <label key={k} className="text-xs px-2.5 py-1.5 rounded border cursor-pointer" style={as === k ? { backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" } : { borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
                         <input type="radio" name={`as-${id}`} className="sr-only" checked={as === k} onChange={() => setAs(k)} />{FILE_AS_LABEL[k]}
                       </label>
@@ -304,14 +326,50 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                       <option value="">Choose the job…</option>
                       {d.jobs.map(j => <option key={j.id} value={j.id}>{j.number} {j.title}</option>)}
                     </select>
-                    <span className="block text-xs mt-1" style={muted}>Its net goes on the job&apos;s costs (materials).</span></label>
+                  </label>
+                )}
+                {as === "job" && (
+                  <label className="block"><span className="block text-xs mb-1" style={muted}>Cost type</span>
+                    <select className={inp} style={inpStyle} value={category} onChange={e => setCategory(e.target.value)}>
+                      {COST_CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                    </select>
+                    <span className="block text-xs mt-1" style={muted}>Its net goes on the job&apos;s costs.</span></label>
+                )}
+                {as === "freelancer" && (
+                  <div className="space-y-2">
+                    <label className="block"><span className="block text-xs mb-1" style={muted}>Freelancer {d.crew && crewId === d.crew.id && <span style={{ color: "rgb(74,222,128)" }}>· matched from {inv.fromAddress && d.crew.email?.toLowerCase() === inv.fromAddress.toLowerCase() ? "their email" : "the name"}</span>}</span>
+                      <select className={inp} style={inpStyle} value={crewId ?? ""} onChange={e => void pickCrew(e.target.value ? Number(e.target.value) : null)}>
+                        <option value="">Choose from the crew list…</option>
+                        {d.crewList.map(c => <option key={c.id} value={c.id}>{c.name}{c.email ? ` (${c.email})` : ""}</option>)}
+                      </select></label>
+                    {crewId && !bookings.length && <p className="text-xs" style={muted}>No bookings paid by PSG in the last four months. If it&apos;s for an internal job, file it on the job&apos;s costs (Subcontract).</p>}
+                    {bookings.length > 0 && (
+                      <div role="radiogroup" aria-label="Their bookings" className="space-y-1 max-h-64 overflow-auto">
+                        {bookings.map(bk => {
+                          const net = Number(f.net) || (Number(f.gross) ? Number(f.gross) - (Number(f.vat) || 0) : 0);
+                          const off = bk.expected != null && net > 0 && Math.abs(bk.expected - net) >= 0.01;
+                          return (
+                            <label key={bk.key} className="flex items-start gap-2 text-sm cursor-pointer rounded px-2 py-1.5" style={{ backgroundColor: bookingKey === bk.key ? "rgba(91,141,239,0.12)" : undefined }}>
+                              <input type="radio" name={`bk-${id}`} checked={bookingKey === bk.key} onChange={() => setBookingKey(bk.key)} className="mt-1" />
+                              <span className="min-w-0"><span className="text-white">{bk.label}</span> <span style={muted}>· {bk.kind === "hire" ? "hire" : "show"}{bk.role ? ` · ${bk.role}` : ""} · {day(bk.from)}{bk.to && bk.to !== bk.from ? ` to ${day(bk.to)}` : ""}</span>
+                                <span className="block text-xs" style={{ color: off ? "#fbbf24" : "var(--psg-muted)" }}>
+                                  {bk.expected != null ? `Booked at ${fmtMoney(bk.expected)}${off ? `: the invoice is ${fmtMoney(net)} net` : ", matches the invoice"}` : "No rate on the booking"}
+                                  {bk.kind === "hire" && (bk.flag ? (bk.flag.status === "open" ? " · crew pay waiting in Rentals & Crew" : " · crew pay already ticked off") : " · not flagged to pay yet")}
+                                </span></span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {booking && <p className="text-xs" style={muted}>{booking.kind === "hire" ? "Filing it ticks off their crew pay in Rentals & Crew, with this invoice number as the reference." : `Next, it's matched to ${booking.label}'s budget (usually its crew line).`}</p>}
+                  </div>
                 )}
                 {as === "budget" && <p className="text-xs" style={muted}>Reads it against every live show&apos;s budget and suggests the line and spend item.</p>}
 
                 <div className="flex flex-wrap gap-2 items-center">
-                  {as === "budget"
-                    ? <button type="button" disabled={!!busy} onClick={startMatch} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Loading…" : "Match to a show budget"}</button>
-                    : <button type="button" disabled={!!busy || (as === "po" && !poId) || (as === "job" && !jobId)} onClick={() => fileIt()} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy === "filing" ? "Filing…" : "File it"}</button>}
+                  {as === "budget" || (as === "freelancer" && booking?.kind === "show")
+                    ? <button type="button" disabled={!!busy || (as === "freelancer" && !booking)} onClick={startMatch} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Loading…" : as === "freelancer" && booking ? `Match to ${booking.label}'s budget` : "Match to a show budget"}</button>
+                    : <button type="button" disabled={!!busy || (as === "po" && !poId) || (as === "job" && !jobId) || (as === "freelancer" && !booking)} onClick={() => fileIt()} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy === "filing" ? "Filing…" : "File it"}</button>}
                   {dirty && <button type="button" onClick={() => void save()} className="text-xs px-3 py-1.5 rounded border text-white" style={{ borderColor: "var(--psg-card-border)" }}>Save details</button>}
                   {aside == null
                     ? <button type="button" onClick={() => setAside("")} className="text-xs ml-auto" style={muted}>Set aside…</button>
@@ -326,7 +384,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
             {waiting && matchFile && (
               <div className="space-y-2">
                 <button type="button" onClick={() => setMatchFile(null)} className="text-xs" style={muted}>← Back to the other choices</button>
-                <InvoiceMatcher initialFile={matchFile} onFiled={x => void fileIt({ expenseId: x.expenseId })} />
+                <InvoiceMatcher initialFile={matchFile} productionId={as === "freelancer" ? booking?.productionId ?? undefined : undefined} onFiled={x => void fileIt({ expenseId: x.expenseId })} />
               </div>
             )}
           </div>

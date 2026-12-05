@@ -1,5 +1,13 @@
 [
  {
+  "key": "emailed-invoices-freelancers-jobs",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Freelancer and internal job invoices from project.invoices@",
+  "summary": "Invoices emailed to project.invoices@ now come with a suggestion of what they are. A freelancer on the crew list is matched from their email, and their recent bookings are listed with what each was booked at, so you can see if the invoice is different. A rentals hire booking ticks off their crew pay in Rentals & Crew. A show booking goes on that show's budget. An internal job's invoice is suggested for the job whose number is on it, and you choose the cost type.",
+  "link": "/finance?tab=emailed"
+ },
+ {
   "key": "emailed-invoices",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

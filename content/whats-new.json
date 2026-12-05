@@ -1,5 +1,13 @@
 [
  {
+  "key": "sales-quote-kit-picker",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "Pick hire kit and stock straight onto sales quotes",
+  "summary": "Sales quotes have a new \"Pick from hire kit or stock\" panel above Add a line. Search as you type (\"12 source 4\" sets the quantity too) or browse by category. PSG Rentals hire kit is priced at its day and week rates for the days you enter, with its accessories added free underneath. The quote company's own stock goes on at our cost plus the markup. Everything lands in the item you're adding to. Nothing is held: book the hire with Rentals.",
+  "link": "/whats-new"
+ },
+ {
   "key": "rental-accessories",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "quotes_crew",

@@ -17,6 +17,8 @@ import { QUOTE_SECTIONS, unitsFor } from "@/lib/quoteUnits";
 import { fmtDate } from "@/lib/format";
 import { STATUS_STYLE } from "../QuotesView";
 import VoiceDraft from "./VoiceDraft";
+import QuoteKitPicker from "@/components/quotes/QuoteKitPicker";
+import type { SalesLine } from "@/lib/salesKit";
 
 export type Option = { id: number; name: string; hasSpace?: boolean };
 type Line = { section: string | null; description: string; quantity: number; unit: string | null; unitCost: number; unitPrice: number; kind?: string | null; hideLine?: boolean; hidePrice?: boolean; leaveOut?: boolean };
@@ -218,6 +220,16 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
     setEntry({ ...BLANK_ROW, section: entry.section }); // clear the boxes, keep the section
     setInStock(null); setFound(null); setSearching(false); setToStock(false);
     descRef.current?.focus();
+  }
+  // Lines from the kit picker (hire kit or stock): into the Add a line bar's item, after the chosen line if one is
+  function addPicked(lines: SalesLine[]) {
+    if (!lines.length) return;
+    const out = rows.some(r => r.leaveOut && r.section.trim() && sameSection(r.section, entry.section));
+    const add: Row[] = lines.map(l => ({ section: l.section, description: l.description, quantity: String(l.quantity), unit: l.unit, unitCost: String(l.unitCost), unitPrice: String(l.unitPrice), kind: l.kind, hideLine: false, hidePrice: l.hidePrice, leaveOut: out }));
+    expandItem(entry.section);
+    setRows(rs => (insertAt == null ? [...rs, ...add] : [...rs.slice(0, insertAt + 1), ...add, ...rs.slice(insertAt + 1)]));
+    if (insertAt != null) setInsertAt(insertAt + add.length);
+    setDirty(true);
   }
   async function showPreview() {
     const saved = dirty ? await put() : q;
@@ -495,6 +507,8 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
         <datalist id="q-sections">{[...new Set([...rows.map(r => r.section).filter(Boolean), ...QUOTE_SECTIONS])].map(s => <option key={s} value={s} />)}</datalist>
         {rows.length === 0 && <p className="px-3 py-4 text-sm" style={{ color: "var(--psg-muted)" }}>No lines yet. Add the first one below.</p>}
 
+        <QuoteKitPicker entityId={head.entityId} companyName={entities.find(en => String(en.id) === head.entityId)?.name ?? null}
+          section={entry.section} markup={Number(markup) || 0} onAdd={addPicked} />
         {/* Add a line */}
         <form onSubmit={addEntry} className="border-t p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)", backgroundColor: "rgba(91,141,239,0.06)" }} aria-label="Add a line">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -131,6 +131,8 @@ model User {
   leaveRequests       LeaveRequest[]       @relation("LeaveOwner")
   leaveDecided        LeaveRequest[]       @relation("LeaveDecider")
   teamsLogs           TeamsLog[]
+  meetingPolls        MeetingPoll[]        @relation("MeetingPollOwner")
+  meetingPollInvites  MeetingPollInvitee[]
 }
 
 model Production {
@@ -206,6 +208,7 @@ model Production {
   crewJobs             CrewJob[]
   documentFolders      DocumentFolder[]
   staffingCosters      StaffingCoster[] // crew costings, signed off before booking (3 Dec 2026)
+  meetingPolls        MeetingPoll[]
 }
 
 model PerformanceSchedule {
@@ -3891,4 +3894,76 @@ model LeaveRequest {
 
   @@index([userId])
   @@index([status])
+}
+
+// Meeting polls (Dec 2026): offer a few times, people vote Yes / If need be / No (staff in the Hub,
+// anyone else on the no-login link /p/<code>), then pick the best time. Polls are deleted 90 days
+// after their last time (the daily job).
+model MeetingPoll {
+  id              Int                  @id @default(autoincrement())
+  code            String               @unique
+  title           String
+  ownerId         Int
+  owner           User                 @relation("MeetingPollOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  productionId    Int?
+  production      Production?          @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  lengthMins      Int                  @default(60)
+  whereKind       String               @default("teams") // teams | zoom | in_person | phone
+  whereText       String?
+  note            String?
+  closesAt        DateTime?
+  ifNeedBe        Boolean              @default(true)
+  showVotes       Boolean              @default(true)
+  linkOn          Boolean              @default(true)
+  status          String               @default("open") // open | confirmed | cancelled
+  confirmedSlotId Int?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  slots           MeetingPollSlot[]
+  invitees        MeetingPollInvitee[]
+  votes           MeetingPollVote[]
+
+  @@index([ownerId])
+  @@index([productionId])
+}
+
+model MeetingPollSlot {
+  id      Int               @id @default(autoincrement())
+  pollId  Int
+  poll    MeetingPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  startAt DateTime
+  votes   MeetingPollVote[]
+
+  @@index([pollId])
+}
+
+model MeetingPollInvitee {
+  id         Int         @id @default(autoincrement())
+  pollId     Int
+  poll       MeetingPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId     Int?
+  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name       String
+  email      String?
+  mustAttend Boolean     @default(false)
+
+  @@index([pollId])
+  @@index([userId])
+}
+
+model MeetingPollVote {
+  id        Int             @id @default(autoincrement())
+  pollId    Int
+  poll      MeetingPoll     @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  slotId    Int
+  slot      MeetingPollSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  // "u:<userId>" for a Hub vote, "k:<random>" for the public link (kept in the voter's browser)
+  voterKey  String
+  name      String
+  userId    Int?
+  answer    String // yes | maybe | no
+  updatedAt DateTime        @updatedAt
+
+  @@unique([slotId, voterKey])
+  @@index([pollId])
 }

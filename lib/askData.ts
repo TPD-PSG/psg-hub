@@ -34,7 +34,7 @@ export async function askViewer(): Promise<AskViewer | null> {
 }
 
 /** The same rule as the productions list. */
-function showWhere(v: AskViewer, archived: boolean | null) {
+export function showWhere(v: AskViewer, archived: boolean | null) {
   const where: Record<string, unknown> = {};
   if (archived !== null) where.archived = archived;
   if (!v.allProductions) where.team = { some: { userId: v.userId } };

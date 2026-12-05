@@ -33,6 +33,7 @@ export const NOTIFY_KINDS = [
   { key: "signoff_needed", label: "A task needs your sign-off", area: "Tasks & meetings", audience: "staff" },
   { key: "task_due", label: "Your task is due today or overdue", area: "Tasks & meetings", audience: "staff" },
   { key: "meeting_actions", label: "Overdue actions from a meeting you ran", area: "Tasks & meetings", audience: "staff" },
+  { key: "meeting_poll", label: "You're asked to vote on a meeting time, or a poll you're in picks its time", area: "Tasks & meetings", audience: "staff" },
   { key: "handover", label: "A leaver's work handed to you", area: "Tasks & meetings", audience: "staff" },
   { key: "key_date", label: "A key date coming up on your production", area: "Productions", audience: "staff", needs: { module: "productions" } },
   { key: "budget_alert", label: "A budget nearly spent or over", area: "Productions", audience: "staff", needs: { module: "productions" } },

@@ -1,0 +1,236 @@
+"use client";
+
+// Make a meeting poll (Dec 2026): a name, how long, where, the times to offer (tap cells in a week
+// grid, any number of weeks), who's invited (Hub people, or anyone by name and email; each can be
+// must-attend), and a few settings. Creating it gives the voting link on the results page.
+import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { alertDialog } from "@/components/Dialogs";
+import { LENGTHS, MAX_SLOTS, WHERE_LABEL, lengthText, ukMoment, type WhereKind } from "@/lib/meetingPollsCore";
+
+type Template = { key: string; title: string; lengthMins: number; whereKind: WhereKind; forProduction: boolean };
+export type Setup = { productions: { id: number; name: string }[]; people: { id: number; name: string; role: string }[]; templates: Template[]; me: number };
+type Invitee = { userId?: number; name: string; email?: string; mustAttend: boolean };
+
+const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
+const muted = { color: "var(--psg-muted)" };
+const inp: React.CSSProperties = { width: "100%", padding: "7px 9px", border: "1px solid var(--psg-card-border)", borderRadius: 6, fontSize: 13, color: "#fff", backgroundColor: "rgba(255,255,255,0.04)", boxSizing: "border-box" };
+const lbl = "block text-[11px] font-semibold uppercase tracking-wider mb-1";
+const DEFAULT_TIMES = ["10:00", "14:00", "16:30", "19:00"];
+const WHERE_HINT: Record<WhereKind, string> = { teams: "Teams link (optional; stage 5 makes one for you)", zoom: "Zoom link (optional)", in_person: "Address or room", phone: "Number to call" };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function mondayOf(d: Date) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dayHead = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border p-4 space-y-3" style={card} aria-labelledby={`np-s${n}`}>
+      <h2 id={`np-s${n}`} className="text-sm font-bold text-white"><span style={muted}>{n}.</span> {title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export default function NewPoll({ setup }: { setup: Setup }) {
+  const router = useRouter();
+  const forProduction = useSearchParams().get("for") === "production";
+  const [title, setTitle] = useState("");
+  const [productionId, setProductionId] = useState("");
+  const [lengthMins, setLength] = useState(60);
+  const [whereKind, setWhere] = useState<WhereKind>("teams");
+  const [whereText, setWhereText] = useState("");
+  const [note, setNote] = useState("");
+  const [week, setWeek] = useState(() => mondayOf(new Date()));
+  const [times, setTimes] = useState(DEFAULT_TIMES);
+  const [newTime, setNewTime] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set()); // "YYYY-MM-DD|HH:MM" (UK time)
+  const [invitees, setInvitees] = useState<Invitee[]>([]);
+  const [hubPick, setHubPick] = useState("");
+  const [outName, setOutName] = useState("");
+  const [outEmail, setOutEmail] = useState("");
+  const [closesAt, setClosesAt] = useState("");
+  const [ifNeedBe, setIfNeedBe] = useState(true);
+  const [showVotes, setShowVotes] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
+  const today = isoDay(new Date());
+  const thisWeek = mondayOf(new Date()).getTime() === week.getTime();
+  const sorted = [...picked].sort();
+
+  function toggle(key: string) {
+    const next = new Set(picked);
+    if (next.has(key)) next.delete(key);
+    else if (next.size >= MAX_SLOTS) { void alertDialog(`Up to ${MAX_SLOTS} times in one poll`); return; }
+    else next.add(key);
+    setPicked(next);
+  }
+  function addTime() {
+    if (!/^\d{2}:\d{2}$/.test(newTime) || times.includes(newTime)) return;
+    setTimes([...times, newTime].sort()); setNewTime("");
+  }
+  function applyTemplate(t: Template) { setTitle(t.title); setLength(t.lengthMins); setWhere(t.whereKind); }
+  function addHub() {
+    const p = setup.people.find(x => x.id === Number(hubPick));
+    if (p && !invitees.some(i => i.userId === p.id)) setInvitees([...invitees, { userId: p.id, name: p.name, mustAttend: false }]);
+    setHubPick("");
+  }
+  function addOutside() {
+    const name = outName.trim();
+    if (!name) return;
+    if (outEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(outEmail.trim())) { void alertDialog("That email doesn't look right"); return; }
+    setInvitees([...invitees, { name, email: outEmail.trim() || undefined, mustAttend: false }]);
+    setOutName(""); setOutEmail("");
+  }
+
+  async function create() {
+    if (!title.trim()) return alertDialog("Give the meeting a name");
+    if (forProduction && !productionId) return alertDialog("Pick the production");
+    if (!picked.size) return alertDialog("Tap at least one time in the grid");
+    const slots = sorted.map(k => { const [d, t] = k.split("|"); return ukMoment(d, t)?.toISOString(); }).filter(Boolean);
+    setBusy(true);
+    const r = await fetch("/api/meeting-polls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      title, productionId: productionId || null, lengthMins, whereKind, whereText, note, slots, invitees,
+      closesAt: closesAt ? new Date(closesAt).toISOString() : null, ifNeedBe, showVotes,
+    }) });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return alertDialog(j.error ?? "That didn't work. Try again.");
+    router.push(`/meeting-polls/${j.id}?new=1`);
+  }
+
+  const templates = setup.templates.filter(t => !forProduction || t.forProduction);
+  return (
+    <div className="space-y-4 max-w-5xl">
+      <div>
+        <Link href="/meeting-polls" className="text-xs hover:underline" style={muted}>← Meeting polls</Link>
+        <h1 className="text-2xl font-bold text-white mt-1">{forProduction ? "New poll for a production" : "New internal meeting poll"}</h1>
+        <div className="flex flex-wrap items-center gap-2 mt-2">
+          <span className="text-xs" style={muted}>Start from:</span>
+          {templates.map(t => <button key={t.key} type="button" onClick={() => applyTemplate(t)} className="text-xs px-2.5 py-1 rounded-full text-white" style={{ border: "1px solid var(--psg-card-border)" }}>{t.title}</button>)}
+        </div>
+      </div>
+
+      <Section n={1} title="The meeting">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="sm:col-span-2"><label className={lbl} style={muted} htmlFor="np-title">Name</label>
+            <input id="np-title" style={inp} value={title} maxLength={120} onChange={e => setTitle(e.target.value)} placeholder="e.g. Production meeting – week 3" /></div>
+          {(forProduction || setup.productions.length > 0) && <div><label className={lbl} style={muted} htmlFor="np-prod">Production{forProduction ? "" : " (optional)"}</label>
+            <select id="np-prod" style={inp} value={productionId} onChange={e => setProductionId(e.target.value)}>
+              <option value="">{forProduction ? "Pick a production" : "None (internal)"}</option>{setup.productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>}
+          <div><label className={lbl} style={muted} htmlFor="np-len">How long</label>
+            <select id="np-len" style={inp} value={lengthMins} onChange={e => setLength(Number(e.target.value))}>{LENGTHS.map(m => <option key={m} value={m}>{lengthText(m)}</option>)}</select></div>
+        </div>
+        <div>
+          <span className={lbl} style={muted} id="np-where">Where</span>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="np-where">
+            {(Object.keys(WHERE_LABEL) as WhereKind[]).map(k => (
+              <button key={k} type="button" role="radio" aria-checked={whereKind === k} onClick={() => setWhere(k)} className="text-sm px-3 py-1.5 rounded-full"
+                style={whereKind === k ? { backgroundColor: "var(--psg-blue)", color: "#fff" } : { ...muted, border: "1px solid var(--psg-card-border)" }}>{WHERE_LABEL[k]}</button>
+            ))}
+          </div>
+          <input aria-label={WHERE_HINT[whereKind]} style={{ ...inp, marginTop: 8 }} value={whereText} maxLength={300} onChange={e => setWhereText(e.target.value)} placeholder={WHERE_HINT[whereKind]} />
+        </div>
+        <div><label className={lbl} style={muted} htmlFor="np-note">Note for voters (optional)</label>
+          <textarea id="np-note" style={{ ...inp, minHeight: 60 }} value={note} maxLength={1000} onChange={e => setNote(e.target.value)} /></div>
+      </Section>
+
+      <Section n={2} title="Times to offer">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs" style={muted}>Tap the times that could work (UK time). Move between weeks to offer times further ahead.</p>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={thisWeek} onClick={() => setWeek(addDays(week, -7))} className="text-sm px-2.5 py-1 rounded text-white disabled:opacity-40" style={{ border: "1px solid var(--psg-card-border)" }} aria-label="Week before">←</button>
+            <span className="text-sm text-white">w/c {week.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+            <button type="button" onClick={() => setWeek(addDays(week, 7))} className="text-sm px-2.5 py-1 rounded text-white" style={{ border: "1px solid var(--psg-card-border)" }} aria-label="Week after">→</button>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" style={{ minWidth: 560, borderCollapse: "separate", borderSpacing: 4 }}>
+            <thead><tr><th className="w-16" />{days.map(d => <th key={d.getTime()} className="text-xs font-semibold text-left px-1" style={{ color: isoDay(d) === today ? "#fff" : "var(--psg-muted)" }}>{dayHead(d)}</th>)}</tr></thead>
+            <tbody>
+              {times.map(t => (
+                <tr key={t}>
+                  <th className="text-xs font-semibold text-left" style={muted}>{t}</th>
+                  {days.map(d => {
+                    const key = `${isoDay(d)}|${t}`, on = picked.has(key), gone = isoDay(d) < today;
+                    return <td key={key}><button type="button" disabled={gone} aria-pressed={on} aria-label={`${dayHead(d)} ${t}`} onClick={() => toggle(key)}
+                      className="w-full h-9 rounded text-xs font-semibold disabled:opacity-30"
+                      style={on ? { backgroundColor: "var(--psg-blue)", color: "#fff" } : { border: "1px dashed var(--psg-card-border)", color: "var(--psg-muted)" }}>{on ? "✓" : ""}</button></td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs" style={muted} htmlFor="np-time">Add a time row</label>
+          <input id="np-time" type="time" step={900} style={{ ...inp, width: 120 }} value={newTime} onChange={e => setNewTime(e.target.value)} />
+          <button type="button" onClick={addTime} className="text-xs px-2.5 py-1 rounded text-white" style={{ border: "1px solid var(--psg-card-border)" }}>Add</button>
+        </div>
+        {sorted.length > 0 && (
+          <div>
+            <div className={lbl} style={muted}>{sorted.length} time{sorted.length === 1 ? "" : "s"} offered</div>
+            <div className="flex flex-wrap gap-1.5">
+              {sorted.map(k => { const [d, t] = k.split("|"); return (
+                <button key={k} type="button" onClick={() => toggle(k)} className="text-xs px-2 py-1 rounded-full text-white" style={{ backgroundColor: "rgba(61,68,212,0.35)" }} aria-label={`Remove ${d} ${t}`}>
+                  {new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} {t} ✕</button>); })}
+            </div>
+          </div>
+        )}
+      </Section>
+
+      <Section n={3} title="Who's invited">
+        <p className="text-xs" style={muted}>Hub people can vote inside the Hub and are told about it there. Anyone else gets the voting link from you. Mark who must be there: the best time puts them first.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="flex gap-2 items-end">
+            <div className="flex-1"><label className={lbl} style={muted} htmlFor="np-hub">Someone in the Hub</label>
+              <select id="np-hub" style={inp} value={hubPick} onChange={e => setHubPick(e.target.value)}>
+                <option value="">Pick someone</option>{setup.people.filter(p => !invitees.some(i => i.userId === p.id)).map(p => <option key={p.id} value={p.id}>{p.name}{p.id === setup.me ? " (you)" : ""}</option>)}</select></div>
+            <button type="button" onClick={addHub} disabled={!hubPick} className="text-sm px-3 py-1.5 rounded text-white disabled:opacity-40" style={{ border: "1px solid var(--psg-card-border)" }}>Add</button>
+          </div>
+          <div className="flex gap-2 items-end flex-wrap sm:flex-nowrap">
+            <div className="flex-1 min-w-0"><label className={lbl} style={muted} htmlFor="np-out">Someone else</label>
+              <input id="np-out" style={inp} value={outName} maxLength={80} onChange={e => setOutName(e.target.value)} placeholder="Name" /></div>
+            <div className="flex-1 min-w-0"><label className="sr-only" htmlFor="np-out-email">Their email (optional)</label>
+              <input id="np-out-email" type="email" style={inp} value={outEmail} maxLength={200} onChange={e => setOutEmail(e.target.value)} placeholder="Email (optional)" /></div>
+            <button type="button" onClick={addOutside} disabled={!outName.trim()} className="text-sm px-3 py-1.5 rounded text-white disabled:opacity-40" style={{ border: "1px solid var(--psg-card-border)" }}>Add</button>
+          </div>
+        </div>
+        {invitees.length > 0 && (
+          <ul className="divide-y rounded-lg border" style={{ borderColor: "var(--psg-card-border)" }}>
+            {invitees.map((i, n) => (
+              <li key={n} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" style={{ borderColor: "var(--psg-card-border)" }}>
+                <span className="text-white font-semibold flex-1 min-w-0">{i.name}<span className="font-normal text-xs" style={muted}> {i.userId ? "· Hub" : i.email ? `· ${i.email}` : "· by link"}</span></span>
+                <div className="flex gap-1" role="radiogroup" aria-label={`${i.name}: must attend or optional`}>
+                  {([[true, "Must attend"], [false, "Optional"]] as const).map(([v, l]) => (
+                    <button key={l} type="button" role="radio" aria-checked={i.mustAttend === v} onClick={() => setInvitees(invitees.map((x, m) => m === n ? { ...x, mustAttend: v } : x))}
+                      className="text-xs px-2 py-0.5 rounded-full" style={i.mustAttend === v ? { backgroundColor: v ? "rgba(251,191,36,0.2)" : "rgba(148,163,184,0.2)", color: v ? "#fcd34d" : "#cbd5e1" } : { ...muted, border: "1px solid var(--psg-card-border)" }}>{l}</button>
+                  ))}
+                </div>
+                <button type="button" onClick={() => setInvitees(invitees.filter((_, m) => m !== n))} className="text-xs hover:underline" style={muted} aria-label={`Remove ${i.name}`}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section n={4} title="Settings">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div><label className={lbl} style={muted} htmlFor="np-close">Voting closes (optional)</label>
+            <input id="np-close" type="datetime-local" style={inp} value={closesAt} onChange={e => setClosesAt(e.target.value)} /></div>
+          <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={ifNeedBe} onChange={e => setIfNeedBe(e.target.checked)} /> Allow “If need be”</label>
+          <label className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={showVotes} onChange={e => setShowVotes(e.target.checked)} /> Voters see each other’s answers</label>
+        </div>
+      </Section>
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={create} disabled={busy} className="text-sm font-semibold px-4 py-2 rounded disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)", color: "#fff" }}>{busy ? "Creating…" : "Create poll and get link"}</button>
+        <Link href="/meeting-polls" className="text-sm px-4 py-2 rounded text-white" style={{ border: "1px solid var(--psg-card-border)" }}>Cancel</Link>
+      </div>
+    </div>
+  );
+}

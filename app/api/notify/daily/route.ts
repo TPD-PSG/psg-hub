@@ -11,6 +11,7 @@ import { ukDay, daysUntilUk } from "@/lib/dateRules";
 import { incidentRef } from "@/lib/incidentsCore";
 import { deliver } from "@/lib/notifyPrefs";
 import { startFeeds } from "@/lib/tenderFeeds";
+import { deleteOldPolls } from "@/lib/meetingPolls";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
@@ -380,6 +381,9 @@ async function runDaily(req: NextRequest): Promise<Response> {
   });
 
   await section("save", async () => { if (queue.length) await deliver(queue); });
+
+  // Meeting polls: links and votes go 90 days after the poll's last time
+  await section("old meeting polls", async () => { await deleteOldPolls(now); });
 
   // ── 5. SQLite backup to Cloudflare R2 ────────────────────────────────────
   let backupResult: Record<string, unknown> = { skipped: true };

@@ -1,0 +1,125 @@
+// Meeting polls (Dec 2026): the rules, with no database, so the pages and tests share them.
+
+export type Answer = "yes" | "maybe" | "no";
+export const ANSWERS: Answer[] = ["yes", "maybe", "no"];
+export const ANSWER_LABEL: Record<Answer, string> = { yes: "Yes", maybe: "If need be", no: "No" };
+
+export type WhereKind = "teams" | "zoom" | "in_person" | "phone";
+export const WHERE_LABEL: Record<WhereKind, string> = { teams: "Teams", zoom: "Zoom", in_person: "In person", phone: "Phone" };
+export const isWhere = (v: unknown): v is WhereKind => typeof v === "string" && v in WHERE_LABEL;
+
+export const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240];
+export const MAX_SLOTS = 40;
+export const MAX_INVITEES = 60;
+/** Polls (votes, link and all) are deleted this many days after their last time. */
+export const KEEP_DAYS = 90;
+
+/** The public link's code, and a voter's own key kept in their browser. */
+export const CODE_RE = /^[A-Za-z0-9_-]{20,64}$/;
+export const VOTER_KEY_RE = /^[A-Za-z0-9_-]{16,64}$/;
+
+export const lengthText = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m / 60} hr${m === 60 ? "" : "s"}`);
+
+const UK = "Europe/London";
+/** "Tue 9 Dec, 10:00–11:00" in UK time. */
+export function slotText(startIso: string | Date, lengthMins: number): string {
+  const s = new Date(startIso), e = new Date(s.getTime() + lengthMins * 60_000);
+  const day = s.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: UK });
+  const t = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: UK });
+  return `${day}, ${t(s)}–${t(e)}`;
+}
+
+/** UK wall-clock date + time ("2026-12-09", "10:00") → the moment, allowing for BST. */
+export function ukMoment(date: string, time: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
+  const guess = new Date(`${date}T${time}:00Z`);
+  if (isNaN(guess.getTime())) return null;
+  // What UK clocks read at that UTC moment; the gap is the UK offset then
+  const read = new Date(guess.toLocaleString("en-US", { timeZone: UK }));
+  const asUtc = new Date(guess.toLocaleString("en-US", { timeZone: "UTC" }));
+  return new Date(guess.getTime() - (read.getTime() - asUtc.getTime()));
+}
+
+/** Clean the times offered: real dates, no repeats, in order, capped. */
+export function cleanSlots(raw: unknown): Date[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<number>();
+  const out: Date[] = [];
+  for (const r of raw) {
+    const d = new Date(typeof r === "string" || typeof r === "number" ? r : NaN);
+    if (isNaN(d.getTime()) || seen.has(d.getTime())) continue;
+    seen.add(d.getTime());
+    out.push(d);
+  }
+  return out.sort((a, b) => a.getTime() - b.getTime()).slice(0, MAX_SLOTS);
+}
+
+/** A voter's answers: { slotId: answer } for this poll's slots only; "maybe" only when allowed. */
+export function cleanAnswers(raw: unknown, slotIds: number[], ifNeedBe: boolean): Map<number, Answer> {
+  const out = new Map<number, Answer>();
+  if (!raw || typeof raw !== "object") return out;
+  const ok = new Set(slotIds);
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const id = Number(k);
+    if (!ok.has(id) || (v !== "yes" && v !== "maybe" && v !== "no")) continue;
+    if (v === "maybe" && !ifNeedBe) continue;
+    out.set(id, v);
+  }
+  return out;
+}
+
+export const cleanName = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 80) : "");
+export const sameName = (a: string, b: string) => cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
+
+export type SlotIn = { id: number; startAt: string | Date };
+export type VoteIn = { slotId: number; voterKey: string; answer: string };
+export type MustIn = { voterKeys: string[] }; // each must-attend person, by the keys their votes could carry
+
+export type SlotScore = { slotId: number; yes: number; maybe: number; no: number; mustMissing: number; rank: number };
+
+/**
+ * Score each time and rank them: every must-attend person able to come first (yes or if need be),
+ * then the most yeses, then the most if-need-bes, then the earliest. Rank 1 is the best time.
+ */
+export function scoreSlots(slots: SlotIn[], votes: VoteIn[], must: MustIn[]): SlotScore[] {
+  const scores = slots.map(s => {
+    const vs = votes.filter(v => v.slotId === s.id);
+    const can = new Set(vs.filter(v => v.answer === "yes" || v.answer === "maybe").map(v => v.voterKey));
+    return {
+      slotId: s.id, at: new Date(s.startAt).getTime(),
+      yes: vs.filter(v => v.answer === "yes").length, maybe: vs.filter(v => v.answer === "maybe").length, no: vs.filter(v => v.answer === "no").length,
+      mustMissing: must.filter(m => !m.voterKeys.some(k => can.has(k))).length,
+    };
+  });
+  const order = [...scores].sort((a, b) => a.mustMissing - b.mustMissing || b.yes - a.yes || b.maybe - a.maybe || a.at - b.at);
+  return scores.map(s => ({ slotId: s.slotId, yes: s.yes, maybe: s.maybe, no: s.no, mustMissing: s.mustMissing, rank: order.indexOf(s) + 1 }));
+}
+
+/** The best time, if anyone can come to it at all. */
+export function bestSlot(scores: SlotScore[]): SlotScore | null {
+  const top = scores.find(s => s.rank === 1);
+  return top && top.yes + top.maybe > 0 ? top : null;
+}
+
+/** Whether people can still vote, and why not. */
+export function votingState(p: { status: string; closesAt: Date | string | null; linkOn?: boolean }, now = new Date(), viaLink = false): { open: boolean; why: string | null } {
+  if (p.status === "cancelled") return { open: false, why: "This poll has been cancelled." };
+  if (p.status === "confirmed") return { open: false, why: "The time has been chosen, so voting has closed." };
+  if (p.closesAt && new Date(p.closesAt) <= now) return { open: false, why: "Voting has closed." };
+  if (viaLink && p.linkOn === false) return { open: false, why: "The organiser has turned this link off." };
+  return { open: true, why: null };
+}
+
+/** The last time offered (for the 90-day clean-up). */
+export const lastSlotAt = (slots: { startAt: Date | string }[]) => (slots.length ? Math.max(...slots.map(s => new Date(s.startAt).getTime())) : null);
+export function isExpired(slots: { startAt: Date | string }[], createdAt: Date | string, now = new Date()): boolean {
+  const last = lastSlotAt(slots) ?? new Date(createdAt).getTime();
+  return now.getTime() - last > KEEP_DAYS * 86_400_000;
+}
+
+/** Starter templates (stage 4 lets people make and edit their own). */
+export const STARTER_TEMPLATES = [
+  { key: "production", title: "Production meeting", lengthMins: 60, whereKind: "teams" as WhereKind, forProduction: true },
+  { key: "design", title: "Design meeting", lengthMins: 90, whereKind: "teams" as WhereKind, forProduction: true },
+  { key: "internal", title: "Internal team meeting", lengthMins: 30, whereKind: "teams" as WhereKind, forProduction: false },
+];

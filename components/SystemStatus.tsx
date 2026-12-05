@@ -27,6 +27,7 @@ const REASON: Record<AttentionReason, { label: string; color: string; bg: string
   no_match:   { label: "No show match", color: "#fbbf24", bg: "rgba(251,191,36,0.12)" },
   no_pdf:     { label: "No PDF",        color: "var(--psg-muted)", bg: "rgba(255,255,255,0.06)" },
   unreadable: { label: "Couldn't read", color: "#f87171", bg: "rgba(239,68,68,0.12)" },
+  which_show: { label: "Which show?",   color: "#60a5fa", bg: "rgba(59,130,246,0.14)" },
 };
 
 const every = (h: number) => (h >= 24 ? "daily" : h <= 1 ? "every few minutes" : "hourly");
@@ -35,6 +36,9 @@ export default function SystemStatus({ initialJobs = null, initialAttention = nu
   const [jobs, setJobs] = useState<JobStatus[] | null>(initialJobs);
   const [attention, setAttention] = useState<Attention | null>(initialAttention);
   const [error, setError] = useState<string | null>(null);
+  // Choosing which same-named show an email is for imports it there (and teaches the sender)
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const [chooseMsg, setChooseMsg] = useState<string | null>(null);
   const [ai, setAi] = useState<{ feature: string; calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number }[] | null>(null);
 
   const load = useCallback(() => {
@@ -49,6 +53,22 @@ export default function SystemStatus({ initialJobs = null, initialAttention = nu
     const t = setInterval(() => { if (!document.hidden) load(); }, 60_000); // not while the tab is hidden
     return () => clearInterval(t);
   }, [load, initialJobs]);
+
+  async function choose(messageId: string, to: number, name: string) {
+    setChoosing(messageId); setChooseMsg(null);
+    try {
+      const r = await fetch(`/api/show-reports/ingest?message=${encodeURIComponent(messageId)}&to=${to}`, { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? `HTTP ${r.status}`);
+      const st: string = d.results?.[0]?.status ?? "";
+      setChooseMsg(st.startsWith("imported") ? `Imported to ${name}.` : st === "already_imported" ? "Already imported." : st === "deferred" ? "Out of time: try again." : `Not imported (${st || "unknown"}).`);
+      load();
+    } catch (e) {
+      setChooseMsg(`Couldn't import: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setChoosing(null);
+    }
+  }
 
   const problems = jobs?.filter(j => j.state === "late" || j.state === "failing").length ?? 0;
 
@@ -96,8 +116,11 @@ export default function SystemStatus({ initialJobs = null, initialAttention = nu
             <p className="text-xs" style={{ color: "var(--psg-muted)" }}>
               Unread emails in the reports inbox that the import left alone. &ldquo;No show match&rdquo; means the subject doesn&apos;t
               contain the name of a Hub production: fine for shows we don&apos;t run, but if it&apos;s one of ours, check the
-              production&apos;s name matches how the company writes it. Reading an email in Outlook takes it off this list.
+              production&apos;s name matches how the company writes it. &ldquo;Which show?&rdquo; means more than one show has that name and
+              the Hub couldn&apos;t tell which from the sender or venue: choose one and it&apos;s imported there, and that sender&apos;s
+              later reports follow. Reading an email in Outlook takes it off this list.
             </p>
+            {chooseMsg && <p className="text-xs text-white" role="status">{chooseMsg}</p>}
             {attention.items.length === 0 && <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Nothing waiting.</p>}
             <ul className="divide-y" style={{ borderColor: "var(--psg-card-border)" }}>
               {attention.items.map((i, n) => {
@@ -111,6 +134,18 @@ export default function SystemStatus({ initialJobs = null, initialAttention = nu
                         {[i.from, i.receivedAt ? fmtDateTime(i.receivedAt) : null].filter(Boolean).join(" · ")}
                         {i.detail ? ` — ${i.detail}` : ""}
                       </p>
+                      {i.reason === "which_show" && i.messageId && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <span className="text-xs" style={{ color: "var(--psg-muted)" }}>More than one show has this name. Which is it for?</span>
+                          {(i.choices ?? []).map(c => (
+                            <button key={c.id} type="button" disabled={choosing === i.messageId} onClick={() => choose(i.messageId!, c.id, c.name)}
+                              className="text-xs px-2 py-1 rounded font-medium disabled:opacity-50"
+                              style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.15)", border: "1px solid rgba(59,130,246,0.3)" }}>
+                              {c.name}{c.place ? ` · ${c.place}` : ""}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </li>
                 );

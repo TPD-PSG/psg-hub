@@ -10,7 +10,8 @@ import { toDate } from "@/lib/parse";
 import { saveFile, removeFile } from "@/lib/storage";
 import { attentionFrom, saveAttention } from "@/lib/importAttention";
 import { alertShowReports } from "@/lib/showReportAlert";
-import { matchProduction } from "@/lib/reportMatch";
+import { matchCandidates, decideBeforeReading, decideFromReport, placesFor, type ShowForMatch } from "@/lib/reportMatch";
+import { readUndecided, saveUndecided, removeAttentionItem } from "@/lib/importAttention";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -37,7 +38,7 @@ async function getGraphToken(): Promise<string> {
 }
 
 // The Graph message fields this route asks for ($select below)
-type GraphMessage = { id: string; subject: string; from?: { emailAddress?: { address?: string } }; receivedDateTime: string; hasAttachments?: boolean };
+type GraphMessage = { id: string; subject: string; from?: { emailAddress?: { address?: string } }; receivedDateTime: string; hasAttachments?: boolean; bodyPreview?: string };
 
 async function fetchAllMessages(token: string, url: string): Promise<{ messages: GraphMessage[]; error?: string }> {
   const all: GraphMessage[] = [];
@@ -101,7 +102,19 @@ async function runIngest(req: NextRequest): Promise<Response> {
   const debug = url.searchParams.get("debug") === "true" && (session?.user as { role?: string } | undefined)?.role === "admin";
 
   const token = await getGraphToken();
-  const productions = await prisma.production.findMany({ select: { id: true, name: true, startDate: true, endDate: true }, where: { archived: false } });
+  const productions = await prisma.production.findMany({
+    select: { id: true, name: true, venue: true, venueRef: { select: { name: true, city: true } }, tourStops: { select: { startDate: true, endDate: true, venue: { select: { name: true, city: true } } } } },
+    where: { archived: false },
+  });
+  // ?message=<id>&to=<productionId>: someone chose which show an email is for (Hub Settings)
+  const chosenMessage = url.searchParams.get("message");
+  const chosenTo = Number(url.searchParams.get("to")) || null;
+  if (chosenMessage && (!chosenTo || !productions.some(p => p.id === chosenTo))) {
+    return NextResponse.json({ error: "Choose one of the Hub's shows" }, { status: 400 });
+  }
+  // Emails we've read but couldn't tell which same-named show they're for: not read again each run
+  const undecided = await readUndecided(prisma);
+  const undecidedBefore = JSON.stringify(undecided);
 
   // Build already-imported set to avoid duplicates (by emailSubject + emailFrom)
   const existing = await prisma.showReport.findMany({
@@ -112,11 +125,15 @@ async function runIngest(req: NextRequest): Promise<Response> {
 
   // Collect messages to process
   let messages: GraphMessage[] = [];
-  const fields = "$select=id,subject,from,receivedDateTime,hasAttachments";
+  const fields = "$select=id,subject,from,receivedDateTime,hasAttachments,bodyPreview";
 
   const graphErrors: string[] = [];
 
-  if (backfill) {
+  if (chosenMessage) {
+    const one = await fetch(`https://graph.microsoft.com/v1.0/users/${REPORTS_MAILBOX}/messages/${encodeURIComponent(chosenMessage)}?${fields}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!one.ok) return NextResponse.json({ error: `That email isn't in the reports inbox any more (Graph ${one.status})` }, { status: 404 });
+    messages = [await one.json()];
+  } else if (backfill) {
     const [inboxResult, processedFolderRes] = await Promise.all([
       fetchAllMessages(token, `https://graph.microsoft.com/v1.0/users/${REPORTS_MAILBOX}/mailFolders/inbox/messages?${fields}&$top=50`),
       fetch(`https://graph.microsoft.com/v1.0/users/${REPORTS_MAILBOX}/mailFolders?$filter=displayName eq 'Processed'`, { headers: { Authorization: `Bearer ${token}` } }),
@@ -149,7 +166,17 @@ async function runIngest(req: NextRequest): Promise<Response> {
   }
 
   const processedFolderId = await getOrCreateProcessedFolder(token);
-  const results: { subject: string; from?: string | null; receivedAt?: string | null; status: string; reportId?: number; production?: string; parsed?: ParsedReport[] }[] = [];
+  const results: { subject: string; from?: string | null; receivedAt?: string | null; status: string; reportId?: number; production?: string; parsed?: ParsedReport[]; messageId?: string; choices?: { id: number; name: string; place: string | null }[] }[] = [];
+  // Where each sender's earlier reports went, to tell same-named shows apart
+  const sentBy = new Map<string, Set<number>>();
+  for (const r of await prisma.showReport.findMany({ where: { emailFrom: { not: null } }, select: { emailFrom: true, productionId: true }, distinct: ["emailFrom", "productionId"] })) {
+    const k = r.emailFrom!.toLowerCase();
+    if (!sentBy.has(k)) sentBy.set(k, new Set());
+    sentBy.get(k)!.add(r.productionId);
+  }
+  type Show = (typeof productions)[number];
+  const asMatch = (p: Show, at: string): ShowForMatch & { show: Show } => ({ id: p.id, name: p.name, places: placesFor(p, at), show: p });
+  const choicesOf = (shows: (ShowForMatch & { show: Show })[]) => shows.map(c => ({ id: c.id, name: c.name.trim(), place: c.places?.[0] ?? c.show.venueRef?.name ?? null }));
   // Who sent it and when, so emails that need attention can be listed in Hub Settings
   const about = (msg: GraphMessage) => ({ subject: msg?.subject, from: msg?.from?.emailAddress?.address ?? null, receivedAt: msg?.receivedDateTime ?? null });
   // Railway ends requests at 60s. Stop starting new PDFs after 40s and parse a few at once;
@@ -171,15 +198,28 @@ async function runIngest(req: NextRequest): Promise<Response> {
     // Skip reports for shows that aren't Hub productions before downloading anything.
     // (This used to apply only to backfill, so the scheduled import re-downloaded every
     // unrelated PDF in the inbox on every run.)
-    const matched = matchProduction(msg.subject, productions, msg.receivedDateTime);
-    if (!matched) {
+    const candidates = chosenTo
+      ? productions.filter(p => p.id === chosenTo).map(p => asMatch(p, msg.receivedDateTime))
+      : matchCandidates(msg.subject, productions.map(p => asMatch(p, msg.receivedDateTime)));
+    if (!candidates.length) {
       results.push({ ...about(msg), status: "skipped_no_match" });
       return;
     }
+    // Same-named shows: try the sender, then the email's own words, before reading anything
+    let decided = decideBeforeReading(candidates, sentBy.get((msg.from?.emailAddress?.address ?? "").toLowerCase()) ?? new Set(), [msg.subject, msg.bodyPreview]);
     // Matched against every production (so "Jack and the Beanstalk DRAG" isn't mistaken for
     // "Jack and the Beanstalk"), then limited to the requested ones
-    if (only && !only.has(matched)) {
+    if (only && !candidates.some(c => only.has(c.id))) {
       results.push({ ...about(msg), status: "skipped_other_production" });
+      return;
+    }
+    if (decided && only && !only.has(decided.id)) {
+      results.push({ ...about(msg), status: "skipped_other_production" });
+      return;
+    }
+    // Already read once and still unclear: wait for someone to choose (don't pay to read it again)
+    if (!decided && undecided[msg.id]) {
+      results.push({ ...about(msg), status: "which_show", messageId: msg.id, choices: choicesOf(candidates) });
       return;
     }
 
@@ -224,13 +264,6 @@ async function runIngest(req: NextRequest): Promise<Response> {
     if (inFlight.has(dedupKey)) { results.push({ ...about(msg), status: "already_imported" }); return; }
     inFlight.add(dedupKey);
 
-    const productionId = matchProduction(msg.subject, productions, msg.receivedDateTime);
-    if (!productionId) {
-      inFlight.delete(dedupKey);
-      results.push({ ...about(msg), status: "skipped_no_match" });
-      return;
-    }
-    const production = productions.find(p => p.id === productionId);
 
     // Download and read every attachment. Nothing is saved unless all of them succeed, so a
     // failure leaves the whole email in the inbox for the next run (no half-imported emails).
@@ -253,6 +286,23 @@ async function runIngest(req: NextRequest): Promise<Response> {
       results.push({ ...about(msg), status: err instanceof ClaudeOutputError ? `parse_error: ${err.message}` : `error: ${err instanceof Error ? err.message : "parse failed"}` });
       return;
     }
+
+    // Still unclear which same-named show: the venue the report gives
+    decided ??= decideFromReport(candidates, readPdfs.flatMap(p => p.reports.map(r => r.venue)));
+    if (!decided) {
+      undecided[msg.id] = new Date().toISOString();
+      inFlight.delete(dedupKey);
+      results.push({ ...about(msg), status: "which_show", messageId: msg.id, choices: choicesOf(candidates) });
+      return;
+    }
+    const productionId = decided.id;
+    const production = productions.find(p => p.id === productionId);
+    if (only && !only.has(productionId)) {
+      inFlight.delete(dedupKey);
+      results.push({ ...about(msg), status: "skipped_other_production" });
+      return;
+    }
+    delete undecided[msg.id];
 
     // Store each PDF once (R2 if configured), shared by every report it contains
     const storedPdfs = await Promise.all(readPdfs.map(async pdf => ({
@@ -341,6 +391,7 @@ async function runIngest(req: NextRequest): Promise<Response> {
     }
   }));
 
+  if (JSON.stringify(undecided) !== undecidedBefore) await saveUndecided(prisma, undecided);
   return NextResponse.json({ processed: results.length, deferred, results, graphErrors: graphErrors.length ? graphErrors : undefined });
 }
 
@@ -361,7 +412,11 @@ export async function POST(req: NextRequest) {
   // Only a full scheduled-style run (not a backfill or one show's re-import) gives the whole
   // picture of what's left unread, so only those replace the "needs attention" list
   const url = new URL(req.url);
-  if (res.ok && !body?.graphErrors && Array.isArray(body?.results) && url.searchParams.get("backfill") !== "true" && !url.searchParams.get("productionIds")) {
+  const chosen = url.searchParams.get("message");
+  if (chosen && res.ok && body?.results?.some((r: { status: string }) => r.status.startsWith("imported") || r.status === "already_imported")) {
+    await removeAttentionItem(prisma, chosen).catch(err => console.error("[ingest] couldn't update attention list:", err));
+  }
+  if (!chosen && res.ok && !body?.graphErrors && Array.isArray(body?.results) && url.searchParams.get("backfill") !== "true" && !url.searchParams.get("productionIds")) {
     await saveAttention(prisma, attentionFrom(body.results)).catch(err => console.error("[ingest] couldn't save attention list:", err));
   }
   return res;

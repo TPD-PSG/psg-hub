@@ -45,6 +45,12 @@ At the top of the section, the digest sums up one week: the performances, house 
 
 Every Monday, PSG staff on the show's team get a Hub notification with last week's digest. Click it to open that week.
 
+## Shows with the same name
+
+If two shows in the Hub have the same name (say two Sleeping Beautys at different venues), the import works out which one an email is for: first from who sent it (where their earlier reports went), then from the venue or town in the email, then from the venue the report itself gives. If it still can't tell, it leaves the email in the inbox and an admin chooses the show under Hub Settings → System Status → **Report emails not imported** (marked **Which show?**). That sender's later reports then follow.
+
+If a report lands on the wrong show, click **Move** beside it and choose the right one. Reports from the same email (a matinee and an evening) move together.
+
 ## Told when a report comes in
 
 PSG staff on the show's team can choose to be told as soon as each show report arrives, with a short summary: the show number, house figure, running and playing times, then the notes, with health & safety and covers first. Turn on **A show report comes in for your show** under [My notifications → Settings](/notifications?tab=settings) and tick how you want it: in the Hub, by email, WhatsApp or Teams. Click the message to open that report. If you upload a report yourself, you aren't told about your own upload.

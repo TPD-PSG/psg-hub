@@ -96,6 +96,35 @@ export default function ReportsTab({ prod }: TabProps) {
     reloadReports();
   }
 
+  // Move a report to another show (e.g. one of two same-named shows running at once)
+  type ShowOption = { id: number; name: string; venue: string | null; venueRef: { name: string; city: string | null } | null };
+  const [moving, setMoving] = useState<number | null>(null);
+  const [shows, setShows] = useState<ShowOption[] | null>(null);
+  const [moveTo, setMoveTo] = useState("");
+  const [moveMsg, setMoveMsg] = useState<string | null>(null);
+  async function startMove(rid: number) {
+    setMoving(m => (m === rid ? null : rid)); setMoveTo(""); setMoveMsg(null);
+    if (!shows) {
+      const list = await fetch("/api/productions").then(r => (r.ok ? r.json() : [])).catch(() => []);
+      setShows(Array.isArray(list) ? list : []);
+    }
+  }
+  // Shows with the same name first, then the rest A–Z
+  const moveOptions = useMemo(() => {
+    const same = (n: string) => n.trim().toLowerCase() === prod.name.trim().toLowerCase();
+    return (shows ?? []).filter(s => s.id !== prod.id).sort((a, b) => Number(same(b.name)) - Number(same(a.name)) || a.name.localeCompare(b.name));
+  }, [shows, prod.id, prod.name]);
+  async function moveReport(rid: number) {
+    const to = moveOptions.find(s => String(s.id) === moveTo);
+    if (!to) return;
+    const r = await fetch(`/api/show-reports/${rid}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productionId: to.id }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { setMoveMsg(d.error ?? "Couldn't move it"); return; }
+    setMoving(null);
+    flashImportStatus(`✓ Moved ${d.moved === 1 ? "the report" : `${d.moved} reports from that email`} to ${to.name.trim()}${to.venueRef?.name || to.venue ? ` (${to.venueRef?.name ?? to.venue})` : ""}`, 6000);
+    reloadReports();
+  }
+
   async function deleteReport(rid: number) {
     if (!await confirmDialog("Delete this show report?")) return;
     await fetch(`/api/show-reports/${rid}`, { method: "DELETE" });
@@ -333,10 +362,27 @@ export default function ReportsTab({ prod }: TabProps) {
                     )}
                     <button onClick={() => { setEditReport(r); setReportForm({ reportDate: r.reportDate.slice(0, 10), venue: r.venue ?? "", performance: r.performance ?? "", attendance: r.attendance != null ? String(r.attendance) : "", notes: r.notes ?? "" }); setShowReportForm(true); }}
                       className="text-xs px-2 py-1 rounded" style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.1)" }}>Edit</button>
+                    <button onClick={() => startMove(r.id)} aria-expanded={moving === r.id}
+                      className="text-xs px-2 py-1 rounded" style={{ color: "rgba(255,255,255,0.7)", backgroundColor: "rgba(255,255,255,0.06)" }}
+                      title="Move this report to another show">Move</button>
                     <button onClick={() => deleteReport(r.id)}
                       className="text-xs px-2 py-1 rounded" style={{ color: "#f87171", backgroundColor: "rgba(239,68,68,0.1)" }}>Delete</button>
                   </div>
                 </div>
+
+                {moving === r.id && (
+                  <div className="px-4 pb-3 flex flex-wrap items-center gap-2">
+                    <label className="text-xs" style={{ color: "var(--psg-muted)" }} htmlFor={`move-${r.id}`}>Move to</label>
+                    <select id={`move-${r.id}`} value={moveTo} onChange={e => setMoveTo(e.target.value)} className={`${inp} max-w-xs`} style={inpStyle}>
+                      <option value="">{shows ? "Choose a show…" : "Loading shows…"}</option>
+                      {moveOptions.map(s => <option key={s.id} value={s.id}>{s.name.trim()}{s.venueRef?.name || s.venue ? ` · ${s.venueRef?.name ?? s.venue}` : ""}</option>)}
+                    </select>
+                    <button type="button" disabled={!moveTo} onClick={() => moveReport(r.id)}
+                      className="text-xs px-3 py-1.5 rounded font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)", color: "#fff" }}>Move</button>
+                    <button type="button" onClick={() => setMoving(null)} className="text-xs px-2 py-1" style={{ color: "var(--psg-muted)" }}>Cancel</button>
+                    {moveMsg && <span className="text-xs" style={{ color: "#f87171" }}>{moveMsg}</span>}
+                  </div>
+                )}
 
                 {/* Expanded notes */}
                 {isExpanded && (

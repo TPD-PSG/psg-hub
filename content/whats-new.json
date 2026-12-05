@@ -1,5 +1,13 @@
 [
  {
+  "key": "same-name-shows-reports",
+  "shippedAt": "2026-12-05T18:00:00Z",
+  "area": "productions",
+  "title": "Show reports for shows with the same name",
+  "summary": "When two shows share a name, emailed reports go to the right one by sender or venue, or wait for you to choose in Hub Settings. Any report can now be moved to another show with Move.",
+  "link": "/productions"
+ },
+ {
   "key": "show-report-alerts",
   "shippedAt": "2026-12-05T17:00:00Z",
   "area": "productions",

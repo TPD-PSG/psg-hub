@@ -1,4 +1,5 @@
-// Show-report emails the import couldn't use: not matched to a Hub show, no PDF, or unreadable.
+// Show-report emails the import couldn't use: not matched to a Hub show, no PDF, unreadable, or
+// for one of several shows with the same name and it couldn't tell which (an admin chooses).
 // Each full scheduled run replaces the list, so it always shows what's still sitting unread in
 // the reports inbox. Admins see it in Hub Settings (via /api/admin/status, never /api/settings).
 import type { PrismaClient } from "@prisma/client";
@@ -7,15 +8,17 @@ export const ATTENTION_KEY = "report-import:attention";
 /** Settings keys the app keeps for itself; /api/settings doesn't hand them out. */
 export const INTERNAL_SETTING_PREFIXES = ["job:", "job-alert:", "report-import:"];
 
-export type AttentionReason = "no_match" | "no_pdf" | "unreadable";
-export type AttentionItem = { subject: string; from: string | null; receivedAt: string | null; reason: AttentionReason; detail?: string };
+export type AttentionReason = "no_match" | "no_pdf" | "unreadable" | "which_show";
+export type ShowChoice = { id: number; name: string; place: string | null };
+export type AttentionItem = { subject: string; from: string | null; receivedAt: string | null; reason: AttentionReason; detail?: string; messageId?: string; choices?: ShowChoice[] };
 export type Attention = { at: string; items: AttentionItem[] };
 
-type Result = { subject?: string; from?: string | null; receivedAt?: string | null; status: string };
+type Result = { subject?: string; from?: string | null; receivedAt?: string | null; status: string; messageId?: string; choices?: ShowChoice[] };
 
 export function attentionReason(status: string): AttentionReason | null {
   if (status === "skipped_no_match") return "no_match";
   if (status === "skipped_no_pdf") return "no_pdf";
+  if (status === "which_show") return "which_show";
   if (status === "error" || status.startsWith("error") || status.startsWith("parse_error") || status.startsWith("attachment_error")) return "unreadable";
   return null;
 }
@@ -27,6 +30,7 @@ export function attentionFrom(results: Result[], now = new Date()): Attention {
     if (!reason) continue;
     items.push({
       subject: r.subject ?? "(no subject)", from: r.from ?? null, receivedAt: r.receivedAt ?? null, reason,
+      ...(reason === "which_show" && r.messageId ? { messageId: r.messageId, choices: r.choices ?? [] } : {}),
       ...(reason === "unreadable" && r.status !== "error" ? { detail: r.status.replace(/^parse_error: |^error: /, "").slice(0, 200) } : {}),
     });
   }
@@ -42,4 +46,24 @@ export async function saveAttention(db: PrismaClient, attention: Attention) {
 export async function readAttention(db: PrismaClient): Promise<Attention | null> {
   const row = await db.setting.findUnique({ where: { key: ATTENTION_KEY } });
   try { return row ? (JSON.parse(row.value) as Attention) : null; } catch { return null; }
+}
+
+/** Take one email off the list once someone has chosen its show and it's imported. */
+export async function removeAttentionItem(db: PrismaClient, messageId: string) {
+  const a = await readAttention(db);
+  if (!a) return;
+  await saveAttention(db, { ...a, items: a.items.filter(i => i.messageId !== messageId) });
+}
+
+// Emails already read once that matched several same-named shows without telling which:
+// message id → when. Kept 60 days, so the hourly import doesn't pay to read them again.
+const UNDECIDED_KEY = "report-import:undecided";
+export async function readUndecided(db: PrismaClient): Promise<Record<string, string>> {
+  const row = await db.setting.findUnique({ where: { key: UNDECIDED_KEY } });
+  try { return row ? (JSON.parse(row.value) as Record<string, string>) : {}; } catch { return {}; }
+}
+export async function saveUndecided(db: PrismaClient, v: Record<string, string>, now = Date.now()) {
+  const keep = Object.fromEntries(Object.entries(v).filter(([, at]) => now - new Date(at).getTime() < 60 * 86400e3));
+  const value = JSON.stringify(keep);
+  await db.setting.upsert({ where: { key: UNDECIDED_KEY }, update: { value }, create: { key: UNDECIDED_KEY, value } });
 }

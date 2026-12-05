@@ -3,6 +3,7 @@ import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { money, toDate } from "@/lib/parse";
+const entityOf = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
 
 export async function GET() {
   const session = await auth();
@@ -30,6 +31,8 @@ export async function POST(req: NextRequest) {
       dueDate: (toDate(body.dueDate) ?? null),
       status: body.status || "draft",
       notes: body.notes || null,
+      entityId: entityOf(body.entityId) ?? null,
+      paidAt: body.status === "paid" ? new Date() : null,
     },
   });
   return NextResponse.json(invoice);

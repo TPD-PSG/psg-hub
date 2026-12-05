@@ -5,13 +5,18 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { fmtMoney as fmt } from "@/lib/format";
-import type { Expense, FinanceInitial, Invoice, Production } from "./financeTypes";
+import type { Expense, FinanceInitial, FinanceTab, Invoice, Production } from "./financeTypes";
 import { BLANK_EXP, BLANK_INV, EXPENSE_STATUSES, PURCHASE_STATUSES, SALES_STATUSES, isOverdue } from "./financeTypes";
 import { useExpenseDocs, useInvoiceTodos, useProdSpend } from "./financeHooks";
 import InvoiceTodoTab from "./InvoiceTodoTab";
 import RentalsFlagsTab from "./RentalsFlagsTab";
 import MatchInvoicesTab from "./MatchInvoicesTab";
 import EmailedInvoicesTab from "./EmailedInvoicesTab";
+import MoneyOwedTab from "./MoneyOwedTab";
+import CashFlowTab from "./CashFlowTab";
+
+// Tabs with their own content (no invoice table, status filter or "+ New" button)
+const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow"]);
 import InvoicesTable from "./InvoicesTable";
 import ExpensesTable from "./ExpensesTable";
 import ProdSpendTab from "./ProdSpendTab";
@@ -30,13 +35,13 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
   const [invoices, setInvoices] = useState<Invoice[]>(initial?.invoices ?? []);
   const [expenses, setExpenses] = useState<Expense[]>(initial?.expenses ?? []);
   const [productions, setProductions] = useState<Production[]>(initial?.productions ?? []);
-  const [tab, setTab] = useState<"sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match" | "emailed">("sales");
+  const [tab, setTab] = useState<FinanceTab>("sales");
 
   // Sync tab with URL search param so sidebar nav links work
   useEffect(() => {
     const t = searchParams.get("tab");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the ?tab= in the address when the sidebar link changes it
-    if (t === "purchase" || t === "expenses" || t === "todo" || t === "rentals" || t === "prod-spend" || t === "match" || t === "emailed") setTab(t);
+    if (t && (t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab))) setTab(t as FinanceTab);
     else setTab("sales");
   }, [searchParams]);
 
@@ -147,7 +152,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       netAmount: inv.netAmount, vatAmount: inv.vatAmount,
       issueDate: inv.issueDate ? inv.issueDate.slice(0, 10) : "",
       dueDate: inv.dueDate ? inv.dueDate.slice(0, 10) : "",
-      status: inv.status, notes: inv.notes ?? "",
+      status: inv.status, notes: inv.notes ?? "", entityId: inv.entityId ?? null,
     });
     setShowForm(true);
   }
@@ -165,7 +170,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
     setShowForm(true);
   }
 
-  function switchTab(t: "sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match" | "emailed") {
+  function switchTab(t: FinanceTab) {
     setTab(t);
     setFilterStatus("all");
     setSelectedInv(null);
@@ -199,7 +204,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
             {overdueCount > 0 && <span className="ml-2 text-red-400">{overdueCount} overdue</span>}
           </p>
         </div>
-        {tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && tab !== "match" && tab !== "emailed" && (
+        {!OWN_TABS.has(tab) && (
           <button onClick={openNew} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>
             + {tab === "sales" ? "Sales Invoice" : tab === "purchase" ? "Purchase Invoice" : "Expense"}
           </button>
@@ -210,13 +215,13 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       <div className="flex items-center gap-4 flex-wrap">
         {/* Scrolls sideways on a phone rather than cutting tabs off (round 4 audit) */}
         <div role="tablist" aria-label="Finance" className="flex rounded-lg border overflow-x-auto max-w-full" style={{ borderColor: "var(--psg-card-border)" }}>
-          {(["sales", "purchase", "expenses", "todo", "rentals", "prod-spend", "match", "emailed"] as const).map(t => (
+          {(["sales", "purchase", "expenses", "todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow"] as const).map(t => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => switchTab(t)} className="px-4 py-1.5 text-sm transition-colors whitespace-nowrap shrink-0" style={{ backgroundColor: tab === t ? "var(--psg-blue)" : "transparent", color: tab === t ? "#fff" : "var(--psg-muted)" }}>
-              {t === "sales" ? "Sales Invoices" : t === "purchase" ? "Purchase Invoices" : t === "expenses" ? "Expenses" : t === "todo" ? "Invoice To-Do" : t === "rentals" ? "Rentals & Crew" : t === "prod-spend" ? "Production Expenses" : t === "match" ? "Match invoices" : "Emailed invoices"}
+              {t === "sales" ? "Sales Invoices" : t === "purchase" ? "Purchase Invoices" : t === "expenses" ? "Expenses" : t === "todo" ? "Invoice To-Do" : t === "rentals" ? "Rentals & Crew" : t === "prod-spend" ? "Production Expenses" : t === "match" ? "Match invoices" : t === "emailed" ? "Emailed invoices" : t === "owed" ? "Money owed" : "Cash flow"}
             </button>
           ))}
         </div>
-        {tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && tab !== "match" && tab !== "emailed" && (
+        {!OWN_TABS.has(tab) && (
           <div className="flex gap-1 flex-wrap">
             <button onClick={() => setFilterStatus("all")} className="px-3 py-1 rounded text-xs transition-colors" style={{ backgroundColor: filterStatus === "all" ? "rgba(255,255,255,0.1)" : "transparent", color: "var(--psg-muted)" }}>All</button>
             {(tab === "expenses" ? EXPENSE_STATUSES : invStatuses).map(s => (
@@ -237,7 +242,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       {tab === "rentals" && <RentalsFlagsTab />}
 
       {/* Invoice Table */}
-      {tab !== "expenses" && tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && tab !== "match" && tab !== "emailed" && (
+      {tab !== "expenses" && !OWN_TABS.has(tab) && (
         <InvoicesTable tab={tab} visibleInv={visibleInv} invStatuses={invStatuses} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} />
       )}
 
@@ -254,6 +259,10 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
 
       {/* ── EMAILED INVOICES: from finance@, project.invoices@, workshop.invoices@ (5 Dec 2026) ── */}
       {tab === "emailed" && <EmailedInvoicesTab onFiled={reloadAll} />}
+
+      {/* ── MONEY OWED and CASH FLOW (5 Dec 2026) ── */}
+      {tab === "owed" && <MoneyOwedTab onChanged={reloadAll} />}
+      {tab === "cashflow" && <CashFlowTab />}
 
       {/* Invoice detail panel */}
       {selectedInv && (

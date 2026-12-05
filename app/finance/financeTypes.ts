@@ -13,6 +13,7 @@ export type Invoice = {
   dueDate: string | null;
   status: string;
   notes: string | null;
+  entityId?: number | null;
   createdAt: string;
 };
 
@@ -39,7 +40,7 @@ export type Production = { id: number; name: string };
 
 export type FinanceInitial = { invoices: Invoice[]; expenses: Expense[]; productions: Production[]; todos: unknown[] } | null;
 
-export type FinanceTab = "sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match" | "emailed";
+export type FinanceTab = "sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match" | "emailed" | "owed" | "cashflow";
 
 // Production Expenses (budget spend)
 export type PSGExpense = {
@@ -127,7 +128,7 @@ export const PAYMENT_METHODS = [
 
 export const BLANK_INV: Partial<Invoice> & { type: string } = {
   type: "sales", reference: "", description: "", party: "", production: "",
-  netAmount: 0, vatAmount: 0, issueDate: "", dueDate: "", status: "draft", notes: "",
+  netAmount: 0, vatAmount: 0, issueDate: "", dueDate: "", status: "draft", notes: "", entityId: null,
 };
 export const BLANK_EXP: Partial<Expense> & { productionId: number | null } = {
   production: "", productionId: null, productionLink: null, submittedByUser: null,

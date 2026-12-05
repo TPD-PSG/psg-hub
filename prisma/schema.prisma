@@ -137,6 +137,8 @@ model User {
   whatsNewSends        WhatsNewSend[]
   meetingPollInvites   MeetingPollInvitee[]
   emailedInvoicesDone  EmailedInvoice[]      @relation("EmailedInvoiceDoneBy")
+  moneyChases          MoneyChase[]          @relation("MoneyChaseBy")
+  bankBalancesSet      BankBalance[]         @relation("BankBalanceSetBy")
 }
 
 model Production {
@@ -572,6 +574,9 @@ model Entity {
   tendersBidAs        Tender[]             @relation("TenderBidEntity")
   rentalRepairs       RentalRepair[]
   financeFlags        FinanceFlag[]
+  companyInvoices     CompanyInvoice[]     @relation("CompanyInvoiceEntity")
+  bankBalances        BankBalance[]
+  cashFlowItems       CashFlowItem[]
   name                String               @unique
   confirmAlertUserIds String? // JSON list of Hub users emailed when one of its builds is confirmed (2 Dec 2026)
   archived            Boolean              @default(false)
@@ -1160,6 +1165,59 @@ model CompanyInvoice {
   updatedAt      DateTime        @updatedAt
   rentalHire     RentalHire? // raised from a hire (PSG Rentals & Crew)
   emailedInvoice EmailedInvoice? // the emailed invoice it was filed from (its PDF)
+  // Cash flow and money owed (5 Dec 2026): which company it belongs to (else its hire's), and when it was paid
+  entityId       Int?
+  entity         Entity?         @relation("CompanyInvoiceEntity", fields: [entityId], references: [id], onDelete: SetNull)
+  paidAt         DateTime?
+
+  @@index([type, status])
+}
+
+// Money owed (5 Dec 2026): each chase of an unpaid sales invoice or PM fee stage. key = "inv:<id>" | "fee:<id>"
+model MoneyChase {
+  id        Int      @id @default(autoincrement())
+  key       String
+  kind      String   @default("note") // note | email
+  text      String
+  emailedTo String?
+  byId      Int?
+  by        User?    @relation("MoneyChaseBy", fields: [byId], references: [id], onDelete: SetNull)
+  at        DateTime @default(now())
+
+  @@index([key, at])
+}
+
+// Cash flow (5 Dec 2026): a company's bank balance on a day, typed in by Finance. The latest one is the start.
+model BankBalance {
+  id        Int      @id @default(autoincrement())
+  entityId  Int
+  entity    Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  amount    Float
+  asOf      DateTime
+  notes     String?
+  setById   Int?
+  setBy     User?    @relation("BankBalanceSetBy", fields: [setById], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([entityId, asOf])
+}
+
+// Cash flow (5 Dec 2026): regular money in or out the Hub can't see (wages, rent, loans, VAT), per company
+model CashFlowItem {
+  id        Int       @id @default(autoincrement())
+  entityId  Int
+  entity    Entity    @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  label     String
+  direction String    @default("out") // in | out
+  amount    Float
+  every     String    @default("month") // once | week | month | quarter
+  startDate DateTime // the first (or only) one
+  endDate   DateTime? // none = carries on
+  archived  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([entityId])
 }
 
 model ProductionExpense {

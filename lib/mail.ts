@@ -30,11 +30,13 @@ export async function graphAppToken(): Promise<string> {
   return graphToken(t, c, s);
 }
 
-export async function sendEmail({ to, subject, html, attachments }: { to: string; subject: string; html: string; attachments?: MailAttachment[] }) {
+/** Send an email through the Hub's Microsoft 365 app. Normally from the no-reply address; `from` sends as
+ *  another mailbox (e.g. finance@, kept in its Sent Items), `replyTo` points replies elsewhere. */
+export async function sendEmail({ to, subject, html, attachments, from, fromName, replyTo }: { to: string; subject: string; html: string; attachments?: MailAttachment[]; from?: string; fromName?: string; replyTo?: string }) {
   const tenantId = process.env.AZURE_TENANT_ID;
   const clientId = process.env.AZURE_CLIENT_ID;
   const clientSecret = process.env.AZURE_CLIENT_SECRET;
-  const fromEmail = process.env.INVITE_FROM_EMAIL ?? "hub-noreply@production-solutions.group";
+  const fromEmail = from ?? process.env.INVITE_FROM_EMAIL ?? "hub-noreply@production-solutions.group";
 
   if (!tenantId || !clientId || !clientSecret) {
     throw new Error("Microsoft Graph email not configured — set AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET");
@@ -58,9 +60,10 @@ export async function sendEmail({ to, subject, html, attachments }: { to: string
         body: { contentType: "HTML", content: inline.html },
         toRecipients: [{ emailAddress: { address: to } }],
         ...(all.length ? { attachments: all.map(a => ({ "@odata.type": "#microsoft.graph.fileAttachment", name: a.name, contentType: a.contentType, contentBytes: a.base64, ...(a.contentId ? { isInline: true, contentId: a.contentId } : {}) })) } : {}),
-        from: { emailAddress: { address: fromEmail, name: "PSG Hub" } },
+        from: { emailAddress: { address: fromEmail, name: fromName ?? "PSG Hub" } },
+        ...(replyTo ? { replyTo: [{ emailAddress: { address: replyTo } }] } : {}),
       },
-      saveToSentItems: false,
+      saveToSentItems: !!from,
     }),
   });
 

@@ -1,5 +1,21 @@
 [
  {
+  "key": "cash-flow",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Cash flow forecast, by week and by month",
+  "summary": "Finance › Cash flow starts from each company's bank balance, which you type in, and shows what's due in and out for the next 13 weeks or 12 months. Money in comes from sales invoices, PM fee stages and hires not yet invoiced. Money out comes from bills, crew pay, purchase orders and show costs we pay. Add regular items the Hub can't see, like wages, rent or VAT. You'll see the expected balance at the end of each week, with a warning if it goes below zero. Click any figure to see what's in it. View one company or the whole group.",
+  "link": "/finance?tab=cashflow"
+ },
+ {
+  "key": "money-owed",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Money owed: aged list, chase notes and reminder emails",
+  "summary": "Finance › Money owed lists unpaid sales invoices and invoiced PM fee stages, grouped by how late they are: not due, 1–30, 31–60, 61–90 and over 90 days. Open one to note a call, or to draft a reminder email. You check and edit the reminder, and it only goes when you press Send. Each one gets firmer the more it's been chased. Mark invoices paid from the list. Sales and purchase invoices can now be given their company, so each company's list and cash flow is its own.",
+  "link": "/finance?tab=owed"
+ },
+ {
   "key": "emailed-invoices-freelancers-jobs",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

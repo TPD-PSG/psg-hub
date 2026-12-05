@@ -1,5 +1,5 @@
 // Finance new/edit invoice form modal.
-import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { BLANK_INV, PURCHASE_STATUSES, SALES_STATUSES, inp, inpStyle } from "./financeTypes";
 
 type Props = {
@@ -10,6 +10,13 @@ type Props = {
 };
 
 export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, saveInv }: Props) {
+  // Which company it's for (cash flow and money owed, 5 Dec 2026)
+  const [entities, setEntities] = useState<{ id: number; name: string; archived?: boolean }[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then((l: { id: number; name: string; archived?: boolean }[]) => { if (live) setEntities(l.filter(e => !e.archived || e.id === invForm.entityId)); }).catch(() => {});
+    return () => { live = false; };
+  }, [invForm.entityId]);
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
       <div className="rounded-xl shadow-2xl w-full max-w-lg border" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
@@ -40,6 +47,15 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
               <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Description *</label>
               <input required className={inp} style={inpStyle} value={invForm.description ?? ""} onChange={e => setInvForm(f => ({ ...f, description: e.target.value }))} />
             </div>
+            {entities.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Company</label>
+                <select className={inp} style={inpStyle} value={invForm.entityId ?? ""} onChange={e => setInvForm(f => ({ ...f, entityId: e.target.value ? Number(e.target.value) : null }))}>
+                  <option value="">Not set</option>
+                  {entities.map(en => <option key={en.id} value={en.id}>{en.name}</option>)}
+                </select>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Production</label>
               <input className={inp} style={inpStyle} value={invForm.production ?? ""} onChange={e => setInvForm(f => ({ ...f, production: e.target.value }))} placeholder="e.g. Curious Incident UK Tour" />

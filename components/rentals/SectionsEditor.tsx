@@ -8,6 +8,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import { hireDays, overlaps } from "@/lib/rentals";
 import { input, label as lbl, muted } from "@/lib/twsUi";
 import LineEditor, { type EditLine } from "./LineEditor";
+import KitPicker from "./KitPicker";
 import { gbp, type Product, type Pkg } from "./format";
 import CrewLineRow, { blankCrewLine, type CrewLineForm, type CrewRatePick } from "./CrewLineRow";
 
@@ -60,6 +61,41 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
     return lines.filter(l => l.productId === pid && overlaps(win(l.section).outDate, win(l.section).returnDate, w.outDate, w.returnDate)).reduce((a, l) => a + l.quantity, 0);
   };
 
+  // One picker for the whole quote: kit goes into the chosen section until another is picked
+  const [target, setTarget] = useState(0);
+  const tgt = Math.min(target, Math.max(0, sections.length - 1));
+  const addInto = (sec: number, items: { productId: number; quantity: number }[]) => {
+    let next = [...lines];
+    for (const it of items) {
+      const k = next.findIndex(l => l.section === sec && l.productId === it.productId);
+      next = k >= 0 ? next.map((l, j) => (j === k ? { ...l, quantity: Math.min(10_000, l.quantity + it.quantity) } : l)) : [...next, { productId: it.productId, quantity: it.quantity, section: sec }];
+    }
+    onChange({ lines: next });
+  };
+  // Move the n-th kit line of one section into another (merging with the same product there if its price is the list price)
+  const moveLine = (from: number, n: number, to: number) => {
+    if (from === to) return;
+    const idx = lines.map((l, j) => [l, j] as const).filter(([l]) => l.section === from)[n]?.[1];
+    if (idx == null) return;
+    const l = lines[idx];
+    const plain = (x: SecLine) => x.unitPrice == null && !x.discountPct && x.dayRate === undefined && x.weekRate === undefined;
+    const k = lines.findIndex(x => x.section === to && x.productId === l.productId && plain(x) && plain(l));
+    onChange({ lines: k >= 0 ? lines.filter((_, j) => j !== idx).map(x => (x === lines[k] ? { ...x, quantity: x.quantity + l.quantity } : x)) : lines.map((x, j) => (j === idx ? { ...x, section: to } : x)) });
+  };
+  const [over, setOver] = useState<number | null>(null);
+  const dropProps = (i: number) => ({
+    onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes("application/x-kit-line")) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== i) setOver(i); } },
+    onDragLeave: (e: React.DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setOver(null); },
+    onDrop: (e: React.DragEvent) => {
+      setOver(null);
+      const raw = e.dataTransfer.getData("application/x-kit-line");
+      if (!raw) return;
+      e.preventDefault();
+      try { const d = JSON.parse(raw) as { from: number; index: number }; moveLine(d.from, d.index, i); } catch { /* not ours */ }
+    },
+  });
+  const names = sections.map((s, i) => s.name || `Section ${i + 1}`);
+
   const setSec = (i: number, patch: Partial<SecForm>) => onChange({ sections: sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const setLinesOf = (i: number, next: EditLine[]) =>
     onChange({ lines: sections.flatMap((_, j) => (j === i ? next.map(l => ({ ...l, section: i })) : lines.filter(l => l.section === j))).concat(lines.filter(l => l.section == null || l.section >= sections.length)) });
@@ -111,11 +147,20 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
   const looseGroup = groups.find(g => g.sectionId == null);
   return (
     <div className="flex flex-col gap-4" aria-label="Sections">
+      {!closed && sections.length > 0 && (
+        <div className="sticky z-10" style={{ top: 0 }}>
+          <KitPicker products={products} packages={packages} free={freeFor(tgt)} usedOf={needOf(tgt)}
+            onAdd={(pid, n) => addInto(tgt, [{ productId: pid, quantity: n }])}
+            onAddPackage={packages.length ? id => { const k = packages.find(x => x.id === id); if (k) addInto(tgt, k.items); } : undefined}
+            sections={names} target={tgt} onTarget={setTarget} />
+        </div>
+      )}
       {sections.map((s, i) => {
         const w = win(i), g = groups.find(x => x.sectionId === i), id = `sec${i}`;
         const own = s.ownDates && s.outDate && s.returnDate && s.returnDate < s.outDate;
         return (
-          <section key={i} aria-label={`Section ${s.name || i + 1}`} className="flex flex-col gap-3 p-3" style={{ border: "1px solid var(--tws-line)", borderLeft: "4px solid var(--tws-accent)" }}>
+          <section key={i} aria-label={`Section ${s.name || i + 1}`} className="flex flex-col gap-3 p-3" {...(closed ? {} : dropProps(i))}
+            style={{ border: over === i ? "2px dashed var(--tws-accent)" : "1px solid var(--tws-line)", borderLeft: "4px solid var(--tws-accent)", ...(tgt === i && !closed ? { boxShadow: "inset 0 0 0 1px var(--tws-accent)" } : {}) }}>
             <div className="flex gap-2 items-end flex-wrap">
               <div className="flex-1 min-w-[180px]"><label style={lbl} htmlFor={`${id}-name`}>Section {i + 1}</label>
                 <input id={`${id}-name`} style={input} maxLength={80} required value={s.name} placeholder="e.g. Main stage, Lobby, Sound, Day 2" onChange={e => setSec(i, { name: e.target.value })} /></div>
@@ -137,7 +182,10 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
             ) : <p className="text-xs" style={muted}>On the hire&apos;s dates: {w.days} day{w.days === 1 ? "" : "s"} charged.</p>}
             <fieldset disabled={closed} className="contents">
               <LineEditor products={products} packages={packages} lines={lines.filter(l => l.section === i)} free={freeFor(i)} needOf={needOf(i)} pricing={{ days: w.days }}
-                onChange={next => setLinesOf(i, next)} label={`Kit in ${s.name || `section ${i + 1}`}`} idPrefix={s.name || `section ${i + 1}`} />
+                onChange={next => setLinesOf(i, next)} label={`Kit in ${s.name || `section ${i + 1}`}`} noPicker
+                moveTo={sections.length > 1 ? { options: names.map((n, j) => ({ value: j, label: n })).filter(o => o.value !== i), onMove: (n, to) => moveLine(i, n, to) } : undefined}
+                drag={sections.length > 1 ? { from: i } : undefined} />
+              {tgt !== i && sections.length > 1 && <button type="button" className="self-start text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setTarget(i)}>Add kit into {names[i]}</button>}
             </fieldset>
             <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold">Charges in {s.name || `section ${i + 1}`}</span>

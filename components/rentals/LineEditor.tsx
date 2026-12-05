@@ -3,6 +3,7 @@
 import { input } from "@/lib/twsUi";
 import { linePrice } from "@/lib/rentals";
 import { gbp, type Product, type Pkg } from "./format";
+import KitPicker from "./KitPicker";
 
 export type EditLine = { productId: number; quantity: number; dayRate?: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; note?: string | null };
 
@@ -10,9 +11,14 @@ export type EditLine = { productId: number; quantity: number; dayRate?: number |
  *  replaced by our own price per unit, and a discount. */
 /** needOf: how many of a product the whole hire wants on these days (an event quote's other
  *  sections count too); without it, just these lines. */
-export default function LineEditor({ products, packages, lines, onChange, free, label = "Kit", pricing, needOf, idPrefix = "" }: {
+/** noPicker: the add box lives elsewhere (a sectioned quote has one picker at the top).
+ *  moveTo / drag: on a sectioned quote, a line can be moved to another section from a menu, or dragged. */
+export default function LineEditor({ products, packages, lines, onChange, free, label = "Kit", pricing, needOf, noPicker, moveTo, drag }: {
   products: Product[]; packages?: Pkg[]; lines: EditLine[]; onChange: (l: EditLine[]) => void;
   free?: Map<number, number> | null; label?: string; pricing?: { days: number } | null; needOf?: (productId: number) => number; idPrefix?: string;
+  noPicker?: boolean;
+  moveTo?: { options: { value: number; label: string }[]; onMove: (lineIndex: number, to: number) => void };
+  drag?: { from: number };
 }) {
   const prod = (id: number) => products.find(p => p.id === id);
   const numOrNull = (v: string) => (v.trim() === "" ? null : Math.max(0, Number(v) || 0));
@@ -41,7 +47,10 @@ export default function LineEditor({ products, packages, lines, onChange, free, 
         const f = free?.get(l.productId);
         const short = f != null && (needOf ? needOf(l.productId) : need.get(l.productId) ?? 0) > f;
         return (
-          <div key={`${l.productId}-${i}`} className="flex items-center gap-2 flex-wrap">
+          <div key={`${l.productId}-${i}`} className="flex items-center gap-2 flex-wrap" draggable={!!drag}
+            onDragStart={drag ? e => { e.dataTransfer.setData("application/x-kit-line", JSON.stringify({ from: drag.from, index: i })); e.dataTransfer.effectAllowed = "move"; } : undefined}
+            style={drag ? { cursor: "grab" } : undefined} title={drag ? "Drag to another section" : undefined}>
+            {drag && <span aria-hidden="true" className="text-xs select-none" style={{ color: "var(--tws-muted)" }}>⋮⋮</span>}
             <input aria-label={`Quantity of ${name(l.productId)}`} style={{ ...input, width: 70 }} inputMode="numeric" value={l.quantity}
               onChange={e => { const n = parseInt(e.target.value) || 0; onChange(lines.map((x, j) => (j === i ? { ...x, quantity: Math.max(0, Math.min(10_000, n)) } : x))); }} />
             <span className="flex-1 min-w-[140px] text-sm font-semibold">{name(l.productId)}</span>
@@ -60,24 +69,20 @@ export default function LineEditor({ products, packages, lines, onChange, free, 
                 <span className="text-sm font-bold w-20 text-right">{gbp(p.amount)}</span>
               </>);
             })()}
-            {f != null && <span className="text-xs font-bold px-2 py-1" style={short ? { background: "var(--tws-bad-bg, #fde8e8)", color: "var(--tws-bad-ink)" } : { background: "var(--tws-tint)", color: "var(--tws-ink)" }}>
+            {f != null && <span className="text-xs font-bold px-2 py-1" style={short ? { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)", border: "1px solid var(--tws-warn-line)" } : { background: "var(--tws-tint)", color: "var(--tws-ink)" }}>
               {short ? `Short: ${Math.max(0, f)} free` : `${f} free`}</span>}
+            {moveTo && moveTo.options.length > 0 && (
+              <select aria-label={`Move ${name(l.productId)} to another section`} style={{ ...input, width: "auto", padding: "4px 6px", fontSize: 12 }} value=""
+                onChange={e => e.target.value !== "" && moveTo.onMove(i, Number(e.target.value))}>
+                <option value="">Move to…</option>
+                {moveTo.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            )}
             <button type="button" aria-label={`Remove ${name(l.productId)}`} onClick={() => onChange(lines.filter((_, j) => j !== i))} className="text-xs font-semibold px-1" style={{ color: "var(--tws-bad-ink)" }}>Remove</button>
           </div>
         );
       })}
-      <div className="flex gap-2 flex-wrap">
-        <select aria-label={`Add a product${idPrefix ? ` to ${idPrefix}` : ""}`} style={{ ...input, width: "auto", flex: 1, minWidth: 180 }} value="" onChange={e => e.target.value && add(Number(e.target.value))}>
-          <option value="">+ Add a product…</option>
-          {products.map(p => <option key={p.id} value={p.id}>{p.name}{p.category ? ` (${p.category})` : ""}</option>)}
-        </select>
-        {packages && packages.length > 0 && (
-          <select aria-label={`Add a package${idPrefix ? ` to ${idPrefix}` : ""}`} style={{ ...input, width: "auto", flex: 1, minWidth: 160 }} value="" onChange={e => e.target.value && addPackage(Number(e.target.value))}>
-            <option value="">+ Add a package…</option>
-            {packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        )}
-      </div>
+      {!noPicker && <KitPicker products={products} packages={packages} free={free} usedOf={pid => (needOf ? needOf(pid) : need.get(pid) ?? 0)} onAdd={add} onAddPackage={packages?.length ? addPackage : undefined} compact={!pricing} />}
     </div>
   );
 }

@@ -1,5 +1,29 @@
 [
  {
+  "key": "hire-kit-picker",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "A faster way to add kit to a hire quote",
+  "summary": "Instead of picking from one long list, type to search (\"cloud\", \"cable 10m\", or \"12 source 4\" to add 12 at once), use the arrow keys and press Enter, and the box is ready for the next item. Or open Browse by category to add kit from each category list. Each product shows how many are free on the hire dates, and turns amber if you ask for more than are free.",
+  "link": "/whats-new"
+ },
+ {
+  "key": "hire-sections-picker",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "Event quotes: choose the section, then add kit",
+  "summary": "On a quote split into sections, one kit box sits at the top. Pick the section you're filling and everything you add goes there until you switch. Kit lines can be dragged to another section, or moved with the Move to… menu on a phone.",
+  "link": "/whats-new"
+ },
+ {
+  "key": "hire-pdf-qty-centred",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "Hire quote PDFs: quantities line up with their heading",
+  "summary": "The numbers in the Qty column are now centred under the Qty heading.",
+  "link": "/whats-new"
+ },
+ {
   "key": "psg-rentals-white-text",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "quotes_crew",

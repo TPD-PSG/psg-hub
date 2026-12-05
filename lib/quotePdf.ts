@@ -323,11 +323,11 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
   autoTable(doc, {
     startY: y,
     theme: "plain",
-    head: [["Type", "Qty", "Description", "Rate", R("Price", true), R("Amount", true)]] as never,
+    head: [["Type", { content: "Qty", styles: { halign: "center" } }, "Description", "Rate", R("Price", true), R("Amount", true)]] as never,
     body: body as never,
     styles: { fontSize: 8.5, cellPadding: { top: 1.4, bottom: 1.4, left: 1.5, right: 1.5 }, textColor: ink },
     headStyles: { fontStyle: "bold", textColor: ink, lineWidth: { bottom: 0.4 }, lineColor: line },
-    columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 12, halign: "right" }, 3: { cellWidth: 18 }, 4: { cellWidth: 24 }, 5: { cellWidth: 26 } },
+    columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 12, halign: "center" }, 3: { cellWidth: 18 }, 4: { cellWidth: 24 }, 5: { cellWidth: 26 } },
     margin: { left: M, right: M, bottom: 18 },
   });
   y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;

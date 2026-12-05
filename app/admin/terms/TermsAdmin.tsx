@@ -30,7 +30,13 @@ export default function TermsAdmin({ initial }: { initial: TermsData | null }) {
 
   async function publish() {
     setBusy(true); setMsg(null);
-    const r = await fetch("/api/admin/terms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, body }) });
+    let r: Response;
+    try {
+      r = await fetch("/api/admin/terms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, body }) });
+    } catch {
+      setBusy(false); setConfirming(false);
+      return setMsg({ ok: false, text: "Couldn't reach the Hub. Check your connection and try again." });
+    }
     const d = await r.json().catch(() => ({}));
     setBusy(false); setConfirming(false);
     if (!r.ok) return setMsg({ ok: false, text: d.error ?? "That didn't work" });

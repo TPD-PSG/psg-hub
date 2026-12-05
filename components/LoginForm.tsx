@@ -21,14 +21,18 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
     e.preventDefault();
     setError("");
     setLoading(true);
-    const result = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
-    setLoading(false);
-    if (result?.error) {
-      setError("Incorrect email or password.");
+    // The button always comes back, even if the Hub can't be reached (round 4 audit)
+    let result: Awaited<ReturnType<typeof signIn>> | null = null;
+    try {
+      result = await signIn("credentials", { email, password, redirect: false });
+    } catch {
+      setLoading(false);
+      setError("Couldn't reach the Hub. Check your connection and try again.");
+      return;
+    }
+    if (!result || result.error) {
+      setLoading(false);
+      setError("That email and password don't match. Check them and try again.");
     } else {
       // A full page load into the Hub, so it arrives signed in straight away (roadmap, 30 Nov: the
       // sign-in page used to sit there until refreshed). Only our own pages, never another site.
@@ -90,14 +94,14 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
                   <label htmlFor="tws-password" className="block text-xs font-semibold mb-1.5" style={{ color: "var(--tws-muted)" }}>Password</label>
                   <input id="tws-password" required type="password" autoComplete="current-password" className={fieldCls} style={field} value={password} onChange={e => setPassword(e.target.value)} />
                 </div>
-                {error && <p className="text-sm px-3 py-2 m-0" style={{ background: "var(--tws-bad-bg)", border: "1px solid var(--tws-bad-line)", color: "var(--tws-bad-ink)" }}>{error}</p>}
+                {error && <p role="alert" className="text-sm px-3 py-2 m-0" style={{ background: "var(--tws-bad-bg)", border: "1px solid var(--tws-bad-line)", color: "var(--tws-bad-ink)" }}>{error}</p>}
                 <button type="submit" disabled={loading} className="group w-full flex items-center justify-center gap-2 py-3.5 text-[15px] font-bold transition-opacity hover:opacity-90 disabled:opacity-50"
                   style={{ background: "var(--tws-char)", color: "#fff", border: "2px solid var(--tws-char)", boxShadow: "inset 0 -4px 0 var(--tws-accent)" }}>
                   {loading ? "Signing in…" : <>Sign in <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span></>}
                 </button>
                 <p className="text-xs text-center m-0" style={{ color: "var(--tws-muted)" }}>
                   Forgotten your password?{" "}
-                  <button type="button" className="underline font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setShowForgot(v => !v)}>Get help</button>
+                  <button type="button" className="underline font-semibold" style={{ color: "var(--tws-accent-ink)" }} aria-expanded={showForgot} onClick={() => setShowForgot(v => !v)}>Get help</button>
                 </p>
                 {showForgot && <p className="text-xs px-3 py-2 text-center m-0" style={{ background: "var(--tws-tint-2)", color: "var(--tws-muted)" }}>Ask your manager, or an admin at PSG, to reset your password.</p>}
               </form>
@@ -134,8 +138,9 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Email</label>
+              <label htmlFor="psg-email" className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Email</label>
               <input
+                id="psg-email"
                 required
                 type="email"
                 autoFocus
@@ -148,8 +153,9 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Password</label>
+              <label htmlFor="psg-password" className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Password</label>
               <input
+                id="psg-password"
                 required
                 type="password"
                 autoComplete="current-password"
@@ -161,7 +167,7 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
             </div>
 
             {error && (
-              <p className="text-sm text-red-400 bg-red-900/20 border border-red-800/40 rounded px-3 py-2">{error}</p>
+              <p role="alert" className="text-sm text-red-400 bg-red-900/20 border border-red-800/40 rounded px-3 py-2">{error}</p>
             )}
 
             <button
@@ -175,13 +181,13 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
 
             <p className="text-xs text-center" style={{ color: "var(--psg-muted)" }}>
               Forgotten your password?{" "}
-              <span className="underline cursor-pointer" onClick={() => setShowForgot(v => !v)}>
+              <button type="button" className="underline" aria-expanded={showForgot} onClick={() => setShowForgot(v => !v)}>
                 Get help
-              </span>
+              </button>
             </p>
             {showForgot && (
               <p className="text-xs rounded px-3 py-2 text-center" style={{ backgroundColor: "rgba(255,255,255,0.05)", color: "var(--psg-muted)" }}>
-                Ask an admin to reset your password in <strong style={{ color: "var(--psg-text)" }}>Admin → Users</strong>.
+                Ask a Hub admin to reset it for you. They can do it from <strong style={{ color: "var(--psg-text)" }}>Admin › Users</strong>.
               </p>
             )}
           </form>

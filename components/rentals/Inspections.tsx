@@ -2,7 +2,7 @@
 // Inspections on rental kit (3 Dec 2026): the checks a product needs (set on Kit), and a chip for
 // where one unit stands on each (due, overdue, never done, failed).
 import { useState } from "react";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { api } from "@/components/rentals/shared";
 import { muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 
@@ -42,8 +42,11 @@ export function ProductChecks({ productId, checks, onSaved }: { productId: numbe
     const gone = checks.filter(c => !rows.some(r => r.id === c.id));
     if (gone.length && !(await confirmDialog(`Take off ${gone.map(g => CHECK_KINDS[g.kind] ?? g.kind).join(", ")}? Every unit's results for ${gone.length === 1 ? "it" : "them"} are deleted too.`, { danger: true, confirmLabel: "Take off" }))) return;
     setBusy(true);
-    const r = await api(`/api/rentals/products/${productId}/checks`, "PUT", { checks: rows.map(x => ({ id: x.id, kind: x.kind, label: x.label, intervalMonths: Number(x.months) })) });
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let r: unknown;
+    try { r = await api(`/api/rentals/products/${productId}/checks`, "PUT", { checks: rows.map(x => ({ id: x.id, kind: x.kind, label: x.label, intervalMonths: Number(x.months) })) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setBusy(false); }
     if (r) { setRows(null); onSaved(); }
   }
   const set = (i: number, p: Partial<Row>) => setRows(rs => rs!.map((r, j) => (j === i ? { ...r, ...p } : r)));

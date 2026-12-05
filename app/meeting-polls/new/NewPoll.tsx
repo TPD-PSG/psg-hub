@@ -11,6 +11,9 @@ import Link from "next/link";
 import { alertDialog } from "@/components/Dialogs";
 import { LENGTHS, MAX_SLOTS, WHERE_LABEL, busyDuring, busyText, lengthText, ukMoment, type BusyItem, type WhereKind } from "@/lib/meetingPollsCore";
 
+// The button always comes back if the Hub can't be reached (round 4 audit)
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+
 type Template = { id: number; title: string; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; forProduction: boolean; invitees: Invitee[]; shared: boolean; canEdit: boolean };
 export type Setup = { productions: { id: number; name: string }[]; people: { id: number; name: string; role: string }[]; templates: Template[]; me: number; admin?: boolean };
 type Invitee = { userId?: number; name: string; email?: string; mustAttend: boolean };
@@ -68,6 +71,7 @@ export default function NewPoll({ setup }: { setup: Setup }) {
   const [picked, setPicked] = useState<Set<string>>(new Set()); // "YYYY-MM-DD|HH:MM" (UK time)
   const [invitees, setInvitees] = useState<Invitee[]>(() => tplInvitees(startTpl));
   const [hubPick, setHubPick] = useState("");
+  const [busyNote, setBusyNote] = useState<string | null>(null);
   const [outName, setOutName] = useState("");
   const [outEmail, setOutEmail] = useState("");
   const [closesAt, setClosesAt] = useState("");
@@ -117,7 +121,8 @@ export default function NewPoll({ setup }: { setup: Setup }) {
     const body = { title, lengthMins, whereKind, whereText, note, invitees, forProduction: editing ? tplForProduction : forProduction, shared: shareTpl };
     const isNew = asNew || !startTpl;
     setBusy(true);
-    const r = await fetch(isNew ? "/api/meeting-polls/templates" : `/api/meeting-polls/templates/${startTpl!.id}`, { method: isNew ? "POST" : "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(isNew ? "/api/meeting-polls/templates" : `/api/meeting-polls/templates/${startTpl!.id}`, { method: isNew ? "POST" : "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    if (!r) { setBusy(false); return alertDialog(OFFLINE); }
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) return alertDialog(j.error ?? "That didn't save. Try again.");
@@ -146,7 +151,8 @@ export default function NewPoll({ setup }: { setup: Setup }) {
     const r = await fetch("/api/meeting-polls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
       title, productionId: productionId || null, lengthMins, whereKind, whereText, note, slots, invitees,
       closesAt: closesAt ? new Date(closesAt).toISOString() : null, ifNeedBe, showVotes, autoRemind,
-    }) });
+    }) }).catch(() => null);
+    if (!r) { setBusy(false); return alertDialog(OFFLINE); }
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) return alertDialog(j.error ?? "That didn't work. Try again.");
@@ -213,8 +219,9 @@ export default function NewPoll({ setup }: { setup: Setup }) {
                   {days.map(d => {
                     const key = `${isoDay(d)}|${t}`, on = picked.has(key), gone = isoDay(d) < today;
                     const b = gone ? [] : busyAt(isoDay(d), t), who = b.length ? busyText(b) : "";
-                    return <td key={key}><button type="button" disabled={gone} aria-pressed={on} aria-label={`${dayHead(d)} ${t}${who ? `, busy: ${who}` : ""}`} title={who ? `Busy: ${who}` : undefined} onClick={() => toggle(key)}
-                      className="w-full h-7 rounded text-xs font-semibold disabled:opacity-30"
+                    return <td key={key}><button type="button" disabled={gone} aria-pressed={on} aria-label={`${dayHead(d)} ${t}${who ? `, busy: ${who}` : ""}`} title={who ? `Busy: ${who}` : undefined}
+                      onClick={() => { toggle(key); setBusyNote(who ? `${dayHead(d)} ${t}: busy: ${who}` : null); }} onFocus={() => setBusyNote(who ? `${dayHead(d)} ${t}: busy: ${who}` : null)}
+                      className="w-full h-11 sm:h-8 rounded text-xs font-semibold disabled:opacity-30"
                       style={on ? { backgroundColor: "var(--psg-blue)", color: "#fff", ...(b.length ? { boxShadow: "inset 0 0 0 2px #f59e0b" } : {}) } : b.length ? { backgroundColor: "rgba(245,158,11,0.14)", border: "1px solid rgba(245,158,11,0.45)", color: "#fcd34d" } : { border: "1px dashed var(--psg-card-border)", color: "var(--psg-muted)" }}>
                       {on ? "✓" : b.length ? new Set(b.map(x => x.userId)).size : ""}</button></td>;
                   })}
@@ -223,6 +230,8 @@ export default function NewPoll({ setup }: { setup: Setup }) {
             </tbody>
           </table>
         </div>
+        {/* Who's busy shows on tap and keyboard too, not only on mouse hover (round 4 audit) */}
+        <p className="text-xs min-h-[1rem]" style={{ color: "#fcd34d" }} aria-live="polite">{busyNote ?? ""}</p>
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs" style={muted} htmlFor="np-time">Add a time row</label>
           <input id="np-time" type="time" step={900} style={{ ...inp, width: 120 }} value={newTime} onChange={e => setNewTime(e.target.value)} />
@@ -265,7 +274,7 @@ export default function NewPoll({ setup }: { setup: Setup }) {
                 <div className="flex gap-1" role="radiogroup" aria-label={`${i.name}: must attend or optional`}>
                   {([[true, "Must attend"], [false, "Optional"]] as const).map(([v, l]) => (
                     <button key={l} type="button" role="radio" aria-checked={i.mustAttend === v} onClick={() => setInvitees(invitees.map((x, m) => m === n ? { ...x, mustAttend: v } : x))}
-                      className="text-xs px-2 py-0.5 rounded-full" style={i.mustAttend === v ? { backgroundColor: v ? "rgba(251,191,36,0.2)" : "rgba(148,163,184,0.2)", color: v ? "#fcd34d" : "#cbd5e1" } : { ...muted, border: "1px solid var(--psg-card-border)" }}>{l}</button>
+                      className="text-xs px-3 py-1.5 min-h-[32px] rounded-full" style={i.mustAttend === v ? { backgroundColor: v ? "rgba(251,191,36,0.2)" : "rgba(148,163,184,0.2)", color: v ? "#fcd34d" : "#cbd5e1" } : { ...muted, border: "1px solid var(--psg-card-border)" }}>{l}</button>
                   ))}
                 </div>
                 <button type="button" onClick={() => setInvitees(invitees.filter((_, m) => m !== n))} className="text-xs hover:underline" style={muted} aria-label={`Remove ${i.name}`}>Remove</button>

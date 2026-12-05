@@ -29,9 +29,16 @@ export default function HandoverDialog({ user, users, onClose, onDone }: { user:
   async function submit() {
     if (!nothing && !toUserId) { setError("Pick who takes over"); return; }
     setBusy(true); setError("");
-    const res = nothing
-      ? await fetch(`/api/users/${user.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deactivated: true }) })
-      : await fetch(`/api/users/${user.id}/handover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ toUserId: Number(toUserId), kinds: picked, deactivate }) });
+    let res: Response;
+    try {
+      res = nothing
+        ? await fetch(`/api/users/${user.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deactivated: true }) })
+        : await fetch(`/api/users/${user.id}/handover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ toUserId: Number(toUserId), kinds: picked, deactivate }) });
+    } catch {
+      setBusy(false);
+      setError("Couldn't reach the Hub. Check your connection and try again.");
+      return;
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { setError(d.error ?? "That didn't work"); return; }

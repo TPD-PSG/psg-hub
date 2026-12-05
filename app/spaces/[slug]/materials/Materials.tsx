@@ -67,8 +67,11 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
   }
   async function call(url: string, method: string, body?: unknown) {
     setBusy(true);
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-    setBusy(false);
+    let res: Response;
+    // A dropped connection clears busy and says so, rather than leaving the buttons stuck.
+    try { res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    catch { await alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; }
+    finally { setBusy(false); }
     const out = await res.json().catch(() => ({}));
     if (!res.ok) { await alertDialog(out.error ?? "That didn't work"); return null; }
     return out;

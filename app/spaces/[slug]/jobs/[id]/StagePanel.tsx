@@ -25,8 +25,11 @@ export default function StagePanel({ jobId, base, stage, stages, onStages }: {
 
   async function act(action: "start" | "complete" | "reopen" | "notes", extra: Record<string, unknown> = {}) {
     setBusy(true);
-    const res = await fetch(`/api/jobs/${jobId}/stages`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage, action, ...extra }) });
-    setBusy(false);
+    let res: Response;
+    // A dropped connection clears busy and says so, rather than leaving the buttons stuck.
+    try { res = await fetch(`/api/jobs/${jobId}/stages`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stage, action, ...extra }) }); }
+    catch { await alertDialog("Couldn't reach the Hub. Check your connection and try again."); return false; }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (res.status === 409 && d.blockers) { setGate({ message: d.error, canOverride: !!d.canOverride, reason: "" }); return false; }
     if (!res.ok) { await alertDialog(d.error ?? "That didn't work"); return false; }

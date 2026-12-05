@@ -25,9 +25,12 @@ export default function FinishedPanel({ jobId, onChange }: { jobId: number; onCh
     const st = await fetch(`/api/jobs/${jobId}/stages`).then(r => r.json()).catch(() => null);
     const row = st?.stages?.find((s: { stage: string }) => s.stage === "finished");
     let r: Response | null = null;
-    if (row?.status === "todo") { r = await post("start"); if (!r.ok) { setBusy(false); return alertDialog((await r.json().catch(() => ({}))).error ?? "Finished can't start yet"); } }
-    r = await post("complete");
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    try {
+      if (row?.status === "todo") { r = await post("start"); if (!r.ok) return alertDialog((await r.json().catch(() => ({}))).error ?? "Finished can't start yet"); }
+      r = await post("complete");
+    } catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(false); }
     if (!r.ok) return alertDialog((await r.json().catch(() => ({}))).error ?? "That didn't work");
     await load(); onChange?.();
   }

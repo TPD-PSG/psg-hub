@@ -31,6 +31,8 @@ type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDe
   sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[]; pdfDetail: string };
 type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; sectionId?: number | null; product: { id: number; name: string } | null; financeFlag?: Flag | null };
 type Version = { id: number; number: number; netAmount: number; grossAmount: number; sentAt: string | null; note: string | null; createdAt: string; createdBy: { name: string } | null };
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+const offline = () => { void alertDialog(OFFLINE); return null; };
 const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered", received: "Received", returned: "Sent back" };
 type Charge = ChargeForm;
 type Form = { id?: number; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
@@ -129,7 +131,10 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     if (!form) return false;
     setBusy(true);
     const url = form.id ? `/api/rentals/hires/${form.id}` : `${S}/hires`;
-    const r = await fetch(url, { method: form.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body(form), ...(status ? { status } : {}), ...(allowShort ? { allowShort: true } : {}) }) });
+    let r: Response;
+    // A dropped connection (fetch or api() throwing) clears busy and says so, rather than leaving the buttons stuck.
+    try { r = await fetch(url, { method: form.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body(form), ...(status ? { status } : {}), ...(allowShort ? { allowShort: true } : {}) }) }); }
+    catch { setBusy(false); await alertDialog(OFFLINE); return false; }
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (r.status === 409 && j.shortages) {
@@ -148,7 +153,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     if (!form) return;
     if (!form.id) {
       setBusy(true);
-      const created = await api<Full>(`${S}/hires`, "POST", body(form));
+      const created = await api<Full>(`${S}/hires`, "POST", body(form)).catch(offline);
       setBusy(false);
       if (!created) return;
       form.id = created.id;
@@ -197,7 +202,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     e.preventDefault();
     if (!form?.id || !dup) return;
     setBusy(true);
-    const h = await api<Full>(`/api/rentals/hires/${form.id}/duplicate`, "POST", dup);
+    const h = await api<Full>(`/api/rentals/hires/${form.id}/duplicate`, "POST", dup).catch(offline);
     setBusy(false);
     if (h) { setDup(null); loaded(h); reload(); setFilter("quote"); }
   }

@@ -39,8 +39,11 @@ export default function SamplingPanel({ jobId, onChange, api }: { jobId: number;
 
   async function call(url: string, method: string, body?: unknown, form?: FormData) {
     setBusy(true);
-    const r = await fetch(url, { method, headers: form || body === undefined ? undefined : { "Content-Type": "application/json" }, body: form ?? (body === undefined ? undefined : JSON.stringify(body)) });
-    setBusy(false);
+    let r: Response;
+    // A dropped connection clears busy and says so, rather than leaving the buttons stuck.
+    try { r = await fetch(url, { method, headers: form || body === undefined ? undefined : { "Content-Type": "application/json" }, body: form ?? (body === undefined ? undefined : JSON.stringify(body)) }); }
+    catch { await alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; }
+    finally { setBusy(false); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { await alertDialog(d.error ?? "That didn't work"); return null; }
     if (d.samples) { setData(d); onChange?.(); }

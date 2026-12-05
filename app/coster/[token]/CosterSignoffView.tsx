@@ -4,7 +4,9 @@
 // day, the totals and notes, a PDF, and Sign off / Ask for changes. No login and no Hub menus.
 import { useState } from "react";
 import { costerTotals, type CosterContent } from "@/lib/staffingCoster";
-import { downloadCosterPDF } from "@/lib/costerPdf";
+import type { CosterForPdf } from "@/lib/costerPdf";
+// The PDF tools load only when someone downloads one, not with the page (round 4 audit)
+const downloadCosterPDF = async (c: CosterForPdf) => (await import("@/lib/costerPdf")).downloadCosterPDF(c);
 
 export type SignoffView = {
   name: string; sentAt: string | null; sentToName: string | null;

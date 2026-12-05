@@ -117,5 +117,5 @@ export const proxy = auth((req) => {
 export default proxy;
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|psg-logo.png).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|psg-logo.png|robots.txt).*)"],
 };

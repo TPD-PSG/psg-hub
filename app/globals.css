@@ -56,6 +56,7 @@ body:has(.tws-shell) { background-color: #f5f2ec !important; }
    recoloured from the space's own tokens */
 .inc-light {
   --psg-card-bg: var(--tws-card); --psg-card-border: var(--tws-line); --psg-muted: var(--tws-muted); --psg-blue: var(--tws-char);
+  --nl-accent-ink: var(--tws-on-char, #fff); /* text on those buttons (round 4 audit: was navy on charcoal) */
   --inc-ink: var(--tws-ink); --inc-field: #fff; --inc-pick: var(--tws-ground);
   --inc-bad-bg: var(--tws-bad-bg); --inc-bad-ink: var(--tws-bad-ink); --inc-warn-bg: var(--tws-warn-bg); --inc-warn-ink: var(--tws-warn-ink);
   --inc-ok-bg: #e2f1e7; --inc-ok-ink: #1d6b3c; --inc-info-bg: #e5edf8; --inc-info-ink: #1f4878;
@@ -77,3 +78,11 @@ body:has(.tws-shell) { background-color: #f5f2ec !important; }
 .help-article a { text-decoration: underline; }
 .help-article strong { color: #fff; }
 .help-article code { font-size: 0.9em; background: var(--psg-card-bg); border: 1px solid var(--psg-card-border); border-radius: 4px; padding: 0 0.3em; }
+
+/* Buttons that appear on mouse hover (Edit, Remove, Delete…): always shown on touch screens, where
+   there's no hover, and whenever the keyboard reaches them (round 4 audit). Tooltips are left alone. */
+@media (hover: none) {
+  .group-hover\:opacity-100:is(button, a, :has(button, a)) { opacity: 1 !important; }
+}
+.group:focus-within .group-hover\:opacity-100:is(button, a, :has(button, a)),
+.group-hover\:opacity-100:is(button, a, :has(button, a)):focus-within { opacity: 1; }

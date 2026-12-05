@@ -17,8 +17,11 @@ export default function ConfirmAlerts({ slug }: { slug: string }) {
 
   async function save(ids: number[]) {
     setBusy(true);
-    const r = await fetch(api, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userIds: ids }) });
-    setBusy(false);
+    let r: Response;
+    // A dropped connection clears busy and says so, rather than leaving the picker stuck.
+    try { r = await fetch(api, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userIds: ids }) }); }
+    catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(false); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return alertDialog(d.error ?? "That didn't work");
     setData(d);

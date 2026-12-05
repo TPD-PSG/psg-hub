@@ -17,8 +17,9 @@ export default function BuildPhotosPanel({ jobId, job, base, me, initialPhotos }
     const fd = new FormData();
     for (const f of [...list].slice(0, 12)) fd.append("photos", await shrinkPhoto(f));
     if (photoCaption.trim()) fd.append("caption", photoCaption.trim());
-    const res = await fetch(`/api/jobs/${jobId}/photos`, { method: "POST", body: fd });
+    const res = await fetch(`/api/jobs/${jobId}/photos`, { method: "POST", body: fd }).catch(() => null);
     setUploading(false);
+    if (!res) return alertDialog("Couldn't reach the Hub. Check your connection and try again."); // never stuck (round 4 audit)
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't add the photos");
     setPhotos(d); setPhotoCaption("");

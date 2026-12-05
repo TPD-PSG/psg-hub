@@ -39,18 +39,22 @@ export default function StaffForm({ slug, initial, canSeeRates, onSaved, onCance
     setBusy(true);
     const body: Record<string, unknown> = { ...f, availability: avail.filter(a => a.from && a.to) };
     if (!canSeeRates) { delete body.dayRate; delete body.weekRate; delete body.monthRate; }
-    const res = await fetch(initial ? `/api/staff-profiles/${initial.id}` : `/api/spaces/${slug}/staff`, { method: initial ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok) { setBusy(false); return alertDialog(d.error ?? "That didn't save"); }
-    let saved: StaffProfileRow = initial ? d : d.profile;
-    if (photo) {
-      const fd = new FormData(); fd.append("photo", photo);
-      const pr = await fetch(`/api/staff-profiles/${saved.id}/photo`, { method: "POST", body: fd });
-      const pd = await pr.json().catch(() => ({}));
-      if (pr.ok) saved = { ...saved, photoUrl: pd.photoUrl }; else await alertDialog(pd.error ?? "The photo didn't upload");
-    }
-    setBusy(false);
-    onSaved(saved, d.invite ?? null);
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(initial ? `/api/staff-profiles/${initial.id}` : `/api/spaces/${slug}/staff`, { method: initial ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+    catch { setBusy(false); return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    try {
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return alertDialog(d.error ?? "That didn't save");
+      let saved: StaffProfileRow = initial ? d : d.profile;
+      if (photo) {
+        const fd = new FormData(); fd.append("photo", photo);
+        const pr = await fetch(`/api/staff-profiles/${saved.id}/photo`, { method: "POST", body: fd }).catch(() => null);
+        const pd = await pr?.json().catch(() => ({}));
+        if (pr?.ok) saved = { ...saved, photoUrl: pd.photoUrl }; else await alertDialog(pd?.error ?? "The photo didn't upload");
+      }
+      onSaved(saved, d.invite ?? null);
+    } finally { setBusy(false); }
   }
 
   const disc = (id: string, label: string, k: "primaryDiscipline" | "secondaryDiscipline" | "tertiaryDiscipline") => (

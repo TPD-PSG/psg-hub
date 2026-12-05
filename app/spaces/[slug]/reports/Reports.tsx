@@ -3,6 +3,7 @@
 // pipeline); margin hire by hire; kit use (unit-days booked against unit-days owned); and crew booked.
 // A hire counts in the month its kit goes out. Every table downloads as CSV or PDF.
 import { useCallback, useEffect, useState } from "react";
+import { alertDialog } from "@/components/Dialogs";
 import type { SpaceTheme } from "@/lib/spaces";
 import type { RentalReport } from "@/lib/rentalReports";
 import { card, h2, muted, btnLine, input, label as lbl } from "@/lib/twsUi";
@@ -44,7 +45,8 @@ export default function Reports({ space, tab: tab0 }: { space: SpaceTheme; tab: 
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     setBusy(true);
-    const d = await api<Report>(`${S}/reports?from=${range.from}&to=${range.to}`);
+    // api() throws if the connection drops; treat that as a failure so busy is always cleared.
+    const d = await api<Report>(`${S}/reports?from=${range.from}&to=${range.to}`).catch(() => { void alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; });
     setBusy(false);
     if (d) setR(d);
   }, [S, range.from, range.to]);

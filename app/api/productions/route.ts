@@ -8,8 +8,11 @@ import { parsePerms } from "@/lib/permissions";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
 
 export async function GET(req: NextRequest) {
-  const archived = new URL(req.url).searchParams.get("archived") === "1";
-  return NextResponse.json(await loadProductionsForViewer({ archived }));
+  const q = new URL(req.url).searchParams;
+  const list = await loadProductionsForViewer({ archived: q.get("archived") === "1" });
+  // ?slim=1: names and venues only, for pick lists (round 4 audit: the Reports Move list loaded every show in full)
+  if (q.get("slim") === "1") return NextResponse.json(list.map(p => ({ id: p.id, name: p.name, venue: p.venue ?? null, venueRef: p.venueRef ? { name: p.venueRef.name, city: p.venueRef.city ?? null } : null })));
+  return NextResponse.json(list);
 }
 
 export async function POST(req: NextRequest) {

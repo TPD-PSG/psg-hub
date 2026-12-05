@@ -27,9 +27,12 @@ export default function MeetingActions({ meetingId, hasMinutes, canEdit }: { mee
 
   async function suggest() {
     setBusy("reading");
-    const res = await fetch(`/api/meetings/${meetingId}/actions/suggest`, { method: "POST" });
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(`/api/meetings/${meetingId}/actions/suggest`, { method: "POST" }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setBusy(null); }
     const body = await res.json().catch(() => ({}));
-    setBusy(null);
     if (!res.ok) return alertDialog(body.error ?? "Couldn't read the minutes");
     setPeople(body.people ?? []);
     const found: SuggestedAction[] = body.actions ?? [];
@@ -42,18 +45,21 @@ export default function MeetingActions({ meetingId, hasMinutes, canEdit }: { mee
     const chosen = rows.filter(r => r.keep && r.title.trim());
     if (!chosen.length) return alertDialog("Tick at least one action.");
     setBusy("saving");
-    const res = await fetch(`/api/meetings/${meetingId}/actions`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        actions: chosen.map(r => ({
-          title: r.title, detail: r.detail, dueDate: r.dueDate, priority: r.priority,
-          assigneeUserId: r.owner.startsWith("u:") ? Number(r.owner.slice(2)) : null,
-          assigneeName: r.owner.startsWith("n:") ? r.owner.slice(2) : null,
-        })),
-      }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`/api/meetings/${meetingId}/actions`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actions: chosen.map(r => ({
+            title: r.title, detail: r.detail, dueDate: r.dueDate, priority: r.priority,
+            assigneeUserId: r.owner.startsWith("u:") ? Number(r.owner.slice(2)) : null,
+            assigneeName: r.owner.startsWith("n:") ? r.owner.slice(2) : null,
+          })),
+        }),
+      });
+    } catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(null); }
     const body = await res.json().catch(() => ({}));
-    setBusy(null);
     if (!res.ok) return alertDialog(body.error ?? "Couldn't save the tasks");
     setTasks(body);
     setRows(null);

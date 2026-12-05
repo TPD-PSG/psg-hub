@@ -40,8 +40,13 @@ export default function AskView({ initial }: { initial: Doc[] | null }) {
     fd.append("file", file);
     const res = await fetch("/api/knowledge-docs", { method: "POST", body: fd }).catch(() => null);
     if (!res?.ok) await alertDialog((await res?.json().catch(() => null))?.error ?? "Couldn't add that file");
-    await loadDocs();
-    setUploading(false);
+    try {
+      await loadDocs();
+    } catch {
+      await alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function deleteDoc(id: number) {

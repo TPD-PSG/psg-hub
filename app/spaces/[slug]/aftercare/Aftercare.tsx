@@ -10,6 +10,8 @@ import { fmtDate } from "@/lib/format";
 import type { SpaceTheme } from "@/lib/spaces";
 import { card, h2, muted, link, btnSolid, btnLine, input, label as lbl, pageHeader } from "@/lib/twsUi";
 
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+
 export type RepairRow = {
   id: number; title: string; description: string | null; whereAt: string | null; urgency: string; status: string; scheduledFor: string | null; resolution: string | null;
   reportedByName: string | null; fromClient: boolean; doneAt: string | null; createdAt: string; photoFileId: number | null;
@@ -43,16 +45,21 @@ export default function Aftercare({ initial }: { initial: AftercareData }) {
     const f = photoRef.current?.files?.[0];
     if (f) fd.append("photo", await shrinkPhoto(f));
     setBusy(true);
-    const res = await fetch(`/api/spaces/${space.slug}/repairs`, { method: "POST", body: fd });
-    setBusy(false);
+    let res: Response;
+    // A dropped connection clears busy and says so, rather than leaving the buttons stuck.
+    try { res = await fetch(`/api/spaces/${space.slug}/repairs`, { method: "POST", body: fd }); }
+    catch { return alertDialog(OFFLINE); }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't save the report");
     setRepairs(rs => [d, ...rs]); setReport(null); setTab("open");
   }
   async function patch(r: RepairRow, body: Record<string, unknown>) {
     setBusy(true);
-    const res = await fetch(`/api/repairs/${r.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    setBusy(false);
+    let res: Response;
+    try { res = await fetch(`/api/repairs/${r.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+    catch { alertDialog(OFFLINE); return false; }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { alertDialog(d.error ?? "That didn't work"); return false; }
     setRepairs(rs => rs.map(x => (x.id === r.id ? d : x)));

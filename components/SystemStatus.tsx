@@ -93,7 +93,8 @@ export default function SystemStatus({ initialJobs = null, initialAttention = nu
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-white">{j.label} <span className="text-xs" style={{ color: "var(--psg-muted)" }}>· runs {every(j.lateAfterH)}</span></p>
                   {j.lastRunAt ? (
-                    <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }} title={fmtDateTime(j.lastRunAt)}>
+                    // "4 min ago" can tick over between the server drawing it and the browser: allowed (round 4 audit: React #418)
+                    <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }} title={fmtDateTime(j.lastRunAt)} suppressHydrationWarning>
                       Last run {ago(j.lastRunAt)}{j.summary ? ` — ${j.summary}` : ""}
                       {j.state === "failing" && (j.lastOkAt ? ` · last worked ${ago(j.lastOkAt)}` : " · hasn't worked yet")}
                     </p>

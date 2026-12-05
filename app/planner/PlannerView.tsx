@@ -31,12 +31,18 @@ export default function PlannerView({ initial }: { initial: PlanData }) {
   const [company, setCompany] = useState("");
   const [q, setQ] = useState("");
   const [onlyClash, setOnlyClash] = useState(false);
+  // What a tapped clash or bar says, for phones and keyboards where there's no hover (round 4 audit)
+  const [note, setNote] = useState<string | null>(null);
 
   async function load(from: string, weeks = d.weeks) {
-    setBusy(true);
-    const r = await fetch(`/api/planner?from=${from}&weeks=${weeks}`);
-    setBusy(false);
-    if (r.ok) setD(await r.json());
+    setBusy(true); setNote(null);
+    // Always comes back, even offline (round 4 audit)
+    try {
+      const r = await fetch(`/api/planner?from=${from}&weeks=${weeks}`);
+      if (r.ok) setD(await r.json());
+      else setNote("Couldn't load those weeks. Try again.");
+    } catch { setNote("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(false); }
   }
 
   const rows = useMemo(() => {
@@ -59,12 +65,14 @@ export default function PlannerView({ initial }: { initial: PlanData }) {
 
   const rowEl = (r: (typeof rows)[number]) => (
     <div key={r.key} role="row" className="grid border-t" style={{ gridTemplateColumns: cols, gridTemplateRows: `repeat(${r.layout.lanes}, ${LANE_H}px)`, borderColor: "var(--psg-card-border)", rowGap: 2, paddingBlock: 3 }}>
-      <div role="rowheader" className="px-3 text-sm text-white truncate self-center" style={{ gridColumn: 1, gridRow: `1 / span ${r.layout.lanes}` }} title={r.sub ? `${r.name} · ${r.sub}` : r.name}>
+      <div role="rowheader" className="px-3 text-sm text-white truncate self-stretch flex flex-col justify-center sticky left-0 z-[2]" style={{ gridColumn: 1, gridRow: `1 / span ${r.layout.lanes}`, backgroundColor: "var(--psg-card-bg)", margin: "-3px 0" }} title={r.sub ? `${r.name} · ${r.sub}` : r.name}>
         {r.name}{r.sub && <span className="block text-[11px] truncate" style={muted}>{r.sub}</span>}
       </div>
       {d.days.map((day, i) => {
         const clash = r.layout.clash.includes(i);
+        const says = clash ? `${r.name}: clash ${longDay(day)}: ${clashWords(r.items, day)}` : "";
         return (off(day) || clash || day === d.today) ? <div key={day} aria-hidden={!clash} title={clash ? `Clash ${longDay(day)}: ${clashWords(r.items, day)}` : undefined}
+          {...(clash ? { role: "button", tabIndex: 0, onClick: () => setNote(says), onFocus: () => setNote(says), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setNote(says); } } } : {})}
           style={{ gridColumn: i + 2, gridRow: "1 / -1", margin: "-3px 0", background: clash ? "rgba(248,113,113,0.28)" : day === d.today ? "rgba(147,197,253,0.10)" : "rgba(255,255,255,0.035)", boxShadow: clash ? "inset 0 0 0 1px rgba(248,113,113,0.7)" : undefined }}>
           {clash && <span className="sr-only">{`Clash on ${longDay(day)}: ${clashWords(r.items, day)}`}</span>}
         </div> : null;
@@ -75,7 +83,8 @@ export default function PlannerView({ initial }: { initial: PlanData }) {
         const style: React.CSSProperties = { gridColumn: `${b.start + 2} / ${b.end + 3}`, gridRow: b.lane + 1, zIndex: 1, minWidth: 0, borderLeft: `3px solid ${c}`, borderRadius: 4, padding: "0 6px", fontSize: 11, lineHeight: `${LANE_H}px`, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textDecoration: "none",
           background: b.item.pending ? `repeating-linear-gradient(135deg, ${c}33 0 6px, transparent 6px 12px)` : `${c}40`, outline: b.item.pending ? `1px dashed ${c}` : undefined };
         const label = `${b.item.label}${b.item.pending ? " (waiting)" : ""}`;
-        return b.item.href ? <a key={k} href={b.item.href} title={tip} aria-label={tip} style={style}>{label}</a> : <span key={k} title={tip} aria-label={tip} style={style}>{label}</span>;
+        return b.item.href ? <a key={k} href={b.item.href} title={tip} aria-label={tip} style={style} onFocus={() => setNote(`${r.name}: ${tip}`)}>{label}</a>
+          : <span key={k} title={tip} aria-label={tip} style={{ ...style, cursor: "pointer" }} role="button" tabIndex={0} onClick={() => setNote(`${r.name}: ${tip}`)} onFocus={() => setNote(`${r.name}: ${tip}`)}>{label}</span>;
       })}
     </div>
   );
@@ -112,10 +121,11 @@ export default function PlannerView({ initial }: { initial: PlanData }) {
         <span className="flex items-center gap-1"><span style={{ width: 14, height: 10, background: "rgba(248,113,113,0.28)", boxShadow: "inset 0 0 0 1px rgba(248,113,113,0.7)" }} />Clash</span>
       </div>
 
+      <p className="text-sm m-0 min-h-[1.25rem]" style={{ color: note?.includes(": clash ") ? "#fca5a5" : "var(--psg-muted)" }} aria-live="polite">{note ?? ""}</p>
       <div className="rounded-xl border overflow-x-auto" style={card}>
         <div role="table" aria-label="Resource planner" style={{ minWidth: NAME_W + n * DAY_W }}>
           <div role="row" className="grid sticky top-0 z-10" style={{ gridTemplateColumns: cols, backgroundColor: "var(--psg-card-bg)" }}>
-            <div role="columnheader" className="px-3 py-1 text-[11px] uppercase tracking-wider" style={{ ...muted, gridRow: "1 / span 2" }}>{rows.length} {rows.length === 1 ? "person" : "people"}</div>
+            <div role="columnheader" className="px-3 py-1 text-[11px] uppercase tracking-wider sticky left-0 z-[2]" style={{ ...muted, gridRow: "1 / span 2", backgroundColor: "var(--psg-card-bg)" }}>{rows.length} {rows.length === 1 ? "person" : "people"}</div>
             {Array.from({ length: d.weeks }, (_, w) => <div key={w} className="px-1 py-1 text-[11px] font-semibold text-white border-l" style={{ gridColumn: `${w * 7 + 2} / span 7`, borderColor: "var(--psg-card-border)" }}>w/c {longDay(d.days[w * 7])}</div>)}
             {d.days.map((day, i) => <div key={day} role="columnheader" aria-label={longDay(day)} className="text-center text-[10px] py-0.5" style={{ gridColumn: i + 2, gridRow: 2, color: day === d.today ? "#93c5fd" : off(day) ? "var(--psg-muted)" : "#fff", fontWeight: day === d.today ? 700 : 400 }}>{"SMTWTFS"[wd(day)]}<br />{dayNum(day)}</div>)}
           </div>

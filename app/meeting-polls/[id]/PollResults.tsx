@@ -60,7 +60,14 @@ export default function PollResults({ initial }: { initial: Results }) {
 
   async function call(url: string, method: string, body?: unknown) {
     setBusy(true);
-    const res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+    let res: Response;
+    try {
+      res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+    } catch {
+      setBusy(false);
+      await alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+      return null;
+    }
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { await alertDialog(j.error ?? "That didn't work. Try again."); return null; }
@@ -234,7 +241,7 @@ export default function PollResults({ initial }: { initial: Results }) {
                     <th scope="row" className="sticky left-0" style={{ backgroundColor: "var(--psg-card-bg)" }} />
                     {r.slots.map(s => <td key={s.id} className="px-1 pb-2 text-center">
                       {s.id === p.confirmedSlotId ? <span className="text-xs" style={{ color: "#6ee7b7" }}>Chosen</span>
-                        : <button type="button" disabled={busy} onClick={() => openConfirm(s.id)} className="text-xs px-2 py-1 rounded text-white disabled:opacity-40" style={line}>Pick</button>}
+                        : <button type="button" disabled={busy} onClick={() => openConfirm(s.id)} className="text-xs px-3 py-2 min-h-[36px] rounded text-white disabled:opacity-40" style={line}>Pick</button>}
                     </td>)}
                   </tr>
                 )}

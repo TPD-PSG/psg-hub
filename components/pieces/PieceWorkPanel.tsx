@@ -34,8 +34,11 @@ export default function PieceWorkPanel({ jobId, stage, heading, onChange }: { jo
 
   async function call(url: string, method: string, body?: unknown, form?: FormData) {
     setBusy(true);
-    const r = await fetch(url, { method, headers: form || body === undefined ? undefined : { "Content-Type": "application/json" }, body: form ?? (body === undefined ? undefined : JSON.stringify(body)) });
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let r: Response;
+    try { r = await fetch(url, { method, headers: form || body === undefined ? undefined : { "Content-Type": "application/json" }, body: form ?? (body === undefined ? undefined : JSON.stringify(body)) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; }
+    finally { setBusy(false); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { await alertDialog(d.error ?? "That didn't work"); return null; }
     setData(d); onChange?.();

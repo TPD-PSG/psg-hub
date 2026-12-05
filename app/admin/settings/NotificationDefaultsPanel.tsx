@@ -19,7 +19,13 @@ export default function NotificationDefaultsPanel({ initial }: { initial: Defaul
   async function save() {
     setBusy(true); setMsg(null);
     const defaults = Object.fromEntries(changed.map(r => [r.key, { hub: r.hub, email: r.email, whatsapp: r.whatsapp, teams: r.teams, locked: r.locked }]));
-    const res = await fetch("/api/admin/notification-defaults", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defaults }) });
+    let res: Response;
+    try {
+      res = await fetch("/api/admin/notification-defaults", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defaults }) });
+    } catch {
+      setBusy(false);
+      return setMsg({ ok: false, text: "Couldn't reach the Hub. Check your connection and try again." });
+    }
     const d = await res.json().catch(() => null);
     setBusy(false);
     if (!res.ok || !d) { setMsg({ ok: false, text: d?.error ?? "Couldn't save" }); return; }

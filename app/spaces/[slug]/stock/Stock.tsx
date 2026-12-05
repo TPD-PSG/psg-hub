@@ -104,7 +104,7 @@ function ScanBox({ onScan, placeholder, disabled }: { onScan: (code: string) => 
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLInputElement>(null);
-  const send = async (c: string) => { if (!c.trim() || busy) return; setBusy(true); await onScan(c.trim()); setBusy(false); setCode(""); box.current?.focus(); };
+  const send = async (c: string) => { if (!c.trim() || busy) return; setBusy(true); try { await onScan(c.trim()); } finally { setBusy(false); } setCode(""); box.current?.focus(); };
   return (
     <div className="flex flex-col gap-2">
       <form onSubmit={e => { e.preventDefault(); send(code); }} className="flex gap-2">
@@ -224,7 +224,8 @@ function CountScreen({ slug, id, places, back, header }: { slug: string; id: num
   useEffect(() => { load(); }, [load]);
 
   async function scan(code: string) {
-    const r = await fetch(`${U}/scan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode: code, place: at || undefined }) });
+    const r = await fetch(`${U}/scan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode: code, place: at || undefined }) }).catch(() => null);
+    if (!r) { setFlash({ ok: false, text: "Couldn't reach the Hub. Check your connection and try again." }); return; }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setFlash({ ok: false, text: j.error ?? "That didn't scan" }); return; }
     if (j.place) { setAt(j.place.id); setFlash({ ok: true, text: j.message }); return; }
@@ -378,8 +379,16 @@ function PlacesTab({ S, slug, places, reload }: { S: string; slug: string; place
     const r = await api<{ added: Place[]; skipped: string[] }>(`${S}/locations`, "POST", { siteId, names: adding[siteId] ?? "" });
     if (r) { setAdding(a => ({ ...a, [siteId]: "" })); reload(); }
   }
-  const patchSite = async (s: Site, body: Record<string, unknown>) => { if (await api(`/api/rentals/sites/${s.id}`, "PATCH", body)) reload(); };
-  const patchPlace = async (l: Place, body: Record<string, unknown>) => { if (await api(`/api/rentals/locations/${l.id}`, "PATCH", body)) reload(); };
+  // Renames and stops say they're saving and saved (round 4 audit: they gave no sign)
+  const [saveNote, setSaveNote] = useState<string | null>(null);
+  const patchAny = async (url: string, what: string, body: Record<string, unknown>) => {
+    setSaveNote(`Saving ${what}…`);
+    const ok = await api(url, "PATCH", body);
+    setSaveNote(ok ? `✓ Saved ${what}` : null);
+    if (ok) reload();
+  };
+  const patchSite = (s: Site, body: Record<string, unknown>) => patchAny(`/api/rentals/sites/${s.id}`, s.name, body);
+  const patchPlace = (l: Place, body: Record<string, unknown>) => patchAny(`/api/rentals/locations/${l.id}`, l.name, body);
   async function delPlace(l: Place) {
     if (!(await confirmDialog(`Delete ${l.name}? This can't be undone. Places used in past counts can only be stopped.`, { danger: true, confirmLabel: "Delete" }))) return;
     if (await api(`/api/rentals/locations/${l.id}`, "DELETE")) reload();
@@ -401,6 +410,7 @@ function PlacesTab({ S, slug, places, reload }: { S: string; slug: string; place
       <div className="flex gap-3 flex-wrap items-center">
         <button type="button" style={btnSolid} onClick={() => setSite({ name: "", address: "" })}>+ Add a site</button>
         {places.noPlace > 0 && <span className="text-sm" style={muted}>{places.noPlace} unit{places.noPlace === 1 ? " has" : "s have"} no place yet: set them on Kit, or with Move kit.</span>}
+        <span role="status" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}>{saveNote ?? ""}</span>
       </div>
       {site && (
         <form onSubmit={addSite} style={card} className="flex gap-3 flex-wrap items-end" aria-label="Add a site">
@@ -481,7 +491,8 @@ function MoveKit({ S, places, reload }: { S: string; places: Places | null; relo
   const [to, setTo] = useState<number | "">("");
   const [log, setLog] = useState<Flash[]>([]);
   async function scan(code: string) {
-    const r = await fetch(`${S}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode: code, place: to || undefined }) });
+    const r = await fetch(`${S}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode: code, place: to || undefined }) }).catch(() => null);
+    if (!r) { setLog(l => [{ ok: false, text: "Couldn't reach the Hub. Check your connection and try again." }, ...l].slice(0, 30)); return; }
     const j = await r.json().catch(() => ({}));
     if (j.place) setTo(j.place.id);
     setLog(l => [{ ok: r.ok, text: r.ok ? j.message : (j.error ?? "That didn't move") }, ...l].slice(0, 30));

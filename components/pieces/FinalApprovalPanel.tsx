@@ -30,8 +30,11 @@ export default function FinalApprovalPanel({ jobId, onChange }: { jobId: number;
 
   async function call(url: string, init: RequestInit) {
     setBusy(true);
-    const r = await fetch(url, init);
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let r: Response;
+    try { r = await fetch(url, init); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return false; }
+    finally { setBusy(false); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { await alertDialog(d.error ?? "That didn't work"); return false; }
     setData(d); onChange?.();

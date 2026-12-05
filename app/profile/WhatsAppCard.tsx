@@ -11,7 +11,13 @@ export default function WhatsAppCard({ initial, onChange }: { initial: { mobile:
 
   async function save(body: { mobile?: string; whatsappOptIn?: boolean }) {
     setBusy(true); setMsg(null);
-    const r = await fetch("/api/users/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let r: Response;
+    try {
+      r = await fetch("/api/users/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } catch {
+      setBusy(false);
+      return setMsg({ ok: false, text: "Couldn't reach the Hub. Check your connection and try again." });
+    }
     const d = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setMsg({ ok: false, text: d.error ?? "Couldn't save" }); return; }

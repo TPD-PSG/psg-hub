@@ -23,6 +23,9 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: 
 const muted = { color: "var(--psg-muted)" };
 const smallBtn = { color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" };
 
+// Busy flags always reset, even if the network drops.
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+
 export default function CallSheetsTab({ prod }: TabProps) {
   const id = String(prod.id);
   const { data: session } = useSession();
@@ -57,7 +60,13 @@ export default function CallSheetsTab({ prod }: TabProps) {
     e.preventDefault();
     if (!sheetForm) return;
     setBusy("new");
-    const res = await sendJson(`/api/productions/${id}/call-sheets`, "POST", sheetForm);
+    let res: Response;
+    try {
+      res = await sendJson(`/api/productions/${id}/call-sheets`, "POST", sheetForm);
+    } catch {
+      setBusy(null);
+      return void alertDialog(OFFLINE);
+    }
     setBusy(null);
     if (!(await check(res))) return;
     const made = await res.json();
@@ -77,7 +86,13 @@ export default function CallSheetsTab({ prod }: TabProps) {
   async function fillFromBookings() {
     if (!active) return;
     setBusy("fill");
-    const res = await fetch(`/api/call-sheets/${active.id}/fill`, { method: "POST" });
+    let res: Response;
+    try {
+      res = await fetch(`/api/call-sheets/${active.id}/fill`, { method: "POST" });
+    } catch {
+      setBusy(null);
+      return void alertDialog(OFFLINE);
+    }
     setBusy(null);
     if (!(await check(res))) return;
     const { added } = await res.json();
@@ -104,9 +119,14 @@ export default function CallSheetsTab({ prod }: TabProps) {
   async function downloadPdf() {
     if (!active) return;
     setBusy("pdf");
-    const { downloadCallSheetPDF } = await import("@/lib/callSheetPdf");
-    await downloadCallSheetPDF(prod.name, active, { productionLogoUrl: prod.logoUrl });
-    setBusy(null);
+    try {
+      const { downloadCallSheetPDF } = await import("@/lib/callSheetPdf");
+      await downloadCallSheetPDF(prod.name, active, { productionLogoUrl: prod.logoUrl });
+    } catch {
+      alertDialog(OFFLINE);
+    } finally {
+      setBusy(null);
+    }
   }
   async function emailSheet() {
     if (!active) return;
@@ -119,9 +139,15 @@ export default function CallSheetsTab({ prod }: TabProps) {
     const missing = p.noEmail.length ? `\n\nNo email for: ${p.noEmail.join(", ")}. They won't get it.` : "";
     if (!(await confirmDialog(`${updated ? "Send the UPDATED call sheet" : "Email the call sheet"} to ${p.to.length} ${p.to.length === 1 ? "person" : "people"}?${missing}`, { confirmLabel: updated ? "Send update" : "Send" }))) return;
     setBusy("send");
-    const { callSheetPdfBase64 } = await import("@/lib/callSheetPdf");
-    const pdf = await callSheetPdfBase64(prod.name, active, { updated, productionLogoUrl: prod.logoUrl });
-    const res = await sendJson(`/api/call-sheets/${active.id}/send`, "POST", { pdf });
+    let res: Response;
+    try {
+      const { callSheetPdfBase64 } = await import("@/lib/callSheetPdf");
+      const pdf = await callSheetPdfBase64(prod.name, active, { updated, productionLogoUrl: prod.logoUrl });
+      res = await sendJson(`/api/call-sheets/${active.id}/send`, "POST", { pdf });
+    } catch {
+      setBusy(null);
+      return void alertDialog(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(null);
     await reload();

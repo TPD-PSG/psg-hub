@@ -42,10 +42,13 @@ export default function SpaceQuotes({ space, canQuote, quotes, templates, client
     e.preventDefault();
     if (!form) return;
     setBusy(true);
-    const res = await fetch("/api/quotes", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: form.title, jobType: "workshop", entityId: space.id, clientId: form.clientId || undefined, templateId: form.templateId || undefined, jobId: form.jobId || undefined }),
-    });
+    let res: Response;
+    try {
+      res = await fetch("/api/quotes", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: form.title, jobType: "workshop", entityId: space.id, clientId: form.clientId || undefined, templateId: form.templateId || undefined, jobId: form.jobId || undefined }),
+      });
+    } catch { setBusy(false); return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
     const body = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return alertDialog(body.error ?? "Couldn't start the quote");

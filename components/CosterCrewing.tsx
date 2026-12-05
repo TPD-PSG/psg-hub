@@ -82,9 +82,12 @@ export default function CosterCrewing({ costerId, productionId, status }: { cost
       return { rowId: r.rowId, via: c.via, payRate: c.via === "psg" ? c.payRate : undefined, viaCompany: c.via === "company" ? c.viaCompany : undefined, crewIds: c.crewIds,
         newCrew: !r.crewId && r.name ? { email: c.email, phone: c.phone } : undefined, callTime: shared.callTime || undefined, location: shared.location, notes: shared.notes };
     });
-    const res = await fetch(U, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ moves }) });
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(U, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ moves }) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setBusy(false); }
     const j = await res.json().catch(() => ({}));
-    setBusy(false);
     if (!res.ok) { await alertDialog(j.error ?? "That didn't work. Try again."); return; }
     take(j); setChoice({}); setPicking(null); setDone(j.done); setSent(null);
   }
@@ -101,9 +104,11 @@ export default function CosterCrewing({ costerId, productionId, status }: { cost
   const movedCount = rows.filter(r => r.moved).length + gone.length;
   async function sendChanges() {
     setBusy(true);
-    const res = await fetch(`${U}/changes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rowIds: toSend.map(x => x.rowId) }) });
+    let res: Response;
+    try { res = await fetch(`${U}/changes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rowIds: toSend.map(x => x.rowId) }) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setBusy(false); }
     const j = await res.json().catch(() => ({}));
-    setBusy(false);
     if (!res.ok) { await alertDialog(j.error ?? "That didn't work. Try again."); return; }
     take(j); setSkip(new Set()); setDone(null);
     setSent(`Sent ${j.done.length} ${j.done.length === 1 ? "change" : "changes"}${j.told ? `: ${j.told} ${j.told === 1 ? "person" : "people"} told` : ""}.`);

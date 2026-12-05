@@ -178,7 +178,10 @@ function InspectionsTab({ S, due, reload, slug }: { S: string; due: Due | null; 
     if (!form.barcode.trim() || busy) return;
     const [kind, label] = chosen.split("|");
     setBusy(true);
-    const r = await fetch(`${S}/inspections`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode: form.barcode, kind, label: label || undefined, passed: form.passed, doneBy: form.doneBy, doneAt: form.doneAt, notes: form.notes }) });
+    let r: Response;
+    // A dropped connection clears busy and says so, rather than leaving the scan box stuck.
+    try { r = await fetch(`${S}/inspections`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode: form.barcode, kind, label: label || undefined, passed: form.passed, doneBy: form.doneBy, doneAt: form.doneAt, notes: form.notes }) }); }
+    catch { setBusy(false); setFlash({ ok: false, text: "Couldn't reach the Hub. Check your connection and try again." }); return; }
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     setFlash(r.ok ? { ok: true, text: j.message } : { ok: false, text: j.error ?? "That didn't save" });

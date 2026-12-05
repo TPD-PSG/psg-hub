@@ -3,6 +3,16 @@ import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { removeFile } from "@/lib/storage";
+import { VENUE_FULL } from "@/lib/venueSelect";
+
+/** One venue in full, for the Venues page when it's opened (round 4 audit). */
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const id = Number((await params).id);
+  const v = Number.isInteger(id) ? await prisma.venue.findUnique({ where: { id }, select: VENUE_FULL }) : null;
+  return v ? NextResponse.json(v) : NextResponse.json({ error: "Venue not found" }, { status: 404 });
+}
 
 export async function PUT(req: NextRequest, {
  params }: { params: Promise<{ id: string }> }) {

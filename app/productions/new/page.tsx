@@ -1,4 +1,5 @@
 "use client";
+import { alertDialog } from "@/components/Dialogs";
 // New Production: the same settings as Edit on a production (app/productions/ProductionFields), so
 // everything can be set up front. A logo picked here is uploaded once the production exists.
 import { useState } from "react";
@@ -22,7 +23,12 @@ export default function NewProductionPage() {
     if (logo) {
       const fd = new FormData();
       fd.append("logo", logo);
-      await fetch(`/api/productions/${data.id}/logo`, { method: "POST", body: fd }).catch(() => null); // the production is made either way; the logo can be added from Edit
+      // The production is made either way; a logo that didn't go up is said, not dropped silently (round 4 audit)
+      const up = await fetch(`/api/productions/${data.id}/logo`, { method: "POST", body: fd }).catch(() => null);
+      if (!up?.ok) {
+        const why = up ? ((await up.json().catch(() => ({}))) as { error?: string }).error : null;
+        await alertDialog(`The production is made, but the logo didn't upload${why ? ` (${why})` : ""}. Add it from Edit on the production.`);
+      }
     }
     router.push(`/productions/${data.id}`);
   }
@@ -33,9 +39,10 @@ export default function NewProductionPage() {
       <form onSubmit={submit} className="rounded-lg border p-6 space-y-3" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
         <ProductionFields form={form} set={patch => setForm(f => ({ ...f, ...patch }))} lists={lists} logo={
           <div className="flex items-center gap-2 flex-wrap">
-            <label className="cursor-pointer text-xs px-3 py-1.5 rounded border hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
-              {logo ? "Choose another" : "Choose a logo"}
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={e => setLogo(e.target.files?.[0] ?? null)} />
+            <label className="cursor-pointer text-sm px-3 py-2 rounded border font-medium text-white hover:bg-white/5 transition-colors focus-within:ring-2 focus-within:ring-blue-300" style={{ borderColor: "var(--psg-card-border)" }}>
+              {logo ? "Choose another logo" : "Choose a logo (optional)"}
+              {/* Hidden from view but still reachable with the keyboard (round 4 audit) */}
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={e => setLogo(e.target.files?.[0] ?? null)} />
             </label>
             {logo && <>
               <span className="text-xs text-white truncate max-w-[14rem]">{logo.name}</span>

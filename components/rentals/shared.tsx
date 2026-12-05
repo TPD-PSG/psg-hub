@@ -7,7 +7,9 @@ import { muted, pageHeader } from "@/lib/twsUi";
 
 /** JSON call that shows the error and returns null when it fails */
 export async function api<T = unknown>(url: string, method = "GET", body?: unknown): Promise<T | null> {
-  const r = await fetch(url, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  // Never throws: offline gets a message, so no button stays stuck (round 4 audit)
+  const r = await fetch(url, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }).catch(() => null);
+  if (!r) { await alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { await alertDialog(j.error ?? "That didn't work. Try again."); return null; }
   return j as T;

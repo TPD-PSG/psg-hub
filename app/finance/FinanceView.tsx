@@ -207,9 +207,10 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
 
       {/* Tabs */}
       <div className="flex items-center gap-4 flex-wrap">
-        <div className="flex rounded-lg border overflow-hidden" style={{ borderColor: "var(--psg-card-border)" }}>
+        {/* Scrolls sideways on a phone rather than cutting tabs off (round 4 audit) */}
+        <div role="tablist" aria-label="Finance" className="flex rounded-lg border overflow-x-auto max-w-full" style={{ borderColor: "var(--psg-card-border)" }}>
           {(["sales", "purchase", "expenses", "todo", "rentals", "prod-spend", "match"] as const).map(t => (
-            <button key={t} onClick={() => switchTab(t)} className="px-4 py-1.5 text-sm transition-colors" style={{ backgroundColor: tab === t ? "var(--psg-blue)" : "transparent", color: tab === t ? "#fff" : "var(--psg-muted)" }}>
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => switchTab(t)} className="px-4 py-1.5 text-sm transition-colors whitespace-nowrap shrink-0" style={{ backgroundColor: tab === t ? "var(--psg-blue)" : "transparent", color: tab === t ? "#fff" : "var(--psg-muted)" }}>
               {t === "sales" ? "Sales Invoices" : t === "purchase" ? "Purchase Invoices" : t === "expenses" ? "Expenses" : t === "todo" ? "Invoice To-Do" : t === "rentals" ? "Rentals & Crew" : t === "prod-spend" ? "Production Expenses" : "Match invoices"}
             </button>
           ))}

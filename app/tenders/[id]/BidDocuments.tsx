@@ -19,6 +19,8 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-
 const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const muted = { color: "var(--nl-text-muted)" } as const;
 
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+
 export default function BidDocuments({ t, initial, onTender }: { t: TenderDetail; initial: BidData; onTender: (t: TenderDetail) => void }) {
   const router = useRouter();
   const [bid, setBid] = useState(initial);
@@ -48,7 +50,13 @@ export default function BidDocuments({ t, initial, onTender }: { t: TenderDetail
     const fd = new FormData();
     for (const f of files) fd.append("file", f);
     setBusy(true);
-    const res = await fetch(`/api/tenders/${t.id}/documents`, { method: "POST", body: fd });
+    let res: Response;
+    try {
+      res = await fetch(`/api/tenders/${t.id}/documents`, { method: "POST", body: fd });
+    } catch {
+      setBusy(false);
+      return alertDialog(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return alertDialog(d.error ?? "Couldn't upload that");
@@ -147,15 +155,20 @@ function ReadList({ t, result, existing, onDone, onTender }: { t: TenderDetail; 
   async function add() {
     const picked = result.questions.filter((_, i) => keep[i]);
     setBusy(true);
-    if (picked.length) {
-      const res = await fetch(`/api/tenders/${t.id}/questions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ questions: picked }) });
-      if (!res.ok) { setBusy(false); return alertDialog((await res.json().catch(() => ({}))).error ?? "Couldn't add them"); }
+    try {
+      if (picked.length) {
+        const res = await fetch(`/api/tenders/${t.id}/questions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ questions: picked }) });
+        if (!res.ok) return alertDialog((await res.json().catch(() => ({}))).error ?? "Couldn't add them");
+      }
+      if (useDetails && changes.length) {
+        const res = await fetch(`/api/tenders/${t.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(changes.map(c => [c.k, (det as Record<string, string | null>)[c.k]]))) });
+        if (res.ok) onTender(await res.json()); else await alertDialog((await res.json().catch(() => ({}))).error ?? "The dates weren't saved");
+      }
+    } catch {
+      return alertDialog(OFFLINE);
+    } finally {
+      setBusy(false);
     }
-    if (useDetails && changes.length) {
-      const res = await fetch(`/api/tenders/${t.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(changes.map(c => [c.k, (det as Record<string, string | null>)[c.k]]))) });
-      if (res.ok) onTender(await res.json()); else await alertDialog((await res.json().catch(() => ({}))).error ?? "The dates weren't saved");
-    }
-    setBusy(false);
     onDone();
   }
 

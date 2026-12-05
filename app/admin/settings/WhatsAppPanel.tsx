@@ -19,7 +19,13 @@ export default function WhatsAppPanel({ initial }: { initial: WhatsAppStatus | n
 
   async function call(method: "PATCH" | "POST", body?: object, done = "Saved") {
     setBusy(true); setMsg(null);
-    const r = await fetch("/api/admin/whatsapp", { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    let r: Response;
+    try {
+      r = await fetch("/api/admin/whatsapp", { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    } catch {
+      setBusy(false);
+      return setMsg({ ok: false, text: "Couldn't reach the Hub. Check your connection and try again." });
+    }
     const d = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setMsg({ ok: false, text: d.error ?? "Something went wrong" }); if (d.cap !== undefined) take(d); return; }

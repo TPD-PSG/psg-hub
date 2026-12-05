@@ -32,8 +32,11 @@ export default function Noticeboard({ initial }: { initial: BoardData }) {
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, v));
     for (const f of files) fd.append("photos", await shrinkPhoto(f));
-    const res = await fetch(`/api/spaces/${space.slug}/noticeboard`, { method: "POST", body: fd });
-    setBusy(false);
+    let res: Response;
+    // A dropped connection clears busy and says so, rather than leaving the button stuck.
+    try { res = await fetch(`/api/spaces/${space.slug}/noticeboard`, { method: "POST", body: fd }); }
+    catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't post that");
     setPosts(ps => [...ps.filter(p => p.pinned), d, ...ps.filter(p => !p.pinned)]);

@@ -20,7 +20,7 @@ export function fmtWeekdayDate(s: DateInput): string {
 
 /** "19:30". */
 export function fmtTime(s: DateInput): string {
-  return d(s).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return d(s).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 }
 
 /** "1 Jan 19:30"; "" when there's no date. */
@@ -30,7 +30,8 @@ export function fmtDayTime(s: DateInput | null | undefined): string {
 
 /** "1 Jan 2026, 19:30". */
 export function fmtDateTime(s: DateInput): string {
-  return d(s).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  // UK time on the server (UTC) and in the browser alike, so the page draws the same both times
+  return d(s).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 }
 
 /** "November 2026" from "2026-11". */

@@ -32,6 +32,7 @@ export type Venue = {
   contacts: VenueContact[];
   dropOff?: DropOff | null;
   _count: { contacts: number };
+  partial?: boolean; // from the list: its spec, notes and contacts haven't loaded yet
 };
 
 const VENUE_TYPES = ["theatre", "arena", "outdoor", "club", "conference", "hotel", "other"];
@@ -125,16 +126,33 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!initialVenues) reload(); }, []);
   const selectedId = selected?.id;
+  const selectedRef = useRef<number | undefined>(undefined);
+  useEffect(() => { selectedRef.current = selectedId; }, [selectedId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the document list when no venue is selected
     if (selectedId === undefined) { setDocs([]); return; }
     fetch(`/api/venues/${selectedId}/documents`).then(r => r.json()).then(setDocs).catch(() => {});
   }, [selectedId]);
 
+  // The list has names and places only; a venue's spec, notes and contacts load when it's opened (round 4 audit)
+  async function full(id: number): Promise<Venue | null> {
+    const r = await fetch(`/api/venues/${id}`).catch(() => null);
+    return r?.ok ? ((await r.json()) as Venue) : null;
+  }
+  async function openVenue(v: Venue) {
+    setSelected(v);
+    const f = await full(v.id);
+    if (f) setSelected(prev => (prev?.id === v.id ? f : prev));
+  }
   async function reload() {
-    const data = await fetch("/api/venues").then((r) => r.json());
+    const data = await fetch("/api/venues?list=1").then((r) => r.json()).catch(() => null);
+    if (!Array.isArray(data)) return;
     setVenues(data);
-    setSelected((prev) => prev ? (data.find((v: Venue) => v.id === prev.id) ?? null) : null);
+    const openId = selectedRef.current;
+    if (openId == null) return;
+    if (!data.some((v: Venue) => v.id === openId)) { setSelected(null); return; }
+    const f = await full(openId);
+    setSelected(prev => (prev?.id === openId ? f ?? prev : prev));
   }
 
   async function saveVenue(e: React.FormEvent) {
@@ -451,7 +469,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
           </div>
         ) : filtered.map((v) => (
           <div key={v.id}>
-            <button onClick={() => { setSelected(selected?.id === v.id ? null : v); setDetailTab("info"); }}
+            <button onClick={() => { if (selected?.id === v.id) setSelected(null); else void openVenue(v); setDetailTab("info"); }}
               className="w-full text-left border p-4 transition-all"
               style={{
                 backgroundColor: selected?.id === v.id ? "rgba(59,130,246,0.1)" : "var(--psg-card-bg)",
@@ -489,8 +507,8 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                   </div>
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  <button onClick={() => { setEditVenue(selected); setVenueForm({ name: selected.name, type: selected.type, city: selected.city ?? "", address: selected.address ?? "", postcode: selected.postcode ?? "", phone: selected.phone ?? "", email: selected.email ?? "", website: selected.website ?? "", capacity: selected.capacity?.toString() ?? "", techNotes: selected.techNotes ?? "", notes: selected.notes ?? "" }); setShowForm(true); }}
-                    className="text-xs px-2 py-1 rounded" style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.1)" }}>Edit</button>
+                  <button disabled={!!selected.partial} title={selected.partial ? "Loading the venue…" : undefined} onClick={() => { if (selected.partial) return; setEditVenue(selected); setVenueForm({ name: selected.name, type: selected.type, city: selected.city ?? "", address: selected.address ?? "", postcode: selected.postcode ?? "", phone: selected.phone ?? "", email: selected.email ?? "", website: selected.website ?? "", capacity: selected.capacity?.toString() ?? "", techNotes: selected.techNotes ?? "", notes: selected.notes ?? "" }); setShowForm(true); }}
+                    className="text-xs px-2 py-1 rounded disabled:opacity-40" style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.1)" }}>Edit</button>
                   {confirmDelete === selected.id ? (
                     <span className="flex items-center gap-1">
                       <span className="text-xs" style={{ color: "#f87171" }}>{selected.dropOff ? "Night Run uses this venue for haulage. Sure?" : "Sure?"}</span>
@@ -581,7 +599,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                       <div className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--psg-muted)" }}>Contacts</div>
                       <button onClick={() => { setEditContact(null); setContactForm(BLANK_CONTACT); setShowContactForm(true); }} className="text-xs px-2 py-0.5 rounded" style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.1)" }}>+ Add</button>
                     </div>
-                    {selected.contacts.length === 0 ? <div className="text-sm" style={{ color: "var(--psg-muted)" }}>No contacts.</div> : (
+                    {selected.partial ? <div className="text-sm" style={{ color: "var(--psg-muted)" }}>Loading…</div> : selected.contacts.length === 0 ? <div className="text-sm" style={{ color: "var(--psg-muted)" }}>No contacts.</div> : (
                       <div className="space-y-2">
                         {selected.contacts.map((c) => (
                           <div key={c.id} className="rounded p-2 text-sm" style={{ backgroundColor: "rgba(255,255,255,0.04)" }}>

@@ -28,7 +28,13 @@ export default function CrewOfferView({ token, initial }: { token: string; initi
 
   async function answer(a: "available" | "unavailable") {
     setBusy(true); setErr(null);
-    const r = await fetch(`/api/crew-offer/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: a, note }) });
+    let r: Response;
+    try {
+      r = await fetch(`/api/crew-offer/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: a, note }) });
+    } catch {
+      setBusy(false);
+      return setErr("Couldn't reach the Hub. Check your connection and try again.");
+    }
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (r.ok) setV(j); else setErr(j.error ?? "That didn't send. Try again.");

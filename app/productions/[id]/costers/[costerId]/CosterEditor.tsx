@@ -10,7 +10,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { costerTotals, insertDay, isContingency, CONTINGENCY, newId, pliState, COSTER_STATUS, SIGNOFF_ROUTE, type CosterContent, type CosterRow, type CosterStatus } from "@/lib/staffingCoster";
-import { downloadCosterPDF } from "@/lib/costerPdf";
+import type { CosterForPdf } from "@/lib/costerPdf";
+// The PDF tools load only when someone downloads one, not with the page (round 4 audit)
+const downloadCosterPDF = async (c: CosterForPdf) => (await import("@/lib/costerPdf")).downloadCosterPDF(c);
 import type { CosterOut } from "@/lib/staffingCosterServer";
 import type { CrewMember } from "../../shared";
 import CosterCrewing from "@/components/CosterCrewing";

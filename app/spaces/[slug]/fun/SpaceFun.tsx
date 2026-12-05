@@ -56,8 +56,11 @@ export default function SpaceFun({ board, fun }: { board: BoardData; fun: { pend
     const fd = new FormData();
     fd.append("title", form.title.trim()); fd.append("story", form.story.trim()); fd.append("spaceSlug", space.slug);
     files.forEach(f => fd.append("media", f));
-    const res = await fetch("/api/fun/submissions", { method: "POST", body: fd });
-    setBusy(false);
+    let res: Response;
+    // A dropped connection clears busy and says so, rather than leaving the button stuck.
+    try { res = await fetch("/api/fun/submissions", { method: "POST", body: fd }); }
+    catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't send that");
     setPending(p => [d, ...p]); setForm({ title: "", story: "" }); setFiles([]);

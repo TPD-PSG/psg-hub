@@ -12,6 +12,8 @@ type Job = { id: number; number: string; title: string; stage: string | null };
 type Person = { id: number; name: string; on: { jobId: number; startAt: string } | null; today: { jobId: number; label: string; notInducted?: string[]; kitProblems?: string[] }[] };
 export type TabletData = { space: SpaceTheme; team: Person[]; jobs: Job[] };
 
+// Shown when the request never reaches the Hub (signal drops); busy is always cleared.
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const tile: React.CSSProperties = { minHeight: 96, padding: "16px 18px", textAlign: "left", fontWeight: 800, fontSize: 20, border: "2px solid var(--tws-char)", background: "var(--tws-card)", color: "var(--tws-ink)", cursor: "pointer" };
 const big: React.CSSProperties = { minHeight: 84, padding: "18px 22px", fontWeight: 800, fontSize: 22, border: 0, cursor: "pointer" };
@@ -44,8 +46,10 @@ export default function Tablet({ initial }: { initial: TabletData }) {
   async function clock(action: "on" | "off", jobId?: number) {
     if (!person) return;
     setBusy(true);
-    const res = await fetch(`/api/spaces/${space.slug}/tablet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: person.id, action, jobId }) });
-    setBusy(false);
+    let res: Response;
+    try { res = await fetch(`/api/spaces/${space.slug}/tablet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: person.id, action, jobId }) }); }
+    catch { return setToast(OFFLINE); }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return setToast(d.error ?? "That didn't work");
     setData(d);
@@ -60,9 +64,12 @@ export default function Tablet({ initial }: { initial: TabletData }) {
   async function sendPhoto(file: File | undefined) {
     if (!file || !jobFor || !person) return;
     setBusy(true);
-    const fd = new FormData(); fd.append("photos", await shrinkPhoto(file)); fd.append("caption", `${person.name}, from the tablet`);
-    const res = await fetch(`/api/jobs/${jobFor}/photos`, { method: "POST", body: fd });
-    setBusy(false);
+    let res: Response;
+    try {
+      const fd = new FormData(); fd.append("photos", await shrinkPhoto(file)); fd.append("caption", `${person.name}, from the tablet`);
+      res = await fetch(`/api/jobs/${jobFor}/photos`, { method: "POST", body: fd });
+    } catch { return setToast(OFFLINE); }
+    finally { setBusy(false); }
     if (!res.ok) return setToast((await res.json().catch(() => ({}))).error ?? "Couldn't add the photo");
     done(`Photo added to ${jobName(jobFor)}`);
   }
@@ -70,8 +77,10 @@ export default function Tablet({ initial }: { initial: TabletData }) {
     e.preventDefault();
     if (!jobFor || !snag.trim() || !person) return;
     setBusy(true);
-    const res = await fetch(`/api/jobs/${jobFor}/checks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "snag", text: snag.trim(), raisedById: person.id }) });
-    setBusy(false);
+    let res: Response;
+    try { res = await fetch(`/api/jobs/${jobFor}/checks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "snag", text: snag.trim(), raisedById: person.id }) }); }
+    catch { return setToast(OFFLINE); }
+    finally { setBusy(false); }
     if (!res.ok) return setToast((await res.json().catch(() => ({}))).error ?? "Couldn't add the snag");
     done(`Snag added to ${jobName(jobFor)}`);
   }

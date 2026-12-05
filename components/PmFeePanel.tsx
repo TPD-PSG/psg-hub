@@ -48,11 +48,15 @@ export default function PmFeePanel({ productionId, startDate }: { productionId: 
     e.preventDefault();
     if (!edit) return;
     setSaving(true);
-    const res = await fetch(`/api/productions/${productionId}/fee`, {
-      method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pmFee: edit.pmFee, stages: edit.rows }),
-    });
-    setSaving(false);
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try {
+      res = await fetch(`/api/productions/${productionId}/fee`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pmFee: edit.pmFee, stages: edit.rows }),
+      });
+    } catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setSaving(false); }
     const body = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(body.error ?? "Couldn't save the fee");
     setFee(body);

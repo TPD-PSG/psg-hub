@@ -43,6 +43,10 @@ Nothing is added until you click **Import**. If the Hub finds nobody in the file
 
 Click **↓ Export PDF** to download the contact sheet with the production's logo, laid out by section in your chosen order. Send it to the company or print it for the prompt desk.
 
+## Copying everyone's emails
+
+Click **✉ Copy emails** at the top of the contact sheet to copy every contact's email address, ready to paste into the To line of an Outlook email. Each section also has its own **Copy emails** link, for emailing just that department. Each address is copied once, with the person's name, and contacts with no email are left out.
+
 ## Related guides
 
 - [Crew](/help/crew) for the crew booked on the show, who are kept separately from contacts.

@@ -59,7 +59,13 @@ export default function MyBuilds({ initial }: { initial: MyBuildsData }) {
     Object.entries(rest).forEach(([k, v]) => fd.append(k, String(v)));
     if (photo) fd.append("photo", await shrinkPhoto(photo));
     setBusy(true);
-    const res = await fetch("/api/my-builds/repairs", { method: "POST", body: fd });
+    let res: Response;
+    try {
+      res = await fetch("/api/my-builds/repairs", { method: "POST", body: fd });
+    } catch {
+      setBusy(false);
+      return alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    }
     setBusy(false);
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "That didn't go through. Try again.");
@@ -76,7 +82,13 @@ export default function MyBuilds({ initial }: { initial: MyBuildsData }) {
   async function decideVar(v: ClientVariation, decision: "approved" | "declined", comment?: string) {
     if (decision === "approved" && !(await confirmDialog(`Approve ${v.label}, ${v.title}, for ${gbp(v.totals.net)} + VAT (${gbp(v.totals.gross)})? It's added to the price of this build.`))) return;
     setBusy(true);
-    const res = await fetch(`/api/my-builds/variations/${v.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision, comment }) });
+    let res: Response;
+    try {
+      res = await fetch(`/api/my-builds/variations/${v.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision, comment }) });
+    } catch {
+      setBusy(false);
+      return void alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    }
     setBusy(false);
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { alertDialog(d.error ?? "That didn't go through. Try again."); return; }
@@ -92,7 +104,13 @@ export default function MyBuilds({ initial }: { initial: MyBuildsData }) {
 
   async function send(revisionIds: number[], decision: "approved" | "changes", text?: string) {
     setBusy(true);
-    const res = await fetch("/api/my-builds/decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revisionIds, decision, comment: text }) });
+    let res: Response;
+    try {
+      res = await fetch("/api/my-builds/decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revisionIds, decision, comment: text }) });
+    } catch {
+      setBusy(false);
+      return void alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    }
     setBusy(false);
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { alertDialog(d.error ?? "That didn't go through. Try again."); return; }

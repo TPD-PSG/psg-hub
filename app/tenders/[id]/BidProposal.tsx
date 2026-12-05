@@ -25,6 +25,8 @@ const NAVY = "#0a1941";
 const GOLD_INK = "#966812";
 const PAGE_FONT = "Helvetica, Arial, sans-serif"; // as the PDF
 
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+
 export default function BidProposal({ t, initial }: { t: TenderDetail; initial: ProposalData }) {
   const [data, setData] = useState(initial);
   const [selId, setSelId] = useState<number | null>(initial.sections[0]?.id ?? null);
@@ -37,7 +39,14 @@ export default function BidProposal({ t, initial }: { t: TenderDetail; initial: 
   const totalPlaceholders = data.sections.reduce((n, s) => n + s.placeholders, 0);
 
   async function send(url: string, method: string, body?: unknown): Promise<(ProposalData & { id?: number }) | null> {
-    const res = await fetch(url, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    // A network failure is shown and returns null, so callers' busy flags always reset.
+    let res: Response;
+    try {
+      res = await fetch(url, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch {
+      void alertDialog(OFFLINE);
+      return null;
+    }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { void alertDialog(d.error ?? "That didn't save"); return null; }
     setData(d);
@@ -296,7 +305,13 @@ function SectionEditor({ s, data, tenderId, send, onDeleted }: {
   async function draft() {
     if (text.trim() && !(await confirmDialog("Replace what's written with an AI draft? You can still edit it before saving.", { confirmLabel: "Draft it" }))) return;
     setBusy("draft"); setNote(null);
-    const res = await fetch(`/api/tenders/${tenderId}/proposal/summary`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current: text }) });
+    let res: Response;
+    try {
+      res = await fetch(`/api/tenders/${tenderId}/proposal/summary`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current: text }) });
+    } catch {
+      setBusy(null);
+      return void alertDialog(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) { void alertDialog(d.error ?? "Couldn't draft it"); return; }
@@ -310,7 +325,14 @@ function SectionEditor({ s, data, tenderId, send, onDeleted }: {
     setBusy("image");
     const fd = new FormData();
     fd.append("file", f);
-    const res = await fetch(`${url}/image`, { method: "POST", body: fd });
+    let res: Response;
+    try {
+      res = await fetch(`${url}/image`, { method: "POST", body: fd });
+    } catch {
+      setBusy(null);
+      if (fileRef.current) fileRef.current.value = "";
+      return void alertDialog(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(null);
     if (fileRef.current) fileRef.current.value = "";

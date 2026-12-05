@@ -4,10 +4,13 @@
 // the hour or the job. Picking a role on a hire's crew job fills these in (they can still be
 // changed for that hire). Roles marked for the rate card show their charge to clients, never the pay.
 import { useState } from "react";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { api, th, td } from "@/components/rentals/shared";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RATE_UNIT, rateLabel } from "@/lib/crewRates";
+
+// api() throws if the connection drops; treat that as a failure so busy is always cleared.
+const offline = () => { void alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; };
 
 export type CrewRateRow = { id: number; role: string; unit: string; hours: number | null; payRate: number | null; chargeRate: number | null; notes: string | null; onRateCard: boolean; archived: boolean; sortOrder: number };
 type Form = { id?: number; role: string; unit: string; hours: string; payRate: string; chargeRate: string; notes: string; onRateCard: boolean };
@@ -27,7 +30,7 @@ export default function CrewRates({ slug, initial }: { slug: string; initial: Cr
     if (!form) return;
     setBusy(true);
     const body = { role: form.role, unit: form.unit, hours: form.unit === "hour" ? form.hours : null, payRate: form.payRate, chargeRate: form.chargeRate, notes: form.notes, onRateCard: form.onRateCard };
-    const r = await api(form.id ? `/api/rentals/crew-rates/${form.id}` : `/api/spaces/${slug}/rentals/crew-rates`, form.id ? "PATCH" : "POST", body);
+    const r = await api(form.id ? `/api/rentals/crew-rates/${form.id}` : `/api/spaces/${slug}/rentals/crew-rates`, form.id ? "PATCH" : "POST", body).catch(offline);
     setBusy(false);
     if (r) { setForm(null); await reload(); }
   }

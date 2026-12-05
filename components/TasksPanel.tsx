@@ -74,10 +74,11 @@ function TaskCard({
   onSave: (task: Task, form: InlineForm) => Promise<void>;
   onDelete: (id: number) => void;
   showProduction: boolean;
-  onTake?: (task: Task) => void;
+  onTake?: (task: Task) => Promise<void> | void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [taking, setTaking] = useState(false);
   const [form, setForm] = useState<InlineForm>({
     title: task.title,
     description: task.description ?? "",
@@ -115,9 +116,10 @@ function TaskCard({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    await onSave(task, form);
-    setSaving(false);
-    setExpanded(false);
+    // Always comes back, even offline (round 4 audit)
+    try { await onSave(task, form); setExpanded(false); }
+    catch { await alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setSaving(false); }
   }
 
   return (
@@ -157,9 +159,9 @@ function TaskCard({
             {!task.assigneeUser && !task.assigneeName && task.status !== "done" && productionId !== undefined && onTake && (
               <span className="flex items-center gap-2">
                 <span>Nobody yet</span>
-                <button type="button" onClick={e => { e.stopPropagation(); onTake(task); }}
-                  className="px-2 py-0.5 rounded border font-medium hover:bg-white/10 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-blue)" }}>
-                  Take it
+                <button type="button" disabled={taking} onClick={async e => { e.stopPropagation(); setTaking(true); try { await onTake(task); } finally { setTaking(false); } }}
+                  className="px-2 py-0.5 rounded border font-medium hover:bg-white/10 transition-colors disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-blue)" }}>
+                  {taking ? "Taking…" : "Take it"}
                 </button>
               </span>
             )}
@@ -420,7 +422,8 @@ export default function TasksPanel({ productionId, initial }: Props) {
 
   async function takeTask(task: Task) {
     const res = await fetch(`/api/tasks/${task.id}/take`, { method: "POST" }).catch(() => null);
-    if (res && !res.ok) { const d = await res.json().catch(() => ({})); await alertDialog(d.error ?? "Couldn't take the task"); }
+    if (!res) return void (await alertDialog("Couldn't reach the Hub. Check your connection and try again."));
+    if (!res.ok) { const d = await res.json().catch(() => ({})); await alertDialog(d.error ?? "Couldn't take the task"); }
     await reloadTasks();
   }
 

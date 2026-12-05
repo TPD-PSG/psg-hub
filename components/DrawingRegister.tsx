@@ -39,8 +39,11 @@ export default function DrawingRegister({ jobId, initial, isAdmin, onBlockers }:
   };
   async function send(url: string, init: RequestInit) {
     setBusy(true);
-    const res = await fetch(url, init);
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(url, init); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { alertDialog(d.error ?? "That didn't work"); return null; }
     apply(d);

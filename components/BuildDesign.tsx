@@ -25,8 +25,11 @@ export default function BuildDesign({ jobId, initialContacts, initialFiles, me }
     e.preventDefault();
     if (!form) return;
     setBusy("contact");
-    const res = await fetch(`/api/jobs/${jobId}/contacts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-    setBusy(null);
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(`/api/jobs/${jobId}/contacts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) }); }
+    catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(null); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't add them");
     setContacts(d); setForm(null);
@@ -39,11 +42,14 @@ export default function BuildDesign({ jobId, initialContacts, initialFiles, me }
   async function upload(kind: "design" | "modelbox", list: FileList | null) {
     if (!list?.length) return;
     setBusy(kind);
-    const fd = new FormData();
-    fd.append("kind", kind);
-    for (const f of [...list].slice(0, 12)) fd.append("files", f.type.startsWith("image/") ? await shrinkPhoto(f, 2400) : f);
-    const res = await fetch(`/api/jobs/${jobId}/files`, { method: "POST", body: fd });
-    setBusy(null);
+    let res: Response;
+    try {
+      const fd = new FormData();
+      fd.append("kind", kind);
+      for (const f of [...list].slice(0, 12)) fd.append("files", f.type.startsWith("image/") ? await shrinkPhoto(f, 2400) : f);
+      res = await fetch(`/api/jobs/${jobId}/files`, { method: "POST", body: fd });
+    } catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(null); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't upload that");
     setFiles(d);

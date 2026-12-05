@@ -120,7 +120,13 @@ export default function FunView({ initial }: { initial: FunInitial }) {
     fd.append("title", title.trim());
     fd.append("story", story.trim());
     files.forEach(f => fd.append("media", f));
-    const res = await fetch("/api/fun/submissions", { method: "POST", body: fd });
+    let res: Response;
+    try {
+      res = await fetch("/api/fun/submissions", { method: "POST", body: fd });
+    } catch {
+      setSubmitting(false);
+      return void alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    }
     if (!res.ok) { const data = await res.json().catch(() => ({})); alertDialog(data.error ?? "Something went wrong"); setSubmitting(false); return; }
     setTitle(""); setStory(""); setFiles([]); setShowForm(false);
     setSubmitting(false);
@@ -153,13 +159,20 @@ export default function FunView({ initial }: { initial: FunInitial }) {
   async function sendRoundup() {
     if (!await confirmDialog(`Send the ${fmtMonth(currentMonthYear)} roundup to everyone? This can't be undone.`)) return;
     setSending(true);
-    const res = await fetch("/api/fun/roundup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ monthYear: currentMonthYear }),
-    });
-    const data = await res.json();
-    setSending(false);
+    let res: Response, data: { error?: string };
+    try {
+      res = await fetch("/api/fun/roundup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ monthYear: currentMonthYear }),
+      });
+      data = await res.json();
+    } catch {
+      alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+      return;
+    } finally {
+      setSending(false);
+    }
     if (!res.ok) { alertDialog(data.error ?? "Something went wrong"); return; }
     await load();
   }

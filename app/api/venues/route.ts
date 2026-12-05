@@ -2,26 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { VENUE_FULL } from "@/lib/venueSelect";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const venues = await prisma.venue.findMany({
-    select: {
-      id: true, name: true, type: true, city: true, address: true, postcode: true,
-      phone: true, email: true, website: true, capacity: true,
-      techNotes: true, techSpecs: true, techSpecName: true, techSpecMime: true,
-      notes: true,
-      // techSpecFile excluded — base64 blob only needed on download
-      contacts: { orderBy: { name: "asc" } },
-      dropOff: true, // read-only here; Night Run owns it
-      _count: { select: { contacts: true } },
-    },
-    orderBy: { name: "asc" },
-  });
+  // ?list=1: the list only (round 4 audit: the Venues page was 727 KB before it did anything);
+  // a venue's spec, notes and contacts come from /api/venues/[id] when it's opened
+  if (new URL(req.url).searchParams.get("list") === "1") {
+    const rows = await prisma.venue.findMany({
+      select: { id: true, name: true, type: true, city: true, address: true, postcode: true, phone: true, email: true, website: true, capacity: true, techSpecName: true, techSpecMime: true, dropOff: true, _count: { select: { contacts: true } } },
+      orderBy: { name: "asc" },
+    });
+    return NextResponse.json(rows.map(v => ({ ...v, techNotes: null, techSpecs: null, notes: null, contacts: [], partial: true })));
+  }
+  const venues = await prisma.venue.findMany({ select: VENUE_FULL, orderBy: { name: "asc" } });
   return NextResponse.json(venues);
 }
 

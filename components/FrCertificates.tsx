@@ -25,8 +25,11 @@ export default function FrCertificates({ jobId, initial }: { jobId: number; init
     Object.entries(form).forEach(([k, v]) => fd.append(k, v));
     fd.append("file", file);
     setBusy(true);
-    const res = await fetch(`/api/jobs/${jobId}/certificates`, { method: "POST", body: fd });
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(`/api/jobs/${jobId}/certificates`, { method: "POST", body: fd }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't add it");
     setCerts(d); setForm(null);

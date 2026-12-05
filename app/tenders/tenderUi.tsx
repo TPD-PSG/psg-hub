@@ -79,9 +79,14 @@ export function TenderForm({ title, initial, staff, full, creating = false, onCl
     e.preventDefault();
     if (!f.title.trim()) return setErr("Give the tender a title");
     setSaving(true);
-    const problem = await onSave(f);
-    setSaving(false);
-    if (problem) setErr(problem);
+    try {
+      const problem = await onSave(f);
+      if (problem) setErr(problem);
+    } catch {
+      setErr("Couldn't reach the Hub. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
   }
   return (
     <Modal title={title} onClose={onClose}>

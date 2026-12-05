@@ -2,7 +2,7 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { fmtDay } from "@/lib/format";
 const fmtDate = (s: string | null) => (s ? fmtDay(s) : null);
 
@@ -93,13 +93,18 @@ function SalesInner({ initial }: { initial: SalesInitial }) {
 
   async function reload() {
     setLoading(true);
-    const [b, t] = await Promise.all([
-      fetch("/api/sales/brands").then(r => r.json()),
-      fetch("/api/sales/tasks").then(r => r.json()),
-    ]);
-    if (Array.isArray(b)) setBrands(b);
-    if (Array.isArray(t)) setTasks(t);
-    setLoading(false);
+    try {
+      const [b, t] = await Promise.all([
+        fetch("/api/sales/brands").then(r => r.json()),
+        fetch("/api/sales/tasks").then(r => r.json()),
+      ]);
+      if (Array.isArray(b)) setBrands(b);
+      if (Array.isArray(t)) setTasks(t);
+    } catch {
+      void alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- one fallback load on mount when the server sent no data

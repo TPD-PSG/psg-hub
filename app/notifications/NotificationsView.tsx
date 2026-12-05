@@ -4,6 +4,7 @@
 // defaults later, what you have here stays as it is.
 import { useEffect, useMemo, useRef, useState } from "react";
 import WhatsAppCard from "@/app/profile/WhatsAppCard";
+import { alertDialog } from "@/components/Dialogs";
 
 type Item = { id: number; title: string; body: string | null; link: string | null; read: boolean; kind: string | null; createdAt: string };
 export type Page = { items: Item[]; next: number | null };
@@ -13,6 +14,9 @@ export type Settings = { kinds: Kind[]; email: boolean; whatsapp: boolean; teams
 const muted = { color: "var(--tws-muted, var(--psg-muted))" };
 const card = { backgroundColor: "var(--tws-card-bg, var(--psg-card-bg))", borderColor: "var(--tws-card-border, var(--psg-card-border))" };
 const when = (d: string) => new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+
+// A dropped connection shows an error and ends the "loading" state.
+const offline = () => { void alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; };
 
 export default function NotificationsView({ tab: startTab, initialPage, initialSettings }: { tab: "all" | "settings"; initialPage: Page | null; initialSettings: Settings | null }) {
   const [tab, setTab] = useState(startTab);
@@ -55,7 +59,7 @@ function History({ initial, areas }: { initial: Page | null; areas: string[] }) 
     if (skipFirst.current) { skipFirst.current = false; return; }
     const t = setTimeout(() => {
       setLoading(true);
-      fetch(url()).then(r => r.ok ? r.json() : null).then((d: Page | null) => { if (d) { setItems(d.items); setNext(d.next); } setLoading(false); });
+      fetch(url()).then(r => r.ok ? r.json() : null).catch(offline).then((d: Page | null) => { if (d) { setItems(d.items); setNext(d.next); } setLoading(false); });
     }, q ? 300 : 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,7 +68,7 @@ function History({ initial, areas }: { initial: Page | null; areas: string[] }) 
   async function more() {
     if (!next) return;
     setLoading(true);
-    const d: Page | null = await fetch(url(next)).then(r => r.ok ? r.json() : null);
+    const d: Page | null = await fetch(url(next)).then(r => r.ok ? r.json() : null).catch(offline);
     if (d) { setItems(v => [...v, ...d.items]); setNext(d.next); }
     setLoading(false);
   }
@@ -123,7 +127,13 @@ function SettingsTab({ initial }: { initial: Settings | null }) {
   async function change(k: Kind, ch: "hub" | "email" | "whatsapp" | "teams", v: boolean) {
     setSaving(k.key); setErr(null);
     setS(cur => cur && { ...cur, kinds: cur.kinds.map(x => x.key === k.key ? { ...x, [ch]: v } : x) });
-    const r = await fetch("/api/notifications/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: k.key, hub: k.hub, email: k.email, whatsapp: k.whatsapp, teams: k.teams, [ch]: v }) });
+    let r: Response;
+    try {
+      r = await fetch("/api/notifications/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: k.key, hub: k.hub, email: k.email, whatsapp: k.whatsapp, teams: k.teams, [ch]: v }) });
+    } catch {
+      setSaving(null);
+      return setErr("Couldn't reach the Hub. Check your connection and try again.");
+    }
     const d = await r.json().catch(() => null);
     setSaving(null);
     if (r.ok && d) setS(d); else setErr(d?.error ?? "Couldn't save");

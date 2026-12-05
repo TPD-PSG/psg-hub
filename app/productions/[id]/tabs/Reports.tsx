@@ -102,10 +102,11 @@ export default function ReportsTab({ prod }: TabProps) {
   const [shows, setShows] = useState<ShowOption[] | null>(null);
   const [moveTo, setMoveTo] = useState("");
   const [moveMsg, setMoveMsg] = useState<string | null>(null);
+  const [moveBusy, setMoveBusy] = useState(false);
   async function startMove(rid: number) {
     setMoving(m => (m === rid ? null : rid)); setMoveTo(""); setMoveMsg(null);
     if (!shows) {
-      const list = await fetch("/api/productions").then(r => (r.ok ? r.json() : [])).catch(() => []);
+      const list = await fetch("/api/productions?slim=1").then(r => (r.ok ? r.json() : [])).catch(() => []);
       setShows(Array.isArray(list) ? list : []);
     }
   }
@@ -117,9 +118,24 @@ export default function ReportsTab({ prod }: TabProps) {
   async function moveReport(rid: number) {
     const to = moveOptions.find(s => String(s.id) === moveTo);
     if (!to) return;
-    const r = await fetch(`/api/show-reports/${rid}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productionId: to.id }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { setMoveMsg(d.error ?? "Couldn't move it"); return; }
+    const where = `${to.name.trim()}${to.venueRef?.name || to.venue ? ` (${to.venueRef?.name ?? to.venue})` : ""}`;
+    const post = (body: object) => fetch(`/api/show-reports/${rid}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productionId: to.id, ...body }) });
+    // Say how many will move and ask first; show progress; always come back (round 4 audit)
+    setMoveBusy(true); setMoveMsg(null);
+    let d: { error?: string; moved?: number; count?: number } = {};
+    try {
+      const p = await post({ preview: true });
+      d = await p.json().catch(() => ({}));
+      if (!p.ok) { setMoveMsg(d.error ?? "Couldn't move it"); return; }
+      const n = d.count ?? 1;
+      if (!(await confirmDialog(n > 1 ? `Move ${n} reports from this email to ${where}? They came in together (for example a matinee and an evening).` : `Move this report to ${where}?`, { confirmLabel: "Move" }))) return;
+      const r = await post({});
+      d = await r.json().catch(() => ({}));
+      if (!r.ok) { setMoveMsg(d.error ?? "Couldn't move it"); return; }
+    } catch {
+      setMoveMsg("Couldn't reach the Hub. Check your connection and try again.");
+      return;
+    } finally { setMoveBusy(false); }
     setMoving(null);
     flashImportStatus(`✓ Moved ${d.moved === 1 ? "the report" : `${d.moved} reports from that email`} to ${to.name.trim()}${to.venueRef?.name || to.venue ? ` (${to.venueRef?.name ?? to.venue})` : ""}`, 6000);
     reloadReports();
@@ -140,7 +156,7 @@ export default function ReportsTab({ prod }: TabProps) {
       const d = await r.json().catch(() => ({}));
       const res = (d.results ?? [])[0] as { status?: string } | undefined;
       if (!r.ok || !res || !(res.status?.startsWith("imported") || res.status === "already_imported")) {
-        setWaitMsg(d.error ?? (res?.status ? `Couldn't file it (${res.status.replace(/_/g, " ")}). Try again from Hub Settings.` : "Couldn't find that email any more. It may have been filed already."));
+        setWaitMsg(d.error ?? (res?.status ? `Couldn't file it (${res.status.replace(/_/g, " ")}). Try again, or ask an admin to file it.` : "Couldn't find that email any more. It may have been filed already."));
         return;
       }
       setWaiting(s => ({ ...s, items: s.items.filter(x => x.messageId !== w.messageId) }));
@@ -191,9 +207,9 @@ export default function ReportsTab({ prod }: TabProps) {
               <div className="flex items-center justify-between gap-2 mb-1">
                 <p className="text-xs font-semibold" style={{ color: isTimings ? "var(--psg-blue)" : isFlagged ? "#fbbf24" : "rgba(255,255,255,0.5)" }}>{h}</p>
                 {!isTimings && (
-                  <button onClick={() => toggleFlag(report, h)} title={isFlagged ? "Remove flag" : "Flag this section"}
-                    className="text-xs px-1 rounded transition-colors leading-none"
-                    style={{ color: isFlagged ? "#fbbf24" : "rgba(255,255,255,0.2)", backgroundColor: "transparent" }}>
+                  <button onClick={() => toggleFlag(report, h)} title={isFlagged ? "Remove flag" : "Flag this section"} aria-label={isFlagged ? `Remove the flag on ${h}` : `Flag ${h}`} aria-pressed={isFlagged}
+                    className="text-base min-w-[36px] min-h-[36px] px-2 rounded transition-colors leading-none"
+                    style={{ color: isFlagged ? "#fbbf24" : "var(--psg-muted)", backgroundColor: "transparent" }}>
                     {isFlagged ? "⚑" : "⚐"}
                   </button>
                 )}
@@ -427,8 +443,8 @@ export default function ReportsTab({ prod }: TabProps) {
                       <option value="">{shows ? "Choose a show…" : "Loading shows…"}</option>
                       {moveOptions.map(s => <option key={s.id} value={s.id}>{s.name.trim()}{s.venueRef?.name || s.venue ? ` · ${s.venueRef?.name ?? s.venue}` : ""}</option>)}
                     </select>
-                    <button type="button" disabled={!moveTo} onClick={() => moveReport(r.id)}
-                      className="text-xs px-3 py-1.5 rounded font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)", color: "#fff" }}>Move</button>
+                    <button type="button" disabled={!moveTo || moveBusy} onClick={() => moveReport(r.id)}
+                      className="text-xs px-3 py-1.5 rounded font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)", color: "#fff" }}>{moveBusy ? "Moving…" : "Move"}</button>
                     <button type="button" onClick={() => setMoving(null)} className="text-xs px-2 py-1" style={{ color: "var(--psg-muted)" }}>Cancel</button>
                     {moveMsg && <span className="text-xs" style={{ color: "#f87171" }}>{moveMsg}</span>}
                   </div>

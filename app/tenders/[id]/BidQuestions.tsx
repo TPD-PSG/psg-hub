@@ -21,6 +21,9 @@ const muted = { color: "var(--nl-text-muted)" } as const;
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }) : null);
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
+// A network failure becomes an error message, so the busy flag always resets.
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+
 export default function BidQuestions({ t, initial }: { t: TenderDetail; initial: BidData }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -108,7 +111,7 @@ function Editor({ t, q, bid, setBid, setDirty }: { t: TenderDetail; q: Question;
   const source = inserted.library.length || inserted.cases.length ? "library" : "edit";
   async function save() {
     setBusy("save");
-    const e = await sendBid(`/api/tenders/${t.id}/questions/${q.id}`, "PATCH", { answer: text, source, libraryIds: inserted.library, caseIds: inserted.cases }, setBid);
+    const e = await sendBid(`/api/tenders/${t.id}/questions/${q.id}`, "PATCH", { answer: text, source, libraryIds: inserted.library, caseIds: inserted.cases }, setBid).catch(() => OFFLINE);
     setBusy(null);
     if (e) return alertDialog(e);
     setInserted({ library: [], cases: [] });
@@ -116,21 +119,21 @@ function Editor({ t, q, bid, setBid, setDirty }: { t: TenderDetail; q: Question;
   async function draft() {
     if (text.trim() && !(await confirmDialog("Draft a new version with AI? It builds on what's in the box now; the current text stays in the history.", { confirmLabel: "Draft it" }))) return;
     setBusy("draft");
-    const e = await sendBid(`/api/tenders/${t.id}/questions/${q.id}/draft`, "POST", { libraryIds: forAi.library, caseIds: forAi.cases, current: text }, setBid);
+    const e = await sendBid(`/api/tenders/${t.id}/questions/${q.id}/draft`, "POST", { libraryIds: forAi.library, caseIds: forAi.cases, current: text }, setBid).catch(() => OFFLINE);
     setBusy(null);
     if (e) await alertDialog(e);
   }
   async function check() {
     if (dirty) await save();
     setBusy("check");
-    const e = await sendBid(`/api/tenders/${t.id}/questions/${q.id}/check`, "POST", {}, setBid);
+    const e = await sendBid(`/api/tenders/${t.id}/questions/${q.id}/check`, "POST", {}, setBid).catch(() => OFFLINE);
     setBusy(null);
     if (e) await alertDialog(e);
   }
   async function review(body: Record<string, unknown>) {
     if (dirty) await save();
     setBusy("review");
-    const e = await sendBid(`/api/tenders/${t.id}/questions/${q.id}/review`, "POST", body, setBid);
+    const e = await sendBid(`/api/tenders/${t.id}/questions/${q.id}/review`, "POST", body, setBid).catch(() => OFFLINE);
     setBusy(null);
     if (e) await alertDialog(e);
     return !e;

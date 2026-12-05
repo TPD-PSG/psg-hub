@@ -227,10 +227,17 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
 
   async function put(extra: Record<string, unknown> = {}) {
     setSaving(true);
-    const res = await fetch(`/api/quotes/${q.id}`, {
-      method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...head, lines: rows.filter(r => r.description.trim()), renamedItems: renamed.current, ...extra }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`/api/quotes/${q.id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...head, lines: rows.filter(r => r.description.trim()), renamedItems: renamed.current, ...extra }),
+      });
+    } catch {
+      setSaving(false);
+      await alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+      return null;
+    }
     if (res.ok) renamed.current = {};
     setSaving(false);
     const body = await res.json().catch(() => ({}));

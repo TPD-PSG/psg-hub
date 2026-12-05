@@ -27,7 +27,7 @@ export function useProductionLists() {
   const [staff, setStaff] = useState<{ id: number; name: string }[]>([]);
   useEffect(() => {
     const get = <T,>(url: string, set: (v: T[]) => void) => fetch(url).then(r => r.json()).then(d => { if (Array.isArray(d)) set(d); }).catch(() => {});
-    get("/api/venues", setVenues); get("/api/clients", setClients); get("/api/entities", setEntities); get("/api/users?staff=1", setStaff);
+    get("/api/venues?list=1", setVenues); get("/api/clients", setClients); get("/api/entities", setEntities); get("/api/users?staff=1", setStaff);
   }, []);
   return { venues, clients, entities, staff };
 }

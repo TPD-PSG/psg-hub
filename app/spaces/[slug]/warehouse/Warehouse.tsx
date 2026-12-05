@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import type { SpaceTheme } from "@/lib/spaces";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip, api, th, td } from "@/components/rentals/shared";
@@ -25,6 +25,7 @@ type View = {
     subHires: { id: number; description: string; quantity: number; status: string; supplierName: string | null; product: { name: string } | null }[]; units: HU[] };
   progress: { rows: { productId: number; name: string; wanted: number; subHired: number; fromUs: number; scanned: number; toScan: number; back: number; shelves: string[] }[]; extra: { productId: number; name: string; scanned: number; back: number }[]; toScan: number; ready: boolean; outNow: number; allBack: boolean };
 };
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
 type Flash = { ok: boolean; text: string; warn?: string | null } | null;
 
 export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: WarehouseList; hireId: number | null; mode: "out" | "in" }) {
@@ -57,7 +58,10 @@ export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: W
     const c = raw.trim();
     if (!c || !view || busy) return;
     setBusy(true);
-    const r = await fetch(`/api/rentals/hires/${view.hire.id}/scan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode: c, mode }) });
+    let r: Response;
+    // Signal drops in the warehouse: a failed request (fetch or api() throwing) always clears busy and says so.
+    try { r = await fetch(`/api/rentals/hires/${view.hire.id}/scan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ barcode: c, mode }) }); }
+    catch { setBusy(false); setFlash({ ok: false, text: OFFLINE }); box.current?.focus(); return; }
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     setCode("");
@@ -75,13 +79,13 @@ export default function Warehouse({ initial, hireId, mode: mode0 }: { initial: W
     e.preventDefault();
     if (!damage) return;
     setBusy(true);
-    const r = await api<{ view: View }>(`/api/rentals/hire-units/${damage.hu.id}`, "PATCH", { condition: damage.condition, note: damage.note, charge: damage.charge });
+    const r = await api<{ view: View }>(`/api/rentals/hire-units/${damage.hu.id}`, "PATCH", { condition: damage.condition, note: damage.note, charge: damage.charge }).catch(() => { void alertDialog(OFFLINE); return null; });
     setBusy(false);
     if (!r) return;
     // Its photos go on the check-in (and the repair it opened) once it's saved
     const files = damage.condition === "damaged" ? damage.files ?? [] : [];
     let shot = true;
-    if (files.length) { setBusy(true); shot = await uploadPhotos({ hireUnitId: damage.hu.id }, files); setBusy(false); }
+    if (files.length) { setBusy(true); shot = await uploadPhotos({ hireUnitId: damage.hu.id }, files).catch(() => false); setBusy(false); }
     const v = files.length ? (await api<View>(`/api/rentals/hires/${r.view.hire.id}/warehouse`)) ?? r.view : r.view;
     setView(v); setDamage(null);
     setFlash({ ok: shot, text: `${damage.hu.unit.product.name} ${damage.hu.unit.barcode} marked ${damage.condition}${damage.condition === "damaged" ? " and put into repair" : " and lost"}${damage.charge ? `, ${gbp(Number(damage.charge))} charged on the hire` : ""}${files.length ? (shot ? `, with ${files.length} photo${files.length === 1 ? "" : "s"}` : ". The photos didn't save: add them again below") : ""}` });

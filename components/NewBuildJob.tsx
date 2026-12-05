@@ -29,9 +29,12 @@ export default function NewBuildJob({ slug }: { slug: string }) {
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const res = await fetch(`/api/spaces/${slug}/jobs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(`/api/spaces/${slug}/jobs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setBusy(false); }
     const body = await res.json().catch(() => ({}));
-    setBusy(false);
     if (!res.ok) return alertDialog(body.error ?? "Couldn't start the build");
     router.push(`/spaces/${slug}/jobs/${body.id}`);
   }

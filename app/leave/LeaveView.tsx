@@ -28,7 +28,9 @@ const blank = (today: string) => ({ userId: "", kind: "holiday" as LeaveKind, st
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 async function call<T>(url: string, method = "GET", body?: unknown): Promise<T | null> {
-  const r = await fetch(url, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  // Never throws: offline gets a message, so no button stays stuck (round 4 audit)
+  const r = await fetch(url, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }).catch(() => null);
+  if (!r) { await alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { await alertDialog(j.error ?? "That didn't work. Try again."); return null; }
   return j as T;
@@ -118,6 +120,8 @@ export default function LeaveView({ initial }: { initial: Mine }) {
   const [ppl, setPpl] = useState<People | null>(null);
   const [asking, setAsking] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [acting, setActing] = useState<number | null>(null);
+  const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const go = (t: string) => router.replace(t === "mine" ? "/leave" : `/leave?tab=${t}`);
 
   const loadMine = useCallback(async () => { const r = await call<Mine>("/api/leave?tab=mine"); if (r) setMine(r); }, []);
@@ -138,7 +142,13 @@ export default function LeaveView({ initial }: { initial: Mine }) {
   }
   async function act(r: Req, action: "approve" | "decline" | "cancel") {
     if (action !== "approve" && !(await confirmDialog(action === "decline" ? `Decline ${r.user.name}'s ${LEAVE_KIND[r.kind].toLowerCase()}, ${leaveWhen(r)}?` : `Cancel ${r.userId === mine.me.id ? "your" : `${r.user.name}'s`} ${LEAVE_KIND[r.kind].toLowerCase()}, ${leaveWhen(r)}?`, { confirmLabel: action === "decline" ? "Decline" : "Cancel it", danger: true }))) return;
-    if (await call(`/api/leave/${r.id}`, "PATCH", { action })) { loadMine(); if (tab === "approve") loadAppr(); }
+    setActing(r.id); setDoneMsg(null);
+    const ok = await call(`/api/leave/${r.id}`, "PATCH", { action });
+    setActing(null);
+    if (ok) {
+      setDoneMsg(`${action === "approve" ? "Approved" : action === "decline" ? "Declined" : "Cancelled"}: ${r.userId === mine.me.id ? "your" : `${r.user.name}'s`} ${LEAVE_KIND[r.kind].toLowerCase()}, ${leaveWhen(r)}.`);
+      loadMine(); if (tab === "approve") loadAppr();
+    }
   }
   async function setPerson(id: number, body: Record<string, unknown>) { if (await call(`/api/leave/people/${id}`, "PUT", body)) loadPpl(); }
   async function setSettings(body: Record<string, unknown>) { if (await call("/api/leave/settings", "PUT", body)) loadPpl(); }
@@ -156,6 +166,7 @@ export default function LeaveView({ initial }: { initial: Mine }) {
         </div>
         <a href="/planner" className="text-sm font-semibold" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>Resource planner →</a>
       </header>
+      {doneMsg && <p role="status" className="text-sm m-0" style={{ color: "#6ee7b7" }}>✓ {doneMsg}</p>}
       {tabs.length > 1 && <div className="flex gap-2" role="tablist">{tabs.map(([k, l]) => (
         <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go(k)} className="text-sm px-3 py-1.5 rounded-full" style={tab === k ? { backgroundColor: "var(--psg-blue)", color: "#fff" } : { ...muted, border: "1px solid var(--psg-card-border)" }}>{l}</button>
       ))}</div>}
@@ -187,8 +198,8 @@ export default function LeaveView({ initial }: { initial: Mine }) {
                 {r.clashes.length ? <span style={{ color: "#fcd34d" }}>Down for {r.clashes.map(c => c.what).join(", ")} on some of those days. </span> : "Not down for any shows those days. "}
                 {!r.own && "You're deciding as an admin."}
               </span>
-              <button type="button" className="text-xs font-semibold px-2 py-1 rounded" style={{ backgroundColor: "rgba(52,211,153,0.2)", color: "#6ee7b7" }} onClick={() => act(r, "approve")}>Approve</button>
-              <button type="button" className="text-xs font-semibold" style={{ color: "#fca5a5" }} onClick={() => act(r, "decline")}>Decline</button>
+              <button type="button" disabled={acting === r.id} className="text-xs font-semibold px-3 py-1.5 rounded disabled:opacity-50" style={{ backgroundColor: "rgba(52,211,153,0.2)", color: "#6ee7b7" }} onClick={() => act(r, "approve")}>{acting === r.id ? "Saving…" : "Approve"}</button>
+              <button type="button" disabled={acting === r.id} className="text-xs font-semibold px-2 py-1.5 disabled:opacity-50" style={{ color: "#fca5a5" }} onClick={() => act(r, "decline")}>Decline</button>
             </ReqLine>
           ))}</ul> : <p className="text-sm m-0" style={muted}>Nothing waiting.</p>}
         </section>

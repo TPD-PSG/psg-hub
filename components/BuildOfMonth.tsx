@@ -21,8 +21,11 @@ export default function BuildOfMonth({ slug, initial, compact = false, canOpenBu
   const base = `/spaces/${slug}`;
   async function vote(jobId: number) {
     setBusy(true);
-    const res = await fetch(`/api/spaces/${slug}/vote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId }) });
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(`/api/spaces/${slug}/vote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId }) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't vote");
     setB(d);

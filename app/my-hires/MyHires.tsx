@@ -44,7 +44,13 @@ export default function MyHires({ initial, tab: tab0 }: { initial: MyHiresData; 
   async function accept(h: Hire) {
     if (!(await confirmDialog(`Accept ${h.number} (${h.totals ? `${gbp(h.totals.gross)} inc VAT` : "this quote"})? We'll confirm the hire and the kit with you.`, { confirmLabel: "Accept quote" }))) return;
     setBusy(true);
-    const r = await fetch(`/api/my-hires/${h.id}/accept`, { method: "POST" });
+    let r: Response;
+    try {
+      r = await fetch(`/api/my-hires/${h.id}/accept`, { method: "POST" });
+    } catch {
+      setBusy(false);
+      return alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    }
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) return alertDialog(j.error ?? "That didn't go through. Try again.");
@@ -54,7 +60,13 @@ export default function MyHires({ initial, tab: tab0 }: { initial: MyHiresData; 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const r = await fetch("/api/my-hires/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...req, companyId, lines: Object.entries(qty).map(([productId, quantity]) => ({ productId: Number(productId), quantity })) }) });
+    let r: Response;
+    try {
+      r = await fetch("/api/my-hires/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...req, companyId, lines: Object.entries(qty).map(([productId, quantity]) => ({ productId: Number(productId), quantity })) }) });
+    } catch {
+      setBusy(false);
+      return alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    }
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) return alertDialog(j.error ?? "That didn't send. Try again.");

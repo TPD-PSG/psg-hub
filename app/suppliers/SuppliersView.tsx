@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 
 export type Supplier = {
   id: number; name: string; category: string;
@@ -81,14 +81,19 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
   async function save() {
     setSaving(true);
     const payload = { ...form, contactName: form.contactName || null, email: form.email || null, phone: form.phone || null, website: form.website || null, address: form.address || null, notes: form.notes || null };
-    if (editing) {
-      await fetch(`/api/suppliers/${editing.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    } else {
-      await fetch("/api/suppliers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    try {
+      if (editing) {
+        await fetch(`/api/suppliers/${editing.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      } else {
+        await fetch("/api/suppliers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      }
+      await load();
+      cancel();
+    } catch {
+      await alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    } finally {
+      setSaving(false);
     }
-    await load();
-    cancel();
-    setSaving(false);
   }
 
   async function del(id: number) {

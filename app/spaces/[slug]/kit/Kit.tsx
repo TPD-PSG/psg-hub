@@ -4,7 +4,7 @@
 // cables included). Search finds products by name, or a unit by its barcode: a handheld
 // scanner types the code and presses Enter.
 import { useEffect, useMemo, useState } from "react";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { groupByCategory, RENTAL_CATEGORIES, UNIT_STATUS } from "@/lib/rentals";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip, api, th, td } from "@/components/rentals/shared";
@@ -17,6 +17,8 @@ type Unit = { id: number; barcode: string; serial: string | null; status: string
 type Detail = Product & { units: Unit[]; checks: Check[]; hireLines: { id: number; quantity: number; hire: { id: number; number: string; title: string; status: string; outDate: string; returnDate: string } }[] };
 type Form = { id?: number; name: string; category: string; manufacturer: string; model: string; dayRate: string; weekRate: string; replacementCost: string; weightKg: string; powerW: string; isCase: boolean; notes: string; count: string; barcodes: string };
 
+// api() throws if the connection drops; treat that as a failure so busy is always cleared.
+const offline = () => { void alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; };
 const blank = (): Form => ({ name: "", category: "", manufacturer: "", model: "", dayRate: "", weekRate: "", replacementCost: "", weightKg: "", powerW: "", isCase: false, notes: "", count: "1", barcodes: "" });
 const num = (v: number | null) => (v == null ? "" : String(v));
 type Sites = { id: number; name: string; archived: boolean; locations: { id: number; name: string; archived: boolean }[] }[];
@@ -66,7 +68,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
     setBusy(true);
     const body = { name: form.name, category: form.category, manufacturer: form.manufacturer, model: form.model, dayRate: form.dayRate, weekRate: form.weekRate, replacementCost: form.replacementCost, weightKg: form.weightKg, powerW: form.powerW, isCase: form.isCase, notes: form.notes,
       ...(form.id ? {} : form.barcodes.trim() ? { barcodes: form.barcodes } : { count: form.count }) };
-    const r = await api<{ id: number }>(form.id ? `/api/rentals/products/${form.id}` : `${S}/products`, form.id ? "PATCH" : "POST", body);
+    const r = await api<{ id: number }>(form.id ? `/api/rentals/products/${form.id}` : `${S}/products`, form.id ? "PATCH" : "POST", body).catch(offline);
     setBusy(false);
     if (r) { setForm(null); await reload(); openProduct(r.id); }
   }
@@ -80,7 +82,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
     e.preventDefault();
     if (!open) return;
     setBusy(true);
-    const r = await api(`/api/rentals/products/${open.id}/units`, "POST", addUnits.barcodes.trim() ? { barcodes: addUnits.barcodes } : { count: addUnits.count });
+    const r = await api(`/api/rentals/products/${open.id}/units`, "POST", addUnits.barcodes.trim() ? { barcodes: addUnits.barcodes } : { count: addUnits.count }).catch(offline);
     setBusy(false);
     if (r) { setAddUnits({ count: "1", barcodes: "" }); openProduct(open.id); reload(); }
   }

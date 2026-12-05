@@ -88,7 +88,7 @@ export default function CrewTab({ prod, reload }: TabProps) {
         {prod.crew.length === 0 ? (
           <p className="text-center py-10" style={{ color: "var(--psg-muted)" }}>No crew assigned to this production yet.</p>
         ) : (
-          <div className="rounded-lg border overflow-hidden" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+          <div className="rounded-lg border overflow-x-auto" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
             <table className="w-full text-sm">
               <thead>
                 <tr style={{ borderBottom: "1px solid var(--psg-card-border)", backgroundColor: "rgba(255,255,255,0.03)" }}>
@@ -96,7 +96,7 @@ export default function CrewTab({ prod, reload }: TabProps) {
                   <th className="px-4 py-3 text-left font-medium text-white">Role on This Show</th>
                   <th className="px-4 py-3 text-left font-medium text-white">Dates</th>
                   <th className="px-4 py-3 text-left font-medium text-white">Booked</th>
-                  <th className="px-4 py-3 text-left font-medium text-white">Day Rate</th>
+                  <th className="px-4 py-3 text-left font-medium text-white">Day rate</th>
                   <th className="px-4 py-3 text-left font-medium text-white">Contact</th>
                   <th className="px-4 py-3 text-left font-medium text-white">Insurance</th>
                   <th className="px-4 py-3" />
@@ -150,7 +150,7 @@ export default function CrewTab({ prod, reload }: TabProps) {
       {showCrewForm && (
         <Modal title={editing ? "Edit their booking" : "Add Crew to Production"} onClose={closeForm}>
           <form onSubmit={saveCrewAssignment} className="space-y-3">
-            <F label="Crew Member *">
+            <F label="Crew member *">
               <select required disabled={!!editing} className={inp} style={inpStyle} value={crewForm.crewId} onChange={(e) => setForm({ crewId: e.target.value })}>
                 <option value="">— select —</option>
                 {allCrew.map((c) => (
@@ -173,13 +173,13 @@ export default function CrewTab({ prod, reload }: TabProps) {
               <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Their days come from the staffing coster. Change them on the coster.</p>
             ) : (
               <div className="grid grid-cols-2 gap-3">
-                <F label="Start Date"><input type="date" className={inp} style={inpStyle} value={crewForm.startDate} onChange={(e) => setForm({ startDate: e.target.value })} /></F>
-                <F label="End Date"><input type="date" className={inp} style={inpStyle} value={crewForm.endDate} onChange={(e) => setForm({ endDate: e.target.value })} /></F>
+                <F label="Start date"><input type="date" className={inp} style={inpStyle} value={crewForm.startDate} onChange={(e) => setForm({ startDate: e.target.value })} /></F>
+                <F label="End date"><input type="date" className={inp} style={inpStyle} value={crewForm.endDate} onChange={(e) => setForm({ endDate: e.target.value })} /></F>
               </div>
             )}
-            <F label={crewForm.bookedVia === "psg" ? "Day Rate (£), what PSG pays them" : "Day Rate (£), for reference"}><input type="number" step="0.01" className={inp} style={inpStyle} value={crewForm.dayRate} onChange={(e) => setForm({ dayRate: e.target.value })} /></F>
+            <F label={crewForm.bookedVia === "psg" ? "Day rate (£), what PSG pays them" : "Day rate (£), for reference"}><input type="number" step="0.01" className={inp} style={inpStyle} value={crewForm.dayRate} onChange={(e) => setForm({ dayRate: e.target.value })} /></F>
             <F label="Notes"><textarea rows={2} className={inp} style={inpStyle} value={crewForm.notes} onChange={(e) => setForm({ notes: e.target.value })} /></F>
-            <Btns onCancel={closeForm} label={editing ? "Save" : "Add to Production"} />
+            <Btns onCancel={closeForm} label={editing ? "Save" : "Add to production"} />
           </form>
         </Modal>
       )}

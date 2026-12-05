@@ -47,7 +47,14 @@ export default function TeamsPanel({ initial }: { initial: TeamsData | null }) {
 
   async function call(url: string, method: string, body?: object, done = "Saved") {
     setBusy(true); setMsg(null);
-    const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    let r: Response;
+    try {
+      r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    } catch {
+      setBusy(false);
+      setMsg({ ok: false, text: "Couldn't reach the Hub. Check your connection and try again." });
+      return false;
+    }
     const d = await r.json().catch(() => null);
     setBusy(false);
     if (d?.channels) setS(d);

@@ -52,8 +52,11 @@ export default function IncidentDetail({ incident, manage, lead, people, onChang
 
   async function call(url: string, method: string, body?: unknown) {
     setBusy(true);
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { alertDialog(d.error ?? "That didn't work"); return null; }
     if (d && d.id === i.id) onChange(d);
@@ -112,7 +115,7 @@ export default function IncidentDetail({ incident, manage, lead, people, onChang
               <label className="text-xs border rounded px-3 py-1.5 cursor-pointer hover:bg-white/5" style={{ ...muted, borderColor: "var(--psg-card-border)" }}>
                 {busy ? "Adding…" : "+ Add photos"}
                 <input type="file" accept="image/*" multiple className="hidden" disabled={busy}
-                  onChange={async e => { const files = e.target.files; e.target.value = ""; if (!files?.length) return; setBusy(true); const photos = await photosFrom(files, 4 - i.photos.length); setBusy(false); call(`/api/incidents/${i.id}/photos`, "POST", { photos }); }} />
+                  onChange={async e => { const files = e.target.files; e.target.value = ""; if (!files?.length) return; setBusy(true); let photos; try { photos = await photosFrom(files, 4 - i.photos.length); } catch { alertDialog("Couldn't read those photos. Try again."); return; } finally { setBusy(false); } call(`/api/incidents/${i.id}/photos`, "POST", { photos }); }} />
               </label>
             )}
           </div>

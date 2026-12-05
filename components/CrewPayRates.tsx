@@ -34,9 +34,12 @@ export default function CrewPayRates() {
 
   async function save() {
     setBusy(true);
-    const r = await fetch("/api/crew-pay-rates", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rates: rates!.map(({ position, dayRate, notes }) => ({ position, dayRate, notes })) }) });
+    // finally: the busy flag always resets, even if the network drops
+    let r: Response;
+    try { r = await fetch("/api/crew-pay-rates", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rates: rates!.map(({ position, dayRate, notes }) => ({ position, dayRate, notes })) }) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setBusy(false); }
     const d = await r.json().catch(() => ({}));
-    setBusy(false);
     if (!r.ok) { await alertDialog(d.error ?? "That didn't save"); return; }
     setRates(d.rates.map(row));
     setDirty(false);

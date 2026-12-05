@@ -23,6 +23,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const where = report.emailSubject && report.emailFrom
     ? { productionId: report.productionId, emailSubject: report.emailSubject, emailFrom: report.emailFrom }
     : { id: report.id };
+  // { preview: true }: how many would move, so the page can ask first (round 4 audit)
+  if (body.preview === true) return NextResponse.json({ count: await prisma.showReport.count({ where }) });
   const moved = await prisma.showReport.updateMany({ where, data: { productionId: to, productionMatched: true } });
   return NextResponse.json({ moved: moved.count, productionId: to });
 }

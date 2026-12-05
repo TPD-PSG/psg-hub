@@ -44,7 +44,14 @@ export default function JobView({ initial, seeMoney, me, staff, productions }: {
   }
   async function call(url: string, method: string, body?: unknown) {
     setBusy(true);
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    let res: Response;
+    try {
+      res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch {
+      setBusy(false);
+      await alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+      return false;
+    }
     setBusy(false);
     if (!res.ok) { await alertDialog((await res.json().catch(() => ({}))).error ?? "That didn't work"); return false; }
     return true;

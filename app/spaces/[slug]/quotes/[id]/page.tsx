@@ -11,7 +11,7 @@ import { staffPageOrMyWork } from "@/lib/spaceStaffPage";
 // The editor is built for the Hub's dark look; inside the space it sits on a charcoal panel
 const PANEL = {
   "--psg-card-bg": "#2f3236", "--psg-dark-bg": "#24272b", "--psg-card-border": "#4a4e55", "--psg-muted": "#c9ccd1",
-  "--psg-text": "#f5f2ec", "--psg-blue": "var(--tws-accent-ink)", background: "#1f2226", color: "#f5f2ec",
+  "--psg-text": "#f5f2ec", "--psg-blue": "var(--tws-accent-ink)", "--nl-accent-ink": "var(--tws-accent-on, #fff)", background: "#1f2226", color: "#f5f2ec",
 } as React.CSSProperties;
 
 export default async function SpaceQuotePage({ params }: { params: Promise<{ slug: string; id: string }> }) {

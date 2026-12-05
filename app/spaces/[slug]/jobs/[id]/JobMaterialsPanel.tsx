@@ -28,8 +28,11 @@ export default function JobMaterialsPanel({ space, base, jobId, parts, setParts,
     const ids = toOrder.filter(m => m.stockItemId && orderPick.has(m.id)).map(m => m.id);
     if (!ids.length) return alertDialog("Tick the lines picked from stock to book out.");
     setBusy(true);
-    const res = await fetch(`/api/jobs/${jobId}/book-out-materials`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ materialIds: ids }) });
-    setBusy(false);
+    let res: Response;
+    // A dropped connection clears busy and says so, rather than leaving the buttons stuck.
+    try { res = await fetch(`/api/jobs/${jobId}/book-out-materials`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ materialIds: ids }) }); }
+    catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't book them out");
     if (Array.isArray(d.parts)) setParts(d.parts);
@@ -41,8 +44,10 @@ export default function JobMaterialsPanel({ space, base, jobId, parts, setParts,
     if ([...orderPick].some(id => toOrder.find(m => m.id === id)?.stockItemId) && !(await confirmDialog("Some ticked lines are in stock. Order them anyway? (Use \"Book out from stock\" to use what's on the rack.)"))) return;
     if (!orderPick.size) return alertDialog("Tick the materials to order.");
     setBusy(true);
-    const res = await fetch(`/api/jobs/${jobId}/order-materials`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ materialIds: [...orderPick], submit, ...orderSup }) });
-    setBusy(false);
+    let res: Response;
+    try { res = await fetch(`/api/jobs/${jobId}/order-materials`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ materialIds: [...orderPick], submit, ...orderSup }) }); }
+    catch { return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(false); }
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return alertDialog(d.error ?? "Couldn't raise the purchase order");
     if (Array.isArray(d.parts)) setParts(d.parts);

@@ -19,6 +19,8 @@ const muted = { color: "var(--nl-text-muted)" } as const;
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const day = (iso: string | Date | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }) : "");
 
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+
 export default function BidResult({ t, initial, setOutcome }: { t: TenderDetail; initial: ResultData; setOutcome: (outcome: string) => Promise<boolean> }) {
   const [data, setData] = useState(initial);
   const [form, setForm] = useState(() => ({ ourScore: str(initial.ourScore), winnerScore: str(initial.winnerScore), priceRank: str(initial.priceRank), bidders: str(initial.bidders), feedback: initial.feedback ?? "" }));
@@ -31,7 +33,13 @@ export default function BidResult({ t, initial, setOutcome }: { t: TenderDetail;
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy("save"); setNote(null);
-    const res = await fetch(base, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, scores: Object.entries(scores).map(([id, s]) => ({ id: Number(id), ...s })) }) });
+    let res: Response;
+    try {
+      res = await fetch(base, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, scores: Object.entries(scores).map(([id, s]) => ({ id: Number(id), ...s })) }) });
+    } catch {
+      setBusy(null);
+      return void alertDialog(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) { void alertDialog(d.error ?? "That didn't save"); return; }
@@ -41,7 +49,13 @@ export default function BidResult({ t, initial, setOutcome }: { t: TenderDetail;
 
   async function makeDeal() {
     setBusy("deal");
-    const res = await fetch(`${base}/deal`, { method: "POST" });
+    let res: Response;
+    try {
+      res = await fetch(`${base}/deal`, { method: "POST" });
+    } catch {
+      setBusy(null);
+      return void alertDialog(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) { void alertDialog(d.error ?? "Couldn't make the deal"); return; }
@@ -58,7 +72,7 @@ export default function BidResult({ t, initial, setOutcome }: { t: TenderDetail;
           <div className="flex flex-wrap gap-2">
             {(["won", "lost", "withdrawn"] as const).map(o => (
               <button key={o} type="button" className={`nl-btn ${o === "won" ? "nl-btn-primary" : "nl-btn-outline"}`} disabled={!!busy}
-                onClick={async () => { setBusy(o); await setOutcome(o); setBusy(null); }}>{OUTCOME_LABEL[o]}</button>
+                onClick={async () => { setBusy(o); try { await setOutcome(o); } catch { void alertDialog(OFFLINE); } finally { setBusy(null); } }}>{OUTCOME_LABEL[o]}</button>
             ))}
           </div>
         ) : <p className="m-0 text-sm" style={muted}>Directors and BD record the result.</p>}

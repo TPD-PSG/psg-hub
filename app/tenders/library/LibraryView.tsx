@@ -42,9 +42,17 @@ const dayInput = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "
 const muted = { color: "var(--nl-text-muted)" } as const;
 const area: React.CSSProperties = { ...inp, minHeight: 90, resize: "vertical", lineHeight: 1.5 };
 
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+
 /** Send a change; the server answers with the whole library. Returns an error message or null. */
 async function send(url: string, method: string, body: unknown, onData: (d: LibraryPageData) => void): Promise<string | null> {
-  const res = await fetch(url, body instanceof FormData ? { method, body } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  // A network failure comes back as a message too, so callers' busy flags always reset.
+  let res: Response;
+  try {
+    res = await fetch(url, body instanceof FormData ? { method, body } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    return OFFLINE;
+  }
   const d = await res.json().catch(() => ({}));
   if (!res.ok) return d.error ?? "That didn't save";
   onData(d.library ?? d);
@@ -306,7 +314,13 @@ function CaseForm({ c, data, onClose, setData, onCreated }: { c: Case | null; da
       if (e2) return setErr(e2);
       return onClose();
     }
-    const res = await fetch("/api/tenders/library/cases", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    let res: Response;
+    try {
+      res = await fetch("/api/tenders/library/cases", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    } catch {
+      setBusy(false);
+      return setErr(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setErr(d.error ?? "That didn't save");
@@ -576,7 +590,13 @@ function CvForm({ c, staff, onClose, setData, onCreated }: { c: Cv | null; staff
       if (e2) return setErr(e2);
       return onClose();
     }
-    const res = await fetch("/api/tenders/library/cvs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    let res: Response;
+    try {
+      res = await fetch("/api/tenders/library/cvs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    } catch {
+      setBusy(false);
+      return setErr(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setErr(d.error ?? "That didn't save");

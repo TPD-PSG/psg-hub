@@ -3,11 +3,14 @@
 // Packages: a ready-made group of products (e.g. "Small PA": 2 tops, 2 subs, a desk and cables).
 // Adding one to a hire adds its products as lines, which can then be changed for that hire.
 import { useState } from "react";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, api } from "@/components/rentals/shared";
 import { gbp, type RentalsData, type Pkg } from "@/components/rentals/format";
 import LineEditor, { type EditLine } from "@/components/rentals/LineEditor";
+
+// api() throws if the connection drops; treat that as a failure so busy is always cleared.
+const offline = () => { void alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; };
 
 export default function Packages({ initial }: { initial: RentalsData }) {
   const [data, setData] = useState(initial);
@@ -22,7 +25,7 @@ export default function Packages({ initial }: { initial: RentalsData }) {
     if (!form) return;
     setBusy(true);
     const body = { name: form.name, description: form.description, items: form.items.filter(i => i.quantity > 0) };
-    const ok = await api(form.id ? `/api/rentals/packages/${form.id}` : `/api/spaces/${space.slug}/rentals/packages`, form.id ? "PATCH" : "POST", body);
+    const ok = await api(form.id ? `/api/rentals/packages/${form.id}` : `/api/spaces/${space.slug}/rentals/packages`, form.id ? "PATCH" : "POST", body).catch(offline);
     setBusy(false);
     if (ok) { setForm(null); reload(); }
   }

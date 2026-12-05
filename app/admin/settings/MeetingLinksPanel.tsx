@@ -33,7 +33,7 @@ export default function MeetingLinksPanel() {
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <section className="rounded-lg border p-4 space-y-2" style={btnStyle} aria-label="Teams">
-          <h3 className="text-sm font-semibold text-white">Teams {s.teams.ready ? <span style={{ color: "#6ee7b7" }}>✓ On</span> : <span style={muted}>· Off</span>}</h3>
+          <h3 className="text-sm font-semibold text-white">Teams {s.teams.ready ? <span style={{ color: "#6ee7b7" }}><span aria-hidden className="inline-block w-2 h-2 rounded-full mr-1 align-middle" style={{ backgroundColor: "#6ee7b7" }} />On</span> : <span style={muted}>· Off</span>}</h3>
           <p className="text-xs" style={muted}>{s.teams.ready
             ? "The Hub makes the Teams meeting in the organiser's Outlook calendar (they host it)."
             : s.teams.microsoft365
@@ -42,7 +42,7 @@ export default function MeetingLinksPanel() {
           {s.teams.ready && <button type="button" disabled={busy} onClick={() => check("teams")} className={btn} style={btnStyle}>Check it works</button>}
         </section>
         <section className="rounded-lg border p-4 space-y-2" style={btnStyle} aria-label="Zoom">
-          <h3 className="text-sm font-semibold text-white">Zoom {s.zoom.ready ? <span style={{ color: "#6ee7b7" }}>✓ On</span> : <span style={muted}>· Off</span>}</h3>
+          <h3 className="text-sm font-semibold text-white">Zoom {s.zoom.ready ? <span style={{ color: "#6ee7b7" }}><span aria-hidden className="inline-block w-2 h-2 rounded-full mr-1 align-middle" style={{ backgroundColor: "#6ee7b7" }} />On</span> : <span style={muted}>· Off</span>}</h3>
           <p className="text-xs" style={muted}>{s.zoom.ready
             ? "The Hub makes the Zoom meeting on PSG's account. Organisers with a Zoom user on the account host their own; others are hosted by ZOOM_HOST_EMAIL (or the account owner)."
             : "To switch this on: in the Zoom App Marketplace make a Server-to-Server OAuth app with the scopes to create, update and delete meetings and read users, then add ZOOM_ACCOUNT_ID, ZOOM_CLIENT_ID and ZOOM_CLIENT_SECRET in Railway › Variables."}</p>

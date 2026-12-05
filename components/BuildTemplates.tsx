@@ -26,19 +26,26 @@ export default function BuildTemplates<P>({ jobId, slug, hasParts, me, onParts }
   }
   async function post(url: string, body: unknown) {
     setBusy(true);
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    setBusy(false);
+    // finally: the busy flag always resets; a network failure shows a message and returns null
+    let res: Response;
+    try { res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; }
+    finally { setBusy(false); }
     return { res, d: await res.json().catch(() => ({})) };
   }
   async function add(e: React.FormEvent) {
     e.preventDefault();
-    const { res, d } = await post(`/api/jobs/${jobId}/apply-template`, { templateId: pick.templateId, units: pick.units });
+    const r = await post(`/api/jobs/${jobId}/apply-template`, { templateId: pick.templateId, units: pick.units });
+    if (!r) return;
+    const { res, d } = r;
     if (!res.ok) return alertDialog(d.error ?? "Couldn't add it");
     onParts(d); setMode(null);
   }
   async function saveIt(e: React.FormEvent, replace = false) {
     e.preventDefault();
-    const { res, d } = await post(`/api/jobs/${jobId}/build-template`, { ...save, replace });
+    const r = await post(`/api/jobs/${jobId}/build-template`, { ...save, replace });
+    if (!r) return;
+    const { res, d } = r;
     if (res.status === 409 && d.exists) {
       if (await confirmDialog(`There's already a template called "${save.name}". Replace it with this build?`)) return saveIt(e, true);
       return;

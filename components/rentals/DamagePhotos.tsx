@@ -39,8 +39,11 @@ export default function DamagePhotos({ photos, target, onChange, showUnit = fals
     e.target.value = "";
     if (!target || !files.length) return;
     setBusy(true);
-    const ok = await uploadPhotos(target, files);
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let ok: boolean;
+    try { ok = await uploadPhotos(target, files); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setBusy(false); }
     if (ok) onChange();
   }
   async function remove(p: PhotoRow) {

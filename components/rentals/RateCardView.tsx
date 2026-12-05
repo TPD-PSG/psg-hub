@@ -1,6 +1,7 @@
 "use client";
 // The hire rate card on screen (staff in the Rentals space, and client logins), with a PDF download.
 import { useMemo, useState } from "react";
+import { alertDialog } from "@/components/Dialogs";
 import { groupByCategory } from "@/lib/rentals";
 import { downloadRateCardPDF, type RateCard } from "@/lib/rateCardPdf";
 import { rateLabel } from "@/lib/crewRates";
@@ -20,7 +21,7 @@ export default function RateCardView({ data, pick }: { data: RateCard; pick?: { 
       <div className="flex gap-2 flex-wrap items-center">
         <label htmlFor="rc-q" className="sr-only">Search the rate card</label>
         <input id="rc-q" style={{ ...input, flex: 1, minWidth: 180 }} value={q} onChange={e => setQ(e.target.value)} placeholder="Search the rate card" />
-        <button type="button" style={btnSolid} disabled={busy} onClick={async () => { setBusy(true); await downloadRateCardPDF(data); setBusy(false); }}>Download PDF</button>
+        <button type="button" style={btnSolid} disabled={busy} onClick={async () => { setBusy(true); try { await downloadRateCardPDF(data); } catch { alertDialog("Couldn't make the PDF. Try again."); } finally { setBusy(false); } }}>Download PDF</button>
       </div>
       <p className="text-xs" style={muted}>Prices per item, ex VAT. A week costs the week rate; extra days cost the day rate, never more than another week.{(data.crew?.length ?? 0) > 0 ? " Crew are priced per person, ex VAT." : ""}</p>
       {data.products.length === 0 ? <p className="text-sm" style={muted}>Nothing on the rate card yet: kit shows here once it has a day or week rate.</p> : (

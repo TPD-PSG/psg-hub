@@ -47,8 +47,11 @@ export default function Equipment({ slug, myName }: { slug: string; myName: stri
 
   async function call(url: string, method: string, body?: unknown) {
     setBusy(true);
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let res: Response;
+    try { res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; }
+    finally { setBusy(false); }
     const x = await res.json().catch(() => ({}));
     if (!res.ok) { alertDialog(x.error ?? "That didn't work"); return null; }
     if (x.items) setD(x);

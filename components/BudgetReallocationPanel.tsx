@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 
 type BudgetLine = { id: number; department: string; description: string };
@@ -64,9 +64,12 @@ export default function BudgetReallocationPanel({
 
   const load = useCallback(async () => {
     setLoading(true);
-    const data = await fetch(`/api/budget-reallocation?productionId=${productionId}`).then(r => r.json());
-    if (Array.isArray(data)) setVariations(data);
-    setLoading(false);
+    // finally: the busy flags always reset, even if the network drops
+    try {
+      const data = await fetch(`/api/budget-reallocation?productionId=${productionId}`).then(r => r.json());
+      if (Array.isArray(data)) setVariations(data);
+    } catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setLoading(false); }
   }, [productionId]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads when the production changes; shows the loading state first
@@ -77,27 +80,29 @@ export default function BudgetReallocationPanel({
     const validItems = items.filter(i => i.budgetLineId && i.amount);
     if (validItems.length === 0) return;
     setSaving(true);
-    await fetch("/api/budget-reallocation", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        productionId,
-        type: form.type,
-        title: form.title,
-        justification: form.justification,
-        clientRef: form.clientRef,
-        notes: form.notes,
-        items: validItems.map(i => ({
-          budgetLineId: Number(i.budgetLineId),
-          amount: Number(i.amount),
-          note: i.note || null,
-        })),
-      }),
-    });
+    try {
+      await fetch("/api/budget-reallocation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productionId,
+          type: form.type,
+          title: form.title,
+          justification: form.justification,
+          clientRef: form.clientRef,
+          notes: form.notes,
+          items: validItems.map(i => ({
+            budgetLineId: Number(i.budgetLineId),
+            amount: Number(i.amount),
+            note: i.note || null,
+          })),
+        }),
+      });
+    } catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return; }
+    finally { setSaving(false); }
     setForm(BLANK_FORM);
     setItems([{ ...BLANK_ITEM }]);
     setShowForm(false);
-    setSaving(false);
     load();
   }
 

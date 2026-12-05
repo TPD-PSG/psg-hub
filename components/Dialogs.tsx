@@ -47,6 +47,9 @@ export function alertDialog(message: string): Promise<void> {
 export function DialogHost() {
   const [queue, setQueue] = useState<Request[]>([]);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const backTo = useRef<HTMLElement | null>(null);
   const current = queue[0];
 
   useEffect(() => {
@@ -56,7 +59,19 @@ export function DialogHost() {
     return () => { show = null; };
   }, []);
 
-  useEffect(() => { if (current) confirmRef.current?.focus(); }, [current]);
+  // A dangerous action starts on Cancel, so Enter can't delete by accident; focus goes back where it
+  // was when the dialog closes (round 4 audit)
+  useEffect(() => {
+    if (!current) return;
+    if (!backTo.current && document.activeElement instanceof HTMLElement) backTo.current = document.activeElement;
+    (current.danger && cancelRef.current ? cancelRef.current : confirmRef.current)?.focus();
+  }, [current]);
+  useEffect(() => {
+    if (current || !backTo.current) return;
+    const el = backTo.current;
+    backTo.current = null;
+    if (el.isConnected) el.focus();
+  }, [current]);
 
   if (!current) return null;
   const close = (ok: boolean) => { current.resolve(ok); setQueue(q => q.slice(1)); };
@@ -67,9 +82,20 @@ export function DialogHost() {
       style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
       onMouseDown={e => { if (e.target === e.currentTarget) close(false); }}
       // stopPropagation: Escape cancels only this dialog, not a Modal underneath it
-      onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); close(false); } }}
+      onKeyDown={e => {
+        if (e.key === "Escape") { e.stopPropagation(); close(false); return; }
+        // Tab stays inside the dialog
+        if (e.key === "Tab" && boxRef.current) {
+          const items = [...boxRef.current.querySelectorAll<HTMLElement>("button")];
+          if (!items.length) return;
+          const first = items[0], last = items[items.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      }}
     >
       <div
+        ref={boxRef}
         role={current.kind === "confirm" ? "alertdialog" : "dialog"}
         aria-modal="true"
         aria-describedby="psg-dialog-message"
@@ -80,7 +106,7 @@ export function DialogHost() {
         <p id="psg-dialog-message" className="text-sm leading-relaxed text-white whitespace-pre-line">{current.message}</p>
         <div className="flex justify-end gap-2">
           {current.kind === "confirm" && (
-            <button type="button" onClick={() => close(false)}
+            <button ref={cancelRef} type="button" onClick={() => close(false)}
               className="px-4 py-2 rounded text-sm border hover:bg-white/5 transition-colors"
               style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
               {current.cancelLabel}

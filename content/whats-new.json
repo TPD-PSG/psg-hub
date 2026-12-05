@@ -1,5 +1,53 @@
 [
  {
+  "key": "buttons-never-stuck",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "hub",
+  "title": "Buttons no longer stick on “Saving…” when the signal drops",
+  "summary": "Across the Hub, warehouse scanners and the workshop tablet, a save that can't reach the Hub now says so and gives you the button back, instead of staying stuck. Approving leave, renaming stock places and taking a task now show that they're saving and when they're done.",
+  "link": "/whats-new"
+ },
+ {
+  "key": "phones-and-tablets",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "hub",
+  "title": "Easier on phones and tablets",
+  "summary": "Edit and Remove buttons that used to appear only on mouse hover now show on touch screens. The crew and accommodation tables and the Finance tabs scroll sideways instead of cutting off, the planner keeps names in view, and tapping a clash or a busy time says what it is. Small buttons are bigger.",
+  "link": "/planner"
+ },
+ {
+  "key": "venues-faster",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "productions",
+  "title": "The Venues page opens much faster",
+  "summary": "Venues now loads just the list, and each venue's tech spec, notes and contacts load when you open it.",
+  "link": "/venues"
+ },
+ {
+  "key": "report-move-asks",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "productions",
+  "title": "Moving a show report says how many will move",
+  "summary": "Moving a report to another show now asks first, saying how many reports from that email will go with it (such as a matinee and an evening), and shows that it's moving.",
+  "link": "/productions"
+ },
+ {
+  "key": "safety-quotes-readable",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "tws",
+  "title": "Buttons on the Safety page and quotes editor are readable again",
+  "summary": "In company spaces, buttons on the Safety page and in the quotes editor had dark text on a dark button. They now use a light text colour that reads clearly.",
+  "link": "/spaces/tws"
+ },
+ {
+  "key": "login-and-dialogs",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "hub",
+  "title": "Safer delete boxes and a clearer sign-in",
+  "summary": "Delete and remove confirmations now start on Cancel, so pressing Enter can't delete by accident, and keyboard focus stays in the box. The sign-in page works better with screen readers, Get help is a proper button, and it tells you if the Hub can't be reached.",
+  "link": "/whats-new"
+ },
+ {
   "key": "bid-deadline-uk-time",
   "shippedAt": "2026-12-05T23:00:00Z",
   "area": "tenders",

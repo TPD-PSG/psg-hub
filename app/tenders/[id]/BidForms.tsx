@@ -30,8 +30,16 @@ type ReadResult = { at: string; ok: true; formId: number; fields: number; source
 const muted = { color: "var(--nl-text-muted)" } as const;
 const linkBtn = { background: "none", border: 0, cursor: "pointer", padding: 0 } as const;
 
+const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
+
 async function send(url: string, method: string, body: unknown, onData: (d: FormsData) => void): Promise<string | null> {
-  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  // A network failure comes back as a message too, so callers' busy flags always reset.
+  let res: Response;
+  try {
+    res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    return OFFLINE;
+  }
   const d = await res.json().catch(() => ({}));
   if (!res.ok) return d.error ?? "That didn't save";
   if ("forms" in d) onData(d);
@@ -80,7 +88,13 @@ export default function BidForms({ t, initial }: { t: TenderDetail; initial: For
   }
   async function refresh() {
     setBusy("refresh");
-    const res = await fetch(`${base}/refresh`, { method: "POST" });
+    let res: Response;
+    try {
+      res = await fetch(`${base}/refresh`, { method: "POST" });
+    } catch {
+      setBusy(null);
+      return alertDialog(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) return alertDialog(d.error ?? "Couldn't refresh");
@@ -99,7 +113,13 @@ export default function BidForms({ t, initial }: { t: TenderDetail; initial: For
   async function download() {
     if (!form) return;
     setBusy("download");
-    const res = await fetch(`${base}/${form.id}/download`);
+    let res: Response;
+    try {
+      res = await fetch(`${base}/${form.id}/download`);
+    } catch {
+      setBusy(null);
+      return alertDialog(OFFLINE);
+    }
     setBusy(null);
     if (!res.ok) { const d = await res.json().catch(() => ({})); return alertDialog(d.error ?? "Couldn't fill in the form"); }
     const placed = Number(res.headers.get("X-Placed") ?? 0), missed = Number(res.headers.get("X-Missed") ?? 0);
@@ -270,7 +290,13 @@ function AddForm({ t, data, onClose, onCreated, onReading }: { t: TenderDetail; 
   const base = `/api/tenders/${t.id}/forms`;
   async function create(body: Record<string, unknown>) {
     setBusy(true);
-    const res = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let res: Response;
+    try {
+      res = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } catch {
+      setBusy(false);
+      return setErr(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setErr(d.error ?? "Couldn't add it");
@@ -279,7 +305,13 @@ function AddForm({ t, data, onClose, onCreated, onReading }: { t: TenderDetail; 
   }
   async function read() {
     setBusy(true);
-    const res = await fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: docId }) });
+    let res: Response;
+    try {
+      res = await fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: docId }) });
+    } catch {
+      setBusy(false);
+      return setErr(OFFLINE);
+    }
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setErr(d.error ?? "Couldn't start reading it");

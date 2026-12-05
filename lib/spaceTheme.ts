@@ -31,6 +31,7 @@ export function spaceTokens(color: string | null): Record<string, string> {
     "--tws-night": "#1f2226", "--tws-char": "#2f3236", "--tws-char-hi": "#3a3e44", "--tws-nav-ink": "#d9d4cb", "--tws-night-muted": "#c9ccd1",
     "--tws-accent": accent,
     "--tws-accent-ink": withLightness(accent, 0.33, 0.45), // links and labels on the light ground
+    "--tws-accent-on": "#ffffff", // text on a button filled with --tws-accent-ink
     "--tws-accent-light": withLightness(accent, 0.78, 0.5), // on the dark top bar
     "--tws-warn-bg": "#fff6e5", "--tws-warn-line": "#e3c48f", "--tws-warn-ink": "#7a4a12",
     "--tws-bad-bg": "#fbe9e5", "--tws-bad-line": "#d99a8c", "--tws-bad-ink": "#a3361f",
@@ -50,7 +51,7 @@ export function psgSpaceTokens(): Record<string, string> {
     "--tws-ink": "#ffffff", "--tws-muted": "#aeb7e0",
     "--tws-night": "#000c3b", "--tws-char": "#c9d2f0", "--tws-char-hi": "#1a2466", "--tws-nav-ink": "#c9d2f0", "--tws-night-muted": "#aeb7e0",
     "--tws-on-char": "#000c3b", "--tws-field": "#070b33", "--tws-soft-ink": "#aeb7e0", "--tws-bar-ink": "#ffffff",
-    "--tws-accent": "#3d44d4", "--tws-accent-ink": "#c9d2f0", "--tws-accent-light": "#243088",
+    "--tws-accent": "#3d44d4", "--tws-accent-ink": "#c9d2f0", "--tws-accent-on": "#000c3b", "--tws-accent-light": "#243088",
     "--tws-warn-bg": "#2a2410", "--tws-warn-line": "#c99a3a", "--tws-warn-ink": "#f2c46b",
     "--tws-bad-bg": "#3a1620", "--tws-bad-line": "#ffb4a8", "--tws-bad-ink": "#ffb4a8",
     colorScheme: "dark",

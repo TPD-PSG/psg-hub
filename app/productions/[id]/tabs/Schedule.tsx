@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import ExportMenu from "@/components/ExportMenu";
 import { exportSchedulePDF, exportScheduleXLSX } from "@/lib/exports";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { F, Modal, Btns, inp, inpStyle, fmtDate, fmtTime, sendJson, useList, type PerfOverride, type PerfSchedule, type TabProps } from "../shared";
 
 type KeyDate = { id: number; type: string; label: string | null; startDate: string; endDate: string | null; notes: string | null };
@@ -275,7 +275,12 @@ function PerformanceSchedulePanel({
 
   async function savePattern() {
     setSaving(true);
-    await sendJson(`/api/productions/${productionId}/performance-schedule`, "PUT", { weekPattern, matineePattern });
+    try {
+      await sendJson(`/api/productions/${productionId}/performance-schedule`, "PUT", { weekPattern, matineePattern });
+    } catch {
+      setSaving(false);
+      return void alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+    }
     setSaving(false);
     onSave();
   }

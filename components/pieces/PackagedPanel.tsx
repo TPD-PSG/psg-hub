@@ -39,8 +39,11 @@ export default function PackagedPanel({ jobId, labelsBase, onChange }: { jobId: 
 
   async function call(url: string, method: string, body?: unknown, fd?: FormData) {
     setBusy(true);
-    const r = await fetch(url, { method, headers: fd || body === undefined ? undefined : { "Content-Type": "application/json" }, body: fd ?? (body === undefined ? undefined : JSON.stringify(body)) });
-    setBusy(false);
+    // finally: the busy flag always resets, even if the network drops
+    let r: Response;
+    try { r = await fetch(url, { method, headers: fd || body === undefined ? undefined : { "Content-Type": "application/json" }, body: fd ?? (body === undefined ? undefined : JSON.stringify(body)) }); }
+    catch { alertDialog("Couldn't reach the Hub. Check your connection and try again."); return false; }
+    finally { setBusy(false); }
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { await alertDialog(d.error ?? "That didn't work"); return false; }
     setData(d); onChange?.();

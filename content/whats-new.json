@@ -4,7 +4,7 @@
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "quotes_crew",
   "title": "Crew expenses: the sheet, the client's bill and the crew invoice",
-  "summary": "Each job number on Crew expenses now has an Expenses sheet (PDF) laid out like Crewing's spreadsheet, and a button to put the approved claims on the client's bill with the 2.5% recharge: on a hire they're added to its travel and stay; otherwise a draft sales invoice waits in Finance. When a freelancer's invoice is filed from Emailed invoices, their approved expenses are added to what they should be charging, and the claims are marked as paid on it.",
+  "summary": "Each job number on Crew expenses now has its Staff Expenses Sheet, laid out like Crewing's template, as a PDF or an Excel file (with the same formulas), and a button to put the approved claims on the client's bill with the 2.5% recharge: on a hire they're added to its travel and stay; otherwise a draft sales invoice waits in Finance. When a freelancer's invoice is filed from Emailed invoices, their approved expenses are added to what they should be charging, and the claims are marked as paid on it.",
   "link": "/crew-expenses"
  },
  {

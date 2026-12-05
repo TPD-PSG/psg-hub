@@ -14,15 +14,15 @@ export default () => run("crew-expenses-bill", async ({ db, users, login, result
     // ── The sheet, on its own ──────────────────────────────────────────────
     const S = await import("../lib/crewExpenseSheet.ts");
     const claims = [
-      { crew: "Lez Moore", shift: "Load In", kind: "mileage", amount: 204.6, fromPlace: "Home", toPlace: "B1", miles: 186, returnTrip: true, status: "approved" },
-      { crew: "Lez Moore", shift: "load in", kind: "other", amount: 10, status: "approved" },
+      { crew: "Lez Moore", shift: "Load In", kind: "mileage", amount: 204.6, fromPlace: "Home", toPlace: "B1", miles: 186, returnTrip: true, mileRate: 0.55, status: "approved" },
+      { crew: "Lez Moore", shift: "load in", kind: "other", amount: 10, description: "Parking", status: "approved" },
       { crew: "Lez Moore", shift: "Load Out", kind: "train", amount: 40, status: "approved" },
       { crew: "Sam Testing", shift: null, job: { role: "LX", date: "2026-12-01" }, kind: "train", amount: 60.5, status: "approved" },
       { crew: "Sam Testing", shift: null, kind: "train", amount: 99, status: "submitted" },
     ];
     const sh = S.expenseSheet(claims, 2.5);
     ok(sh.rows.length === 3 && sh.rows[0].mileage === 204.6 && sh.rows[0].other === 10 && sh.rows[0].total === 214.6 && sh.rows[0].recharge === 219.97, "a row per person per shift (the same shift whatever its case): train, mileage, expenses, total and +2.5%");
-    ok(sh.rows[0].mileageNote === "Home to B1 (186 miles/way) Return", "mileage written as Crewing write it");
+    ok(sh.rows[0].mileageNote === "Home to B1 (186 Miles/way)\nReturn" && sh.rows[0].mileageSum === "(186*2)*0.55" && sh.rows[0].otherNote === "Parking", "mileage written as Crewing write it, with its sum, and what each cost was");
     ok(sh.rows[2].shift === "LX" && !sh.rows.some(r => r.total === 99), "no shift given: the booking's role; only approved claims");
     ok(sh.totals.total === 315.1 && sh.totals.train === 100.5 && sh.totals.recharge === 322.98, "totals, and the recharge on the total");
 

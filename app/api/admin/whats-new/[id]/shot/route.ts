@@ -31,8 +31,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const ext = kindOf(buf);
   if (!ext) return NextResponse.json({ error: "A PNG, JPG or WebP picture, please" }, { status: 400 });
   const name = `${randomBytes(16).toString("hex")}.${ext}`;
-  await mkdir(SHOT_DIR, { recursive: true });
-  await writeFile(join(SHOT_DIR, name), buf);
+  try {
+    await mkdir(SHOT_DIR, { recursive: true });
+    await writeFile(join(SHOT_DIR, name), buf);
+  } catch (e) {
+    console.error("[whats-new] screenshot", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "The picture couldn't be saved. Try again, or ask for help on the Help desk." }, { status: 500 });
+  }
   if (n.screenshot) await unlink(join(SHOT_DIR, n.screenshot)).catch(() => {});
   const saved = await prisma.releaseNote.update({ where: { id: n.id }, data: { screenshot: name } });
   return NextResponse.json({ note: adminNote(saved) });

@@ -4,6 +4,7 @@
 // see a poll in the Hub; the link shows only that poll.
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { linksReady } from "@/lib/onlineMeetings";
 import { mailConfigured, sendEmail } from "@/lib/mail";
 import { showWhere, type AskViewer } from "@/lib/askData";
 import { LENGTHS, STARTER_TEMPLATES, bestSlot, cleanName, cleanTemplateInvitees, isWhere, daySpan, isExpired, lengthText, pollIcs, sameName, scoreSlots, slotText, votingState, whereLine, type Answer, type BusyItem } from "./meetingPollsCore.ts";
@@ -70,10 +71,10 @@ export function pollResults(p: PollRow, me: { userId: number; role: string }) {
       id: p.id, code: p.code, title: p.title, lengthMins: p.lengthMins, whereKind: p.whereKind, whereText: p.whereText, note: p.note,
       closesAt: p.closesAt?.toISOString() ?? null, ifNeedBe: p.ifNeedBe, showVotes: p.showVotes, linkOn: p.linkOn, status: p.status,
       confirmedSlotId: p.confirmedSlotId, createdAt: p.createdAt.toISOString(), owner: { id: p.owner.id, name: p.owner.name }, production: p.production ? { id: p.production.id, name: p.production.name } : null, meetingId: p.meetingId,
-      videoLink: p.videoLink, confirmedAt: p.confirmedAt?.toISOString() ?? null,
+      videoLink: p.videoLink, confirmedAt: p.confirmedAt?.toISOString() ?? null, onlineProvider: p.onlineProvider,
     },
     // Who the invite goes to (names only): the organiser can see who'll get an email and who won't
-    ...(canRunPoll(p, me) ? { invite: inviteSummary(p) } : {}),
+    ...(canRunPoll(p, me) ? { invite: inviteSummary(p), autoLinks: linksReady() } : {}),
     slots: p.slots.map(s => ({ id: s.id, startAt: s.startAt.toISOString() })),
     scores, bestSlotId: best?.slotId ?? null,
     people,
@@ -140,7 +141,9 @@ export function inviteRecipients(p: PollRow) {
     const e = email?.trim().toLowerCase();
     if (e && !out.has(e)) out.set(e, { name, email: e, userId });
   };
-  add(p.owner.name, p.owner.email, p.owner.id);
+  // Stage 5: a Teams meeting the Hub made is already in its host's Outlook calendar, so they don't need the invite too
+  const hostHasIt = p.onlineProvider === "teams" && !!p.onlineHost && p.onlineHost.toLowerCase() === p.owner.email?.trim().toLowerCase();
+  if (!hostHasIt) add(p.owner.name, p.owner.email, p.owner.id);
   for (const i of p.invitees) add(i.user?.name ?? i.name, i.user?.email ?? i.email, i.userId);
   return [...out.values()];
 }

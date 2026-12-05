@@ -3933,6 +3933,10 @@ model MeetingPoll {
   // Stage 4: remind people who haven't voted (by hand, or the day before voting closes)
   autoRemind      Boolean              @default(true)
   remindedAt      DateTime?
+  // Stage 5: the Teams or Zoom meeting the Hub made (so it can move or delete it): provider, its id, who hosts it
+  onlineProvider String?
+  onlineId       String?
+  onlineHost     String?
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
   slots           MeetingPollSlot[]

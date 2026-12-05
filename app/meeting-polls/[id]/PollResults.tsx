@@ -12,8 +12,9 @@ import { ANSWER_LABEL, WHERE_LABEL, lengthText, slotText, type Answer, type Wher
 type Person = { key: string; name: string; userId: number | null; inviteeId: number | null; must: boolean; voted: boolean; answers: Record<number, Answer> };
 type Score = { slotId: number; yes: number; maybe: number; no: number; mustMissing: number; rank: number };
 export type Results = {
-  poll: { id: number; code: string; title: string; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; closesAt: string | null; ifNeedBe: boolean; showVotes: boolean; linkOn: boolean; status: string; confirmedSlotId: number | null; createdAt: string; owner: { id: number; name: string }; production: { id: number; name: string } | null; videoLink: string | null; confirmedAt: string | null; meetingId: number | null };
+  poll: { id: number; code: string; title: string; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; closesAt: string | null; ifNeedBe: boolean; showVotes: boolean; linkOn: boolean; status: string; confirmedSlotId: number | null; createdAt: string; owner: { id: number; name: string }; production: { id: number; name: string } | null; videoLink: string | null; confirmedAt: string | null; meetingId: number | null; onlineProvider: string | null };
   invite?: { to: string[]; noEmail: string[]; mailOn: boolean };
+  autoLinks?: { teams: boolean; zoom: boolean };
   slots: { id: number; startAt: string }[]; scores: Score[]; bestSlotId: number | null; people: Person[];
   votedCount: number; invitedCount: number;
   me: { canRun: boolean; canVote: boolean; myAnswers: Record<number, Answer> };
@@ -47,7 +48,7 @@ export default function PollResults({ initial }: { initial: Results }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   // Confirming a time (or editing the confirmed meeting): which time, the link or address, and whether to email
-  const [confirming, setConfirming] = useState<{ slotId: number | null; videoLink: string; whereText: string; email: boolean } | null>(null);
+  const [confirming, setConfirming] = useState<{ slotId: number | null; videoLink: string; whereText: string; email: boolean; makeLink: boolean; paste: boolean } | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const p = r.poll;
   const origin = useSyncExternalStore(() => () => {}, () => window.location.origin, () => "");
@@ -76,13 +77,19 @@ export default function PollResults({ initial }: { initial: Results }) {
   async function change(body: Record<string, unknown>, ask?: string) {
     if (ask && !(await confirmDialog(ask))) return;
     const j = await call(`/api/meeting-polls/${p.id}`, "PATCH", body);
-    if (j) { setR(j); setSent(sentText(j.sent ?? null)); }
+    if (j) { setR(j); setSent(sentText(j.sent ?? null)); if (j.linkError) await alertDialog(j.linkError); }
     return j;
   }
-  const openConfirm = (slotId: number | null) => { setSent(null); setConfirming({ slotId, videoLink: p.videoLink ?? "", whereText: p.whereText ?? "", email: true }); };
+  // Stage 5: the Hub can make the Teams or Zoom link (if set up); a link the Hub made moves with the time
+  const canAuto = VIDEO.has(p.whereKind) && !!r.autoLinks?.[p.whereKind as "teams" | "zoom"];
+  const app = p.whereKind === "zoom" ? "Zoom" : "Teams";
+  const openConfirm = (slotId: number | null) => { setSent(null); setConfirming({ slotId, videoLink: p.videoLink ?? "", whereText: p.whereText ?? "", email: true, makeLink: canAuto && !p.videoLink, paste: false }); };
   async function sendConfirm() {
     if (!confirming) return;
-    const where = VIDEO.has(p.whereKind) ? { videoLink: confirming.videoLink } : { whereText: confirming.whereText };
+    const auto = !p.onlineProvider && confirming.makeLink && !confirming.paste;
+    const where = !VIDEO.has(p.whereKind) ? { whereText: confirming.whereText }
+      : p.onlineProvider && !confirming.paste ? { videoLink: p.videoLink } // keep the Hub's link (it moves with the time)
+      : auto ? { videoLink: "", makeLink: true } : { videoLink: confirming.videoLink };
     const j = await change({ action: confirming.slotId == null ? "update" : "confirm", slotId: confirming.slotId, ...where, sendInvites: confirming.email });
     if (j) setConfirming(null);
   }
@@ -134,7 +141,7 @@ export default function PollResults({ initial }: { initial: Results }) {
               <div className="mt-2 space-y-2">
                 <div className="text-sm text-white">
                   {WHERE_LABEL[p.whereKind]}: {VIDEO.has(p.whereKind)
-                    ? (p.videoLink ? <a href={p.videoLink} target="_blank" rel="noopener noreferrer" className="underline break-all">{p.videoLink}</a> : <span style={muted}>no link yet</span>)
+                    ? (p.videoLink ? <><a href={p.videoLink} target="_blank" rel="noopener noreferrer" className="underline break-all">{p.videoLink}</a>{p.onlineProvider && <span className="text-xs" style={muted}> (made by the Hub)</span>}</> : <span style={muted}>no link yet</span>)
                     : (p.whereText ?? <span style={muted}>not given</span>)}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -153,12 +160,22 @@ export default function PollResults({ initial }: { initial: Results }) {
             return (
               <div className="rounded-xl border p-4 space-y-3" style={{ ...card, borderColor: "rgba(52,211,153,0.6)" }} role="group" aria-label="Confirm the meeting">
                 <h2 className="text-sm font-bold text-white">{confirming.slotId == null ? "Update the meeting" : p.status === "confirmed" ? "Move the meeting to" : "Confirm the meeting"}{slot ? `: ${slotText(slot.startAt, p.lengthMins)}` : ""}</h2>
-                <div>
+                {VIDEO.has(p.whereKind) && p.onlineProvider && !confirming.paste && (
+                  <p className="text-sm text-white">The Hub made this {app} meeting{confirming.slotId != null ? ", so it moves to the new time" : ""}.{" "}
+                    <button type="button" className="underline text-xs" style={muted} onClick={() => setConfirming({ ...confirming, paste: true, videoLink: "" })}>Use a different link instead</button></p>
+                )}
+                {VIDEO.has(p.whereKind) && !p.onlineProvider && canAuto && (
+                  <label className="flex items-start gap-2 text-sm text-white">
+                    <input type="checkbox" className="mt-1" checked={confirming.makeLink} onChange={e => setConfirming({ ...confirming, makeLink: e.target.checked })} />
+                    <span>Make the {app} link for me<span className="block text-xs" style={muted}>{p.whereKind === "teams" ? "A Teams meeting goes into your Outlook calendar, hosted by you, and its link goes in everyone’s invite." : "A Zoom meeting is made on PSG’s Zoom account, and its link goes in everyone’s invite."} If the time moves it moves too; if the meeting&apos;s off it&apos;s deleted.</span></span>
+                  </label>
+                )}
+                {(!VIDEO.has(p.whereKind) || confirming.paste || (!p.onlineProvider && !(canAuto && confirming.makeLink))) && <div>
                   <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1" style={muted} htmlFor="cf-where">{WHERE_FIELD[p.whereKind]}{VIDEO.has(p.whereKind) ? " (paste it from Teams or Zoom; optional)" : ""}</label>
                   {VIDEO.has(p.whereKind)
                     ? <input id="cf-where" type="url" value={confirming.videoLink} onChange={e => setConfirming({ ...confirming, videoLink: e.target.value })} placeholder="https://…" className="w-full text-sm rounded px-2 py-1.5 text-white" style={{ ...line, backgroundColor: "rgba(255,255,255,0.04)" }} />
                     : <input id="cf-where" value={confirming.whereText} maxLength={300} onChange={e => setConfirming({ ...confirming, whereText: e.target.value })} className="w-full text-sm rounded px-2 py-1.5 text-white" style={{ ...line, backgroundColor: "rgba(255,255,255,0.04)" }} />}
-                </div>
+                </div>}
                 <label className="flex items-start gap-2 text-sm text-white">
                   <input type="checkbox" className="mt-1" checked={confirming.email} onChange={e => setConfirming({ ...confirming, email: e.target.checked })} />
                   <span>Email the {confirming.slotId == null || p.status === "confirmed" ? "updated " : ""}invite with a calendar file{inv ? ` to ${plural(inv.to.length, "person")}` : ""}

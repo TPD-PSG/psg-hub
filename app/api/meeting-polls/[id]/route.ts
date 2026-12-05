@@ -2,13 +2,15 @@
 // PATCH (organiser or admin): pick the time (stage 2: with the meeting link, and the invite and its
 // calendar file emailed to everyone), update a confirmed meeting's link or address (re-sent),
 // reopen or cancel (a confirmed meeting's cancellation is emailed), turn the link on or off, change
-// when voting closes. DELETE (organiser or admin): the poll, its votes and its link go.
+// when voting closes. Stage 5: for Teams and Zoom meetings the Hub can make the link itself
+// (makeLink), and moves or deletes that meeting when the time moves or the meeting is off. DELETE (organiser or admin): the poll, its votes and its link go.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { askViewer } from "@/lib/askData";
 import { notify } from "@/lib/clientPortal";
 import { canOpenPoll, canRunPoll, loadPoll, pollResults, sendPollInvites, syncShowMeeting, type InviteResult } from "@/lib/meetingPolls";
 import { cleanLink, slotText } from "@/lib/meetingPollsCore";
+import { deleteOnline, linksReady, makeOnline, moveOnline, type Provider } from "@/lib/onlineMeetings";
 
 export const dynamic = "force-dynamic";
 
@@ -74,12 +76,42 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   if (!Object.keys(data).length) return NextResponse.json({ error: "Nothing to change" }, { status: 400 });
 
+  // Stage 5: the Teams or Zoom meeting the Hub makes. A link pasted in by hand always wins.
+  let linkError: string | null = null;
+  const kind = p.whereKind === "teams" || p.whereKind === "zoom" ? (p.whereKind as Provider) : null;
+  const slotAt = (id: unknown) => p.slots.find(s => s.id === Number(id))?.startAt;
+  const meetingIn = (start: Date) => ({ title: p.title, start, lengthMins: p.lengthMins, note: p.note, hostEmail: p.owner.email });
+  const dropOnline = async () => {
+    if (p.onlineProvider && p.onlineId && p.onlineHost) {
+      const r = await deleteOnline(p.onlineProvider as Provider, p.onlineId, p.onlineHost);
+      if (!r.ok) linkError = `The old ${p.onlineProvider === "teams" ? "Teams" : "Zoom"} meeting couldn't be deleted (${r.error}). Delete it in ${p.onlineProvider === "teams" ? "Outlook" : "Zoom"}.`;
+    }
+    Object.assign(data, { onlineProvider: null, onlineId: null, onlineHost: null });
+  };
+  if (send === "confirmed" || send === "updated") {
+    const start = (b.action === "confirm" ? slotAt(b.slotId) : slotAt(p.confirmedSlotId))!;
+    const pasted = typeof link === "string" && !(p.onlineId && link === p.videoLink);
+    if (pasted) { if (p.onlineId) await dropOnline(); }
+    else if (p.onlineId && p.onlineProvider && p.onlineHost) {
+      delete data.videoLink; // keep the Hub's link
+      if (b.action === "confirm") { const r = await moveOnline(p.onlineProvider as Provider, p.onlineId, p.onlineHost, meetingIn(start)); if (!r.ok) linkError = `The ${p.onlineProvider === "teams" ? "Teams" : "Zoom"} meeting couldn't be moved (${r.error}). Change it there, or paste a new link.`; }
+    } else if (kind && b.makeLink === true) {
+      if (!linksReady()[kind]) linkError = `${kind === "teams" ? "Teams" : "Zoom"} links aren't set up on this Hub yet. Paste a link instead.`;
+      else {
+        const r = await makeOnline(kind, meetingIn(start));
+        if (r.ok) Object.assign(data, { videoLink: r.joinUrl, onlineProvider: kind, onlineId: r.id, onlineHost: r.host });
+        else linkError = `The ${kind === "teams" ? "Teams" : "Zoom"} link couldn't be made (${r.error}). The time is set: paste a link with “Change the link”.`;
+      }
+    }
+  }
+
   let sent: InviteResult | null = null;
   if (send === "cancelled") {
     // Email the cancellation with the meeting as it was, one version on, so calendars drop it
     if (email) sent = await sendPollInvites({ ...p, inviteSeq: p.inviteSeq + 1 }, "cancelled");
     data.inviteSeq = p.inviteSeq + 1;
   }
+  if (data.status === "open" || data.status === "cancelled") { if (p.onlineId) { await dropOnline(); data.videoLink = null; } }
   await prisma.meetingPoll.update({ where: { id: p.id }, data });
   let fresh = (await loadPoll({ id: p.id }))!;
   // A show's poll: its meeting and schedule entry follow the confirmed time
@@ -89,13 +121,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const others = p.invitees.map(i => i.userId).filter(id => id && id !== v.userId);
     await notify(others, { kind: "meeting_poll", title: tell.title, body: tell.body, link: `/meeting-polls/${p.id}` }).catch(() => null);
   }
-  return NextResponse.json({ ...pollResults(fresh, v), sent });
+  return NextResponse.json({ ...pollResults(fresh, v), sent, linkError });
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const f = await find(params);
   if ("error" in f) return f.error;
   if (!canRunPoll(f.p, f.v)) return NextResponse.json({ error: "Only the organiser can delete this poll" }, { status: 403 });
+  if (f.p.onlineProvider && f.p.onlineId && f.p.onlineHost) await deleteOnline(f.p.onlineProvider as Provider, f.p.onlineId, f.p.onlineHost);
   await prisma.meetingPoll.delete({ where: { id: f.p.id } });
   return NextResponse.json({ ok: true });
 }

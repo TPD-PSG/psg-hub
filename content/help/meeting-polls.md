@@ -130,6 +130,23 @@ Press **Confirm this time**. Then:
 
 Polls, their votes and their links are deleted 90 days after the last time offered.
 
-## Coming next
+## Teams and Zoom links made for you
 
-Planned for later: Teams and Zoom links made for you when you pick the time.
+Once an admin has switched it on (see below), the Hub can make the Teams or Zoom meeting when you pick the time. In the confirm box, leave **Make the Teams link for me** (or Zoom) ticked and press **Confirm this time**. The link goes into everyone's invite and the Hub calendar.
+
+- **Teams:** the meeting goes into your own Outlook calendar, and you host it. You don't get the Hub's invite as well, because the meeting is already in your calendar.
+- **Zoom:** the meeting is made on PSG's Zoom account. If you have a Zoom user on the account, you host it.
+- **Move the time:** press **Pick** under a different time. The Teams or Zoom meeting moves too, and everyone gets the updated invite.
+- **Cancel or reopen:** the Teams or Zoom meeting is deleted.
+- **Use your own link:** in **Change the link or re-send**, press **Use a different link instead** and paste it. The Hub's meeting is deleted.
+
+If the link can't be made, the time is still confirmed. The Hub tells you why, and you can paste a link with **Change the link or re-send**.
+
+### For admins: switching it on
+
+Go to **Admin › Hub settings › Teams and Zoom links**. Each one shows whether it's on, with what to do:
+
+- **Teams:** in Microsoft Entra, give the Hub's app (the one that sends email) the **Calendars.ReadWrite** application permission, with admin consent. Then add `MEETING_LINKS_TEAMS` = `on` in Railway › Variables. You can also add `TEAMS_HOST_EMAIL`: a mailbox that hosts meetings for organisers with no Microsoft 365 mailbox.
+- **Zoom:** in the Zoom App Marketplace, make a **Server-to-Server OAuth** app with the scopes to create, update and delete meetings and read users. Then add `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` in Railway › Variables. You can also add `ZOOM_HOST_EMAIL`: who hosts for organisers with no Zoom user. Without it, the account owner hosts.
+
+Then press **Check it works**. It only checks the connection and doesn't make a meeting.

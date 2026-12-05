@@ -11,6 +11,7 @@ import EntitiesPanel from "@/components/EntitiesPanel";
 import WhatsAppPanel, { type WhatsAppStatus } from "./WhatsAppPanel";
 import NotificationDefaultsPanel, { type DefaultsData } from "./NotificationDefaultsPanel";
 import TeamsPanel, { type TeamsData } from "./TeamsPanel";
+import MeetingLinksPanel from "./MeetingLinksPanel";
 
 export type QuickLink = { id: number; label: string; url: string; icon: string; order: number };
 type SeasonMode = "auto" | "off" | "christmas" | "halloween" | "spring" | "bonfire" | "newyear";
@@ -237,6 +238,7 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
       </div>
       <NotificationDefaultsPanel initial={initial?.notifyDefaults ?? null} />
       <TeamsPanel initial={initial?.teams ?? null} />
+      <MeetingLinksPanel />
       <WhatsAppPanel initial={initial?.whatsapp ?? null} />
       {/* Seasonal effects */}
       <div className="rounded-xl border p-6 space-y-4" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>

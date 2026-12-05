@@ -1,5 +1,21 @@
 [
  {
+  "key": "cash-flow-shared-bank",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Cash flow: companies that share a bank account",
+  "summary": "In Finance › Cash flow, choose which companies use another's bank account (Rental/Crew and PSG Apps use Production Solutions Group's). You then type one balance for the account, and they're shown together.",
+  "link": "/finance?tab=cashflow"
+ },
+ {
+  "key": "crew-expenses-check",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "Check crew expenses in one place",
+  "summary": "Crewing and Finance can now approve, query or reject the expenses crew send, grouped by job number with the approved total and the 2.5% recharge. You can add ones that came on an invoice (there's a shortcut from Emailed invoices), and whoever set up the job hears when a claim comes in.",
+  "link": "/crew-expenses"
+ },
+ {
   "key": "crew-expenses-send",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "quotes_crew",

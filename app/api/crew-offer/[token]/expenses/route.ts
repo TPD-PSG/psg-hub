@@ -5,12 +5,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { saveFile, removeFile } from "@/lib/storage";
 import { expenseRates } from "@/lib/crewExpenses";
-import { readClaim, readReceipt, needsReceipt, claimForCrew } from "@/lib/crewExpensesCore";
+import { readClaim, readReceipt, needsReceipt, claimForCrew, KIND_LABEL } from "@/lib/crewExpensesCore";
+import { notify } from "@/lib/clientPortal";
 
 const MAX_CLAIMS = 60; // on one booking
 
 const loadBooked = (token: string) => (/^[A-Za-z0-9_-]{20,64}$/.test(token)
-  ? prisma.crewOffer.findUnique({ where: { token }, select: { id: true, status: true, crewId: true, job: { select: { productionId: true, hireId: true } } } })
+  ? prisma.crewOffer.findUnique({ where: { token }, select: { id: true, status: true, crewId: true, crew: { select: { name: true } }, job: { select: { productionId: true, hireId: true, role: true, createdById: true } } } })
   : null);
 
 const list = async (offerId: number) => {
@@ -48,6 +49,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
       ...(r.file && saved ? { receiptName: r.file.name, receiptMime: r.file.mime, receiptKey: saved.key, receiptData: saved.base64 } : {}),
     },
   });
+  // Tell whoever set the job up (stage 2): it's waiting on the Crew expenses page
+  if (o.job.createdById) {
+    await notify([o.job.createdById], {
+      kind: "crew_expense_sent", title: `${o.crew.name} sent an expense: ${KIND_LABEL[c.data.kind]}, £${c.data.amount.toFixed(2)}`,
+      body: `${o.job.role} · ${c.data.description}`, link: "/crew-expenses",
+    }).catch(() => null);
+  }
   return NextResponse.json(await list(o.id), { status: 201 });
 }
 

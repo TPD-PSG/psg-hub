@@ -42,6 +42,7 @@ export const NOTIFY_KINDS = [
   { key: "show_report", label: "A show report comes in, with its summary", area: "Productions", audience: "staff", needs: { module: "productions" }, hub: false },
   { key: "weekly_digest", label: "Monday round-up of your shows' week", area: "Productions", audience: "staff", needs: { module: "productions" } },
   { key: "crew_offer_answered", label: "Crew answer an offer", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
+  { key: "crew_expense_sent", label: "Crew send an expense for a job you set up", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "crew_offer", label: "You're offered crew work", area: "Rentals & crew", audience: "staff" },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },

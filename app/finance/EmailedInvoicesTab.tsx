@@ -342,6 +342,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                         <option value="">Choose from the crew list…</option>
                         {d.crewList.map(c => <option key={c.id} value={c.id}>{c.name}{c.email ? ` (${c.email})` : ""}</option>)}
                       </select></label>
+                    {crewId && <a href={`/crew-expenses?add=${crewId}`} target="_blank" rel="noreferrer" className="inline-block text-xs underline" style={{ color: "#93c5fd" }}>Expenses on this invoice? Add them for this person (opens Crew expenses)</a>}
                     {crewId && !bookings.length && <p className="text-xs" style={muted}>No bookings paid by PSG in the last four months. If it&apos;s for an internal job, file it on the job&apos;s costs (Subcontract).</p>}
                     {bookings.length > 0 && (
                       <div role="radiogroup" aria-label="Their bookings" className="space-y-1 max-h-64 overflow-auto">

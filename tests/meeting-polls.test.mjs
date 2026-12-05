@@ -77,36 +77,40 @@ export default () => run("meeting-polls", async ({ db, users, login, anon, resul
     const page = await anon(`/p/${made.code}`);
     ok(page.status === 200 && !(page.headers.get("set-cookie") ?? "").includes("session-token"), "the vote page itself opens with no login and no session");
     const post = (b) => anon(`/api/p/${made.code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
-    ok((await post({ voter, name: "", answers: { [s1]: "yes" } })).status === 400, "a link vote needs a name");
-    ok((await post({ voter: "short", name: "Dana", answers: { [s1]: "yes" } })).status === 400, "and a proper browser key");
-    res = await post({ voter, name: "dana designer", answers: { [s1]: "no", [s2]: "no", [s3]: "yes" } });
+    ok((await post({ voter, name: "", email: "dana@example.test", answers: { [s1]: "yes" } })).status === 400, "a link vote needs a name");
+    ok((await post({ voter, name: "Dana", answers: { [s1]: "yes" } })).status === 400 && (await post({ voter, name: "Dana", email: "not an email", answers: { [s1]: "yes" } })).status === 400, "and an email address");
+    ok((await post({ voter: "short", name: "Dana", email: "dana@example.test", answers: { [s1]: "yes" } })).status === 400, "and a proper browser key");
+    res = await post({ voter, name: "dana designer", email: "Dana.Personal@Example.test", answers: { [s1]: "no", [s2]: "no", [s3]: "yes" } });
     pub = await res.json();
     ok(res.status === 200 && pub.mine?.answers[s3] === "yes", "someone outside the Hub votes on the link");
-    res = await post({ voter, name: "dana designer", answers: { [s1]: "no", [s2]: "yes", [s3]: "yes" } });
+    res = await post({ voter, name: "dana designer", email: "Dana.Personal@Example.test", answers: { [s1]: "no", [s2]: "yes", [s3]: "yes" } });
     ok((await db.meetingPollVote.count({ where: { pollId: made.id, voterKey: `k:${voter}` } })) === 3, "voting again changes their answers rather than adding more");
     pub = await (await anon(`/api/p/${made.code}?voter=${voter}`)).json();
     ok(pub.mine.name === "dana designer" && pub.others.length === 2, "coming back shows their own answers, and others' (the organiser allows it)");
+    ok(pub.mine.email === "dana.personal@example.test" && !JSON.stringify(pub.others).includes("@"), "…and their own email, never anyone else's");
 
     // Results
     let r = await (await m(`/api/meeting-polls/${made.id}`)).json();
     const dana = r.people.find(p => p.name === "Dana Designer");
     ok(dana && dana.must && dana.voted && dana.answers[s2] === "yes", "the link vote is matched to the invited outside person by name, with their must-attend badge");
+    ok(dana.email === "dana.personal@example.test", "the organiser sees the email they typed");
     ok(r.people[0].must && r.people.find(p => p.userId === admin.id)?.must, "must-attend people are listed first");
     ok(r.bestSlotId === s2 && r.scores.find(s => s.slotId === s1).mustMissing === 2, "the best time is one both must-attend people can come to, then the most yeses and if-need-bes");
     ok(r.scores.find(s => s.slotId === s2).yes === 2 && r.scores.find(s => s.slotId === s2).maybe === 1, "each time's totals count yes and if need be");
     ok(r.me.canRun && r.poll.code === made.code, "the organiser gets the link to copy");
     const fr = await (await f(`/api/meeting-polls/${made.id}`)).json();
     ok(!fr.me.canRun && fr.people.length === r.people.length, "an invitee sees the grid but can't run the poll");
+    ok(!fr.people.some(p => p.email), "…and no one's email");
     ok((await f(`/api/meeting-polls/${made.id}`, { method: "PATCH", body: JSON.stringify({ action: "confirm", slotId: s3 }) })).status === 403, "only the organiser (or an admin) picks the time");
 
     // Turning the link off, picking the time
     await m(`/api/meeting-polls/${made.id}`, { method: "PATCH", body: JSON.stringify({ linkOn: false }) });
-    ok((await anon(`/api/p/${made.code}`)).status === 404 && (await post({ voter, name: "Dana", answers: { [s1]: "yes" } })).status === 409, "a link turned off can't be opened or voted on");
+    ok((await anon(`/api/p/${made.code}`)).status === 404 && (await post({ voter, name: "Dana", email: "dana@example.test", answers: { [s1]: "yes" } })).status === 409, "a link turned off can't be opened or voted on");
     await m(`/api/meeting-polls/${made.id}`, { method: "PATCH", body: JSON.stringify({ linkOn: true }) });
     res = await m(`/api/meeting-polls/${made.id}`, { method: "PATCH", body: JSON.stringify({ action: "confirm", slotId: s3 }) });
     r = await res.json();
     ok(res.status === 200 && r.poll.status === "confirmed" && r.poll.confirmedSlotId === s3, "the organiser picks the time");
-    ok((await post({ voter, name: "Dana", answers: { [s1]: "yes" } })).status === 409 && (await f(`/api/meeting-polls/${made.id}/vote`, { method: "POST", body: JSON.stringify({ answers: { [s1]: "yes" } }) })).status === 409, "then voting closes, on the link and in the Hub");
+    ok((await post({ voter, name: "Dana", email: "dana@example.test", answers: { [s1]: "yes" } })).status === 409 && (await f(`/api/meeting-polls/${made.id}/vote`, { method: "POST", body: JSON.stringify({ answers: { [s1]: "yes" } }) })).status === 409, "then voting closes, on the link and in the Hub");
     pub = await (await anon(`/api/p/${made.code}`)).json();
     ok(pub.confirmedSlotId === s3, "the link shows the chosen time");
     ok((await db.notification.count({ where: { userId: free.id, title: { startsWith: "Time chosen" } } })) === 1, "Hub people invited are told the time");
@@ -115,11 +119,11 @@ export default () => run("meeting-polls", async ({ db, users, login, anon, resul
     // Hidden votes
     res = await m("/api/meeting-polls", { method: "POST", body: JSON.stringify({ title: "MP Private", slots: [t1], showVotes: false, ifNeedBe: false }) });
     const priv = await res.json();
-    await anon(`/api/p/${priv.code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voter: "AnotherVoterKey_0001", name: "Sam", answers: { [(await db.meetingPollSlot.findFirst({ where: { pollId: priv.id } })).id]: "yes" } }) });
+    await anon(`/api/p/${priv.code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voter: "AnotherVoterKey_0001", name: "Sam", email: "sam@example.test", answers: { [(await db.meetingPollSlot.findFirst({ where: { pollId: priv.id } })).id]: "yes" } }) });
     pub = await (await anon(`/api/p/${priv.code}`)).json();
     ok(pub.others.length === 0 && pub.slots[0].yes === undefined, "when the organiser hides answers, voters don't see each other's");
     const ps = (await db.meetingPollSlot.findFirst({ where: { pollId: priv.id } })).id;
-    ok((await anon(`/api/p/${priv.code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voter: "AnotherVoterKey_0002", name: "Jo", answers: { [ps]: "maybe" } }) })).status === 400, "if need be is refused when it's turned off");
+    ok((await anon(`/api/p/${priv.code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voter: "AnotherVoterKey_0002", name: "Jo", email: "jo@example.test", answers: { [ps]: "maybe" } }) })).status === 400, "if need be is refused when it's turned off");
 
     // Deleting
     ok((await f(`/api/meeting-polls/${made.id}`, { method: "DELETE" })).status === 403, "only the organiser deletes a poll");

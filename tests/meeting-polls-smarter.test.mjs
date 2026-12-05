@@ -65,7 +65,7 @@ export default () => run("meeting-polls-smarter", async ({ db, users, login, ano
     ok((await db.meetingPoll.findUnique({ where: { id: rp.id } })).autoRemind === true, "the automatic reminder is saved with the poll");
     const rslots = await db.meetingPollSlot.findMany({ where: { pollId: rp.id }, orderBy: { startAt: "asc" } });
     await f(`/api/meeting-polls/${rp.id}/vote`, { method: "POST", body: JSON.stringify({ answers: { [rslots[0].id]: "yes" } }) });
-    await anon(`/api/p/${rp.code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Linky Voter", voter: "MpxLinkyVoterKey_1234567", answers: { [rslots[0].id]: "no" } }) });
+    await anon(`/api/p/${rp.code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Linky Voter", email: "linky@example.test", voter: "MpxLinkyVoterKey_1234567", answers: { [rslots[0].id]: "no" } }) });
     ok((await f(`/api/meeting-polls/${rp.id}/remind`, { method: "POST" })).status === 403, "only the organiser can send a reminder");
     res = await m(`/api/meeting-polls/${rp.id}/remind`, { method: "POST" });
     j = await res.json();

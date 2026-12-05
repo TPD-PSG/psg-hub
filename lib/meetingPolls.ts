@@ -34,13 +34,17 @@ export async function canOpenPoll(p: { ownerId: number; productionId: number | n
 }
 export const canRunPoll = (p: { ownerId: number }, me: { userId: number; role: string }) => me.role === "admin" || p.ownerId === me.userId;
 
+/** A link voter is an outside invitee if their emails match or their names do. */
+const isSamePerson = (v: { name: string; email: string | null }, i: { name: string; email: string | null }) =>
+  (!!v.email && !!i.email && v.email.toLowerCase() === i.email.trim().toLowerCase()) || sameName(v.name, i.name);
+
 /** Which vote keys count as each must-attend person: their Hub key, and (outside people) any link vote under their name. */
 function mustKeys(p: PollRow) {
-  const linkVoters = new Map<string, string>();
-  for (const v of p.votes) if (v.voterKey.startsWith("k:")) linkVoters.set(v.voterKey, v.name);
+  const linkVoters = new Map<string, { name: string; email: string | null }>();
+  for (const v of p.votes) if (v.voterKey.startsWith("k:")) linkVoters.set(v.voterKey, { name: v.name, email: v.email });
   return p.invitees.filter(i => i.mustAttend).map(i => ({
     inviteeId: i.id,
-    voterKeys: [...(i.userId ? [`u:${i.userId}`] : []), ...[...linkVoters].filter(([, n]) => sameName(n, i.name)).map(([k]) => k)],
+    voterKeys: [...(i.userId ? [`u:${i.userId}`] : []), ...[...linkVoters].filter(([, v]) => isSamePerson(v, i)).map(([k]) => k)],
   }));
 }
 
@@ -50,19 +54,21 @@ export function pollResults(p: PollRow, me: { userId: number; role: string }) {
   const scores = scoreSlots(p.slots, p.votes, must);
   const best = bestSlot(scores);
   // People who voted, by key, with their answers
-  const rows = new Map<string, { key: string; name: string; userId: number | null; inviteeId: number | null; must: boolean; voted: boolean; answers: Record<number, Answer> }>();
+  const rows = new Map<string, { key: string; name: string; email: string | null; userId: number | null; inviteeId: number | null; must: boolean; voted: boolean; answers: Record<number, Answer> }>();
+  // Emails typed on the link only go to whoever runs the poll
+  const showEmails = canRunPoll(p, me);
   for (const v of p.votes) {
-    const r = rows.get(v.voterKey) ?? { key: v.voterKey, name: v.name, userId: v.userId, inviteeId: null, must: false, voted: true, answers: {} };
+    const r = rows.get(v.voterKey) ?? { key: v.voterKey, name: v.name, email: showEmails && v.voterKey.startsWith("k:") ? v.email : null, userId: v.userId, inviteeId: null, must: false, voted: true, answers: {} };
     r.answers[v.slotId] = v.answer as Answer;
     rows.set(v.voterKey, r);
   }
   // Tie each invitee to their votes (Hub people by account, outside people by name), or show them as not voted yet
   for (const i of p.invitees) {
     const name = i.user?.name ?? i.name;
-    const key = i.userId ? `u:${i.userId}` : [...rows.values()].find(r => r.inviteeId == null && r.key.startsWith("k:") && sameName(r.name, i.name))?.key;
+    const key = i.userId ? `u:${i.userId}` : [...rows.values()].find(r => r.inviteeId == null && r.key.startsWith("k:") && isSamePerson({ name: r.name, email: p.votes.find(v => v.voterKey === r.key)?.email ?? null }, i))?.key;
     const r = key ? rows.get(key) : undefined;
     if (r) { r.inviteeId = i.id; r.must = i.mustAttend; r.name = name; }
-    else rows.set(`i:${i.id}`, { key: `i:${i.id}`, name, userId: i.userId, inviteeId: i.id, must: i.mustAttend, voted: false, answers: {} });
+    else rows.set(`i:${i.id}`, { key: `i:${i.id}`, name, email: null, userId: i.userId, inviteeId: i.id, must: i.mustAttend, voted: false, answers: {} });
   }
   const people = [...rows.values()].sort((a, b) => Number(b.must) - Number(a.must) || Number(b.voted) - Number(a.voted) || a.name.localeCompare(b.name));
   const invitedHub = p.invitees.some(i => i.userId === me.userId);
@@ -90,6 +96,7 @@ export function pollResults(p: PollRow, me: { userId: number; role: string }) {
 export function publicPoll(p: PollRow, voterKey: string | null) {
   const scores = scoreSlots(p.slots, p.votes, []);
   const voters = new Map<string, { name: string; answers: Record<number, Answer> }>();
+  const myEmail = voterKey ? p.votes.find(v => v.voterKey === `k:${voterKey}`)?.email ?? null : null;
   for (const v of p.votes) {
     const r = voters.get(v.voterKey) ?? { name: v.name, answers: {} };
     r.answers[v.slotId] = v.answer as Answer;
@@ -107,16 +114,16 @@ export function publicPoll(p: PollRow, voterKey: string | null) {
     }),
     others: p.showVotes ? [...voters].filter(([k]) => k !== `k:${voterKey}`).map(([, v]) => v) : [],
     voterCount: voters.size,
-    mine: mine ? { name: mine.name, answers: mine.answers } : null,
+    mine: mine ? { name: mine.name, email: myEmail, answers: mine.answers } : null,
     voting: votingState(p, new Date(), true),
   };
 }
 
 /** Save one person's answers for a poll: every time answered replaces what they said before. */
-export async function saveVotes(pollId: number, voterKey: string, name: string, userId: number | null, answers: Map<number, Answer>) {
+export async function saveVotes(pollId: number, voterKey: string, name: string, userId: number | null, answers: Map<number, Answer>, email: string | null = null) {
   await prisma.$transaction([
     prisma.meetingPollVote.deleteMany({ where: { pollId, voterKey } }),
-    prisma.meetingPollVote.createMany({ data: [...answers].map(([slotId, answer]) => ({ pollId, slotId, voterKey, name, userId, answer })) }),
+    prisma.meetingPollVote.createMany({ data: [...answers].map(([slotId, answer]) => ({ pollId, slotId, voterKey, name, email, userId, answer })) }),
   ]);
 }
 
@@ -145,6 +152,14 @@ export function inviteRecipients(p: PollRow) {
   const hostHasIt = p.onlineProvider === "teams" && !!p.onlineHost && p.onlineHost.toLowerCase() === p.owner.email?.trim().toLowerCase();
   if (!hostHasIt) add(p.owner.name, p.owner.email, p.owner.id);
   for (const i of p.invitees) add(i.user?.name ?? i.name, i.user?.email ?? i.email, i.userId);
+  // People who answered on the link with their email, unless they said No to the chosen time
+  const seen = new Set<string>();
+  for (const v of p.votes) {
+    if (!v.voterKey.startsWith("k:") || !v.email || seen.has(v.voterKey)) continue;
+    seen.add(v.voterKey);
+    const said = p.votes.find(x => x.voterKey === v.voterKey && x.slotId === p.confirmedSlotId)?.answer;
+    if (said !== "no") add(v.name, v.email, null);
+  }
   return [...out.values()];
 }
 function inviteSummary(p: PollRow) {

@@ -78,7 +78,7 @@ The vote link shows the PSG logo, plus the show's logo if it has one.
 
 The poll page has a **Voting link** box. Copy the link and send it by email, WhatsApp or Teams to anyone outside the Hub.
 
-People who open the link don't need to log in. They see only that poll. They type their name, answer each time and press **Send my answers**. Their browser remembers their answers, so they can come back and change them until voting closes.
+People who open the link don't need to log in. They see only that poll. They type their name and email, answer each time and press **Send my answers**. Only you (and anyone who can run the poll) see their email, under their name in the results. When you set the time, they get the details and a calendar invite too, unless they said No to that time. Their browser remembers their answers, so they can come back and change them until voting closes.
 
 To stop people opening the link, press **Turn link off**. Press it again to turn the link back on.
 
@@ -99,7 +99,7 @@ The **Best time** is chosen in this order:
 3. Then the time with the most If need be answers.
 4. If there's still a tie, the earliest time.
 
-If someone outside the Hub votes on the link under the same name you invited them by, their votes are matched to them. That way their must-attend mark still counts.
+If someone outside the Hub votes on the link under the same name or email you invited them by, their votes are matched to them. That way their must-attend mark still counts.
 
 ## Voting in the Hub
 

@@ -3980,6 +3980,7 @@ model MeetingPollVote {
   // "u:<userId>" for a Hub vote, "k:<random>" for the public link (kept in the voter's browser)
   voterKey  String
   name      String
+  email     String? // typed on the public link (Dec 2026): they get the calendar invite, and the organiser sees it
   userId    Int?
   answer    String // yes | maybe | no
   updatedAt DateTime        @updatedAt

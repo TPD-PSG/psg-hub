@@ -1,10 +1,11 @@
 // The no-login meeting poll link (Dec 2026): /p/<code>. Shows only that poll; voters type their name
 // and their browser keeps a random key (sent as `voter`) so they can come back and change answers.
-// No cookies, no emails shown, rate-limited per address.
+// No cookies, rate-limited per address. Voters give their email (Dec 2026): only the organiser sees
+// it, and they get the calendar invite when the time is set; the page never shows anyone else's.
 import { NextResponse } from "next/server";
 import { allowUse } from "@/lib/rate-limit";
 import { loadPoll, publicPoll, saveVotes } from "@/lib/meetingPolls";
-import { CODE_RE, VOTER_KEY_RE, cleanAnswers, cleanName, votingState } from "@/lib/meetingPollsCore";
+import { CODE_RE, VOTER_KEY_RE, cleanAnswers, cleanEmail, cleanName, votingState } from "@/lib/meetingPollsCore";
 
 export const dynamic = "force-dynamic";
 const GONE = "This link isn't right, or the poll has been deleted";
@@ -34,8 +35,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
   if (typeof b.voter !== "string" || !VOTER_KEY_RE.test(b.voter)) return NextResponse.json({ error: "Reload the page and try again" }, { status: 400 });
   const name = cleanName(b.name);
   if (!name) return NextResponse.json({ error: "Type your name so the organiser knows who you are" }, { status: 400 });
+  const email = cleanEmail(b.email);
+  if (!email) return NextResponse.json({ error: "Type your email address, so the organiser can send you the meeting details" }, { status: 400 });
   const answers = cleanAnswers(b.answers, p.slots.map(s => s.id), p.ifNeedBe);
   if (!answers.size) return NextResponse.json({ error: "Answer at least one time" }, { status: 400 });
-  await saveVotes(p.id, `k:${b.voter}`, name, null, answers);
+  await saveVotes(p.id, `k:${b.voter}`, name, null, answers, email);
   return NextResponse.json(publicPoll((await loadPoll({ id: p.id }))!, b.voter));
 }

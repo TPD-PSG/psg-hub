@@ -69,6 +69,11 @@ export function cleanAnswers(raw: unknown, slotIds: number[], ifNeedBe: boolean)
 }
 
 export const cleanName = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 80) : "");
+/** A typed email address, tidied, or "" if it doesn't look like one. */
+export const cleanEmail = (v: unknown) => {
+  const e = typeof v === "string" ? v.trim().toLowerCase() : "";
+  return e.length <= 200 && /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}$/.test(e) ? e : "";
+};
 export const sameName = (a: string, b: string) => cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
 
 export type SlotIn = { id: number; startAt: string | Date };

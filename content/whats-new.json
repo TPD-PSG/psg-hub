@@ -1,5 +1,13 @@
 [
  {
+  "key": "poll-link-brand-email",
+  "shippedAt": "2026-12-05T18:30:00Z",
+  "area": "calendar",
+  "title": "Meeting poll links in PSG colours, with email",
+  "summary": "The voting page people open from a meeting poll link is now in PSG navy, and asks for their email. You see it in the results, and they get the calendar invite when you set the time.",
+  "link": "/meeting-polls"
+ },
+ {
   "key": "same-name-shows-reports",
   "shippedAt": "2026-12-05T18:00:00Z",
   "area": "productions",

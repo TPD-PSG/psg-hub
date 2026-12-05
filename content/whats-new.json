@@ -1,0 +1,235 @@
+[
+ {
+  "key": "tws-stage-rework",
+  "shippedAt": "2026-12-01T12:00:00Z",
+  "area": "tws",
+  "title": "Builds in 11 stages, side by side",
+  "summary": "Every build now moves through 11 stages, from drawings to delivery, with stages 3 to 9 running at the same time, each with its own page.",
+  "link": "@workshop/jobs",
+  "highlight": true
+ },
+ {
+  "key": "tws-designer-portal",
+  "shippedAt": "2026-12-01T12:00:00Z",
+  "area": "tws",
+  "title": "Designer portal",
+  "summary": "Designers get their own login or a private link to choose samples and approve each piece.",
+  "link": "@workshop/jobs"
+ },
+ {
+  "key": "tws-finished-delivery",
+  "shippedAt": "2026-12-01T12:00:00Z",
+  "area": "tws",
+  "title": "Finished board and delivery",
+  "summary": "A green / red board of every piece, with loading crew, call times and a delivery countdown.",
+  "link": "@workshop/jobs"
+ },
+ {
+  "key": "tws-labels",
+  "shippedAt": "2026-12-01T12:00:00Z",
+  "area": "tws",
+  "title": "Scenery labels and load lists",
+  "summary": "Packaged pieces get labels in the TWS layout, A4 or 100 × 150 mm, and a load list when packing is done.",
+  "link": "@workshop/jobs"
+ },
+ {
+  "key": "tws-build-confirmed-email",
+  "shippedAt": "2026-12-01T12:00:00Z",
+  "area": "tws",
+  "title": "Told when a build is confirmed",
+  "summary": "The people you choose get an email when a TWS build is confirmed.",
+  "link": "@workshop/jobs"
+ },
+ {
+  "key": "tws-recap-lessons",
+  "shippedAt": "2026-12-02T12:00:00Z",
+  "area": "tws",
+  "title": "End of build recap",
+  "summary": "A recap when a build finishes, feeding a Lessons library that flags them on the next build.",
+  "link": "@workshop/lessons"
+ },
+ {
+  "key": "tws-voice-quote",
+  "shippedAt": "2026-12-02T12:00:00Z",
+  "area": "tws",
+  "title": "Quote from a voice walkthrough",
+  "summary": "Talk through a job on your phone and the Hub drafts the workshop quote for you to check.",
+  "link": "@workshop/quotes"
+ },
+ {
+  "key": "tws-sign-in",
+  "shippedAt": "2026-12-04T12:00:00Z",
+  "area": "tws",
+  "title": "TWS sign-in page",
+  "summary": "TWS people sign in at /tws, in the TWS look, and land straight on the TWS home.",
+  "link": "@workshop"
+ },
+ {
+  "key": "prod-pm-list",
+  "shippedAt": "2026-12-02T12:00:00Z",
+  "area": "productions",
+  "title": "Pick the production manager from a list",
+  "summary": "When you create or edit a production, the PM now comes from the staff list.",
+  "link": "/productions"
+ },
+ {
+  "key": "prod-take-it",
+  "shippedAt": "2026-12-02T12:00:00Z",
+  "area": "productions",
+  "title": "Unassigned tasks: Take it",
+  "summary": "Production tasks with no owner now show to the whole team, with a Take it button.",
+  "link": "/tasks"
+ },
+ {
+  "key": "prod-new-settings",
+  "shippedAt": "2026-12-02T12:00:00Z",
+  "area": "productions",
+  "title": "New productions start with the right settings",
+  "summary": "New Production now has the same settings as Edit, and the calendar opens on Schedule.",
+  "link": "/productions"
+ },
+ {
+  "key": "prod-edit-staff",
+  "shippedAt": "2026-12-03T12:00:00Z",
+  "area": "productions",
+  "title": "Staff can be allowed to edit productions",
+  "summary": "Admins can let named staff edit and archive the productions they can open, in Admin › Users.",
+  "link": "/productions"
+ },
+ {
+  "key": "staffing-coster",
+  "shippedAt": "2026-12-03T12:00:00Z",
+  "area": "quotes_crew",
+  "title": "Staffing coster",
+  "summary": "Day-by-day crew costs for a show, with a PDF, three sign-off routes and a budget line per department.",
+  "link": "/productions",
+  "access": "module:productions"
+ },
+ {
+  "key": "crew-booking",
+  "shippedAt": "2026-12-04T12:00:00Z",
+  "area": "quotes_crew",
+  "title": "Book crew from a signed-off coster",
+  "summary": "Book the crew straight from a signed-off staffing coster, with standard pay rates, exact days, pay and margin.",
+  "link": "@rentals/crew",
+  "access": "space:rentals"
+ },
+ {
+  "key": "event-quote-builder",
+  "shippedAt": "2026-12-03T12:00:00Z",
+  "area": "quotes_crew",
+  "title": "Event quote builder",
+  "summary": "Big event quotes in sections, each with its own dates, cost and margin.",
+  "link": "@rentals/quotes",
+  "access": "space:rentals"
+ },
+ {
+  "key": "crew-lines-quotes",
+  "shippedAt": "2026-12-04T12:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew lines on quotes",
+  "summary": "Confirming a quote now sets up its crew roles, ready to book.",
+  "link": "@rentals/quotes",
+  "access": "space:rentals"
+ },
+ {
+  "key": "rentals-reports",
+  "shippedAt": "2026-12-03T12:00:00Z",
+  "area": "quotes_crew",
+  "title": "Rentals reports, stock counts and repairs",
+  "summary": "Revenue, margin, kit use and crew reports, plus stock locations and counts, damage photos and repairs.",
+  "link": "@rentals/reports",
+  "access": "space:rentals"
+ },
+ {
+  "key": "rentals-travel",
+  "shippedAt": "2026-12-04T12:00:00Z",
+  "area": "quotes_crew",
+  "title": "Hotels, travel and expenses per hire",
+  "summary": "Each hire can now carry its hotels, travel and expenses.",
+  "link": "@rentals/hires",
+  "access": "space:rentals"
+ },
+ {
+  "key": "tenders-live",
+  "shippedAt": "2026-12-04T12:00:00Z",
+  "area": "tenders",
+  "title": "Tenders and bids is live",
+  "summary": "Every public tender we're watching or bidding for, with deadlines, go / no-go, the buyer's documents, drafted answers and results, in one place.",
+  "link": "/tenders",
+  "highlight": true
+ },
+ {
+  "key": "tenders-case-studies",
+  "shippedAt": "2026-12-04T12:00:00Z",
+  "area": "tenders",
+  "title": "Case studies for bids",
+  "summary": "Case studies with their documents and a sector filter, started from a won BD deal.",
+  "link": "/tenders/library"
+ },
+ {
+  "key": "invoice-matching",
+  "shippedAt": "2026-12-05T12:00:00Z",
+  "area": "business",
+  "title": "Match invoices to budgets",
+  "summary": "Drop in a supplier invoice and the Hub reads it, suggests the budget line and spend item, and files it.",
+  "link": "/finance"
+ },
+ {
+  "key": "resource-planner",
+  "shippedAt": "2026-12-04T12:00:00Z",
+  "area": "calendar",
+  "title": "Resource planner and holidays",
+  "summary": "See who's free, book holidays and leave, and get warned about clashes.",
+  "link": "/planner"
+ },
+ {
+  "key": "meeting-polls",
+  "shippedAt": "2026-12-05T12:00:00Z",
+  "area": "calendar",
+  "title": "Meeting polls",
+  "summary": "Offer a few times, send one link (no login needed), see the best time and confirm it with a calendar invite.",
+  "link": "/meeting-polls"
+ },
+ {
+  "key": "ask-live-data",
+  "shippedAt": "2026-12-05T12:00:00Z",
+  "area": "hub",
+  "title": "Ask about live budgets, schedules and bookings",
+  "summary": "Ask a question and get the answer from the Hub's live data, showing only what you can see.",
+  "link": "/ask",
+  "access": "staff"
+ },
+ {
+  "key": "whats-new",
+  "shippedAt": "2026-12-05T12:00:00Z",
+  "area": "hub",
+  "title": "What's new, every Monday",
+  "summary": "A Monday email of last week's additions for the parts of the Hub you use, and the same list on the What's new page.",
+  "link": "/whats-new"
+ },
+ {
+  "key": "notif-only-yours",
+  "shippedAt": "2026-12-02T12:00:00Z",
+  "area": "notifications",
+  "title": "Only what you can open",
+  "summary": "You now only get notifications for parts of the Hub you have access to.",
+  "link": "/notifications?tab=settings"
+ },
+ {
+  "key": "notif-choose",
+  "shippedAt": "2026-12-02T12:00:00Z",
+  "area": "notifications",
+  "title": "Choose how you're told",
+  "summary": "For each kind of notification, choose whether it shows in the Hub or comes another way, in My notifications.",
+  "link": "/notifications?tab=settings"
+ },
+ {
+  "key": "notif-ticket-done",
+  "shippedAt": "2026-12-02T12:00:00Z",
+  "area": "notifications",
+  "title": "Told when your ticket is done",
+  "summary": "You'll hear back when a help desk ticket is resolved or your roadmap idea is built.",
+  "link": "/helpdesk"
+ }
+]

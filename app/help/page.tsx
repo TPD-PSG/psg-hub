@@ -17,6 +17,10 @@ export default async function HelpHome({ searchParams }: { searchParams: Promise
         <p className="mt-1 text-sm" style={{ color: "var(--psg-muted)" }}>
           How every part of the Hub works. Can&apos;t find it? Ask on the <Link href="/helpdesk" className="underline">Help desk</Link>.
         </p>
+        <p className="mt-2 text-sm">
+          <Link href="/whats-new" className="font-semibold underline" style={{ color: "#F2C46B" }}>What&apos;s new in the Hub →</Link>
+          <span style={{ color: "var(--psg-muted)" }}> Everything added lately, for the parts of the Hub you use.</span>
+        </p>
       </div>
       <form className="flex max-w-xl gap-2" role="search">
         <label htmlFor="help-q" className="sr-only">Search the guides</label>

@@ -133,6 +133,8 @@ model User {
   teamsLogs           TeamsLog[]
   meetingPolls        MeetingPoll[]        @relation("MeetingPollOwner")
   meetingPollTemplates MeetingPollTemplate[]
+  whatsNewSeenAt       DateTime? // last opened What's new (the dot on Help)
+  whatsNewSends        WhatsNewSend[]
   meetingPollInvites  MeetingPollInvitee[]
 }
 
@@ -3999,4 +4001,38 @@ model MeetingPollTemplate {
   updatedAt     DateTime @updatedAt
 
   @@index([ownerId])
+}
+
+// What's new (Dec 2026): release notes for staff, shown on the What's new page and in the Monday email.
+// key: set for notes that come from content/whats-new.json (added with each change), null for ones
+// made in Admin › What's new. access: who can see it ("everyone", "staff", "admin", "module:<key>",
+// "space:workshop", "space:rentals"). link may start "@workshop" or "@rentals" for that space's pages.
+model ReleaseNote {
+  id         Int      @id @default(autoincrement())
+  key        String?  @unique
+  title      String
+  summary    String
+  area       String
+  link       String?
+  access     String   @default("everyone")
+  screenshot String?
+  highlight  Boolean  @default(false)
+  published  Boolean  @default(true)
+  shippedAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([shippedAt])
+}
+
+// One row per person per week's What's new email, so it's never sent twice.
+model WhatsNewSend {
+  id     Int      @id @default(autoincrement())
+  userId Int
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  week   String // Monday of the week covered, YYYY-MM-DD
+  kind   String // psg | tws
+  sentAt DateTime @default(now())
+
+  @@unique([userId, week])
 }

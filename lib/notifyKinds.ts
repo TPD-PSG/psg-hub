@@ -51,6 +51,7 @@ export const NOTIFY_KINDS = [
   { key: "leave_decided", label: "Your holiday or leave is approved or declined", area: "Holidays", audience: "staff", email: true },
   { key: "ticket_resolved", label: "A help desk ticket you raised is resolved", area: "Hub", audience: "staff" },
   { key: "idea_done", label: "A roadmap idea you raised is done", area: "Hub", audience: "staff" },
+  { key: "whats_new", label: "What's new in the Hub: Monday email of last week's additions", area: "Hub", audience: "staff", hub: false, email: true, ownEmail: true },
   { key: "fun_roundup", label: "The Fun Corner round-up", area: "Hub", audience: "staff", needs: { module: "fun" } },
   { key: "drawing_to_sign", label: "Drawings to sign off", area: "Your builds", audience: "client" },
   { key: "variation_for_client", label: "A variation to approve, or recorded", area: "Your builds", audience: "client" },

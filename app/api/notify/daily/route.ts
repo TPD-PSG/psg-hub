@@ -13,6 +13,8 @@ import { deliver } from "@/lib/notifyPrefs";
 import { startFeeds } from "@/lib/tenderFeeds";
 import { deleteOldPolls, loadPoll, remindNonVoters } from "@/lib/meetingPolls";
 import { dueAutoReminder } from "@/lib/meetingPollsCore";
+import { sendWeekly } from "@/lib/whatsNew";
+import { mondayOfUk } from "@/lib/whatsNewCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
@@ -391,6 +393,14 @@ async function runDaily(req: NextRequest): Promise<Response> {
     for (const s of soon.filter(x => dueAutoReminder(x, now))) { const p = await loadPoll({ id: s.id }); if (p) await remindNonVoters(p); }
   });
 
+  // What's new: on Mondays, last week's release notes to everyone who has something new (never twice).
+  // ?whatsNewFor=YYYY-MM-DD sends that week's on any day (catch-up).
+  let whatsNew: unknown = null;
+  await section("whats new email", async () => {
+    const forced = req.nextUrl.searchParams.get("whatsNewFor");
+    if (isMondayUk || (forced && /^\d{4}-\d{2}-\d{2}$/.test(forced))) whatsNew = await sendWeekly({ now, ...(forced ? { week: mondayOfUk(`${forced}T12:00:00Z`) } : {}) });
+  });
+
   // ── 5. SQLite backup to Cloudflare R2 ────────────────────────────────────
   let backupResult: Record<string, unknown> = { skipped: true };
   try {
@@ -404,7 +414,7 @@ async function runDaily(req: NextRequest): Promise<Response> {
     backupResult = { error: String(err) };
   }
 
-  return NextResponse.json({ ok: failed.length === 0, created: failed.includes("save") ? 0 : created.length, items: created, failed, backup: backupResult });
+  return NextResponse.json({ ok: failed.length === 0, created: failed.includes("save") ? 0 : created.length, items: created, failed, whatsNew, backup: backupResult });
 }
 
 // Runs runDaily and records the outcome for the Hub Settings status panel. Rejected callers

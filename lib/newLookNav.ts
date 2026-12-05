@@ -51,12 +51,12 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
     { key: "marketing", label: "Marketing", href: "/marketing", icon: "Share2", match: ["/marketing"],
       subs: [{ label: "Content calendar", href: "/marketing" }, { label: "Post list", href: "/marketing?view=list" }], show: (v, can) => can("marketing") },
     { key: "help", label: "Help and ideas", href: "/help", icon: "LifeBuoy", match: ["/help", "/roadmap", "/helpdesk", "/ask"],
-      subs: [{ label: "Guides", href: "/help", keywords: ["how to", "manual", "help"] }, { label: "Help desk", href: "/helpdesk", keywords: ["support", "ticket"] }, { label: "Ideas and roadmap", href: "/roadmap" }, { label: "Ask me anything", href: "/ask" }],
+      subs: [{ label: "Guides", href: "/help", keywords: ["how to", "manual", "help"] }, { label: "What's new", href: "/whats-new", keywords: ["new", "release notes", "updates", "changes"] }, { label: "Help desk", href: "/helpdesk", keywords: ["support", "ticket"] }, { label: "Ideas and roadmap", href: "/roadmap" }, { label: "Ask me anything", href: "/ask" }],
       show: () => true, subShow: { "/roadmap": (v, can) => can("roadmap"), "/ask": (v, can) => can("ask") } },
     // Fun Corner sits under Company (Toby, 28 Nov 2026)
     { key: "fun", label: "Fun Corner", href: "/fun", icon: "PartyPopper", match: ["/fun"], show: (v, can) => can("fun") },
     { key: "admin", label: "Admin", href: "/director", icon: "Settings", match: ["/director", "/admin"],
-      subs: [{ label: "Director dashboard", href: "/director" }, { label: "Users", href: "/admin/users" }, { label: "Hub settings", href: "/admin/settings" }], show: v => v.role === "admin" },
+      subs: [{ label: "Director dashboard", href: "/director" }, { label: "Users", href: "/admin/users" }, { label: "Hub settings", href: "/admin/settings" }, { label: "What's new", href: "/admin/whats-new" }], show: v => v.role === "admin" },
   ] },
 ];
 

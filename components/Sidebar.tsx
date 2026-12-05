@@ -114,11 +114,15 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
   },
   "/helpdesk": {
     title: "Help",
-    items: [{ label: "Guides", href: "/help" }, { label: "Help Desk", href: "/helpdesk" }],
+    items: [{ label: "Guides", href: "/help" }, { label: "What's new", href: "/whats-new" }, { label: "Help Desk", href: "/helpdesk" }],
+  },
+  "/whats-new": {
+    title: "Help",
+    items: [{ label: "Guides", href: "/help" }, { label: "What's new", href: "/whats-new" }, { label: "Help Desk", href: "/helpdesk" }],
   },
   "/help": {
     title: "Help",
-    items: [{ label: "Guides", href: "/help" }, { label: "Help Desk", href: "/helpdesk" }],
+    items: [{ label: "Guides", href: "/help" }, { label: "What's new", href: "/whats-new" }, { label: "Help Desk", href: "/helpdesk" }],
   },
   "/ask": {
     title: "Ask Me Anything",
@@ -153,6 +157,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
       { label: "Users", href: "/admin/users" },
       { label: "Hub Settings", href: "/admin/settings" },
       { label: "Terms", href: "/admin/terms" },
+      { label: "What's new", href: "/admin/whats-new" },
     ],
   },
   "/property": {

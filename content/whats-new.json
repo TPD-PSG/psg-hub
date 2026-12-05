@@ -1,5 +1,13 @@
 [
  {
+  "key": "teams-notifications-live",
+  "shippedAt": "2026-12-05T15:00:00Z",
+  "area": "notifications",
+  "title": "Hub notifications in Teams",
+  "summary": "The PSG Hub app in Teams can now send you your notifications. Open it in Teams to connect, then tick Teams for what you want in My notifications.",
+  "link": "/notifications?tab=settings"
+ },
+ {
   "key": "tws-stage-rework",
   "shippedAt": "2026-12-01T12:00:00Z",
   "area": "tws",

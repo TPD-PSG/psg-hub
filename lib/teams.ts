@@ -14,30 +14,45 @@ const origin = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutio
 type Note = { kind: NotifyKind | "test"; title: string; body?: string | null; link?: string | null };
 
 // ── The bot's sign-in to the Bot Framework (cached until just before it runs out) ─────────────
-// A bot made in the Teams Developer Portal (what PSG uses: no Azure subscription needed) is multi-tenant,
-// so it signs in through the Bot Framework's own tenant. A single-tenant Azure Bot would set
-// TEAMS_BOT_TENANT to our tenant ID instead. Messages still only go to and come from our own Teams.
-const botTenant = () => process.env.TEAMS_BOT_TENANT || "botframework.com";
-let token: { value: string; until: number } | null = null;
+// A bot made in the Teams Developer Portal (what PSG uses: no Azure subscription needed) is usually
+// multi-tenant, so it signs in through the Bot Framework's own tenant; a single-tenant bot signs in
+// through ours. The Hub tries TEAMS_BOT_TENANT if set, then the Bot Framework's, then ours, and keeps
+// whichever Teams accepts. Messages still only go to and come from our own Teams.
+const botTenants = () => [...new Set([process.env.TEAMS_BOT_TENANT, "botframework.com", process.env.AZURE_TENANT_ID].filter((x): x is string => !!x))];
+let tenantAt = 0;
+let token: { value: string; until: number; tenant: string } | null = null;
 async function botToken() {
   if (token && token.until > Date.now()) return token.value;
-  const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(botTenant())}/oauth2/v2.0/token`, {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "client_credentials", client_id: process.env.TEAMS_BOT_APP_ID!, client_secret: process.env.TEAMS_BOT_APP_SECRET!, scope: "https://api.botframework.com/.default" }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error(`Teams sign-in said ${res.status}`); // the reply isn't logged
-  const d = await res.json() as { access_token: string; expires_in: number };
-  token = { value: d.access_token, until: Date.now() + (d.expires_in - 300) * 1000 };
-  return token.value;
+  const list = botTenants();
+  let last = "";
+  for (let i = 0; i < list.length; i++) {
+    const tenant = list[(tenantAt + i) % list.length];
+    const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "client_credentials", client_id: process.env.TEAMS_BOT_APP_ID!, client_secret: process.env.TEAMS_BOT_APP_SECRET!, scope: "https://api.botframework.com/.default" }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) { last = `Teams sign-in said ${res.status}`; console.error(`[teams] sign-in via ${tenant === "botframework.com" ? "Bot Framework" : "our tenant"}: ${res.status}`); continue; } // the reply isn't logged
+    const d = await res.json() as { access_token: string; expires_in: number };
+    tenantAt = (tenantAt + i) % list.length;
+    token = { value: d.access_token, until: Date.now() + (d.expires_in - 300) * 1000, tenant };
+    return token.value;
+  }
+  throw new Error(last || "Teams sign-in failed");
 }
 
-async function botCall(serviceUrl: string, path: string, init: { method?: string; body?: object } = {}) {
+async function botCall(serviceUrl: string, path: string, init: { method?: string; body?: object } = {}, retried = false): Promise<unknown> {
   if (!isServiceUrl(serviceUrl)) throw new Error("Teams service link isn't Microsoft's");
   const res = await fetch(`${serviceUrl.replace(/\/?$/, "/")}${path}`, {
     method: init.method ?? "GET", headers: { Authorization: `Bearer ${await botToken()}`, "Content-Type": "application/json" },
     body: init.body ? JSON.stringify(init.body) : undefined, signal: AbortSignal.timeout(15_000),
   });
+  if ((res.status === 401 || res.status === 403) && !retried && botTenants().length > 1) {
+    // Signed in through the wrong tenant for this bot: try the next one once
+    console.error(`[teams] Teams said ${res.status} with a ${token?.tenant === "botframework.com" ? "Bot Framework" : "tenant"} sign-in; trying the other`);
+    tenantAt = (tenantAt + 1) % botTenants().length; token = null;
+    return botCall(serviceUrl, path, init, true);
+  }
   if (!res.ok) throw new Error(`Teams said ${res.status}`);
   return res.status === 204 ? null : res.json().catch(() => null);
 }
@@ -133,10 +148,10 @@ export async function handleTeamsActivity(authHeader: string | null, a: Activity
   if (!userTeamsId) return 200;
 
   // Who is it? Teams tells us their email.
-  const member = await botCall(serviceUrl, `v3/conversations/${encodeURIComponent(convId)}/members/${encodeURIComponent(userTeamsId)}`).catch(() => null) as { email?: string; userPrincipalName?: string } | null;
+  const member = await botCall(serviceUrl, `v3/conversations/${encodeURIComponent(convId)}/members/${encodeURIComponent(userTeamsId)}`).catch(e => { console.error("[teams] looking up who it is:", e instanceof Error ? e.message : e); return null; }) as { email?: string; userPrincipalName?: string } | null;
   const emails = [member?.email, member?.userPrincipalName].filter((x): x is string => !!x).map(x => x.toLowerCase());
   const user = emails.length ? await prisma.user.findFirst({ where: { email: { in: emails }, deactivatedAt: null }, select: { id: true, name: true, teamsConversationId: true } }) : null;
-  const reply = (text: string) => botCall(serviceUrl, `v3/conversations/${encodeURIComponent(convId)}/activities`, { method: "POST", body: { type: "message", text } }).catch(() => null);
+  const reply = (text: string) => botCall(serviceUrl, `v3/conversations/${encodeURIComponent(convId)}/activities`, { method: "POST", body: { type: "message", text } }).catch(e => { console.error("[teams] reply:", e instanceof Error ? e.message : e); return null; });
   if (!user) { await reply(`I couldn't find a PSG Hub account for ${emails[0] ?? "you"}. Ask a Hub admin to add you with that email address.`); return 200; }
   const isNew = user.teamsConversationId !== convId;
   await prisma.user.update({ where: { id: user.id }, data: { teamsConversationId: convId, teamsServiceUrl: serviceUrl, teamsLinkedAt: new Date() } });

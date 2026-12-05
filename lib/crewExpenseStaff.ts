@@ -33,6 +33,9 @@ export const EXPENSE_INCLUDE = {
   production: { select: { id: true, name: true, job: { select: { number: true } } } },
   checkedBy: { select: { name: true } },
   addedBy: { select: { name: true } },
+  hireCost: { select: { id: true, hire: { select: { id: true, number: true, entity: { select: { slug: true } } } } } },
+  salesInvoice: { select: { id: true, status: true } },
+  crewInvoice: { select: { id: true, invoiceNumber: true, receivedAt: true } },
 } satisfies Prisma.CrewExpenseInclude;
 
 type Row = Prisma.CrewExpenseGetPayload<{ include: typeof EXPENSE_INCLUDE }>;
@@ -50,6 +53,11 @@ export function expenseView(e: Row) {
     flexNumber: e.flexNumber, project: projectNumberOf(e),
     for: e.offer?.job.hire?.title ?? e.hire?.title ?? e.offer?.job.production?.name ?? e.production?.name ?? null,
     job: e.offer ? { role: e.offer.job.role, date: e.offer.job.date.toISOString().slice(0, 10) } : null,
+    // Stage 3: on the client's bill, and the crew invoice that paid it
+    onBill: e.hireCost ? { kind: "hire" as const, label: `On hire ${e.hireCost.hire.number}`, link: e.hireCost.hire.entity.slug ? `/spaces/${e.hireCost.hire.entity.slug}/hires?hire=${e.hireCost.hire.id}` : null }
+      : e.salesInvoice ? { kind: "invoice" as const, label: e.salesInvoice.status === "draft" ? "On a draft sales invoice" : "On a sales invoice", link: "/finance" }
+      : null,
+    crewInvoice: e.crewInvoice ? `Paid on their invoice${e.crewInvoice.invoiceNumber ? ` ${e.crewInvoice.invoiceNumber}` : ""}` : null,
   };
 }
 export type ExpenseView = ReturnType<typeof expenseView>;
@@ -65,6 +73,7 @@ export function groupByProject(list: ExpenseView[], rechargePct: number) {
       return {
         project: project || null, for: items.find(i => i.for)?.for ?? null, items,
         waiting: items.filter(i => i.status === "submitted").length, approved, recharge: recharge(approved, rechargePct),
+        toBill: items.filter(i => i.status === "approved" && !i.onBill).length,
       };
     });
 }

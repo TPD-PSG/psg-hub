@@ -25,7 +25,8 @@ export function mileageAmount(miles: number, returnTrip: boolean, rate: number) 
 
 /** What the client is charged for a total: plus the recharge percentage. */
 export function recharge(total: number, pct: number) {
-  return round2(total * (1 + pct / 100));
+  // in pennies and tenths of a percent, so a half penny rounds up as in Excel (214.60 + 2.5% = 219.97)
+  return Math.round((Math.round(total * 100) * Math.round(1000 + pct * 10)) / 1000) / 100;
 }
 
 /** The job number a claim is grouped and printed under. A Flex job number typed by staff (on the

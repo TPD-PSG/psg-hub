@@ -4,6 +4,7 @@
 // query (crew see the question) or reject. Staff can add one for someone, e.g. from their invoice.
 import { useCallback, useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
+import { downloadExpenseSheetPDF } from "@/lib/crewExpenseSheetPdf";
 
 type Claim = {
   id: number; crew: string; kind: string; kindLabel: string; description: string; shift: string | null; date: string | null;
@@ -11,8 +12,10 @@ type Claim = {
   status: string; statusLabel: string; checkNote: string | null; checkedBy: string | null; checkedAt: string | null;
   source: string; addedBy: string | null; sentAt: string; flexNumber: string | null; project: string | null; for: string | null;
   job: { role: string; date: string } | null;
+  onBill: { kind: "hire" | "invoice"; label: string; link: string | null } | null; crewInvoice: string | null;
+  fromPlace: string | null; toPlace: string | null;
 };
-type Group = { project: string | null; for: string | null; items: Claim[]; waiting: number; approved: number; recharge: number };
+type Group = { project: string | null; for: string | null; items: Claim[]; waiting: number; approved: number; recharge: number; toBill: number };
 type Data = { groups: Group[]; rates: { mileRate: number; rechargePct: number }; canEditRates: boolean; counts: Record<string, number> };
 
 const SHOWS = [["waiting", "Waiting"], ["queried", "Queried"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]] as const;
@@ -74,6 +77,7 @@ export default function CrewExpensesView({ addCrewId = null }: { addCrewId?: num
             <h2 className="font-semibold text-white">{g.project ?? "No job number yet"}{g.for && <span className="font-normal text-sm" style={muted}> · {g.for}</span>}</h2>
             <span className="text-xs" style={muted}>Approved {fmtMoney(g.approved)} · recharge {fmtMoney(g.recharge)} (+{data.rates.rechargePct}%)</span>
           </header>
+          <GroupActions g={g} pct={data.rates.rechargePct} onDone={load} />
           {!g.project && <p className="px-4 pt-3 text-xs" style={muted}>Give these a job number (below, or the Flex job no. on the hire or crew job) so they can go on a sheet.</p>}
           <ul className="divide-y" style={{ borderColor: "var(--psg-card-border)" }}>
             {g.items.map(c => <ClaimRow key={c.id} c={c} onChanged={load} />)}
@@ -82,6 +86,31 @@ export default function CrewExpensesView({ addCrewId = null }: { addCrewId?: num
       ))}
 
       {data && <Rates rates={data.rates} canEdit={data.canEditRates} onSaved={load} />}
+    </div>
+  );
+}
+
+/** Stage 3: the job's expenses sheet as a PDF, and putting the approved claims on the client's bill. */
+function GroupActions({ g, pct, onDone }: { g: Group; pct: number; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const approved = g.items.filter(i => i.status === "approved");
+  if (!approved.length) return null;
+  async function bill() {
+    setBusy(true); setMsg(null);
+    const r = await fetch("/api/crew-expenses/recharge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: g.project }) }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return setMsg({ ok: false, text: d?.error ?? "That didn't work. Try again." });
+    const parts = [d.onHire ? `${d.onHire} added to ${d.hires.join(", ")} as travel and stay, charged to the client` : null, d.invoice ? `a draft sales invoice for ${fmtMoney(d.invoice.netAmount)} + VAT is in Finance to check and send` : null].filter(Boolean);
+    setMsg({ ok: true, text: `Done: ${parts.join("; ")}.` });
+    onDone();
+  }
+  return (
+    <div className="px-4 pt-3 flex flex-wrap gap-2 items-center">
+      <button type="button" onClick={() => void downloadExpenseSheetPDF({ project: g.project, for: g.for, items: approved }, pct)} className="text-xs px-3 py-1.5 rounded border text-white" style={{ borderColor: "var(--psg-card-border)" }}>Expenses sheet (PDF)</button>
+      {g.toBill > 0 && <button type="button" disabled={busy} onClick={() => void bill()} className="text-xs px-3 py-1.5 rounded text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Adding…" : `Put ${g.toBill} on the client's bill (+${pct}%)`}</button>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-xs ${msg.ok ? "" : "text-red-400"}`} style={msg.ok ? { color: "#86efac" } : undefined}>{msg.text}</p>}
     </div>
   );
 }
@@ -123,6 +152,12 @@ function ClaimRow({ c, onChanged }: { c: Claim; onChanged: () => void }) {
         </div>
       </div>
       {c.checkNote && <p className="text-xs rounded px-2 py-1" style={{ backgroundColor: "rgba(251,191,36,0.1)", color: "#fde68a" }}>{c.status === "queried" ? "Asked: " : "Reason: "}{c.checkNote}</p>}
+      {(c.onBill || c.crewInvoice) && (
+        <p className="text-xs" style={{ color: "#86efac" }}>
+          {c.onBill && (c.onBill.link ? <a href={c.onBill.link} className="underline">{c.onBill.label}</a> : c.onBill.label)}
+          {c.onBill && c.crewInvoice ? " · " : ""}{c.crewInvoice}
+        </p>
+      )}
       {c.checkedBy && c.status !== "submitted" && <p className="text-xs" style={muted}>{c.statusLabel} by {c.checkedBy}{c.checkedAt ? `, ${fmtDate(c.checkedAt)}` : ""}</p>}
       <div className="flex flex-wrap gap-2 items-center">
         {c.receipt ? <a href={`/api/crew-expenses/${c.id}/receipt`} target="_blank" rel="noreferrer" className="text-xs underline" style={{ color: "#93c5fd" }}>Receipt</a>

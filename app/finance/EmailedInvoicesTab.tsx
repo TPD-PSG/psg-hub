@@ -348,13 +348,17 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                       <div role="radiogroup" aria-label="Their bookings" className="space-y-1 max-h-64 overflow-auto">
                         {bookings.map(bk => {
                           const net = Number(f.net) || (Number(f.gross) ? Number(f.gross) - (Number(f.vat) || 0) : 0);
-                          const off = bk.expected != null && net > 0 && Math.abs(bk.expected - net) >= 0.01;
+                          // Their approved crew expenses on the booking go on the same invoice
+                          const exp = bk.expenses?.approved ?? 0;
+                          const due = bk.expected != null ? Math.round((bk.expected + exp) * 100) / 100 : null;
+                          const off = due != null && net > 0 && Math.abs(due - net) >= 0.01;
                           return (
                             <label key={bk.key} className="flex items-start gap-2 text-sm cursor-pointer rounded px-2 py-1.5" style={{ backgroundColor: bookingKey === bk.key ? "rgba(91,141,239,0.12)" : undefined }}>
                               <input type="radio" name={`bk-${id}`} checked={bookingKey === bk.key} onChange={() => setBookingKey(bk.key)} className="mt-1" />
                               <span className="min-w-0"><span className="text-white">{bk.label}</span> <span style={muted}>· {bk.kind === "hire" ? "hire" : "show"}{bk.role ? ` · ${bk.role}` : ""} · {day(bk.from)}{bk.to && bk.to !== bk.from ? ` to ${day(bk.to)}` : ""}</span>
                                 <span className="block text-xs" style={{ color: off ? "#fbbf24" : "var(--psg-muted)" }}>
-                                  {bk.expected != null ? `Booked at ${fmtMoney(bk.expected)}${off ? `: the invoice is ${fmtMoney(net)} net` : ", matches the invoice"}` : "No rate on the booking"}
+                                  {bk.expected != null ? `Booked at ${fmtMoney(bk.expected)}${exp ? ` + ${fmtMoney(exp)} approved expenses = ${fmtMoney(due!)}` : ""}${off ? `: the invoice is ${fmtMoney(net)} net` : ", matches the invoice"}` : exp ? `No rate on the booking; ${fmtMoney(exp)} approved expenses` : "No rate on the booking"}
+                                  {bk.expenses?.waiting ? ` · ${fmtMoney(bk.expenses.waiting)} of expenses still to check` : ""}
                                   {bk.kind === "hire" && (bk.flag ? (bk.flag.status === "open" ? " · crew pay waiting in Rentals & Crew" : " · crew pay already ticked off") : " · not flagged to pay yet")}
                                 </span></span>
                             </label>

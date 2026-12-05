@@ -68,6 +68,8 @@ export type Booking = {
   label: string; role: string | null; from: string | null; to: string | null;
   expected: number | null; productionId: number | null;
   flag: { id: number; status: string } | null; // hires: their crew pay flag in Rentals & Crew
+  // Crew expenses (6 Dec 2026) on this booking not yet matched to an invoice: approved, and still waiting to be checked
+  expenses: { approved: number; waiting: number } | null;
 };
 /** A freelancer's bookings PSG pays for, from four months back to a month ahead, latest first. */
 export async function crewBookings(crewId: number): Promise<Booking[]> {
@@ -85,16 +87,26 @@ export async function crewBookings(crewId: number): Promise<Booking[]> {
       select: { id: true, role: true, startDate: true, endDate: true, dayRate: true, runDays: true, productionId: true, production: { select: { name: true } } },
     }),
   ]);
+  const claims = offers.length ? await prisma.crewExpense.findMany({
+    where: { crewId, offerId: { in: offers.map(o => o.id) }, crewInvoiceId: null, status: { in: ["approved", "submitted"] } },
+    select: { offerId: true, status: true, amount: true },
+  }) : [];
+  const claimsFor = (offerId: number) => {
+    const mine = claims.filter(c => c.offerId === offerId);
+    if (!mine.length) return null;
+    const sum = (s: string) => Math.round(mine.filter(c => c.status === s).reduce((a, c) => a + c.amount, 0) * 100) / 100;
+    return { approved: sum("approved"), waiting: sum("submitted") };
+  };
   const out: Booking[] = [
     ...offers.map(o => ({
       key: `offer:${o.id}`, kind: (o.job.productionId ? "show" : "hire") as Booking["kind"],
       label: o.job.production?.name ?? (o.job.hire ? `${o.job.hire.number} ${o.job.hire.title}` : "Crew job"),
       role: o.job.role, from: ymd(o.job.date), to: null,
-      expected: expectedPay(o.job), productionId: o.job.productionId, flag: o.financeFlag,
+      expected: expectedPay(o.job), productionId: o.job.productionId, flag: o.financeFlag, expenses: claimsFor(o.id),
     })),
     ...places.map(p => ({
       key: `pcrew:${p.id}`, kind: "show" as const, label: p.production.name, role: p.role, from: ymd(p.startDate), to: ymd(p.endDate),
-      expected: expectedPay(p), productionId: p.productionId, flag: null,
+      expected: expectedPay(p), productionId: p.productionId, flag: null, expenses: null,
     })),
   ];
   return out.sort((a, b) => (b.from ?? "").localeCompare(a.from ?? ""));

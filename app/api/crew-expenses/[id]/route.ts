@@ -12,8 +12,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const c = await requireExpenseChecker();
   if ("error" in c) return c.error;
   const id = await idOf(params);
-  const e = id ? await prisma.crewExpense.findUnique({ where: { id }, select: { id: true, status: true } }) : null;
+  const e = id ? await prisma.crewExpense.findUnique({ where: { id }, select: { id: true, status: true, hireCostId: true, salesInvoiceId: true } }) : null;
   if (!e) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (e.hireCostId || e.salesInvoiceId) return NextResponse.json({ error: "It's on the client's bill already, so it can't be changed here" }, { status: 409 });
   const b = await req.json().catch(() => ({}));
   const data: Record<string, unknown> = {};
   if ("status" in b) {
@@ -34,8 +35,9 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const c = await requireExpenseChecker();
   if ("error" in c) return c.error;
   const id = await idOf(params);
-  const e = id ? await prisma.crewExpense.findUnique({ where: { id }, select: { id: true, source: true, receiptKey: true } }) : null;
+  const e = id ? await prisma.crewExpense.findUnique({ where: { id }, select: { id: true, source: true, receiptKey: true, hireCostId: true, salesInvoiceId: true } }) : null;
   if (!e) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (e.hireCostId || e.salesInvoiceId) return NextResponse.json({ error: "It's on the client's bill already, so it can't be removed" }, { status: 409 });
   if (e.source === "crew") return NextResponse.json({ error: "Crew's own claims are rejected, not removed, so they can see why" }, { status: 409 });
   await prisma.crewExpense.delete({ where: { id: e.id } });
   await removeFile(e.receiptKey).catch(() => null);

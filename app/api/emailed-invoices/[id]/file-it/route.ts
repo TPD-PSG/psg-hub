@@ -109,6 +109,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
           if (n.count !== 1) throw new Error("taken");
         });
       }
+      // Crew expenses (6 Dec 2026): their approved claims on this booking were on this invoice
+      if (kind === "offer") await prisma.crewExpense.updateMany({ where: { offerId: Number(rawId), crewId: crew.id, status: "approved", crewInvoiceId: null }, data: { crewInvoiceId: inv.id } });
     } else {
       const expenseId = intOf(b.expenseId);
       const exp = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId }, select: { id: true, description: true, budgetLine: { select: { department: true, description: true, production: { select: { name: true } } } } } }) : null;

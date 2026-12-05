@@ -12,6 +12,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import NotesPeek from "@/components/NotesPeek";
 import { F, Modal, Btns, inp, inpStyle, fmt, fmtDate, fmtShortDate, sendJson, useList, toggled, type BudgetLine, type Expense, type HaulageMovement, type TabProps, type TourStop } from "../shared";
 import BudgetSpendModal, { PHASES } from "./BudgetSpendModal";
+import InvoiceMatcher from "@/components/InvoiceMatcher";
 
 const DEPARTMENTS = ["Scenery", "Props", "Wardrobe", "Wigs & Hair", "Makeup", "Sound Hires", "Sound Consumables", "Lighting Hires", "Lighting Consumables", "Rigging", "Instruments", "Video Hires", "Video Consumables", "Video Content", "Production Setup", "Transport", "Rehearsal", "Production Staffing", "Petty Cash", "Other"];
 
@@ -29,6 +30,7 @@ const sum = <T,>(items: T[], f: (x: T) => number) => items.reduce((s, x) => s + 
 
 export default function BudgetTab({ prod, reload, isAdmin, userRole }: TabProps & { isAdmin: boolean; userRole: string }) {
   const id = String(prod.id);
+  const [matching, setMatching] = useState(false); // the Match an invoice window
   const [budgetView, setBudgetView] = useState<"summary" | "detail">("detail");
   const [expandedBudgetLines, setExpandedBudgetLines] = useState<Set<number>>(new Set());
   const [expandedBudgetDepts, setExpandedBudgetDepts] = useState<Set<string>>(new Set());
@@ -251,6 +253,11 @@ export default function BudgetTab({ prod, reload, isAdmin, userRole }: TabProps 
               { label: "Export Excel", onClick: () => void runExport("xlsx") },
               { label: "Client report (PDF)…", onClick: () => setClientReport({ note: "", busy: false }) },
             ]} />
+            {(userRole === "admin" || userRole === "member") && (
+              <button onClick={() => setMatching(true)} className="px-4 py-2 rounded text-sm font-medium border hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
+                Match an invoice
+              </button>
+            )}
             <button onClick={() => setShowBudgetForm(true)} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>
               + Add Department
             </button>
@@ -701,6 +708,12 @@ export default function BudgetTab({ prod, reload, isAdmin, userRole }: TabProps 
             <F label="Notes"><textarea rows={2} className={inp} style={inpStyle} value={budgetForm.notes} onChange={(e) => setBudgetForm((f) => ({ ...f, notes: e.target.value }))} /></F>
             <Btns onCancel={closeBudgetForm} label={editBudgetLine ? "Save Changes" : "Add"} />
           </form>
+        </Modal>
+      )}
+      {/* Modal: match an invoice to this show's budget (Dec 2026) */}
+      {matching && (
+        <Modal title="Match an invoice" onClose={() => setMatching(false)}>
+          <InvoiceMatcher productionId={prod.id} onFiled={reload} />
         </Modal>
       )}
       {/* Modal: Add / Edit Spend Item */}

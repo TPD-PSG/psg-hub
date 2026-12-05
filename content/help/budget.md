@@ -31,6 +31,8 @@ Click a line to open its spend. Bars turn orange at 75% and red at 100%.
 
 Click **+ Spend** on a line. Fill in the description, supplier, phase, **PM Budget (£)**, **Net Cost (£)**, PO number and payment due date. Drop files into **Quotes**, **Purchase Order** and **Invoices**. Invoice details are read from PDFs and images automatically. Gross cost is the total of the invoices. Click **Add Spend**.
 
+To file a supplier invoice without finding the line first, click **Match an invoice** at the top of the tab. The Hub reads it and suggests the line and spend item. See [Matching invoices to budgets](/help/invoice-matching).
+
 Haulage movements linked to a line count towards it. See [Haulage](/help/haulage).
 
 ## PSG expenses

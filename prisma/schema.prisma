@@ -1004,8 +1004,27 @@ model SpendDocument {
   invoiceDate      DateTime?
   invoiceAmount    Float?
   invoiceNumber    String?
+  invoiceNet       Float? // ex VAT (invoice matching, Dec 2026): Net Cost never drops below what's been invoiced
   issuedForPayment Boolean   @default(false)
   createdAt        DateTime  @default(now())
+}
+
+// Invoice matching (Dec 2026): where each matched invoice went, against what the Hub suggested.
+// rank 0 = the top suggestion, 1–2 = another suggestion, -1 = picked by hand. Plain ids: a log, not links.
+model InvoiceMatchLog {
+  id              Int      @id @default(autoincrement())
+  userId          Int?
+  productionId    Int?
+  supplier        String?
+  invoiceNumber   String?
+  topLineId       Int?
+  topExpenseId    Int?
+  chosenLineId    Int
+  chosenExpenseId Int?
+  rank            Int
+  createdAt       DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model Property {

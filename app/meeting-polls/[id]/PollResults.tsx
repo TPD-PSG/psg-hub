@@ -12,12 +12,23 @@ import { ANSWER_LABEL, WHERE_LABEL, lengthText, slotText, type Answer, type Wher
 type Person = { key: string; name: string; userId: number | null; inviteeId: number | null; must: boolean; voted: boolean; answers: Record<number, Answer> };
 type Score = { slotId: number; yes: number; maybe: number; no: number; mustMissing: number; rank: number };
 export type Results = {
-  poll: { id: number; code: string; title: string; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; closesAt: string | null; ifNeedBe: boolean; showVotes: boolean; linkOn: boolean; status: string; confirmedSlotId: number | null; createdAt: string; owner: { id: number; name: string }; production: { id: number; name: string } | null };
+  poll: { id: number; code: string; title: string; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; closesAt: string | null; ifNeedBe: boolean; showVotes: boolean; linkOn: boolean; status: string; confirmedSlotId: number | null; createdAt: string; owner: { id: number; name: string }; production: { id: number; name: string } | null; videoLink: string | null; confirmedAt: string | null };
+  invite?: { to: string[]; noEmail: string[]; mailOn: boolean };
   slots: { id: number; startAt: string }[]; scores: Score[]; bestSlotId: number | null; people: Person[];
   votedCount: number; invitedCount: number;
   me: { canRun: boolean; canVote: boolean; myAnswers: Record<number, Answer> };
   voting: { open: boolean; why: string | null };
 };
+type Sent = { to: number; emailed: number; failed: number; mailOn: boolean } | null;
+const VIDEO = new Set<WhereKind>(["teams", "zoom"]);
+const WHERE_FIELD: Record<WhereKind, string> = { teams: "Teams meeting link", zoom: "Zoom meeting link", in_person: "Address or room", phone: "Number to call" };
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function sentText(s: Sent): string | null {
+  if (!s) return null;
+  if (!s.to) return "No one on the poll has an email address, so no invite was emailed.";
+  if (!s.mailOn) return "Email isn't set up on this Hub, so no invite was emailed. Hub people can still see it in their calendar.";
+  return `Invite emailed to ${plural(s.emailed, "person")}${s.failed ? `; ${s.failed} didn't send` : ""}.`;
+}
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -35,6 +46,9 @@ export default function PollResults({ initial }: { initial: Results }) {
   const [voting, setVoting] = useState(initial.me.canVote && initial.voting.open && Object.keys(initial.me.myAnswers).length === 0 && !initial.me.canRun);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Confirming a time (or editing the confirmed meeting): which time, the link or address, and whether to email
+  const [confirming, setConfirming] = useState<{ slotId: number | null; videoLink: string; whereText: string; email: boolean } | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   const p = r.poll;
   const origin = useSyncExternalStore(() => () => {}, () => window.location.origin, () => "");
   const link = `${origin}/p/${p.code}`;
@@ -62,8 +76,19 @@ export default function PollResults({ initial }: { initial: Results }) {
   async function change(body: Record<string, unknown>, ask?: string) {
     if (ask && !(await confirmDialog(ask))) return;
     const j = await call(`/api/meeting-polls/${p.id}`, "PATCH", body);
-    if (j) setR(j);
+    if (j) { setR(j); setSent(sentText(j.sent ?? null)); }
+    return j;
   }
+  const openConfirm = (slotId: number | null) => { setSent(null); setConfirming({ slotId, videoLink: p.videoLink ?? "", whereText: p.whereText ?? "", email: true }); };
+  async function sendConfirm() {
+    if (!confirming) return;
+    const where = VIDEO.has(p.whereKind) ? { videoLink: confirming.videoLink } : { whereText: confirming.whereText };
+    const j = await change({ action: confirming.slotId == null ? "update" : "confirm", slotId: confirming.slotId, ...where, sendInvites: confirming.email });
+    if (j) setConfirming(null);
+  }
+  const offAsk = (what: string) => p.status === "confirmed"
+    ? `${what}? The meeting at ${chosen ? slotText(chosen.startAt, p.lengthMins) : "the chosen time"} is called off: everyone emailed the invite gets a cancellation, and Hub people are told.`
+    : undefined;
   async function remove() {
     if (!(await confirmDialog("Delete this poll, its votes and its link? This can't be undone.", { confirmLabel: "Delete", danger: true }))) return;
     if (await call(`/api/meeting-polls/${p.id}`, "DELETE")) router.push("/meeting-polls");
@@ -97,7 +122,50 @@ export default function PollResults({ initial }: { initial: Results }) {
             <div className="text-lg font-bold text-white">{p.status === "open" && best ? "★ " : ""}{statusLine}</div>
             {bestNote && <div className="text-xs mt-0.5" style={muted}>{bestNote}</div>}
             {!r.voting.open && r.voting.why && p.status === "open" && <div className="text-xs mt-0.5" style={muted}>{r.voting.why}</div>}
+            {p.status === "confirmed" && chosen && (
+              <div className="mt-2 space-y-2">
+                <div className="text-sm text-white">
+                  {WHERE_LABEL[p.whereKind]}: {VIDEO.has(p.whereKind)
+                    ? (p.videoLink ? <a href={p.videoLink} target="_blank" rel="noopener noreferrer" className="underline break-all">{p.videoLink}</a> : <span style={muted}>no link yet</span>)
+                    : (p.whereText ?? <span style={muted}>not given</span>)}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <a href={`/api/meeting-polls/${p.id}/ics`} className={btn} style={line}>Add to my calendar (.ics)</a>
+                  {r.me.canRun && <button type="button" disabled={busy} onClick={() => openConfirm(null)} className={btn} style={line}>{VIDEO.has(p.whereKind) ? "Change the link" : "Change where"} or re-send</button>}
+                </div>
+              </div>
+            )}
+            {sent && <div role="status" className="text-xs mt-2" style={{ color: "#6ee7b7" }}>{sent}</div>}
           </div>
+
+          {confirming && r.me.canRun && (() => {
+            const slot = r.slots.find(s => s.id === (confirming.slotId ?? p.confirmedSlotId));
+            const inv = r.invite;
+            return (
+              <div className="rounded-xl border p-4 space-y-3" style={{ ...card, borderColor: "rgba(52,211,153,0.6)" }} role="group" aria-label="Confirm the meeting">
+                <h2 className="text-sm font-bold text-white">{confirming.slotId == null ? "Update the meeting" : p.status === "confirmed" ? "Move the meeting to" : "Confirm the meeting"}{slot ? `: ${slotText(slot.startAt, p.lengthMins)}` : ""}</h2>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1" style={muted} htmlFor="cf-where">{WHERE_FIELD[p.whereKind]}{VIDEO.has(p.whereKind) ? " (paste it from Teams or Zoom; optional)" : ""}</label>
+                  {VIDEO.has(p.whereKind)
+                    ? <input id="cf-where" type="url" value={confirming.videoLink} onChange={e => setConfirming({ ...confirming, videoLink: e.target.value })} placeholder="https://…" className="w-full text-sm rounded px-2 py-1.5 text-white" style={{ ...line, backgroundColor: "rgba(255,255,255,0.04)" }} />
+                    : <input id="cf-where" value={confirming.whereText} maxLength={300} onChange={e => setConfirming({ ...confirming, whereText: e.target.value })} className="w-full text-sm rounded px-2 py-1.5 text-white" style={{ ...line, backgroundColor: "rgba(255,255,255,0.04)" }} />}
+                </div>
+                <label className="flex items-start gap-2 text-sm text-white">
+                  <input type="checkbox" className="mt-1" checked={confirming.email} onChange={e => setConfirming({ ...confirming, email: e.target.checked })} />
+                  <span>Email the {confirming.slotId == null || p.status === "confirmed" ? "updated " : ""}invite with a calendar file{inv ? ` to ${plural(inv.to.length, "person")}` : ""}
+                    {inv && inv.to.length > 0 && <span className="block text-xs" style={muted}>{inv.to.join(", ")}</span>}
+                    {inv && inv.noEmail.length > 0 && <span className="block text-xs" style={{ color: "#fcd34d" }}>No email for {inv.noEmail.join(", ")}: send them the details yourself.</span>}
+                    {inv && !inv.mailOn && <span className="block text-xs" style={{ color: "#fcd34d" }}>Email isn&apos;t set up on this Hub, so nothing will be sent.</span>}
+                  </span>
+                </label>
+                <p className="text-xs" style={muted}>Voting closes, the meeting goes into the Hub calendar for you and the Hub people invited, and they get a notification.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} onClick={sendConfirm} className="text-sm font-semibold px-3 py-1.5 rounded disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)", color: "#fff" }}>{busy ? "Saving…" : confirming.slotId == null ? (confirming.email ? "Save and email the update" : "Save") : "Confirm this time"}</button>
+                  <button type="button" onClick={() => setConfirming(null)} className={btn} style={line}>Cancel</button>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="rounded-xl border overflow-x-auto" style={card}>
             <table className="text-sm w-full" aria-label="Who can come when">
@@ -133,7 +201,7 @@ export default function PollResults({ initial }: { initial: Results }) {
                     <th scope="row" className="sticky left-0" style={{ backgroundColor: "var(--psg-card-bg)" }} />
                     {r.slots.map(s => <td key={s.id} className="px-1 pb-2 text-center">
                       {s.id === p.confirmedSlotId ? <span className="text-xs" style={{ color: "#6ee7b7" }}>Chosen</span>
-                        : <button type="button" disabled={busy} onClick={() => change({ action: "confirm", slotId: s.id }, `Pick ${slotText(s.startAt, p.lengthMins)}? Voting closes and Hub people invited are told.`)} className="text-xs px-2 py-1 rounded text-white disabled:opacity-40" style={line}>Pick</button>}
+                        : <button type="button" disabled={busy} onClick={() => openConfirm(s.id)} className="text-xs px-2 py-1 rounded text-white disabled:opacity-40" style={line}>Pick</button>}
                     </td>)}
                   </tr>
                 )}
@@ -187,9 +255,9 @@ export default function PollResults({ initial }: { initial: Results }) {
             <div className="rounded-xl border p-4 space-y-2" style={card}>
               <h2 className="text-sm font-bold text-white">Poll</h2>
               <div className="flex flex-wrap gap-2">
-                {p.status === "open" && best && <button type="button" disabled={busy} onClick={() => change({ action: "confirm", slotId: best.id }, `Pick ${slotText(best.startAt, p.lengthMins)}? Voting closes and Hub people invited are told.`)} className="text-sm font-semibold px-3 py-1.5 rounded" style={{ backgroundColor: "rgba(52,211,153,0.2)", color: "#6ee7b7" }}>Pick the best time</button>}
-                {p.status !== "open" && <button type="button" disabled={busy} onClick={() => change({ action: "reopen" })} className={btn} style={line}>Reopen voting</button>}
-                {p.status === "open" && <button type="button" disabled={busy} onClick={() => change({ action: "cancel" }, "Cancel this poll? Voting stops; you can reopen it.")} className={btn} style={line}>Cancel poll</button>}
+                {p.status === "open" && best && <button type="button" disabled={busy} onClick={() => openConfirm(best.id)} className="text-sm font-semibold px-3 py-1.5 rounded" style={{ backgroundColor: "rgba(52,211,153,0.2)", color: "#6ee7b7" }}>Pick the best time</button>}
+                {p.status !== "open" && <button type="button" disabled={busy} onClick={() => change({ action: "reopen" }, offAsk("Reopen voting"))} className={btn} style={line}>Reopen voting</button>}
+                {p.status !== "cancelled" && <button type="button" disabled={busy} onClick={() => change({ action: "cancel" }, offAsk("Cancel the meeting") ?? "Cancel this poll? Voting stops; you can reopen it.")} className={btn} style={line}>{p.status === "confirmed" ? "Cancel meeting" : "Cancel poll"}</button>}
                 <button type="button" disabled={busy} onClick={remove} className="text-sm px-3 py-1.5 rounded" style={{ border: "1px solid rgba(248,113,113,0.5)", color: "#fca5a5" }}>Delete</button>
               </div>
               <p className="text-xs" style={muted}>Polls and votes are deleted 90 days after the last time offered.</p>

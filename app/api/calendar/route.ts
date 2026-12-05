@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { parsePerms } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { parseRun } from "@/lib/crewRun";
+import { slotText, ukDay, ukTime, whereLine } from "@/lib/meetingPollsCore";
 
 
 export const dynamic = "force-dynamic";
@@ -231,6 +232,23 @@ export async function GET() {
       href: "/tasks",
     });
   });
+
+  // Meetings set from a meeting poll (stage 2): the organiser's and everyone invited from the Hub
+  if (userId) {
+    const polls = await prisma.meetingPoll.findMany({
+      where: { status: "confirmed", OR: [{ ownerId: userId }, { invitees: { some: { userId } } }] },
+      select: { id: true, title: true, lengthMins: true, whereKind: true, whereText: true, videoLink: true, confirmedSlotId: true, productionId: true, production: { select: { name: true } }, slots: { select: { id: true, startAt: true } } },
+    });
+    for (const p of polls) {
+      const slot = p.slots.find(s => s.id === p.confirmedSlotId);
+      if (!slot) continue;
+      events.push({
+        id: `meeting-poll-${p.id}`, type: "meeting", title: `${ukTime(slot.startAt)} ${p.title}`,
+        production: p.production?.name ?? null, productionId: p.productionId, startDate: ukDay(slot.startAt), endDate: null,
+        notes: `${slotText(slot.startAt, p.lengthMins)} · ${whereLine(p)}`, color: "#22c55e", href: `/meeting-polls/${p.id}`,
+      });
+    }
+  }
 
   return NextResponse.json(events);
 }

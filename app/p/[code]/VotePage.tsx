@@ -99,7 +99,7 @@ export default function VotePage({ code }: { code: string | null }) {
         </dl>
         {v.note && <p style={{ margin: 0, whiteSpace: "pre-wrap", background: "#f4f5f7", padding: 12, borderRadius: 8 }}>{v.note}</p>}
 
-        {chosen && <div role="status" style={{ background: "#dcfce7", color: "#14532d", padding: "12px 14px", borderRadius: 8, fontWeight: 600 }}>The time is set: {slotText(chosen.startAt, v.lengthMins)}</div>}
+        {chosen && <div role="status" style={{ background: "#dcfce7", color: "#14532d", padding: "12px 14px", borderRadius: 8, fontWeight: 600 }}>The time is set: {slotText(chosen.startAt, v.lengthMins)}<span style={{ display: "block", fontWeight: 400, fontSize: 14, marginTop: 4 }}>Everyone invited by email has been sent the details and a calendar invite. If you haven&apos;t had it, ask {v.organiser}.</span></div>}
         {!chosen && !v.voting.open && <div role="status" style={{ background: "#eef0f3", color: "#3f434a", padding: "12px 14px", borderRadius: 8, fontWeight: 600 }}>{v.voting.why}</div>}
 
         {v.voting.open && (

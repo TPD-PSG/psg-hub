@@ -201,6 +201,7 @@ const EVENT_TYPE_FILTERS = [
   { key: "tour_stop", label: "Tour Stops", color: "#38bdf8" },
   { key: "task", label: "Tasks", color: "#6b7280" },
   { key: "crew", label: "Crew booked", color: "#f472b6" },
+  { key: "meeting", label: "Meetings", color: "#22c55e" },
 ];
 
 // ── Main sidebar inner ────────────────────────────────────────────────────────

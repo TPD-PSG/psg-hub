@@ -4,12 +4,13 @@
 // see a poll in the Hub; the link shows only that poll.
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { bestSlot, isExpired, sameName, scoreSlots, votingState, type Answer } from "./meetingPollsCore.ts";
+import { mailConfigured, sendEmail } from "@/lib/mail";
+import { bestSlot, isExpired, lengthText, pollIcs, sameName, scoreSlots, slotText, votingState, whereLine, type Answer } from "./meetingPollsCore.ts";
 
 export const newPollCode = () => crypto.randomBytes(24).toString("base64url");
 
 export const POLL_INCLUDE = {
-  owner: { select: { id: true, name: true } },
+  owner: { select: { id: true, name: true, email: true } },
   production: { select: { id: true, name: true } },
   slots: { orderBy: { startAt: "asc" as const } },
   invitees: { orderBy: { id: "asc" as const }, include: { user: { select: { id: true, name: true, email: true } } } },
@@ -60,8 +61,11 @@ export function pollResults(p: PollRow, me: { userId: number; role: string }) {
     poll: {
       id: p.id, code: p.code, title: p.title, lengthMins: p.lengthMins, whereKind: p.whereKind, whereText: p.whereText, note: p.note,
       closesAt: p.closesAt?.toISOString() ?? null, ifNeedBe: p.ifNeedBe, showVotes: p.showVotes, linkOn: p.linkOn, status: p.status,
-      confirmedSlotId: p.confirmedSlotId, createdAt: p.createdAt.toISOString(), owner: p.owner, production: p.production,
+      confirmedSlotId: p.confirmedSlotId, createdAt: p.createdAt.toISOString(), owner: { id: p.owner.id, name: p.owner.name }, production: p.production,
+      videoLink: p.videoLink, confirmedAt: p.confirmedAt?.toISOString() ?? null,
     },
+    // Who the invite goes to (names only): the organiser can see who'll get an email and who won't
+    ...(canRunPoll(p, me) ? { invite: inviteSummary(p) } : {}),
     slots: p.slots.map(s => ({ id: s.id, startAt: s.startAt.toISOString() })),
     scores, bestSlotId: best?.slotId ?? null,
     people,
@@ -114,4 +118,71 @@ export async function deleteOldPolls(now = new Date()): Promise<number> {
   const ids = old.filter(p => isExpired(p.slots, p.createdAt, now)).map(p => p.id);
   if (ids.length) await prisma.meetingPoll.deleteMany({ where: { id: { in: ids } } });
   return ids.length;
+}
+
+// ── Stage 2: the confirmed meeting's invite ─────────────────────────────────
+
+const ORIGIN = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
+const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Everyone the invite email goes to: the organiser and everyone invited who has an email, once each. */
+export function inviteRecipients(p: PollRow) {
+  const out = new Map<string, { name: string; email: string; userId: number | null }>();
+  const add = (name: string, email: string | null | undefined, userId: number | null) => {
+    const e = email?.trim().toLowerCase();
+    if (e && !out.has(e)) out.set(e, { name, email: e, userId });
+  };
+  add(p.owner.name, p.owner.email, p.owner.id);
+  for (const i of p.invitees) add(i.user?.name ?? i.name, i.user?.email ?? i.email, i.userId);
+  return [...out.values()];
+}
+function inviteSummary(p: PollRow) {
+  const to = inviteRecipients(p);
+  const noEmail = p.invitees.filter(i => !(i.user?.email ?? i.email)).map(i => i.user?.name ?? i.name);
+  return { to: to.map(r => r.name), noEmail, mailOn: mailConfigured() };
+}
+
+/** The calendar file for the poll's chosen time (or its cancellation). */
+export function icsFor(p: PollRow, cancel = false): string | null {
+  const slot = p.slots.find(s => s.id === p.confirmedSlotId);
+  if (!slot) return null;
+  const desc = [whereLine(p), p.note, `Organised by ${p.owner.name} in the PSG Hub.`].filter(Boolean).join("\n\n");
+  const location = p.whereKind === "teams" || p.whereKind === "zoom" ? p.videoLink : p.whereText;
+  return pollIcs({ id: p.id, seq: p.inviteSeq, title: p.production ? `${p.title} · ${p.production.name}` : p.title, start: slot.startAt, lengthMins: p.lengthMins, location, description: desc, url: `${ORIGIN()}/meeting-polls/${p.id}`, cancel });
+}
+
+export type InviteResult = { to: number; emailed: number; failed: number; mailOn: boolean };
+
+/** Email the invite (with its .ics) to everyone with an email, or tell them it's cancelled. Never throws. */
+export async function sendPollInvites(p: PollRow, kind: "confirmed" | "updated" | "cancelled"): Promise<InviteResult> {
+  const to = inviteRecipients(p);
+  const slot = p.slots.find(s => s.id === p.confirmedSlotId);
+  const res: InviteResult = { to: to.length, emailed: 0, failed: 0, mailOn: mailConfigured() };
+  if (!slot || !to.length || !res.mailOn) return res;
+  const ics = icsFor(p, kind === "cancelled");
+  const when = slotText(slot.startAt, p.lengthMins);
+  const subject = kind === "cancelled" ? `Cancelled: ${p.title}, ${when}` : kind === "updated" ? `Updated: ${p.title}, ${when}` : `Meeting set: ${p.title}, ${when}`;
+  const line = kind === "cancelled" ? "This meeting has been cancelled. Opening the attached file takes it out of your calendar."
+    : kind === "updated" ? "The details of this meeting have changed. Open the attached file to update your calendar."
+    : "The time for this meeting has been chosen. Open the attached file to add it to your calendar.";
+  const where = whereLine(p);
+  const link = (p.whereKind === "teams" || p.whereKind === "zoom") && p.videoLink ? p.videoLink : null;
+  const rows: [string, string][] = [["When", when], ["How long", lengthText(p.lengthMins)], ["Where", where], ...(p.production ? [["For", p.production.name] as [string, string]] : []), ["Organiser", p.owner.name]];
+  for (const r of to) {
+    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px">
+      <p>Hi ${esc(r.name.split(/\s+/)[0])},</p><p>${esc(line)}</p>
+      <p style="font-size:18px;font-weight:bold;margin:16px 0 8px">${esc(p.title)}</p>
+      <table style="border-collapse:collapse;margin:0 0 12px">${rows.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#5f626a;vertical-align:top">${esc(k)}</td><td style="padding:4px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>
+      ${p.note && kind !== "cancelled" ? `<p style="white-space:pre-wrap">${esc(p.note)}</p>` : ""}
+      ${link && kind !== "cancelled" ? `<p><a href="${esc(link)}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Join the meeting</a></p>` : ""}
+      <p style="color:#5f626a;font-size:12px">Sent from the PSG Hub by ${esc(p.owner.name)} · Production Solutions Group.</p></div>`;
+    try {
+      await sendEmail({ to: r.email, subject, html, attachments: ics ? [{ name: "meeting.ics", contentType: "text/calendar", base64: Buffer.from(ics).toString("base64") }] : undefined });
+      res.emailed++;
+    } catch (e) {
+      res.failed++;
+      console.error("[meeting polls] email", e instanceof Error ? e.message : e);
+    }
+  }
+  return res;
 }

@@ -16,7 +16,7 @@ Open it from **Calendar → Meeting polls**.
 PSG staff can make polls. Choose **New internal meeting**, or **New for a production** if the meeting is about a show.
 
 1. **The meeting.** Give it a name and say how long it is and where it happens: Teams, Zoom, in person or by phone. You can add a link, an address or a note for voters. To fill these in quickly, start from **Production meeting**, **Design meeting** or **Internal team meeting**.
-2. **Times to offer.** Tap the times that could work in the week grid. Times are UK time. Use the arrows to offer times in later weeks too. If the time you want isn't in the grid, use **Add a time row**.
+2. **Times to offer.** Tap the times that could work in the week grid. It has a row every half hour from 08:00 to 19:00, in UK time. Use the arrows to offer times in later weeks too. If the time you want isn't in the grid, use **Add a time row**.
 3. **Who's invited.** You can add:
    - people from the Hub, who can vote inside the Hub and get a notification
    - anyone else, by name (their email is optional)
@@ -62,11 +62,24 @@ If you're invited, the poll shows in your list. Open it and press **Vote** (or *
 
 ## Picking the time
 
-To pick the time, press **Pick the best time**, or press **Pick** under any time in the grid.
+Press **Pick the best time**, or press **Pick** under any time in the grid. A box opens where you:
 
-Once you pick a time, voting closes and the link shows the chosen time. Hub people you invited get a notification.
+- paste the Teams or Zoom link (or give the address or phone number); you can leave it blank and add it later
+- choose whether to email the invite; it lists who gets it, and anyone with no email address, so you can tell them yourself
 
-You can **Reopen voting**, **Cancel poll** or **Delete** a poll at any time.
+Press **Confirm this time**. Then:
+
+- voting closes, and the link shows the chosen time (but not the meeting link)
+- everyone with an email gets the invite with a calendar file attached; opening the file adds the meeting to their Outlook, Google or Apple calendar
+- the meeting shows in the Hub calendar (under **Meetings**) for you and the Hub people you invited, and they get a notification
+- **Add to my calendar (.ics)** on the poll page downloads the same file
+
+### Changing or cancelling the meeting
+
+- **Change the link or re-send:** update the link or address and email everyone the updated invite. When they open the new file, most calendars replace the old entry instead of adding a second one.
+- **Pick** a different time to move the meeting. Everyone gets the updated invite.
+- **Cancel meeting** emails everyone a cancellation (opening its file takes the meeting out of their calendar) and takes it out of the Hub calendar.
+- **Reopen voting** does the same, then lets people vote again.
 
 ## How long votes are kept
 
@@ -76,7 +89,6 @@ Polls, their votes and their links are deleted 90 days after the last time offer
 
 These are planned for later:
 
-- calendar invites when a time is picked
 - a Polls tab on each production
 - warnings about busy times
 - reminders to people who haven't voted

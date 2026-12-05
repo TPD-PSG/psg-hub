@@ -17,8 +17,9 @@ const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-ca
 const muted = { color: "var(--psg-muted)" };
 const inp: React.CSSProperties = { width: "100%", padding: "7px 9px", border: "1px solid var(--psg-card-border)", borderRadius: 6, fontSize: 13, color: "#fff", backgroundColor: "rgba(255,255,255,0.04)", boxSizing: "border-box" };
 const lbl = "block text-[11px] font-semibold uppercase tracking-wider mb-1";
-const DEFAULT_TIMES = ["10:00", "14:00", "16:30", "19:00"];
-const WHERE_HINT: Record<WhereKind, string> = { teams: "Teams link (optional; stage 5 makes one for you)", zoom: "Zoom link (optional)", in_person: "Address or room", phone: "Number to call" };
+// Every half hour from 08:00 to 19:00; other times can be added as rows
+const DEFAULT_TIMES = Array.from({ length: 23 }, (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+const WHERE_HINT: Record<WhereKind, string> = { teams: "Teams link (or add it later)", zoom: "Zoom link (or add it later)", in_person: "Address or room", phone: "Number to call" };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -149,7 +150,7 @@ export default function NewPoll({ setup }: { setup: Setup }) {
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" style={{ minWidth: 560, borderCollapse: "separate", borderSpacing: 4 }}>
+          <table className="w-full text-sm" style={{ minWidth: 560, borderCollapse: "separate", borderSpacing: 3 }}>
             <thead><tr><th className="w-16" />{days.map(d => <th key={d.getTime()} className="text-xs font-semibold text-left px-1" style={{ color: isoDay(d) === today ? "#fff" : "var(--psg-muted)" }}>{dayHead(d)}</th>)}</tr></thead>
             <tbody>
               {times.map(t => (
@@ -158,7 +159,7 @@ export default function NewPoll({ setup }: { setup: Setup }) {
                   {days.map(d => {
                     const key = `${isoDay(d)}|${t}`, on = picked.has(key), gone = isoDay(d) < today;
                     return <td key={key}><button type="button" disabled={gone} aria-pressed={on} aria-label={`${dayHead(d)} ${t}`} onClick={() => toggle(key)}
-                      className="w-full h-9 rounded text-xs font-semibold disabled:opacity-30"
+                      className="w-full h-7 rounded text-xs font-semibold disabled:opacity-30"
                       style={on ? { backgroundColor: "var(--psg-blue)", color: "#fff" } : { border: "1px dashed var(--psg-card-border)", color: "var(--psg-muted)" }}>{on ? "✓" : ""}</button></td>;
                   })}
                 </tr>

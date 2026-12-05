@@ -123,3 +123,48 @@ export const STARTER_TEMPLATES = [
   { key: "design", title: "Design meeting", lengthMins: 90, whereKind: "teams" as WhereKind, forProduction: true },
   { key: "internal", title: "Internal team meeting", lengthMins: 30, whereKind: "teams" as WhereKind, forProduction: false },
 ];
+
+// ── Stage 2: confirming ─────────────────────────────────────────────────────
+
+/** A meeting link must be a plain web address (Teams, Zoom or anything else); anything else is refused. */
+export function cleanLink(v: unknown): string | null | false {
+  if (v == null || (typeof v === "string" && !v.trim())) return null;
+  if (typeof v !== "string") return false;
+  const s = v.trim();
+  try {
+    const u = new URL(s);
+    return (u.protocol === "https:" || u.protocol === "http:") && s.length <= 1000 ? s : false;
+  } catch { return false; }
+}
+
+/** The UK calendar day of a moment ("2026-12-09"). */
+export const ukDay = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: UK });
+/** "10:00" in UK time. */
+export const ukTime = (d: Date | string) => new Date(d).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: UK });
+
+/** What the invite says for where: the link, the address or the number, as the poll has it. */
+export function whereLine(p: { whereKind: string; whereText: string | null; videoLink: string | null }): string {
+  const kind = WHERE_LABEL[p.whereKind as WhereKind] ?? p.whereKind;
+  if (p.whereKind === "teams" || p.whereKind === "zoom") return p.videoLink ? `${kind}: ${p.videoLink}` : `${kind} (link to follow)`;
+  return p.whereText ? `${kind}: ${p.whereText}` : kind;
+}
+
+/**
+ * The calendar file (.ics) for a confirmed meeting. The same UID every time, with `seq` going up,
+ * so a re-sent invite replaces the old entry and a cancelled one removes it.
+ */
+export function pollIcs(o: { id: number; seq: number; title: string; start: Date | string; lengthMins: number; location: string | null; description: string; url: string; cancel?: boolean; stamp?: Date }): string {
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const utc = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const start = new Date(o.start), end = new Date(start.getTime() + o.lengthMins * 60_000);
+  // Long lines are folded at 74 characters, as calendars expect
+  const fold = (line: string) => line.length <= 74 ? line : line.match(/.{1,74}/g)!.map((part, i) => (i ? " " : "") + part).join("\r\n");
+  const lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Production Solutions Group//PSG Hub//EN", "CALSCALE:GREGORIAN", `METHOD:${o.cancel ? "CANCEL" : "PUBLISH"}`,
+    "BEGIN:VEVENT", `UID:psg-meeting-poll-${o.id}@psg-hub`, `SEQUENCE:${o.seq}`, `DTSTAMP:${utc(o.stamp ?? new Date())}`,
+    `DTSTART:${utc(start)}`, `DTEND:${utc(end)}`, `SUMMARY:${esc(o.title)}`,
+    ...(o.location ? [`LOCATION:${esc(o.location)}`] : []), `DESCRIPTION:${esc(o.description)}`, `URL:${o.url}`,
+    `STATUS:${o.cancel ? "CANCELLED" : "CONFIRMED"}`, "END:VEVENT", "END:VCALENDAR",
+  ];
+  return lines.map(fold).join("\r\n") + "\r\n";
+}

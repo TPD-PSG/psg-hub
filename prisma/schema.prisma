@@ -3917,6 +3917,11 @@ model MeetingPoll {
   linkOn          Boolean              @default(true)
   status          String               @default("open") // open | confirmed | cancelled
   confirmedSlotId Int?
+  // Stage 2: the meeting link pasted on confirm, when it was confirmed, and the calendar file's
+  // version (goes up each time the invite is re-sent or cancelled, so calendars replace it)
+  videoLink       String?
+  confirmedAt     DateTime?
+  inviteSeq       Int                  @default(0)
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
   slots           MeetingPollSlot[]

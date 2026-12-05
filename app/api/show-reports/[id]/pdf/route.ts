@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { requireRecordAccess } from "@/lib/access";
 import { loadFile } from "@/lib/storage";
+import { isDocx, DOCX_MIME } from "@/lib/reportFiles";
 
 export const dynamic = "force-dynamic";
 
@@ -22,13 +23,16 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 
   const buffer = report ? await loadFile(report.pdfKey, report.rawPdf) : null;
   if (!report || !buffer) return NextResponse.json({ error: "No PDF available" }, { status: 404 });
+  // Most reports are PDFs; some arrive as Word documents and download as those
+  const docx = isDocx(Buffer.from(buffer));
+  const ext = docx ? ".docx" : ".pdf";
   const filename = report.emailSubject
-    ? report.emailSubject.replace(/\.pdf$/i, "") + ".pdf"
-    : `show-report-${report.performanceNumber ?? id}.pdf`;
+    ? report.emailSubject.replace(/\.(pdf|docx)$/i, "") + ext
+    : `show-report-${report.performanceNumber ?? id}${ext}`;
 
   return new NextResponse(buffer, {
     headers: {
-      "Content-Type": "application/pdf",
+      "Content-Type": docx ? DOCX_MIME : "application/pdf",
       "Content-Disposition": `attachment; filename="${filename.replace(/"/g, "")}"`,
       "Content-Length": String(buffer.length),
     },

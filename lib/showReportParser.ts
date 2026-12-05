@@ -1,6 +1,7 @@
 // One parser for show-report PDFs, shared by email import, re-parse and manual upload
 // (these used to carry three slightly different copies of the prompt).
-import { extractJson, pdfBlock, nullable, objectSchema } from "@/lib/claude";
+import { extractJson, nullable, objectSchema } from "@/lib/claude";
+import { reportBlock } from "@/lib/reportFiles";
 
 export type ParsedReport = {
   reportDate: string | null;
@@ -78,7 +79,7 @@ export async function parseShowReportPdf(base64: string, hint: { subject?: strin
   const { reports } = await extractJson<{ reports: ParsedReport[] }>({
       feature: "show-report",
     model: "claude-sonnet-5-5",
-    content: [pdfBlock(base64), { type: "text", text: PROMPT(source) + `\n\nToday is ${ref.toISOString().slice(0, 10)} (${ref.toLocaleDateString("en-GB", { weekday: "long" })}). Reports often give a date without a year: use the weekday to choose the year, and never a date more than a week after today.` }],
+    content: [await reportBlock(base64), { type: "text", text: PROMPT(source) + `\n\nToday is ${ref.toISOString().slice(0, 10)} (${ref.toLocaleDateString("en-GB", { weekday: "long" })}). Reports often give a date without a year: use the weekday to choose the year, and never a date more than a week after today.` }],
     schema: REPORT_SCHEMA,
   });
   let out: ParsedReport[];

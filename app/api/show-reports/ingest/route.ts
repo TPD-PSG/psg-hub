@@ -4,6 +4,7 @@ import { summariseImport } from "@/lib/jobSummaries";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { parseShowReportPdf, type ParsedReport } from "@/lib/showReportParser";
+import { isReportAttachment, isDocx, DOCX_MIME } from "@/lib/reportFiles";
 import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { saveFile, removeFile } from "@/lib/storage";
@@ -222,10 +223,8 @@ async function runIngest(req: NextRequest): Promise<Response> {
     const { value: attachments } = await attRes.json();
 
     // Every PDF on the email (some emails carry one report per attachment, e.g. matinee + evening)
-    const pdfMetas: { id: string; name: string }[] = (attachments ?? []).filter((a: { contentType?: string; name?: string }) =>
-      a.contentType === "application/pdf" ||
-      (a.contentType === "application/octet-stream" && (a.name as string)?.toLowerCase().endsWith(".pdf"))
-    );
+    // Every PDF or Word report on the email
+    const pdfMetas: { id: string; name: string }[] = (attachments ?? []).filter(isReportAttachment);
     if (!pdfMetas.length) {
       results.push({ ...about(msg), status: "skipped_no_pdf" });
       return;
@@ -274,7 +273,7 @@ async function runIngest(req: NextRequest): Promise<Response> {
     // Store each PDF once (R2 if configured), shared by every report it contains
     const storedPdfs = await Promise.all(readPdfs.map(async pdf => ({
       pdf,
-      stored: await saveFile("show-reports", pdf.name || `${msg.subject}.pdf`, Buffer.from(pdf.base64, "base64"), "application/pdf"),
+      stored: await (async () => { const b = Buffer.from(pdf.base64, "base64"); const docx = isDocx(b); return saveFile("show-reports", pdf.name || `${msg.subject}.${docx ? "docx" : "pdf"}`, b, docx ? DOCX_MIME : "application/pdf"); })(),
     })));
     const emailFrom = msg.from?.emailAddress?.address ?? null;
 

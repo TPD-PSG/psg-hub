@@ -1,5 +1,13 @@
 [
  {
+  "key": "show-reports-word",
+  "shippedAt": "2026-12-05T16:00:00Z",
+  "area": "productions",
+  "title": "Show reports sent as Word documents",
+  "summary": "Show reports emailed as Word documents now import like PDFs, and download as the original Word file.",
+  "link": "/productions"
+ },
+ {
   "key": "teams-notifications-live",
   "shippedAt": "2026-12-05T15:00:00Z",
   "area": "notifications",

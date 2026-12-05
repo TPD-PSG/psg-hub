@@ -318,7 +318,7 @@ export default function ReportsTab({ prod }: TabProps) {
                     {r.rawPdf && (
                       <a href={`/api/show-reports/${r.id}/pdf`} download
                         className="text-xs px-2 py-1 rounded" style={{ color: "rgba(255,255,255,0.5)", backgroundColor: "rgba(255,255,255,0.06)" }}
-                        title="Download original PDF">PDF</a>
+                        title="Download the original report (PDF or Word)">File</a>
                     )}
                     <button onClick={() => { setEditReport(r); setReportForm({ reportDate: r.reportDate.slice(0, 10), venue: r.venue ?? "", performance: r.performance ?? "", attendance: r.attendance != null ? String(r.attendance) : "", notes: r.notes ?? "" }); setShowReportForm(true); }}
                       className="text-xs px-2 py-1 rounded" style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.1)" }}>Edit</button>

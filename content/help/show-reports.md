@@ -11,7 +11,7 @@ Open the production and choose **Show reports** (**Show Reports** in the old loo
 
 ### From email
 
-Stage management email their PDF report to the reports inbox, reports@production-solutions.group. The Hub checks the inbox regularly, reads each PDF and files it under the production whose name is in the email subject. Put the show's name in the subject line so it lands in the right place.
+Stage management email their report, as a PDF or a Word document, to the reports inbox, reports@production-solutions.group. The Hub checks the inbox regularly, reads each one and files it under the production whose name is in the email subject. Put the show's name in the subject line so it lands in the right place.
 
 To check now, click **Import from Email**. Choose **New only** for unread reports, or **All emails** to go back through older ones as well. A status line shows progress.
 
@@ -27,7 +27,7 @@ Click **+ Add Report** and fill in the **Date**, **Performance** (for example "E
 
 ## Reading a report
 
-Reports are listed with the latest performance first. Click one to open it. Each department's notes sit in their own box, and the timings are highlighted. Where there is an original PDF, click **PDF** to download it.
+Reports are listed with the latest performance first. Click one to open it. Each department's notes sit in their own box, and the timings are highlighted. Where there is an original file, click **File** to download it (the PDF or Word document that was emailed).
 
 Use **Edit** to correct a report, or **Delete** to remove it. If some imports came in with empty fields, click **Re-parse Empty** to read those PDFs again.
 

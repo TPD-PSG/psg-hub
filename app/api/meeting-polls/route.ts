@@ -11,10 +11,16 @@ export const dynamic = "force-dynamic";
 const isStaff = (role: string) => role === "admin" || role === "member";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export async function GET() {
+export async function GET(req: Request) {
   const v = await askViewer();
   if (!v) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const where = v.role === "admin" ? {} : { OR: [{ ownerId: v.userId }, { invitees: { some: { userId: v.userId } } }] };
+  // ?productionId=: that show's polls, for PSG staff who can see the show (its Polls tab)
+  const pid = Number(new URL(req.url).searchParams.get("productionId"));
+  let where: Record<string, unknown> = v.role === "admin" ? {} : { OR: [{ ownerId: v.userId }, { invitees: { some: { userId: v.userId } } }] };
+  if (pid) {
+    if (!isStaff(v.role) || !(await prisma.production.count({ where: { id: pid, ...showWhere(v, null) } }))) return NextResponse.json({ error: "Production not found" }, { status: 404 });
+    where = { productionId: pid };
+  }
   const rows = await prisma.meetingPoll.findMany({
     where, orderBy: { createdAt: "desc" }, take: 200,
     include: { owner: { select: { name: true } }, production: { select: { id: true, name: true } }, slots: { select: { id: true, startAt: true }, orderBy: { startAt: "asc" } }, invitees: { select: { userId: true, mustAttend: true } }, votes: { select: { slotId: true, voterKey: true, answer: true } } },
@@ -31,6 +37,7 @@ export async function GET() {
     };
   });
   if (!isStaff(v.role)) return NextResponse.json({ polls, canCreate: false });
+  if (pid) return NextResponse.json({ polls, canCreate: true });
   const productions = await prisma.production.findMany({ where: showWhere(v, false), select: { id: true, name: true }, orderBy: { name: "asc" }, take: 500 });
   const people = await prisma.user.findMany({ where: { deactivatedAt: null, role: { in: ["admin", "member", "freelancer"] } }, select: { id: true, name: true, role: true }, orderBy: { name: "asc" } });
   return NextResponse.json({ polls, canCreate: true, productions, people, templates: STARTER_TEMPLATES, me: v.userId });

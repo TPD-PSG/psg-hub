@@ -38,9 +38,12 @@ function Section({ n, title, children }: { n: number; title: string; children: R
 
 export default function NewPoll({ setup }: { setup: Setup }) {
   const router = useRouter();
-  const forProduction = useSearchParams().get("for") === "production";
+  const search = useSearchParams();
+  const forProduction = search.get("for") === "production";
+  // From a show's Polls tab: that show is already picked
+  const fromShow = search.get("production");
   const [title, setTitle] = useState("");
-  const [productionId, setProductionId] = useState("");
+  const [productionId, setProductionId] = useState(() => (fromShow && setup.productions.some(p => String(p.id) === fromShow) ? fromShow : ""));
   const [lengthMins, setLength] = useState(60);
   const [whereKind, setWhere] = useState<WhereKind>("teams");
   const [whereText, setWhereText] = useState("");
@@ -108,7 +111,7 @@ export default function NewPoll({ setup }: { setup: Setup }) {
   return (
     <div className="space-y-4 max-w-5xl">
       <div>
-        <Link href="/meeting-polls" className="text-xs hover:underline" style={muted}>← Meeting polls</Link>
+        <Link href={fromShow ? `/productions/${fromShow}?section=meetings&view=polls` : "/meeting-polls"} className="text-xs hover:underline" style={muted}>← {fromShow ? "Back to the show" : "Meeting polls"}</Link>
         <h1 className="text-2xl font-bold text-white mt-1">{forProduction ? "New poll for a production" : "New internal meeting poll"}</h1>
         <div className="flex flex-wrap items-center gap-2 mt-2">
           <span className="text-xs" style={muted}>Start from:</span>

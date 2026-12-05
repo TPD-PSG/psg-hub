@@ -12,7 +12,7 @@ import { ANSWER_LABEL, WHERE_LABEL, lengthText, slotText, type Answer, type Wher
 type Person = { key: string; name: string; userId: number | null; inviteeId: number | null; must: boolean; voted: boolean; answers: Record<number, Answer> };
 type Score = { slotId: number; yes: number; maybe: number; no: number; mustMissing: number; rank: number };
 export type Results = {
-  poll: { id: number; code: string; title: string; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; closesAt: string | null; ifNeedBe: boolean; showVotes: boolean; linkOn: boolean; status: string; confirmedSlotId: number | null; createdAt: string; owner: { id: number; name: string }; production: { id: number; name: string } | null; videoLink: string | null; confirmedAt: string | null };
+  poll: { id: number; code: string; title: string; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; closesAt: string | null; ifNeedBe: boolean; showVotes: boolean; linkOn: boolean; status: string; confirmedSlotId: number | null; createdAt: string; owner: { id: number; name: string }; production: { id: number; name: string } | null; videoLink: string | null; confirmedAt: string | null; meetingId: number | null };
   invite?: { to: string[]; noEmail: string[]; mailOn: boolean };
   slots: { id: number; startAt: string }[]; scores: Score[]; bestSlotId: number | null; people: Person[];
   votedCount: number; invitedCount: number;
@@ -131,6 +131,7 @@ export default function PollResults({ initial }: { initial: Results }) {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <a href={`/api/meeting-polls/${p.id}/ics`} className={btn} style={line}>Add to my calendar (.ics)</a>
+                  {p.production && p.meetingId && <Link href={`/productions/${p.production.id}?section=meetings`} className={btn} style={line}>See it in the show&apos;s meetings</Link>}
                   {r.me.canRun && <button type="button" disabled={busy} onClick={() => openConfirm(null)} className={btn} style={line}>{VIDEO.has(p.whereKind) ? "Change the link" : "Change where"} or re-send</button>}
                 </div>
               </div>
@@ -158,7 +159,7 @@ export default function PollResults({ initial }: { initial: Results }) {
                     {inv && !inv.mailOn && <span className="block text-xs" style={{ color: "#fcd34d" }}>Email isn&apos;t set up on this Hub, so nothing will be sent.</span>}
                   </span>
                 </label>
-                <p className="text-xs" style={muted}>Voting closes, the meeting goes into the Hub calendar for you and the Hub people invited, and they get a notification.</p>
+                <p className="text-xs" style={muted}>Voting closes, the meeting goes into the Hub calendar for you and the Hub people invited, and they get a notification.{p.production ? ` It's also added to ${p.production.name}'s meetings and schedule.` : ""}</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy} onClick={sendConfirm} className="text-sm font-semibold px-3 py-1.5 rounded disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)", color: "#fff" }}>{busy ? "Saving…" : confirming.slotId == null ? (confirming.email ? "Save and email the update" : "Save") : "Confirm this time"}</button>
                   <button type="button" onClick={() => setConfirming(null)} className={btn} style={line}>Cancel</button>

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ANSWER_LABEL, WHERE_LABEL, lengthText, slotText, type Answer, type WhereKind } from "@/lib/meetingPollsCore";
 
 type Slot = { id: number; startAt: string; yes?: number; maybe?: number; no?: number };
-type View = { title: string; organiser: string; production: string | null; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; closesAt: string | null;
+type View = { title: string; organiser: string; production: string | null; showLogo?: boolean; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; closesAt: string | null;
   ifNeedBe: boolean; showVotes: boolean; status: string; confirmedSlotId: number | null; slots: Slot[]; others: { name: string; answers: Record<number, Answer> }[]; voterCount: number;
   mine: { name: string; answers: Record<number, Answer> } | null; voting: { open: boolean; why: string | null } };
 
@@ -92,6 +92,12 @@ export default function VotePage({ code }: { code: string | null }) {
   return (
     <main style={page}>
       <div style={cardS}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 40 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- small fixed logos on a public page */}
+          <img src="/psg-logo.png" alt="Production Solutions Group" style={{ height: 36, width: "auto" }} />
+          {/* eslint-disable-next-line @next/next/no-img-element -- the show's own logo, served for this poll only */}
+          {v.showLogo && <img src={`/api/p/${code}/logo`} alt={v.production ?? "Show logo"} style={{ maxHeight: 56, maxWidth: "45%", width: "auto", objectFit: "contain" }} />}
+        </div>
         <div style={{ fontSize: 12, letterSpacing: "0.2em", textTransform: "uppercase", color: MUTED }}>Meeting poll</div>
         <h1 style={{ fontSize: 24, lineHeight: 1.2, margin: 0, textWrap: "balance" }}>{v.title}</h1>
         <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 16px", fontSize: 15 }}>

@@ -5,13 +5,14 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { mailConfigured, sendEmail } from "@/lib/mail";
+import { showWhere, type AskViewer } from "@/lib/askData";
 import { bestSlot, isExpired, lengthText, pollIcs, sameName, scoreSlots, slotText, votingState, whereLine, type Answer } from "./meetingPollsCore.ts";
 
 export const newPollCode = () => crypto.randomBytes(24).toString("base64url");
 
 export const POLL_INCLUDE = {
   owner: { select: { id: true, name: true, email: true } },
-  production: { select: { id: true, name: true } },
+  production: { select: { id: true, name: true, logoUrl: true } },
   slots: { orderBy: { startAt: "asc" as const } },
   invitees: { orderBy: { id: "asc" as const }, include: { user: { select: { id: true, name: true, email: true } } } },
   votes: true,
@@ -22,6 +23,12 @@ export const loadPoll = (where: { id: number } | { code: string }) => prisma.mee
 
 export function canSeePoll(p: { ownerId: number; invitees: { userId: number | null }[] }, me: { userId: number; role: string }) {
   return me.role === "admin" || p.ownerId === me.userId || p.invitees.some(i => i.userId === me.userId);
+}
+/** A show's poll is also open to PSG staff who can see that show (its Polls tab), as well as everyone above. */
+export async function canOpenPoll(p: { ownerId: number; productionId: number | null; invitees: { userId: number | null }[] }, v: AskViewer) {
+  if (canSeePoll(p, v)) return true;
+  if (!p.productionId || (v.role !== "admin" && v.role !== "member")) return false;
+  return (await prisma.production.count({ where: { id: p.productionId, ...showWhere(v, null) } })) > 0;
 }
 export const canRunPoll = (p: { ownerId: number }, me: { userId: number; role: string }) => me.role === "admin" || p.ownerId === me.userId;
 
@@ -61,7 +68,7 @@ export function pollResults(p: PollRow, me: { userId: number; role: string }) {
     poll: {
       id: p.id, code: p.code, title: p.title, lengthMins: p.lengthMins, whereKind: p.whereKind, whereText: p.whereText, note: p.note,
       closesAt: p.closesAt?.toISOString() ?? null, ifNeedBe: p.ifNeedBe, showVotes: p.showVotes, linkOn: p.linkOn, status: p.status,
-      confirmedSlotId: p.confirmedSlotId, createdAt: p.createdAt.toISOString(), owner: { id: p.owner.id, name: p.owner.name }, production: p.production,
+      confirmedSlotId: p.confirmedSlotId, createdAt: p.createdAt.toISOString(), owner: { id: p.owner.id, name: p.owner.name }, production: p.production ? { id: p.production.id, name: p.production.name } : null, meetingId: p.meetingId,
       videoLink: p.videoLink, confirmedAt: p.confirmedAt?.toISOString() ?? null,
     },
     // Who the invite goes to (names only): the organiser can see who'll get an email and who won't
@@ -88,7 +95,7 @@ export function publicPoll(p: PollRow, voterKey: string | null) {
   }
   const mine = voterKey ? voters.get(`k:${voterKey}`) : undefined;
   return {
-    title: p.title, organiser: p.owner.name, production: p.production?.name ?? null,
+    title: p.title, organiser: p.owner.name, production: p.production?.name ?? null, showLogo: !!p.production?.logoUrl,
     lengthMins: p.lengthMins, whereKind: p.whereKind, whereText: p.whereText, note: p.note,
     closesAt: p.closesAt?.toISOString() ?? null, ifNeedBe: p.ifNeedBe, showVotes: p.showVotes,
     status: p.status, confirmedSlotId: p.confirmedSlotId,
@@ -185,4 +192,39 @@ export async function sendPollInvites(p: PollRow, kind: "confirmed" | "updated" 
     }
   }
   return res;
+}
+
+// ── Stage 3: a show's poll becomes a meeting in the show ────────────────────
+
+/**
+ * Keep the show's Meetings list and schedule in step with the poll: on confirm (or a move or new
+ * link) the meeting and a "Meeting" schedule entry are made or updated; when it's called off the
+ * schedule entry goes, and the meeting goes too unless someone has started its agenda, minutes,
+ * transcript or actions (then it stays, for them to tidy up).
+ */
+export async function syncShowMeeting(p: PollRow): Promise<void> {
+  if (!p.productionId) return;
+  const slot = p.status === "confirmed" ? p.slots.find(s => s.id === p.confirmedSlotId) : undefined;
+  if (slot) {
+    const end = new Date(slot.startAt.getTime() + p.lengthMins * 60_000);
+    const location = whereLine(p);
+    const names = p.invitees.map(i => i.user?.name ?? i.name).join(", ");
+    const meetingData = { title: p.title, meetingDate: slot.startAt, location };
+    let meetingId = p.meetingId;
+    if (meetingId && (await prisma.meeting.count({ where: { id: meetingId, productionId: p.productionId } }))) await prisma.meeting.update({ where: { id: meetingId }, data: meetingData });
+    else meetingId = (await prisma.meeting.create({ data: { ...meetingData, productionId: p.productionId, createdByUserId: p.ownerId, attendees: JSON.stringify({ contactIds: [], extra: names }) } })).id;
+    const eventData = { title: p.title, type: "Meeting", startAt: slot.startAt, endAt: end, location, notes: "From a meeting poll" };
+    let eventId = p.eventId;
+    if (eventId && (await prisma.event.count({ where: { id: eventId, productionId: p.productionId } }))) await prisma.event.update({ where: { id: eventId }, data: eventData });
+    else eventId = (await prisma.event.create({ data: { ...eventData, productionId: p.productionId } })).id;
+    if (meetingId !== p.meetingId || eventId !== p.eventId) await prisma.meetingPoll.update({ where: { id: p.id }, data: { meetingId, eventId } });
+    return;
+  }
+  // Called off
+  if (p.eventId) await prisma.event.deleteMany({ where: { id: p.eventId, productionId: p.productionId } });
+  if (p.meetingId) {
+    const m = await prisma.meeting.findUnique({ where: { id: p.meetingId }, select: { agenda: true, minutes: true, transcript: true, _count: { select: { tasks: true } } } });
+    if (m && !m.agenda?.trim() && !m.minutes?.trim() && !m.transcript?.trim() && m._count.tasks === 0) await prisma.meeting.delete({ where: { id: p.meetingId } });
+  }
+  if (p.eventId || p.meetingId) await prisma.meetingPoll.update({ where: { id: p.id }, data: { meetingId: null, eventId: null } });
 }

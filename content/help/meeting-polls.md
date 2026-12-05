@@ -3,7 +3,7 @@ title: Meeting polls
 summary: Offer a few times, send one link, see who can come when and pick the best time
 section: Getting started
 order: 6
-paths: /meeting-polls, /meeting-polls/*
+paths: /meeting-polls, /meeting-polls/*, /productions/*?section=meetings
 ---
 ## What it's for
 
@@ -28,6 +28,21 @@ PSG staff can make polls. Choose **New internal meeting**, or **New for a produc
    - whether voters can see each other's answers
 
 Press **Create poll and get link**.
+
+## Polls for a show
+
+Each production's **Meetings** tab has two views, **Meetings** and **Polls**. **Polls** lists every poll for that show, with votes so far and the best or chosen time. PSG staff who can see the show can open them, even if they weren't invited. To vote, they use the poll's link.
+
+**+ New poll** there starts a poll with the show already picked.
+
+When you pick the time for a show's poll, the meeting is also added to:
+
+- the show's **Meetings** list, ready for the agenda, minutes and actions
+- the show's **Schedule**, as a Meeting
+
+If you move the time, both move with it. If you cancel, the schedule entry goes. The meeting goes too, unless someone has already started its agenda, minutes, transcript or actions. Then it stays, and you can delete it yourself.
+
+The vote link shows the PSG logo, plus the show's logo if it has one.
 
 ## Sharing the link
 
@@ -89,7 +104,6 @@ Polls, their votes and their links are deleted 90 days after the last time offer
 
 These are planned for later:
 
-- a Polls tab on each production
 - warnings about busy times
 - reminders to people who haven't voted
 - your own templates

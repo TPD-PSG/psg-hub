@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { exportMeetingMinutesPDF } from "@/lib/exports";
 import { confirmDialog, alertDialog } from "@/components/Dialogs";
 import MeetingActions from "@/components/MeetingActions";
 import { parseTranscript, TRANSCRIPT_MAX_CHARS } from "@/lib/transcript";
 import { inp, inpStyle, sendJson, useList, type ProdContact, type TabProps } from "../shared";
+import ShowPolls, { MeetingsSwitch } from "@/components/ShowPolls";
 
 // The parts of the browser's (webkit)SpeechRecognition API used here
 type SpeechResultEvent = { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> };
@@ -36,6 +38,9 @@ export default function MeetingsTab({ prod, canEdit }: TabProps & { canEdit: boo
   const [generatingMinutes, setGeneratingMinutes] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const transcriptFileRef = useRef<HTMLInputElement>(null);
+  // Meeting polls (stage 3): this show's polls sit beside its meetings
+  const startView = useSearchParams().get("view") === "polls" ? "polls" : "meetings";
+  const [view, setView] = useState<"meetings" | "polls">(startView);
 
   // A transcript file from Zoom or Teams (.vtt), .srt, or Word's Transcribe saved as .txt
   async function loadTranscriptFile(file: File | undefined) {
@@ -161,8 +166,15 @@ export default function MeetingsTab({ prod, canEdit }: TabProps & { canEdit: boo
     const names = attendeeNames(m.attendees, meetingContacts);
     exportMeetingMinutesPDF(m, names, prod?.name ?? "", prod?.logoUrl);
   }
+  if (view === "polls") return (
+    <div>
+      <MeetingsSwitch view={view} onChange={setView} />
+      <ShowPolls productionId={prod.id} canCreate={canEdit} />
+    </div>
+  );
   return (
     <div>
+      <MeetingsSwitch view={view} onChange={setView} />
       <div className="flex items-center justify-between mb-4">
         <h2 style={{ color: "var(--psg-text)", fontSize: 18, fontWeight: 600 }}>Meetings</h2>
         {canEdit && (

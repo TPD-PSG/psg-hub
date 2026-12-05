@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { askViewer } from "@/lib/askData";
 import { notify } from "@/lib/clientPortal";
-import { canRunPoll, canSeePoll, loadPoll, pollResults, sendPollInvites, type InviteResult } from "@/lib/meetingPolls";
+import { canOpenPoll, canRunPoll, loadPoll, pollResults, sendPollInvites, syncShowMeeting, type InviteResult } from "@/lib/meetingPolls";
 import { cleanLink, slotText } from "@/lib/meetingPollsCore";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ async function find(params: Promise<{ id: string }>) {
   if (!v) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   const id = Number((await params).id);
   const p = Number.isInteger(id) ? await loadPoll({ id }) : null;
-  if (!p || !canSeePoll(p, v)) return { error: NextResponse.json({ error: "Poll not found" }, { status: 404 }) };
+  if (!p || !(await canOpenPoll(p, v))) return { error: NextResponse.json({ error: "Poll not found" }, { status: 404 }) };
   return { v, p };
 }
 
@@ -81,7 +81,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     data.inviteSeq = p.inviteSeq + 1;
   }
   await prisma.meetingPoll.update({ where: { id: p.id }, data });
-  const fresh = (await loadPoll({ id: p.id }))!;
+  let fresh = (await loadPoll({ id: p.id }))!;
+  // A show's poll: its meeting and schedule entry follow the confirmed time
+  if (fresh.productionId && (send || data.videoLink !== undefined || data.whereText !== undefined)) { await syncShowMeeting(fresh); fresh = (await loadPoll({ id: p.id }))!; }
   if (email && (send === "confirmed" || send === "updated")) sent = await sendPollInvites(fresh, send);
   if (tell) {
     const others = p.invitees.map(i => i.userId).filter(id => id && id !== v.userId);

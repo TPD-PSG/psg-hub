@@ -1,6 +1,9 @@
 // Send email via Microsoft Graph API (application permissions, Mail.Send)
 
-export type MailAttachment = { name: string; contentType: string; base64: string };
+import { inlineImages } from "./mailInline.ts";
+
+/** contentId: shown inside the email (an <img src="cid:…">) rather than as a file to open. */
+export type MailAttachment = { name: string; contentType: string; base64: string; contentId?: string };
 
 /** True when the Hub can send email (the Graph app's settings are present). */
 export const mailConfigured = () => !!(process.env.AZURE_TENANT_ID && process.env.AZURE_CLIENT_ID && process.env.AZURE_CLIENT_SECRET);
@@ -34,7 +37,9 @@ export async function sendEmail({ to, subject, html, attachments }: { to: string
 
   const { access_token } = await tokenRes.json();
 
-  // 2. Send mail
+  // 2. Send mail, with the PSG/TWS logos attached inside it so they show without "Download pictures"
+  const inline = inlineImages(html);
+  const all: MailAttachment[] = [...(attachments ?? []), ...inline.attachments];
   const sendRes = await fetch(`https://graph.microsoft.com/v1.0/users/${fromEmail}/sendMail`, {
     method: "POST",
     headers: {
@@ -44,9 +49,9 @@ export async function sendEmail({ to, subject, html, attachments }: { to: string
     body: JSON.stringify({
       message: {
         subject,
-        body: { contentType: "HTML", content: html },
+        body: { contentType: "HTML", content: inline.html },
         toRecipients: [{ emailAddress: { address: to } }],
-        ...(attachments?.length ? { attachments: attachments.map(a => ({ "@odata.type": "#microsoft.graph.fileAttachment", name: a.name, contentType: a.contentType, contentBytes: a.base64 })) } : {}),
+        ...(all.length ? { attachments: all.map(a => ({ "@odata.type": "#microsoft.graph.fileAttachment", name: a.name, contentType: a.contentType, contentBytes: a.base64, ...(a.contentId ? { isInline: true, contentId: a.contentId } : {}) })) } : {}),
         from: { emailAddress: { address: fromEmail, name: "PSG Hub" } },
       },
       saveToSentItems: false,

@@ -184,6 +184,14 @@
   "link": "/planner"
  },
  {
+  "key": "meeting-polls-auto-links",
+  "shippedAt": "2026-12-05T14:30:00Z",
+  "area": "calendar",
+  "title": "Teams and Zoom links made for you",
+  "summary": "When you pick a meeting poll's time, tick one box and the Hub makes the Teams or Zoom meeting and puts the link in everyone's invite.",
+  "link": "/meeting-polls"
+ },
+ {
   "key": "meeting-polls",
   "shippedAt": "2026-12-05T12:00:00Z",
   "area": "calendar",

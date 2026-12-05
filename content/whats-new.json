@@ -1,5 +1,13 @@
 [
  {
+  "key": "reports-which-show-banner",
+  "shippedAt": "2026-12-05T20:30:00Z",
+  "area": "productions",
+  "title": "Choose the show for a waiting report on its Reports tab",
+  "summary": "When two shows share a name and a report email doesn't say which it's for, both shows' Reports tabs now show it with a button for each show, and their teams get a show report alert asking them to choose.",
+  "link": "/productions"
+ },
+ {
   "key": "contacts-copy-emails",
   "shippedAt": "2026-12-05T20:00:00Z",
   "area": "productions",

@@ -47,7 +47,7 @@ Every Monday, PSG staff on the show's team get a Hub notification with last week
 
 ## Shows with the same name
 
-If two shows in the Hub have the same name (say two Sleeping Beautys at different venues), the import works out which one an email is for: first from who sent it (where their earlier reports went), then from the venue or town in the email, then from the venue the report itself gives. If it still can't tell, it leaves the email in the inbox and an admin chooses the show under Hub Settings → System Status → **Report emails not imported** (marked **Which show?**). That sender's later reports then follow.
+If two shows in the Hub have the same name (say two Sleeping Beautys at different venues), the import works out which one an email is for: first from who sent it (where their earlier reports went), then from the venue or town in the email, then from the venue the report itself gives. If it still can't tell, it leaves the email in the inbox and shows it on each of those shows' Reports tabs as **A report is waiting: which show is it for?**, with a button for each show. Their teams get a show report alert asking them to choose (as set in My notifications). Admins can also choose under Hub Settings → System Status → **Report emails not imported** (marked **Which show?**). That sender's later reports then follow.
 
 If a report lands on the wrong show, click **Move** beside it and choose the right one. Reports from the same email (a matinee and an evening) move together.
 

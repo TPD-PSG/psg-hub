@@ -67,3 +67,10 @@ export async function saveUndecided(db: PrismaClient, v: Record<string, string>,
   const value = JSON.stringify(keep);
   await db.setting.upsert({ where: { key: UNDECIDED_KEY }, update: { value }, create: { key: UNDECIDED_KEY, value } });
 }
+
+/** Report emails waiting for someone to say which same-named show they're for, that could be this one. */
+export function waitingFor(attention: Attention | null, productionId: number) {
+  return (attention?.items ?? [])
+    .filter(i => i.reason === "which_show" && i.messageId && (i.choices ?? []).some(c => c.id === productionId))
+    .map(i => ({ messageId: i.messageId!, subject: i.subject, from: i.from, receivedAt: i.receivedAt, choices: i.choices ?? [] }));
+}

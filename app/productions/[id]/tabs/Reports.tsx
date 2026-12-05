@@ -125,6 +125,31 @@ export default function ReportsTab({ prod }: TabProps) {
     reloadReports();
   }
 
+  // Report emails that could be for this show or another of the same name, waiting for a choice
+  type Waiting = { messageId: string; subject: string; from: string | null; receivedAt: string | null; choices: { id: number; name: string; place: string | null }[] };
+  const [waiting, setWaiting] = useState<{ items: Waiting[]; canChoose: boolean }>({ items: [], canChoose: false });
+  const [filing, setFiling] = useState<string | null>(null);
+  const [waitMsg, setWaitMsg] = useState<string | null>(null);
+  useEffect(() => {
+    fetch(`/api/productions/${id}/waiting-reports`).then(r => (r.ok ? r.json() : null)).then(d => d && setWaiting(d)).catch(() => {});
+  }, [id]);
+  async function fileWaiting(w: Waiting, to: number) {
+    setFiling(w.messageId); setWaitMsg(null);
+    try {
+      const r = await fetch(`/api/show-reports/ingest?message=${encodeURIComponent(w.messageId)}&to=${to}`, { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      const res = (d.results ?? [])[0] as { status?: string } | undefined;
+      if (!r.ok || !res || !(res.status?.startsWith("imported") || res.status === "already_imported")) {
+        setWaitMsg(d.error ?? (res?.status ? `Couldn't file it (${res.status.replace(/_/g, " ")}). Try again from Hub Settings.` : "Couldn't find that email any more. It may have been filed already."));
+        return;
+      }
+      setWaiting(s => ({ ...s, items: s.items.filter(x => x.messageId !== w.messageId) }));
+      const there = w.choices.find(c => c.id === to);
+      flashImportStatus(to === prod.id ? "✓ Report filed on this show" : `✓ Report filed on ${there?.name ?? "the other show"}${there?.place ? ` (${there.place})` : ""}`, 6000);
+      if (to === prod.id) reloadReports();
+    } finally { setFiling(null); }
+  }
+
   async function deleteReport(rid: number) {
     if (!await confirmDialog("Delete this show report?")) return;
     await fetch(`/api/show-reports/${rid}`, { method: "DELETE" });
@@ -250,6 +275,30 @@ export default function ReportsTab({ prod }: TabProps) {
             style={{ backgroundColor: "var(--psg-blue)" }}>+ Add Report</button>
         </div>
       </div>
+
+      {waiting.items.map(w => (
+        <div key={w.messageId} className="px-3 py-3 rounded text-sm space-y-2" style={{ backgroundColor: "rgba(251,191,36,0.1)", border: "1px solid rgba(251,191,36,0.45)" }}>
+          <p className="text-white">
+            <span className="font-semibold" style={{ color: "#fbbf24" }}>A report is waiting: which show is it for?</span>{" "}
+            &ldquo;{w.subject}&rdquo;{w.from ? ` from ${w.from}` : ""}{w.receivedAt ? `, ${fmtWeekdayDate(w.receivedAt)}` : ""}. There&rsquo;s more than one {prod.name.trim()} on, and the email doesn&rsquo;t say which.
+          </p>
+          {waiting.canChoose ? (
+            <div className="flex flex-wrap gap-2">
+              {[...w.choices].sort((a, b) => Number(b.id === prod.id) - Number(a.id === prod.id)).map(c => (
+                <button key={c.id} type="button" disabled={!!filing} onClick={() => fileWaiting(w, c.id)}
+                  className="text-sm px-3 py-1.5 rounded font-medium hover:opacity-90 disabled:opacity-50"
+                  style={c.id === prod.id ? { backgroundColor: "var(--psg-blue)" } : { border: "1px solid rgba(255,255,255,0.3)", color: "#fff" }}>
+                  {filing === w.messageId ? "Filing…" : c.id === prod.id ? `This show${c.place ? ` (${c.place})` : ""}` : `${c.name}${c.place ? ` at ${c.place}` : " (the other one)"}`}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Someone at PSG will choose.</p>
+          )}
+          {waitMsg && <p className="text-xs" style={{ color: "#fca5a5" }}>{waitMsg}</p>}
+          <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Once chosen, later reports from the same sender go to that show automatically.</p>
+        </div>
+      ))}
 
       {importStatus && (
         <div className="flex items-center gap-2 px-3 py-2 rounded text-sm" style={{ backgroundColor: "rgba(59,130,246,0.1)", color: "var(--psg-blue)", border: "1px solid rgba(59,130,246,0.2)" }}>

@@ -45,3 +45,13 @@ export function reportAlert(showName: string, r: ReportForAlert, productionId: n
   const body = [r.venue?.trim() || null, stats ? `${stats}.` : null, ...sections].filter(Boolean).join("\n").slice(0, 1000) || "No notes in the report.";
   return { title, body, link: `/productions/${productionId}?section=reports&report=${r.id}` };
 }
+
+/** The alert when a report email could be for any of several same-named shows (sent once per email). */
+export function whichShowAlert(show: { id: number; name: string; place: string | null }, others: { place: string | null }[], subject: string, from: string | null) {
+  const elsewhere = others.map(o => o.place).filter(Boolean);
+  return {
+    title: `${show.name.trim()}: which show is this report for?`,
+    body: `A show report${from ? ` from ${from}` : ""} ("${subject}") could be for ${show.place ? `this show at ${show.place}` : "this show"} or ${elsewhere.length ? `the one at ${elsewhere.join(" or ")}` : "another of the same name"}. Choose on the Reports tab and it's filed straight away.`,
+    link: `/productions/${show.id}?section=reports`,
+  };
+}

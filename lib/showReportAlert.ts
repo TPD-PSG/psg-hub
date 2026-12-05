@@ -3,7 +3,8 @@
 // WhatsApp or Teams. Never holds up the import: failures are only logged.
 import { prisma } from "@/lib/prisma";
 import { deliver } from "@/lib/notifyPrefs";
-import { reportAlert } from "@/lib/showReportAlertCore";
+import { reportAlert, whichShowAlert } from "@/lib/showReportAlertCore";
+import type { ShowChoice } from "@/lib/importAttention";
 
 export async function alertShowReports(productionId: number, reportIds: number[], exceptUserId?: number | null) {
   try {
@@ -21,5 +22,25 @@ export async function alertShowReports(productionId: number, reportIds: number[]
     }
   } catch (e) {
     console.error("[show-report alert]", e instanceof Error ? e.message : e);
+  }
+}
+
+/** A report email could be for any of these same-named shows: ask each show's team to choose. Each person once. */
+export async function alertWhichShow(choices: ShowChoice[], subject: string, from: string | null) {
+  try {
+    const told = new Set<number>();
+    for (const c of choices) {
+      const team = await prisma.productionTeam.findMany({
+        where: { productionId: c.id, user: { deactivatedAt: null, role: { in: ["admin", "member"] } } },
+        select: { userId: true },
+      });
+      const people = [...new Set(team.map(t => t.userId))].filter(u => !told.has(u));
+      people.forEach(u => told.add(u));
+      if (!people.length) continue;
+      const a = whichShowAlert(c, choices.filter(o => o.id !== c.id), subject, from);
+      await deliver(people.map(userId => ({ userId, ...a, kind: "show_report" as const })));
+    }
+  } catch (e) {
+    console.error("[which-show alert]", e instanceof Error ? e.message : e);
   }
 }

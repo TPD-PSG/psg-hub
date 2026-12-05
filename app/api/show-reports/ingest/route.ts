@@ -9,7 +9,7 @@ import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { saveFile, removeFile } from "@/lib/storage";
 import { attentionFrom, saveAttention } from "@/lib/importAttention";
-import { alertShowReports } from "@/lib/showReportAlert";
+import { alertShowReports, alertWhichShow } from "@/lib/showReportAlert";
 import { matchCandidates, decideBeforeReading, decideFromReport, placesFor, type ShowForMatch } from "@/lib/reportMatch";
 import { readUndecided, saveUndecided, removeAttentionItem } from "@/lib/importAttention";
 
@@ -291,6 +291,8 @@ async function runIngest(req: NextRequest): Promise<Response> {
     decided ??= decideFromReport(candidates, readPdfs.flatMap(p => p.reports.map(r => r.venue)));
     if (!decided) {
       undecided[msg.id] = new Date().toISOString();
+      // First time it's stuck (later runs stop above): ask the shows' teams to choose
+      if (!chosenTo) void alertWhichShow(choicesOf(candidates), msg.subject, msg.from?.emailAddress?.address ?? null);
       inFlight.delete(dedupKey);
       results.push({ ...about(msg), status: "which_show", messageId: msg.id, choices: choicesOf(candidates) });
       return;

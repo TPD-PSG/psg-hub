@@ -10,6 +10,7 @@ import { toDate } from "@/lib/parse";
 import { saveFile, removeFile } from "@/lib/storage";
 import { attentionFrom, saveAttention } from "@/lib/importAttention";
 import { alertShowReports } from "@/lib/showReportAlert";
+import { matchProduction } from "@/lib/reportMatch";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -33,24 +34,6 @@ async function getGraphToken(): Promise<string> {
   if (!res.ok) throw new Error(`Graph token error: ${await res.text()}`);
   const { access_token } = await res.json();
   return access_token;
-}
-
-function matchProduction(subject: string, productions: { id: number; name: string }[]): number | null {
-  const s = subject.toLowerCase();
-  // Sort longest name first to prefer more specific matches
-  const sorted = [...productions].sort((a, b) => b.name.length - a.name.length);
-  // First pass: exact full name match
-  for (const p of sorted) {
-    if (s.includes(p.name.toLowerCase())) return p.id;
-  }
-  // Second pass: try each part split on " - " or " – " (e.g. "Curious Incident - UK Tour" → try "Curious Incident")
-  for (const p of sorted) {
-    const parts = p.name.split(/\s[–-]\s/);
-    for (const part of parts) {
-      if (part.length >= 5 && s.includes(part.toLowerCase())) return p.id;
-    }
-  }
-  return null;
 }
 
 // The Graph message fields this route asks for ($select below)
@@ -118,7 +101,7 @@ async function runIngest(req: NextRequest): Promise<Response> {
   const debug = url.searchParams.get("debug") === "true" && (session?.user as { role?: string } | undefined)?.role === "admin";
 
   const token = await getGraphToken();
-  const productions = await prisma.production.findMany({ select: { id: true, name: true }, where: { archived: false } });
+  const productions = await prisma.production.findMany({ select: { id: true, name: true, startDate: true, endDate: true }, where: { archived: false } });
 
   // Build already-imported set to avoid duplicates (by emailSubject + emailFrom)
   const existing = await prisma.showReport.findMany({
@@ -188,7 +171,7 @@ async function runIngest(req: NextRequest): Promise<Response> {
     // Skip reports for shows that aren't Hub productions before downloading anything.
     // (This used to apply only to backfill, so the scheduled import re-downloaded every
     // unrelated PDF in the inbox on every run.)
-    const matched = matchProduction(msg.subject, productions);
+    const matched = matchProduction(msg.subject, productions, msg.receivedDateTime);
     if (!matched) {
       results.push({ ...about(msg), status: "skipped_no_match" });
       return;
@@ -241,7 +224,7 @@ async function runIngest(req: NextRequest): Promise<Response> {
     if (inFlight.has(dedupKey)) { results.push({ ...about(msg), status: "already_imported" }); return; }
     inFlight.add(dedupKey);
 
-    const productionId = matchProduction(msg.subject, productions);
+    const productionId = matchProduction(msg.subject, productions, msg.receivedDateTime);
     if (!productionId) {
       inFlight.delete(dedupKey);
       results.push({ ...about(msg), status: "skipped_no_match" });

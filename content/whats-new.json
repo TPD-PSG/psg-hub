@@ -1,5 +1,13 @@
 [
  {
+  "key": "rental-accessories",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "Accessories go out with their kit",
+  "summary": "On a product's page in Kit you can now list its accessories (other kit items, so many per unit), such as a smoke machine's fluid and DMX lead. Adding the product to a hire adds them underneath, free, and they're counted, held and warned about like any other kit. Change the main quantity and they follow; remove it and they go too. The quote PDF lists them under the item with no price.",
+  "link": "/whats-new"
+ },
+ {
   "key": "numbers-start-higher",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "hub",

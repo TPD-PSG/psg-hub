@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const { space, user } = s;
   const now = new Date();
   const [products, unitRows, packages, hires, productions] = await Promise.all([
-    prisma.rentalProduct.findMany({ where: { entityId: space.id, archived: false }, orderBy: { name: "asc" } }),
+    prisma.rentalProduct.findMany({ where: { entityId: space.id, archived: false }, orderBy: { name: "asc" }, include: { accessories: { where: { accessory: { archived: false } }, orderBy: { sortOrder: "asc" }, select: { accessoryId: true, quantity: true } } } }),
     prisma.rentalUnit.groupBy({ by: ["productId", "status"], where: { product: { entityId: space.id } }, _count: true }),
     prisma.rentalPackage.findMany({ where: { entityId: space.id, archived: false }, include: { items: { include: { product: { select: { id: true, name: true } } } } }, orderBy: { name: "asc" } }),
     prisma.rentalHire.findMany({
@@ -38,7 +38,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     products: products.map(p => {
       const c = counts.get(p.id) ?? {};
       const total = Object.values(c).reduce((a, b) => a + b, 0);
-      return { ...p, units: { total, available: owned.get(p.id) ?? 0, repair: c.repair ?? 0, lost: c.lost ?? 0, retired: c.retired ?? 0 }, outToday: heldToday.get(p.id) ?? 0 };
+      const { accessories, ...rest } = p;
+      return { ...rest, accessories: accessories.map(x => ({ productId: x.accessoryId, quantity: x.quantity })), units: { total, available: owned.get(p.id) ?? 0, repair: c.repair ?? 0, lost: c.lost ?? 0, retired: c.retired ?? 0 }, outToday: heldToday.get(p.id) ?? 0 };
     }),
     packages,
     hires: hires.map(({ lines, charges, sections, ...h }) => ({ ...h, items: lines.reduce((a, l) => a + l.quantity, 0), sections: sections.length, net: hireTotals({ ...h, lines, charges, sections }).net })),

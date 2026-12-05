@@ -83,7 +83,7 @@ export async function unitBarcodes(b: Record<string, unknown>, prefixFrom: strin
 }
 
 /** Package or hire lines: [{ productId, quantity }], each product from this company's kit. */
-export type LineIn = { productId: number; quantity: number; note: string | null; dayRate?: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; section?: number | null };
+export type LineIn = { productId: number; quantity: number; note: string | null; dayRate?: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; section?: number | null; accessoryOf?: number | null };
 const optNum = (l: Record<string, unknown>, k: string, max: number): number | null | undefined | "bad" => {
   if (!l || !(k in l)) return undefined;
   if (l[k] === null || l[k] === "") return null;
@@ -109,6 +109,12 @@ export async function lineList(raw: unknown, entityId: number, max = 300): Promi
       const sec = Number(l.section);
       if (!Number.isInteger(sec) || sec < 0 || sec >= 40) return { error: "A line's section isn't one of the hire's" };
       extra.section = sec;
+    }
+    // An accessory added with another product's line: free, listed under it
+    if (l.accessoryOf != null && l.accessoryOf !== "") {
+      const of = Number(l.accessoryOf);
+      if (!Number.isInteger(of)) return { error: "An accessory line needs the product it goes with" };
+      extra.accessoryOf = of;
     }
     list.push({ productId, quantity, note: typeof l.note === "string" && l.note.trim() ? l.note.trim().slice(0, 200) : null, ...extra });
   }

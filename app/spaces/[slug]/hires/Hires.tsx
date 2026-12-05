@@ -73,7 +73,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
   const toForm = (h: Full): Form => {
     const at = (sid: number | null | undefined) => { const i = sid == null ? -1 : h.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
     return { id: h.id, status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
-      lines: h.lines.map(l => ({ productId: l.productId, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, note: l.note, section: at(l.sectionId) })),
+      lines: h.lines.map(l => ({ productId: l.productId, accessoryOf: l.accessoryOf ?? null, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, note: l.note, section: at(l.sectionId) })),
       chargeDays: str(h.chargeDays), discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
       validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
       charges: h.charges.filter(c => !c.crewJobId && !c.costId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId),
@@ -301,7 +301,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                 onChange={p => setForm({ ...form, ...p })} />
             ) : (<>
               <fieldset disabled={!!closed} className="contents">
-                <LineEditor products={products} packages={packages} lines={form.lines} free={closed ? null : free} pricing={{ days: charged }} onChange={lines => setForm({ ...form, lines })} label="Kit on this hire" />
+                <LineEditor products={products} packages={packages} lines={form.lines} free={closed ? null : free} pricing={{ days: charged }} onChange={lines => setForm({ ...form, lines })} label="Kit on this hire" accessories />
               </fieldset>
               {!closed && <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}
                 onClick={() => setForm({ ...form, sections: [blankSection("Main")], lines: form.lines.map(l => ({ ...l, section: 0 })), charges: form.charges.map(c => ({ ...c, section: 0 })) })}>

@@ -5,6 +5,7 @@ export type Product = {
   id: number; name: string; category: string | null; manufacturer: string | null; model: string | null;
   dayRate: number | null; weekRate: number | null; replacementCost: number | null; weightKg: number | null; powerW: number | null;
   isCase: boolean; notes: string | null; archived: boolean;
+  accessories?: { productId: number; quantity: number }[]; // what goes out with it, so many per unit
   units: { total: number; available: number; repair: number; lost: number; retired: number }; outToday: number;
 };
 export type Pkg = { id: number; name: string; description: string | null; items: { productId: number; quantity: number; product: { id: number; name: string } }[] };

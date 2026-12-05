@@ -22,6 +22,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       } },
       hireLines: { where: { hire: { returnDate: { gte: today }, status: { in: ["quote", "confirmed", "out"] } } }, include: { hire: { select: { id: true, number: true, title: true, status: true, outDate: true, returnDate: true } } } },
       checks: { orderBy: { sortOrder: "asc" } },
+      accessories: { orderBy: { sortOrder: "asc" }, select: { accessoryId: true, quantity: true, accessory: { select: { id: true, name: true, category: true } } } },
+      accessoryOf: { select: { quantity: true, product: { select: { id: true, name: true } } } },
     },
   });
   // Each unit's inspections, and any repair open on it (3 Dec 2026)

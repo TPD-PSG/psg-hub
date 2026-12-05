@@ -219,7 +219,8 @@ export async function withRates(lines: LineIn[]) {
     productId: l.productId, quantity: l.quantity, note: l.note, sortOrder: i,
     dayRate: l.dayRate !== undefined ? l.dayRate : rates.get(l.productId)?.dayRate ?? null,
     weekRate: l.weekRate !== undefined ? l.weekRate : rates.get(l.productId)?.weekRate ?? null,
-    unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null,
+    unitPrice: l.accessoryOf != null ? 0 : l.unitPrice ?? null, discountPct: l.accessoryOf != null ? null : l.discountPct ?? null,
+    accessoryOf: l.accessoryOf ?? null, // accessories go free with their product
   }));
 }
 

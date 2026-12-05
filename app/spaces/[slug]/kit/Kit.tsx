@@ -10,11 +10,12 @@ import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/t
 import { RentalsHeader, Chip, api, th, td } from "@/components/rentals/shared";
 import { gbp, day, HIRE_TONE, HIRE_LABEL, type RentalsData, type Product } from "@/components/rentals/format";
 import { ProductChecks, CheckChips, type Check, type CheckState } from "@/components/rentals/Inspections";
+import ProductAccessories, { type Acc } from "@/components/rentals/ProductAccessories";
 
 type Unit = { id: number; barcode: string; serial: string | null; status: string; location: string | null; locationId?: number | null; notes: string | null; containerId: number | null;
   container: { id: number; barcode: string; product: { name: string } } | null; contents: { id: number; barcode: string; product: { name: string } }[];
   hireUnits?: { hire: { id: number; number: string; title: string } }[]; checks?: CheckState[]; repair?: { id: number; fault: string } | null };
-type Detail = Product & { units: Unit[]; checks: Check[]; hireLines: { id: number; quantity: number; hire: { id: number; number: string; title: string; status: string; outDate: string; returnDate: string } }[] };
+type Detail = Omit<Product, "accessories"> & { units: Unit[]; checks: Check[]; accessories?: Acc[]; accessoryOf?: { quantity: number; product: { id: number; name: string } }[]; hireLines: { id: number; quantity: number; hire: { id: number; number: string; title: string; status: string; outDate: string; returnDate: string } }[] };
 type Form = { id?: number; name: string; category: string; manufacturer: string; model: string; dayRate: string; weekRate: string; replacementCost: string; weightKg: string; powerW: string; isCase: boolean; notes: string; count: string; barcodes: string };
 
 // api() throws if the connection drops; treat that as a failure so busy is always cleared.
@@ -181,6 +182,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
               </dl>
               {open.notes && <p className="text-sm whitespace-pre-wrap">{open.notes}</p>}
               <ProductChecks productId={open.id} checks={open.checks ?? []} onSaved={() => openProduct(open.id)} />
+              <ProductAccessories key={open.id} productId={open.id} productName={open.name} initial={open.accessories ?? []} products={data.products} usedBy={open.accessoryOf ?? []} onSaved={reload} />
 
               <h3 className="font-bold text-sm">Units ({open.units.length})</h3>
               <div className="overflow-x-auto">

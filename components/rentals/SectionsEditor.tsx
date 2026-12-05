@@ -9,6 +9,7 @@ import { hireDays, overlaps } from "@/lib/rentals";
 import { input, label as lbl, muted } from "@/lib/twsUi";
 import LineEditor, { type EditLine } from "./LineEditor";
 import KitPicker from "./KitPicker";
+import { addWithAccessories, setMainQuantity, withItsAccessories, type AccessoriesOf } from "@/lib/rentalAccessories";
 import { gbp, type Product, type Pkg } from "./format";
 import CrewLineRow, { blankCrewLine, type CrewLineForm, type CrewRatePick } from "./CrewLineRow";
 
@@ -64,23 +65,26 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
   // One picker for the whole quote: kit goes into the chosen section until another is picked
   const [target, setTarget] = useState(0);
   const tgt = Math.min(target, Math.max(0, sections.length - 1));
+  const accOf: AccessoriesOf = pid => products.find(p => p.id === pid)?.accessories ?? [];
   const addInto = (sec: number, items: { productId: number; quantity: number }[]) => {
-    let next = [...lines];
-    for (const it of items) {
-      const k = next.findIndex(l => l.section === sec && l.productId === it.productId);
-      next = k >= 0 ? next.map((l, j) => (j === k ? { ...l, quantity: Math.min(10_000, l.quantity + it.quantity) } : l)) : [...next, { productId: it.productId, quantity: it.quantity, section: sec }];
-    }
-    onChange({ lines: next });
+    let group = lines.filter(l => l.section === sec);
+    for (const it of items) group = addWithAccessories(group, it.productId, it.quantity, accOf, { section: sec });
+    setLinesOf(sec, group);
   };
-  // Move the n-th kit line of one section into another (merging with the same product there if its price is the list price)
+  // Move the n-th kit line of one section into another, with its accessories (merging with the same
+  // product there if both are at the list price)
   const moveLine = (from: number, n: number, to: number) => {
     if (from === to) return;
-    const idx = lines.map((l, j) => [l, j] as const).filter(([l]) => l.section === from)[n]?.[1];
-    if (idx == null) return;
-    const l = lines[idx];
+    const src = lines.filter(l => l.section === from);
+    const l = src[n];
+    if (!l || l.accessoryOf != null) return; // accessories go with their product
+    const take = new Set(withItsAccessories(src, n).map(j => src[j]));
     const plain = (x: SecLine) => x.unitPrice == null && !x.discountPct && x.dayRate === undefined && x.weekRate === undefined;
-    const k = lines.findIndex(x => x.section === to && x.productId === l.productId && plain(x) && plain(l));
-    onChange({ lines: k >= 0 ? lines.filter((_, j) => j !== idx).map(x => (x === lines[k] ? { ...x, quantity: x.quantity + l.quantity } : x)) : lines.map((x, j) => (j === idx ? { ...x, section: to } : x)) });
+    let dest = lines.filter(x => x.section === to);
+    const k = dest.findIndex(x => x.productId === l.productId && x.accessoryOf == null && plain(x) && plain(l));
+    if (k >= 0) dest = setMainQuantity(dest, k, dest[k].quantity + l.quantity, accOf);
+    else dest = [...dest, ...[...take].map(x => ({ ...x, section: to }))];
+    onChange({ lines: [...lines.filter(x => x.section !== from && x.section !== to), ...src.filter(x => !take.has(x)), ...dest] });
   };
   const [over, setOver] = useState<number | null>(null);
   const dropProps = (i: number) => ({
@@ -152,7 +156,7 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
           <KitPicker products={products} packages={packages} free={freeFor(tgt)} usedOf={needOf(tgt)}
             onAdd={(pid, n) => addInto(tgt, [{ productId: pid, quantity: n }])}
             onAddPackage={packages.length ? id => { const k = packages.find(x => x.id === id); if (k) addInto(tgt, k.items); } : undefined}
-            sections={names} target={tgt} onTarget={setTarget} />
+            sections={names} target={tgt} onTarget={setTarget} withAccessories />
         </div>
       )}
       {sections.map((s, i) => {
@@ -182,7 +186,7 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
             ) : <p className="text-xs" style={muted}>On the hire&apos;s dates: {w.days} day{w.days === 1 ? "" : "s"} charged.</p>}
             <fieldset disabled={closed} className="contents">
               <LineEditor products={products} packages={packages} lines={lines.filter(l => l.section === i)} free={freeFor(i)} needOf={needOf(i)} pricing={{ days: w.days }}
-                onChange={next => setLinesOf(i, next)} label={`Kit in ${s.name || `section ${i + 1}`}`} noPicker
+                onChange={next => setLinesOf(i, next)} label={`Kit in ${s.name || `section ${i + 1}`}`} noPicker accessories
                 moveTo={sections.length > 1 ? { options: names.map((n, j) => ({ value: j, label: n })).filter(o => o.value !== i), onMove: (n, to) => moveLine(i, n, to) } : undefined}
                 drag={sections.length > 1 ? { from: i } : undefined} />
               {tgt !== i && sections.length > 1 && <button type="button" className="self-start text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setTarget(i)}>Add kit into {names[i]}</button>}

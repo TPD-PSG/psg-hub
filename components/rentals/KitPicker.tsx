@@ -17,7 +17,7 @@ const catName = (c: string | null) => (c ? c.charAt(0).toUpperCase() + c.slice(1
 
 type Hit = { kind: "product"; p: Product } | { kind: "package"; k: Pkg };
 
-export default function KitPicker({ products, packages, free, usedOf, onAdd, onAddPackage, sections, target, onTarget, compact }: {
+export default function KitPicker({ products, packages, free, usedOf, onAdd, onAddPackage, sections, target, onTarget, compact, withAccessories }: {
   products: Product[]; packages?: Pkg[];
   /** What's free on the dates in play (null when there are no dates, or for a package). */
   free?: Map<number, number> | null;
@@ -28,6 +28,8 @@ export default function KitPicker({ products, packages, free, usedOf, onAdd, onA
   /** Sections to add into, and which one is chosen. */
   sections?: string[]; target?: number; onTarget?: (i: number) => void;
   compact?: boolean;
+  /** Adding a product adds its accessories too: say so beside it. */
+  withAccessories?: boolean;
 }) {
   const uid = useId();
   const [q, setQ] = useState("");
@@ -72,7 +74,8 @@ export default function KitPicker({ products, packages, free, usedOf, onAdd, onA
       const n = typedQty ?? Math.max(1, Math.min(10_000, parseInt(qty) || 1));
       onAdd(h.p.id, n);
       const l = left(h.p.id);
-      setNote(`Added ${n} × ${h.p.name}${into}${l != null && n > l ? ` · ${n - Math.max(0, l)} more than are free, sub-hire the rest` : ""}`);
+      const accs = withAccessories ? h.p.accessories?.length ?? 0 : 0;
+      setNote(`Added ${n} × ${h.p.name}${accs ? ` and its ${accs} accessor${accs === 1 ? "y" : "ies"}` : ""}${into}${l != null && n > l ? ` · ${n - Math.max(0, l)} more than are free, sub-hire the rest` : ""}`);
     }
     setQ(""); setQty("1"); setActive(0); setOpen(false);
     box.current?.focus();
@@ -131,7 +134,8 @@ export default function KitPicker({ products, packages, free, usedOf, onAdd, onA
                   className="flex items-center gap-2 px-3 py-2 cursor-pointer text-sm"
                   style={i === active ? { background: "var(--tws-tint-2)" } : undefined}>
                   {h.kind === "product" ? (<>
-                    <span className="flex-1 min-w-0"><strong>{h.p.name}</strong>{h.p.category && <span style={muted}> · {catName(h.p.category)}</span>}</span>
+                    <span className="flex-1 min-w-0"><strong>{h.p.name}</strong>{h.p.category && <span style={muted}> · {catName(h.p.category)}</span>}
+                      {withAccessories && !!h.p.accessories?.length && <span style={muted}> · with {h.p.accessories.length} accessor{h.p.accessories.length === 1 ? "y" : "ies"}</span>}</span>
                     {freeChip(h.p.id, typedQty ?? (parseInt(qty) || 1))}
                   </>) : (<>
                     <span className="flex-1 min-w-0"><strong>{h.k.name}</strong> <span style={muted}>· package of {h.k.items.length}</span></span>

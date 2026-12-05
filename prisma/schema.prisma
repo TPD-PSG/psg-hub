@@ -2829,6 +2829,8 @@ model RentalProduct {
   units           RentalUnit[]
   packageItems    RentalPackageItem[]
   hireLines       RentalHireLine[]
+  accessories     RentalAccessory[] @relation("AccessoryMain") // what goes out with it (5 Dec 2026)
+  accessoryOf     RentalAccessory[] @relation("AccessoryItem") // products it goes out with
   subHires        RentalSubHire[]
   checks          RentalCheck[] // inspections every unit of it needs (3 Dec 2026)
 
@@ -2878,6 +2880,21 @@ model RentalPackage {
   items       RentalPackageItem[]
 
   @@index([entityId])
+}
+
+/// An accessory that goes out with a product (5 Dec 2026): itself a product in Kit, counted and held
+/// like any kit, added free under the product on a hire, so many per unit.
+model RentalAccessory {
+  id          Int           @id @default(autoincrement())
+  productId   Int
+  product     RentalProduct @relation("AccessoryMain", fields: [productId], references: [id], onDelete: Cascade)
+  accessoryId Int
+  accessory   RentalProduct @relation("AccessoryItem", fields: [accessoryId], references: [id], onDelete: Cascade)
+  quantity    Int           @default(1) // per unit of the product
+  sortOrder   Int           @default(0)
+
+  @@unique([productId, accessoryId])
+  @@index([accessoryId])
 }
 
 model RentalPackageItem {
@@ -2963,6 +2980,7 @@ model RentalHireLine {
   sortOrder   Int                @default(0)
   sectionId   Int?
   section     RentalHireSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  accessoryOf Int? // an accessory added with another product's line (that product's id): free, listed under it
 
   @@index([hireId])
   @@index([productId])

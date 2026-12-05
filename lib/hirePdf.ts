@@ -7,6 +7,7 @@ import { buildQuotePDF, PSG_SALES_BRAND, type QuoteForPdf } from "@/lib/quotePdf
 import { fetchLogoAsset } from "@/lib/exports";
 import { hireTotals, hasOwnDates, type PricedLine, type SectionDates } from "@/lib/rentals";
 import { fmtDate } from "@/lib/format";
+import { displayOrder } from "@/lib/rentalAccessories";
 
 export type HireForPdf = {
   number: string; title: string; status: string; clientName: string | null; clientEmail: string | null;
@@ -15,7 +16,7 @@ export type HireForPdf = {
   validUntil: string | null; terms: string | null; quoteSentAt: string | null; createdAt: string;
   createdBy: { name: string } | null; production: { name: string } | null;
   entity: QuoteForPdf["entity"];
-  lines: (PricedLine & { note: string | null; product: { name: string; category: string | null } })[];
+  lines: (PricedLine & { note: string | null; productId?: number; accessoryOf?: number | null; product: { name: string; category: string | null } })[];
   charges: { description: string; quantity: number; unitPrice: number; sectionId?: number | null; crewRole?: string | null }[];
   sections?: (SectionDates & { name: string })[] | null; pdfDetail?: string | null;
 };
@@ -27,15 +28,22 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
   const daysLabel = `${t.days} day${t.days === 1 ? "" : "s"}`;
   const lines: QuoteForPdf["lines"] = [];
   const secs = h.sections ?? [];
+  // Each product with its accessories straight under it; an accessory is free and shows no price
+  const order = displayOrder(h.lines.map(l => ({ ...l, productId: l.productId ?? -1 }))).map(o => o.index);
+  const mainOf = (l: HireForPdf["lines"][number]) => h.lines.find(m => m.accessoryOf == null && m.productId === l.accessoryOf && m.sectionId === l.sectionId);
+  const accLine = (l: HireForPdf["lines"][number], section: string | null): QuoteForPdf["lines"][number] =>
+    ({ section, description: `+ ${l.product.name}${l.note ? ` (${l.note})` : ""}, included`, quantity: l.quantity, unit: "each", unitCost: 0, unitPrice: 0, kind: "kit", hidePrice: true });
   if (secs.length) {
     // Event quote: a heading per section (with its own dates when it has them), kit then its charges
     const label = new Map(secs.map(s => [s.id, hasOwnDates(s) ? `${s.name} (${short(s.outDate!)} – ${short(s.returnDate!)})` : s.name]));
     const head = (sid: number | null | undefined) => (sid != null && label.has(sid) ? label.get(sid)! : null);
-    const order = [...secs.map(s => s.id as number | null), null];
-    for (const sid of order) {
-      h.lines.forEach((l, i) => {
+    const secOrder = [...secs.map(s => s.id as number | null), null];
+    for (const sid of secOrder) {
+      order.forEach(i => {
+        const l = h.lines[i];
         if ((l.sectionId != null && label.has(l.sectionId) ? l.sectionId : null) !== sid) return;
         const p = t.priced[i], sec = head(sid) ?? "Kit";
+        if (l.accessoryOf != null) { lines.push(accLine(l, sec)); return; }
         lines.push({ section: sec, description: `${l.product.name}${l.note ? ` (${l.note})` : ""} · ${p.days} day${p.days === 1 ? "" : "s"}`, quantity: l.quantity, unit: "each", unitCost: 0, unitPrice: p.each, kind: "kit" });
         if (p.off) lines.push({ section: sec, description: `Discount on ${l.product.name} (${l.discountPct}%)`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -p.off, kind: "discount" });
       });
@@ -46,8 +54,9 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
       }
     }
     if (t.hireDiscount) lines.push({ section: null, description: `Discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
-  } else h.lines.forEach((l, i) => {
-    const p = t.priced[i];
+  } else order.forEach(i => {
+    const l = h.lines[i], p = t.priced[i];
+    if (l.accessoryOf != null) { const m = mainOf(l); lines.push(accLine(l, (m ?? l).product.category || "Kit")); return; }
     lines.push({ section: l.product.category || "Kit", description: `${l.product.name}${l.note ? ` (${l.note})` : ""} · ${daysLabel}`, quantity: l.quantity, unit: "each", unitCost: 0, unitPrice: p.each, kind: "kit" });
     if (p.off) lines.push({ section: l.product.category || "Kit", description: `Discount on ${l.product.name} (${l.discountPct}%)`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -p.off, kind: "discount" });
   });

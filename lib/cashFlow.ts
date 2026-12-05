@@ -90,3 +90,23 @@ export function expectedOn(due: Date | null | undefined, from: Date | null | und
   if (from) return iso(dayOf(from) + days * DAY);
   return null;
 }
+
+// Shared bank accounts (6 Dec 2026): some companies use another's bank account (Rental/Crew and PSG
+// Apps use Production Solutions Group's), so the forecast runs per bank account, not per company.
+export type BankEntity = { id: number; name: string; shortName: string | null; bankWithId: number | null };
+export type Bank = { id: number; name: string; label: string; memberIds: number[]; members: string[] };
+
+/** The company whose bank account this one uses (itself when it has its own, or the one it points at is gone). */
+export function bankOf(entities: BankEntity[], id: number): number {
+  const e = entities.find(x => x.id === id);
+  return e?.bankWithId && entities.some(x => x.id === e.bankWithId) ? e.bankWithId : id;
+}
+
+/** Each bank account, named after the company that holds it, with the companies that use it. */
+export function bankAccounts(entities: BankEntity[]): Bank[] {
+  const holders = entities.filter(e => bankOf(entities, e.id) === e.id);
+  return holders.map(h => {
+    const ms = [h, ...entities.filter(e => e.id !== h.id && bankOf(entities, e.id) === h.id)]; // the holder first
+    return { id: h.id, name: h.name, label: ms.map(m => m.shortName || m.name).join(" + "), memberIds: ms.map(m => m.id), members: ms.map(m => m.name) };
+  });
+}

@@ -582,6 +582,11 @@ model Entity {
   companyInvoices     CompanyInvoice[]     @relation("CompanyInvoiceEntity")
   bankBalances        BankBalance[]
   cashFlowItems       CashFlowItem[]
+  // Cash flow (6 Dec 2026): uses another company's bank account (e.g. Rental/Crew and PSG Apps share
+  // Production Solutions Group's), so one balance covers them all
+  bankWithId          Int?
+  bankWith            Entity?              @relation("EntityBank", fields: [bankWithId], references: [id], onDelete: SetNull)
+  bankSharers         Entity[]             @relation("EntityBank")
   name                String               @unique
   confirmAlertUserIds String? // JSON list of Hub users emailed when one of its builds is confirmed (2 Dec 2026)
   archived            Boolean              @default(false)

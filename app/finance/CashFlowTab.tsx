@@ -1,7 +1,8 @@
 "use client";
 // Cash flow (5 Dec 2026): from each company's bank balance (typed in here), what's due in and out by
 // week (13) or month (12), and the expected balance at the end of each. Click a figure to see what's
-// in it. Regular items the Hub can't see (wages, rent, VAT) are added at the bottom.
+// in it. Regular items the Hub can't see (wages, rent, VAT) are added at the bottom. Companies that
+// share a bank account (6 Dec 2026) have one balance and are shown together.
 import { useCallback, useEffect, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
@@ -13,7 +14,8 @@ type Item = { id: number; entityId: number; entity: { name: string }; label: str
 type Data = {
   view: "week" | "month"; periods: P[]; opening: number | null; lowest: { key: string; label: string; closing: number } | null; lines: Line[];
   balances: { id: number; entityId: number; entity: string; amount: number; asOf: string; notes: string | null; setBy: { name: string } | null }[];
-  missing: string[]; entities: { id: number; name: string; shortName: string | null }[]; items: Item[]; unassigned: number;
+  missing: string[]; entities: { id: number; name: string; shortName: string | null; bankWithId: number | null }[]; items: Item[]; unassigned: number;
+  banks: { id: number; name: string; label: string; memberIds: number[]; members: string[] }[]; bank: number | null;
 };
 
 const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -51,8 +53,8 @@ export default function CashFlowTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 justify-between">
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Company">
-          {[{ id: "all", name: "Whole group" }, ...(data?.entities ?? []).map(e => ({ id: String(e.id), name: e.shortName || e.name }))].map(e => (
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Bank account">
+          {[{ id: "all", name: "Whole group" }, ...(data?.banks ?? []).map(b => ({ id: String(b.id), name: b.label }))].map(e => (
             <button key={e.id} type="button" onClick={() => { setEntity(e.id); setCell(null); }} aria-pressed={entity === e.id} className="px-3 py-1 rounded text-xs"
               style={{ backgroundColor: entity === e.id ? "rgba(91,141,239,0.2)" : "transparent", color: entity === e.id ? "#fff" : "var(--psg-muted)" }}>{e.name}</button>
           ))}
@@ -146,7 +148,8 @@ export default function CashFlowTab() {
 
 function Balances({ data, entity, onSaved }: { data: Data; entity: string; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
-  const [f, setF] = useState({ entityId: entity === "all" ? String(data.entities[0]?.id ?? "") : entity, amount: "", asOf: new Date().toISOString().slice(0, 10), notes: "" });
+  const [sharing, setSharing] = useState(false);
+  const [f, setF] = useState({ entityId: entity === "all" ? String(data.banks[0]?.id ?? "") : entity, amount: "", asOf: new Date().toISOString().slice(0, 10), notes: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   async function save() {
@@ -168,13 +171,17 @@ function Balances({ data, entity, onSaved }: { data: Data; entity: string; onSav
           {data.missing.length > 0 && <p className="text-xs" style={{ color: "#fbbf24" }}>No balance yet for {data.missing.join(", ")}{data.opening != null ? ", so it's counted as nothing" : ""}.</p>}
           {stale.length > 0 && <p className="text-xs" style={{ color: "#fbbf24" }}>{stale.map(b => b.entity).join(", ")}: the balance is over a week old. Update it for a truer picture.</p>}
         </div>
-        {!editing && <button type="button" onClick={() => setEditing(true)} className="text-sm px-3 py-1.5 rounded text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Update a balance</button>}
+        <div className="flex gap-2 flex-wrap">
+          {!editing && <button type="button" onClick={() => setEditing(true)} className="text-sm px-3 py-1.5 rounded text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Update a balance</button>}
+          <button type="button" onClick={() => setSharing(s => !s)} aria-expanded={sharing} className="text-sm px-3 py-1.5 rounded border" style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Shared bank accounts</button>
+        </div>
       </div>
+      {sharing && <SharedBanks data={data} onSaved={onSaved} />}
       {editing && (
         <div className="grid gap-2 sm:grid-cols-5 items-end">
-          <label className="block"><span className="block text-xs mb-1" style={muted}>Company</span>
+          <label className="block"><span className="block text-xs mb-1" style={muted}>Bank account</span>
             <select className={inp} style={inpStyle} value={f.entityId} onChange={e => setF({ ...f, entityId: e.target.value })}>
-              {data.entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+              {data.banks.map(b => <option key={b.id} value={b.id}>{b.members.join(", ")}</option>)}
             </select></label>
           <label className="block"><span className="block text-xs mb-1" style={muted}>Balance £ (minus for overdrawn)</span>
             <input inputMode="decimal" className={inp} style={inpStyle} value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} placeholder="e.g. 42,500" /></label>
@@ -190,6 +197,44 @@ function Balances({ data, entity, onSaved }: { data: Data; entity: string; onSav
       )}
       {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
     </section>
+  );
+}
+
+/** Which companies use another company's bank account: one balance then covers them all. */
+function SharedBanks({ data, onSaved }: { data: Data; onSaved: () => void }) {
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState<number | null>(null);
+  async function set(entityId: number, bankWithId: string) {
+    setBusy(entityId); setErr("");
+    const r = await fetch("/api/finance/cash-flow/banks", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entityId, bankWithId: bankWithId || null }) }).catch(() => null);
+    setBusy(null);
+    if (!r?.ok) { setErr((await r?.json().catch(() => ({})))?.error ?? "That didn't save."); return; }
+    onSaved();
+  }
+  const holders = data.entities.filter(e => !e.bankWithId);
+  return (
+    <div className="rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
+      <p className="text-xs" style={muted}>If a company uses another company&apos;s bank account, choose it here. You then type one balance for the account, and picking any of them shows them together.</p>
+      <ul className="space-y-1.5">
+        {data.entities.map(e => {
+          const sharers = data.entities.filter(x => x.bankWithId === e.id);
+          return (
+            <li key={e.id} className="grid gap-2 sm:grid-cols-2 items-center text-sm">
+              <label htmlFor={`bank-${e.id}`} className="text-white">{e.name}</label>
+              {sharers.length ? (
+                <span className="text-xs" style={muted}>Its own account, also used by {sharers.map(x => x.shortName || x.name).join(", ")}</span>
+              ) : (
+                <select id={`bank-${e.id}`} className={inp} style={inpStyle} disabled={busy === e.id} value={e.bankWithId ?? ""} onChange={ev => void set(e.id, ev.target.value)}>
+                  <option value="">Its own bank account</option>
+                  {holders.filter(h => h.id !== e.id).map(h => <option key={h.id} value={h.id}>Uses {h.name}&apos;s account</option>)}
+                </select>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
+    </div>
   );
 }
 

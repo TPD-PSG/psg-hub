@@ -49,6 +49,10 @@ export default () => run("cash-flow", async ({ db, users, login, results }) => {
     ok(fc.periods[0].totalIn === 500 && fc.periods[0].closing === 1500, "anything late and unpaid counts in the first week");
     ok(fc.periods[1].totalOut === 250 && fc.periods[1].out["Purchase invoices"] === 200 && fc.periods[1].net === -250 && fc.periods[1].closing === 1250, "money out by kind, net and the balance after");
     ok(fc.lowest.closing === 1250 && C.forecast(wk, lines, null).periods[0].closing === null, "the lowest point is found; no balance, no running total");
+    const ents = [{ id: 1, name: "Production Solutions Group", shortName: "PSG", bankWithId: null }, { id: 2, name: "Rental/Crew", shortName: null, bankWithId: 1 }, { id: 3, name: "PSG Apps", shortName: null, bankWithId: 1 }, { id: 4, name: "TWS", shortName: "TWS", bankWithId: null }, { id: 5, name: "Odd", shortName: null, bankWithId: 99 }];
+    ok(C.bankOf(ents, 2) === 1 && C.bankOf(ents, 1) === 1 && C.bankOf(ents, 4) === 4 && C.bankOf(ents, 5) === 5, "a company uses its own bank account, or the one it shares (a gone one counts as its own)");
+    const bk = C.bankAccounts(ents);
+    ok(bk.length === 3 && bk[0].label === "PSG + Rental/Crew + PSG Apps" && bk[0].memberIds.join() === "1,2,3" && bk[1].label === "TWS", "PSG, Rental/Crew and PSG Apps are one bank account");
     ok(C.expectedOn(new Date("2026-12-20"), new Date("2026-11-01")) === "2026-12-20" && C.expectedOn(null, new Date("2026-11-01"), 14) === "2026-11-15" && C.expectedOn(null, null) === null, "expected on its due date, else some days after");
 
     // ── Access ───────────────────────────────────────────────────────────────
@@ -121,6 +125,22 @@ export default () => run("cash-flow", async ({ db, users, login, results }) => {
     ok(d.view === "month" && d.periods.length === 12, "or 12 months");
     d = await json(await a(`/api/finance/cash-flow?entity=${made.entity2.id}`));
     ok(d.opening === null && d.missing.includes("CF Other Co") && !d.lines.some(l => l.label.includes("CF Supplier")), "another company has its own (here none yet)");
+    // ── Shared bank account ──────────────────────────────────────────────────
+    const share = body => send(a, "/api/finance/cash-flow/banks", "PATCH", body);
+    ok((await send(m, "/api/finance/cash-flow/banks", "PATCH", { entityId: made.entity2.id, bankWithId: made.entity.id })).status === 403, "only Finance says who shares a bank account");
+    ok((await share({ entityId: made.entity2.id, bankWithId: made.entity2.id })).status === 400, "a company can't share its own account");
+    ok((await share({ entityId: made.entity2.id, bankWithId: made.entity.id })).status === 200, "a company can use another's bank account");
+    ok((await share({ entityId: made.entity.id, bankWithId: made.entity2.id })).status === 400, "…and the account holder can't then point at a sharer");
+    d = await json(await a(`/api/finance/cash-flow?entity=${made.entity2.id}`));
+    ok(d.opening === -1500.5 && !d.missing.length && d.bank === made.entity.id && d.banks.find(b => b.id === made.entity.id)?.memberIds.includes(made.entity2.id), "picking the sharer shows the whole account, with the holder's balance");
+    ok(d.lines.some(l => l.label.includes("CF Supplier")) && d.items.some(i => i.label === "CF Wages"), "…and both companies' money in and out");
+    ok((await send(a, "/api/finance/cash-flow/balance", "POST", { entityId: made.entity2.id, amount: "9,000" })).status === 201, "a balance typed for a sharer…");
+    ok((await db.bankBalance.findFirst({ where: { entityId: made.entity.id }, orderBy: { id: "desc" } }))?.amount === 9000, "…is kept against the account holder");
+    d = await json(await a(`/api/finance/cash-flow?entity=${made.entity.id}`));
+    ok(d.opening === 9000, "one balance for the shared account");
+    ok((await share({ entityId: made.entity2.id, bankWithId: null })).status === 200, "a sharer can go back to its own account");
+    d = await json(await a(`/api/finance/cash-flow?entity=${made.entity2.id}`));
+    ok(d.opening === null && !d.lines.some(l => l.label.includes("CF Wages")), "…and is on its own again");
     ok((await a(`/api/finance/cash-flow/items/${item.id}`, { method: "DELETE" })).status === 200, "a regular item can be removed");
     d = await json(await a(`/api/finance/cash-flow?entity=${made.entity.id}`));
     ok(!d.lines.some(l => l.label === "CF Wages"), "and it's off the forecast");

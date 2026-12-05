@@ -21,12 +21,13 @@ Mic 4 crackled in Act 2, swapped at interval.
 
 **Health & Safety / Incidents**
 Audience member fainted in row F, St John's attended.`;
-  const a = reportAlert("Sleeping Beauty", { id: 42, reportDate: "2026-12-04T19:30:00Z", performance: "Evening", performanceNumber: 3, attendance: 412, houseCapacity: 500, runningTime: "2:24", playingTime: "2:03", notes }, 7);
+  const a = reportAlert("Sleeping Beauty", { id: 42, reportDate: "2026-12-04T19:30:00Z", venue: "Harrow Arts Centre", performance: "Evening", performanceNumber: 3, attendance: 412, houseCapacity: 500, runningTime: "2:24", playingTime: "2:03", notes }, 7);
 
   ok(a.title === "Sleeping Beauty: show report, Fri 4 Dec" && a.title.length <= 60, "the title names the show and the day, short enough for WhatsApp");
-  ok(a.body.startsWith("Show 3, Evening, House 412/500 (82%), running 2:24, playing 2:03."), "the summary leads with the show number, house and times");
   const lines = a.body.split("\n");
-  ok(lines[1].startsWith("Health & Safety / Incidents: Audience member fainted") && lines[2].startsWith("General: Good show"), "health & safety comes first, then general notes");
+  ok(lines[0] === "Harrow Arts Centre", "the venue comes first, under the show and date");
+  ok(lines[1] === "Show 3, Evening, House 412/500 (82%), running 2:24, playing 2:03.", "then the show number, house and times");
+  ok(lines[2].startsWith("Health & Safety / Incidents: Audience member fainted") && lines[3].startsWith("General: Good show"), "health & safety comes first, then general notes");
   ok(!a.body.includes("House open") && a.body.includes("Technical – Sound: Mic 4"), "timings are left out (they're in the first line); other departments follow");
   ok(a.link === "/productions/7?section=reports&report=42", "it links to that report on the show's Reports tab");
   ok(noteSections("").length === 0 && reportAlert("X", { id: 1, reportDate: "2026-12-04" }, 1).body === "No notes in the report.", "an empty report still says so");
@@ -37,6 +38,6 @@ Audience member fainted in row F, St John's attended.`;
   const [waTitle, waText] = templateParams(a.title, a.body, a.link, "https://hub.example.test");
   ok(waTitle === a.title && waText.includes("House 412/500") && waText.includes("fainted") && waText.endsWith("/productions/7?section=reports&report=42"), "the WhatsApp message keeps the numbers and the safety note, with the link");
   const card = hubCard(a, "https://hub.example.test");
-  const text = card.body.find(b => b.text?.startsWith("Show 3")).text;
+  const text = card.body.find(b => b.text?.startsWith("Harrow Arts Centre")).text;
   ok(text.includes("(63m)") === false && text.includes("\n\nHealth & Safety"), "the Teams card keeps each section on its own line");
 });

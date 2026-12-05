@@ -4,7 +4,7 @@
 // the short WhatsApp version still carries them. Alias-free so tests can import it.
 
 export type ReportForAlert = {
-  id: number; reportDate: Date | string; performance?: string | null; performanceNumber?: number | null;
+  id: number; reportDate: Date | string; venue?: string | null; performance?: string | null; performanceNumber?: number | null;
   attendance?: number | null; houseCapacity?: number | null; runningTime?: string | null; playingTime?: string | null; notes?: string | null;
 };
 
@@ -41,6 +41,7 @@ export function reportAlert(showName: string, r: ReportForAlert, productionId: n
     r.playingTime ? `playing ${r.playingTime}` : null,
   ].filter(Boolean).join(", ");
   const sections = noteSections(r.notes).map(s => `${s.heading}: ${s.text}`);
-  const body = [stats ? `${stats}.` : null, ...sections].filter(Boolean).join("\n").slice(0, 1000) || "No notes in the report.";
+  // The venue sits right under the show and date
+  const body = [r.venue?.trim() || null, stats ? `${stats}.` : null, ...sections].filter(Boolean).join("\n").slice(0, 1000) || "No notes in the report.";
   return { title, body, link: `/productions/${productionId}?section=reports&report=${r.id}` };
 }

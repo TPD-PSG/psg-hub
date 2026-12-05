@@ -55,3 +55,12 @@ export function whichShowAlert(show: { id: number; name: string; place: string |
     link: `/productions/${show.id}?section=reports`,
   };
 }
+
+/** Someone who chose "all shows I can see" for show reports (6 Dec 2026): do they see this show?
+ *  Same rule as opening it: admins see every show; other staff need all-productions access, the
+ *  show's company in their companies (null = every company), and the Reports tab not hidden. */
+export function watcherSees(w: { role: string; allProductions: boolean; reportsHidden: boolean; limit: number[] | null }, entityId: number | null | undefined) {
+  if (w.role === "admin") return true;
+  if (w.role !== "member" || !w.allProductions || w.reportsHidden) return false;
+  return w.limit === null || (entityId != null && w.limit.includes(entityId));
+}

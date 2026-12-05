@@ -1,5 +1,13 @@
 [
  {
+  "key": "show-reports-instant",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "productions",
+  "title": "Show reports filed as soon as they arrive, and alerts for every show",
+  "summary": "A show report emailed to reports@ is now filed within about a minute, and its alert goes out straight away (the regular check carries on as a backup). If you can open every show, My notifications › Settings now lets you get show report alerts for every show you can see, not only the ones you're on the team for.",
+  "link": "/notifications?tab=settings"
+ },
+ {
   "key": "cash-flow",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

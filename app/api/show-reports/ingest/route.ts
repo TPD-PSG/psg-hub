@@ -13,6 +13,7 @@ import { alertShowReports, alertWhichShow } from "@/lib/showReportAlert";
 import { matchCandidates, decideBeforeReading, decideFromReport, placesFor, type ShowForMatch } from "@/lib/reportMatch";
 import { readUndecided, mergeUndecided, removeAttentionItem, readAttention } from "@/lib/importAttention";
 import { requireProductionAccess } from "@/lib/access";
+import { ensureReportsWatch } from "@/lib/mailWatch";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -411,7 +412,19 @@ async function runIngest(req: NextRequest): Promise<Response> {
 
 // Runs runIngest and records the outcome for the Hub Settings status panel. Rejected callers
 // (401/403) aren't runs, so they aren't recorded.
+// One import at a time (6 Dec 2026): a run started by a new email can land while the scheduled one is
+// still going, and two at once could file the same report twice. Each waits for the one before.
+let queue: Promise<unknown> = Promise.resolve();
+
 export async function POST(req: NextRequest) {
+  // Each scheduled run keeps Microsoft watching the inbox, so new reports file straight away (lib/mailWatch)
+  if (process.env.CRON_SECRET && req.headers.get("x-cron-secret") === process.env.CRON_SECRET) void ensureReportsWatch();
+  const turn = queue.then(() => importOnce(req));
+  queue = turn.catch(() => undefined);
+  return turn;
+}
+
+async function importOnce(req: NextRequest) {
   let res: Response;
   try {
     res = await runIngest(req);

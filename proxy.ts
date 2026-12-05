@@ -85,6 +85,7 @@ export const proxy = auth((req) => {
     pathname.startsWith("/api/integrations/x-over/") ||
     pathname.startsWith("/api/invites/") ||
     pathname === "/api/notify/daily" ||
+    pathname === "/api/show-reports/mail-webhook" /* Microsoft 365: checks our secret itself (lib/mailWatch) */ ||
     pathname === "/api/backup";
   if (selfGuarded) return NextResponse.next();
 

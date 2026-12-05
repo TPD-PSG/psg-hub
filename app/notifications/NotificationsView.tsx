@@ -9,7 +9,7 @@ import { alertDialog } from "@/components/Dialogs";
 type Item = { id: number; title: string; body: string | null; link: string | null; read: boolean; kind: string | null; createdAt: string };
 export type Page = { items: Item[]; next: number | null };
 type Kind = { key: string; label: string; area: string; locked: boolean; chosen: boolean; hub: boolean; email: boolean; whatsapp: boolean; teams: boolean };
-export type Settings = { kinds: Kind[]; email: boolean; whatsapp: boolean; teams: boolean; teamsLinked: boolean; mobile: string | null; whatsappOptIn: boolean };
+export type Settings = { kinds: Kind[]; email: boolean; whatsapp: boolean; teams: boolean; teamsLinked: boolean; mobile: string | null; whatsappOptIn: boolean; canAllShows?: boolean; showReportsAll?: boolean };
 
 const muted = { color: "var(--tws-muted, var(--psg-muted))" };
 const card = { backgroundColor: "var(--tws-card-bg, var(--psg-card-bg))", borderColor: "var(--tws-card-border, var(--psg-card-border))" };
@@ -139,6 +139,20 @@ function SettingsTab({ initial }: { initial: Settings | null }) {
     if (r.ok && d) setS(d); else setErr(d?.error ?? "Couldn't save");
   }
 
+  async function pickShows(all: boolean) {
+    setSaving("show_report"); setErr(null);
+    let r: Response;
+    try {
+      r = await fetch("/api/notifications/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ showReportsAll: all }) });
+    } catch {
+      setSaving(null);
+      return setErr("Couldn't reach the Hub. Check your connection and try again.");
+    }
+    const d = await r.json().catch(() => null);
+    setSaving(null);
+    if (r.ok && d) setS(d); else setErr(d?.error ?? "Couldn't save");
+  }
+
   const waReady = s.whatsappOptIn && !!s.mobile;
   return (
     <div className="space-y-5">
@@ -178,6 +192,16 @@ function SettingsTab({ initial }: { initial: Settings | null }) {
                   <th scope="row" className="text-left font-normal text-white px-4 py-2.5">
                     {k.label}
                     {k.locked && <span className="block text-xs" style={muted}>Always in the Hub (set by an admin)</span>}
+                    {k.key === "show_report" && s.canAllShows && (
+                      <label className="flex items-center gap-2 text-xs mt-1" style={muted}>
+                        For
+                        <select value={s.showReportsAll ? "all" : "mine"} disabled={saving === k.key} onChange={e => pickShows(e.target.value === "all")}
+                          className="rounded border bg-transparent px-1.5 py-0.5 text-white" style={{ borderColor: "rgba(255,255,255,0.2)" }}>
+                          <option value="mine" className="text-black">shows I&apos;m on the team for</option>
+                          <option value="all" className="text-black">every show I can see</option>
+                        </select>
+                      </label>
+                    )}
                   </th>
                   {(["hub", "email", "whatsapp", "teams"] as const).map(ch => (
                     <td key={ch} className="text-center px-2">

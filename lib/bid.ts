@@ -9,6 +9,7 @@ import { tenderViewer, visibleTenders, type TenderViewer } from "@/lib/tenders";
 import { deliver } from "@/lib/notifyPrefs";
 import { answerStatus, parseTurnover } from "@/lib/tenderLibraryCore";
 import { caseStudyText, compareNumbers, isDocKind, statusAfterSave } from "@/lib/bidCore";
+import { ukTimeOn } from "@/lib/dateRules";
 
 export type Bid = { v: TenderViewer; tender: { id: number; title: string; buyer: string | null; summary: string | null; venue: string | null; leadId: number | null; closesAt: Date | null }; canApprove: boolean };
 
@@ -195,6 +196,6 @@ export async function questionFields(b: Record<string, unknown>, creating: boole
     if (o !== null && !(await prisma.user.count({ where: { id: o, role: { in: ["admin", "member"] }, deactivatedAt: null } }))) return { error: "The owner must be a member of staff" };
     data.ownerId = o;
   }
-  if ("dueAt" in b) data.dueAt = typeof b.dueAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.dueAt) ? new Date(`${b.dueAt}T17:00:00Z`) : null;
+  if ("dueAt" in b) data.dueAt = typeof b.dueAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.dueAt) ? ukTimeOn(b.dueAt, 17) : null; // 5pm UK time, summer or winter (round 4 audit)
   return { data };
 }

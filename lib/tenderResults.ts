@@ -40,6 +40,13 @@ export type ResultData = Awaited<ReturnType<typeof resultData>>;
 export async function saveResult(b: Bid, body: Record<string, unknown>) {
   const r = cleanResult(body);
   if ("error" in r) return r;
+  // Our price rank against the number of bidders, using what's saved for whichever isn't being changed (round 4 audit)
+  if (r.data.priceRank !== undefined || r.data.bidders !== undefined) {
+    const saved = await prisma.tender.findUnique({ where: { id: b.tender.id }, select: { priceRank: true, bidders: true } });
+    const rank = r.data.priceRank !== undefined ? r.data.priceRank : saved?.priceRank ?? null;
+    const bidders = r.data.bidders !== undefined ? r.data.bidders : saved?.bidders ?? null;
+    if (rank != null && bidders != null && rank > bidders) return { error: "Our price can't rank below the number of bidders" };
+  }
   const mine = new Set((await prisma.bidQuestion.findMany({ where: { tenderId: b.tender.id }, select: { id: true } })).map(q => q.id));
   const scores = r.scores.filter(s => mine.has(s.id));
   await prisma.$transaction([

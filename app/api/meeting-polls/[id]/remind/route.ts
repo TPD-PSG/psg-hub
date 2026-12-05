@@ -16,5 +16,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (!state.open) return NextResponse.json({ error: state.why }, { status: 409 });
   if (!canRemindNow(p.remindedAt)) return NextResponse.json({ error: "A reminder went out in the last 6 hours. Try again later." }, { status: 429 });
   const reminded = await remindNonVoters(p);
+  if (reminded.already) return NextResponse.json({ error: "A reminder has just gone out." }, { status: 409 });
   return NextResponse.json({ ...pollResults((await loadPoll({ id }))!, v), reminded });
 }

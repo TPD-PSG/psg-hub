@@ -8,6 +8,21 @@ export type MailAttachment = { name: string; contentType: string; base64: string
 /** True when the Hub can send email (the Graph app's settings are present). */
 export const mailConfigured = () => !!(process.env.AZURE_TENANT_ID && process.env.AZURE_CLIENT_ID && process.env.AZURE_CLIENT_SECRET);
 
+let cached: { key: string; token: string; until: number } | null = null;
+async function graphToken(tenantId: string, clientId: string, clientSecret: string): Promise<string> {
+  const key = `${tenantId}|${clientId}`;
+  if (cached && cached.key === key && cached.until > Date.now()) return cached.token;
+  const tokenRes = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, scope: "https://graph.microsoft.com/.default", grant_type: "client_credentials" }),
+  });
+  if (!tokenRes.ok) throw new Error(`Failed to get Graph token: ${await tokenRes.text()}`);
+  const j = await tokenRes.json();
+  cached = { key, token: j.access_token, until: Date.now() + Math.max(0, (Number(j.expires_in) || 3600) - 60) * 1000 };
+  return j.access_token;
+}
+
 export async function sendEmail({ to, subject, html, attachments }: { to: string; subject: string; html: string; attachments?: MailAttachment[] }) {
   const tenantId = process.env.AZURE_TENANT_ID;
   const clientId = process.env.AZURE_CLIENT_ID;
@@ -18,24 +33,8 @@ export async function sendEmail({ to, subject, html, attachments }: { to: string
     throw new Error("Microsoft Graph email not configured — set AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET");
   }
 
-  // 1. Get access token
-  const tokenRes = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      scope: "https://graph.microsoft.com/.default",
-      grant_type: "client_credentials",
-    }),
-  });
-
-  if (!tokenRes.ok) {
-    const err = await tokenRes.text();
-    throw new Error(`Failed to get Graph token: ${err}`);
-  }
-
-  const { access_token } = await tokenRes.json();
+  // 1. Get an access token (kept until a minute before it runs out, not fetched for every email: round 4 audit)
+  const access_token = await graphToken(tenantId, clientId, clientSecret);
 
   // 2. Send mail, with the PSG/TWS logos attached inside it so they show without "Download pictures"
   const inline = inlineImages(html);
@@ -59,6 +58,7 @@ export async function sendEmail({ to, subject, html, attachments }: { to: string
   });
 
   if (!sendRes.ok) {
+    if (sendRes.status === 401) cached = null; // the token was refused: fetch a fresh one next time
     const err = await sendRes.text();
     throw new Error(`Failed to send email via Graph: ${err}`);
   }

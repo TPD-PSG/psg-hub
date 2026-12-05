@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/quoteData";
 import { leaveFields, isoOf } from "@/lib/leave";
+import { ukDay } from "@/lib/dateRules";
 import { approversFor, canDecide, leaveSettings, summaries, STAFF_WHERE, tellApprovers, tellOwner, workDuring } from "@/lib/leaveServer";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   const s = await requireStaff();
   if ("error" in s) return s.error;
   const tab = new URL(req.url).searchParams.get("tab") ?? "mine";
-  const today = isoOf(new Date());
+  const today = ukDay(new Date()); // the UK date, right just after midnight in summer (round 4 audit)
 
   if (tab === "approve") {
     // Everyone whose leave I can decide: my named people, and (admins) anyone else's
@@ -63,6 +64,7 @@ async function postOnce(req: Request, s: { userId: number } & Exclude<Awaited<Re
   const f = leaveFields(b);
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
   const forId = b.userId != null && b.userId !== "" ? Number(b.userId) : s.userId;
+  if (!Number.isInteger(forId)) return NextResponse.json({ error: "Pick someone on the PSG staff" }, { status: 400 });
   const forOther = forId !== s.userId;
   if (forOther) {
     const who = await prisma.user.findFirst({ where: { id: forId, ...STAFF_WHERE }, select: { id: true } });

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/quoteData";
 import { isoOf } from "@/lib/leave";
+import { ukDay } from "@/lib/dateRules";
 import { canDecide, tellCancelled, tellOwner } from "@/lib/leaveServer";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -31,7 +32,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!["pending", "approved"].includes(r.status)) return bad("It's already been declined or cancelled", 409);
     if (!mine && !decider) return bad("Only the person, their approver or an admin can cancel this", 403);
     // Past leave stays on record (an admin can still take it off)
-    if (mine && !decider && r.status === "approved" && isoOf(r.startDate) <= isoOf(new Date())) return bad("Leave that's started or gone can't be cancelled here; ask your approver", 409);
+    if (mine && !decider && r.status === "approved" && isoOf(r.startDate) <= ukDay(new Date())) return bad("Leave that's started or gone can't be cancelled here; ask your approver", 409);
     await prisma.leaveRequest.update({ where: { id: r.id }, data: { status: "cancelled", ...(mine ? {} : { decidedById: s.userId, decidedAt: new Date(), decisionNote: note }) } });
     if (mine && r.status === "approved") await tellCancelled(r);
     if (!mine) await tellOwner(r, "cancelled", me, note);

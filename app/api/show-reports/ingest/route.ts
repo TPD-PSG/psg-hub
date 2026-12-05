@@ -8,10 +8,10 @@ import { isReportAttachment, isDocx, DOCX_MIME } from "@/lib/reportFiles";
 import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { saveFile, removeFile } from "@/lib/storage";
-import { attentionFrom, saveAttention } from "@/lib/importAttention";
+import { attentionFrom, saveAttentionNow } from "@/lib/importAttention";
 import { alertShowReports, alertWhichShow } from "@/lib/showReportAlert";
 import { matchCandidates, decideBeforeReading, decideFromReport, placesFor, type ShowForMatch } from "@/lib/reportMatch";
-import { readUndecided, saveUndecided, removeAttentionItem, readAttention } from "@/lib/importAttention";
+import { readUndecided, mergeUndecided, removeAttentionItem, readAttention } from "@/lib/importAttention";
 import { requireProductionAccess } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
@@ -126,7 +126,7 @@ async function runIngest(req: NextRequest): Promise<Response> {
   }
   // Emails we've read but couldn't tell which same-named show they're for: not read again each run
   const undecided = await readUndecided(prisma);
-  const undecidedBefore = JSON.stringify(undecided);
+  const undecidedBefore = { ...undecided };
 
   // Build already-imported set to avoid duplicates (by emailSubject + emailFrom)
   const existing = await prisma.showReport.findMany({
@@ -405,7 +405,7 @@ async function runIngest(req: NextRequest): Promise<Response> {
     }
   }));
 
-  if (JSON.stringify(undecided) !== undecidedBefore) await saveUndecided(prisma, undecided);
+  if (JSON.stringify(undecided) !== JSON.stringify(undecidedBefore)) await mergeUndecided(prisma, undecidedBefore, undecided);
   return NextResponse.json({ processed: results.length, deferred, results, graphErrors: graphErrors.length ? graphErrors : undefined });
 }
 
@@ -431,7 +431,7 @@ export async function POST(req: NextRequest) {
     await removeAttentionItem(prisma, chosen).catch(err => console.error("[ingest] couldn't update attention list:", err));
   }
   if (!chosen && res.ok && !body?.graphErrors && Array.isArray(body?.results) && url.searchParams.get("backfill") !== "true" && !url.searchParams.get("productionIds")) {
-    await saveAttention(prisma, attentionFrom(body.results)).catch(err => console.error("[ingest] couldn't save attention list:", err));
+    await saveAttentionNow(prisma, attentionFrom(body.results)).catch(err => console.error("[ingest] couldn't save attention list:", err));
   }
   return res;
 }

@@ -68,6 +68,23 @@ export async function saveUndecided(db: PrismaClient, v: Record<string, string>,
   await db.setting.upsert({ where: { key: UNDECIDED_KEY }, update: { value }, create: { key: UNDECIDED_KEY, value } });
 }
 
+/**
+ * Save only what this run changed (added or settled), on top of what's stored now, so two runs at
+ * once (the hourly import and someone choosing a show) can't undo each other and alert twice (round 4 audit).
+ */
+export async function mergeUndecided(db: PrismaClient, before: Record<string, string>, after: Record<string, string>) {
+  const now = await readUndecided(db);
+  for (const [id, at] of Object.entries(after)) if (!(id in before)) now[id] = at;
+  for (const id of Object.keys(before)) if (!(id in after)) delete now[id];
+  await saveUndecided(db, now);
+}
+
+/** A full run's list, less any email that's been settled since the run read it. */
+export async function saveAttentionNow(db: PrismaClient, attention: Attention) {
+  const still = await readUndecided(db);
+  await saveAttention(db, { ...attention, items: attention.items.filter(i => i.reason !== "which_show" || !i.messageId || i.messageId in still) });
+}
+
 /** Report emails waiting for someone to say which same-named show they're for, that could be this one. */
 export function waitingFor(attention: Attention | null, productionId: number) {
   return (attention?.items ?? [])

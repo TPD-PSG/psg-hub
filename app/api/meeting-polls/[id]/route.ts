@@ -5,6 +5,7 @@
 // when voting closes. Stage 5: for Teams and Zoom meetings the Hub can make the link itself
 // (makeLink), and moves or deletes that meeting when the time moves or the meeting is off. DELETE (organiser or admin): the poll, its votes and its link go.
 import { NextResponse } from "next/server";
+import { onlyOne } from "@/lib/onlyOne";
 import { prisma } from "@/lib/prisma";
 import { askViewer } from "@/lib/askData";
 import { notify } from "@/lib/clientPortal";
@@ -29,7 +30,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return NextResponse.json(pollResults(f.p, f.v));
 }
 
-export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+// One change to a poll at a time: two confirms at once would make two online meetings and two sets of invites (round 4 audit)
+export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const id = (await ctx.params).id;
+  return onlyOne(`poll:${id}`, () => patchOnce(req, ctx), () => NextResponse.json({ error: "That poll is being changed already. Try again in a moment." }, { status: 409 }));
+}
+
+async function patchOnce(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const f = await find(params);
   if ("error" in f) return f.error;
   const { v, p } = f;
@@ -60,6 +67,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const slot = p.slots.find(s => s.id === Number(b.slotId));
     if (!slot) return NextResponse.json({ error: "Pick one of the poll's times" }, { status: 400 });
     if (p.status === "cancelled") return NextResponse.json({ error: "This poll was cancelled. Reopen it first." }, { status: 409 });
+    if (wasConfirmed && p.confirmedSlotId === slot.id) return NextResponse.json({ error: "That time is already confirmed. Use “or re-send” to send the invite again." }, { status: 409 });
     data.status = "confirmed"; data.confirmedSlotId = slot.id; data.confirmedAt = new Date(); data.inviteSeq = p.inviteSeq + 1;
     send = wasConfirmed ? "updated" : "confirmed";
     tell = { title: `${wasConfirmed ? "New time" : "Time chosen"}: ${p.title}`, body: slotText(slot.startAt, p.lengthMins) };

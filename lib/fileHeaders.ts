@@ -14,16 +14,21 @@ export const MEDIA_EXT: Record<string, string> = {
   "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
 };
 
+/** A Content-Disposition that works for any name: a plain fallback plus the real name for browsers that read it (round 4 audit). */
+export function disposition(name: string | null | undefined, inline = false): string {
+  const clean = (name ?? "file").replace(/[\r\n"\\]/g, "").replace(/[^\x20-\x7e]/g, "_").slice(0, 150) || "file";
+  return `${inline ? "inline" : "attachment"}; filename="${clean}"; filename*=UTF-8''${encodeURIComponent((name ?? "file").slice(0, 150))}`;
+}
+
 /** Headers for a stored file. `download` forces "save" even for a picture or PDF (document lists that always download). */
 export function fileHeaders(mime: string | null | undefined, name: string | null | undefined, extra: Record<string, string> = {}, opts: { download?: boolean } = {}): Record<string, string> {
   const m = (mime ?? "").toLowerCase();
   const svg = m === "image/svg+xml"; // a picture that can carry script: shown, but sandboxed
   const safe = isInlineSafe(m) || svg;
   const inline = safe && !opts.download;
-  const clean = (name ?? "file").replace(/[\r\n"\\]/g, "").replace(/[^\x20-\x7e]/g, "_").slice(0, 150) || "file";
   return {
     "Content-Type": safe ? m : "application/octet-stream",
-    "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${clean}"; filename*=UTF-8''${encodeURIComponent((name ?? "file").slice(0, 150))}`,
+    "Content-Disposition": disposition(name, inline),
     "X-Content-Type-Options": "nosniff",
     ...(svg ? { "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}),
     ...extra,

@@ -183,7 +183,8 @@ export function icsFor(p: PollRow, cancel = false): string | null {
   if (!slot) return null;
   const desc = [whereLine(p), p.note, `Organised by ${p.owner.name} in the PSG Hub.`].filter(Boolean).join("\n\n");
   const location = p.whereKind === "teams" || p.whereKind === "zoom" ? p.videoLink : p.whereText;
-  return pollIcs({ id: p.id, seq: p.inviteSeq, title: p.production ? `${p.title} · ${p.production.name}` : p.title, start: slot.startAt, lengthMins: p.lengthMins, location, description: desc, url: `${ORIGIN()}/meeting-polls/${p.id}`, cancel });
+  return pollIcs({ id: p.id, seq: p.inviteSeq, title: p.production ? `${p.title} · ${p.production.name}` : p.title, start: slot.startAt, lengthMins: p.lengthMins, location, description: desc, url: `${ORIGIN()}/meeting-polls/${p.id}`, cancel,
+    organiser: p.owner.email ? { name: p.owner.name, email: p.owner.email } : null, attendees: cancel ? inviteRecipients(p).map(r => ({ name: r.name, email: r.email })) : [] });
 }
 
 export type InviteResult = { to: number; emailed: number; failed: number; mailOn: boolean };
@@ -300,7 +301,7 @@ export async function busyFor(userIds: number[], from: Date, to: Date, exceptPol
 
 // ── Stage 4: reminders ──────────────────────────────────────────────────────
 
-export type RemindResult = { hub: number; emailed: number; failed: number; noEmail: string[]; mailOn: boolean };
+export type RemindResult = { hub: number; emailed: number; failed: number; noEmail: string[]; mailOn: boolean; already?: boolean };
 
 /** Nudge everyone invited who hasn't voted: Hub people in the Hub, others by email with the link. */
 export async function remindNonVoters(p: PollRow): Promise<RemindResult> {
@@ -308,6 +309,9 @@ export async function remindNonVoters(p: PollRow): Promise<RemindResult> {
   const linkNames = [...new Map(p.votes.filter(v => v.voterKey.startsWith("k:")).map(v => [v.voterKey, v.name])).values()];
   const waiting = p.invitees.filter(i => !i.user?.deactivatedAt).filter(i => i.userId ? !voted.has(`u:${i.userId}`) : !linkNames.some(n => sameName(n, i.name)));
   const res: RemindResult = { hub: 0, emailed: 0, failed: 0, noEmail: [], mailOn: mailConfigured() };
+  // Claim the reminder first: two at once (a click and the daily run) send only one (round 4 audit)
+  const claimed = await prisma.meetingPoll.updateMany({ where: { id: p.id, remindedAt: p.remindedAt ?? null }, data: { remindedAt: new Date() } });
+  if (!claimed.count) return { ...res, already: true };
   const closes = p.closesAt ? ` Voting closes ${p.closesAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.` : "";
   const hubIds = waiting.map(i => i.userId).filter((x): x is number => !!x && x !== p.ownerId);
   if (hubIds.length) { await notify(hubIds, { kind: "meeting_poll", title: `Reminder: vote on a time for ${p.title}`, body: `Say which times work for you.${closes}`, link: `/meeting-polls/${p.id}` }).catch(() => null); res.hub = hubIds.length; }
@@ -324,7 +328,6 @@ export async function remindNonVoters(p: PollRow): Promise<RemindResult> {
     try { await sendEmail({ to: i.email, subject: `Reminder: when can you make ${p.title}?`, html }); res.emailed++; }
     catch (e) { res.failed++; console.error("[meeting polls] reminder", e instanceof Error ? e.message : e); }
   }
-  await prisma.meetingPoll.update({ where: { id: p.id }, data: { remindedAt: new Date() } });
   return res;
 }
 

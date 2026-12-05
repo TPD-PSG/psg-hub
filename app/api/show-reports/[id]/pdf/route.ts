@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { requireRecordAccess } from "@/lib/access";
 import { loadFile } from "@/lib/storage";
+import { disposition } from "@/lib/fileHeaders";
 import { isDocx, DOCX_MIME } from "@/lib/reportFiles";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   return new NextResponse(buffer, {
     headers: {
       "Content-Type": docx ? DOCX_MIME : "application/pdf",
-      "Content-Disposition": `attachment; filename="${filename.replace(/"/g, "")}"`,
+      "Content-Disposition": disposition(filename), // accented show names download too (round 4 audit)
       "Content-Length": String(buffer.length),
     },
   });

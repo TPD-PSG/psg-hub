@@ -1,5 +1,37 @@
 [
  {
+  "key": "bid-deadline-uk-time",
+  "shippedAt": "2026-12-05T23:00:00Z",
+  "area": "tenders",
+  "title": "Bid deadlines are 5pm UK time all year",
+  "summary": "A tender's due date now means 5pm UK time in summer as well as winter. Before, summer deadlines landed an hour late. The price rank is also checked against the number of bidders already saved.",
+  "link": "/tenders"
+ },
+ {
+  "key": "poll-confirm-once",
+  "shippedAt": "2026-12-05T23:00:00Z",
+  "area": "calendar",
+  "title": "Meeting polls confirm and remind only once",
+  "summary": "Confirming a poll twice at once no longer makes two Teams or Zoom meetings or two sets of invites, and two reminders can't go out together. Cancelled meetings now come out of more people's calendars.",
+  "link": "/meeting-polls"
+ },
+ {
+  "key": "leave-uk-today",
+  "shippedAt": "2026-12-05T23:00:00Z",
+  "area": "hub",
+  "title": "Holidays use the UK date just after midnight",
+  "summary": "Your holidays page now knows it's the next day straight after midnight in summer, so leave that's just started is treated as started.",
+  "link": "/leave"
+ },
+ {
+  "key": "report-pdf-accents",
+  "shippedAt": "2026-12-05T23:00:00Z",
+  "area": "productions",
+  "title": "Show report PDFs download whatever the show's name",
+  "summary": "Reports for shows with accented names (such as Café) now download properly. Report emails waiting for someone to choose their show no longer send the alert twice.",
+  "link": "/productions"
+ },
+ {
   "key": "bid-form-fill-right-cell",
   "shippedAt": "2026-12-05T22:10:00Z",
   "area": "tenders",

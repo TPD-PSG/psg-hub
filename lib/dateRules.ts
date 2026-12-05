@@ -25,3 +25,11 @@ export function dueState(date: Date | string | null | undefined, soonDays: numbe
   const left = new Date(date).getTime() - now.getTime();
   return left < 0 ? "expired" : left <= soonDays * DAY ? "due" : "valid";
 }
+
+/** A UK clock time on a UK date (YYYY-MM-DD) as a moment: 17:00 is 17:00Z in winter, 16:00Z in summer. */
+export function ukTimeOn(day: string, hour: number, minute = 0): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  const guess = Date.UTC(y, m - 1, d, hour, minute);
+  const shown = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }).format(new Date(guess)));
+  return new Date(guess - (shown - hour) * 3600e3);
+}

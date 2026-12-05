@@ -2,6 +2,7 @@
 // approves whose leave, each person's allowance for the year, and telling people. Rules in lib/leave.
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
+import { ukDay } from "@/lib/dateRules";
 import { allowanceSummary, DEFAULT_ALLOWANCE, isoOf, leaveWhen, daysText, LEAVE_KIND, leaveYear, type LeaveKind } from "@/lib/leave";
 
 export const YEAR_START_KEY = "leaveYearStart", DEFAULT_ALLOWANCE_KEY = "leaveDefaultAllowance";
@@ -36,7 +37,7 @@ export async function canDecide(viewer: { userId: number; role: string }, ownerI
 }
 
 /** Each person's holiday for the leave year a day falls in (today by default). */
-export async function summaries(userIds: number[], day = isoOf(new Date())) {
+export async function summaries(userIds: number[], day = ukDay(new Date())) {
   const { yearStart, defaultAllowance } = await leaveSettings();
   const year = leaveYear(day, yearStart);
   const [users, reqs] = await Promise.all([

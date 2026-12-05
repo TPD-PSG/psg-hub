@@ -158,17 +158,36 @@ export function whereLine(p: { whereKind: string; whereText: string | null; vide
  * The calendar file (.ics) for a confirmed meeting. The same UID every time, with `seq` going up,
  * so a re-sent invite replaces the old entry and a cancelled one removes it.
  */
-export function pollIcs(o: { id: number; seq: number; title: string; start: Date | string; lengthMins: number; location: string | null; description: string; url: string; cancel?: boolean; stamp?: Date }): string {
+type IcsPerson = { name: string; email: string };
+export function pollIcs(o: { id: number; seq: number; title: string; start: Date | string; lengthMins: number; location: string | null; description: string; url: string; cancel?: boolean; stamp?: Date; organiser?: IcsPerson | null; attendees?: IcsPerson[] }): string {
   const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
   const utc = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const start = new Date(o.start), end = new Date(start.getTime() + o.lengthMins * 60_000);
-  // Long lines are folded at 74 characters, as calendars expect
-  const fold = (line: string) => line.length <= 74 ? line : line.match(/.{1,74}/g)!.map((part, i) => (i ? " " : "") + part).join("\r\n");
+  // Long lines are folded at 75 bytes, as calendars expect, never through the middle of a letter
+  // such as é or an emoji (round 4 audit: it was 74 characters, too long with accents)
+  const enc = new TextEncoder();
+  const fold = (line: string) => {
+    const parts: string[] = [];
+    let cur = "", bytes = 0;
+    for (const ch of line) {
+      const n = enc.encode(ch).length, room = parts.length ? 74 : 75;
+      if (bytes + n > room) { parts.push(cur); cur = ""; bytes = 0; }
+      cur += ch; bytes += n;
+    }
+    parts.push(cur);
+    return parts.map((x, i) => (i ? " " : "") + x).join("\r\n");
+  };
+  const cn = (s: string) => `"${s.replace(/["\r\n\\]/g, "").slice(0, 100)}"`;
+  // A cancellation names the organiser and the people it's for, or some calendars won't take it out
+  const people = o.cancel && o.organiser ? [
+    `ORGANIZER;CN=${cn(o.organiser.name)}:mailto:${o.organiser.email}`,
+    ...(o.attendees ?? []).map(a => `ATTENDEE;CN=${cn(a.name)};ROLE=REQ-PARTICIPANT:mailto:${a.email}`),
+  ] : [];
   const lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Production Solutions Group//PSG Hub//EN", "CALSCALE:GREGORIAN", `METHOD:${o.cancel ? "CANCEL" : "PUBLISH"}`,
     "BEGIN:VEVENT", `UID:psg-meeting-poll-${o.id}@psg-hub`, `SEQUENCE:${o.seq}`, `DTSTAMP:${utc(o.stamp ?? new Date())}`,
     `DTSTART:${utc(start)}`, `DTEND:${utc(end)}`, `SUMMARY:${esc(o.title)}`,
-    ...(o.location ? [`LOCATION:${esc(o.location)}`] : []), `DESCRIPTION:${esc(o.description)}`, `URL:${o.url}`,
+    ...(o.location ? [`LOCATION:${esc(o.location)}`] : []), `DESCRIPTION:${esc(o.description)}`, `URL:${o.url}`, ...people,
     `STATUS:${o.cancel ? "CANCELLED" : "CONFIRMED"}`, "END:VEVENT", "END:VCALENDAR",
   ];
   return lines.map(fold).join("\r\n") + "\r\n";

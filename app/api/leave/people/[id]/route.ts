@@ -26,6 +26,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (b.approverId === null || b.approverId === "") data.leaveApproverId = null;
     else {
       const aid = Number(b.approverId);
+      if (!Number.isInteger(aid)) return NextResponse.json({ error: "Pick someone on the PSG staff" }, { status: 400 });
       if (aid === id) return NextResponse.json({ error: "Someone can't approve their own leave" }, { status: 400 });
       if (!(await prisma.user.findFirst({ where: { id: aid, ...STAFF_WHERE }, select: { id: true } }))) return NextResponse.json({ error: "Pick someone on the PSG staff" }, { status: 400 });
       data.leaveApproverId = aid;

@@ -1,5 +1,13 @@
 [
  {
+  "key": "show-report-alerts",
+  "shippedAt": "2026-12-05T17:00:00Z",
+  "area": "productions",
+  "title": "Get each show report's summary as it arrives",
+  "summary": "Choose to be told when a show report comes in for your show, with the house, times and key notes, by WhatsApp, Teams, email or in the Hub. Turn it on under My notifications → Settings.",
+  "link": "/notifications?tab=settings"
+ },
+ {
   "key": "show-reports-word",
   "shippedAt": "2026-12-05T16:00:00Z",
   "area": "productions",

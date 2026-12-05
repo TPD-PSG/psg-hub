@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { confirmDialog } from "@/components/Dialogs";
 import { F, Btns, inp, inpStyle, pickFiles, sendJson, toggled, useList, type TabProps } from "../shared";
 import { fmtWeekdayDate } from "@/lib/format";
@@ -183,6 +184,16 @@ export default function ReportsTab({ prod }: TabProps) {
     setExpandedReports(s => new Set([...s, rid]));
     setTimeout(() => document.getElementById(`report-${rid}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }
+
+  // From a "show report came in" notification (?report=): open that one once the list has loaded
+  const params = useSearchParams();
+  const linked = useRef(false);
+  useEffect(() => {
+    const rid = Number(params.get("report"));
+    if (linked.current || !rid || !showReports.some(r => r.id === rid)) return;
+    linked.current = true;
+    openReport(rid);
+  }, [params, showReports]);
 
   return (
     <div className="space-y-4">

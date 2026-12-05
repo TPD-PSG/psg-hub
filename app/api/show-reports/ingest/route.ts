@@ -9,6 +9,7 @@ import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { saveFile, removeFile } from "@/lib/storage";
 import { attentionFrom, saveAttention } from "@/lib/importAttention";
+import { alertShowReports } from "@/lib/showReportAlert";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -280,12 +281,13 @@ async function runIngest(req: NextRequest): Promise<Response> {
     // Check-and-save in one transaction, so two overlapping imports (e.g. the scheduled one and a
     // manual "Import from Email") can't both save the same email
     const parsedReports: ParsedReport[] = [];
+    const newIds: number[] = [];
     const saved = await prisma.$transaction(async tx => {
       if (await tx.showReport.count({ where: { emailSubject: msg.subject, emailFrom } })) return false;
       for (const { pdf, stored } of storedPdfs) {
         for (const parsed of pdf.reports) {
           parsedReports.push(parsed);
-          await tx.showReport.create({
+          const made = await tx.showReport.create({
             data: {
               productionId: productionId,
               reportDate: toDate(parsed.reportDate) ?? new Date(msg.receivedDateTime),
@@ -303,7 +305,9 @@ async function runIngest(req: NextRequest): Promise<Response> {
               pdfKey: stored.key,
               productionMatched: productionId !== null,
             },
+            select: { id: true },
           });
+          newIds.push(made.id);
         }
       }
       return true;
@@ -318,6 +322,8 @@ async function runIngest(req: NextRequest): Promise<Response> {
 
     // Add to dedup set so we don't re-import within the same run
     importedKeys.add(dedupKey);
+    // Tell the show's team it's in, with the summary (in the background, as each person chooses)
+    void alertShowReports(productionId, newIds);
 
     // Move to Processed folder (non-fatal)
     if (processedFolderId) {

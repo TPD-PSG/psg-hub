@@ -29,7 +29,7 @@ export function hubCard(n: { title: string; body?: string | null; link?: string 
     body: [
       { type: "TextBlock", text: "PSG Hub", size: "Small", isSubtle: true, spacing: "None" },
       { type: "TextBlock", text: n.title.slice(0, 200), weight: "Bolder", size: "Medium", wrap: true },
-      ...(n.body ? [{ type: "TextBlock", text: n.body.replace(/\s+/g, " ").trim().slice(0, 1000), wrap: true }] : []),
+      ...(n.body ? [{ type: "TextBlock", text: n.body.replace(/[ \t\r]+/g, " ").replace(/ *\n[\s]*/g, "\n\n").trim().slice(0, 1000), wrap: true }] : []),
     ],
     actions: [{ type: "Action.OpenUrl", title: "Open in the PSG Hub", url: absolute(n.link, origin) }],
   };

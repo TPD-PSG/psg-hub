@@ -45,4 +45,8 @@ At the top of the section, the digest sums up one week: the performances, house 
 
 Every Monday, PSG staff on the show's team get a Hub notification with last week's digest. Click it to open that week.
 
+## Told when a report comes in
+
+PSG staff on the show's team can choose to be told as soon as each show report arrives, with a short summary: the show number, house figure, running and playing times, then the notes, with health & safety and covers first. Turn on **A show report comes in for your show** under [My notifications → Settings](/notifications?tab=settings) and tick how you want it: in the Hub, by email, WhatsApp or Teams. Click the message to open that report. If you upload a report yourself, you aren't told about your own upload.
+
 The latest report and this week's counts also show on the [Overview](/help/production-overview).

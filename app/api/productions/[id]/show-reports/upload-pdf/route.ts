@@ -5,6 +5,7 @@ import { parseShowReportPdf, type ParsedReport } from "@/lib/showReportParser";
 import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { saveFile } from "@/lib/storage";
+import { alertShowReports } from "@/lib/showReportAlert";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -67,6 +68,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       select: { id: true },
     }));
   }
+
+  // Tell the rest of the show's team (not the person who uploaded it)
+  void alertShowReports(productionId, reports.map(r => r.id), createdBy);
 
   return NextResponse.json({ reportId: reports[0]?.id, reportIds: reports.map(r => r.id), parsed });
 }

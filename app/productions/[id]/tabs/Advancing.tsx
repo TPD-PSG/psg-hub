@@ -30,14 +30,15 @@ export default function AdvancingTab({ prod, setProd }: TabProps) {
   );
 }
 
+// Light shades, so the labels read on the Hub's navy (the darker ones were hard to read)
 const ADVANCING_COLUMNS = [
-  { key: "triage",           label: "Triage",              color: "#6b7280" },
-  { key: "rider_released",   label: "Rider Released",      color: "#b45309" },
-  { key: "contra_in",        label: "Contra Estimate In",  color: "#1d4ed8" },
-  { key: "plans_drawn",      label: "Plans Drawn",         color: "#6d28d9" },
-  { key: "email_released",   label: "Full Email Released", color: "#0e7490" },
-  { key: "in_venue",         label: "In Venue",            color: "#15803d" },
-  { key: "closed",           label: "Closed / Pre Contra", color: "#b91c1c" },
+  { key: "triage",           label: "Triage",              color: "#9ca3af" },
+  { key: "rider_released",   label: "Rider Released",      color: "#fbbf24" },
+  { key: "contra_in",        label: "Contra Estimate In",  color: "#93c5fd" },
+  { key: "plans_drawn",      label: "Plans Drawn",         color: "#c4b5fd" },
+  { key: "email_released",   label: "Full Email Released", color: "#67e8f9" },
+  { key: "in_venue",         label: "In Venue",            color: "#86efac" },
+  { key: "closed",           label: "Closed / Pre Contra", color: "#fca5a5" },
 ];
 
 function AdvancingBoard({ tourStops, production, onStatusChange, onContraChange, onProdStatusChange, onProdContraChange }: {

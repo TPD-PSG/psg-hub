@@ -104,11 +104,11 @@ a.nl-row:hover { background: var(--nl-panel-raised); }
   --psg-text: var(--nl-text);
   --psg-blue: var(--nl-accent);   /* primary buttons, links, active markers */
 }
-/* A primary button is the accent with navy text (the old ones set white text inline) */
-:root[data-new-look] .nl-main [style*="background-color:var(--psg-blue)"],
-:root[data-new-look] .nl-main [style*="background:var(--psg-blue)"] { color: var(--nl-accent-ink) !important; font-weight: 700; }
-:root[data-new-look] .nl-main [style*="background-color:var(--psg-blue)"] *,
-:root[data-new-look] .nl-main [style*="background:var(--psg-blue)"] * { color: inherit !important; }
+/* A primary button is the accent with navy text (the old ones set white text inline). Anywhere on the
+   page, menus and pop-ups included. The browser writes the style with spaces ("background: var(…)")
+   for anything drawn after the page loads, and without them in the first HTML, so both are matched. */
+:root[data-new-look] :is([style*="background-color:var(--psg-blue)"], [style*="background-color: var(--psg-blue)"], [style*="background:var(--psg-blue)"], [style*="background: var(--psg-blue)"]) { color: var(--nl-accent-ink) !important; font-weight: 700; }
+:root[data-new-look] :is([style*="background-color:var(--psg-blue)"], [style*="background-color: var(--psg-blue)"], [style*="background:var(--psg-blue)"], [style*="background: var(--psg-blue)"]) * { color: inherit !important; }
 /* Pop-ups (alertDialog/confirmDialog) sit outside .nl-main: square them too */
 :root[data-new-look] .psg-dialog, :root[data-new-look] .psg-dialog button { border-radius: 0 !important; }
 /* Square corners throughout (PSG brand); only avatars stay round */

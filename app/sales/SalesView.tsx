@@ -236,7 +236,7 @@ function SalesInner({ initial }: { initial: SalesInitial }) {
           <div className="flex gap-2 flex-wrap">
             <button onClick={() => setFilterStage("all")}
               className={`text-xs px-3 py-1 rounded-full border transition-colors ${filterStage === "all" ? "text-white" : "hover:text-white"}`}
-              style={{ borderColor: filterStage === "all" ? "var(--psg-blue)" : "var(--psg-card-border)", backgroundColor: filterStage === "all" ? "var(--psg-blue)22" : "transparent", color: filterStage === "all" ? "white" : "var(--psg-muted)" }}>
+              style={{ borderColor: filterStage === "all" ? "var(--psg-blue)" : "var(--psg-card-border)", backgroundColor: filterStage === "all" ? "color-mix(in srgb, var(--psg-blue) 14%, transparent)" : "transparent", color: filterStage === "all" ? "white" : "var(--psg-muted)" }}>
               All ({brands.length})
             </button>
             {STAGES.map(s => {

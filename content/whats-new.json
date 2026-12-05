@@ -1,5 +1,13 @@
 [
  {
+  "key": "new-look-readable-buttons",
+  "shippedAt": "2026-12-05T19:00:00Z",
+  "area": "hub",
+  "title": "Easier-to-read buttons and labels",
+  "summary": "Pale blue buttons that appear as you use a page (like + New poll) now have navy text, and the Advancing board's stage colours are lighter so they read on navy.",
+  "link": "/"
+ },
+ {
   "key": "poll-link-brand-email",
   "shippedAt": "2026-12-05T18:30:00Z",
   "area": "calendar",

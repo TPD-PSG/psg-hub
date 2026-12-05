@@ -22,7 +22,7 @@ export const HIRE_INCLUDE = {
   financeFlags: { where: { kind: "invoice" }, select: FLAG_SELECT }, // the hire's own "ready to invoice" flag (3 Dec 2026)
   photos: { orderBy: { id: "asc" as const }, select: { id: true, caption: true, createdAt: true, unit: { select: { barcode: true, product: { select: { name: true } } } } } }, // damage photos from check-in
   versions: { orderBy: { number: "desc" as const }, select: VERSION_SELECT },
-  entity: { select: { name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true } },
+  entity: { select: { name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true, rentalTerms: true } },
   production: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
 };

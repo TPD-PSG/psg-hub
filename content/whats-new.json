@@ -1,5 +1,13 @@
 [
  {
+  "key": "rental-terms-page",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "Rental terms and conditions on every hire quote",
+  "summary": "Hire quotes and confirmations now end with a page of PSG's full rental terms and conditions, in small print over three columns. Admins can update the wording in Hub Settings › Entities & revenue targets › Space, next to the rentals company.",
+  "link": "/whats-new"
+ },
+ {
   "key": "hire-kit-picker",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "quotes_crew",

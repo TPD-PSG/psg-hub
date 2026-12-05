@@ -64,7 +64,9 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
     kind: confirmed ? "Hire Confirmation" : "Hire Quote",
     number: h.number, title: h.title, vatRate: h.vatRate,
     showSubtotals: secs.length > 0, pdfDetail: secs.length && h.pdfDetail === "sections" ? "items" : "lines",
-    validUntil: confirmed ? null : h.validUntil, terms: h.terms, createdAt: h.createdAt, sentAt: h.quoteSentAt,
+    validUntil: confirmed ? null : h.validUntil, terms: h.terms,
+    createdAt: h.createdAt, sentAt: h.quoteSentAt,
+    termsPage: h.status === "cancelled" ? null : h.entity?.rentalTerms ?? null, // the space's T&Cs, last page of quotes and confirmations
     extraLines: [`Kit out ${fmtDate(h.outDate)}, back ${fmtDate(h.returnDate)}: ${daysLabel} charged${h.production ? ` · for ${h.production.name}` : ""}`],
     entity: h.entity,
     customerPo: h.customerPo, paymentTerms: h.paymentTerms, dueDate: null, // the hire's dates are in the line under the totals

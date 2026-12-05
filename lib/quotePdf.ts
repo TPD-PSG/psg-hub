@@ -6,6 +6,7 @@ import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from 
 import { quoteTotals } from "@/lib/quotes";
 import { fmtDate } from "@/lib/format";
 import { spaceTokens } from "@/lib/spaceTheme";
+import { isTermsHeading } from "@/lib/rentalTermsText";
 
 type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
@@ -34,7 +35,8 @@ export type QuoteForPdf = {
   kind?: string; // what the document is called (default "Quote"; a variation says "Variation")
   extraLines?: string[]; // small lines under the dates, e.g. "Approved by …"
   validUntil: string | null; terms: string | null; createdAt: string; sentAt: string | null;
-  entity: { name: string; hasSpace?: boolean; slug?: string | null; color?: string | null; logoMime?: string | null; updatedAt?: string | Date; address?: string | null; phone?: string | null } | null;
+  termsPage?: string | null; // full T&Cs on their own last page, small print in three columns (rental quotes)
+  entity: { name: string; hasSpace?: boolean; slug?: string | null; color?: string | null; logoMime?: string | null; updatedAt?: string | Date; address?: string | null; phone?: string | null; rentalTerms?: string | null } | null;
   // Sales-quote boxes (a space's layout); each falls back to the linked job where it can
   customerPo?: string | null; paymentTerms?: string | null; dueDate?: string | null; shippingMethod?: string | null; shipTo?: string | null;
   createdBy?: { name: string } | null;
@@ -221,6 +223,39 @@ const cap = (u: string | null) => (u ? u.charAt(0).toUpperCase() + u.slice(1) : 
 const money = (n: number) => new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 const SHIPPING: Record<string, string> = { collection: "Client collection", delivery: "Delivered by us" };
 
+/** The full terms, word for word, flowing down three columns of small print from a fresh page
+ *  (and on to another page only if they don't fit). Headings are bold in the brand colour. */
+function drawTermsPages(doc: jsPDF, text: string, o: { M: number; W: number; ink: Rgb; accent: Rgb }) {
+  const top = 22, bottom = 282, gap = 5, size = 6.2, lh = size * 0.3528 * 1.2;
+  const colW = (o.W - 2 * o.M - 2 * gap) / 3;
+  const startPage = () => {
+    doc.addPage();
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...o.accent);
+    doc.text("Terms and conditions", o.M, 15);
+  };
+  startPage();
+  let col = 0, y = top;
+  const room = (h: number) => {
+    if (y + h <= bottom) return;
+    col++; y = top;
+    if (col > 2) { startPage(); col = 0; }
+  };
+  for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
+    const para = raw.trim();
+    if (!para) { y += lh * 0.6; continue; }
+    const head = isTermsHeading(para);
+    doc.setFont("helvetica", head ? "bold" : "normal"); doc.setFontSize(size);
+    doc.setTextColor(...(head ? o.accent : o.ink));
+    const lines = doc.splitTextToSize(para, colW) as string[];
+    if (head) { room(lh * 3); if (y > top) y += lh * 0.3; } // keep a heading with the line after it
+    for (const l of lines) {
+      room(lh);
+      doc.text(l, o.M + col * (colW + gap), y);
+      y += lh;
+    }
+  }
+}
+
 export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined, brand: Brand): jsPDF {
   const q = { ...q0, lines: q0.lines.filter(l => !l.leaveOut) }; // items left out aren't on the PDF
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
@@ -353,6 +388,8 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
     doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...brand.accentInk); doc.text("Terms", M, y);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...soft); doc.text(tl, M, y + 4.5);
   }
+
+  if (q.termsPage?.trim()) drawTermsPages(doc, q.termsPage, { M, W, ink, accent: brand.accentInk });
 
   // Footer: company and number left, page count centre, when it was printed right
   const pages = (doc as unknown as { internal: { getNumberOfPages(): number } }).internal.getNumberOfPages();

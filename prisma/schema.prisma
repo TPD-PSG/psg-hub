@@ -584,6 +584,7 @@ model Entity {
   logoData            String? // …or in the database (base64) when R2 isn't set up
   logoMime            String?
   address             String? // letterhead on its documents (e.g. TWS sales quotes)
+  rentalTerms         String? // rentals spaces: T&Cs printed on the last page of hire quotes and confirmations
   phone               String?
   members             User[]               @relation("UserHomeEntity")
   createdAt           DateTime             @default(now())

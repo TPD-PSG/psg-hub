@@ -153,6 +153,10 @@ export function whatsNewEmail(o: EmailInput): string {
   // PSG navy purple. It leaves background images alone, so the PSG version paints each colour as a
   // one-colour gradient too (bgcolor stays as the fallback). All PSG text is light, so it isn't touched.
   const bg = (col: string) => (tws ? `background:${col}` : `background-color:${col};background-image:linear-gradient(${col},${col})`);
+  // Outlook for Mac still recoloured those, so the PSG version also says it supports dark mode and
+  // repeats its own colours in a dark-mode media query: clients that honour that leave them alone.
+  const used = new Set<string>();
+  const k = (col: string) => { if (tws) return ""; used.add(col); return `bg${col.slice(1)}`; };
   const abs = (h: string) => (/^https?:/.test(h) ? h : `${o.origin}${h}`);
   const a = (href: string, text: string, extra = "") => `<a href="${esc(abs(href))}" style="color:${c.link};font-weight:700;${extra}">${text}</a>`;
   const hid = o.highlight?.id ?? null;
@@ -160,32 +164,32 @@ export function whatsNewEmail(o: EmailInput): string {
   const counts = countsOf(o.notes);
 
   const header = tws
-    ? `<tr><td bgcolor="${c.head}" style="${bg(c.head)};padding:18px 28px;border-bottom:4px solid #C49A6C">
+    ? `<tr><td bgcolor="${c.head}" class="${k(c.head)}" style="${bg(c.head)};padding:18px 28px;border-bottom:4px solid #C49A6C">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
           <td><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#F5F2EC" style="background:#F5F2EC;padding:4px 8px"><img src="${o.origin}/email/tws-logo.png" width="98" height="40" alt="TWS – The Workshop Stoke" style="display:block;border:0"></td></tr></table></td>
           <td align="right" style="font-family:${FONT};font-size:12px;color:#D8D2C6">${esc(longDay(o.sentOn))}</td></tr></table></td></tr>`
-    : `<tr><td bgcolor="${c.head}" style="${bg(c.head)};padding:22px 28px;border-bottom:1px solid ${c.border}">
+    : `<tr><td bgcolor="${c.head}" class="${k(c.head)}" style="${bg(c.head)};padding:22px 28px;border-bottom:1px solid ${c.border}">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
           <td width="62"><img src="${o.origin}/email/psg-white.png" width="48" height="30" alt="Production Solutions Group" style="display:block;border:0"></td>
           <td style="font-family:${LABEL};font-size:11px;letter-spacing:3px;color:${c.muted};font-weight:700">PSG HUB</td>
           <td align="right" style="font-family:${FONT};font-size:12px;color:${c.muted}">${esc(longDay(o.sentOn))}</td></tr></table></td></tr>`;
 
-  const intro = `<tr><td bgcolor="${c.intro}" style="${bg(c.intro)};padding:26px 28px ${tws ? "24px" : "8px"};font-family:${FONT}">
+  const intro = `<tr><td bgcolor="${c.intro}" class="${k(c.intro)}" style="${bg(c.intro)};padding:26px 28px ${tws ? "24px" : "8px"};font-family:${FONT}">
       <h1 style="margin:0 0 8px;font-size:28px;line-height:1.2;font-weight:800;color:${c.ink}">${tws ? "What's new at TWS" : "What's new in the Hub"}</h1>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${c.body}">Morning ${esc(o.firstName)}. Here's what was added ${tws ? "to the TWS space " : ""}last week (${esc(weekLabel(o.week))})${tws ? "" : ", for the parts of the Hub you use"}.</p>
-      ${!tws && counts.length ? `<p style="margin:12px 0 0;font-size:0;line-height:0">${counts.map(x => `<span style="display:inline-block;margin:0 8px 8px 0;${bg("#1A2466")};color:#C9D2F0;padding:4px 10px;font-family:${FONT};font-size:12px;line-height:18px;font-weight:700">${x.count} ${esc(x.label)}</span>`).join("")}</p>` : ""}
+      ${!tws && counts.length ? `<p style="margin:12px 0 0;font-size:0;line-height:0">${counts.map(x => `<span class="${k("#1A2466")}" style="display:inline-block;margin:0 8px 8px 0;${bg("#1A2466")};color:#C9D2F0;padding:4px 10px;font-family:${FONT};font-size:12px;line-height:18px;font-weight:700">${x.count} ${esc(x.label)}</span>`).join("")}</p>` : ""}
     </td></tr>`;
 
-  const hl = o.highlight ? `<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${c.hl}" style="${bg(c.hl)};border:1px solid ${tws ? c.border : "#22307A"}">
-      ${o.highlight.screenshotUrl ? `<tr><td bgcolor="${c.shot}" style="${bg(c.shot)}"><img src="${esc(abs(o.highlight.screenshotUrl))}" width="532" alt="${esc(o.highlight.title)}" style="display:block;width:100%;max-width:532px;height:auto;border:0"></td></tr>` : ""}
+  const hl = o.highlight ? `<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${c.hl}" class="${k(c.hl)}" style="${bg(c.hl)};border:1px solid ${tws ? c.border : "#22307A"}">
+      ${o.highlight.screenshotUrl ? `<tr><td bgcolor="${c.shot}" class="${k(c.shot)}" style="${bg(c.shot)}"><img src="${esc(abs(o.highlight.screenshotUrl))}" width="532" alt="${esc(o.highlight.title)}" style="display:block;width:100%;max-width:532px;height:auto;border:0"></td></tr>` : ""}
       <tr><td style="padding:16px 20px;font-family:${FONT}">
         <div style="font-family:${LABEL};font-size:10px;letter-spacing:2.5px;color:${c.label};font-weight:700">HIGHLIGHT OF THE WEEK</div>
         <div style="margin-top:6px;font-size:18px;font-weight:700;color:${c.ink}">${esc(o.highlight.title)}</div>
         <div style="margin-top:6px;font-size:13px;line-height:1.55;color:${c.body}">${esc(o.highlight.summary)}</div>
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px"><tr><td bgcolor="${c.btn}" style="${bg(c.btn)};padding:10px 16px"><a href="${esc(abs(o.highlight.href))}" style="color:${c.btnInk};text-decoration:none;font-family:${FONT};font-weight:800;font-size:13px">Have a look</a></td></tr></table>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px"><tr><td bgcolor="${c.btn}" class="${k(c.btn)}" style="${bg(c.btn)};padding:10px 16px"><a href="${esc(abs(o.highlight.href))}" style="color:${c.btnInk};text-decoration:none;font-family:${FONT};font-weight:800;font-size:13px">Have a look</a></td></tr></table>
       </td></tr></table></td></tr>` : "";
 
-  const secs = sections.map(s => `<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${c.section}" style="${bg(c.section)};border:1px solid ${c.border}">
+  const secs = sections.map(s => `<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${c.section}" class="${k(c.section)}" style="${bg(c.section)};border:1px solid ${c.border}">
       <tr><td style="padding:16px 20px 6px;font-family:${FONT}">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
           ${tws ? "" : `<td width="20" style="font-size:16px;line-height:16px;color:${s.dot}">&#9679;</td>`}
@@ -204,16 +208,19 @@ export function whatsNewEmail(o: EmailInput): string {
 
   const foot = `<tr><td style="padding:18px 4px 0;font-family:${FONT};font-size:11px;line-height:1.6;color:${c.foot}">You get this because you use ${tws ? "the TWS space in PSG Hub" : "PSG Hub"}. Change or stop it in <a href="${o.origin}/notifications?tab=settings" style="color:${c.foot}">My notifications</a>.<br>${tws ? "The Workshop Stoke · " : ""}Production Solutions Group Limited · Unit 2, Cockshute Industrial Estate, Stoke on Trent, ST4 7AW</td></tr>`;
 
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="${tws ? "light" : "dark"}"><meta name="supported-color-schemes" content="${tws ? "light" : "dark"}"><style>:root{color-scheme:${tws ? "light" : "dark"};supported-color-schemes:${tws ? "light" : "dark"}}</style><title>${esc(emailSubject(o.kind, o.week))}</title></head>
-<body style="margin:0;padding:0;${bg(c.page)}" bgcolor="${c.page}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${c.page}" style="${bg(c.page)}"><tr><td align="center" style="padding:24px 12px">
+  const body = `<body class="${k(c.page)}" style="margin:0;padding:0;${bg(c.page)}" bgcolor="${c.page}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${c.page}" class="${k(c.page)}" style="${bg(c.page)}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="592" cellpadding="0" cellspacing="0" border="0" style="width:592px;max-width:100%">
-<tr><td bgcolor="${c.card}" style="${bg(c.card)};border:1px solid ${c.border}">
+<tr><td bgcolor="${c.card}" class="${k(c.card)}" style="${bg(c.card)};border:1px solid ${c.border}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 ${header}${intro}
-<tr><td bgcolor="${c.card}" style="${bg(c.card)};padding:18px 28px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${hl}${secs}</table></td></tr>
+<tr><td bgcolor="${c.card}" class="${k(c.card)}" style="${bg(c.card)};padding:18px 28px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${hl}${secs}</table></td></tr>
 ${close}
 </table></td></tr>
 ${foot}
 </table></td></tr></table></body></html>`;
+  const scheme = tws ? "light" : "light dark";
+  const pin = [...used].map(col => `.bg${col.slice(1)}{background-color:${col} !important;background-image:linear-gradient(${col},${col}) !important}`).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="${scheme}"><meta name="supported-color-schemes" content="${scheme}"><style>:root{color-scheme:${scheme};supported-color-schemes:${scheme}}${tws ? "" : `${pin}@media (prefers-color-scheme: dark){${pin}}`}</style><title>${esc(emailSubject(o.kind, o.week))}</title></head>
+${body}`;
 }

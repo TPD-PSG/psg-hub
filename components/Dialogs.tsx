@@ -73,10 +73,11 @@ export function DialogHost() {
         role={current.kind === "confirm" ? "alertdialog" : "dialog"}
         aria-modal="true"
         aria-describedby="psg-dialog-message"
-        className="w-full max-w-sm rounded-xl border p-5 space-y-4 shadow-2xl"
-        style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}
+        // Sits outside the page (.nl-main), so it picks up the new look's font and square corners here
+        className="psg-dialog w-full max-w-sm rounded-xl border p-5 space-y-4 shadow-2xl"
+        style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)", fontFamily: "var(--nl-font, inherit)" }}
       >
-        <p id="psg-dialog-message" className="text-sm text-white whitespace-pre-line">{current.message}</p>
+        <p id="psg-dialog-message" className="text-sm leading-relaxed text-white whitespace-pre-line">{current.message}</p>
         <div className="flex justify-end gap-2">
           {current.kind === "confirm" && (
             <button type="button" onClick={() => close(false)}
@@ -86,8 +87,9 @@ export function DialogHost() {
             </button>
           )}
           <button ref={confirmRef} type="button" onClick={() => close(true)}
-            className="px-4 py-2 rounded text-sm font-medium text-white hover:opacity-90 transition-opacity"
-            style={{ backgroundColor: current.danger ? "#dc2626" : "var(--psg-blue)" }}>
+            className="px-4 py-2 rounded text-sm font-semibold hover:opacity-90 transition-opacity"
+            // New look: the accent is pale, so its text is navy; the old look's blue keeps white text
+            style={{ backgroundColor: current.danger ? "#dc2626" : "var(--psg-blue)", color: current.danger ? "#ffffff" : "var(--nl-accent-ink, #ffffff)" }}>
             {current.confirmLabel}
           </button>
         </div>

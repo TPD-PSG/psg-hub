@@ -109,6 +109,8 @@ a.nl-row:hover { background: var(--nl-panel-raised); }
 :root[data-new-look] .nl-main [style*="background:var(--psg-blue)"] { color: var(--nl-accent-ink) !important; font-weight: 700; }
 :root[data-new-look] .nl-main [style*="background-color:var(--psg-blue)"] *,
 :root[data-new-look] .nl-main [style*="background:var(--psg-blue)"] * { color: inherit !important; }
+/* Pop-ups (alertDialog/confirmDialog) sit outside .nl-main: square them too */
+:root[data-new-look] .psg-dialog, :root[data-new-look] .psg-dialog button { border-radius: 0 !important; }
 /* Square corners throughout (PSG brand); only avatars stay round */
 :root[data-new-look] .nl-main :is(.rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl) { border-radius: 0 !important; }
 /* Small-caps section labels in the brand face */

@@ -59,6 +59,8 @@ export const PO_INCLUDE = {
   supplier: { select: { id: true, name: true, email: true, phone: true } },
   raisedBy: { select: { id: true, name: true } },
   approvedBy: { select: { id: true, name: true } },
+  // Supplier invoices filed against it from the workshop invoice mailbox (5 Dec 2026)
+  emailedInvoices: { where: { status: "filed" }, select: { id: true, invoiceNumber: true, net: true, gross: true }, orderBy: { id: "asc" as const } },
 };
 
 /**

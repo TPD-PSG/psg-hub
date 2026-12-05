@@ -3,7 +3,7 @@
 // Invoice matching (Dec 2026): drop a supplier invoice, Claude reads it and suggests the budget line
 // and spend item it pays for; check the details, pick, and file it. Used on a show's Budget tab
 // (that show only) and in Finance → Match invoices (every live show you can see).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { FileDrop } from "@/components/FileDrop";
 import { fmtMoney } from "@/lib/format";
@@ -26,7 +26,10 @@ const toFields = (f: InvoiceFacts): Fields => ({
 });
 const n = (s: string) => (s.trim() && Number.isFinite(Number(s)) ? Number(s) : null);
 
-export default function InvoiceMatcher({ productionId, onFiled }: { productionId?: number; onFiled?: () => void }) {
+// initialFile (emailed invoices, 5 Dec 2026): start reading this file straight away, with no drop zone
+export default function InvoiceMatcher({ productionId, onFiled, initialFile }: {
+  productionId?: number; onFiled?: (filed: { expenseId: number; productionId: number }) => void; initialFile?: File;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<"" | "reading" | "filing">("");
   const [error, setError] = useState("");
@@ -38,6 +41,12 @@ export default function InvoiceMatcher({ productionId, onFiled }: { productionId
   const [otherItem, setOtherItem] = useState<number | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
 
+  const started = useRef(false);
+  useEffect(() => {
+    if (!initialFile || started.current) return;
+    started.current = true;
+    void read(initialFile); // once, for the file handed in
+  });
   function reset() { setFile(null); setResult(null); setFields(null); setError(""); setSaved(null); setChoice(0); setOtherLine(null); setOtherItem(null); }
 
   async function read(f: File) {
@@ -98,7 +107,7 @@ export default function InvoiceMatcher({ productionId, onFiled }: { productionId
         label: `${productionId ? "" : `${l.productionName} › `}${l.department}: ${l.description} › ${j.expense.description}`,
         flags: j.flags ?? [], productionId: j.productionId, gross: j.expense.spent,
       });
-      onFiled?.();
+      onFiled?.({ expenseId: j.expense.id, productionId: j.productionId });
     } catch { setError("Couldn't reach the Hub. Check your connection and try again."); }
     finally { setBusy(""); }
   }
@@ -112,13 +121,22 @@ export default function InvoiceMatcher({ productionId, onFiled }: { productionId
         </div>
         <FlagList flags={saved.flags} />
         <div className="flex gap-3 flex-wrap">
-          <button onClick={reset} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>Match another invoice</button>
+          {!initialFile && <button onClick={reset} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>Match another invoice</button>}
           {!productionId && <a href={`/productions/${saved.productionId}?section=budget`} className="px-4 py-2 rounded text-sm border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", ...muted }}>Open the show&apos;s budget</a>}
         </div>
       </div>
     );
   }
 
+  if ((!result || !fields) && initialFile) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-white">{busy === "reading" ? <>Reading {initialFile.name} against the show budgets… <span style={muted}>this takes about 15 seconds</span></> : error ? null : "Getting ready…"}</p>
+        {error && <><p role="alert" className="text-sm text-red-400">{error}</p>
+          <button type="button" onClick={() => read(initialFile)} className="text-xs px-3 py-1.5 rounded border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", ...muted }}>Try again</button></>}
+      </div>
+    );
+  }
   if (!result || !fields) {
     return (
       <div className="space-y-3">

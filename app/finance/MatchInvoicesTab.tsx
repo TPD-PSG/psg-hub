@@ -14,7 +14,7 @@ export default function MatchInvoicesTab() {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,640px)_minmax(0,320px)] items-start">
       <div className="rounded-lg border p-5" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
-        <InvoiceMatcher onFiled={loadStats} />
+        <InvoiceMatcher onFiled={() => loadStats()} />
       </div>
       <aside className="text-sm space-y-3" style={{ color: "var(--psg-muted)" }}>
         <p>Drop in a supplier invoice. The Hub reads it and suggests which show, budget line and spend item it pays for, from the live shows you can see.</p>

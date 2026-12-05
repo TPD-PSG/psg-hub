@@ -22,6 +22,8 @@ const RULES: Rule[] = [
   // Entities: read by BD, productions and finance; the routes themselves only let admins write
   { prefixes: ["/api/entities"], write: ["bd"], read: ["bd", "productions", "finance"] },
   { prefixes: ["/api/invoices", "/api/invoice-todos", "/api/finance", "/api/expenses"], write: ["finance"] },
+  // Emailed invoices: Finance only, PSG staff (the routes check too)
+  { prefixes: ["/api/emailed-invoices"], write: ["finance"], staff: true },
   { prefixes: ["/api/extract-invoice", "/api/spend-documents"], write: ["finance", "productions"] },
   { prefixes: ["/api/invoice-match"], write: ["finance", "productions"], staff: true },
   { prefixes: ["/api/sales"], write: ["sales"] },
@@ -97,7 +99,7 @@ export const proxy = auth((req) => {
   }
 
   // Allow auth routes and public assets
-  if (pathname.startsWith("/api/auth") || pathname === "/api/users/public" || pathname.startsWith("/_next") || pathname === "/login" || pathname === "/terms" || pathname === "/api/terms" || pathname.startsWith("/toolbox-talk") || pathname.startsWith("/report-incident/") || pathname.startsWith("/api/report-incident/") || pathname.startsWith("/crew-offer/") || pathname.startsWith("/api/crew-offer/") || pathname.startsWith("/p/") || pathname.startsWith("/api/p/") /* meeting poll links */ || pathname.startsWith("/email/") || pathname.startsWith("/api/whats-new/shot/") /* What's new email images */ || pathname.startsWith("/coster/") || pathname.startsWith("/api/coster-signoff/") || pathname.startsWith("/designer-link/") || pathname.startsWith("/api/designer-link/") || pathname.startsWith("/api/sample-images/") || pathname.startsWith("/api/approval-photos/") /* check their own access: staff, a designer login or ?t= link */ || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-signatures") || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-info") || pathname === "/api/show-reports/ingest" || pathname === "/api/teams/messages" /* Teams: checks the Bot Framework's signed token itself */) {
+  if (pathname.startsWith("/api/auth") || pathname === "/api/users/public" || pathname.startsWith("/_next") || pathname === "/login" || pathname === "/terms" || pathname === "/api/terms" || pathname.startsWith("/toolbox-talk") || pathname.startsWith("/report-incident/") || pathname.startsWith("/api/report-incident/") || pathname.startsWith("/crew-offer/") || pathname.startsWith("/api/crew-offer/") || pathname.startsWith("/p/") || pathname.startsWith("/api/p/") /* meeting poll links */ || pathname.startsWith("/email/") || pathname.startsWith("/api/whats-new/shot/") /* What's new email images */ || pathname.startsWith("/coster/") || pathname.startsWith("/api/coster-signoff/") || pathname.startsWith("/designer-link/") || pathname.startsWith("/api/designer-link/") || pathname.startsWith("/api/sample-images/") || pathname.startsWith("/api/approval-photos/") /* check their own access: staff, a designer login or ?t= link */ || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-signatures") || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-info") || pathname === "/api/show-reports/ingest" || pathname === "/api/invoice-import" /* checks the cron secret or an admin itself */ || pathname === "/api/teams/messages" /* Teams: checks the Bot Framework's signed token itself */) {
     return NextResponse.next();
   }
 

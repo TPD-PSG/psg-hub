@@ -1,0 +1,99 @@
+// Emailed invoices: file a checked invoice. Finance only. One of:
+//   overhead: onto Finance's Purchase invoices list (the company's own costs)
+//   po:       against a workshop purchase order; if the PO is for a job, its net goes on the job's costs
+//   job:      straight onto a job's costs (no PO)
+//   budget:   it's already been filed on a show budget's spend item (the matcher did that); record where
+// An invoice number already filed from the same supplier comes back as a 409 unless confirmDuplicate.
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireFinanceStaff, INVOICE_SELECT, invoiceOut } from "@/lib/emailedInvoices";
+import { isFileAs, netOf } from "@/lib/invoiceInbox";
+import { sameSupplier } from "@/lib/invoiceMatchCore";
+import { fmtMoney } from "@/lib/format";
+
+type Ctx = { params: Promise<{ id: string }> };
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const intOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : typeof v === "string" && /^\d+$/.test(v) ? Number(v) : null);
+
+export async function POST(req: NextRequest, ctx: Ctx) {
+  const who = await requireFinanceStaff();
+  if ("error" in who) return who.error;
+  const id = Number((await ctx.params).id);
+  const inv = Number.isInteger(id) ? await prisma.emailedInvoice.findUnique({ where: { id } }) : null;
+  if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (inv.status !== "waiting") return NextResponse.json({ error: "It's already been dealt with" }, { status: 409 });
+  const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  if (!isFileAs(b.as)) return NextResponse.json({ error: "Choose where it goes" }, { status: 400 });
+  const as = b.as;
+  const net = netOf(inv);
+  if (net == null) return NextResponse.json({ error: "Fill in the invoice total first" }, { status: 400 });
+  const gross = inv.gross ?? r2(net + (inv.vat ?? 0));
+  const vat = inv.vat ?? r2(gross - net);
+  if (!inv.supplier?.trim()) return NextResponse.json({ error: "Fill in who it's from first" }, { status: 400 });
+
+  // The same invoice from the same supplier already filed (budget filing checks its own)
+  if (as !== "budget" && inv.invoiceNumber && b.confirmDuplicate !== true) {
+    const same = await prisma.emailedInvoice.findMany({ where: { status: "filed", id: { not: inv.id } }, select: { invoiceNumber: true, supplier: true, filedNote: true } });
+    const dup = same.find(x => x.invoiceNumber?.trim().toLowerCase() === inv.invoiceNumber!.trim().toLowerCase() && sameSupplier(x.supplier, inv.supplier));
+    if (dup) return NextResponse.json({ duplicate: true, error: `Invoice ${inv.invoiceNumber} from ${inv.supplier} has already been filed (${dup.filedNote ?? "elsewhere"}). File it again anyway?` }, { status: 409 });
+  }
+
+  const what = `${inv.supplier} invoice${inv.invoiceNumber ? ` ${inv.invoiceNumber}` : ""}`;
+  const done = { status: "filed", filedAs: as, doneById: who.userId, doneAt: new Date() };
+  const claim = { id: inv.id, status: "waiting" }; // only if no one else filed it meanwhile
+  const costLine = (jobId: number, poNumber?: string) => ({
+    jobId, date: inv.issueDate ?? inv.receivedAt, description: `${what}${poNumber ? ` (${poNumber})` : ""}`.slice(0, 300),
+    supplier: inv.supplier, category: "materials", amount: net, createdById: who.userId,
+  });
+
+  try {
+    if (as === "overhead") {
+      await prisma.$transaction(async tx => {
+        const ci = await tx.companyInvoice.create({
+          data: {
+            type: "purchase", reference: inv.invoiceNumber, description: (inv.summary ?? `Invoice from ${inv.supplier}`).slice(0, 300), party: inv.supplier!,
+            netAmount: net, vatAmount: vat, issueDate: inv.issueDate, dueDate: inv.dueDate, status: "received", notes: "From an emailed invoice",
+          },
+        });
+        const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, companyInvoiceId: ci.id, filedNote: `Purchase invoices · ${fmtMoney(gross)}` } });
+        if (n.count !== 1) throw new Error("taken");
+      });
+    } else if (as === "po") {
+      const poId = intOf(b.purchaseOrderId);
+      const po = poId ? await prisma.purchaseOrder.findUnique({ where: { id: poId }, select: { id: true, number: true, status: true, jobId: true, job: { select: { number: true } } } }) : null;
+      if (!po) return NextResponse.json({ error: "Pick the purchase order it's for" }, { status: 400 });
+      if (po.status === "cancelled") return NextResponse.json({ error: `${po.number} was cancelled: pick another PO or a job` }, { status: 400 });
+      await prisma.$transaction(async tx => {
+        const cost = po.jobId ? await tx.jobCost.create({ data: costLine(po.jobId, po.number) }) : null;
+        const n = await tx.emailedInvoice.updateMany({
+          where: claim,
+          data: { ...done, purchaseOrderId: po.id, jobCostId: cost?.id ?? null, poNumber: inv.poNumber ?? po.number, filedNote: `${po.number}${po.job ? ` · job ${po.job.number} costs` : ""} · ${fmtMoney(net)} net` },
+        });
+        if (n.count !== 1) throw new Error("taken");
+      });
+    } else if (as === "job") {
+      const jobId = intOf(b.jobId);
+      const job = jobId ? await prisma.job.findUnique({ where: { id: jobId }, select: { id: true, number: true } }) : null;
+      if (!job) return NextResponse.json({ error: "Pick the job it's for" }, { status: 400 });
+      await prisma.$transaction(async tx => {
+        const cost = await tx.jobCost.create({ data: costLine(job.id) });
+        const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, jobCostId: cost.id, filedNote: `Job ${job.number} costs · ${fmtMoney(net)} net` } });
+        if (n.count !== 1) throw new Error("taken");
+      });
+    } else {
+      const expenseId = intOf(b.expenseId);
+      const exp = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId }, select: { id: true, description: true, budgetLine: { select: { department: true, description: true, production: { select: { name: true } } } } } }) : null;
+      if (!exp) return NextResponse.json({ error: "File it on a show budget first" }, { status: 400 });
+      const n = await prisma.emailedInvoice.updateMany({
+        where: claim,
+        data: { ...done, expenseId: exp.id, filedNote: `${exp.budgetLine.production.name} › ${exp.budgetLine.department}: ${exp.budgetLine.description} › ${exp.description}`.slice(0, 300) },
+      });
+      if (n.count !== 1) throw new Error("taken");
+    }
+  } catch (e) {
+    if (e instanceof Error && e.message === "taken") return NextResponse.json({ error: "Someone else has just dealt with it. Reload the list." }, { status: 409 });
+    throw e;
+  }
+  const out = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: INVOICE_SELECT });
+  return NextResponse.json({ invoice: invoiceOut(out) }, { status: 201 });
+}

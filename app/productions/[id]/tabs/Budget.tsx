@@ -713,7 +713,7 @@ export default function BudgetTab({ prod, reload, isAdmin, userRole }: TabProps 
       {/* Modal: match an invoice to this show's budget (Dec 2026) */}
       {matching && (
         <Modal title="Match an invoice" onClose={() => setMatching(false)}>
-          <InvoiceMatcher productionId={prod.id} onFiled={reload} />
+          <InvoiceMatcher productionId={prod.id} onFiled={() => reload()} />
         </Modal>
       )}
       {/* Modal: Add / Edit Spend Item */}

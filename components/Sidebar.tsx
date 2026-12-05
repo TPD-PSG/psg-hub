@@ -95,6 +95,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
       { label: "Expenses", href: "/finance?tab=expenses" },
       { label: "Invoice To-Do", href: "/finance?tab=todo" },
       { label: "Match invoices", href: "/finance?tab=match" },
+      { label: "Emailed invoices", href: "/finance?tab=emailed" },
     ],
   },
   "/sales": {

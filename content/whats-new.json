@@ -1,5 +1,13 @@
 [
  {
+  "key": "emailed-invoices",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Supplier invoices emailed in wait on Finance to be filed",
+  "summary": "Invoices sent to finance@, project.invoices@ and workshop.invoices@ are read every hour and wait under Finance › Emailed invoices. Open one beside its PDF, correct anything that was misread, and file it: overheads go on Purchase invoices, workshop invoices go against their PO (suggested from the PO number or supplier) and onto the job's costs, and project invoices are matched to a show budget. Anything that isn't an invoice can be set aside with a reason. Nothing is filed until someone checks it.",
+  "link": "/finance?tab=emailed"
+ },
+ {
   "key": "sales-quote-kit-picker",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "quotes_crew",

@@ -106,6 +106,21 @@ const factsSchema = {
   showName: nullable("string", "A show, production, event or venue the invoice names"),
 };
 
+/** Just read the invoice (emailed invoices, 5 Dec 2026): the cheaper model, no budget picks. Throws ClaudeOutputError when it can't. */
+export async function readInvoiceFacts(file: { base64: string; mime: string }): Promise<InvoiceFacts> {
+  const doc = file.mime === "application/pdf"
+    ? pdfBlock(file.base64)
+    : { type: "image" as const, source: { type: "base64" as const, media_type: file.mime as "image/jpeg" | "image/png" | "image/gif" | "image/webp", data: file.base64 } };
+  return extractJson<InvoiceFacts>({
+    feature: "invoice-email",
+    model: "claude-haiku-5-5",
+    maxTokens: 2000,
+    system: "You read supplier invoices for Production Solutions Group (PSG). Read only what the invoice shows; use null for anything it doesn't. Never invent a figure, reference or name. If this isn't an invoice at all (a statement, remittance, quote or marketing), return null for everything.",
+    content: [doc, { type: "text", text: "Read this supplier invoice." }],
+    schema: objectSchema(factsSchema),
+  });
+}
+
 /** Claude reads the invoice and picks from the budget lines given. Throws ClaudeOutputError when it can't. */
 export async function readInvoice(file: { base64: string; mime: string }, lines: LineOption[]): Promise<{ facts: InvoiceFacts; picks: AiPick[] }> {
   const doc = file.mime === "application/pdf"

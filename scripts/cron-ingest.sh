@@ -29,4 +29,16 @@ while [ "$RUN" -le 5 ]; do
   RUN=$((RUN + 1))
 done
 
+# Emailed invoices (5 Dec 2026): read the invoice mailboxes too. Never stops the report import:
+# it does nothing until a mailbox address is set in the Variables.
+INV_URL="${APP_URL:-https://hub.production-solutions.group}/api/invoice-import"
+RUN=1
+while [ "$RUN" -le 5 ]; do
+  RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "$INV_URL" -H "x-cron-secret: ${CRON_SECRET}" --max-time 90 || true)
+  echo "[cron-ingest] invoices run $RUN: HTTP $(echo "$RESPONSE" | tail -1)"
+  echo "$RESPONSE" | head -n -1
+  echo "$RESPONSE" | grep -q '"deferred":[1-9]' || break
+  RUN=$((RUN + 1))
+done
+
 echo "[cron-ingest] done"

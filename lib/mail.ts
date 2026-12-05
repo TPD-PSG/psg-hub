@@ -23,6 +23,13 @@ async function graphToken(tenantId: string, clientId: string, clientSecret: stri
   return j.access_token;
 }
 
+/** A Graph token for the Hub's app (also used to read the invoice mailboxes). Throws when it isn't set up. */
+export async function graphAppToken(): Promise<string> {
+  const { AZURE_TENANT_ID: t, AZURE_CLIENT_ID: c, AZURE_CLIENT_SECRET: s } = process.env;
+  if (!t || !c || !s) throw new Error("Microsoft 365 isn't set up (AZURE_* variables)");
+  return graphToken(t, c, s);
+}
+
 export async function sendEmail({ to, subject, html, attachments }: { to: string; subject: string; html: string; attachments?: MailAttachment[] }) {
   const tenantId = process.env.AZURE_TENANT_ID;
   const clientId = process.env.AZURE_CLIENT_ID;

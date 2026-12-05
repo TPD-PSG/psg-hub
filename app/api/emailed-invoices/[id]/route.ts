@@ -1,0 +1,68 @@
+// Emailed invoices: one invoice, with the purchase orders and jobs it could go on (GET); correct what
+// was read, set it aside or bring it back (PATCH). Finance only.
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { toDate } from "@/lib/parse";
+import { INVOICE_SELECT, invoiceOut, poOptions, requireFinanceStaff } from "@/lib/emailedInvoices";
+import { normPo, rankPos, netOf } from "@/lib/invoiceInbox";
+
+export const dynamic = "force-dynamic";
+type Ctx = { params: Promise<{ id: string }> };
+const idOf = async (c: Ctx) => { const n = Number((await c.params).id); return Number.isInteger(n) ? n : null; };
+
+export async function GET(_: NextRequest, ctx: Ctx) {
+  const who = await requireFinanceStaff();
+  if ("error" in who) return who.error;
+  const id = await idOf(ctx);
+  const inv = id ? await prisma.emailedInvoice.findUnique({ where: { id }, select: INVOICE_SELECT }) : null;
+  if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const [pos, jobs] = await Promise.all([
+    poOptions(),
+    prisma.job.findMany({ where: { status: "active" }, select: { id: true, number: true, title: true }, orderBy: { id: "desc" }, take: 400 }),
+  ]);
+  return NextResponse.json({
+    invoice: invoiceOut(inv),
+    suggestedPos: rankPos({ poNumber: inv.poNumber, supplier: inv.supplier, net: netOf(inv) }, pos),
+    pos: pos.filter(p => p.status !== "delivered" || p.total - p.invoiced > 0.01).slice(0, 600),
+    jobs,
+  });
+}
+
+const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) || null : null);
+const money = (v: unknown) => {
+  if (v === null || v === "") return null;
+  const n = typeof v === "number" ? v : Number(String(v).replace(/[£,\s]/g, ""));
+  return Number.isFinite(n) && Math.abs(n) < 1e8 ? Math.round(n * 100) / 100 : undefined;
+};
+
+export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const who = await requireFinanceStaff();
+  if ("error" in who) return who.error;
+  const id = await idOf(ctx);
+  const inv = id ? await prisma.emailedInvoice.findUnique({ where: { id }, select: { id: true, status: true } }) : null;
+  if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  if (b.action === "set_aside") {
+    if (inv.status !== "waiting") return NextResponse.json({ error: "Only a waiting invoice can be set aside" }, { status: 400 });
+    const reason = str(b.reason, 300);
+    if (!reason) return NextResponse.json({ error: "Say why it's being set aside (e.g. a statement, or already paid)" }, { status: 400 });
+    await prisma.emailedInvoice.update({ where: { id: inv.id }, data: { status: "set_aside", setAsideReason: reason, doneById: who.userId, doneAt: new Date() } });
+  } else if (b.action === "back") {
+    if (inv.status !== "set_aside") return NextResponse.json({ error: "Only a set-aside invoice can go back on the list" }, { status: 400 });
+    await prisma.emailedInvoice.update({ where: { id: inv.id }, data: { status: "waiting", setAsideReason: null, doneById: null, doneAt: null } });
+  } else {
+    if (inv.status !== "waiting") return NextResponse.json({ error: "It's already been dealt with" }, { status: 400 });
+    const data: Record<string, unknown> = {};
+    for (const k of ["supplier", "invoiceNumber", "summary"] as const) if (k in b) data[k] = str(b[k], k === "summary" ? 300 : 200);
+    if ("poNumber" in b) data.poNumber = normPo(str(b.poNumber, 60));
+    for (const k of ["issueDate", "dueDate"] as const) if (k in b) data[k] = toDate(b[k]) ?? null;
+    for (const k of ["net", "vat", "gross"] as const) if (k in b) {
+      const m = money(b[k]);
+      if (m === undefined) return NextResponse.json({ error: `${k === "net" ? "Net" : k === "vat" ? "VAT" : "Gross"} must be an amount` }, { status: 400 });
+      data[k] = m;
+    }
+    await prisma.emailedInvoice.update({ where: { id: inv.id }, data });
+  }
+  const out = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: INVOICE_SELECT });
+  return NextResponse.json({ invoice: invoiceOut(out) });
+}

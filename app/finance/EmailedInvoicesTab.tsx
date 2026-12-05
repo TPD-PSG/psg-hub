@@ -1,0 +1,337 @@
+"use client";
+// Emailed invoices (5 Dec 2026): invoices sent to finance@, project.invoices@ and workshop.invoices@
+// wait here. Open one, check what was read against the PDF, choose where it goes (overheads, a
+// workshop PO, a job's costs or a show budget) and file it, or set it aside. Finance only.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmDialog } from "@/components/Dialogs";
+import { fmtMoney } from "@/lib/format";
+import InvoiceMatcher from "@/components/InvoiceMatcher";
+import { FILE_AS_LABEL, defaultFileAs, type FileAs, type MailboxKey, type PoPick, type PoOption } from "@/lib/invoiceInbox";
+
+type Inv = {
+  id: number; mailbox: MailboxKey; subject: string | null; fromAddress: string | null; fromName: string | null; receivedAt: string; name: string; mime: string;
+  supplier: string | null; invoiceNumber: string | null; poNumber: string | null; issueDate: string | null; dueDate: string | null;
+  net: number | null; vat: number | null; gross: number | null; summary: string | null; readError: string | null;
+  status: "waiting" | "filed" | "set_aside"; filedAs: FileAs | null; filedNote: string | null; setAsideReason: string | null; doneAt: string | null; doneBy: string | null;
+};
+type Box = { key: MailboxKey; label: string; on: boolean; waiting: number };
+type Detail = { invoice: Inv; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[] };
+type Fields = { supplier: string; invoiceNumber: string; poNumber: string; issueDate: string; dueDate: string; net: string; vat: string; gross: string; summary: string };
+
+const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
+const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
+const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
+const muted = { color: "var(--psg-muted)" };
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const money = (n: number | null) => (n == null ? "—" : fmtMoney(n));
+const toFields = (i: Inv): Fields => ({
+  supplier: i.supplier ?? "", invoiceNumber: i.invoiceNumber ?? "", poNumber: i.poNumber ?? "", issueDate: i.issueDate ?? "", dueDate: i.dueDate ?? "",
+  net: i.net != null ? String(i.net) : "", vat: i.vat != null ? String(i.vat) : "", gross: i.gross != null ? String(i.gross) : "", summary: i.summary ?? "",
+});
+const BOX_SHORT: Record<MailboxKey, string> = { finance: "Overheads", project: "Projects", workshop: "Workshop" };
+
+export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }) {
+  const [view, setView] = useState<"waiting" | "done">("waiting");
+  const [list, setList] = useState<Inv[] | null>(null);
+  const [boxes, setBoxes] = useState<Box[]>([]);
+  const [only, setOnly] = useState<MailboxKey | "all">("all");
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/emailed-invoices?status=${view}`);
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(j.error ?? "Couldn't load the emailed invoices"); return; }
+      setList(j.invoices); setBoxes(j.mailboxes); setError("");
+    } catch { setError("Couldn't reach the Hub. Check your connection and try again."); }
+  }, [view]);
+  useEffect(() => { void load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect -- loads the list for the view chosen
+
+  const shown = useMemo(() => (list ?? []).filter(i => only === "all" || i.mailbox === only), [list, only]);
+  const anyOn = boxes.some(b => b.on);
+  const done = () => { setOpenId(null); void load(); onFiled?.(); };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="tablist" aria-label="Which invoices" className="flex rounded-lg border overflow-hidden" style={{ borderColor: "var(--psg-card-border)" }}>
+          {(["waiting", "done"] as const).map(v => (
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => { setView(v); setOpenId(null); setList(null); }} className="px-3 py-1.5 text-sm"
+              style={{ backgroundColor: view === v ? "rgba(255,255,255,0.1)" : "transparent", color: view === v ? "#fff" : "var(--psg-muted)" }}>
+              {v === "waiting" ? "Waiting to check" : "Filed or set aside"}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-1 flex-wrap" role="group" aria-label="Mailbox">
+          <button onClick={() => setOnly("all")} aria-pressed={only === "all"} className="px-3 py-1 rounded text-xs" style={{ backgroundColor: only === "all" ? "rgba(255,255,255,0.1)" : "transparent", color: only === "all" ? "#fff" : "var(--psg-muted)" }}>All</button>
+          {boxes.map(b => (
+            <button key={b.key} onClick={() => setOnly(b.key)} aria-pressed={only === b.key} title={b.label} className="px-3 py-1 rounded text-xs"
+              style={{ backgroundColor: only === b.key ? "rgba(255,255,255,0.1)" : "transparent", color: only === b.key ? "#fff" : "var(--psg-muted)" }}>
+              {BOX_SHORT[b.key]}{view === "waiting" && b.waiting ? ` (${b.waiting})` : ""}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {!anyOn && boxes.length > 0 && (
+        <p className="text-xs rounded-lg border p-3" style={{ ...card, ...muted }}>
+          No invoice mailbox is switched on yet. Once an address is set for finance@, project.invoices@ or workshop.invoices@, the Hub reads them every hour and the invoices appear here.
+        </p>
+      )}
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      {!list && !error && <p className="text-sm" style={muted}>Loading…</p>}
+      {list && !shown.length && <p className="text-sm" style={muted}>{view === "waiting" ? "Nothing waiting. Invoices emailed in arrive here within the hour." : "Nothing filed from email yet."}</p>}
+
+      {shown.length > 0 && (
+        <div className="rounded-lg border overflow-x-auto" style={card}>
+          <table className="w-full text-sm min-w-[720px]">
+            <thead>
+              <tr className="text-left text-xs" style={muted}>
+                <th className="px-3 py-2 font-medium">{view === "waiting" ? "Received" : "Done"}</th>
+                <th className="px-3 py-2 font-medium">From</th>
+                <th className="px-3 py-2 font-medium">Invoice</th>
+                <th className="px-3 py-2 font-medium text-right">Gross</th>
+                <th className="px-3 py-2 font-medium">{view === "waiting" ? "Mailbox" : "Went to"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map(i => (
+                <tr key={i.id} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", backgroundColor: openId === i.id ? "rgba(91,141,239,0.1)" : undefined }}
+                  onClick={() => setOpenId(openId === i.id ? null : i.id)}>
+                  <td className="px-3 py-2 whitespace-nowrap" style={muted}>{day(view === "waiting" ? i.receivedAt : i.doneAt)}</td>
+                  <td className="px-3 py-2"><button type="button" className="text-left text-white hover:underline" aria-expanded={openId === i.id}>{i.supplier ?? i.fromName ?? i.fromAddress ?? "Unknown"}</button>
+                    {i.readError && view === "waiting" && <span className="block text-xs" style={{ color: "#fbbf24" }}>Check by hand</span>}</td>
+                  <td className="px-3 py-2"><span className="text-white">{i.invoiceNumber ?? "—"}</span>{i.poNumber && <span className="text-xs" style={muted}> · {i.poNumber}</span>}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-white">{money(i.gross)}</td>
+                  <td className="px-3 py-2 text-xs" style={muted}>{view === "waiting" ? BOX_SHORT[i.mailbox] : i.status === "set_aside" ? `Set aside: ${i.setAsideReason}` : i.filedNote}{view === "done" && i.doneBy ? ` · ${i.doneBy}` : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {openId != null && <InvoicePanel key={openId} id={openId} onClose={() => setOpenId(null)} onDone={done} />}
+    </div>
+  );
+}
+
+function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void; onDone: () => void }) {
+  const [d, setD] = useState<Detail | null>(null);
+  const [f, setF] = useState<Fields | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [as, setAs] = useState<FileAs>("overhead");
+  const [poId, setPoId] = useState<number | null>(null);
+  const [jobId, setJobId] = useState<number | null>(null);
+  const [poSearch, setPoSearch] = useState("");
+  const [matchFile, setMatchFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [aside, setAside] = useState<string | null>(null);
+  // The file is shown from memory: the Hub's pages can't be framed, even by the Hub
+  const [fileUrl, setFileUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let url: string | null = null, live = true;
+    fetch(`/api/emailed-invoices/${id}/file`).then(r => (r.ok ? r.blob() : null)).then(b => {
+      if (!b || !live) return;
+      url = URL.createObjectURL(b); setFileUrl(url);
+    }).catch(() => {});
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [id]);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/emailed-invoices/${id}`).then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+      if (!live) return;
+      if (!ok) { setError(j.error ?? "Couldn't open it"); return; }
+      setD(j); setF(toFields(j.invoice)); setAs(defaultFileAs(j.invoice.mailbox));
+      setPoId(j.suggestedPos[0]?.id ?? null);
+    }).catch(() => live && setError("Couldn't reach the Hub."));
+    return () => { live = false; };
+  }, [id]);
+
+  const inv = d?.invoice;
+  const waiting = inv?.status === "waiting";
+  const set = (p: Partial<Fields>) => { setF(x => (x ? { ...x, ...p } : x)); setDirty(true); };
+  const poList = useMemo(() => {
+    const w = poSearch.toLowerCase().split(/\s+/).filter(Boolean);
+    const sugg = new Set((d?.suggestedPos ?? []).map(p => p.id));
+    return (d?.pos ?? []).filter(p => !sugg.has(p.id) && (!w.length || w.every(x => `${p.number} ${p.supplier ?? ""} ${p.jobLabel ?? ""}`.toLowerCase().includes(x)))).slice(0, 50);
+  }, [d, poSearch]);
+  const chosenPo = d?.pos.find(p => p.id === poId) ?? d?.suggestedPos.find(p => p.id === poId) ?? null;
+
+  async function save(): Promise<boolean> {
+    if (!dirty || !f) return true;
+    const res = await fetch(`/api/emailed-invoices/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { setError(j.error ?? "Couldn't save the details"); return false; }
+    setD(x => (x ? { ...x, invoice: j.invoice } : x)); setDirty(false);
+    return true;
+  }
+  async function fileIt(extra: Record<string, unknown> = {}, confirmDuplicate = false): Promise<void> {
+    setBusy("filing"); setError("");
+    try {
+      if (!(await save())) return;
+      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, ...extra, confirmDuplicate }) });
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 409 && j.duplicate) {
+        setBusy("");
+        if (await confirmDialog(j.error, { confirmLabel: "File it again" })) return fileIt(extra, true);
+        return;
+      }
+      if (!res.ok) { setError(j.error ?? "Couldn't file it"); return; }
+      onDone();
+    } catch { setError("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(""); }
+  }
+  // Show budget: hand the file to the budget matcher (it reads it against the shows and files it)
+  async function startMatch() {
+    setBusy("loading"); setError("");
+    try {
+      if (!(await save())) return;
+      const res = await fetch(`/api/emailed-invoices/${id}/file`);
+      if (!res.ok) { setError("Couldn't load the invoice file"); return; }
+      const blob = await res.blob();
+      setMatchFile(new File([blob], inv!.name, { type: inv!.mime }));
+    } catch { setError("Couldn't reach the Hub."); }
+    finally { setBusy(""); }
+  }
+  async function setAsideNow() {
+    if (!aside?.trim()) { setError("Say why it's being set aside"); return; }
+    const res = await fetch(`/api/emailed-invoices/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set_aside", reason: aside }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { setError(j.error ?? "Couldn't set it aside"); return; }
+    onDone();
+  }
+  async function putBack() {
+    const res = await fetch(`/api/emailed-invoices/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "back" }) });
+    if (res.ok) onDone(); else setError((await res.json().catch(() => ({}))).error ?? "Couldn't put it back");
+  }
+
+  const field = (k: keyof Fields, label: string, type = "text") => (
+    <label className="block"><span className="block text-xs mb-1" style={muted}>{label}</span>
+      <input type={type} inputMode={["net", "vat", "gross"].includes(k) ? "decimal" : undefined} className={inp} style={inpStyle} value={f?.[k] ?? ""} disabled={!waiting} onChange={e => set({ [k]: e.target.value } as Partial<Fields>)} /></label>
+  );
+
+  return (
+    <section className="rounded-lg border p-4 space-y-4" style={card} aria-label="Emailed invoice">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="min-w-0">
+          <h2 className="text-white font-semibold">{inv?.supplier ?? inv?.fromName ?? "Invoice"}{inv?.invoiceNumber ? ` · ${inv.invoiceNumber}` : ""}</h2>
+          {inv && <p className="text-xs" style={muted}>From {inv.fromName ? `${inv.fromName} ` : ""}{inv.fromAddress ? `<${inv.fromAddress}>` : ""} · {day(inv.receivedAt)}{inv.subject ? ` · “${inv.subject}”` : ""}</p>}
+        </div>
+        <button type="button" onClick={onClose} className="text-xs px-3 py-1.5 rounded border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", ...muted }}>Close</button>
+      </div>
+      {!d && !error && <p className="text-sm" style={muted}>Loading…</p>}
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      {inv && f && (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-2">
+            {!fileUrl ? <p className="text-sm" style={muted}>Loading the invoice…</p>
+              : inv.mime === "application/pdf"
+                ? <iframe title={`Invoice ${inv.name}`} src={fileUrl} className="w-full rounded border" style={{ height: 560, borderColor: "var(--psg-card-border)", background: "#fff" }} />
+                // eslint-disable-next-line @next/next/no-img-element -- a stored photo, shown from memory
+                : <img src={fileUrl} alt={`Invoice ${inv.name}`} className="w-full rounded border" style={{ borderColor: "var(--psg-card-border)" }} />}
+            <a href={`/api/emailed-invoices/${id}/file`} target="_blank" rel="noopener" className="text-xs text-blue-400">Open {inv.name} in a new tab</a>
+          </div>
+          <div className="min-w-0 space-y-4">
+            {inv.readError && waiting && <p className="text-xs rounded p-2" style={{ background: "rgba(251,191,36,0.1)", color: "#fbbf24" }}>{inv.readError}</p>}
+            <div className="grid gap-2 grid-cols-2">
+              <div className="col-span-2">{field("supplier", "Supplier")}</div>
+              {field("invoiceNumber", "Invoice number")}
+              {field("poNumber", "Our PO number")}
+              {field("issueDate", "Invoice date", "date")}
+              {field("dueDate", "Due", "date")}
+              {field("net", "Net £")}
+              {field("vat", "VAT £")}
+              {field("gross", "Gross £")}
+              <div className="col-span-2">{field("summary", "What for")}</div>
+            </div>
+
+            {!waiting && (
+              <div className="space-y-2 text-sm">
+                <p className="text-white">{inv.status === "filed" ? `Filed: ${inv.filedNote}` : `Set aside: ${inv.setAsideReason}`}</p>
+                <p className="text-xs" style={muted}>{inv.doneBy ? `By ${inv.doneBy}, ` : ""}{day(inv.doneAt)}</p>
+                {inv.status === "set_aside" && <button type="button" onClick={putBack} className="text-xs px-3 py-1.5 rounded border hover:bg-white/5 text-white" style={{ borderColor: "var(--psg-card-border)" }}>Put it back on the waiting list</button>}
+              </div>
+            )}
+
+            {waiting && !matchFile && (
+              <div className="space-y-3">
+                <fieldset className="space-y-1.5">
+                  <legend className="text-xs mb-1" style={muted}>File it as</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["overhead", "po", "job", "budget"] as const).map(k => (
+                      <label key={k} className="text-xs px-2.5 py-1.5 rounded border cursor-pointer" style={as === k ? { backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" } : { borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
+                        <input type="radio" name={`as-${id}`} className="sr-only" checked={as === k} onChange={() => setAs(k)} />{FILE_AS_LABEL[k]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+
+                {as === "overhead" && <p className="text-xs" style={muted}>Goes on Purchase invoices as received, with its net, VAT and dates.</p>}
+                {as === "po" && (
+                  <div className="space-y-2">
+                    {d.suggestedPos.length > 0 ? (
+                      <div role="radiogroup" aria-label="Suggested purchase orders" className="space-y-1">
+                        {d.suggestedPos.map(p => (
+                          <label key={p.id} className="flex items-start gap-2 text-sm cursor-pointer rounded px-2 py-1.5" style={{ backgroundColor: poId === p.id ? "rgba(91,141,239,0.12)" : undefined }}>
+                            <input type="radio" name={`po-${id}`} checked={poId === p.id} onChange={() => setPoId(p.id)} className="mt-1" />
+                            <span className="min-w-0"><span className="text-white">{p.number}</span> <span style={muted}>· {p.supplier ?? "no supplier"} · {fmtMoney(p.total)}{p.invoiced ? ` (${fmtMoney(p.invoiced)} invoiced)` : ""}{p.jobLabel ? ` · ${p.jobLabel}` : ""}</span>
+                              <span className="block text-xs" style={{ color: "rgb(74,222,128)" }}>{p.why}</span></span>
+                          </label>
+                        ))}
+                      </div>
+                    ) : <p className="text-xs" style={muted}>No PO matches its number or supplier. Find it below, or file it on a job instead.</p>}
+                    <input aria-label="Find another purchase order" className={inp} style={inpStyle} placeholder="Find another PO: number, supplier or job" value={poSearch} onChange={e => setPoSearch(e.target.value)} />
+                    {poSearch.trim() && (
+                      <div className="max-h-48 overflow-auto rounded border" style={{ borderColor: "var(--psg-card-border)" }}>
+                        {poList.map(p => (
+                          <button key={p.id} type="button" onClick={() => { setPoId(p.id); setPoSearch(""); }} className="w-full text-left px-2 py-1.5 text-xs hover:bg-white/10">
+                            <span className="text-white">{p.number}</span> <span style={muted}>· {p.supplier ?? "—"} · {fmtMoney(p.total)}{p.jobLabel ? ` · ${p.jobLabel}` : ""}</span>
+                          </button>
+                        ))}
+                        {!poList.length && <p className="px-2 py-1.5 text-xs" style={muted}>No PO matches.</p>}
+                      </div>
+                    )}
+                    {chosenPo && <p className="text-xs" style={muted}>On {chosenPo.number}{chosenPo.jobLabel ? `; its net goes on job ${chosenPo.jobLabel}'s costs` : " (no job, so no job cost)"}.</p>}
+                  </div>
+                )}
+                {as === "job" && (
+                  <label className="block"><span className="block text-xs mb-1" style={muted}>Job</span>
+                    <select className={inp} style={inpStyle} value={jobId ?? ""} onChange={e => setJobId(e.target.value ? Number(e.target.value) : null)}>
+                      <option value="">Choose the job…</option>
+                      {d.jobs.map(j => <option key={j.id} value={j.id}>{j.number} {j.title}</option>)}
+                    </select>
+                    <span className="block text-xs mt-1" style={muted}>Its net goes on the job&apos;s costs (materials).</span></label>
+                )}
+                {as === "budget" && <p className="text-xs" style={muted}>Reads it against every live show&apos;s budget and suggests the line and spend item.</p>}
+
+                <div className="flex flex-wrap gap-2 items-center">
+                  {as === "budget"
+                    ? <button type="button" disabled={!!busy} onClick={startMatch} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Loading…" : "Match to a show budget"}</button>
+                    : <button type="button" disabled={!!busy || (as === "po" && !poId) || (as === "job" && !jobId)} onClick={() => fileIt()} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy === "filing" ? "Filing…" : "File it"}</button>}
+                  {dirty && <button type="button" onClick={() => void save()} className="text-xs px-3 py-1.5 rounded border text-white" style={{ borderColor: "var(--psg-card-border)" }}>Save details</button>}
+                  {aside == null
+                    ? <button type="button" onClick={() => setAside("")} className="text-xs ml-auto" style={muted}>Set aside…</button>
+                    : <span className="flex gap-1.5 items-center ml-auto">
+                        <input aria-label="Why it's set aside" className={inp} style={{ ...inpStyle, width: 220 }} placeholder="e.g. a statement, already paid" value={aside} onChange={e => setAside(e.target.value)} />
+                        <button type="button" onClick={setAsideNow} className="text-xs px-3 py-1.5 rounded border text-white whitespace-nowrap" style={{ borderColor: "var(--psg-card-border)" }}>Set aside</button>
+                      </span>}
+                </div>
+              </div>
+            )}
+
+            {waiting && matchFile && (
+              <div className="space-y-2">
+                <button type="button" onClick={() => setMatchFile(null)} className="text-xs" style={muted}>← Back to the other choices</button>
+                <InvoiceMatcher initialFile={matchFile} onFiled={x => void fileIt({ expenseId: x.expenseId })} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

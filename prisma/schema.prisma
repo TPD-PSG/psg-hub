@@ -64,78 +64,79 @@ model User {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 
-  tasksAssigned       Task[]               @relation("TaskAssignee")
-  tasksSignoff        Task[]               @relation("TaskSignoff")
-  tasksCreated        Task[]               @relation("TaskCreatedBy")
-  notifications       Notification[]
-  funSubmissions      FunSubmission[]
-  productionTeams     ProductionTeam[]
-  roadmapItems        RoadmapItem[]
-  staffAssignments    StaffAssignment[]
-  helpTicketsCreated  HelpTicket[]         @relation("TicketCreator")
-  helpTicketsAssigned HelpTicket[]         @relation("TicketAssignee")
-  expensesSubmitted   ProductionExpense[]  @relation("ExpenseSubmitter")
-  marketingPosts      MarketingPost[]      @relation("MarketingPostCreator")
-  showReports         ShowReport[]         @relation("ShowReportCreatedBy")
-  variationsRequested BudgetVariation[]    @relation("VariationRequester")
-  variationsApproved  BudgetVariation[]    @relation("VariationApprover")
-  productionNotes     ProductionNote[]
-  meetings            Meeting[]
-  opportunitiesOwned  Opportunity[]        @relation("OpportunityOwner")
-  quotesCreated       Quote[]              @relation("QuoteCreatedBy")
-  jobCostsCreated     JobCost[]            @relation("JobCostCreatedBy")
-  timeEntries         TimeEntry[]          @relation("TimeEntryUser")
-  bdActivities        BDActivity[]         @relation("BDActivityUser")
-  targetClients       Client[]             @relation("ClientTargetOwner")
-  buildParts          BuildPart[]          @relation("BuildParts")
-  posRaised           PurchaseOrder[]      @relation("PORaisedBy")
-  posApproved         PurchaseOrder[]      @relation("POApprovedBy")
-  stockMoves          StockMove[]          @relation("StockMoveUser")
-  spacePosts          SpacePost[]          @relation("SpacePostAuthor")
-  spacePhotos         SpacePhoto[]         @relation("SpacePhotoUploader")
-  buildVotes          BuildVote[]          @relation("BuildVotes")
-  buildChecksDone     BuildCheck[]         @relation("BuildCheckDoneBy")
-  buildChecksRaised   BuildCheck[]         @relation("BuildCheckCreatedBy")
-  jobFilesUploaded    JobFile[]            @relation("JobFileUploader")
-  drawingDecisions    DrawingDecision[]    @relation("DrawingDecisionBy")
-  jobLogs             JobLog[]             @relation("JobLogBy")
-  incidentsReported   Incident[]           @relation("IncidentReporter")
-  incidentsClosed     Incident[]           @relation("IncidentClosedBy")
-  incidentActions     IncidentAction[]     @relation("IncidentActionOwner")
-  machinesTraining    MachineTrainer[]
-  machineInductions   MachineInduction[]   @relation("InductionPerson")
-  inductionsGiven     MachineInduction[]   @relation("InductionTrainer")
-  complianceOwned     ComplianceItem[]     @relation("ComplianceOwner")
-  complianceUploads   ComplianceDocument[] @relation("ComplianceUploader")
-  callSheetRows       CallSheetEntry[]     @relation("CallSheetPerson")
-  callSheetSends      CallSheetSend[]      @relation("CallSheetSender")
-  jobStagesOpened     JobStage[]           @relation("JobStageOpenedBy")
-  jobStagesCompleted  JobStage[]           @relation("JobStageCompletedBy")
-  jobsAsPm            Job[]                @relation("JobPm")
-  termsAcceptances    TermsAcceptance[]
-  mobile              String? // for WhatsApp messages (1 Dec 2026)
-  whatsappOptIn       Boolean              @default(false) // they've chosen to get WhatsApp messages
-  whatsappLogs        WhatsAppLog[]
-  notificationPrefs   NotificationPref[]
+  tasksAssigned        Task[]                @relation("TaskAssignee")
+  tasksSignoff         Task[]                @relation("TaskSignoff")
+  tasksCreated         Task[]                @relation("TaskCreatedBy")
+  notifications        Notification[]
+  funSubmissions       FunSubmission[]
+  productionTeams      ProductionTeam[]
+  roadmapItems         RoadmapItem[]
+  staffAssignments     StaffAssignment[]
+  helpTicketsCreated   HelpTicket[]          @relation("TicketCreator")
+  helpTicketsAssigned  HelpTicket[]          @relation("TicketAssignee")
+  expensesSubmitted    ProductionExpense[]   @relation("ExpenseSubmitter")
+  marketingPosts       MarketingPost[]       @relation("MarketingPostCreator")
+  showReports          ShowReport[]          @relation("ShowReportCreatedBy")
+  variationsRequested  BudgetVariation[]     @relation("VariationRequester")
+  variationsApproved   BudgetVariation[]     @relation("VariationApprover")
+  productionNotes      ProductionNote[]
+  meetings             Meeting[]
+  opportunitiesOwned   Opportunity[]         @relation("OpportunityOwner")
+  quotesCreated        Quote[]               @relation("QuoteCreatedBy")
+  jobCostsCreated      JobCost[]             @relation("JobCostCreatedBy")
+  timeEntries          TimeEntry[]           @relation("TimeEntryUser")
+  bdActivities         BDActivity[]          @relation("BDActivityUser")
+  targetClients        Client[]              @relation("ClientTargetOwner")
+  buildParts           BuildPart[]           @relation("BuildParts")
+  posRaised            PurchaseOrder[]       @relation("PORaisedBy")
+  posApproved          PurchaseOrder[]       @relation("POApprovedBy")
+  stockMoves           StockMove[]           @relation("StockMoveUser")
+  spacePosts           SpacePost[]           @relation("SpacePostAuthor")
+  spacePhotos          SpacePhoto[]          @relation("SpacePhotoUploader")
+  buildVotes           BuildVote[]           @relation("BuildVotes")
+  buildChecksDone      BuildCheck[]          @relation("BuildCheckDoneBy")
+  buildChecksRaised    BuildCheck[]          @relation("BuildCheckCreatedBy")
+  jobFilesUploaded     JobFile[]             @relation("JobFileUploader")
+  drawingDecisions     DrawingDecision[]     @relation("DrawingDecisionBy")
+  jobLogs              JobLog[]              @relation("JobLogBy")
+  incidentsReported    Incident[]            @relation("IncidentReporter")
+  incidentsClosed      Incident[]            @relation("IncidentClosedBy")
+  incidentActions      IncidentAction[]      @relation("IncidentActionOwner")
+  machinesTraining     MachineTrainer[]
+  machineInductions    MachineInduction[]    @relation("InductionPerson")
+  inductionsGiven      MachineInduction[]    @relation("InductionTrainer")
+  complianceOwned      ComplianceItem[]      @relation("ComplianceOwner")
+  complianceUploads    ComplianceDocument[]  @relation("ComplianceUploader")
+  callSheetRows        CallSheetEntry[]      @relation("CallSheetPerson")
+  callSheetSends       CallSheetSend[]       @relation("CallSheetSender")
+  jobStagesOpened      JobStage[]            @relation("JobStageOpenedBy")
+  jobStagesCompleted   JobStage[]            @relation("JobStageCompletedBy")
+  jobsAsPm             Job[]                 @relation("JobPm")
+  termsAcceptances     TermsAcceptance[]
+  mobile               String? // for WhatsApp messages (1 Dec 2026)
+  whatsappOptIn        Boolean               @default(false) // they've chosen to get WhatsApp messages
+  whatsappLogs         WhatsAppLog[]
+  notificationPrefs    NotificationPref[]
   // Microsoft Teams (2 Dec 2026): set when the PSG Hub app is installed in their Teams, so the Hub
   // can message them there (lib/teams.ts)
-  teamsConversationId String?
-  teamsServiceUrl     String?
-  teamsLinkedAt       DateTime?
+  teamsConversationId  String?
+  teamsServiceUrl      String?
+  teamsLinkedAt        DateTime?
   // Holidays (resource planning, Dec 2026): who approves their leave (none = the admins) and their
   // days a year (none = the Hub's default, Setting "leaveDefaultAllowance")
-  leaveApproverId     Int?
-  leaveApprover       User?                @relation("LeaveApprover", fields: [leaveApproverId], references: [id], onDelete: SetNull)
-  leaveApprovees      User[]               @relation("LeaveApprover")
-  leaveAllowance      Float?
-  leaveRequests       LeaveRequest[]       @relation("LeaveOwner")
-  leaveDecided        LeaveRequest[]       @relation("LeaveDecider")
-  teamsLogs           TeamsLog[]
-  meetingPolls        MeetingPoll[]        @relation("MeetingPollOwner")
+  leaveApproverId      Int?
+  leaveApprover        User?                 @relation("LeaveApprover", fields: [leaveApproverId], references: [id], onDelete: SetNull)
+  leaveApprovees       User[]                @relation("LeaveApprover")
+  leaveAllowance       Float?
+  leaveRequests        LeaveRequest[]        @relation("LeaveOwner")
+  leaveDecided         LeaveRequest[]        @relation("LeaveDecider")
+  teamsLogs            TeamsLog[]
+  meetingPolls         MeetingPoll[]         @relation("MeetingPollOwner")
   meetingPollTemplates MeetingPollTemplate[]
   whatsNewSeenAt       DateTime? // last opened What's new (the dot on Help)
   whatsNewSends        WhatsNewSend[]
-  meetingPollInvites  MeetingPollInvitee[]
+  meetingPollInvites   MeetingPollInvitee[]
+  emailedInvoicesDone  EmailedInvoice[]      @relation("EmailedInvoiceDoneBy")
 }
 
 model Production {
@@ -211,7 +212,7 @@ model Production {
   crewJobs             CrewJob[]
   documentFolders      DocumentFolder[]
   staffingCosters      StaffingCoster[] // crew costings, signed off before booking (3 Dec 2026)
-  meetingPolls        MeetingPoll[]
+  meetingPolls         MeetingPoll[]
 }
 
 model PerformanceSchedule {
@@ -1143,21 +1144,22 @@ model ProductionKeyDate {
 }
 
 model CompanyInvoice {
-  id          Int         @id @default(autoincrement())
-  type        String // sales | purchase
-  reference   String?
-  description String
-  party       String // client (sales) or supplier (purchase)
-  production  String? // free-text production name, for context
-  netAmount   Float       @default(0)
-  vatAmount   Float       @default(0)
-  issueDate   DateTime?
-  dueDate     DateTime?
-  status      String      @default("draft") // draft | sent | received | overdue | paid
-  notes       String?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  rentalHire  RentalHire? // raised from a hire (PSG Rentals & Crew)
+  id             Int             @id @default(autoincrement())
+  type           String // sales | purchase
+  reference      String?
+  description    String
+  party          String // client (sales) or supplier (purchase)
+  production     String? // free-text production name, for context
+  netAmount      Float           @default(0)
+  vatAmount      Float           @default(0)
+  issueDate      DateTime?
+  dueDate        DateTime?
+  status         String          @default("draft") // draft | sent | received | overdue | paid
+  notes          String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  rentalHire     RentalHire? // raised from a hire (PSG Rentals & Crew)
+  emailedInvoice EmailedInvoice? // the emailed invoice it was filed from (its PDF)
 }
 
 model ProductionExpense {
@@ -1398,9 +1400,9 @@ model ToolboxTalkSignature {
 }
 
 model Meeting {
-  id              Int        @id @default(autoincrement())
+  id              Int           @id @default(autoincrement())
   productionId    Int
-  production      Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  production      Production    @relation(fields: [productionId], references: [id], onDelete: Cascade)
   title           String
   meetingDate     DateTime
   location        String?
@@ -1410,9 +1412,9 @@ model Meeting {
   transcript      String? // what was said (recorded live, pasted, or from a Zoom/Teams/Word transcript file)
   recordingUrl    String? // link to the recording (Zoom cloud, Teams, OneDrive…)
   createdByUserId Int?
-  createdByUser   User?      @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
+  createdByUser   User?         @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
   tasks           Task[]
   polls           MeetingPoll[]
 
@@ -1924,17 +1926,18 @@ model JobStage {
 }
 
 model JobCost {
-  id          Int      @id @default(autoincrement())
-  jobId       Int
-  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  date        DateTime
-  description String
-  supplier    String?
-  category    String? // materials, hire, transport, subcontract, other
-  amount      Float // net of VAT
-  createdById Int?
-  createdBy   User?    @relation("JobCostCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt   DateTime @default(now())
+  id             Int             @id @default(autoincrement())
+  jobId          Int
+  job            Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  date           DateTime
+  description    String
+  supplier       String?
+  category       String? // materials, hire, transport, subcontract, other
+  amount         Float // net of VAT
+  createdById    Int?
+  createdBy      User?           @relation("JobCostCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+  emailedInvoice EmailedInvoice? // the supplier invoice it came from
 
   @@index([jobId])
 }
@@ -2054,30 +2057,31 @@ model StockMove {
 
 // Purchase orders: draft → awaiting_approval (over the limit) / approved → ordered → delivered; or cancelled
 model PurchaseOrder {
-  id            Int                 @id @default(autoincrement())
-  number        String              @unique // PO-2026-001
-  entityId      Int?
-  entity        Entity?             @relation(fields: [entityId], references: [id], onDelete: SetNull)
-  jobId         Int?
-  job           Job?                @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  supplierId    Int?
-  supplier      Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  supplierName  String? // when the supplier isn't in the Hub's list
-  status        String              @default("draft")
-  notes         String?
-  raisedById    Int?
-  raisedBy      User?               @relation("PORaisedBy", fields: [raisedById], references: [id], onDelete: SetNull)
-  approvedById  Int?
-  approvedBy    User?               @relation("POApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
-  approvedAt    DateTime?
-  orderedAt     DateTime?
-  deliveredAt   DateTime?
-  inSage        Boolean             @default(false)
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
-  lines         PurchaseOrderLine[]
-  stockMoves    StockMove[]
-  partMaterials BuildPartMaterial[]
+  id              Int                 @id @default(autoincrement())
+  number          String              @unique // PO-2026-001
+  entityId        Int?
+  entity          Entity?             @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  jobId           Int?
+  job             Job?                @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  supplierId      Int?
+  supplier        Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierName    String? // when the supplier isn't in the Hub's list
+  status          String              @default("draft")
+  notes           String?
+  raisedById      Int?
+  raisedBy        User?               @relation("PORaisedBy", fields: [raisedById], references: [id], onDelete: SetNull)
+  approvedById    Int?
+  approvedBy      User?               @relation("POApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt      DateTime?
+  orderedAt       DateTime?
+  deliveredAt     DateTime?
+  inSage          Boolean             @default(false)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  lines           PurchaseOrderLine[]
+  stockMoves      StockMove[]
+  partMaterials   BuildPartMaterial[]
+  emailedInvoices EmailedInvoice[] // supplier invoices filed against it (5 Dec 2026)
 
   @@index([jobId])
   @@index([entityId, status])
@@ -2829,8 +2833,8 @@ model RentalProduct {
   units           RentalUnit[]
   packageItems    RentalPackageItem[]
   hireLines       RentalHireLine[]
-  accessories     RentalAccessory[] @relation("AccessoryMain") // what goes out with it (5 Dec 2026)
-  accessoryOf     RentalAccessory[] @relation("AccessoryItem") // products it goes out with
+  accessories     RentalAccessory[]   @relation("AccessoryMain") // what goes out with it (5 Dec 2026)
+  accessoryOf     RentalAccessory[]   @relation("AccessoryItem") // products it goes out with
   subHires        RentalSubHire[]
   checks          RentalCheck[] // inspections every unit of it needs (3 Dec 2026)
 
@@ -3955,9 +3959,9 @@ model MeetingPoll {
   autoRemind      Boolean              @default(true)
   remindedAt      DateTime?
   // Stage 5: the Teams or Zoom meeting the Hub made (so it can move or delete it): provider, its id, who hosts it
-  onlineProvider String?
-  onlineId       String?
-  onlineHost     String?
+  onlineProvider  String?
+  onlineId        String?
+  onlineHost      String?
   // Round 4 audit: the link voters (vote keys "k:…") the organiser ticked to get the confirmed invite (JSON list)
   linkInvites     String               @default("[]")
   createdAt       DateTime             @default(now())
@@ -4063,4 +4067,54 @@ model WhatsNewSend {
   sentAt DateTime @default(now())
 
   @@unique([userId, week])
+}
+
+// Invoices emailed to the finance mailboxes (5 Dec 2026): finance@ (company overheads), project.invoices@
+// (show budgets), workshop.invoices@ (TWS purchase orders and jobs). The import reads each PDF or photo,
+// and it waits here until someone with Finance checks it and files it (or sets it aside).
+model EmailedInvoice {
+  id               Int             @id @default(autoincrement())
+  mailbox          String // finance | project | workshop
+  messageId        String // the email's Graph id
+  attachmentName   String
+  subject          String?
+  fromAddress      String?
+  fromName         String?
+  receivedAt       DateTime
+  name             String // file name
+  mime             String
+  size             Int             @default(0)
+  file             String          @default("") // base64 when the file isn't in R2
+  fileKey          String?
+  // What was read from it (all editable before filing)
+  supplier         String?
+  invoiceNumber    String?
+  poNumber         String?
+  issueDate        DateTime?
+  dueDate          DateTime?
+  net              Float?
+  vat              Float?
+  gross            Float?
+  summary          String?
+  readError        String? // couldn't be read: fill it in by hand
+  status           String          @default("waiting") // waiting | filed | set_aside
+  filedAs          String? // budget | po | job | overhead
+  filedNote        String? // where it went, in words
+  expenseId        Int? // budget: the spend item (a plain id: the budget keeps its own copy)
+  purchaseOrderId  Int?
+  purchaseOrder    PurchaseOrder?  @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  jobCostId        Int?            @unique
+  jobCost          JobCost?        @relation(fields: [jobCostId], references: [id], onDelete: SetNull)
+  companyInvoiceId Int?            @unique
+  companyInvoice   CompanyInvoice? @relation(fields: [companyInvoiceId], references: [id], onDelete: SetNull)
+  setAsideReason   String?
+  doneById         Int?
+  doneBy           User?           @relation("EmailedInvoiceDoneBy", fields: [doneById], references: [id], onDelete: SetNull)
+  doneAt           DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([messageId, attachmentName])
+  @@index([status, mailbox])
+  @@index([purchaseOrderId])
 }

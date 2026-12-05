@@ -11,6 +11,7 @@ import { useExpenseDocs, useInvoiceTodos, useProdSpend } from "./financeHooks";
 import InvoiceTodoTab from "./InvoiceTodoTab";
 import RentalsFlagsTab from "./RentalsFlagsTab";
 import MatchInvoicesTab from "./MatchInvoicesTab";
+import EmailedInvoicesTab from "./EmailedInvoicesTab";
 import InvoicesTable from "./InvoicesTable";
 import ExpensesTable from "./ExpensesTable";
 import ProdSpendTab from "./ProdSpendTab";
@@ -29,13 +30,13 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
   const [invoices, setInvoices] = useState<Invoice[]>(initial?.invoices ?? []);
   const [expenses, setExpenses] = useState<Expense[]>(initial?.expenses ?? []);
   const [productions, setProductions] = useState<Production[]>(initial?.productions ?? []);
-  const [tab, setTab] = useState<"sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match">("sales");
+  const [tab, setTab] = useState<"sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match" | "emailed">("sales");
 
   // Sync tab with URL search param so sidebar nav links work
   useEffect(() => {
     const t = searchParams.get("tab");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the ?tab= in the address when the sidebar link changes it
-    if (t === "purchase" || t === "expenses" || t === "todo" || t === "rentals" || t === "prod-spend" || t === "match") setTab(t);
+    if (t === "purchase" || t === "expenses" || t === "todo" || t === "rentals" || t === "prod-spend" || t === "match" || t === "emailed") setTab(t);
     else setTab("sales");
   }, [searchParams]);
 
@@ -164,7 +165,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
     setShowForm(true);
   }
 
-  function switchTab(t: "sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match") {
+  function switchTab(t: "sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match" | "emailed") {
     setTab(t);
     setFilterStatus("all");
     setSelectedInv(null);
@@ -198,7 +199,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
             {overdueCount > 0 && <span className="ml-2 text-red-400">{overdueCount} overdue</span>}
           </p>
         </div>
-        {tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && tab !== "match" && (
+        {tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && tab !== "match" && tab !== "emailed" && (
           <button onClick={openNew} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>
             + {tab === "sales" ? "Sales Invoice" : tab === "purchase" ? "Purchase Invoice" : "Expense"}
           </button>
@@ -209,13 +210,13 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       <div className="flex items-center gap-4 flex-wrap">
         {/* Scrolls sideways on a phone rather than cutting tabs off (round 4 audit) */}
         <div role="tablist" aria-label="Finance" className="flex rounded-lg border overflow-x-auto max-w-full" style={{ borderColor: "var(--psg-card-border)" }}>
-          {(["sales", "purchase", "expenses", "todo", "rentals", "prod-spend", "match"] as const).map(t => (
+          {(["sales", "purchase", "expenses", "todo", "rentals", "prod-spend", "match", "emailed"] as const).map(t => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => switchTab(t)} className="px-4 py-1.5 text-sm transition-colors whitespace-nowrap shrink-0" style={{ backgroundColor: tab === t ? "var(--psg-blue)" : "transparent", color: tab === t ? "#fff" : "var(--psg-muted)" }}>
-              {t === "sales" ? "Sales Invoices" : t === "purchase" ? "Purchase Invoices" : t === "expenses" ? "Expenses" : t === "todo" ? "Invoice To-Do" : t === "rentals" ? "Rentals & Crew" : t === "prod-spend" ? "Production Expenses" : "Match invoices"}
+              {t === "sales" ? "Sales Invoices" : t === "purchase" ? "Purchase Invoices" : t === "expenses" ? "Expenses" : t === "todo" ? "Invoice To-Do" : t === "rentals" ? "Rentals & Crew" : t === "prod-spend" ? "Production Expenses" : t === "match" ? "Match invoices" : "Emailed invoices"}
             </button>
           ))}
         </div>
-        {tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && tab !== "match" && (
+        {tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && tab !== "match" && tab !== "emailed" && (
           <div className="flex gap-1 flex-wrap">
             <button onClick={() => setFilterStatus("all")} className="px-3 py-1 rounded text-xs transition-colors" style={{ backgroundColor: filterStatus === "all" ? "rgba(255,255,255,0.1)" : "transparent", color: "var(--psg-muted)" }}>All</button>
             {(tab === "expenses" ? EXPENSE_STATUSES : invStatuses).map(s => (
@@ -236,7 +237,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       {tab === "rentals" && <RentalsFlagsTab />}
 
       {/* Invoice Table */}
-      {tab !== "expenses" && tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && tab !== "match" && (
+      {tab !== "expenses" && tab !== "todo" && tab !== "rentals" && tab !== "prod-spend" && tab !== "match" && tab !== "emailed" && (
         <InvoicesTable tab={tab} visibleInv={visibleInv} invStatuses={invStatuses} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} />
       )}
 
@@ -250,6 +251,9 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
 
       {/* ── MATCH INVOICES: supplier invoices onto show budgets (Dec 2026) ── */}
       {tab === "match" && <MatchInvoicesTab />}
+
+      {/* ── EMAILED INVOICES: from finance@, project.invoices@, workshop.invoices@ (5 Dec 2026) ── */}
+      {tab === "emailed" && <EmailedInvoicesTab onFiled={reloadAll} />}
 
       {/* Invoice detail panel */}
       {selectedInv && (

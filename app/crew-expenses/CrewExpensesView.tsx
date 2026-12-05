@@ -4,7 +4,7 @@
 // query (crew see the question) or reject. Staff can add one for someone, e.g. from their invoice.
 import { useCallback, useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
-import { downloadExpenseSheetPDF, downloadExpenseSheetXLSX } from "@/lib/crewExpenseSheetPdf";
+import { downloadExpenseSheetPDF } from "@/lib/crewExpenseSheetPdf";
 
 type Claim = {
   id: number; crew: string; kind: string; kindLabel: string; description: string; shift: string | null; date: string | null;
@@ -109,7 +109,6 @@ function GroupActions({ g, pct, onDone }: { g: Group; pct: number; onDone: () =>
   return (
     <div className="px-4 pt-3 flex flex-wrap gap-2 items-center">
       <button type="button" onClick={() => void downloadExpenseSheetPDF({ project: g.project, for: g.for, items: approved }, pct)} className="text-xs px-3 py-1.5 rounded border text-white" style={{ borderColor: "var(--psg-card-border)" }}>Expenses sheet (PDF)</button>
-      <button type="button" onClick={() => void downloadExpenseSheetXLSX({ project: g.project, for: g.for, items: approved }, pct)} className="text-xs px-3 py-1.5 rounded border text-white" style={{ borderColor: "var(--psg-card-border)" }}>Expenses sheet (Excel)</button>
       {g.toBill > 0 && <button type="button" disabled={busy} onClick={() => void bill()} className="text-xs px-3 py-1.5 rounded text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Adding…" : `Put ${g.toBill} on the client's bill (+${pct}%)`}</button>}
       {msg && <p role={msg.ok ? "status" : "alert"} className={`text-xs ${msg.ok ? "" : "text-red-400"}`} style={msg.ok ? { color: "#86efac" } : undefined}>{msg.text}</p>}
     </div>

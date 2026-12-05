@@ -6,7 +6,8 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { mailConfigured, sendEmail } from "@/lib/mail";
 import { showWhere, type AskViewer } from "@/lib/askData";
-import { bestSlot, isExpired, lengthText, pollIcs, sameName, scoreSlots, slotText, votingState, whereLine, type Answer } from "./meetingPollsCore.ts";
+import { LENGTHS, STARTER_TEMPLATES, bestSlot, cleanName, cleanTemplateInvitees, isWhere, daySpan, isExpired, lengthText, pollIcs, sameName, scoreSlots, slotText, votingState, whereLine, type Answer, type BusyItem } from "./meetingPollsCore.ts";
+import { notify } from "@/lib/clientPortal";
 
 export const newPollCode = () => crypto.randomBytes(24).toString("base64url");
 
@@ -228,3 +229,104 @@ export async function syncShowMeeting(p: PollRow): Promise<void> {
   }
   if (p.eventId || p.meetingId) await prisma.meetingPoll.update({ where: { id: p.id }, data: { meetingId: null, eventId: null } });
 }
+
+// ── Stage 4: busy times ─────────────────────────────────────────────────────
+
+/**
+ * What the Hub knows each person is doing between two moments: holidays and leave (pending ones as
+ * "maybe"), staff bookings on shows (whole days), the schedule of shows they're on the team of, and
+ * other confirmed meeting polls they're in. Leave shows only as "Away", never its kind or note.
+ */
+export async function busyFor(userIds: number[], from: Date, to: Date, exceptPollId?: number): Promise<BusyItem[]> {
+  const ids = [...new Set(userIds)].slice(0, 80);
+  if (!ids.length) return [];
+  const names = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map(u => [u.id, u.name]));
+  const out: BusyItem[] = [];
+  const dayFrom = new Date(from.getTime() - 86_400_000), dayTo = new Date(to.getTime() + 86_400_000);
+
+  const leave = await prisma.leaveRequest.findMany({ where: { userId: { in: ids }, status: { in: ["approved", "pending"] }, startDate: { lte: dayTo }, endDate: { gte: dayFrom } }, select: { userId: true, startDate: true, endDate: true, startHalf: true, endHalf: true, status: true } });
+  for (const l of leave) out.push({ userId: l.userId, name: names.get(l.userId) ?? "", ...daySpan(l.startDate, l.endDate, l.startHalf, l.endHalf), what: "Away", ...(l.status === "pending" ? { maybe: true } : {}) });
+
+  const booked = await prisma.staffAssignment.findMany({ where: { userId: { in: ids }, startDate: { lte: dayTo }, endDate: { gte: dayFrom } }, select: { userId: true, startDate: true, endDate: true, activityType: true, production: { select: { name: true } } } });
+  for (const b of booked) out.push({ userId: b.userId, name: names.get(b.userId) ?? "", ...daySpan(b.startDate, b.endDate), what: b.production.name + (b.activityType ? `: ${b.activityType}` : "") });
+
+  const team = await prisma.productionTeam.findMany({ where: { userId: { in: ids } }, select: { userId: true, productionId: true } });
+  const pids = [...new Set(team.map(t => t.productionId))];
+  if (pids.length) {
+    const events = await prisma.event.findMany({ where: { productionId: { in: pids }, startAt: { lt: to }, endAt: { gt: from } }, select: { productionId: true, title: true, startAt: true, endAt: true, production: { select: { name: true } } } });
+    for (const e of events) for (const t of team.filter(t => t.productionId === e.productionId)) out.push({ userId: t.userId, name: names.get(t.userId) ?? "", start: e.startAt.toISOString(), end: e.endAt.toISOString(), what: `${e.production.name}: ${e.title}` });
+  }
+
+  const polls = await prisma.meetingPoll.findMany({ where: { status: "confirmed", ...(exceptPollId ? { id: { not: exceptPollId } } : {}), OR: [{ ownerId: { in: ids } }, { invitees: { some: { userId: { in: ids } } } }] }, select: { title: true, lengthMins: true, ownerId: true, confirmedSlotId: true, slots: { select: { id: true, startAt: true } }, invitees: { select: { userId: true } } } });
+  for (const p of polls) {
+    const slot = p.slots.find(s => s.id === p.confirmedSlotId);
+    if (!slot || slot.startAt >= to || slot.startAt.getTime() + p.lengthMins * 60_000 <= from.getTime()) continue;
+    const who = new Set([p.ownerId, ...p.invitees.map(i => i.userId).filter((x): x is number => !!x)].filter(id => ids.includes(id)));
+    for (const userId of who) out.push({ userId, name: names.get(userId) ?? "", start: slot.startAt.toISOString(), end: new Date(slot.startAt.getTime() + p.lengthMins * 60_000).toISOString(), what: `Meeting: ${p.title}` });
+  }
+  return out.filter(i => new Date(i.start) < to && new Date(i.end) > from);
+}
+
+// ── Stage 4: reminders ──────────────────────────────────────────────────────
+
+export type RemindResult = { hub: number; emailed: number; failed: number; noEmail: string[]; mailOn: boolean };
+
+/** Nudge everyone invited who hasn't voted: Hub people in the Hub, others by email with the link. */
+export async function remindNonVoters(p: PollRow): Promise<RemindResult> {
+  const voted = new Set(p.votes.map(v => v.voterKey));
+  const linkNames = [...new Map(p.votes.filter(v => v.voterKey.startsWith("k:")).map(v => [v.voterKey, v.name])).values()];
+  const waiting = p.invitees.filter(i => i.userId ? !voted.has(`u:${i.userId}`) : !linkNames.some(n => sameName(n, i.name)));
+  const res: RemindResult = { hub: 0, emailed: 0, failed: 0, noEmail: [], mailOn: mailConfigured() };
+  const closes = p.closesAt ? ` Voting closes ${p.closesAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.` : "";
+  const hubIds = waiting.map(i => i.userId).filter((x): x is number => !!x && x !== p.ownerId);
+  if (hubIds.length) { await notify(hubIds, { kind: "meeting_poll", title: `Reminder: vote on a time for ${p.title}`, body: `Say which times work for you.${closes}`, link: `/meeting-polls/${p.id}` }).catch(() => null); res.hub = hubIds.length; }
+  for (const i of waiting.filter(i => !i.userId)) {
+    if (!i.email || !p.linkOn) { res.noEmail.push(i.name); continue; }
+    if (!res.mailOn) continue;
+    const link = `${ORIGIN()}/p/${p.code}`;
+    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px">
+      <p>Hi ${esc(i.name.split(/\s+/)[0])},</p><p>${esc(p.owner.name)} is finding a time for <strong>${esc(p.title)}</strong>${p.production ? ` (${esc(p.production.name)})` : ""} and hasn't had your answers yet.${esc(closes)}</p>
+      <p><a href="${link}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Say which times work</a></p>
+      <p style="color:#5f626a;font-size:12px">No login needed. Sent from the PSG Hub · Production Solutions Group.</p></div>`;
+    try { await sendEmail({ to: i.email, subject: `Reminder: when can you make ${p.title}?`, html }); res.emailed++; }
+    catch (e) { res.failed++; console.error("[meeting polls] reminder", e instanceof Error ? e.message : e); }
+  }
+  await prisma.meetingPoll.update({ where: { id: p.id }, data: { remindedAt: new Date() } });
+  return res;
+}
+
+// ── Stage 4: templates ──────────────────────────────────────────────────────
+
+/** The three starters (Toby's list), made once; admins can then edit or delete them. */
+export async function ensureStarterTemplates() {
+  const key = "meetingPollStartersMade";
+  if (await prisma.setting.findUnique({ where: { key } })) return;
+  await prisma.$transaction([
+    prisma.meetingPollTemplate.createMany({ data: STARTER_TEMPLATES.map(t => ({ ownerId: null, title: t.title, lengthMins: t.lengthMins, whereKind: t.whereKind, forProduction: t.forProduction })) }),
+    prisma.setting.create({ data: { key, value: new Date().toISOString() } }),
+  ]).catch(() => null); // made at the same moment by someone else: fine
+}
+
+export const canEditTemplate = (t: { ownerId: number | null }, v: { userId: number; role: string }) => (t.ownerId == null ? v.role === "admin" : t.ownerId === v.userId || v.role === "admin");
+
+export async function templatesFor(v: { userId: number; role: string }) {
+  await ensureStarterTemplates();
+  const rows = await prisma.meetingPollTemplate.findMany({ where: { OR: [{ ownerId: null }, { ownerId: v.userId }] }, orderBy: [{ ownerId: "asc" }, { title: "asc" }] });
+  return rows.map(t => ({ id: t.id, title: t.title, lengthMins: t.lengthMins, whereKind: t.whereKind, whereText: t.whereText, note: t.note, forProduction: t.forProduction,
+    invitees: (() => { try { return JSON.parse(t.invitees); } catch { return []; } })(), shared: t.ownerId == null, canEdit: canEditTemplate(t, v) }));
+}
+
+/** The fields a template keeps, cleaned (shared with PATCH). */
+export function templateData(b: Record<string, unknown>) {
+  const title = cleanName(b.title).slice(0, 120);
+  return {
+    title,
+    lengthMins: LENGTHS.includes(Number(b.lengthMins)) ? Number(b.lengthMins) : 60,
+    whereKind: isWhere(b.whereKind) ? b.whereKind : "teams",
+    whereText: typeof b.whereText === "string" && b.whereText.trim() ? b.whereText.trim().slice(0, 300) : null,
+    note: typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 1000) : null,
+    invitees: JSON.stringify(cleanTemplateInvitees(b.invitees)),
+    forProduction: b.forProduction === true,
+  };
+}
+

@@ -132,6 +132,7 @@ model User {
   leaveDecided        LeaveRequest[]       @relation("LeaveDecider")
   teamsLogs           TeamsLog[]
   meetingPolls        MeetingPoll[]        @relation("MeetingPollOwner")
+  meetingPollTemplates MeetingPollTemplate[]
   meetingPollInvites  MeetingPollInvitee[]
 }
 
@@ -3927,6 +3928,9 @@ model MeetingPoll {
   meetingId       Int?
   meeting         Meeting?             @relation(fields: [meetingId], references: [id], onDelete: SetNull)
   eventId         Int?
+  // Stage 4: remind people who haven't voted (by hand, or the day before voting closes)
+  autoRemind      Boolean              @default(true)
+  remindedAt      DateTime?
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
   slots           MeetingPollSlot[]
@@ -3976,4 +3980,23 @@ model MeetingPollVote {
 
   @@unique([slotId, voterKey])
   @@index([pollId])
+}
+
+// Meeting poll templates (stage 4): the shared starters (no owner; admins edit them) and anyone's own.
+// `invitees` is JSON: [{ userId?, name, email?, mustAttend }].
+model MeetingPollTemplate {
+  id            Int      @id @default(autoincrement())
+  ownerId       Int?
+  owner         User?    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title         String
+  lengthMins    Int      @default(60)
+  whereKind     String   @default("teams")
+  whereText     String?
+  note          String?
+  invitees      String   @default("[]")
+  forProduction Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([ownerId])
 }

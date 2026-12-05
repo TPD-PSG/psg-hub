@@ -89,6 +89,14 @@ export default function PollResults({ initial }: { initial: Results }) {
   const offAsk = (what: string) => p.status === "confirmed"
     ? `${what}? The meeting at ${chosen ? slotText(chosen.startAt, p.lengthMins) : "the chosen time"} is called off: everyone emailed the invite gets a cancellation, and Hub people are told.`
     : undefined;
+  async function remind() {
+    const j = await call(`/api/meeting-polls/${p.id}/remind`, "POST");
+    if (!j) return;
+    setR(j);
+    const m = j.reminded as { hub: number; emailed: number; failed: number; noEmail: string[]; mailOn: boolean };
+    const parts = [m.hub ? `${m.hub} told in the Hub` : null, m.emailed ? `${m.emailed} emailed the link` : null, m.failed ? `${m.failed} email${m.failed === 1 ? "" : "s"} didn't send` : null].filter(Boolean);
+    setSent(`${parts.length ? `Reminder sent: ${parts.join(", ")}.` : "Everyone invited has voted, or there was no one to remind."}${m.noEmail.length ? ` No email for ${m.noEmail.join(", ")}: remind them yourself.` : ""}${!m.mailOn && !m.hub ? " Email isn't set up on this Hub." : ""}`);
+  }
   async function remove() {
     if (!(await confirmDialog("Delete this poll, its votes and its link? This can't be undone.", { confirmLabel: "Delete", danger: true }))) return;
     if (await call(`/api/meeting-polls/${p.id}`, "DELETE")) router.push("/meeting-polls");
@@ -256,6 +264,7 @@ export default function PollResults({ initial }: { initial: Results }) {
             <div className="rounded-xl border p-4 space-y-2" style={card}>
               <h2 className="text-sm font-bold text-white">Poll</h2>
               <div className="flex flex-wrap gap-2">
+                {p.status === "open" && r.voting.open && r.people.some(x => !x.voted) && <button type="button" disabled={busy} onClick={remind} className={btn} style={line}>Remind non-voters</button>}
                 {p.status === "open" && best && <button type="button" disabled={busy} onClick={() => openConfirm(best.id)} className="text-sm font-semibold px-3 py-1.5 rounded" style={{ backgroundColor: "rgba(52,211,153,0.2)", color: "#6ee7b7" }}>Pick the best time</button>}
                 {p.status !== "open" && <button type="button" disabled={busy} onClick={() => change({ action: "reopen" }, offAsk("Reopen voting"))} className={btn} style={line}>Reopen voting</button>}
                 {p.status !== "cancelled" && <button type="button" disabled={busy} onClick={() => change({ action: "cancel" }, offAsk("Cancel the meeting") ?? "Cancel this poll? Voting stops; you can reopen it.")} className={btn} style={line}>{p.status === "confirmed" ? "Cancel meeting" : "Cancel poll"}</button>}

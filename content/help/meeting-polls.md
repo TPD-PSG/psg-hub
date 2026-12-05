@@ -15,8 +15,16 @@ Open it from **Calendar → Meeting polls**.
 
 PSG staff can make polls. Choose **New internal meeting**, or **New for a production** if the meeting is about a show.
 
-1. **The meeting.** Give it a name and say how long it is and where it happens: Teams, Zoom, in person or by phone. You can add a link, an address or a note for voters. To fill these in quickly, start from **Production meeting**, **Design meeting** or **Internal team meeting**.
+1. **The meeting.** Give it a name and say how long it is and where it happens: Teams, Zoom, in person or by phone. You can add a link, an address or a note for voters. To fill these in quickly, start from a template (see **Templates** below).
 2. **Times to offer.** Tap the times that could work in the week grid. It has a row every half hour from 08:00 to 19:00, in UK time. Use the arrows to offer times in later weeks too. If the time you want isn't in the grid, use **Add a time row**.
+
+   Once you've added people from the Hub, times when some of them are busy turn amber, with the number of people busy. Hover over a time to see who and why. Busy means:
+   - away (approved leave, or leave waiting for approval)
+   - booked on a show that day
+   - on the schedule of a show they're on the team for
+   - already in a meeting confirmed from another poll
+
+   It's a warning only. You can still offer the time.
 3. **Who's invited.** You can add:
    - people from the Hub, who can vote inside the Hub and get a notification
    - anyone else, by name (their email is optional)
@@ -26,8 +34,30 @@ PSG staff can make polls. Choose **New internal meeting**, or **New for a produc
    - a time when voting closes
    - whether people can answer **If need be**
    - whether voters can see each other's answers
+   - if voting closes at a set time, whether to remind people automatically (on by default)
 
 Press **Create poll and get link**.
+
+## Templates
+
+A template fills in a poll's name, length, where, note and people. You still pick the times each time.
+
+- Everyone has three shared templates: **Production meeting**, **Design meeting** and **Internal team meeting**.
+- To make your own, fill in the form and press **Save as a template**. Or go to **Meeting polls → Templates → + New template**.
+- Your own templates are yours only. Admins can also tick **Template for everyone** to share one.
+- On the **Templates** page, press **Use** to start a poll from one, **Edit** to change it, or **Delete**. Only admins can change or delete the shared ones.
+
+## Reminding people who haven't voted
+
+On the poll page, press **Remind non-voters** while voting is open:
+
+- Hub people who haven't voted get a notification.
+- People outside the Hub who have an email address get an email with the voting link. Anyone with no email is named, so you can remind them yourself.
+- People who voted on the link under the name you invited them by count as voted.
+
+You can send a reminder at most once every 6 hours.
+
+If voting closes at a set time and automatic reminders are on, the Hub sends the same reminder once, about a day before voting closes.
 
 ## Polls for a show
 
@@ -102,9 +132,4 @@ Polls, their votes and their links are deleted 90 days after the last time offer
 
 ## Coming next
 
-These are planned for later:
-
-- warnings about busy times
-- reminders to people who haven't voted
-- your own templates
-- Teams and Zoom links made for you
+Planned for later: Teams and Zoom links made for you when you pick the time.

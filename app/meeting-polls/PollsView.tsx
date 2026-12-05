@@ -42,6 +42,7 @@ export default function PollsView({ initial }: { initial: PollList | null }) {
           <div className="flex flex-wrap gap-2">
             <Link href="/meeting-polls/new" className="text-sm font-semibold px-3 py-2 rounded-lg" style={{ backgroundColor: "var(--psg-blue)", color: "#fff" }}>New internal meeting</Link>
             <Link href="/meeting-polls/new?for=production" className="text-sm font-semibold px-3 py-2 rounded-lg border text-white" style={card}>New for a production</Link>
+            <Link href="/meeting-polls/templates" className="text-sm px-3 py-2 rounded-lg border" style={{ ...card, ...muted }}>Templates</Link>
           </div>
         )}
       </div>

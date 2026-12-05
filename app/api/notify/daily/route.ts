@@ -11,7 +11,8 @@ import { ukDay, daysUntilUk } from "@/lib/dateRules";
 import { incidentRef } from "@/lib/incidentsCore";
 import { deliver } from "@/lib/notifyPrefs";
 import { startFeeds } from "@/lib/tenderFeeds";
-import { deleteOldPolls } from "@/lib/meetingPolls";
+import { deleteOldPolls, loadPoll, remindNonVoters } from "@/lib/meetingPolls";
+import { dueAutoReminder } from "@/lib/meetingPollsCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
@@ -384,6 +385,11 @@ async function runDaily(req: NextRequest): Promise<Response> {
 
   // Meeting polls: links and votes go 90 days after the poll's last time
   await section("old meeting polls", async () => { await deleteOldPolls(now); });
+  // Meeting polls: remind people who haven't voted, the day before voting closes
+  await section("meeting poll reminders", async () => {
+    const soon = await prisma.meetingPoll.findMany({ where: { status: "open", autoRemind: true, closesAt: { gt: now, lte: new Date(now.getTime() + 36 * 3_600_000) } }, select: { id: true, status: true, autoRemind: true, closesAt: true, remindedAt: true } });
+    for (const s of soon.filter(x => dueAutoReminder(x, now))) { const p = await loadPoll({ id: s.id }); if (p) await remindNonVoters(p); }
+  });
 
   // ── 5. SQLite backup to Cloudflare R2 ────────────────────────────────────
   let backupResult: Record<string, unknown> = { skipped: true };

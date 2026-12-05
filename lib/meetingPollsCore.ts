@@ -168,3 +168,58 @@ export function pollIcs(o: { id: number; seq: number; title: string; start: Date
   ];
   return lines.map(fold).join("\r\n") + "\r\n";
 }
+
+// ── Stage 4: busy times, reminders, templates ───────────────────────────────
+
+export type BusyItem = { userId: number; name: string; start: string; end: string; what: string; maybe?: boolean };
+
+/** Who's busy during a time offered: anything that overlaps it at all. */
+export function busyDuring(start: Date | string, lengthMins: number, items: BusyItem[]): BusyItem[] {
+  const s = new Date(start).getTime(), e = s + lengthMins * 60_000;
+  return items.filter(i => new Date(i.start).getTime() < e && new Date(i.end).getTime() > s);
+}
+
+/** "Sam (Away), Jo (Beau: Tech)" for a cell's tooltip; each person once. */
+export function busyText(items: BusyItem[]): string {
+  const by = new Map<string, string[]>();
+  for (const i of items) by.set(i.name, [...(by.get(i.name) ?? []), i.what + (i.maybe ? "?" : "")]);
+  return [...by].map(([n, w]) => `${n} (${[...new Set(w)].join("; ")})`).join(", ");
+}
+
+/** A whole UK day (or half of one) as a span of time: from the start of `from` to the end of `to`. */
+export function daySpan(from: Date | string, to: Date | string, startHalf = false, endHalf = false): { start: string; end: string } {
+  const f = ukDay(from), t = ukDay(to);
+  const start = ukMoment(f, startHalf ? "12:00" : "00:00")!;
+  const endDay = new Date(`${t}T12:00:00Z`); endDay.setUTCDate(endDay.getUTCDate() + 1);
+  const end = endHalf ? ukMoment(t, "12:00")! : ukMoment(endDay.toISOString().slice(0, 10), "00:00")!;
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+/** Reminders: not more than one every 6 hours by hand. */
+export const REMIND_GAP_MS = 6 * 3_600_000;
+export const canRemindNow = (remindedAt: Date | string | null, now = new Date()) => !remindedAt || now.getTime() - new Date(remindedAt).getTime() >= REMIND_GAP_MS;
+
+/** The daily job reminds once, in the day before voting closes. */
+export function dueAutoReminder(p: { status: string; autoRemind: boolean; closesAt: Date | string | null; remindedAt: Date | string | null; linkOn?: boolean }, now = new Date()): boolean {
+  if (p.status !== "open" || !p.autoRemind || !p.closesAt) return false;
+  const left = new Date(p.closesAt).getTime() - now.getTime();
+  if (left <= 0 || left > 36 * 3_600_000) return false;
+  return !p.remindedAt || now.getTime() - new Date(p.remindedAt).getTime() > 24 * 3_600_000;
+}
+
+export type TemplateInvitee = { userId?: number; name: string; email?: string; mustAttend: boolean };
+/** A template's people, cleaned: Hub people by account, anyone else by name (email optional). */
+export function cleanTemplateInvitees(raw: unknown): TemplateInvitee[] {
+  if (!Array.isArray(raw)) return [];
+  const out: TemplateInvitee[] = [];
+  for (const r of raw.slice(0, MAX_INVITEES)) {
+    const i = (r ?? {}) as Record<string, unknown>;
+    const name = cleanName(i.name);
+    const userId = Number(i.userId);
+    if (Number.isInteger(userId) && userId > 0) { if (!out.some(x => x.userId === userId)) out.push({ userId, name: name || "Hub person", mustAttend: i.mustAttend === true }); continue; }
+    if (!name) continue;
+    const email = typeof i.email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.email.trim()) ? i.email.trim().slice(0, 200) : undefined;
+    out.push({ name, ...(email ? { email } : {}), mustAttend: i.mustAttend === true });
+  }
+  return out;
+}

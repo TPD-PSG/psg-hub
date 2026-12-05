@@ -4,8 +4,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { askViewer, showWhere } from "@/lib/askData";
 import { notify } from "@/lib/clientPortal";
-import { newPollCode } from "@/lib/meetingPolls";
-import { LENGTHS, MAX_INVITEES, STARTER_TEMPLATES, cleanName, cleanSlots, isWhere, scoreSlots, bestSlot } from "@/lib/meetingPollsCore";
+import { newPollCode, templatesFor } from "@/lib/meetingPolls";
+import { LENGTHS, MAX_INVITEES, cleanName, cleanSlots, isWhere, scoreSlots, bestSlot } from "@/lib/meetingPollsCore";
 
 export const dynamic = "force-dynamic";
 const isStaff = (role: string) => role === "admin" || role === "member";
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
   if (pid) return NextResponse.json({ polls, canCreate: true });
   const productions = await prisma.production.findMany({ where: showWhere(v, false), select: { id: true, name: true }, orderBy: { name: "asc" }, take: 500 });
   const people = await prisma.user.findMany({ where: { deactivatedAt: null, role: { in: ["admin", "member", "freelancer"] } }, select: { id: true, name: true, role: true }, orderBy: { name: "asc" } });
-  return NextResponse.json({ polls, canCreate: true, productions, people, templates: STARTER_TEMPLATES, me: v.userId });
+  return NextResponse.json({ polls, canCreate: true, productions, people, templates: await templatesFor(v), me: v.userId, admin: v.role === "admin" });
 }
 
 export async function POST(req: Request) {
@@ -86,7 +86,7 @@ export async function POST(req: Request) {
       whereText: typeof b.whereText === "string" && b.whereText.trim() ? b.whereText.trim().slice(0, 300) : null,
       note: typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 1000) : null,
       closesAt: closesAt && !isNaN(closesAt.getTime()) ? closesAt : null,
-      ifNeedBe: b.ifNeedBe !== false, showVotes: b.showVotes !== false,
+      ifNeedBe: b.ifNeedBe !== false, showVotes: b.showVotes !== false, autoRemind: b.autoRemind !== false,
       slots: { create: slots.map(startAt => ({ startAt })) },
       invitees: { create: invitees },
     },

@@ -126,7 +126,7 @@ export default function ReportsTab({ prod }: TabProps) {
   }
 
   // Report emails that could be for this show or another of the same name, waiting for a choice
-  type Waiting = { messageId: string; subject: string; from: string | null; receivedAt: string | null; choices: { id: number; name: string; place: string | null }[] };
+  type Waiting = { messageId: string; subject: string; from: string | null; receivedAt: string | null; choices: { id: number; name: string; place: string | null; hidden?: boolean }[] };
   const [waiting, setWaiting] = useState<{ items: Waiting[]; canChoose: boolean }>({ items: [], canChoose: false });
   const [filing, setFiling] = useState<string | null>(null);
   const [waitMsg, setWaitMsg] = useState<string | null>(null);
@@ -284,13 +284,14 @@ export default function ReportsTab({ prod }: TabProps) {
           </p>
           {waiting.canChoose ? (
             <div className="flex flex-wrap gap-2">
-              {[...w.choices].sort((a, b) => Number(b.id === prod.id) - Number(a.id === prod.id)).map(c => (
+              {[...w.choices].filter(c => !c.hidden).sort((a, b) => Number(b.id === prod.id) - Number(a.id === prod.id)).map(c => (
                 <button key={c.id} type="button" disabled={!!filing} onClick={() => fileWaiting(w, c.id)}
                   className="text-sm px-3 py-1.5 rounded font-medium hover:opacity-90 disabled:opacity-50"
                   style={c.id === prod.id ? { backgroundColor: "var(--psg-blue)" } : { border: "1px solid rgba(255,255,255,0.3)", color: "#fff" }}>
                   {filing === w.messageId ? "Filing…" : c.id === prod.id ? `This show${c.place ? ` (${c.place})` : ""}` : `${c.name}${c.place ? ` at ${c.place}` : " (the other one)"}`}
                 </button>
               ))}
+              {w.choices.some(c => c.hidden) && <span className="text-xs self-center" style={{ color: "var(--psg-muted)" }}>If it&rsquo;s for the other {prod.name.trim()}, ask an admin to file it.</span>}
             </div>
           ) : (
             <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Someone at PSG will choose.</p>

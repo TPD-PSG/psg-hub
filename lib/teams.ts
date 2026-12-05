@@ -111,13 +111,15 @@ export async function postToChannels(events: Note[]) {
 export const testChannel = (c: { id: number; webhookUrl: string }) => post(c, { kind: "test", title: "Test from the PSG Hub", body: "This channel will get the notifications ticked for it in Hub Settings.", link: "/admin/settings" });
 
 // ── Messages from Teams to the Hub (the app being installed, or someone writing to it) ────────
-let keys: { list: Jwk[]; until: number } | null = null;
-async function botKeys() {
-  if (keys && keys.until > Date.now()) return keys.list;
+let keys: { list: Jwk[]; until: number; at: number } | null = null;
+async function botKeys(refresh = false) {
+  // A token with a key we don't know: fetch Microsoft's keys again, but at most every 5 minutes, so
+  // junk tokens can't make the Hub fetch them on every call (round 4 audit)
+  if (keys && (refresh ? Date.now() - keys.at < 5 * 60_000 : keys.until > Date.now())) return keys.list;
   const conf = await (await fetch("https://login.botframework.com/v1/.well-known/openidconfiguration", { signal: AbortSignal.timeout(15_000) })).json() as { jwks_uri: string };
   if (!/^https:\/\/login\.botframework\.com\//.test(conf.jwks_uri)) throw new Error("unexpected keys link");
   const d = await (await fetch(conf.jwks_uri, { signal: AbortSignal.timeout(15_000) })).json() as { keys: Jwk[] };
-  keys = { list: d.keys, until: Date.now() + 24 * 3600_000 };
+  keys = { list: d.keys, until: Date.now() + 24 * 3600_000, at: Date.now() };
   return keys.list;
 }
 
@@ -133,8 +135,9 @@ type Activity = {
 export async function handleTeamsActivity(authHeader: string | null, a: Activity): Promise<number> {
   if (!teamsConfigured()) return 503;
   const serviceUrl = a.serviceUrl ?? "";
+  if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authHeader ?? "")) return 401; // not a token at all: no need to fetch keys
   let check = verifyBotToken(authHeader, { keys: await botKeys(), appId: process.env.TEAMS_BOT_APP_ID!, serviceUrl });
-  if (!check.ok && check.reason === "unknown key") { keys = null; check = verifyBotToken(authHeader, { keys: await botKeys(), appId: process.env.TEAMS_BOT_APP_ID!, serviceUrl }); }
+  if (!check.ok && check.reason === "unknown key") { check = verifyBotToken(authHeader, { keys: await botKeys(true), appId: process.env.TEAMS_BOT_APP_ID!, serviceUrl }); }
   if (!check.ok) return 401;
   if (!isServiceUrl(serviceUrl)) return 400;
   const tenant = a.channelData?.tenant?.id ?? a.conversation?.tenantId;

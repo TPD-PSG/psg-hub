@@ -1,5 +1,13 @@
 [
  {
+  "key": "poll-link-invite-tick",
+  "shippedAt": "2026-12-05T21:00:00Z",
+  "area": "calendar",
+  "title": "You choose which link voters get the meeting invite",
+  "summary": "People who vote on a poll's link now only get the confirmed invite and its Teams or Zoom link if you tick Send them the invite under their email. Everyone you invited still gets it.",
+  "link": "/meeting-polls"
+ },
+ {
   "key": "reports-which-show-banner",
   "shippedAt": "2026-12-05T20:30:00Z",
   "area": "productions",

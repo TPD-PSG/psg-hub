@@ -4,13 +4,17 @@
 // tabs), and Claude answers from what comes back.
 
 export type AskTool = "find_shows" | "budgets" | "schedule" | "who_is_booked";
-export type AskViewerShape = { role: string; hidden: Set<string> };
+/** `shows` false: no Productions module in the Hub, so no show look-ups either (round 4 audit). */
+export type AskViewerShape = { role: string; hidden: Set<string>; shows?: boolean };
 
 /** The look-ups this person may use: budgets only if their Budget tab isn't hidden; bookings for PSG staff. */
 export function toolsFor(v: AskViewerShape): AskTool[] {
   if (v.role === "client") return [];
-  const out: AskTool[] = ["find_shows", "schedule"];
-  if (!v.hidden.has("budget")) out.push("budgets");
+  const out: AskTool[] = [];
+  if (v.shows !== false) {
+    out.push("find_shows", "schedule");
+    if (!v.hidden.has("budget")) out.push("budgets");
+  }
   if (v.role === "admin" || v.role === "member") out.push("who_is_booked");
   return out;
 }

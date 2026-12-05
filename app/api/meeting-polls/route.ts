@@ -47,7 +47,7 @@ export async function POST(req: Request) {
   const v = await askViewer();
   if (!v) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isStaff(v.role)) return NextResponse.json({ error: "Only PSG staff can make meeting polls" }, { status: 403 });
-  const b = await req.json().catch(() => ({}));
+  const b = (await req.json().catch(() => null)) ?? {};
   const title = cleanName(typeof b.title === "string" ? b.title : "").slice(0, 120);
   if (!title) return NextResponse.json({ error: "Give the meeting a name" }, { status: 400 });
   const lengthMins = LENGTHS.includes(Number(b.lengthMins)) ? Number(b.lengthMins) : 60;

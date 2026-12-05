@@ -3937,6 +3937,8 @@ model MeetingPoll {
   onlineProvider String?
   onlineId       String?
   onlineHost     String?
+  // Round 4 audit: the link voters (vote keys "k:…") the organiser ticked to get the confirmed invite (JSON list)
+  linkInvites     String               @default("[]")
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
   slots           MeetingPollSlot[]

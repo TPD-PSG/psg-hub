@@ -14,6 +14,8 @@ async function who(slug: string) {
   if (!u?.id) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   const space = await spaceBySlug(slug).catch(() => null);
   if (!space || space.kind === "rentals") return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  // Lessons are for the workshop's own staff, as the Lessons page is (round 4 audit)
+  if (u.role !== "admin" && u.role !== "member") return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   if (!(await canSeeSpace({ id: Number(u.id), role: u.role ?? "member" }, space.id))) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   const user = await prisma.user.findUnique({ where: { id: Number(u.id) }, select: { id: true, preferences: true } });
   if (!user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };

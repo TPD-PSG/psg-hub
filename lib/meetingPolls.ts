@@ -13,10 +13,10 @@ import { notify } from "@/lib/clientPortal";
 export const newPollCode = () => crypto.randomBytes(24).toString("base64url");
 
 export const POLL_INCLUDE = {
-  owner: { select: { id: true, name: true, email: true } },
+  owner: { select: { id: true, name: true, email: true, deactivatedAt: true } },
   production: { select: { id: true, name: true, logoUrl: true } },
   slots: { orderBy: { startAt: "asc" as const } },
-  invitees: { orderBy: { id: "asc" as const }, include: { user: { select: { id: true, name: true, email: true } } } },
+  invitees: { orderBy: { id: "asc" as const }, include: { user: { select: { id: true, name: true, email: true, deactivatedAt: true } } } },
   votes: true,
 } as const;
 export type PollRow = NonNullable<Awaited<ReturnType<typeof loadPoll>>>;
@@ -34,9 +34,15 @@ export async function canOpenPoll(p: { ownerId: number; productionId: number | n
 }
 export const canRunPoll = (p: { ownerId: number }, me: { userId: number; role: string }) => me.role === "admin" || p.ownerId === me.userId;
 
-/** A link voter is an outside invitee if their emails match or their names do. */
+/** A link voter is an outside invitee if their emails match; by name only when the invitee has no email
+ *  (round 4 audit: typing someone else's name mustn't count as them). */
 const isSamePerson = (v: { name: string; email: string | null }, i: { name: string; email: string | null }) =>
-  (!!v.email && !!i.email && v.email.toLowerCase() === i.email.trim().toLowerCase()) || sameName(v.name, i.name);
+  i.email?.trim() ? !!v.email && v.email.toLowerCase() === i.email.trim().toLowerCase() : sameName(v.name, i.name);
+
+/** The link voters the organiser ticked to get the confirmed invite (round 4 audit). */
+export function linkInviteKeys(p: { linkInvites?: string | null }): Set<string> {
+  try { const a = JSON.parse(p.linkInvites ?? "[]"); return new Set(Array.isArray(a) ? a.filter((k): k is string => typeof k === "string" && k.startsWith("k:")) : []); } catch { return new Set(); }
+}
 
 /** Which vote keys count as each must-attend person: their Hub key, and (outside people) any link vote under their name. */
 function mustKeys(p: PollRow) {
@@ -54,11 +60,12 @@ export function pollResults(p: PollRow, me: { userId: number; role: string }) {
   const scores = scoreSlots(p.slots, p.votes, must);
   const best = bestSlot(scores);
   // People who voted, by key, with their answers
-  const rows = new Map<string, { key: string; name: string; email: string | null; userId: number | null; inviteeId: number | null; must: boolean; voted: boolean; answers: Record<number, Answer> }>();
+  const rows = new Map<string, { key: string; name: string; email: string | null; userId: number | null; inviteeId: number | null; must: boolean; voted: boolean; answers: Record<number, Answer>; invite?: boolean }>();
   // Emails typed on the link only go to whoever runs the poll
   const showEmails = canRunPoll(p, me);
+  const ticked = linkInviteKeys(p);
   for (const v of p.votes) {
-    const r = rows.get(v.voterKey) ?? { key: v.voterKey, name: v.name, email: showEmails && v.voterKey.startsWith("k:") ? v.email : null, userId: v.userId, inviteeId: null, must: false, voted: true, answers: {} };
+    const r = rows.get(v.voterKey) ?? { key: v.voterKey, name: v.name, email: showEmails && v.voterKey.startsWith("k:") ? v.email : null, userId: v.userId, inviteeId: null, must: false, voted: true, answers: {}, ...(showEmails && v.voterKey.startsWith("k:") && v.email ? { invite: ticked.has(v.voterKey) } : {}) };
     r.answers[v.slotId] = v.answer as Answer;
     rows.set(v.voterKey, r);
   }
@@ -67,7 +74,7 @@ export function pollResults(p: PollRow, me: { userId: number; role: string }) {
     const name = i.user?.name ?? i.name;
     const key = i.userId ? `u:${i.userId}` : [...rows.values()].find(r => r.inviteeId == null && r.key.startsWith("k:") && isSamePerson({ name: r.name, email: p.votes.find(v => v.voterKey === r.key)?.email ?? null }, i))?.key;
     const r = key ? rows.get(key) : undefined;
-    if (r) { r.inviteeId = i.id; r.must = i.mustAttend; r.name = name; }
+    if (r) { r.inviteeId = i.id; r.must = i.mustAttend; r.name = name; delete r.invite; } // invited already: gets it anyway
     else rows.set(`i:${i.id}`, { key: `i:${i.id}`, name, email: null, userId: i.userId, inviteeId: i.id, must: i.mustAttend, voted: false, answers: {} });
   }
   const people = [...rows.values()].sort((a, b) => Number(b.must) - Number(a.must) || Number(b.voted) - Number(a.voted) || a.name.localeCompare(b.name));
@@ -143,18 +150,21 @@ const ORIGIN = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutio
 /** Everyone the invite email goes to: the organiser and everyone invited who has an email, once each. */
 export function inviteRecipients(p: PollRow) {
   const out = new Map<string, { name: string; email: string; userId: number | null }>();
-  const add = (name: string, email: string | null | undefined, userId: number | null) => {
+  const add = (name: string, email: string | null | undefined, userId: number | null, gone?: Date | null) => {
     const e = email?.trim().toLowerCase();
+    if (gone) return; // people who've left PSG aren't sent it
     if (e && !out.has(e)) out.set(e, { name, email: e, userId });
   };
   // Stage 5: a Teams meeting the Hub made is already in its host's Outlook calendar, so they don't need the invite too
   const hostHasIt = p.onlineProvider === "teams" && !!p.onlineHost && p.onlineHost.toLowerCase() === p.owner.email?.trim().toLowerCase();
-  if (!hostHasIt) add(p.owner.name, p.owner.email, p.owner.id);
-  for (const i of p.invitees) add(i.user?.name ?? i.name, i.user?.email ?? i.email, i.userId);
-  // People who answered on the link with their email, unless they said No to the chosen time
+  if (!hostHasIt) add(p.owner.name, p.owner.email, p.owner.id, p.owner.deactivatedAt);
+  for (const i of p.invitees) add(i.user?.name ?? i.name, i.user?.email ?? i.email, i.userId, i.user?.deactivatedAt);
+  // People who answered on the link with their email: only those the organiser ticked (round 4 audit),
+  // and not if they said No to the chosen time
+  const ticked = linkInviteKeys(p);
   const seen = new Set<string>();
   for (const v of p.votes) {
-    if (!v.voterKey.startsWith("k:") || !v.email || seen.has(v.voterKey)) continue;
+    if (!v.voterKey.startsWith("k:") || !v.email || seen.has(v.voterKey) || !ticked.has(v.voterKey)) continue;
     seen.add(v.voterKey);
     const said = p.votes.find(x => x.voterKey === v.voterKey && x.slotId === p.confirmedSlotId)?.answer;
     if (said !== "no") add(v.name, v.email, null);
@@ -254,9 +264,12 @@ export async function syncShowMeeting(p: PollRow): Promise<void> {
  * "maybe"), staff bookings on shows (whole days), the schedule of shows they're on the team of, and
  * other confirmed meeting polls they're in. Leave shows only as "Away", never its kind or note.
  */
-export async function busyFor(userIds: number[], from: Date, to: Date, exceptPollId?: number): Promise<BusyItem[]> {
+export async function busyFor(userIds: number[], from: Date, to: Date, exceptPollId?: number, viewer?: AskViewer): Promise<BusyItem[]> {
   const ids = [...new Set(userIds)].slice(0, 80);
   if (!ids.length) return [];
+  // Round 4 audit: shows the person asking can't open are just "Busy", and other people's meetings just "Meeting"
+  const canSee = viewer ? new Set((await prisma.production.findMany({ where: showWhere(viewer, null), select: { id: true } })).map(p => p.id)) : null;
+  const showName = (id: number, text: string) => (!canSee || canSee.has(id) ? text : "Busy");
   const names = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map(u => [u.id, u.name]));
   const out: BusyItem[] = [];
   const dayFrom = new Date(from.getTime() - 86_400_000), dayTo = new Date(to.getTime() + 86_400_000);
@@ -264,14 +277,14 @@ export async function busyFor(userIds: number[], from: Date, to: Date, exceptPol
   const leave = await prisma.leaveRequest.findMany({ where: { userId: { in: ids }, status: { in: ["approved", "pending"] }, startDate: { lte: dayTo }, endDate: { gte: dayFrom } }, select: { userId: true, startDate: true, endDate: true, startHalf: true, endHalf: true, status: true } });
   for (const l of leave) out.push({ userId: l.userId, name: names.get(l.userId) ?? "", ...daySpan(l.startDate, l.endDate, l.startHalf, l.endHalf), what: "Away", ...(l.status === "pending" ? { maybe: true } : {}) });
 
-  const booked = await prisma.staffAssignment.findMany({ where: { userId: { in: ids }, startDate: { lte: dayTo }, endDate: { gte: dayFrom } }, select: { userId: true, startDate: true, endDate: true, activityType: true, production: { select: { name: true } } } });
-  for (const b of booked) out.push({ userId: b.userId, name: names.get(b.userId) ?? "", ...daySpan(b.startDate, b.endDate), what: b.production.name + (b.activityType ? `: ${b.activityType}` : "") });
+  const booked = await prisma.staffAssignment.findMany({ where: { userId: { in: ids }, startDate: { lte: dayTo }, endDate: { gte: dayFrom } }, select: { userId: true, startDate: true, endDate: true, activityType: true, productionId: true, production: { select: { name: true } } } });
+  for (const b of booked) out.push({ userId: b.userId, name: names.get(b.userId) ?? "", ...daySpan(b.startDate, b.endDate), what: showName(b.productionId, b.production.name + (b.activityType ? `: ${b.activityType}` : "")) });
 
   const team = await prisma.productionTeam.findMany({ where: { userId: { in: ids } }, select: { userId: true, productionId: true } });
   const pids = [...new Set(team.map(t => t.productionId))];
   if (pids.length) {
     const events = await prisma.event.findMany({ where: { productionId: { in: pids }, startAt: { lt: to }, endAt: { gt: from } }, select: { productionId: true, title: true, startAt: true, endAt: true, production: { select: { name: true } } } });
-    for (const e of events) for (const t of team.filter(t => t.productionId === e.productionId)) out.push({ userId: t.userId, name: names.get(t.userId) ?? "", start: e.startAt.toISOString(), end: e.endAt.toISOString(), what: `${e.production.name}: ${e.title}` });
+    for (const e of events) for (const t of team.filter(t => t.productionId === e.productionId)) out.push({ userId: t.userId, name: names.get(t.userId) ?? "", start: e.startAt.toISOString(), end: e.endAt.toISOString(), what: showName(e.productionId, `${e.production.name}: ${e.title}`) });
   }
 
   const polls = await prisma.meetingPoll.findMany({ where: { status: "confirmed", ...(exceptPollId ? { id: { not: exceptPollId } } : {}), OR: [{ ownerId: { in: ids } }, { invitees: { some: { userId: { in: ids } } } }] }, select: { title: true, lengthMins: true, ownerId: true, confirmedSlotId: true, slots: { select: { id: true, startAt: true } }, invitees: { select: { userId: true } } } });
@@ -279,7 +292,8 @@ export async function busyFor(userIds: number[], from: Date, to: Date, exceptPol
     const slot = p.slots.find(s => s.id === p.confirmedSlotId);
     if (!slot || slot.startAt >= to || slot.startAt.getTime() + p.lengthMins * 60_000 <= from.getTime()) continue;
     const who = new Set([p.ownerId, ...p.invitees.map(i => i.userId).filter((x): x is number => !!x)].filter(id => ids.includes(id)));
-    for (const userId of who) out.push({ userId, name: names.get(userId) ?? "", start: slot.startAt.toISOString(), end: new Date(slot.startAt.getTime() + p.lengthMins * 60_000).toISOString(), what: `Meeting: ${p.title}` });
+    const inIt = !viewer || viewer.role === "admin" || p.ownerId === viewer.userId || p.invitees.some(i => i.userId === viewer.userId);
+    for (const userId of who) out.push({ userId, name: names.get(userId) ?? "", start: slot.startAt.toISOString(), end: new Date(slot.startAt.getTime() + p.lengthMins * 60_000).toISOString(), what: inIt ? `Meeting: ${p.title}` : "Meeting" });
   }
   return out.filter(i => new Date(i.start) < to && new Date(i.end) > from);
 }
@@ -292,7 +306,7 @@ export type RemindResult = { hub: number; emailed: number; failed: number; noEma
 export async function remindNonVoters(p: PollRow): Promise<RemindResult> {
   const voted = new Set(p.votes.map(v => v.voterKey));
   const linkNames = [...new Map(p.votes.filter(v => v.voterKey.startsWith("k:")).map(v => [v.voterKey, v.name])).values()];
-  const waiting = p.invitees.filter(i => i.userId ? !voted.has(`u:${i.userId}`) : !linkNames.some(n => sameName(n, i.name)));
+  const waiting = p.invitees.filter(i => !i.user?.deactivatedAt).filter(i => i.userId ? !voted.has(`u:${i.userId}`) : !linkNames.some(n => sameName(n, i.name)));
   const res: RemindResult = { hub: 0, emailed: 0, failed: 0, noEmail: [], mailOn: mailConfigured() };
   const closes = p.closesAt ? ` Voting closes ${p.closesAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.` : "";
   const hubIds = waiting.map(i => i.userId).filter((x): x is number => !!x && x !== p.ownerId);

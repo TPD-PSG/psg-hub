@@ -504,7 +504,7 @@ function SignOff({ c, panel, setPanel, form, setForm, approvers, act, U }: {
           {c.status !== "sent" && c.status !== "signed_off" && <>
             <button type="button" style={btnLine} onClick={() => setPanel("client")}>Send to the producer</button>
             <button type="button" style={btnLine} onClick={() => setPanel("psg")}>Ask someone at PSG</button>
-            <button type="button" style={btnLine} onClick={() => setPanel("manual")}>Agreed outside the Hub</button>
+            {c.canRecordAgreed && <button type="button" style={btnLine} onClick={() => setPanel("manual")}>Agreed outside the Hub</button>}
           </>}
           {c.status === "sent" && c.link && <button type="button" style={btnLine} onClick={() => copy(c.link!)}>Copy the producer&apos;s link</button>}
           {c.status === "sent" && <button type="button" style={btnLine} onClick={() => act(`${U}/send`, "DELETE")}>Take it back</button>}

@@ -20,6 +20,8 @@ export function isServiceUrl(u: string) {
 /** Shown instead of a webhook link (it's a secret: anyone with it can post). */
 export const maskWebhook = (u: string) => `${hostOf(u) ?? "link"} …${u.slice(-6)}`;
 
+// Card text shows markdown: text from outside (show report notes, names) mustn't become a link (round 4 audit)
+const plain = (t: string) => t.replace(/\]\s*\(/g, "] (").replace(/<(https?:)/gi, "‹$1");
 const absolute = (link: string | null | undefined, origin: string) => (link ? (link.startsWith("http") ? link : `${origin}${link}`) : origin);
 
 /** The card the Hub sends to Teams: heading, details, and a button to open it in the Hub. */
@@ -28,8 +30,8 @@ export function hubCard(n: { title: string; body?: string | null; link?: string 
     $schema: "http://adaptivecards.io/schemas/adaptive-card.json", type: "AdaptiveCard", version: "1.4",
     body: [
       { type: "TextBlock", text: "PSG Hub", size: "Small", isSubtle: true, spacing: "None" },
-      { type: "TextBlock", text: n.title.slice(0, 200), weight: "Bolder", size: "Medium", wrap: true },
-      ...(n.body ? [{ type: "TextBlock", text: n.body.replace(/[ \t\r]+/g, " ").replace(/ *\n[\s]*/g, "\n\n").trim().slice(0, 1000), wrap: true }] : []),
+      { type: "TextBlock", text: plain(n.title.slice(0, 200)), weight: "Bolder", size: "Medium", wrap: true },
+      ...(n.body ? [{ type: "TextBlock", text: plain(n.body.replace(/[ \t\r]+/g, " ").replace(/ *\n[\s]*/g, "\n\n").trim().slice(0, 1000)), wrap: true }] : []),
     ],
     actions: [{ type: "Action.OpenUrl", title: "Open in the PSG Hub", url: absolute(n.link, origin) }],
   };

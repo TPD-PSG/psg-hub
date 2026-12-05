@@ -69,7 +69,8 @@ export default () => run("build-recap", async ({ db, users, login, results }) =>
     ok(d.pages.join() === "planner,quotes" && d.lessons.length === 1 && d.lessons[0].text.startsWith("CNC ply") && d.lessons[0].job === "Recap test palace", "it shows this workshop's lessons (not problems or other workshops')");
     const prefs = JSON.parse((await db.user.findUnique({ where: { id: member.id }, select: { preferences: true } })).preferences);
     ok(prefs.lessonBanner["recap-test"].length === 2, "saved with your preferences");
-    ok((await json(await f(B))).pages.length === 0, "it's per person");
+    ok((await a(B)).ok && (await json(await a(B))).pages.length === 0, "it's per person");
+    ok((await f(B)).status === 403, "freelancers don't get it (round 4: lessons are for staff)");
     d = await json(await post(m, B, { pages: [] }, "PUT"));
     ok(d.pages.length === 0 && !("recap-test" in JSON.parse((await db.user.findUnique({ where: { id: member.id }, select: { preferences: true } })).preferences).lessonBanner), "untick everything to turn it off");
     ok([401, 403].includes((await c(B)).status), "clients don't get it");

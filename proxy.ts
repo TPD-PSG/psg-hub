@@ -23,6 +23,7 @@ const RULES: Rule[] = [
   { prefixes: ["/api/entities"], write: ["bd"], read: ["bd", "productions", "finance"] },
   { prefixes: ["/api/invoices", "/api/invoice-todos", "/api/finance", "/api/expenses"], write: ["finance"] },
   { prefixes: ["/api/extract-invoice", "/api/spend-documents"], write: ["finance", "productions"] },
+  { prefixes: ["/api/invoice-match"], write: ["finance", "productions"], staff: true },
   { prefixes: ["/api/sales"], write: ["sales"] },
   { prefixes: ["/api/marketing"], write: ["marketing"] },
   { prefixes: ["/api/roadmap"], write: ["roadmap"] },

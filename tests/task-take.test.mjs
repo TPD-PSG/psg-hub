@@ -29,8 +29,9 @@ export default () => run("task-take", async ({ db, users, login, results }) => {
 
     let r = await m(`/api/tasks/${free.id}/take`, { method: "POST" });
     ok(r.ok && (await db.task.findUnique({ where: { id: free.id } })).assigneeUserId === member.id, "Take it gives the task to whoever pressed it");
-    r = await f(`/api/tasks/${free.id}/take`, { method: "POST" });
+    r = await a(`/api/tasks/${free.id}/take`, { method: "POST" });
     ok(r.status === 409 && (await db.task.findUnique({ where: { id: free.id } })).assigneeUserId === member.id, "once taken, nobody else can take it");
+    ok((await f(`/api/tasks/${free.id}/take`, { method: "POST" })).status === 403, "freelancers can't take the team's tasks (round 4)");
     ok((await m(`/api/tasks/${named.id}/take`, { method: "POST" })).status === 409, "a task given to a typed name can't be taken");
     ok((await m(`/api/tasks/${elsewhere.id}/take`, { method: "POST" })).status === 403, "a task on someone else's production can't be taken");
     const c = await login(client.email);

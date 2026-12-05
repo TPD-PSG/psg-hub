@@ -20,6 +20,7 @@ function KindPicker({ catalogue, value, onChange }: { catalogue: TeamsData["cata
   const areas = [...new Set(catalogue.map(k => k.area))];
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      <p className="text-xs sm:col-span-2" style={{ color: "#fcd34d" }}>Everyone in the channel sees what&rsquo;s posted, whatever they can open in the Hub. Only tick budget, leave or show report notifications for a channel of people who should see them.</p>
       {areas.map(area => (
         <fieldset key={area}>
           <legend className="text-xs uppercase tracking-wide mb-1" style={muted}>{area}</legend>

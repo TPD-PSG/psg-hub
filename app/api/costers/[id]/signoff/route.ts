@@ -11,6 +11,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if ("error" in r) return r.error;
   const c = r.coster;
   if (c.status === "signed_off") return NextResponse.json({ error: "It's already signed off" }, { status: 409 });
+  // Round 4 audit: not while it's out for sign-off (take it back first), and only admins, people who
+  // can set up productions, or the named approver can record an outside agreement
+  if (c.status === "sent") return NextResponse.json({ error: "It's waiting for sign-off. Take it back first if it was agreed another way." }, { status: 409 });
+  if (r.user.role !== "admin" && !r.user.canSetup && r.user.userId !== c.approverId) return NextResponse.json({ error: "Ask an admin or the person who signs off costers to record this" }, { status: 403 });
   if (!costerTotals(parseContent(c.content)).rows.length) return NextResponse.json({ error: "Add some positions first" }, { status: 400 });
   const b = await req.json().catch(() => ({}));
   const agreedBy = typeof b.agreedBy === "string" && b.agreedBy.trim() ? b.agreedBy.trim().slice(0, 80) : null;

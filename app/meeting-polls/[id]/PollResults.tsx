@@ -9,7 +9,7 @@ import Link from "next/link";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { ANSWER_LABEL, WHERE_LABEL, lengthText, slotText, type Answer, type WhereKind } from "@/lib/meetingPollsCore";
 
-type Person = { key: string; name: string; email?: string | null; userId: number | null; inviteeId: number | null; must: boolean; voted: boolean; answers: Record<number, Answer> };
+type Person = { key: string; name: string; email?: string | null; userId: number | null; inviteeId: number | null; must: boolean; voted: boolean; answers: Record<number, Answer>; invite?: boolean };
 type Score = { slotId: number; yes: number; maybe: number; no: number; mustMissing: number; rank: number };
 export type Results = {
   poll: { id: number; code: string; title: string; lengthMins: number; whereKind: WhereKind; whereText: string | null; note: string | null; closesAt: string | null; ifNeedBe: boolean; showVotes: boolean; linkOn: boolean; status: string; confirmedSlotId: number | null; createdAt: string; owner: { id: number; name: string }; production: { id: number; name: string } | null; videoLink: string | null; confirmedAt: string | null; meetingId: number | null; onlineProvider: string | null };
@@ -211,6 +211,12 @@ export default function PollResults({ initial }: { initial: Results }) {
                       {x.name}{x.must && <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(251,191,36,0.2)", color: "#fcd34d" }}>MUST</span>}
                       {!x.voted && <span className="ml-1.5 text-xs font-normal" style={muted}>not voted</span>}
                       {x.email && <a href={`mailto:${x.email}`} className="block text-xs font-normal hover:underline" style={muted}>{x.email}</a>}
+                      {x.invite !== undefined && r.me.canRun && (
+                        <label className="flex items-center gap-1.5 text-xs font-normal mt-0.5 cursor-pointer" style={{ color: x.invite ? "#86efac" : "var(--psg-muted)" }} title="Only people you tick (and everyone you invited) get the meeting invite and its link">
+                          <input type="checkbox" checked={x.invite} onChange={e => change({ linkInvite: { key: x.key, on: e.target.checked } })} />
+                          Send them the invite
+                        </label>
+                      )}
                     </th>
                     {r.slots.map(s => { const a = x.answers[s.id]; return (
                       <td key={s.id} className="px-1 py-1 text-center">

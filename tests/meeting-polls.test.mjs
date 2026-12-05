@@ -80,20 +80,34 @@ export default () => run("meeting-polls", async ({ db, users, login, anon, resul
     ok((await post({ voter, name: "", email: "dana@example.test", answers: { [s1]: "yes" } })).status === 400, "a link vote needs a name");
     ok((await post({ voter, name: "Dana", answers: { [s1]: "yes" } })).status === 400 && (await post({ voter, name: "Dana", email: "not an email", answers: { [s1]: "yes" } })).status === 400, "and an email address");
     ok((await post({ voter: "short", name: "Dana", email: "dana@example.test", answers: { [s1]: "yes" } })).status === 400, "and a proper browser key");
-    res = await post({ voter, name: "dana designer", email: "Dana.Personal@Example.test", answers: { [s1]: "no", [s2]: "no", [s3]: "yes" } });
+    res = await post({ voter, name: "dana designer", email: "Dana@Example.test", answers: { [s1]: "no", [s2]: "no", [s3]: "yes" } });
     pub = await res.json();
     ok(res.status === 200 && pub.mine?.answers[s3] === "yes", "someone outside the Hub votes on the link");
-    res = await post({ voter, name: "dana designer", email: "Dana.Personal@Example.test", answers: { [s1]: "no", [s2]: "yes", [s3]: "yes" } });
+    res = await post({ voter, name: "dana designer", email: "Dana@Example.test", answers: { [s1]: "no", [s2]: "yes", [s3]: "yes" } });
     ok((await db.meetingPollVote.count({ where: { pollId: made.id, voterKey: `k:${voter}` } })) === 3, "voting again changes their answers rather than adding more");
     pub = await (await anon(`/api/p/${made.code}?voter=${voter}`)).json();
     ok(pub.mine.name === "dana designer" && pub.others.length === 2, "coming back shows their own answers, and others' (the organiser allows it)");
-    ok(pub.mine.email === "dana.personal@example.test" && !JSON.stringify(pub.others).includes("@"), "…and their own email, never anyone else's");
+    ok(pub.mine.email === "dana@example.test" && !JSON.stringify(pub.others).includes("@"), "…and their own email, never anyone else's");
 
     // Results
     let r = await (await m(`/api/meeting-polls/${made.id}`)).json();
     const dana = r.people.find(p => p.name === "Dana Designer");
-    ok(dana && dana.must && dana.voted && dana.answers[s2] === "yes", "the link vote is matched to the invited outside person by name, with their must-attend badge");
-    ok(dana.email === "dana.personal@example.test", "the organiser sees the email they typed");
+    ok(dana && dana.must && dana.voted && dana.answers[s2] === "yes", "the link vote is matched to the invited outside person by their email, with their must-attend badge");
+    ok(dana.email === "dana@example.test", "the organiser sees the email they typed");
+    // Round 4: someone else using the link (a forwarded link) only gets the invite if the organiser ticks them
+    const stranger = "StrangerKeyForPoll_98765";
+    await post({ voter: stranger, name: "Dana Designer", email: "stranger@example.test", answers: { [s2]: "yes" } });
+    r = await (await m(`/api/meeting-polls/${made.id}`)).json();
+    const st = r.people.find(p => p.key === `k:${stranger}`);
+    ok(st && st.invite === false && !r.people.find(p => p.name === "Dana Designer" && p.key === `k:${stranger}`)?.must, "typing an invited person's name with another email doesn't count as them, and they're not sent the invite yet");
+    ok(r.invite && !r.invite.to.includes("Dana Designer (stranger)") && r.invite.to.filter(n => n === "Dana Designer").length === 1, "…so the invite list only has the real Dana");
+    let t = await (await m(`/api/meeting-polls/${made.id}`, { method: "PATCH", body: JSON.stringify({ linkInvite: { key: `k:${stranger}`, on: true } }) })).json();
+    ok(t.people.find(p => p.key === `k:${stranger}`)?.invite === true && t.invite.to.filter(n => n === "Dana Designer").length === 2, "ticking them adds them to the invite");
+    t = await (await m(`/api/meeting-polls/${made.id}`, { method: "PATCH", body: JSON.stringify({ linkInvite: { key: `k:${stranger}`, on: false } }) })).json();
+    ok(t.invite.to.filter(n => n === "Dana Designer").length === 1, "…and unticking takes them off");
+    ok((await f(`/api/meeting-polls/${made.id}`, { method: "PATCH", body: JSON.stringify({ linkInvite: { key: `k:${stranger}`, on: true } }) })).status >= 403, "only the organiser can tick");
+    await db.meetingPollVote.deleteMany({ where: { pollId: made.id, voterKey: `k:${stranger}` } });
+    r = await (await m(`/api/meeting-polls/${made.id}`)).json();
     ok(r.people[0].must && r.people.find(p => p.userId === admin.id)?.must, "must-attend people are listed first");
     ok(r.bestSlotId === s2 && r.scores.find(s => s.slotId === s1).mustMissing === 2, "the best time is one both must-attend people can come to, then the most yeses and if-need-bes");
     ok(r.scores.find(s => s.slotId === s2).yes === 2 && r.scores.find(s => s.slotId === s2).maybe === 1, "each time's totals count yes and if need be");

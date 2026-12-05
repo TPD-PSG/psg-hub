@@ -29,8 +29,11 @@ export function resetRateLimit(ip: string) {
 
 /** A per-key allowance: `max` uses per `windowMs` (e.g. AI calls per person). In memory, per server. */
 const buckets = new Map<string, number[]>();
+let calls = 0;
 export function allowUse(key: string, max: number, windowMs: number): boolean {
   const now = Date.now();
+  // Now and then, forget keys with nothing in the last day, so the map can't grow for ever (round 4 audit)
+  if (++calls % 1000 === 0) for (const [k, t] of buckets) if (!t.length || now - t[t.length - 1] > 86_400_000) buckets.delete(k);
   const hits = (buckets.get(key) ?? []).filter(t => now - t < windowMs);
   if (hits.length >= max) { buckets.set(key, hits); return false; }
   hits.push(now);

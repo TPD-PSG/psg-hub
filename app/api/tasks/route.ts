@@ -40,8 +40,9 @@ export async function GET(req: NextRequest) {
       { signoffUserId: userId },
     ];
     // On a production's Tasks tab, tasks nobody has been given yet are shown to everyone who can open
-    // the production, so anyone on the team can take one (roadmap idea, 1 Dec 2026)
-    if (productionId && !myTasks && !("error" in await requireProductionAccess(productionId, "tasks"))) {
+    // the production, so anyone on the team can take one (roadmap idea, 1 Dec 2026). PSG staff only:
+    // clients and freelancers don't see the team's free to-dos (round 4 audit)
+    if (productionId && !myTasks && (role === "admin" || role === "member") && !("error" in await requireProductionAccess(productionId, "tasks"))) {
       (where.OR as unknown[]).push({ assigneeUserId: null, assigneeName: null });
     }
   }

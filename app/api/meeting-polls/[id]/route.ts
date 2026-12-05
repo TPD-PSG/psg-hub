@@ -8,7 +8,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { askViewer } from "@/lib/askData";
 import { notify } from "@/lib/clientPortal";
-import { canOpenPoll, canRunPoll, loadPoll, pollResults, sendPollInvites, syncShowMeeting, type InviteResult } from "@/lib/meetingPolls";
+import { canOpenPoll, canRunPoll, linkInviteKeys, loadPoll, pollResults, sendPollInvites, syncShowMeeting, type InviteResult } from "@/lib/meetingPolls";
 import { cleanLink, slotText } from "@/lib/meetingPollsCore";
 import { deleteOnline, linksReady, makeOnline, moveOnline, type Provider } from "@/lib/onlineMeetings";
 
@@ -34,7 +34,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if ("error" in f) return f.error;
   const { v, p } = f;
   if (!canRunPoll(p, v)) return NextResponse.json({ error: "Only the organiser can change this poll" }, { status: 403 });
-  const b = await req.json().catch(() => ({}));
+  const b = (await req.json().catch(() => null)) ?? {};
+  // Tick or untick a link voter to get the confirmed invite: { linkInvite: { key, on } } (round 4 audit)
+  if (b.linkInvite && typeof b.linkInvite === "object") {
+    const key = String(b.linkInvite.key ?? "");
+    if (!key.startsWith("k:") || !p.votes.some(x => x.voterKey === key && x.email)) return NextResponse.json({ error: "That person didn't leave an email" }, { status: 400 });
+    const keys = linkInviteKeys(p);
+    if (b.linkInvite.on === true) keys.add(key); else keys.delete(key);
+    await prisma.meetingPoll.update({ where: { id: p.id }, data: { linkInvites: JSON.stringify([...keys]) } });
+    return NextResponse.json(pollResults((await loadPoll({ id: p.id }))!, v));
+  }
   const data: Record<string, unknown> = {};
   const wasConfirmed = p.status === "confirmed";
   const email = b.sendInvites !== false;

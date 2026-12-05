@@ -86,6 +86,7 @@ export async function costerOut(c: Coster, viewer?: { userId: number; role: stri
     link: c.token && c.status === "sent" ? `/coster/${c.token}` : null, // the producer's link, to copy if email isn't set up
     changedSinceSent: !!c.sentContent && contentKey(parseContent(c.sentContent)) !== contentKey(content),
     canSaveSetup: !!viewer?.canSetup,
+    canRecordAgreed: !!viewer && (viewer.role === "admin" || !!viewer.canSetup || viewer.userId === c.approverId),
     canDecide: !!viewer && c.status === "sent" && c.route === "psg" && (viewer.userId === c.approverId || viewer.role === "admin"),
   };
 }

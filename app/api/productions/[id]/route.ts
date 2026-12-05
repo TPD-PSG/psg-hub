@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { money } from "@/lib/parse";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -42,13 +43,20 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (denied) return denied;
   const blank = blanked(body, { name: "The name can't be blank" });
   if (blank) return blank;
+  // Round 4 audit: the same checks as making a show (members can edit now, not just admins)
+  const venueId = body.venueId ? Number(body.venueId) : null;
+  if (venueId && !(Number.isInteger(venueId) && await prisma.venue.count({ where: { id: venueId } }))) return NextResponse.json({ error: "That venue isn't in the database" }, { status: 400 });
+  const bdClientId = body.bdClientId ? Number(body.bdClientId) : null;
+  if (bdClientId && !(Number.isInteger(bdClientId) && await prisma.client.count({ where: { id: bdClientId } }))) return NextResponse.json({ error: "That client isn't in BD" }, { status: 400 });
+  const haulageBudgetLineId = body.haulageBudgetLineId ? Number(body.haulageBudgetLineId) : null;
+  if (haulageBudgetLineId && !(Number.isInteger(haulageBudgetLineId) && await prisma.budgetLine.count({ where: { id: haulageBudgetLineId, productionId: Number(id) } }))) return NextResponse.json({ error: "Pick one of this show's budget lines for haulage" }, { status: 400 });
   const production = await prisma.production.update({
     where: { id: Number(id) },
     data: {
       name: body.name,
       type: body.type,
       venue: body.venue || null,
-      venueId: body.venueId ? Number(body.venueId) : null,
+      venueId,
       isTour: body.isTour ?? false,
       startDate: (toDate(body.startDate) ?? null),
       endDate: (toDate(body.endDate) ?? null),
@@ -59,9 +67,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       color: body.color || null,
       notes: body.notes || null,
       reportEmail: body.reportEmail || null,
-      sharepointUrl: body.sharepointUrl || null,
-      haulageBudgetLineId: body.haulageBudgetLineId ? Number(body.haulageBudgetLineId) : null,
-      bdClientId: body.bdClientId ? Number(body.bdClientId) : null,
+      sharepointUrl: typeof body.sharepointUrl === "string" && /^https?:\/\//i.test(body.sharepointUrl.trim()) ? body.sharepointUrl.trim().slice(0, 1000) : null,
+      haulageBudgetLineId,
+      bdClientId,
       // Only when the form sends it, so older callers don't clear it
       ...("entityId" in body ? { entityId: body.entityId ? Number(body.entityId) : null } : {}),
     },
@@ -80,8 +88,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data.archivedAt = body.archived ? new Date() : null;
   }
   if (typeof body.advancingStatus === "string") data.advancingStatus = body.advancingStatus;
-  if ("contraEstimate" in body) data.contraEstimate = body.contraEstimate === "" || body.contraEstimate == null ? null : Number(body.contraEstimate);
-  if ("contraActual" in body) data.contraActual = body.contraActual === "" || body.contraActual == null ? null : Number(body.contraActual);
+  if ("contraEstimate" in body || "contraActual" in body) {
+    // Contra figures are budget figures: not for people whose Budget tab is hidden; numbers only (round 4 audit)
+    const a = await requireProductionAccess(id, "budget");
+    if ("error" in a) return a.error;
+    for (const k of ["contraEstimate", "contraActual"] as const) if (k in body) {
+      if (body[k] === "" || body[k] == null) data[k] = null;
+      else { const m = money(body[k]); if (m == null) return NextResponse.json({ error: "Contra figures must be amounts" }, { status: 400 }); data[k] = m; }
+    }
+  }
   if (Object.keys(data).length === 0) return NextResponse.json({ error: "No valid fields" }, { status: 400 });
   const production = await prisma.production.update({
     where: { id: Number(id) },

@@ -26,12 +26,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ code: st
 export async function POST(req: Request, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   // A shared office connection may hold many voters, so the cap is per poll as well as overall
-  if (!allowUse(`poll-vote:${ipOf(req)}:${code}`, 40, 60 * 60_000) || !allowUse(`poll-vote:${ipOf(req)}`, 200, 60 * 60_000)) return NextResponse.json({ error: "Too many answers from here. Try again later." }, { status: 429 });
+  if (!allowUse(`poll-vote:${ipOf(req)}`, 200, 60 * 60_000)) return NextResponse.json({ error: "Too many answers from here. Try again later." }, { status: 429 });
   const p = await find(code);
   if (!p) return NextResponse.json({ error: GONE }, { status: 404 });
+  if (!allowUse(`poll-vote:${ipOf(req)}:${p.id}`, 40, 60 * 60_000)) return NextResponse.json({ error: "Too many answers from here. Try again later." }, { status: 429 });
   const state = votingState(p, new Date(), true);
   if (!state.open) return NextResponse.json({ error: state.why }, { status: 409 });
-  const b = await req.json().catch(() => ({}));
+  const b = (await req.json().catch(() => null)) ?? {};
   if (typeof b.voter !== "string" || !VOTER_KEY_RE.test(b.voter)) return NextResponse.json({ error: "Reload the page and try again" }, { status: 400 });
   const name = cleanName(b.name);
   if (!name) return NextResponse.json({ error: "Type your name so the organiser knows who you are" }, { status: 400 });

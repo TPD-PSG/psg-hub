@@ -28,6 +28,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const f = await tenderFields(b, false);
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
   const data = f.data;
+  // Round 4 audit: the bid team can move a tender between Bidding and Submitted; anything else (past
+  // the go / no-go, into or out of Result) is for directors and BD
+  const TEAM_STAGES = ["bidding", "submitted"];
+  if (!v.full && data.stage && data.stage !== found.tender.stage && !(TEAM_STAGES.includes(String(data.stage)) && TEAM_STAGES.includes(found.tender.stage))) {
+    return NextResponse.json({ error: "Directors and BD move tenders past the go / no-go and into or out of Result" }, { status: 403 });
+  }
   // Moving into Result needs a result; moving out of it clears one
   if (data.stage === "result" && !("outcome" in data) && found.tender.stage !== "result") return NextResponse.json({ error: "Say how it ended: won, lost or withdrawn" }, { status: 400 });
   if (data.stage && data.stage !== "result" && found.tender.stage === "result") { data.outcome = null; data.resultAt = null; if (found.tender.decision === "nogo") { data.decision = null; data.decisionReason = null; data.decidedAt = null; data.decidedById = null; } }

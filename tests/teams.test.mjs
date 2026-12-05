@@ -18,6 +18,8 @@ export default () => run("teams", async ({ db, users, login, anon, results }) =>
     ok(maskWebhook("https://prod-12.uksouth.logic.azure.com/workflows/secret-part/xyz123") === "prod-12.uksouth.logic.azure.com …xyz123", "a saved webhook link is only shown by its end");
     const card = hubCard({ title: "Build confirmed: The Tempest", body: "TWS-0042", link: "/jobs/42" }, "https://hub.example.test");
     ok(card.type === "AdaptiveCard" && card.body[1].text === "Build confirmed: The Tempest" && card.actions[0].url === "https://hub.example.test/jobs/42", "the card has the heading, the details and an Open in the PSG Hub button");
+    const sneaky = hubCard({ title: "Report [click](https://evil.example)", body: "Notes: see [here](https://evil.example)" }, "https://hub.example.test");
+    ok(!/\]\(/.test(sneaky.body[1].text) && !/\]\(/.test(sneaky.body[2].text), "text from outside can't become a markdown link in the card (round 4)");
     ok(channelPayload(card).attachments[0].contentType === "application/vnd.microsoft.card.adaptive", "…sent to channels as Teams expects");
 
     // ── The Bot Framework's signed token ─────────────────────────────────────

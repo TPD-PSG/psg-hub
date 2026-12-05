@@ -13,6 +13,8 @@ export default () => run("ask-live-data", async ({ db, users, login, results }) 
   ok(toolsFor({ role: "freelancer", hidden: set("budget", "crew") }).join() === "find_shows,schedule", "freelancers get shows and schedules, never budgets or bookings");
   ok(toolsFor({ role: "member", hidden: set("budget") }).join() === "find_shows,schedule,who_is_booked", "staff with the Budget tab hidden don't get budgets");
   ok(toolsFor({ role: "client", hidden: set() }).length === 0, "clients get nothing");
+  ok(toolsFor({ role: "member", hidden: set(), shows: false }).join() === "who_is_booked", "staff without Productions get no show look-ups (round 4)");
+  ok(toolsFor({ role: "freelancer", hidden: set(), shows: false }).length === 0, "…and nor do freelancers without it");
   let r = dayRange({}, "2026-12-05");
   ok(r.from === "2026-12-05" && r.to === "2026-12-18", "dates default to the next two weeks");
   r = dayRange({ from: "2026-12-10", to: "2026-12-01" }, "2026-12-05");

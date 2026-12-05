@@ -11,7 +11,8 @@ import { saveFile, removeFile } from "@/lib/storage";
 import { attentionFrom, saveAttention } from "@/lib/importAttention";
 import { alertShowReports, alertWhichShow } from "@/lib/showReportAlert";
 import { matchCandidates, decideBeforeReading, decideFromReport, placesFor, type ShowForMatch } from "@/lib/reportMatch";
-import { readUndecided, saveUndecided, removeAttentionItem } from "@/lib/importAttention";
+import { readUndecided, saveUndecided, removeAttentionItem, readAttention } from "@/lib/importAttention";
+import { requireProductionAccess } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -111,6 +112,17 @@ async function runIngest(req: NextRequest): Promise<Response> {
   const chosenTo = Number(url.searchParams.get("to")) || null;
   if (chosenMessage && (!chosenTo || !productions.some(p => p.id === chosenTo))) {
     return NextResponse.json({ error: "Choose one of the Hub's shows" }, { status: 400 });
+  }
+  if (chosenMessage && chosenTo) {
+    // Only one of the shows the email could be for, and only a show this person can open (round 4 audit)
+    const waiting = (await readAttention(prisma))?.items.find(i => i.messageId === chosenMessage);
+    if (!waiting?.choices?.some(c => c.id === chosenTo)) {
+      return NextResponse.json({ error: "That email isn't waiting for a show any more, or that's not one of its shows" }, { status: 400 });
+    }
+    if (!isCron) {
+      const access = await requireProductionAccess(chosenTo, "reports");
+      if ("error" in access) return access.error;
+    }
   }
   // Emails we've read but couldn't tell which same-named show they're for: not read again each run
   const undecided = await readUndecided(prisma);

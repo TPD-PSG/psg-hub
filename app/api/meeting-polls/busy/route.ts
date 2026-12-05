@@ -16,5 +16,5 @@ export async function GET(req: Request) {
   if (isNaN(from.getTime()) || isNaN(to.getTime()) || to <= from) return NextResponse.json({ error: "Give a from and to" }, { status: 400 });
   if (to.getTime() - from.getTime() > 45 * 86_400_000) return NextResponse.json({ error: "Up to 45 days at a time" }, { status: 400 });
   const except = Number(q.get("except")) || undefined;
-  return NextResponse.json({ busy: await busyFor(users, from, to, except) });
+  return NextResponse.json({ busy: await busyFor(users, from, to, except, v) });
 }

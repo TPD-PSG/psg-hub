@@ -208,15 +208,16 @@ export default () => run("staffing-costers", async ({ db, users, login, results 
     ok((await send(m, `/api/costers/${copyId}/send`, "DELETE")).status === 409, "nothing to take back on a draft");
 
     // ── Route 3: agreed outside the Hub ───────────────────────────────────────
-    ok((await send(m, `/api/costers/${copyId}/signoff`, "POST", { date: "2026-01-01" })).status === 400, "say who agreed it");
-    ok((await send(m, `/api/costers/${copyId}/signoff`, "POST", { agreedBy: "Pro", date: "2099-01-01" })).status === 400, "it can't be agreed in the future");
-    r = await send(m, `/api/costers/${copyId}/signoff`, "POST", { agreedBy: "Pro Ducer", date: "2026-12-01", note: "On the phone" });
+    ok((await send(m, `/api/costers/${copyId}/signoff`, "POST", { agreedBy: "Pro Ducer" })).status === 403, "only admins, people who set up shows, or the named approver record an outside agreement (round 4)");
+    ok((await send(a, `/api/costers/${copyId}/signoff`, "POST", { date: "2026-01-01" })).status === 400, "say who agreed it");
+    ok((await send(a, `/api/costers/${copyId}/signoff`, "POST", { agreedBy: "Pro", date: "2099-01-01" })).status === 400, "it can't be agreed in the future");
+    r = await send(a, `/api/costers/${copyId}/signoff`, "POST", { agreedBy: "Pro Ducer", date: "2026-12-01", note: "On the phone" });
     g = await json(r);
     ok(r.status === 200 && g.status === "signed_off" && g.route === "manual" && g.decidedBy === "Pro Ducer" && g.decisionNote.includes("On the phone") && g.decisionNote.includes("Recorded by"), "recorded as agreed outside the Hub, and who recorded it");
     ok(g.decidedAt.startsWith("2026-12-01"), "on the day it was agreed");
     lines = await db.budgetLine.findMany({ where: { productionId: prod.id } });
     ok(lines.length === 4 && lines.filter(l => l.description === "Staffing: Week 2").length === 2, "the second coster has budget lines of its own");
-    ok((await send(m, `/api/costers/${copyId}/signoff`, "POST", { agreedBy: "Pro" })).status === 409, "already signed off");
+    ok((await send(a, `/api/costers/${copyId}/signoff`, "POST", { agreedBy: "Pro" })).status === 409, "already signed off");
 
     // ── The standard setup ───────────────────────────────────────────────────
     ok((await f("/api/coster-setup")).status === 403, "freelancers can't see the standard setup");

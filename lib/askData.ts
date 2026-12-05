@@ -5,14 +5,14 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { companyLimit } from "@/lib/companyScope";
-import { parsePerms, hiddenSectionsFor } from "@/lib/permissions";
+import { parsePerms, hiddenSectionsFor, canAccess } from "@/lib/permissions";
 import { buildBudgetReport } from "@/lib/budgetReport";
 import { budgetWarnings } from "@/lib/budgetAlertsCore";
 import { staffItems, crewItems } from "@/lib/plannerServer";
 import { STAFF_WHERE } from "@/lib/leaveServer";
 import { KEY_DATE_WORDS, addSource, dayRange, optInt, optText, toolsFor, type AskSource, type AskTool } from "./askDataCore.ts";
 
-export type AskViewer = { userId: number; role: string; hidden: Set<string>; allProductions: boolean; limit: number[] | null };
+export type AskViewer = { userId: number; role: string; hidden: Set<string>; shows: boolean; allProductions: boolean; limit: number[] | null };
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 const at = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -28,6 +28,8 @@ export async function askViewer(): Promise<AskViewer | null> {
   return {
     userId, role,
     hidden: hiddenSectionsFor(role, u.permissions),
+    // Only people who can open Productions in the Hub get show look-ups
+    shows: canAccess(parsePerms(u.permissions), "productions", role),
     allProductions: role === "admin" || (role === "member" && parsePerms(u.permissions).allProductions),
     limit: role === "admin" ? null : await companyLimit(userId),
   };
@@ -135,11 +137,14 @@ export async function schedule(v: AskViewer, input: Record<string, unknown>, tod
   const id = optInt(input.production_id);
   if (id && !(await canSeeShow(v, id))) return refuse("No show with that id that this person can see.");
   const shows = id ? { productionId: id } : { production: showWhere(v, false) };
+  // Hidden Schedule tab: no events or key dates; hidden Tour tab: no tour stops (as the show page)
+  const seeSchedule = !v.hidden.has("schedule"), seeTour = !v.hidden.has("tour");
+  const none = { id: -1 };
   const [runs, keyDates, stops, events] = await Promise.all([
     prisma.production.findMany({ where: { ...(id ? { id } : showWhere(v, false)), startDate: { lte: endOf(to) }, OR: [{ endDate: { gte: at(from) } }, { endDate: null, startDate: { gte: at(from) } }] }, select: { id: true, name: true, startDate: true, endDate: true, status: true }, take: 100 }),
-    prisma.productionKeyDate.findMany({ where: { ...shows, startDate: { lte: endOf(to) }, OR: [{ endDate: { gte: at(from) } }, { endDate: null, startDate: { gte: at(from) } }] }, select: { type: true, label: true, startDate: true, endDate: true, production: { select: { id: true, name: true } } }, take: 300 }),
-    prisma.tourStop.findMany({ where: { ...shows, OR: [{ loadInDate: { gte: at(from), lte: endOf(to) } }, { startDate: { lte: endOf(to) }, endDate: { gte: at(from) } }, { performanceStart: { lte: endOf(to) }, performanceEnd: { gte: at(from) } }] }, select: { stopNumber: true, loadInDate: true, startDate: true, endDate: true, performanceStart: true, performanceEnd: true, venue: { select: { name: true, city: true } }, production: { select: { id: true, name: true } } }, take: 200 }),
-    prisma.event.findMany({ where: { ...shows, startAt: { lte: endOf(to) }, endAt: { gte: at(from) } }, orderBy: { startAt: "asc" }, select: { title: true, type: true, startAt: true, endAt: true, location: true, production: { select: { id: true, name: true } } }, take: 300 }),
+    prisma.productionKeyDate.findMany({ where: { ...(seeSchedule ? shows : none), startDate: { lte: endOf(to) }, OR: [{ endDate: { gte: at(from) } }, { endDate: null, startDate: { gte: at(from) } }] }, select: { type: true, label: true, startDate: true, endDate: true, production: { select: { id: true, name: true } } }, take: 300 }),
+    prisma.tourStop.findMany({ where: { ...(seeTour ? shows : none), OR: [{ loadInDate: { gte: at(from), lte: endOf(to) } }, { startDate: { lte: endOf(to) }, endDate: { gte: at(from) } }, { performanceStart: { lte: endOf(to) }, performanceEnd: { gte: at(from) } }] }, select: { stopNumber: true, loadInDate: true, startDate: true, endDate: true, performanceStart: true, performanceEnd: true, venue: { select: { name: true, city: true } }, production: { select: { id: true, name: true } } }, take: 200 }),
+    prisma.event.findMany({ where: { ...(seeSchedule ? shows : none), startAt: { lte: endOf(to) }, endAt: { gte: at(from) } }, orderBy: { startAt: "asc" }, select: { title: true, type: true, startAt: true, endAt: true, location: true, production: { select: { id: true, name: true } } }, take: 300 }),
   ]);
   const items: { date: string; until: string | null; show: string; what: string; where?: string | null; time?: string }[] = [];
   const sources: AskSource[] = [];

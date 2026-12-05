@@ -12,7 +12,11 @@ export default () => run("rentals", async ({ db, users, login, results }) => {
   try {
     // ── The rules, on their own ──────────────────────────────────────────────
     const L = await import("../lib/rentals.ts");
-    ok(L.nextBarcodes("rc", ["RC000001", "RC000002", "RC000007", "XX1"], 2).join(",") === "RC000008,RC000009", "new barcodes carry on from the highest used");
+    const N = await import("../lib/numberStart.ts");
+    const bcStart = N.startFor("BC:RC");
+    const bc = n => `RC${String(n).padStart(6, "0")}`;
+    ok(L.nextBarcodes("rc", ["RC000001", "RC000002", "RC000007", "XX1"], 2).join(",") === `${bc(bcStart)},${bc(bcStart + 1)}`, `new barcodes start part-way up (${bc(bcStart)}), not at 1`);
+    ok(L.nextBarcodes("rc", [bc(bcStart + 5)], 1)[0] === bc(bcStart + 6), "past the start, new barcodes carry on from the highest used");
     ok(L.cleanBarcode("  rc 0001\n") === "RC0001", "scanned barcodes are tidied (spaces, newline, case)");
     ok(L.hireDays("2026-12-01", "2026-12-03") === 3, "a hire counts the day out and the day back");
     ok(L.overlaps("2026-12-01", "2026-12-03", "2026-12-03", "2026-12-05") && !L.overlaps("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"), "going out the day another comes back is a clash; the day after isn't");
@@ -26,7 +30,11 @@ export default () => run("rentals", async ({ db, users, login, results }) => {
     ok(av.free === 1 && av.byDay[3].free === 4 && av.byDay[1].pencilled === 2, "confirmed hires hold kit, quotes are only pencilled, cancelled hold nothing");
     ok(L.shortages({ outDate: "2026-12-02", returnDate: "2026-12-02", lines: [{ productId: 1, quantity: 2 }] }, owned, hs)[0]?.short === 1, "a hire wanting 2 when 1 is free is short by 1");
     ok(L.shortages({ id: 10, outDate: "2026-12-01", returnDate: "2026-12-03", lines: [{ productId: 1, quantity: 3 }] }, owned, hs).length === 0, "a hire isn't short against itself");
-    ok(L.nextHireNumber(2026, ["H-2026-004", "H-2025-010"]) === "H-2026-005", "hire numbers run per year");
+    const hs26 = N.startFor("H", 2026);
+    ok(L.nextHireNumber(2026, ["H-2026-004", "H-2025-010"]) === `H-2026-${hs26}`, `hire numbers start part-way up each year (H-2026-${hs26})`);
+    ok(L.nextHireNumber(2026, [`H-2026-${hs26 + 3}`]) === `H-2026-${hs26 + 4}`, "then carry on from the highest used that year");
+    ok(N.startFor("H", 2026) !== N.startFor("H", 2027) && N.startFor("H", 2026) === hs26, "each year has its own start, the same every time");
+    ok([2026, 2027, 2028].every(y => ["H", "Q", "J", "PO", "INC"].every(k => { const s = N.startFor(k, y); return s >= 100 && s <= 900; })), "every start is between 100 and 900");
     ok(L.groupByCategory([{ name: "b", category: null }, { name: "x", category: "Zips" }, { name: "c", category: "Cable" }, { name: "l", category: "Lighting" }]).map(g => g.category).join("|") === "Lighting|Cable|Zips|Other", "categories sort: usual order, the team's own, then Other");
 
     // ── A rentals space, and a workshop one that doesn't hold kit ────────────

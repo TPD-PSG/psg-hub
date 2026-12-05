@@ -1,5 +1,13 @@
 [
  {
+  "key": "numbers-start-higher",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "hub",
+  "title": "Quote, hire and job numbers no longer start at 1",
+  "summary": "New hire quotes, sales quotes, jobs, purchase orders, incident reports and kit barcodes now start part-way up each year (somewhere between 100 and 900), so clients can't tell how many came before theirs. Numbers already issued don't change, and new ones carry on from the highest used.",
+  "link": "/whats-new"
+ },
+ {
   "key": "rental-terms-page",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "quotes_crew",

@@ -1,5 +1,6 @@
 // PSG Rentals & Crew (replacing Flex, 27 Nov 2026): the rules for rental kit, kept free of the
 // database so tests can check them directly. Every unit is serialised, cables included.
+import { startFor, nextInRun } from "./numberStart.ts";
 
 export const RENTAL_CATEGORIES = ["Lighting", "Sound", "Video", "Rigging", "Power", "Cable", "Staging", "Comms", "Cases", "Consumables"] as const;
 export const NO_CATEGORY = "Other";
@@ -30,7 +31,7 @@ export const isPencil = (status: string) => status === "quote";
 export const cleanBarcode = (s: unknown) => (typeof s === "string" ? s.trim().replace(/\s+/g, "").toUpperCase().slice(0, 40) : "");
 export const validBarcode = (s: string) => /^[A-Z0-9._\-/]{3,40}$/.test(s);
 
-/** Next free barcodes with a prefix: RC000001, RC000002… skipping any already used. */
+/** Next free barcodes with a prefix (RC000437, RC000438…, starting part-way up; see numberStart), skipping any already used. */
 export function nextBarcodes(prefix: string, used: Iterable<string>, count: number): string[] {
   const p = prefix.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "RC";
   const re = new RegExp(`^${p}(\\d+)$`);
@@ -42,7 +43,7 @@ export function nextBarcodes(prefix: string, used: Iterable<string>, count: numb
     if (m) max = Math.max(max, Number(m[1]));
   }
   const out: string[] = [];
-  for (let n = max + 1; out.length < count; n++) {
+  for (let n = nextInRun(max, startFor(`BC:${p}`)); out.length < count; n++) {
     const b = `${p}${String(n).padStart(6, "0")}`;
     if (!taken.has(b)) out.push(b);
   }
@@ -132,11 +133,11 @@ export function shortages(
   return short;
 }
 
-/** Hire numbers run per year: H-2026-001, H-2026-002… */
+/** Hire numbers run per year, starting part-way up (H-2026-437, H-2026-438…; see numberStart). */
 export function nextHireNumber(year: number, existing: string[]) {
   const re = new RegExp(`^H-${year}-(\\d+)$`);
   const max = existing.reduce((m, n) => { const x = re.exec(n); return x ? Math.max(m, Number(x[1])) : m; }, 0);
-  return `H-${year}-${String(max + 1).padStart(3, "0")}`;
+  return `H-${year}-${String(nextInRun(max, startFor("H", year))).padStart(3, "0")}`;
 }
 
 /** Group products by category: the usual order first, then the team's own, then Other. */

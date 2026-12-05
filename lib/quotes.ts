@@ -1,4 +1,5 @@
 // Quote rules shared by the quote API, editor and PDF.
+import { startFor, nextInRun } from "./numberStart.ts";
 
 export const JOB_TYPES = [
   { key: "pm", label: "Production management" },
@@ -73,9 +74,9 @@ export function parseLines(raw: unknown): { lines: LineInput[] } | { error: stri
   return { lines };
 }
 
-/** Next number like Q-2026-007 / J-2026-007, from the numbers already used this year. */
+/** Next number like Q-2026-437 / J-2026-512: one after the highest used this year, starting part-way up (see numberStart). */
 export function nextNumber(prefix: "Q" | "J" | "PO", year: number, existing: string[]): string {
   const re = new RegExp(`^${prefix}-${year}-(\\d+)$`);
   const max = existing.reduce((m, s) => Math.max(m, Number(re.exec(s)?.[1] ?? 0)), 0);
-  return `${prefix}-${year}-${String(max + 1).padStart(3, "0")}`;
+  return `${prefix}-${year}-${String(nextInRun(max, startFor(prefix, year))).padStart(3, "0")}`;
 }

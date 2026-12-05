@@ -5,6 +5,7 @@
 //   workshop's own staff (members whose home company it is) its floor's reports;
 //   anyone else sees only what they reported themselves.
 import { prisma } from "@/lib/prisma";
+import { startFor, nextInRun } from "@/lib/numberStart";
 import { companyLimit } from "@/lib/companyScope";
 import { notify } from "@/lib/clientPortal";
 import { incidentPath } from "@/lib/incidentsCore";
@@ -160,7 +161,7 @@ export async function createIncident(owner: Owner, data: ReportFields, by: { use
     const last = await prisma.incident.findFirst({ where: { year }, orderBy: { number: "desc" }, select: { number: true } });
     try {
       incident = await prisma.incident.create({
-        data: { ...data, productionId: owner.productionId, entityId: owner.productionId ? null : owner.entityId, year, number: (last?.number ?? 0) + 1, reportedById: by.userId, viaQr: by.viaQr },
+        data: { ...data, productionId: owner.productionId, entityId: owner.productionId ? null : owner.entityId, year, number: nextInRun(last?.number ?? 0, startFor("INC", year)), reportedById: by.userId, viaQr: by.viaQr },
         include: { production: { select: { name: true } }, entity: { select: { name: true, slug: true } } },
       });
     } catch (e) {

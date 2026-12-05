@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { linksReady } from "@/lib/onlineMeetings";
 import { mailConfigured, sendEmail } from "@/lib/mail";
 import { showWhere, type AskViewer } from "@/lib/askData";
-import { LENGTHS, STARTER_TEMPLATES, bestSlot, cleanName, cleanTemplateInvitees, isWhere, daySpan, isExpired, lengthText, pollIcs, sameName, scoreSlots, slotText, votingState, whereLine, type Answer, type BusyItem } from "./meetingPollsCore.ts";
+import { LENGTHS, STARTER_TEMPLATES, bestSlot, cleanName, cleanTemplateInvitees, isWhere, daySpan, isExpired, lengthText, pollEmailHtml, pollIcs, sameName, scoreSlots, slotText, votingState, whereLine, type Answer, type BusyItem } from "./meetingPollsCore.ts";
 import { notify } from "@/lib/clientPortal";
 
 export const newPollCode = () => crypto.randomBytes(24).toString("base64url");
@@ -139,7 +139,6 @@ export async function deleteOldPolls(now = new Date()): Promise<number> {
 // ── Stage 2: the confirmed meeting's invite ─────────────────────────────────
 
 const ORIGIN = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Everyone the invite email goes to: the organiser and everyone invited who has an email, once each. */
 export function inviteRecipients(p: PollRow) {
@@ -195,13 +194,13 @@ export async function sendPollInvites(p: PollRow, kind: "confirmed" | "updated" 
   const link = (p.whereKind === "teams" || p.whereKind === "zoom") && p.videoLink ? p.videoLink : null;
   const rows: [string, string][] = [["When", when], ["How long", lengthText(p.lengthMins)], ["Where", where], ...(p.production ? [["For", p.production.name] as [string, string]] : []), ["Organiser", p.owner.name]];
   for (const r of to) {
-    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px">
-      <p>Hi ${esc(r.name.split(/\s+/)[0])},</p><p>${esc(line)}</p>
-      <p style="font-size:18px;font-weight:bold;margin:16px 0 8px">${esc(p.title)}</p>
-      <table style="border-collapse:collapse;margin:0 0 12px">${rows.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#5f626a;vertical-align:top">${esc(k)}</td><td style="padding:4px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>
-      ${p.note && kind !== "cancelled" ? `<p style="white-space:pre-wrap">${esc(p.note)}</p>` : ""}
-      ${link && kind !== "cancelled" ? `<p><a href="${esc(link)}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Join the meeting</a></p>` : ""}
-      <p style="color:#5f626a;font-size:12px">Sent from the PSG Hub by ${esc(p.owner.name)} · Production Solutions Group.</p></div>`;
+    const html = pollEmailHtml({
+      origin: ORIGIN(), firstName: r.name.split(/\s+/)[0], tone: kind === "cancelled" ? "cancelled" : "normal",
+      label: kind === "cancelled" ? "Meeting cancelled" : kind === "updated" ? "Meeting updated" : "Meeting confirmed",
+      line, title: p.title, rows, note: kind !== "cancelled" ? p.note : null,
+      button: link && kind !== "cancelled" ? { href: link, text: "Join the meeting" } : null,
+      footer: `Sent from the PSG Hub by ${p.owner.name}.`,
+    });
     try {
       await sendEmail({ to: r.email, subject, html, attachments: ics ? [{ name: "meeting.ics", contentType: "text/calendar", base64: Buffer.from(ics).toString("base64") }] : undefined });
       res.emailed++;
@@ -302,10 +301,12 @@ export async function remindNonVoters(p: PollRow): Promise<RemindResult> {
     if (!i.email || !p.linkOn) { res.noEmail.push(i.name); continue; }
     if (!res.mailOn) continue;
     const link = `${ORIGIN()}/p/${p.code}`;
-    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px">
-      <p>Hi ${esc(i.name.split(/\s+/)[0])},</p><p>${esc(p.owner.name)} is finding a time for <strong>${esc(p.title)}</strong>${p.production ? ` (${esc(p.production.name)})` : ""} and hasn't had your answers yet.${esc(closes)}</p>
-      <p><a href="${link}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Say which times work</a></p>
-      <p style="color:#5f626a;font-size:12px">No login needed. Sent from the PSG Hub · Production Solutions Group.</p></div>`;
+    const html = pollEmailHtml({
+      origin: ORIGIN(), firstName: i.name.split(/\s+/)[0], label: "Meeting poll reminder",
+      line: `${p.owner.name} is finding a time for this meeting and hasn't had your answers yet.${closes}`,
+      title: p.title, rows: p.production ? [["For", p.production.name], ["Organiser", p.owner.name]] : [["Organiser", p.owner.name]],
+      button: { href: link, text: "Say which times work" }, footer: "No login needed. Sent from the PSG Hub.",
+    });
     try { await sendEmail({ to: i.email, subject: `Reminder: when can you make ${p.title}?`, html }); res.emailed++; }
     catch (e) { res.failed++; console.error("[meeting polls] reminder", e instanceof Error ? e.message : e); }
   }

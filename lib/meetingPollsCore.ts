@@ -228,3 +228,46 @@ export function cleanTemplateInvitees(raw: unknown): TemplateInvitee[] {
   }
   return out;
 }
+
+// ── Poll emails in PSG navy (Dec 2026) ──────────────────────────────────────
+// Table-based with inline styles and bgcolor, so Outlook shows it as designed. As the What's new
+// email: each colour is also painted as a one-colour gradient and pinned in a dark-mode media query,
+// so Outlook's dark mode leaves the navy alone where it can.
+export type PollEmail = {
+  origin: string; firstName: string; label: string; line: string; title: string;
+  rows: [string, string][]; note?: string | null; button?: { href: string; text: string } | null;
+  footer: string; tone?: "normal" | "cancelled";
+};
+
+export function pollEmailHtml(o: PollEmail): string {
+  const c = { page: "#000C3B", card: "#070B33", border: "#22307A", ink: "#FFFFFF", body: "#D9DEF3", muted: "#AEB7E0", label: o.tone === "cancelled" ? "#FFB4A8" : "#F2C46B", panel: "#0E1550", btn: "#C9D2F0", btnInk: "#000C3B", foot: "#A3AED6" };
+  const FONT = "Montserrat,Arial,Helvetica,sans-serif", LABEL = "'Josefin Sans',Montserrat,Arial,Helvetica,sans-serif";
+  const e = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const used = new Set<string>();
+  const bg = (col: string) => { used.add(col); return `class="bg${col.slice(1)}" bgcolor="${col}" style="background-color:${col};background-image:linear-gradient(${col},${col})`; };
+  const rows = o.rows.map(([k, v]) => `<tr><td style="padding:6px 16px 6px 0;font-family:${FONT};font-size:13px;color:${c.muted};vertical-align:top;white-space:nowrap">${e(k)}</td><td style="padding:6px 0;font-family:${FONT};font-size:14px;font-weight:700;color:${c.ink};word-break:break-word">${e(v)}</td></tr>`).join("");
+  const body = `<body ${bg(c.page)};margin:0;padding:0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ${bg(c.page)}"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:100%">
+<tr><td ${bg(c.card)};border:1px solid ${c.border};border-top:4px solid #2B3BA8">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td style="padding:20px 28px;border-bottom:1px solid ${c.border}"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+  <td width="62"><img src="${o.origin}/email/psg-white.png" width="48" height="30" alt="Production Solutions Group" style="display:block;border:0"></td>
+  <td style="font-family:${LABEL};font-size:11px;letter-spacing:3px;color:${c.muted};font-weight:700">PSG HUB</td></tr></table></td></tr>
+<tr><td style="padding:24px 28px 8px;font-family:${FONT}">
+  <div style="font-family:${LABEL};font-size:11px;letter-spacing:2.5px;color:${c.label};font-weight:700">${e(o.label.toUpperCase())}</div>
+  <h1 style="margin:8px 0 10px;font-size:24px;line-height:1.25;font-weight:800;color:${c.ink}">${e(o.title)}</h1>
+  <p style="margin:0;font-size:14px;line-height:1.6;color:${c.body}">Hi ${e(o.firstName)},</p>
+  <p style="margin:6px 0 0;font-size:14px;line-height:1.6;color:${c.body}">${e(o.line)}</p>
+</td></tr>
+${o.rows.length ? `<tr><td style="padding:12px 28px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ${bg(c.panel)};border:1px solid ${c.border}"><tr><td style="padding:10px 16px"><table role="presentation" cellpadding="0" cellspacing="0" border="0">${rows}</table></td></tr></table></td></tr>` : ""}
+${o.note ? `<tr><td style="padding:12px 28px 0;font-family:${FONT};font-size:14px;line-height:1.6;color:${c.body};white-space:pre-wrap">${e(o.note)}</td></tr>` : ""}
+${o.button ? `<tr><td style="padding:20px 28px 4px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td ${bg(c.btn)};padding:12px 22px"><a href="${e(o.button.href)}" style="color:${c.btnInk};text-decoration:none;font-family:${FONT};font-weight:800;font-size:14px">${e(o.button.text)}</a></td></tr></table></td></tr>` : ""}
+<tr><td style="padding:16px 28px 24px"></td></tr>
+</table></td></tr>
+<tr><td style="padding:16px 4px 0;font-family:${FONT};font-size:11px;line-height:1.6;color:${c.foot}">${e(o.footer)}<br>Production Solutions Group Limited · Unit 2, Cockshute Industrial Estate, Stoke on Trent, ST4 7AW</td></tr>
+</table></td></tr></table></body></html>`;
+  const pin = [...used].map(col => `.bg${col.slice(1)}{background-color:${col} !important;background-image:linear-gradient(${col},${col}) !important}`).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>:root{color-scheme:light dark;supported-color-schemes:light dark}${pin}@media (prefers-color-scheme: dark){${pin}}</style><title>${e(o.title)}</title></head>
+${body}`;
+}

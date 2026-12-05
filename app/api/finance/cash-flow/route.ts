@@ -14,6 +14,9 @@ export async function GET(req: NextRequest) {
   const view = sp.get("view") === "month" ? "month" : "week";
   const e = sp.get("entity");
   const entityId = e && /^\d+$/.test(e) ? Number(e) : null;
+  // ?company= one company on its own: its own money in and out, but no balance when it shares a bank account
+  const c = sp.get("company");
+  const companyId = c && /^\d+$/.test(c) ? Number(c) : null;
   const ps = periods(view);
   const [all, balances, entities, items] = await Promise.all([
     cashFlowLines({ to: ps[ps.length - 1].end }),
@@ -23,8 +26,10 @@ export async function GET(req: NextRequest) {
   ]);
   // One company picked: its whole bank account (every company that uses it)
   const banks = bankAccounts(entities);
-  const bank = entityId ? banks.find(b => b.id === bankOf(entities, entityId)) ?? null : null;
-  const inScope = (id: number | null) => !bank || (id != null && bank.memberIds.includes(id));
+  const pick = companyId ?? entityId;
+  const bank = pick ? banks.find(b => b.id === bankOf(entities, pick)) ?? null : null;
+  const company = companyId && bank && bank.memberIds.length > 1 ? companyId : null; // a company alone in its bank is just its bank
+  const inScope = (id: number | null) => company ? id === company : !bank || (id != null && bank.memberIds.includes(id));
   const lines = all.filter(l => inScope(l.entityId));
   // A balance counts for the bank account its company uses: the latest one for each account
   const latest = new Map<number, (typeof balances)[number]>();
@@ -34,9 +39,9 @@ export async function GET(req: NextRequest) {
     if (!cur || b.asOf > cur.asOf || (+b.asOf === +cur.asOf && b.id > cur.id)) latest.set(k, b);
   }
   const shown = (bank ? [bank] : banks);
-  const mine = shown.flatMap(k => { const b = latest.get(k.id); return b ? [{ ...b, bankId: k.id }] : []; });
+  const mine = company ? [] : shown.flatMap(k => { const b = latest.get(k.id); return b ? [{ ...b, bankId: k.id }] : []; });
   const opening = mine.length ? Math.round(mine.reduce((a, b) => a + b.amount, 0) * 100) / 100 : null;
-  const missing = shown.filter(k => !latest.has(k.id)).map(k => k.label);
+  const missing = company ? [] : shown.filter(k => !latest.has(k.id)).map(k => k.label);
   const f = forecast(ps, lines, opening);
   const first = ps[0].start;
   const keyOf = (date: string) => (date < first ? ps[0].key : ps.find(p => date >= p.start && date <= p.end)?.key ?? null);
@@ -44,7 +49,7 @@ export async function GET(req: NextRequest) {
     view, ...f,
     lines: lines.map(l => ({ ...l, period: keyOf(l.date), overdue: l.date < new Date().toISOString().slice(0, 10) })),
     balances: mine.map(b => ({ ...b, asOf: b.asOf.toISOString().slice(0, 10), entity: banks.find(k => k.id === b.bankId)?.label ?? "" })),
-    missing, entities, banks, bank: bank?.id ?? null, items: items.filter(i => inScope(i.entityId)).map(i => ({ ...i, startDate: i.startDate.toISOString().slice(0, 10), endDate: i.endDate?.toISOString().slice(0, 10) ?? null })),
+    missing, entities, banks, bank: bank?.id ?? null, company, items: items.filter(i => inScope(i.entityId)).map(i => ({ ...i, startDate: i.startDate.toISOString().slice(0, 10), endDate: i.endDate?.toISOString().slice(0, 10) ?? null })),
     unassigned: entityId ? 0 : lines.filter(l => l.entityId == null).length,
   });
 }

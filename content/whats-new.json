@@ -4,7 +4,7 @@
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",
   "title": "Cash flow: companies that share a bank account",
-  "summary": "In Finance › Cash flow, choose which companies use another's bank account (Rental/Crew and PSG Apps use Production Solutions Group's). You then type one balance for the account, and they're shown together.",
+  "summary": "In Finance › Cash flow, choose which companies use another's bank account (Rental/Crew and PSG Apps use Production Solutions Group's). Expenses, invoices and regular items still go against each company. You type one balance for the account, see the three together, and can still pick one company to see just its own money in and out.",
   "link": "/finance?tab=cashflow"
  },
  {

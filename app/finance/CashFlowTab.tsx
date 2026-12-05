@@ -15,7 +15,7 @@ type Data = {
   view: "week" | "month"; periods: P[]; opening: number | null; lowest: { key: string; label: string; closing: number } | null; lines: Line[];
   balances: { id: number; entityId: number; entity: string; amount: number; asOf: string; notes: string | null; setBy: { name: string } | null }[];
   missing: string[]; entities: { id: number; name: string; shortName: string | null; bankWithId: number | null }[]; items: Item[]; unassigned: number;
-  banks: { id: number; name: string; label: string; memberIds: number[]; members: string[] }[]; bank: number | null;
+  banks: { id: number; name: string; label: string; memberIds: number[]; members: string[] }[]; bank: number | null; company: number | null;
 };
 
 const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -28,17 +28,18 @@ const daysAgo = (d: string) => Math.round((Date.now() - new Date(d + "T00:00:00Z
 
 export default function CashFlowTab() {
   const [entity, setEntity] = useState("all");
+  const [company, setCompany] = useState<string | null>(null); // one company inside a shared bank account
   const [view, setView] = useState<"week" | "month">("week");
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState("");
   const [cell, setCell] = useState<{ period: string; group: string | null; dir: "in" | "out" | null } | null>(null);
 
   const load = useCallback(async () => {
-    const q = new URLSearchParams({ view, ...(entity === "all" ? {} : { entity }) });
+    const q = new URLSearchParams({ view, ...(entity === "all" ? {} : { entity }), ...(company ? { company } : {}) });
     const r = await fetch(`/api/finance/cash-flow?${q}`).catch(() => null);
     if (!r?.ok) { setErr("Couldn't load the cash flow."); return; }
     setErr(""); setData(await r.json());
-  }, [view, entity]);
+  }, [view, entity, company]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the forecast when the company or view changes
   useEffect(() => { void load(); }, [load]);
 
@@ -55,7 +56,7 @@ export default function CashFlowTab() {
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Bank account">
           {[{ id: "all", name: "Whole group" }, ...(data?.banks ?? []).map(b => ({ id: String(b.id), name: b.label }))].map(e => (
-            <button key={e.id} type="button" onClick={() => { setEntity(e.id); setCell(null); }} aria-pressed={entity === e.id} className="px-3 py-1 rounded text-xs"
+            <button key={e.id} type="button" onClick={() => { setEntity(e.id); setCompany(null); setCell(null); }} aria-pressed={entity === e.id} className="px-3 py-1 rounded text-xs"
               style={{ backgroundColor: entity === e.id ? "rgba(91,141,239,0.2)" : "transparent", color: entity === e.id ? "#fff" : "var(--psg-muted)" }}>{e.name}</button>
           ))}
         </div>
@@ -67,9 +68,25 @@ export default function CashFlowTab() {
           ))}
         </div>
       </div>
+      {(() => {
+        const b = entity !== "all" ? data?.banks.find(x => String(x.id) === entity) : null;
+        if (!b || b.memberIds.length < 2) return null;
+        return (
+          <div className="flex flex-wrap items-center gap-1 text-xs" role="group" aria-label="One company in this bank account">
+            <span style={muted}>Just one company:</span>
+            {[{ id: null as string | null, name: "All of them" }, ...b.memberIds.map((id, i) => ({ id: String(id), name: data!.entities.find(x => x.id === id)?.shortName || b.members[i] }))].map(x => (
+              <button key={x.id ?? "all"} type="button" onClick={() => { setCompany(x.id); setCell(null); }} aria-pressed={company === x.id} className="px-2.5 py-1 rounded"
+                style={{ backgroundColor: company === x.id ? "rgba(91,141,239,0.2)" : "transparent", color: company === x.id ? "#fff" : "var(--psg-muted)" }}>{x.name}</button>
+            ))}
+          </div>
+        );
+      })()}
       {err && <p className="text-sm text-red-400">{err}</p>}
 
-      {data && <Balances data={data} entity={entity} onSaved={() => void load()} />}
+      {data?.company != null && (
+        <p className="text-xs" style={muted}>Only this company&apos;s own money in and out. It shares a bank account, so there&apos;s no balance here: pick &ldquo;All of them&rdquo; to see the account&apos;s balance.</p>
+      )}
+      {data && data.company == null && <Balances data={data} entity={entity} onSaved={() => void load()} />}
 
       {data && data.lowest && data.lowest.closing < 0 && (
         <p className="text-sm rounded-lg border p-3" style={{ ...card, color: "#f87171" }} role="alert">

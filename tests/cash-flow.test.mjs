@@ -138,6 +138,10 @@ export default () => run("cash-flow", async ({ db, users, login, results }) => {
     ok((await db.bankBalance.findFirst({ where: { entityId: made.entity.id }, orderBy: { id: "desc" } }))?.amount === 9000, "…is kept against the account holder");
     d = await json(await a(`/api/finance/cash-flow?entity=${made.entity.id}`));
     ok(d.opening === 9000, "one balance for the shared account");
+    d = await json(await a(`/api/finance/cash-flow?company=${made.entity2.id}`));
+    ok(d.company === made.entity2.id && d.opening === null && !d.balances.length && !d.lines.some(l => l.label.includes("CF Supplier")) && !d.items.some(i => i.label === "CF Wages"), "one company in a shared account: only its own money in and out, no balance");
+    d = await json(await a(`/api/finance/cash-flow?company=${made.entity.id}`));
+    ok(d.company === made.entity.id && d.lines.some(l => l.label.includes("CF Supplier")) && d.items.some(i => i.label === "CF Wages") && d.opening === null, "…and the holder's own, kept apart too");
     ok((await share({ entityId: made.entity2.id, bankWithId: null })).status === 200, "a sharer can go back to its own account");
     d = await json(await a(`/api/finance/cash-flow?entity=${made.entity2.id}`));
     ok(d.opening === null && !d.lines.some(l => l.label.includes("CF Wages")), "…and is on its own again");

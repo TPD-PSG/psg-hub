@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-expenses-send",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew can send their expenses from their booking link",
+  "summary": "Once they're booked, crew can send train fares, mileage and other costs from their booking link, with a photo or PDF of each receipt. Mileage is worked out for them at 55p a mile. They can see whether each claim is waiting, approved or queried. The booking page now carries the logo and colour of the company the work is for. Hires and crew jobs have a Flex job no. box; leave it blank to use the Hub's own number."
+ },
+ {
   "key": "show-reports-instant",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "productions",

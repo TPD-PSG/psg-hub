@@ -10,6 +10,7 @@ import { requireProductionAccess } from "@/lib/access";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
 import { FLAG_SELECT } from "@/lib/rentalHires";
+import { readFlexNumber } from "@/lib/crewExpensesCore";
 import { parseRun, runLabel, runLines, runPayLabel, runPay, runSpan, runTotal, type RunDay } from "@/lib/crewRun";
 import { crewLineRun, crewLineText, crewQuantity, dayPay } from "@/lib/crewLines";
 
@@ -69,6 +70,8 @@ export function jobFields(b: Record<string, unknown>, creating: boolean): { data
   }
   if ("location" in b) d.location = text(b.location, 200);
   if ("notes" in b) d.notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim().slice(0, 2000) : null;
+  // Its Flex job number, for crew expenses (6 Dec 2026); blank = the hire's
+  if ("flexNumber" in b) { const fx = readFlexNumber(b.flexNumber); if ("error" in fx) return { error: fx.error }; d.flexNumber = fx.value; }
   return { data: d };
 }
 

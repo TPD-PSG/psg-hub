@@ -24,6 +24,7 @@ type Short = { productId: number; name: string; wanted: number; free: number; sh
 type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDetail"> & { lines: (HireForPdf["lines"][number] & { productId: number })[]; shortages: Short[]; totals?: { net: number; gross: number };
   invoice: { id: number; status: string; reference: string | null; netAmount: number; vatAmount: number; dueDate: string | null } | null;
   financeFlags: Flag[]; // its "ready to invoice" flag
+  flexNumber?: string | null; // for crew expenses
   photos: PhotoRow[]; // damage photos from its check-in
   versions: Version[]; quoteChanged: boolean | null; copiedFrom: string | null; acceptedVersion: number | null;
   subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null; costId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null }[];
@@ -36,7 +37,7 @@ const offline = () => { void alertDialog(OFFLINE); return null; };
 const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered", received: "Received", returned: "Sent back" };
 type Charge = ChargeForm;
 type Form = { id?: number; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
-  chargeDays: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
+  chargeDays: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
   sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
@@ -46,7 +47,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
   const { space, products, packages, productions } = data;
   const S = `/api/spaces/${space.slug}/rentals`;
   const fresh = (event = false): Form => ({ status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
-    chargeDays: "", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: [],
+    chargeDays: "", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: [],
     sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
   const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent) : null);
   const [shorts, setShorts] = useState<Short[]>([]);
@@ -74,7 +75,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     const at = (sid: number | null | undefined) => { const i = sid == null ? -1 : h.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
     return { id: h.id, status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
       lines: h.lines.map(l => ({ productId: l.productId, accessoryOf: l.accessoryOf ?? null, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, note: l.note, section: at(l.sectionId) })),
-      chargeDays: str(h.chargeDays), discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
+      chargeDays: str(h.chargeDays), discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", flexNumber: h.flexNumber ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
       validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
       charges: h.charges.filter(c => !c.crewJobId && !c.costId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId),
         ...(c.crewRole ? { crew: { role: c.crewRole, people: str(c.crewPeople ?? 1), days: str(c.crewDays ?? 1) } } : {}) })),
@@ -121,7 +122,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
   }) : null;
   const body = (f: Form) => ({ title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, productionId: f.productionId || null, outDate: f.outDate, returnDate: f.returnDate, notes: f.notes,
     sections: f.sections.map(x => ({ id: x.id ?? null, name: x.name, outDate: x.ownDates ? x.outDate : null, returnDate: x.ownDates ? x.returnDate : null, chargeDays: x.chargeDays })), pdfDetail: f.pdfDetail,
-    ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo,
+    ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo, flexNumber: f.flexNumber,
     delivery: f.delivery, deliveryTo: f.deliveryTo, validUntil: f.validUntil, terms: f.terms,
     charges: f.charges.filter(c => (c.crew ? c.crew.role.trim() : c.description.trim())).map(c => (c.crew
       ? { crewRole: c.crew.role, crewPeople: c.crew.people || 1, crewDays: c.crew.days || 1, unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section }
@@ -398,7 +399,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
               </div>
             )}
 
-            <details className="flex flex-col gap-3" open={!!(form.paymentTerms || form.customerPo || form.delivery || form.terms || form.pdfDetail !== "lines")}>
+            <details className="flex flex-col gap-3" open={!!(form.paymentTerms || form.customerPo || form.flexNumber || form.delivery || form.terms || form.pdfDetail !== "lines")}>
               <summary className="text-sm font-semibold cursor-pointer">On the quote: terms, delivery, PO</summary>
               <div className="grid gap-3 sm:grid-cols-2 mt-3">
                 <div><label style={lbl} htmlFor="h-pay">Payment terms</label><input id="h-pay" style={input} list="h-pay-list" maxLength={80} {...set("paymentTerms")} />
@@ -406,6 +407,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                 {form.sections.length > 0 && <div className="sm:col-span-2"><label style={lbl} htmlFor="h-pdf">On the PDF</label>
                   <select id="h-pdf" style={input} {...set("pdfDetail")}><option value="lines">Every line, with a subtotal for each section</option><option value="sections">One price for each section (the lines stay here)</option></select></div>}
                 <div><label style={lbl} htmlFor="h-po">Client&apos;s PO number</label><input id="h-po" style={input} maxLength={80} {...set("customerPo")} /></div>
+                <div><label style={lbl} htmlFor="h-flex">Flex job no. (blank = this hire&apos;s Hub number)</label><input id="h-flex" style={input} maxLength={20} placeholder="e.g. 26-3300" {...set("flexNumber")} /></div>
                 <div><label style={lbl} htmlFor="h-del">Delivery</label>
                   <select id="h-del" style={input} {...set("delivery")}><option value="">Not set</option><option value="collection">Client collects</option><option value="delivery">We deliver</option></select></div>
                 {form.delivery === "delivery" && <div><label style={lbl} htmlFor="h-to">Deliver to</label><textarea id="h-to" style={input} rows={2} maxLength={500} {...set("deliveryTo")} /></div>}

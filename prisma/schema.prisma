@@ -140,6 +140,8 @@ model User {
   emailedInvoicesDone  EmailedInvoice[]      @relation("EmailedInvoiceDoneBy")
   moneyChases          MoneyChase[]          @relation("MoneyChaseBy")
   bankBalancesSet      BankBalance[]         @relation("BankBalanceSetBy")
+  crewExpensesChecked CrewExpense[] @relation("CrewExpenseCheckedBy")
+  crewExpensesAdded   CrewExpense[] @relation("CrewExpenseAddedBy")
 }
 
 model Production {
@@ -216,6 +218,7 @@ model Production {
   documentFolders      DocumentFolder[]
   staffingCosters      StaffingCoster[] // crew costings, signed off before booking (3 Dec 2026)
   meetingPolls         MeetingPoll[]
+  crewExpenses CrewExpense[]
 }
 
 model PerformanceSchedule {
@@ -446,6 +449,7 @@ model Crew {
   callSheetRows CallSheetEntry[]
   offers        CrewOffer[]
   hireCosts     RentalHireCost[] // travel and stay on hires, for this person
+  expenses      CrewExpense[]
 }
 
 model ProductionCrew {
@@ -2988,6 +2992,7 @@ model RentalHire {
   acceptedBy      String?
   acceptedVersion Int? // the quote version the client had been sent when they accepted (3 Dec 2026)
   copiedFrom      String? // the hire number it was duplicated from
+  flexNumber      String? // the Flex job number (e.g. 26-3300) for crew expenses, until Flex is switched off
   productionId    Int?
   production      Production?          @relation(fields: [productionId], references: [id], onDelete: SetNull)
   status          String               @default("quote") // quote | confirmed | out | returned | cancelled
@@ -3026,6 +3031,7 @@ model RentalHire {
 
   @@index([entityId, outDate])
   @@index([productionId])
+  crewExpenses    CrewExpense[]
 }
 
 model RentalHireLine {
@@ -3261,6 +3267,7 @@ model CrewJob {
   coster       StaffingCoster?    @relation(fields: [costerId], references: [id], onDelete: SetNull)
   costerRowId  String?
   runDays      String?
+  flexNumber   String? // its Flex job number (e.g. 26-3300); else the hire's. Crew expenses are grouped by it
 
   @@index([hireId])
   @@index([costerId])
@@ -3311,6 +3318,7 @@ model CrewOffer {
 
   @@unique([jobId, crewId])
   @@index([crewId])
+  expenses         CrewExpense[]
 }
 
 // Terms and conditions (2 Dec 2026): admins paste the wording in Admin → Terms; each change is a new
@@ -4181,4 +4189,50 @@ model EmailedInvoice {
   @@unique([messageId, attachmentName])
   @@index([status, mailbox])
   @@index([purchaseOrderId])
+}
+
+
+// Crew expenses (6 Dec 2026): train fares, mileage and other costs crew claim back, sent from their
+// booking link or added by staff (from their invoice, say). Crewing or Finance approve them; the
+// approved ones make the client's expenses sheet for each Flex job number, recharged at 2.5%.
+model CrewExpense {
+  id           Int          @id @default(autoincrement())
+  crewId       Int
+  crew         Crew         @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  offerId      Int? // the booking it's for (crew send them from its link)
+  offer        CrewOffer?   @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  productionId Int?
+  production   Production?  @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  hireId       Int?
+  hire         RentalHire?  @relation(fields: [hireId], references: [id], onDelete: SetNull)
+  flexNumber   String? // set by staff; else the booking's (its job's, then its hire's), else the Hub's own number
+  shift        String? // what the work was, e.g. "Load in", "Prep"
+  date         DateTime? // the day it was for
+  kind         String // train | mileage | other
+  description  String // e.g. "Home to Leicester return", "Parking"
+  fromPlace    String? // mileage
+  toPlace      String?
+  miles        Float? // one way
+  returnTrip   Boolean      @default(false)
+  mileRate     Float? // the rate when it was claimed (55p)
+  amount       Float // what they're paid back
+  receiptName  String?
+  receiptMime  String?
+  receiptKey   String?
+  receiptData  String? // base64, where there's no file store
+  status       String       @default("submitted") // submitted | approved | queried | rejected
+  checkNote    String? // why it was queried or rejected (crew see it)
+  checkedById  Int?
+  checkedBy    User?        @relation("CrewExpenseCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
+  checkedAt    DateTime?
+  source       String       @default("crew") // crew | staff | invoice
+  addedById    Int?
+  addedBy      User?        @relation("CrewExpenseAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([crewId])
+  @@index([offerId])
+  @@index([flexNumber])
+  @@index([status])
 }

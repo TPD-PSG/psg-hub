@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
 import { offerForCrew } from "@/lib/crewOfferPublic";
 
-const load = (token: string) => (/^[A-Za-z0-9_-]{20,64}$/.test(token) ? prisma.crewOffer.findUnique({ where: { token }, include: { crew: { select: { name: true } }, job: { include: { hire: { select: { id: true, title: true, entity: { select: { name: true, phone: true, slug: true } } } }, production: { select: { name: true } }, offers: { select: { status: true } } } } } }) : null);
+const load = (token: string) => (/^[A-Za-z0-9_-]{20,64}$/.test(token) ? prisma.crewOffer.findUnique({ where: { token }, include: { crew: { select: { name: true } }, job: { include: { hire: { select: { id: true, title: true, entity: { select: { name: true, phone: true, slug: true, color: true, logoMime: true } } } }, production: { select: { name: true, entity: { select: { name: true, phone: true, slug: true, color: true, logoMime: true } } } }, offers: { select: { status: true } } } } } }) : null);
 
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
   const o = await load((await params).token);

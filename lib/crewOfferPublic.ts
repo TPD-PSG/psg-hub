@@ -1,11 +1,12 @@
 // What a crew member sees on their private offer link, and whether they can still answer.
 import { dayLabel, payLabel } from "@/lib/crewOffers";
 import { parseRun, runLabel, runLines, runSpan } from "@/lib/crewRun";
+import { brandFor, type Brandable } from "@/lib/crewOfferBrand";
 
 type O = {
   status: string; reply: string | null; crew: { name: string };
   job: { role: string; date: Date; runDays?: string | null; callTime: string | null; endTime: string | null; location: string | null; notes: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null;
-    hire: { title: string; entity: { name: string; phone: string | null } } | null; production: { name: string } | null; offers: { status: string }[] };
+    hire: { title: string; entity: Brandable } | null; production: { name: string; entity?: Brandable | null } | null; offers: { status: string }[] };
 };
 
 export function offerForCrew(o: O) {
@@ -25,7 +26,8 @@ export function offerForCrew(o: O) {
       calendar: booked && run?.some(d => d.date) ? "ics" : null, // booked: their days as a calendar file
       time: o.job.callTime ? `Call ${o.job.callTime}${o.job.endTime ? ` to ${o.job.endTime}` : ""}` : null,
       location: o.job.location, notes: o.job.notes, pay: payLabel(o.job),
-      company: o.job.hire?.entity.name ?? "Production Solutions Group", phone: o.job.hire?.entity.phone ?? null,
+      company: brandFor(o.job).name, phone: brandFor(o.job).phone,
     },
+    brand: brandFor(o.job),
   };
 }

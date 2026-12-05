@@ -5,6 +5,7 @@ import { lineList, type LineIn } from "@/lib/rentalFields";
 import { changedSince } from "@/lib/rentalQuoteVersions";
 import { crewLineFields, crewLineText, crewQuantity } from "@/lib/crewLines";
 import { shortages, HIRE_STATUS, holdsKit, hireTotals, ourShare, hasOwnDates, dayOf, type DatedLine, type SectionDates } from "@/lib/rentals";
+import { readFlexNumber } from "@/lib/crewExpensesCore";
 
 // What the rentals side sees of a Finance flag (lib/financeFlags)
 export const FLAG_SELECT = { id: true, kind: true, status: true, netAmount: true, vatAmount: true, reference: true, flaggedAt: true, doneAt: true, flaggedBy: { select: { name: true } }, doneBy: { select: { name: true } } } as const;
@@ -88,6 +89,8 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
     data[k] = Math.round(n * 100) / 100;
   }
   for (const k of ["paymentTerms", "customerPo"] as const) if (k in b) data[k] = text(b[k], 80);
+  // The Flex job number, for crew expenses (6 Dec 2026), until Flex is switched off
+  if ("flexNumber" in b) { const fx = readFlexNumber(b.flexNumber); if ("error" in fx) return { error: fx.error }; data.flexNumber = fx.value; }
   if ("deliveryTo" in b) data.deliveryTo = typeof b.deliveryTo === "string" && b.deliveryTo.trim() ? b.deliveryTo.trim().slice(0, 500) : null;
   if ("terms" in b) data.terms = typeof b.terms === "string" && b.terms.trim() ? b.terms.trim().slice(0, 4000) : null;
   if ("delivery" in b) {

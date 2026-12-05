@@ -14,10 +14,10 @@ import { runLabel, runLines, type RunDay } from "@/lib/crewRun";
 
 type Offer = { id: number; status: string; reply: string | null; financeFlag?: Flag | null; token: string; emailedTo: string | null; sentAt: string; respondedAt: string | null;
   crew: { id: number; name: string; discipline: string; email: string | null; phone: string | null } };
-type Job = { id: number; sectionId?: number | null; role: string; date: string; callTime: string | null; endTime: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; location: string | null; notes: string | null;
+type Job = { id: number; sectionId?: number | null; role: string; date: string; callTime: string | null; endTime: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; location: string | null; notes: string | null; flexNumber?: string | null;
   costerId?: number | null; offers: Offer[]; summary: { run?: RunDay[] | null; booked: number; open: number; full: boolean; available: number; waiting: number; payTotal: number | null; chargeTotal: number | null } };
 type CrewPick = { id: number; name: string; discipline: string; email: string | null };
-type Form = { run?: boolean; id?: number; sectionId?: string; role: string; date: string; callTime: string; endTime: string; places: string; payRate: string; payUnit: string; hours: string; chargeRate: string; location: string; notes: string; rateId?: number };
+type Form = { run?: boolean; id?: number; sectionId?: string; role: string; date: string; callTime: string; endTime: string; places: string; payRate: string; payUnit: string; hours: string; chargeRate: string; location: string; notes: string; flexNumber?: string; rateId?: number };
 type Rate = CrewRateLike & { id: number };
 
 /** What each booked person is paid (as lib/financeFlags payEach). */
@@ -85,13 +85,13 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
     setForm({ ...f, hours });
   };
 
-  const blank = (): Form => ({ role: "", date: defaultDate ?? new Date().toISOString().slice(0, 10), callTime: "08:00", endTime: "", places: "1", payRate: "", payUnit: "day", hours: "", chargeRate: "", location: "", notes: "" });
+  const blank = (): Form => ({ role: "", date: defaultDate ?? new Date().toISOString().slice(0, 10), callTime: "08:00", endTime: "", places: "1", payRate: "", payUnit: "day", hours: "", chargeRate: "", location: "", notes: "", flexNumber: "" });
   const str = (n: number | null) => (n == null ? "" : String(n));
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!form) return;
     setBusy(true);
-    const body = { role: form.role, date: form.run ? undefined : form.date, callTime: form.callTime, endTime: form.endTime, places: form.places, payRate: form.payRate, payUnit: form.payUnit, hours: form.payUnit === "hour" ? form.hours : null, chargeRate: charges ? form.chargeRate : undefined, location: form.location, notes: form.notes, ...(sections?.length ? { sectionId: form.sectionId || null } : {}) };
+    const body = { role: form.role, date: form.run ? undefined : form.date, callTime: form.callTime, endTime: form.endTime, places: form.places, payRate: form.payRate, payUnit: form.payUnit, hours: form.payUnit === "hour" ? form.hours : null, chargeRate: charges ? form.chargeRate : undefined, location: form.location, notes: form.notes, flexNumber: form.flexNumber ?? "", ...(sections?.length ? { sectionId: form.sectionId || null } : {}) };
     const r = form.id ? await call<Job>(`/api/crew-jobs/${form.id}`, "PATCH", body) : await call<Job>("/api/crew-jobs", "POST", { ...body, hireId, productionId });
     setBusy(false);
     if (r) { setForm(null); if (form.id) put(r); else setJobs(js => [...(js ?? []), r]); }
@@ -168,7 +168,7 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
             </div>
             <div className="flex gap-3 shrink-0">
               {!j.summary.full && <button type="button" style={linkBtn()} onClick={() => openAsk(j)}>Ask people</button>}
-              <button type="button" style={linkBtn()} onClick={() => openForm({ run: !!j.summary.run, id: j.id, sectionId: j.sectionId ? String(j.sectionId) : "", role: j.role, date: j.date.slice(0, 10), callTime: j.callTime ?? "", endTime: j.endTime ?? "", places: String(j.places), payRate: str(j.payRate), payUnit: j.payUnit, hours: str(j.hours), chargeRate: str(j.chargeRate), location: j.location ?? "", notes: j.notes ?? "" })}>Edit</button>
+              <button type="button" style={linkBtn()} onClick={() => openForm({ run: !!j.summary.run, id: j.id, sectionId: j.sectionId ? String(j.sectionId) : "", role: j.role, date: j.date.slice(0, 10), callTime: j.callTime ?? "", endTime: j.endTime ?? "", places: String(j.places), payRate: str(j.payRate), payUnit: j.payUnit, hours: str(j.hours), chargeRate: str(j.chargeRate), location: j.location ?? "", notes: j.notes ?? "", flexNumber: j.flexNumber ?? "" })}>Edit</button>
               <button type="button" style={linkBtn(L.bad)} onClick={() => removeJob(j)}>Remove</button>
             </div>
           </div>
@@ -246,6 +246,7 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
             <div><label style={lbl} htmlFor="cj-call">Call time</label><input id="cj-call" type="time" style={input} value={form.callTime} onChange={e => setForm({ ...form, callTime: e.target.value })} /></div>
             <div><label style={lbl} htmlFor="cj-end">Finish</label><input id="cj-end" type="time" style={input} value={form.endTime} onChange={e => setForm({ ...form, endTime: e.target.value })} /></div>
             <div className="col-span-2"><label style={lbl} htmlFor="cj-loc">Where</label><input id="cj-loc" style={input} maxLength={200} value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} /></div>
+            <div className="col-span-2"><label style={lbl} htmlFor="cj-flex">Flex job no. (blank = the hire&apos;s, or the Hub job number)</label><input id="cj-flex" style={input} maxLength={20} placeholder="e.g. 26-3300" value={form.flexNumber ?? ""} onChange={e => setForm({ ...form, flexNumber: e.target.value })} /></div>
             <div><label style={lbl} htmlFor="cj-pay">{form.run ? "Pay £ a day" : "Pay £ (each)"}</label><input id="cj-pay" style={input} inputMode="decimal" value={form.payRate} onChange={e => setForm({ ...form, payRate: e.target.value })} /></div>
             {!form.run && <div><label style={lbl} htmlFor="cj-unit">Per</label><select id="cj-unit" style={input} value={form.payUnit} onChange={e => setForm({ ...form, payUnit: e.target.value })}><option value="day">Day</option><option value="hour">Hour</option><option value="job">Job</option></select></div>}
             {form.payUnit === "hour" && <div><label style={lbl} htmlFor="cj-hours">Hours</label><input id="cj-hours" style={input} inputMode="decimal" value={form.hours} onChange={e => setHours(form, e.target.value)} /></div>}

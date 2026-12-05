@@ -4,9 +4,11 @@
 // and two big buttons. A run of days from a staffing coster lists each day, and the pay is the
 // day rate × the days (a half day paid half). Made for a phone, with no login and no Hub menus.
 import { useState } from "react";
+import CrewExpenses from "./CrewExpenses";
 
 export type OfferView = {
   name: string; status: string; reply: string | null; canAnswer: boolean; message: string;
+  brand?: { name: string; color: string; logo: "company" | "psg" | null };
   job: { role: string; for: string | null; date: string; days?: string[] | null; calendar?: string | null; time: string | null; location: string | null; notes: string | null; pay: string | null; company: string; phone: string | null };
 };
 
@@ -40,12 +42,20 @@ export default function CrewOfferView({ token, initial }: { token: string; initi
     if (r.ok) setV(j); else setErr(j.error ?? "That didn't send. Try again.");
   }
 
+  const brand = v.brand ?? { name: v.job.company, color: "#0d1266", logo: "psg" as const };
   const rows: [string, string | null][] = [["Job", v.job.role], ["For", v.job.for], ["When", [v.job.date, v.job.time].filter(Boolean).join(" · ")], ["Where", v.job.location], ["Pay", v.job.pay]];
   const tone = v.status === "booked" ? { background: "#dcfce7", color: "#14532d" } : v.status === "available" ? { background: "#e0f2fe", color: "#0c4a6e" } : v.canAnswer ? { background: "#fef3c7", color: "#78350f" } : { background: "#eef0f3", color: "#3f434a" };
   return (
     <main style={page}>
-      <div style={cardS}>
-        <div style={{ fontSize: 12, letterSpacing: "0.2em", textTransform: "uppercase", color: "#5f626a" }}>{v.job.company}</div>
+      <div style={{ ...cardS, padding: 0, gap: 0, overflow: "hidden" }}>
+        {/* Whose work it is: their logo and colour (6 Dec 2026) */}
+        <header style={{ background: "#fff", borderBottom: `6px solid ${brand.color}`, padding: "16px 20px", display: "flex", alignItems: "center", gap: 12, minHeight: 56 }}>
+          {brand.logo
+            ? <img src={brand.logo === "psg" ? "/psg-logo.png" : `/api/crew-offer/${token}/logo`} alt={brand.name} style={{ maxHeight: 52, maxWidth: "70%", objectFit: "contain" }} />
+            : <span style={{ fontSize: 18, fontWeight: 800, color: brand.color }}>{brand.name}</span>}
+        </header>
+      <div style={{ ...cardS, border: "none", borderRadius: 0, margin: 0 }}>
+        {!brand.logo && <div style={{ fontSize: 12, letterSpacing: "0.2em", textTransform: "uppercase", color: "#5f626a" }}>{v.job.company}</div>}
         <h1 style={{ fontSize: 24, lineHeight: 1.2, margin: 0 }}>Hi {v.name}</h1>
         <div role="status" style={{ ...tone, padding: "12px 14px", borderRadius: 8, fontWeight: 600 }}>{v.message}</div>
         <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto 1fr", gap: "8px 16px" }}>
@@ -59,7 +69,7 @@ export default function CrewOfferView({ token, initial }: { token: string; initi
             </ul>
           </div>
         )}
-        {v.job.calendar && <a href={`/api/crew-offer/${token}/ics`} style={{ display: "block", textAlign: "center", padding: "12px 16px", fontWeight: 700, borderRadius: 10, border: "2px solid #1a1d21", color: "#1a1d21", textDecoration: "none" }}>Add the days to my calendar</a>}
+        {v.job.calendar && <a href={`/api/crew-offer/${token}/ics`} style={{ display: "block", textAlign: "center", padding: "12px 16px", fontWeight: 700, borderRadius: 10, border: `2px solid ${brand.color}`, color: brand.color, textDecoration: "none" }}>Add the days to my calendar</a>}
         {v.job.notes && <p style={{ margin: 0, whiteSpace: "pre-wrap", background: "#f4f5f7", padding: 12, borderRadius: 8 }}>{v.job.notes}</p>}
         {v.canAnswer && (
           <>
@@ -73,7 +83,9 @@ export default function CrewOfferView({ token, initial }: { token: string; initi
             <p style={{ fontSize: 13, color: "#5f626a", margin: 0 }}>Saying you&apos;re available doesn&apos;t book you: we&apos;ll confirm.</p>
           </>
         )}
+        {v.status === "booked" && <CrewExpenses token={token} accent={brand.color} />}
         {v.job.phone && <p style={{ fontSize: 14, margin: 0 }}>Questions? Call <span style={{ fontWeight: 700, userSelect: "all" }}>{v.job.phone}</span></p>}
+      </div>
       </div>
     </main>
   );

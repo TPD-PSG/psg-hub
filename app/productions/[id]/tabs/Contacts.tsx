@@ -3,13 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import { exportContactSheetPDF } from "@/lib/exports";
 import { CONTACT_SECTIONS_SETTING, defaultSections, parseSections } from "@/lib/contactSections";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { emailList, copyText } from "@/lib/emailList";
 import { F, Modal, Btns, inp, inpStyle, sendJson, useList, type ProdContact, type TabProps } from "../shared";
 
 export default function ContactsTab({ prod, setProd }: TabProps) {
   const id = String(prod.id);
   const [contacts, setContacts, reloadContacts] = useList<ProdContact>(`/api/productions/${id}/contacts`);
   const [showContactForm, setShowContactForm] = useState(false);
+  // "Copy emails": everyone (or one section) ready to paste into an email's To line
+  const [copied, setCopied] = useState<string | null>(null);
+  async function copyEmails(list: ProdContact[], key: string) {
+    const { text, count } = emailList(list);
+    if (!count) { await alertDialog("No one here has an email address yet."); return; }
+    if (await copyText(text)) { setCopied(key); setTimeout(() => setCopied(c => (c === key ? null : c)), 2500); }
+    else await alertDialog(`Couldn't copy automatically. Here they are to copy:\n\n${text}`);
+  }
   const [editContact, setEditContact] = useState<ProdContact | null>(null);
   const BLANK_CONTACT = { section: "General", name: "", company: "", role: "", phone: "", email: "", notes: "" };
   const [contactForm, setContactForm] = useState(BLANK_CONTACT);
@@ -114,6 +123,13 @@ export default function ContactsTab({ prod, setProd }: TabProps) {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h2 className="text-lg font-semibold text-white">Contacts</h2>
         <div className="flex items-center gap-2">
+          {contacts.some(c => c.email) && (
+            <button onClick={() => copyEmails(contacts, "all")} title="Copy everyone's email address, to paste into an email"
+              className="px-3 py-2 rounded text-sm border hover:bg-white/5 transition-colors"
+              style={{ borderColor: "var(--psg-card-border)", color: copied === "all" ? "var(--psg-text, #fff)" : "var(--psg-muted)" }}>
+              {copied === "all" ? `✓ Copied ${emailList(contacts).count}` : "✉ Copy emails"}
+            </button>
+          )}
           {contacts.length > 0 && (
             <button onClick={() => exportContactSheetPDF(prod.name, contacts, prod.logoUrl)}
               className="px-3 py-2 rounded text-sm border hover:bg-white/5 transition-colors"
@@ -254,6 +270,12 @@ export default function ContactsTab({ prod, setProd }: TabProps) {
               <div className="flex items-center gap-1.5 mb-2 cursor-grab active:cursor-grabbing group/sec">
                 <span className="opacity-0 group-hover/sec:opacity-30 text-xs select-none" style={{ color: "var(--psg-muted)" }}>⠿</span>
                 <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--psg-muted)" }}>{section}</span>
+                {contacts.some(c => c.section === section && c.email) && (
+                  <button type="button" onClick={() => copyEmails(contacts.filter(c => c.section === section), `s:${section}`)}
+                    className="ml-2 text-xs hover:underline" style={{ color: "var(--psg-muted)" }} title={`Copy the ${section} email addresses`}>
+                    {copied === `s:${section}` ? "✓ Copied" : "Copy emails"}
+                  </button>
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {contacts.filter(c => c.section === section).map((c) => (

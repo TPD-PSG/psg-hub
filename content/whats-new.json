@@ -1,5 +1,13 @@
 [
  {
+  "key": "contacts-copy-emails",
+  "shippedAt": "2026-12-05T20:00:00Z",
+  "area": "productions",
+  "title": "Copy everyone's email addresses",
+  "summary": "A production's Contacts tab has a Copy emails button, ready to paste into an email's To line. Each section has its own Copy emails link too.",
+  "link": "/productions"
+ },
+ {
   "key": "new-look-readable-buttons",
   "shippedAt": "2026-12-05T19:00:00Z",
   "area": "hub",

@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const [library, cases, profile] = await Promise.all([
     prisma.libraryAnswer.findMany({ where: { id: { in: libraryIds }, archived: false }, select: { id: true, title: true, text: true } }),
     prisma.caseStudy.findMany({ where: { id: { in: caseIds }, archived: false } }),
-    profileFacts(),
+    profileFacts(b.tender.id),
   ]);
   let text: string;
   try {

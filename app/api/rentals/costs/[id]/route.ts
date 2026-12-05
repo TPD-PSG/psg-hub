@@ -1,5 +1,6 @@
 // Change or remove one of a hire's travel and stay costs. Removing it withdraws an open Finance flag
 // (one Finance has paid stays on record) and takes its client charge line off the hire.
+import { settledReason } from "@/lib/financeFlags";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
@@ -14,6 +15,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!c) return notFound();
   const a = await staffForEntity(c.hire.entityId);
   if ("error" in a) return a.error;
+  const settled = await settledReason({ hireId: c.hireId, costId: c.id });
+  if (settled) return bad(settled);
   const was = costOut(c);
   const f = costFields(await req.json().catch(() => ({})), { ...was, kind: was.kind as CostIn["kind"], status: was.status as CostIn["status"] });
   if ("error" in f) return bad(f.error);

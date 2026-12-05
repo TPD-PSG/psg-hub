@@ -5,6 +5,7 @@
 // row's person or a shortlist), via a named company, or direct with the producer (straight on to
 // the production's crew list by name, tagged, with no offer and no PSG pay). Names typed on the
 // coster are added to the crew list first. Only once it's signed off.
+import { onlyOne } from "@/lib/onlyOne";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { costerFor, parseContent } from "@/lib/staffingCosterServer";
@@ -20,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return NextResponse.json({ status: r.coster.status, ...(await state(r.coster.id, r.coster.productionId, parseContent(r.coster.content))) });
 }
 
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+async function postOnce(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const r = await costerFor((await params).id);
   if ("error" in r) return r.error;
   const c = r.coster;
@@ -91,4 +92,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
   }
   return NextResponse.json({ done, ...(await state(c.id, c.productionId, content)) }, { status: 201 });
+}
+
+// Round 4 audit: one at a time, so a double click can't do it twice
+export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  return onlyOne(`coster-crewing:${(await ctx.params).id}`, () => postOnce(req, ctx), () => NextResponse.json({ error: "Those rows are already being moved across. Wait a moment and reload." }, { status: 409 }));
 }

@@ -5,6 +5,7 @@
 // directory if they're free, see their answers, and book who you want. Each person gets a private
 // link (emailed if they have an address); copy it to send by text or WhatsApp. On a hire, picking
 // one of the space's crew rates fills in the role, pay and charge.
+import { jobPay } from "@/lib/crewRun";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { jobFromRate, rateLabel, type CrewRateLike } from "@/lib/crewRates";
@@ -20,7 +21,7 @@ type Form = { run?: boolean; id?: number; sectionId?: string; role: string; date
 type Rate = CrewRateLike & { id: number };
 
 /** What each booked person is paid (as lib/financeFlags payEach). */
-const payEach = (j: { payRate: number | null; payUnit: string; hours: number | null }) => j.payRate == null ? null : Math.round((j.payUnit === "hour" ? j.payRate * (j.hours ?? 0) : j.payRate) * 100) / 100;
+const payEach = (j: { payRate: number | null; payUnit: string; hours: number | null; runDays?: string | null }) => jobPay(j);
 const STATUS: Record<string, string> = { offered: "Asked", available: "Available", unavailable: "Can't do it", booked: "Booked", released: "Released" };
 const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(n);
 const dayShort = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });

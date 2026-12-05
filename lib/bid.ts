@@ -150,8 +150,12 @@ export async function saveAnswer(q: { id: number; status: string; answer: string
 }
 
 /** The company facts an answer may use (the first company's profile, as plain lines). */
-export async function profileFacts(): Promise<string | null> {
-  const p = await prisma.companyProfile.findFirst({ orderBy: { entity: { sortOrder: "asc" } }, include: { entity: { select: { name: true } } } });
+/** The bidding company's facts: the company chosen for this bid (as Forms and the Proposal use), else the
+ *  first company with a profile (round 4 audit: TWS bids were given PSG's facts). */
+export async function profileFacts(tenderId?: number): Promise<string | null> {
+  const bid = tenderId ? await prisma.tender.findUnique({ where: { id: tenderId }, select: { bidEntityId: true } }) : null;
+  const p = (bid?.bidEntityId ? await prisma.companyProfile.findFirst({ where: { entityId: bid.bidEntityId }, include: { entity: { select: { name: true } } } }) : null)
+    ?? await prisma.companyProfile.findFirst({ where: { entity: { archived: false } }, orderBy: { entity: { sortOrder: "asc" } }, include: { entity: { select: { name: true } } } });
   if (!p) return null;
   const t = parseTurnover(p.turnover)[0];
   return [

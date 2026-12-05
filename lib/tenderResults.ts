@@ -2,6 +2,7 @@
 // directors, BD and the bid lead record it (scores, price ranking, feedback, a mark per answer).
 // Saving a result works out every library answer's average score again. A won tender becomes a
 // BD deal (directors and BD), carrying the buyer, dates and value.
+import { onlyOne } from "@/lib/onlyOne";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Bid } from "@/lib/bid";
@@ -63,6 +64,10 @@ export async function recomputeLibraryScores() {
 
 /** A won tender becomes a BD deal (Won), with the buyer as the client if they're already one. */
 export async function tenderToDeal(b: Bid) {
+  // Round 4 audit: one at a time, so a double click can't make two deals
+  return onlyOne(`tender-deal:${b.tender.id}`, () => tenderToDealOnce(b), () => ({ error: NextResponse.json({ error: "The deal is already being made" }, { status: 409 }) }));
+}
+async function tenderToDealOnce(b: Bid) {
   if (!b.v.full) return { error: NextResponse.json({ error: "Only directors and BD can make deals" }, { status: 403 }) };
   const t = await prisma.tender.findUnique({ where: { id: b.tender.id }, select: { title: true, buyer: true, value: true, summary: true, closesAt: true, contractStart: true, resultAt: true, outcome: true, leadId: true, opportunityId: true, noticeUrl: true } });
   if (!t || t.outcome !== "won") return { error: NextResponse.json({ error: "Only a won tender becomes a deal" }, { status: 400 }) };

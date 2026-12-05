@@ -41,6 +41,6 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   if ("error" in x) return x.error;
   if (!x.b.canApprove) return NextResponse.json({ error: "Directors, BD and the bid lead delete documents" }, { status: 403 });
   await prisma.buyerDocument.delete({ where: { id: x.doc.id } });
-  await removeFile(x.doc.fileKey);
+  await removeFile(x.doc.fileKey).catch(() => {});
   return NextResponse.json(await bidData(x.b));
 }

@@ -53,6 +53,9 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const a = await staffForEntity(u.product.entityId);
   if ("error" in a) return a.error;
   if (await prisma.rentalHireUnit.count({ where: { unitId: u.id } })) return bad("This unit has been out on hires, so it stays on record. Mark it retired or lost instead.");
+  // Round 4 audit: nor if it has safety checks, repairs or stock counts on record
+  const [checks, repairs, scans] = await Promise.all([prisma.rentalCheckRecord.count({ where: { unitId: u.id } }), prisma.rentalRepair.count({ where: { unitId: u.id } }), prisma.rentalCountScan.count({ where: { unitId: u.id } })]);
+  if (checks || repairs || scans) return bad("This unit has checks, repairs or stock counts on record, so it stays. Mark it retired or lost instead.");
   await prisma.rentalUnit.updateMany({ where: { containerId: u.id }, data: { containerId: null } });
   await prisma.rentalUnit.delete({ where: { id: u.id } });
   return NextResponse.json({ deleted: true });

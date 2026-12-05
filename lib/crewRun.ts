@@ -25,6 +25,16 @@ export function parseRun(s: string | null | undefined): RunDay[] | null {
 
 export const runTotal = (run: RunDay[]) => r2(run.reduce((a, d) => a + d.days, 0));
 
+/** A run moved by whole days, every dated day the same (undated days stay undated). */
+export function shiftRun(run: RunDay[], days: number): RunDay[] {
+  return run.map(d => {
+    if (!d.date) return d;
+    const x = new Date(`${d.date}T00:00:00Z`);
+    x.setUTCDate(x.getUTCDate() + days);
+    return { ...d, date: x.toISOString().slice(0, 10) };
+  });
+}
+
 /** The first and last dated days of a run (null when none of its days has a date). */
 export function runSpan(run: RunDay[]): { first: string; last: string } | null {
   const dated = run.map(d => d.date).filter((x): x is string => !!x).sort();
@@ -52,6 +62,20 @@ export function runLabel(run: RunDay[], longForm = false): string {
 /** One line per day for the crew: "Mon 8 Dec · Travel / In · ½ day". */
 export const runLines = (run: RunDay[]) => run.map(d => [d.date ? short(d.date) : "Date to be confirmed", d.label || null, d.days === 1 ? null : daysWord(d.days)].filter(Boolean).join(" · "));
 
+/** What one booked person is paid for a job: hourly × hours, a run's day rate × its days, else the rate
+ *  (round 4 audit: the Finance flag and the reports counted a run as one day). */
+export function jobPay(j: { payRate: number | null; payUnit: string; hours: number | null; runDays?: string | null }): number | null {
+  if (j.payRate == null) return null;
+  if (j.payUnit === "hour") return r2(j.payRate * (j.hours ?? 0));
+  const run = parseRun(j.runDays);
+  return run && run.length ? r2(j.payRate * runTotal(run)) : r2(j.payRate);
+}
+/** What one booked person is charged for a job: a run is charged by the day, like its pay. */
+export function jobCharge(j: { chargeRate: number | null; runDays?: string | null }): number | null {
+  if (j.chargeRate == null) return null;
+  const run = parseRun(j.runDays);
+  return r2(j.chargeRate * (run && run.length ? runTotal(run) : 1));
+}
 /** What someone is paid for the run: the day rate × the days. */
 export const runPay = (dayRate: number | null, run: RunDay[]) => (dayRate == null ? null : r2(dayRate * runTotal(run)));
 

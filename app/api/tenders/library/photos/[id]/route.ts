@@ -26,6 +26,6 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   const x = await find((await params).id);
   if ("error" in x) return x.error;
   await prisma.caseStudyPhoto.delete({ where: { id: x.photo.id } });
-  await removeFile(x.photo.fileKey);
+  await removeFile(x.photo.fileKey).catch(() => {});
   return NextResponse.json(await library());
 }

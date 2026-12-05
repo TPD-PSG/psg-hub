@@ -134,11 +134,14 @@ export async function sendWeekly(opts: { now?: Date; week?: string; onlyUserIds?
     const e = await emailFor(u, week, reach, rows, now);
     if (!e) { res.nothingNew++; continue; }
     if (opts.dryRun || !res.mailOn || !u.email) { res.sent += opts.dryRun ? 1 : 0; continue; }
+    // Claim the send first, so two runs at once can't both email this person (round 4 audit)
+    const claim = await prisma.whatsNewSend.create({ data: { userId: u.id, week, kind: e.kind } }).catch(() => null);
+    if (!claim) { res.already++; continue; }
     try {
       await sendEmail({ to: u.email, subject: e.subject, html: e.html });
-      await prisma.whatsNewSend.create({ data: { userId: u.id, week, kind: e.kind } }).catch(() => null);
       res.sent++;
     } catch (err) {
+      await prisma.whatsNewSend.delete({ where: { id: claim.id } }).catch(() => null);
       res.failed++;
       console.error("[whats-new] email", err instanceof Error ? err.message : err);
     }

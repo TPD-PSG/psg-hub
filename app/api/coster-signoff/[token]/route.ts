@@ -39,6 +39,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (!name) return NextResponse.json({ error: "Type your name" }, { status: 400 });
   const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 1000) : null;
   if (b.decision === "changes" && !note) return NextResponse.json({ error: "Say what needs changing" }, { status: 400 });
-  await decide(c, b.decision, name, note);
+  if (!(await decide(c, b.decision, name, note))) return NextResponse.json({ error: "It's already been answered" }, { status: 409 });
   return NextResponse.json({ ok: true, decision: b.decision });
 }

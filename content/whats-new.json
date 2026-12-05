@@ -1,5 +1,29 @@
 [
  {
+  "key": "crew-run-pay",
+  "shippedAt": "2026-12-05T22:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew booked for several days are paid and charged for every day",
+  "summary": "Finance flags, the rental reports and a hire's crew list now count each day of a run (a three-day booking at £250 a day is £750, not £250). Moving a hire crew line's date moves all its days and tells the booked crew. A crew line from a staffing coster takes its dates from the coster.",
+  "link": "/finance"
+ },
+ {
+  "key": "bid-right-company",
+  "shippedAt": "2026-12-05T22:00:00Z",
+  "area": "tenders",
+  "title": "Bid drafts write as the company that's bidding",
+  "summary": "AI summaries and answer drafts now use the facts of the company named on the tender (for example TWS), not always PSG's.",
+  "link": "/tenders"
+ },
+ {
+  "key": "no-double-actions",
+  "shippedAt": "2026-12-05T22:00:00Z",
+  "area": "hub",
+  "title": "Double clicks no longer make things twice",
+  "summary": "Sign-offs, leave requests, invoice uploads, tender matches, winning a tender and stock-count scans now happen once, even if you click twice or two people act at the same moment. Hires Finance has invoiced, and costs or repairs Finance has paid, can't be changed until Finance reopens them. Deleting a confirmed meeting poll now sends the cancellation and takes the meeting off the show's schedule.",
+  "link": "/whats-new"
+ },
+ {
   "key": "poll-link-invite-tick",
   "shippedAt": "2026-12-05T21:00:00Z",
   "area": "calendar",

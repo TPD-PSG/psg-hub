@@ -1,6 +1,7 @@
 // Invoice matching (Dec 2026): file the invoice on the spend item chosen (or a new one on the line),
 // keep the item's Gross and Net Cost up to date, and log the choice against what was suggested.
 // An invoice number already filed comes back as a 409 warning unless confirmDuplicate is sent.
+import { onlyOne } from "@/lib/onlyOne";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { saveFile } from "@/lib/storage";
@@ -17,8 +18,7 @@ const num = (v: FormDataEntryValue | null) => {
 };
 const int = (v: FormDataEntryValue | null) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : null);
 
-export async function POST(req: NextRequest) {
-  const form = await req.formData().catch(() => null);
+async function postOnce(req: NextRequest, form: FormData | null) {
   if (!form) return NextResponse.json({ error: "Choose an invoice to upload" }, { status: 400 });
   const lineId = int(form.get("lineId"));
   if (!lineId) return NextResponse.json({ error: "Pick the budget line it goes on" }, { status: 400 });
@@ -50,7 +50,9 @@ export async function POST(req: NextRequest) {
   if (expenseId && !item) return NextResponse.json({ error: "That spend item isn't on this budget line" }, { status: 400 });
 
   if (form.get("confirmDuplicate") !== "true") {
-    const dup = findDuplicate(facts, lines);
+    // Round 4 audit: an invoice already filed on any show this person can see, not just this one
+    const wide = await matchScope(null);
+    const dup = findDuplicate(facts, lines) ?? ("error" in wide ? null : findDuplicate(facts, await loadLines(wide.productionIds.filter(id => id !== line.productionId))));
     if (dup) return NextResponse.json({ duplicate: dup, error: `Invoice ${dup.invoiceNumber} is already on ${dup.lineLabel} › ${dup.expenseLabel}. File it again anyway?` }, { status: 409 });
   }
   const flags = overFlags(opt, item, net);
@@ -102,4 +104,12 @@ export async function POST(req: NextRequest) {
   }).catch(() => {});
   await afterBudgetChange(line.productionId);
   return NextResponse.json({ ok: true, expense: result, productionId: line.productionId, lineId, flags }, { status: 201 });
+}
+
+// Round 4 audit: the same invoice filed twice at once (a double click) only goes on once
+export async function POST(req: NextRequest) {
+  const form = await req.formData().catch(() => null);
+  const f = form?.get("file");
+  const key = `invoice:${String(form?.get("invoiceNumber") ?? "").trim().toLowerCase() || (f instanceof File ? `${f.name}:${f.size}` : "none")}`;
+  return onlyOne(key, () => postOnce(req, form), () => NextResponse.json({ error: "That invoice is already being filed. Wait a moment and reload." }, { status: 409 }));
 }

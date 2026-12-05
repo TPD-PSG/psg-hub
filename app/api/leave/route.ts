@@ -3,6 +3,7 @@
 // GET ?tab=approve: leave waiting for me to decide (with what it clashes with), and what I decided lately.
 // GET ?tab=people (admins): everyone's allowance, approver and holiday for the year, and the settings.
 // POST: ask for leave (it waits for the approver), or an admin or approver puts it in for someone (approved).
+import { onlyOne } from "@/lib/onlyOne";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/quoteData";
@@ -57,9 +58,7 @@ export async function GET(req: Request) {
   return NextResponse.json({ me, today, year: sums.year, summary: sums.map.get(s.userId) ?? null, requests: requests.map(out), approver, approves, admin: s.role === "admin" });
 }
 
-export async function POST(req: Request) {
-  const s = await requireStaff();
-  if ("error" in s) return s.error;
+async function postOnce(req: Request, s: { userId: number } & Exclude<Awaited<ReturnType<typeof requireStaff>>, { error: unknown }>) {
   const b = await req.json().catch(() => ({}));
   const f = leaveFields(b);
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
@@ -84,4 +83,11 @@ export async function POST(req: Request) {
   else if (forOther) await tellOwner(r, "approved", (await prisma.user.findUnique({ where: { id: s.userId }, select: { name: true } }))?.name ?? "an admin", "Put in for you");
   const sums = await summaries([forId], f.data.startDate);
   return NextResponse.json({ request: out(r), summary: sums.map.get(forId) ?? null, clashes: await workDuring(forId, r.startDate, r.endDate) }, { status: 201 });
+}
+
+// Round 4 audit: a double click can't put the same leave in twice
+export async function POST(req: Request) {
+  const s = await requireStaff();
+  if ("error" in s) return s.error;
+  return onlyOne(`leave:${s.userId}`, () => postOnce(req, s), () => NextResponse.json({ error: "That leave is already being saved" }, { status: 409 }));
 }

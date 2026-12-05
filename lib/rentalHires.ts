@@ -186,27 +186,30 @@ export function datedFor(hire: { outDate: Date; returnDate: Date }, secs: Sectio
  */
 export type HireChargeIn = { description: string; quantity: number; unitPrice: number; unitCost: number | null; section: number | null; sortOrder: number; crewRole: string | null; crewPeople: number | null; crewDays: number | null };
 export async function writeContents(hireId: number, f: { sections: SectionIn[] | null; lines: LineIn[] | null; charges: HireChargeIn[] | null }) {
-  let ids: number[];
-  if (f.sections) {
-    const had = new Set((await prisma.rentalHireSection.findMany({ where: { hireId }, select: { id: true } })).map(s => s.id));
-    const keep = new Set(f.sections.map(s => s.id).filter((x): x is number => x != null && had.has(x)));
-    await prisma.rentalHireSection.deleteMany({ where: { hireId, id: { notIn: [...keep] } } });
-    ids = [];
-    for (const s of f.sections) {
-      const data = { name: s.name, outDate: s.outDate, returnDate: s.returnDate, chargeDays: s.chargeDays, sortOrder: s.sortOrder };
-      ids.push(s.id != null && keep.has(s.id) ? (await prisma.rentalHireSection.update({ where: { id: s.id }, data })).id : (await prisma.rentalHireSection.create({ data: { ...data, hireId } })).id);
+  const rated = f.lines ? await withRates(f.lines) : [];
+  // All or nothing, so a failure part-way can't leave a hire with its kit lines gone (round 4 audit)
+  await prisma.$transaction(async tx => {
+    let ids: number[];
+    if (f.sections) {
+      const had = new Set((await tx.rentalHireSection.findMany({ where: { hireId }, select: { id: true } })).map(s => s.id));
+      const keep = new Set(f.sections.map(s => s.id).filter((x): x is number => x != null && had.has(x)));
+      await tx.rentalHireSection.deleteMany({ where: { hireId, id: { notIn: [...keep] } } });
+      ids = [];
+      for (const s of f.sections) {
+        const data = { name: s.name, outDate: s.outDate, returnDate: s.returnDate, chargeDays: s.chargeDays, sortOrder: s.sortOrder };
+        ids.push(s.id != null && keep.has(s.id) ? (await tx.rentalHireSection.update({ where: { id: s.id }, data })).id : (await tx.rentalHireSection.create({ data: { ...data, hireId } })).id);
+      }
+    } else ids = (await tx.rentalHireSection.findMany({ where: { hireId }, orderBy: { sortOrder: "asc" }, select: { id: true } })).map(s => s.id);
+    const sid = (i: number | null | undefined) => (i != null && ids[i] != null ? ids[i] : null);
+    if (f.lines) {
+      await tx.rentalHireLine.deleteMany({ where: { hireId } });
+      if (rated.length) await tx.rentalHireLine.createMany({ data: rated.map((l, i) => ({ ...l, hireId, sectionId: sid(f.lines![i].section) })) });
     }
-  } else ids = (await prisma.rentalHireSection.findMany({ where: { hireId }, orderBy: { sortOrder: "asc" }, select: { id: true } })).map(s => s.id);
-  const sid = (i: number | null | undefined) => (i != null && ids[i] != null ? ids[i] : null);
-  if (f.lines) {
-    await prisma.rentalHireLine.deleteMany({ where: { hireId } });
-    const rated = await withRates(f.lines);
-    if (rated.length) await prisma.rentalHireLine.createMany({ data: rated.map((l, i) => ({ ...l, hireId, sectionId: sid(f.lines![i].section) })) });
-  }
-  if (f.charges) {
-    await prisma.rentalHireCharge.deleteMany({ where: { hireId, crewJobId: null, costId: null } }); // crew and travel-and-stay lines follow their own
-    if (f.charges.length) await prisma.rentalHireCharge.createMany({ data: f.charges.map(({ section, ...c }) => ({ ...c, hireId, sectionId: sid(section) })) });
-  }
+    if (f.charges) {
+      await tx.rentalHireCharge.deleteMany({ where: { hireId, crewJobId: null, costId: null } }); // crew and travel-and-stay lines follow their own
+      if (f.charges.length) await tx.rentalHireCharge.createMany({ data: f.charges.map(({ section, ...c }) => ({ ...c, hireId, sectionId: sid(section) })) });
+    }
+  }, { timeout: 20000 });
 }
 
 /** Day and week rates copied from the products for lines that don't give their own */

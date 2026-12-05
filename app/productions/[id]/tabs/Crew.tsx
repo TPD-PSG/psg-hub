@@ -38,6 +38,8 @@ export default function CrewTab({ prod, reload }: TabProps) {
     });
     setShowCrewForm(true);
   }
+  // A line from a staffing coster keeps the coster's days (round 4 audit)
+  const fromCoster = editing != null && !!prod.crew.find(c => c.id === editing)?.runDays;
   const closeForm = () => { setShowCrewForm(false); setEditing(null); setCrewForm(BLANK_CREW); };
   // Read the clock once when the tab opens (calling Date.now() during render is impure)
   const [nowMs] = useState(() => Date.now());
@@ -167,10 +169,14 @@ export default function CrewTab({ prod, reload }: TabProps) {
             {crewForm.bookedVia === "company" && (
               <F label="Company *"><input required className={inp} style={inpStyle} value={crewForm.viaCompany} maxLength={120} onChange={(e) => setForm({ viaCompany: e.target.value })} placeholder="The agency or crewing company" /></F>
             )}
-            <div className="grid grid-cols-2 gap-3">
-              <F label="Start Date"><input type="date" className={inp} style={inpStyle} value={crewForm.startDate} onChange={(e) => setForm({ startDate: e.target.value })} /></F>
-              <F label="End Date"><input type="date" className={inp} style={inpStyle} value={crewForm.endDate} onChange={(e) => setForm({ endDate: e.target.value })} /></F>
-            </div>
+            {fromCoster ? (
+              <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Their days come from the staffing coster. Change them on the coster.</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <F label="Start Date"><input type="date" className={inp} style={inpStyle} value={crewForm.startDate} onChange={(e) => setForm({ startDate: e.target.value })} /></F>
+                <F label="End Date"><input type="date" className={inp} style={inpStyle} value={crewForm.endDate} onChange={(e) => setForm({ endDate: e.target.value })} /></F>
+              </div>
+            )}
             <F label={crewForm.bookedVia === "psg" ? "Day Rate (£), what PSG pays them" : "Day Rate (£), for reference"}><input type="number" step="0.01" className={inp} style={inpStyle} value={crewForm.dayRate} onChange={(e) => setForm({ dayRate: e.target.value })} /></F>
             <F label="Notes"><textarea rows={2} className={inp} style={inpStyle} value={crewForm.notes} onChange={(e) => setForm({ notes: e.target.value })} /></F>
             <Btns onCancel={closeForm} label={editing ? "Save" : "Add to Production"} />

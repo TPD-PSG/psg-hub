@@ -2,6 +2,7 @@
 //   update { fault?, cost?, workDone? } · send { supplierName | supplierId, sentAt? } · back { backAt? }
 //   fixed { workDone?, cost?, retestBy? } (retestBy records a pass on each check it had failed)
 //   write_off { workDone? } (the unit is retired) · reopen · charge { amount } (a damage charge on the hire)
+import { settledReason } from "@/lib/financeFlags";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad, text, money, parseDay } from "@/lib/rentalAccess";
@@ -29,6 +30,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   switch (b.action) {
     case "update": {
       const x = details(); if ("error" in x) return bad(x.error!);
+      // The repair's cost can't change once Finance has paid it (round 4 audit)
+      if ("cost" in x.d && x.d.cost !== r.cost) { const settled = await settledReason({ repairId: r.id }); if (settled) return bad(settled); }
       await prisma.rentalRepair.update({ where: { id: r.id }, data: x.d });
       return out(r.id);
     }
@@ -79,10 +82,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (r.hire.status === "cancelled") return bad("That hire was cancelled");
       const amount = money(b.amount);
       if (!amount || amount <= 0) return bad("How much should the client be charged?");
+      const settled = await settledReason({ hireId: r.hire.id });
+      if (settled) return bad(settled);
+      // A double click mustn't charge it twice: only if the charged amount is still what this page saw
+      if (b.chargedWas !== undefined && Number(b.chargedWas ?? 0) !== (r.chargedAmount ?? 0)) return NextResponse.json({ error: "It's just been charged. Reload to see it." }, { status: 409 });
       const n = await prisma.rentalHireCharge.count({ where: { hireId: r.hire.id } });
+      const { count } = await prisma.rentalRepair.updateMany({ where: { id: r.id, chargedAmount: r.chargedAmount }, data: { chargedAmount: Math.round(((r.chargedAmount ?? 0) + amount) * 100) / 100 } });
+      if (!count) return NextResponse.json({ error: "It's just been charged. Reload to see it." }, { status: 409 });
       await prisma.$transaction([
         prisma.rentalHireCharge.create({ data: { hireId: r.hire.id, description: `Damage repair: ${r.unit.product.name} ${r.unit.barcode}`.slice(0, 200), quantity: 1, unitPrice: amount, sortOrder: 1000 + n } }),
-        prisma.rentalRepair.update({ where: { id: r.id }, data: { chargedAmount: Math.round(((r.chargedAmount ?? 0) + amount) * 100) / 100 } }),
       ]);
       return out(r.id);
     }

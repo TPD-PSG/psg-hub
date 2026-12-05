@@ -123,6 +123,8 @@ export function countTitle(c: { scope: string; category: string | null; site?: {
   return "Everything";
 }
 
+const LOST_BACK = "Was marked lost: now back in stock";
+
 /** Scan during a count. A place's label sets where you are; a unit is counted (and moved there if
  *  the Hub had it elsewhere); a case counts everything packed in it. */
 export async function countScan(count: CountRow, entityId: number, rawCode: unknown, placeRef: unknown, userId: number) {
@@ -146,11 +148,15 @@ export async function countScan(count: CountRow, entityId: number, rawCode: unkn
     if (already.has(u.id)) continue;
     const note: string[] = [];
     if (u.hireUnits.length) note.push(`Shows as out on ${u.hireUnits[0].hire.number}: check it in`);
-    if (u.status === "lost") { note.push("Was marked lost: now back in stock"); await prisma.rentalUnit.update({ where: { id: u.id }, data: { status: "available" } }); }
+    if (u.status === "lost") note.push(LOST_BACK);
     if (u.status === "retired") note.push("Is marked retired");
     const elsewhere = place && u.locationId !== place.id;
+    // The scan is recorded first: a second scan at the same moment finds it and changes nothing (round 4 audit)
+    const made = await prisma.rentalCountScan.create({ data: { countId, unitId: u.id, locationId: place?.id ?? u.locationId, fromLocationId: elsewhere ? u.locationId : null, inCaseId: inCase, wasExpected: inScopeNow(count, u), note: note.join(" · ") || null, scannedById: userId } })
+      .catch((e: { code?: string }) => { if (e?.code === "P2002") return null; throw e; });
+    if (!made) { if (u.id === unit.id) return { ok: true as const, message: `${unit.product.name} ${unit.barcode} is already counted`, repeat: true }; continue; }
+    if (u.status === "lost") await prisma.rentalUnit.update({ where: { id: u.id }, data: { status: "available" } });
     if (elsewhere) { await putUnits([u.id], place); moved++; }
-    await prisma.rentalCountScan.create({ data: { countId, unitId: u.id, locationId: place?.id ?? u.locationId, fromLocationId: elsewhere ? u.locationId : null, inCaseId: inCase, wasExpected: inScopeNow(count, u), note: note.join(" · ") || null, scannedById: userId } });
     if (note.length) notes.push(`${u.barcode}: ${note.join(" · ")}`);
   }
   const packed = group.length - 1;
@@ -163,6 +169,8 @@ export async function undoScan(countId: number, unitId: number) {
   const s = await prisma.rentalCountScan.findUnique({ where: { countId_unitId: { countId, unitId } }, include: { fromLocation: { select: { id: true, name: true, archived: true, site: { select: { id: true, name: true, archived: true } } } } } });
   if (!s) return false;
   if (s.fromLocationId && s.fromLocation) await putUnits([unitId], s.fromLocation);
+  // The scan brought a lost unit back: taking it back marks it lost again
+  if (s.note?.includes(LOST_BACK)) await prisma.rentalUnit.updateMany({ where: { id: unitId, status: "available" }, data: { status: "lost" } });
   await prisma.rentalCountScan.delete({ where: { id: s.id } });
   return true;
 }

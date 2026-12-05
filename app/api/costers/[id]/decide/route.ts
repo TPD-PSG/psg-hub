@@ -14,6 +14,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 1000) : null;
   if (b.decision === "changes" && !note) return NextResponse.json({ error: "Say what needs changing" }, { status: 400 });
   const me = await prisma.user.findUnique({ where: { id: r.user.userId }, select: { name: true } });
-  await decide(c, b.decision, me?.name ?? "PSG", note);
+  if (!(await decide(c, b.decision, me?.name ?? "PSG", note))) return NextResponse.json({ error: "It's already been answered" }, { status: 409 });
   return NextResponse.json(await costerOut((await prisma.staffingCoster.findUnique({ where: { id: c.id } }))!, r.user));
 }

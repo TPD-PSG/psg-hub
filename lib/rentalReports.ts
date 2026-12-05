@@ -1,6 +1,7 @@
 // Rentals & Crew reports (3 Dec 2026): kit use, revenue, margin and crew over a period. Kept free of
 // the database so tests can check the sums. A hire's money counts in the month its kit goes out:
 // confirmed, out and returned hires as revenue, quotes as pipeline (cancelled ones not at all).
+import { jobPay, jobCharge } from "./crewRun.ts";
 import { hireTotals, datedLines, ourShare, dayOf, NO_CATEGORY, type PricedLine, type SectionDates } from "./rentals.ts";
 
 const DAY = 86_400_000;
@@ -20,7 +21,7 @@ export type ReportHire = {
 };
 export type ReportProduct = { id: number; name: string; category: string | null; replacementCost: number | null; owned: number };
 export type ReportRepair = { hireId: number | null; productId: number; cost: number | null; createdAt: Date | string };
-export type ReportBooking = { crewId: number; crewName: string; hireId: number; date: Date | string; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null };
+export type ReportBooking = { crewId: number; crewName: string; hireId: number; date: Date | string; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; runDays?: string | null };
 
 /** Days of [a, b] inside [from, to], counting both ends (0 if they don't meet). */
 export function daysWithin(a: Date | string, b: Date | string, from: Date | string, to: Date | string) {
@@ -29,7 +30,7 @@ export function daysWithin(a: Date | string, b: Date | string, from: Date | stri
 }
 
 /** What one booked person costs us for the job (hourly × hours, else the day or job rate). */
-export const payOf = (b: { payRate: number | null; payUnit: string; hours: number | null }) => r2(b.payRate == null ? 0 : b.payUnit === "hour" ? b.payRate * (b.hours ?? 0) : b.payRate);
+export const payOf = (b: { payRate: number | null; payUnit: string; hours: number | null; runDays?: string | null }) => jobPay(b) ?? 0;
 
 export function rentalReports(input: { from: Date | string; to: Date | string; hires: ReportHire[]; products: ReportProduct[]; repairs: ReportRepair[]; bookings: ReportBooking[] }) {
   const { from, to } = input;
@@ -108,7 +109,7 @@ export function rentalReports(input: { from: Date | string; to: Date | string; h
   for (const b of input.bookings) {
     if (!inPeriod(b.date)) continue;
     const x = people.get(b.crewId) ?? { crewId: b.crewId, name: b.crewName, jobs: 0, hires: new Set<number>(), pay: 0, charged: 0 };
-    x.jobs++; x.hires.add(b.hireId); x.pay += payOf(b); x.charged += b.chargeRate ?? 0; people.set(b.crewId, x);
+    x.jobs++; x.hires.add(b.hireId); x.pay += payOf(b); x.charged += jobCharge(b) ?? 0; people.set(b.crewId, x);
   }
   const crew = [...people.values()].map(x => ({ crewId: x.crewId, name: x.name, jobs: x.jobs, hires: x.hires.size, pay: r2(x.pay), charged: r2(x.charged), margin: r2(x.charged - x.pay), marginPct: pct(x.charged - x.pay, x.charged) }))
     .sort((a, b) => b.jobs - a.jobs || a.name.localeCompare(b.name));

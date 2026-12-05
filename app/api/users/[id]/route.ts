@@ -72,6 +72,15 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   if (days || clocks) {
     return NextResponse.json({ error: `They have ${days || clocks} record${(days || clocks) === 1 ? "" : "s"} of time logged on jobs, which would be lost. Deactivate them instead: they can't sign in, and their history stays.`, canDeactivate: true }, { status: 409 });
   }
+  // Round 4 audit: leave, bid hours and meeting polls would go with them too
+  const [leave, bidHours, bidTeams, polls] = await Promise.all([
+    prisma.leaveRequest.count({ where: { userId: uid } }), prisma.tenderTime.count({ where: { userId: uid } }),
+    prisma.tenderMember.count({ where: { userId: uid } }), prisma.meetingPoll.count({ where: { ownerId: uid } }),
+  ]);
+  const kept = [leave && `${leave} leave request${leave === 1 ? "" : "s"}`, bidHours && "hours logged on bids", bidTeams && "places on bid teams", polls && `${polls} meeting poll${polls === 1 ? "" : "s"}`].filter(Boolean);
+  if (kept.length) {
+    return NextResponse.json({ error: `They have ${kept.join(", ")}, which would be lost. Deactivate them instead: they can't sign in, and their history stays.`, canDeactivate: true }, { status: 409 });
+  }
   await prisma.user.delete({ where: { id: uid } });
   return NextResponse.json({ ok: true });
 }

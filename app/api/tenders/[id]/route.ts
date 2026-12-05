@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { setMembers, tenderDetail, tenderFields, tenderFor, tenderViewer } from "@/lib/tenders";
 import { recomputeLibraryScores } from "@/lib/tenderResults";
+import { removeFile } from "@/lib/storage";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -52,7 +53,16 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   if (!v.full) return NextResponse.json({ error: "Directors and BD delete tenders" }, { status: 403 });
   const found = await tenderFor(v, (await params).id);
   if ("error" in found) return found.error;
-  await prisma.tender.delete({ where: { id: found.tender.id } });
+  const tenderId = found.tender.id;
+  // Note the stored files first; the rows go with the tender
+  const [docs, sections, versions] = await Promise.all([
+    prisma.buyerDocument.findMany({ where: { tenderId }, select: { fileKey: true } }),
+    prisma.proposalSection.findMany({ where: { tenderId }, select: { imageKey: true } }),
+    prisma.proposalVersion.findMany({ where: { tenderId }, select: { fileKey: true } }),
+  ]);
+  await prisma.tender.delete({ where: { id: tenderId } });
+  const keys = [...docs.map(d => d.fileKey), ...sections.map(x => x.imageKey), ...versions.map(x => x.fileKey)];
+  await Promise.all(keys.filter(Boolean).map(k => removeFile(k).catch(() => {})));
   // Its answers' marks no longer count towards the library's average scores
   await recomputeLibraryScores();
   return NextResponse.json({ ok: true });

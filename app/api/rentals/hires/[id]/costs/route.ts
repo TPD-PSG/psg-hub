@@ -1,5 +1,6 @@
 // A hire's travel and stay (5 Dec 2026): hotels, travel, mileage, per diems and other expenses, and the
 // rooms the crew booked on it may still need. PSG staff on the hire's space only.
+import { settledReason } from "@/lib/financeFlags";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
@@ -28,6 +29,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const a = await access((await params).id);
   if ("error" in a) return a.error;
   if ((await prisma.rentalHireCost.count({ where: { hireId: a.hire.id } })) >= 200) return bad("A hire can have up to 200 travel and stay costs");
+  const settled = await settledReason({ hireId: a.hire.id });
+  if (settled) return bad(settled);
   const f = costFields(await req.json().catch(() => ({})));
   if ("error" in f) return bad(f.error);
   const refs = await checkRefs(a.hire.id, f.data);

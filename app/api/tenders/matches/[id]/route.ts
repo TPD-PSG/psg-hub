@@ -13,10 +13,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (m.status !== "new") return NextResponse.json({ error: m.status === "watched" ? "Already on the board" : "Already dismissed" }, { status: 409 });
   const { action } = await req.json().catch(() => ({}));
   if (action === "dismiss") {
-    await prisma.tenderMatch.update({ where: { id: m.id }, data: { status: "dismissed", decidedById: v.userId } });
+    await prisma.tenderMatch.updateMany({ where: { id: m.id, status: "new" }, data: { status: "dismissed", decidedById: v.userId } });
     return NextResponse.json({ ok: true });
   }
   if (action !== "watch") return NextResponse.json({ error: "Watch or dismiss?" }, { status: 400 });
+  // Round 4 audit: claim it first, so two people (or a retry) can't put it on the board twice
+  const { count } = await prisma.tenderMatch.updateMany({ where: { id: m.id, status: "new" }, data: { status: "watched", decidedById: v.userId } });
+  if (!count) return NextResponse.json({ error: "Already on the board" }, { status: 409 });
   const t = await prisma.tender.create({
     data: {
       title: m.title, buyer: m.buyer, source: m.source, noticeUrl: m.noticeUrl, value: m.value, closesAt: m.closesAt, cpv: m.cpv,

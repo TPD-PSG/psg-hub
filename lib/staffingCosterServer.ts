@@ -134,10 +134,15 @@ export async function pushToBudget(c: Coster) {
 }
 
 /** Record a decision. Signed off: budget lines updated and the sender told. Changes: the sender told. */
-export async function decide(c: Coster, decision: "approve" | "changes", who: string, note: string | null) {
+export async function decide(c: Coster, decision: "approve" | "changes", who: string, note: string | null): Promise<boolean> {
   const now = new Date();
+  // Claim the decision first, so two at once (a double tap, or the producer and PSG together) can't
+  // both put lines on the Budget (round 4 audit). Returns false if someone else got there first.
+  const { count } = await prisma.staffingCoster.updateMany({ where: { id: c.id, status: c.status }, data: { status: "deciding" } });
+  if (!count) return false;
   if (decision === "approve") {
-    const { map, total } = await pushToBudget(c);
+    const fresh = (await prisma.staffingCoster.findUnique({ where: { id: c.id } })) ?? c;
+    const { map, total } = await pushToBudget(fresh);
     await prisma.staffingCoster.update({ where: { id: c.id }, data: { status: "signed_off", decidedAt: now, decidedBy: who, decisionNote: note, token: null, signedTotal: total, budgetLines: JSON.stringify(map) } });
   } else {
     await prisma.staffingCoster.update({ where: { id: c.id }, data: { status: "changes", decidedAt: now, decidedBy: who, decisionNote: note, token: null } });
@@ -147,6 +152,7 @@ export async function decide(c: Coster, decision: "approve" | "changes", who: st
     title: decision === "approve" ? `${who} signed off the staffing coster for ${p?.name ?? "a production"}` : `${who} asked for changes to the staffing coster for ${p?.name ?? "a production"}`,
     body: `${c.name}${note ? `: ${note}` : ""}`, link: `/productions/${c.productionId}/costers/${c.id}`, kind: "coster_decided",
   });
+  return true;
 }
 
 /** Edited after it was sent or signed off: back to a draft (the producer's link stops working). */

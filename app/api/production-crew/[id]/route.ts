@@ -5,6 +5,7 @@ import { requireRecordAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
 import { cleanBooking } from "@/lib/crewBooking";
 import { productionCrewClash } from "@/lib/plannerServer";
+import { parseRun, runSpan } from "@/lib/crewRun";
 
 export async function PUT(req: NextRequest, {
  params }: { params: Promise<{ id: string }> }) {
@@ -23,12 +24,14 @@ export async function PUT(req: NextRequest, {
     const clash = await productionCrewClash(body, cur.crewId, cur.productionId, Number(id), cur.runDays); // warn, then let them carry on (resource planning)
     if (clash) return clash;
   }
+  // A line from a staffing coster keeps the coster's days: its dates follow them, not the form (round 4 audit)
+  const span = cur?.runDays ? runSpan(parseRun(cur.runDays) ?? []) : null;
   const link = await prisma.productionCrew.update({
     where: { id: Number(id) },
     data: {
       role:      body.role || null,
-      startDate: (toDate(body.startDate) ?? null),
-      endDate:   (toDate(body.endDate) ?? null),
+      startDate: span ? new Date(`${span.first}T00:00:00Z`) : (toDate(body.startDate) ?? null),
+      endDate:   span ? new Date(`${span.last}T00:00:00Z`) : (toDate(body.endDate) ?? null),
       dayRate:   body.dayRate ? Number(body.dayRate) : null,
       notes:     body.notes || null,
       ...booking,

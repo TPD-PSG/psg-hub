@@ -29,14 +29,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       },
     }),
     prisma.rentalProduct.findMany({ where: { entityId }, select: { id: true, name: true, category: true, replacementCost: true, archived: true, _count: { select: { units: { where: { status: { notIn: ["retired", "lost"] } } } } } }, orderBy: { name: "asc" } }),
-    prisma.crewOffer.findMany({ where: { status: "booked", job: { date: { gte: from, lte: to }, hire: { entityId } } }, select: { crewId: true, crew: { select: { name: true } }, job: { select: { hireId: true, date: true, payRate: true, payUnit: true, hours: true, chargeRate: true } } } }),
+    prisma.crewOffer.findMany({ where: { status: "booked", job: { date: { gte: from, lte: to }, hire: { entityId } } }, select: { crewId: true, crew: { select: { name: true } }, job: { select: { hireId: true, date: true, payRate: true, payUnit: true, hours: true, chargeRate: true, runDays: true } } } }),
   ]);
   const repairs = await prisma.rentalRepair.findMany({ where: { entityId, cost: { not: null }, OR: [{ createdAt: { gte: from, lte: new Date(to.getTime() + 86_399_999) } }, { hireId: { in: hires.map(h => h.id) } }] }, select: { hireId: true, cost: true, createdAt: true, unit: { select: { productId: true } } } });
   const report = rentalReports({
     from, to, hires,
     products: products.filter(p => !p.archived || p._count.units > 0).map(p => ({ id: p.id, name: p.name, category: p.category, replacementCost: p.replacementCost, owned: p._count.units })),
     repairs: repairs.map(r => ({ hireId: r.hireId, cost: r.cost, createdAt: r.createdAt, productId: r.unit.productId })),
-    bookings: bookings.map(b => ({ crewId: b.crewId, crewName: b.crew.name, hireId: b.job.hireId!, date: b.job.date, payRate: b.job.payRate, payUnit: b.job.payUnit, hours: b.job.hours, chargeRate: b.job.chargeRate })),
+    bookings: bookings.map(b => ({ crewId: b.crewId, crewName: b.crew.name, hireId: b.job.hireId!, date: b.job.date, payRate: b.job.payRate, payUnit: b.job.payUnit, hours: b.job.hours, chargeRate: b.job.chargeRate, runDays: b.job.runDays })),
   });
   return NextResponse.json({ space: { name: s.space.name }, ...report });
 }

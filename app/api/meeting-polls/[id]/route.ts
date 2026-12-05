@@ -137,7 +137,17 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const f = await find(params);
   if ("error" in f) return f.error;
   if (!canRunPoll(f.p, f.v)) return NextResponse.json({ error: "Only the organiser can delete this poll" }, { status: 403 });
-  if (f.p.onlineProvider && f.p.onlineId && f.p.onlineHost) await deleteOnline(f.p.onlineProvider as Provider, f.p.onlineId, f.p.onlineHost);
-  await prisma.meetingPoll.delete({ where: { id: f.p.id } });
-  return NextResponse.json({ ok: true });
+  const p = f.p;
+  let sent: InviteResult | null = null;
+  if (p.status === "confirmed") {
+    // A meeting that was set: tell people it's off, and take it out of the show's schedule (round 4 audit)
+    sent = await sendPollInvites({ ...p, inviteSeq: p.inviteSeq + 1 }, "cancelled").catch(() => null);
+    const slot = p.slots.find(s => s.id === p.confirmedSlotId);
+    const others = p.invitees.map(i => i.userId).filter(id => id && id !== f.v.userId);
+    await notify(others, { kind: "meeting_poll", title: `Cancelled: ${p.title}`, body: slot ? slotText(slot.startAt, p.lengthMins) : "", link: "/meeting-polls" }).catch(() => null);
+  }
+  if (p.productionId && (p.meetingId || p.eventId)) await syncShowMeeting({ ...p, status: "cancelled", confirmedSlotId: null }).catch(() => null);
+  if (p.onlineProvider && p.onlineId && p.onlineHost) await deleteOnline(p.onlineProvider as Provider, p.onlineId, p.onlineHost);
+  await prisma.meetingPoll.delete({ where: { id: p.id } });
+  return NextResponse.json({ ok: true, sent });
 }

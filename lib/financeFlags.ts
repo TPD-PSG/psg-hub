@@ -2,6 +2,7 @@
 // invoice, a booked person ready to pay, a sub-hire cost ready to pay); Finance does it in Sage,
 // ticks the flag off and can note the reference. Nothing is created in the Hub's invoices.
 import { prisma } from "@/lib/prisma";
+import { jobPay, parseRun } from "@/lib/crewRun";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { notify } from "@/lib/clientPortal";
 import { HIRE_INCLUDE } from "@/lib/rentalHires";
@@ -23,8 +24,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 /** What one booked person on a job is paid, ex VAT (null if the job has no pay). */
-export const payEach = (j: { payRate: number | null; payUnit: string; hours: number | null }) =>
-  j.payRate == null ? null : r2(j.payUnit === "hour" ? j.payRate * (j.hours ?? 0) : j.payRate);
+export const payEach = (j: { payRate: number | null; payUnit: string; hours: number | null; runDays?: string | null }) => jobPay(j);
 
 export type Draft = { key: string; entityId: number; kind: FlagKind; hireId: number | null; crewOfferId?: number; subHireId?: number; repairId?: number; costId?: number; party: string; description: string; netAmount: number; vatAmount: number; dueDate: Date | null; details: string | null };
 
@@ -49,7 +49,7 @@ export async function draftFlag(hireId: number, b: { kind?: unknown; offerId?: u
     if (o.status !== "booked") return { error: `${o.crew.name} isn't booked` };
     const pay = payEach(o.job);
     if (!pay) return { error: "Set the job's pay first" };
-    return { draft: { ...base, key: `crew:${o.id}`, kind: "crew_pay", crewOfferId: o.id, party: o.crew.name, description: `${o.job.role}, ${day(o.job.date)} · hire ${hire.number}`, netAmount: pay, vatAmount: 0, dueDate: null,
+    return { draft: { ...base, key: `crew:${o.id}`, kind: "crew_pay", crewOfferId: o.id, party: o.crew.name, description: `${o.job.role}, ${(() => { const run = parseRun(o.job.runDays); return run && run.length > 1 ? `${run.length} days from ${run[0].date ?? day(o.job.date)}` : day(o.job.date); })()} · hire ${hire.number}`, netAmount: pay, vatAmount: 0, dueDate: null,
       details: [`${hire.title}`, o.job.callTime ? `Call ${o.job.callTime}${o.job.endTime ? `–${o.job.endTime}` : ""}` : null, o.job.payUnit === "hour" ? `£${o.job.payRate} an hour × ${o.job.hours ?? 0} hours` : null].filter(Boolean).join("\n") } };
   }
   if (b.kind === "subhire") {
@@ -110,4 +110,13 @@ export async function tellFinance(flagId: number) {
   }).map(u => u.id);
   const money = `£${(f.netAmount + f.vatAmount).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   await notify(ids, { title: `${FLAG_KINDS[f.kind as FlagKind] ?? "Flagged"}: ${f.party} · ${money}`, body: `${f.description} (${f.entity.name})`, link: "/finance?tab=rentals", kind: "finance_flag" });
+}
+
+/** Round 4 audit: changes that would alter what Finance has already invoiced or paid are refused.
+ *  Returns the reason, or null when it's fine to go ahead. */
+export async function settledReason(o: { hireId?: number | null; costId?: number | null; repairId?: number | null }): Promise<string | null> {
+  if (o.hireId && await prisma.financeFlag.count({ where: { key: `invoice:${o.hireId}`, status: "done" } })) return "Finance has already invoiced this hire. Ask Finance to reopen its invoice flag first.";
+  if (o.costId && await prisma.financeFlag.count({ where: { costId: o.costId, status: "done" } })) return "Finance has already paid this cost. Ask Finance to reopen its flag first.";
+  if (o.repairId && await prisma.financeFlag.count({ where: { repairId: o.repairId, status: "done" } })) return "Finance has already paid this repair. Ask Finance to reopen its flag first.";
+  return null;
 }

@@ -14,7 +14,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const body = await req.json().catch(() => ({}));
   const [questions, profile] = await Promise.all([
     prisma.bidQuestion.findMany({ where: { tenderId: b.tender.id, answer: { not: "" } }, select: { number: true, wording: true, answer: true, sortOrder: true } }),
-    profileFacts(),
+    profileFacts(b.tender.id),
   ]);
   questions.sort((x, y) => x.sortOrder - y.sortOrder || compareNumbers(x.number, y.number));
   if (!questions.length && !b.tender.summary) return NextResponse.json({ error: "Answer some questions first, or add what the buyer wants to the tender, so there's something to summarise." }, { status: 400 });

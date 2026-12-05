@@ -13,8 +13,9 @@ export const isReportAttachment = (a: { contentType?: string; name?: string }) =
 export async function reportBlock(base64: string) {
   const buf = Buffer.from(base64, "base64");
   if (!isDocx(buf)) return { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: base64.replace(/\s/g, "") } };
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const mammoth = require("mammoth") as { convertToHtml: (input: { buffer: Buffer }, opts: object) => Promise<{ value: string }>; images: { imgElement: (f: () => Promise<{ src: string }>) => unknown } };
+  type Mammoth = { convertToHtml: (input: { buffer: Buffer }, opts: object) => Promise<{ value: string }>; images: { imgElement: (f: () => Promise<{ src: string }>) => unknown } };
+  const mod = await import("mammoth") as unknown as Mammoth & { default?: Mammoth };
+  const mammoth = mod.default ?? mod;
   const { value } = await mammoth.convertToHtml({ buffer: buf }, { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) });
   return { type: "text" as const, text: `The show report is a Word document. Its contents, as HTML:\n\n${value.slice(0, 150_000)}` };
 }

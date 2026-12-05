@@ -1,19 +1,36 @@
 ---
 title: Ask Me Anything
-summary: Ask questions in plain English and get answers from the company's policy documents
+summary: Ask questions in plain English and get answers from the company's policy documents and the Hub's live budgets, schedules and bookings
 section: Company
 order: 7
 paths: /ask
 ---
 ## What it does
 
-**Ask Me Anything** answers questions about company policies, such as "What is the expenses policy?" or "How much annual leave do I get?". It reads the documents in the **Knowledge Base** and answers from them. If the answer is not in the documents, it should say so rather than guess.
+**Ask Me Anything** answers questions in plain English from two places:
+
+- **The company's policy documents** in the **Knowledge Base**, for questions like "What is the expenses policy?" or "How much annual leave do I get?"
+- **The Hub's live data**, for questions like "Which shows are over budget?", "What's left on Hamlet's lighting budget?", "When is the fit-up at Leeds?" or "Who's free next week?"
+
+For live data it looks things up in the Hub as you ask. It can look at:
+
+- **Shows:** names, venues, dates, status, company and PM.
+- **Budgets:** each show's departments and lines, with allocation, PM budget, net and gross cost, and what's nearly spent or over.
+- **Schedules:** show dates, key dates such as fit-up, tech and press night, tour stops, and schedule events.
+- **Who's booked:** PSG staff and freelance crew on each job, and who's on holiday, as on the [resource planner](/help/resource-planning).
+
+Under each answer, **Looked at** links to the pages it used, so you can check the figures.
+
+It only reads. It can't change anything in the Hub; if you ask it to, it tells you where to do it yourself. If the answer isn't in the documents or the Hub, it should say so rather than guess.
 
 Open it from **Help and ideas**, then **Ask me anything**.
 
 ## Who can use it
 
 - Staff with the **Ask** module, and all freelancers, can ask questions. Clients cannot.
+- **It sees only what you can see.** It looks at the same shows you see in **Productions**, and only your companies' work.
+- **Budgets** are only for people who can see the Budget tab. Freelancers never get budget figures through Ask.
+- **Who's booked** is for PSG staff only, as the resource planner is.
 - Only admins can add or remove documents.
 
 ## Asking a question
@@ -29,7 +46,7 @@ The answers come from an AI service. Treat them as a quick guide, and check the 
 
 ## Cost and limits
 
-Every question sends the whole Knowledge Base to the AI service, and PSG pays for each question. Follow-up questions in the same conversation cost less. Please use it for real questions rather than testing.
+Every question sends the whole Knowledge Base, and any live figures it looks up, to the AI service, and PSG pays for each question. Follow-up questions in the same conversation cost less. Please use it for real questions rather than testing.
 
 Each person can ask up to 30 questions an hour. After that, you are asked to try again later.
 

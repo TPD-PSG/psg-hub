@@ -95,6 +95,56 @@ export async function generateText(opts: BaseOptions): Promise<string> {
   return run(opts);
 }
 
+export type ToolSpec = { name: string; description: string; input_schema: Record<string, unknown> };
+
+/**
+ * A conversation where Claude may call our own read-only tools (Ask across live data, Dec 2026).
+ * `handle` runs each call and returns the text sent back as its result. Stops after `maxTurns`
+ * rounds of tool calls; returns Claude's final text. Same stop checks as the other helpers.
+ */
+export async function runWithTools(opts: BaseOptions & { tools: ToolSpec[]; handle: (name: string, input: unknown) => Promise<string>; maxTurns?: number }): Promise<string> {
+  const messages: Anthropic.Beta.BetaMessageParam[] = [...(opts.messages ?? [{ role: "user", content: opts.content ?? [] }])];
+  const usesFallback = opts.model !== "claude-haiku-5-5";
+  const maxTurns = opts.maxTurns ?? 6;
+  for (let turn = 0; ; turn++) {
+    const stream = claude.beta.messages.stream({
+      model: opts.model,
+      max_tokens: opts.maxTokens ?? 16000,
+      ...(opts.system ? { system: opts.system } : {}),
+      messages,
+      tools: opts.tools.map(t => ({ ...t, input_schema: t.input_schema as Anthropic.Beta.BetaTool.InputSchema })),
+      // On the last round Claude can't call any more, so it answers with what it has
+      ...(turn >= maxTurns ? { tool_choice: { type: "none" as const } } : {}),
+      output_config: { effort: opts.effort ?? "low" },
+      ...(usesFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+    });
+    const message = await stream.finalMessage();
+    recordUsage(opts.feature ?? "other", message.model ?? opts.model, message.usage, message.stop_reason !== "refusal" && message.stop_reason !== "max_tokens");
+    if (message.stop_reason === "refusal") throw new ClaudeOutputError("Claude declined to answer that.", "refusal");
+    if (message.stop_reason === "max_tokens") throw new ClaudeOutputError("The answer was too long and was cut off. Try a narrower question.", "max_tokens");
+
+    const calls = message.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+    if (message.stop_reason === "tool_use" && calls.length) {
+      messages.push({ role: "assistant", content: message.content as Anthropic.Beta.BetaContentBlockParam[] });
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      for (const c of calls) {
+        let text: string, isError = false;
+        try { text = await opts.handle(c.name, c.input); } catch (e) { text = `That look-up failed: ${e instanceof Error ? e.message : "unknown error"}`; isError = true; }
+        results.push({ type: "tool_result", tool_use_id: c.id, content: text, ...(isError ? { is_error: true } : {}) });
+      }
+      messages.push({ role: "user", content: results });
+      continue;
+    }
+    const text = message.content
+      .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+      .map(b => b.text)
+      .join("")
+      .trim();
+    if (!text) throw new ClaudeOutputError("Claude returned an empty reply.", "empty");
+    return text;
+  }
+}
+
 /** A PDF as a document block (base64, no newlines). */
 export function pdfBlock(base64: string): Anthropic.Beta.BetaContentBlockParam {
   return { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64.replace(/\s/g, "") } };

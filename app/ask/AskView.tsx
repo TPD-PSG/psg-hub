@@ -6,7 +6,8 @@ import { confirmDialog, alertDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
 
 export type Doc = { id: number; name: string; mime: string; createdAt: string };
-type Message = { role: "user" | "assistant"; content: string };
+type Source = { label: string; href: string };
+type Message = { role: "user" | "assistant"; content: string; sources?: Source[] };
 
 
 // The document list arrives with the page (loaded on the server by page.tsx)
@@ -64,9 +65,9 @@ export default function AskView({ initial }: { initial: Doc[] | null }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: q, history }),
-    });
-    const data = await r.json();
-    setMessages(prev => [...prev, { role: "assistant", content: data.answer ?? data.error ?? "Sorry, something went wrong." }]);
+    }).catch(() => null);
+    const data = r ? await r.json().catch(() => ({})) : { error: "Couldn't reach the Hub. Check your connection and try again." };
+    setMessages(prev => [...prev, { role: "assistant", content: data.answer ?? data.error ?? "Sorry, something went wrong.", sources: Array.isArray(data.sources) ? data.sources : [] }]);
     setLoading(false);
   }
 
@@ -76,7 +77,7 @@ export default function AskView({ initial }: { initial: Doc[] | null }) {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-white">Ask Me Anything</h1>
-        <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>Ask questions about company policies and documents</p>
+        <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>Ask about company policies, and about live shows: budgets, schedules and who&apos;s booked</p>
       </div>
 
       <div className="flex gap-6 items-start flex-col lg:flex-row">
@@ -129,8 +130,12 @@ export default function AskView({ initial }: { initial: Doc[] | null }) {
 
           <div className="rounded-xl border p-4 text-xs space-y-1" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
             <p className="font-semibold text-white/60">Tips</p>
-            <p>Ask in plain English — e.g. &ldquo;What is the expenses policy?&rdquo; or &ldquo;How much annual leave do I get?&rdquo;</p>
-            <p className="mt-1">You can follow up with more questions in the same conversation.</p>
+            <p>Ask in plain English, for example:</p>
+            <p>&ldquo;What is the expenses policy?&rdquo;</p>
+            <p>&ldquo;Which shows are over budget?&rdquo;</p>
+            <p>&ldquo;When is the fit-up for Hamlet?&rdquo;</p>
+            <p>&ldquo;Who&apos;s free next week?&rdquo;</p>
+            <p className="mt-1">It only sees the shows and figures you can see yourself, and it can&apos;t change anything. You can follow up in the same conversation.</p>
           </div>
         </div>
 
@@ -142,9 +147,9 @@ export default function AskView({ initial }: { initial: Doc[] | null }) {
             {messages.length === 0 && (
               <div className="flex flex-col items-center justify-center h-full text-center py-12 space-y-3">
                 <span className="text-4xl">💬</span>
-                <p className="text-sm font-medium text-white">Ask anything about PSG policies</p>
+                <p className="text-sm font-medium text-white">Ask about PSG policies, shows, budgets and schedules</p>
                 <p className="text-xs max-w-xs" style={{ color: "var(--psg-muted)" }}>
-                  {docs.length === 0 ? "No documents uploaded yet." : `${docs.length} document${docs.length !== 1 ? "s" : ""} in the knowledge base.`}
+                  {docs.length === 0 ? "No policy documents yet; live show data is still there to ask about." : `${docs.length} document${docs.length !== 1 ? "s" : ""} in the knowledge base, plus the Hub's live data.`}
                 </p>
               </div>
             )}
@@ -158,6 +163,12 @@ export default function AskView({ initial }: { initial: Doc[] | null }) {
                     : { backgroundColor: "rgba(255,255,255,0.06)", color: "white", borderBottomLeftRadius: 4 }}
                 >
                   {msg.content}
+                  {msg.sources && msg.sources.length > 0 && (
+                    <div className="mt-2 pt-2 border-t text-xs flex flex-wrap gap-x-3 gap-y-1" style={{ borderColor: "rgba(255,255,255,0.1)", color: "var(--psg-muted)" }}>
+                      <span>Looked at:</span>
+                      {msg.sources.map(s => <a key={s.href + s.label} href={s.href} className="underline hover:text-white">{s.label}</a>)}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -183,15 +194,15 @@ export default function AskView({ initial }: { initial: Doc[] | null }) {
               <input
                 className="flex-1 rounded-lg px-4 py-2.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500"
                 style={{ backgroundColor: "rgba(255,255,255,0.05)", borderColor: "var(--psg-card-border)" }}
-                placeholder={docs.length === 0 ? "Upload documents first…" : "Ask a question…"}
+                placeholder="Ask a question…"
                 value={input}
-                disabled={docs.length === 0 || loading}
+                disabled={loading}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } }}
               />
               <button
                 onClick={ask}
-                disabled={!input.trim() || loading || docs.length === 0}
+                disabled={!input.trim() || loading}
                 className="px-4 py-2 rounded-lg text-sm text-white font-medium hover:opacity-90 disabled:opacity-40 transition-opacity"
                 style={{ backgroundColor: "var(--psg-blue)" }}
               >

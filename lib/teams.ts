@@ -14,10 +14,14 @@ const origin = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutio
 type Note = { kind: NotifyKind | "test"; title: string; body?: string | null; link?: string | null };
 
 // ── The bot's sign-in to the Bot Framework (cached until just before it runs out) ─────────────
+// A bot made in the Teams Developer Portal (what PSG uses: no Azure subscription needed) is multi-tenant,
+// so it signs in through the Bot Framework's own tenant. A single-tenant Azure Bot would set
+// TEAMS_BOT_TENANT to our tenant ID instead. Messages still only go to and come from our own Teams.
+const botTenant = () => process.env.TEAMS_BOT_TENANT || "botframework.com";
 let token: { value: string; until: number } | null = null;
 async function botToken() {
   if (token && token.until > Date.now()) return token.value;
-  const res = await fetch(`https://login.microsoftonline.com/${process.env.AZURE_TENANT_ID}/oauth2/v2.0/token`, {
+  const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(botTenant())}/oauth2/v2.0/token`, {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "client_credentials", client_id: process.env.TEAMS_BOT_APP_ID!, client_secret: process.env.TEAMS_BOT_APP_SECRET!, scope: "https://api.botframework.com/.default" }),
     signal: AbortSignal.timeout(15_000),

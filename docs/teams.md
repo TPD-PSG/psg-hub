@@ -12,17 +12,19 @@ Both are free. Every message is logged, without its text, and failures show in *
 
 ## A. Messages to people (once, about 20 minutes)
 
-### 1. Make the bot in Azure (Toby, or whoever looks after Microsoft 365)
+### 1. Make the bot (done 5 Dec 2026)
 
-1. Go to portal.azure.com → **Create a resource** → search **Azure Bot** → **Create**.
-2. **Bot handle:** `psg-hub`. **Pricing tier:** Free (F0). **Type of App:** **Single Tenant**.
-   **Creation type:** **Create new Microsoft App ID**. Create it.
-3. Open the new bot → **Configuration**:
-   - **Messaging endpoint:** `https://hub.production-solutions.group/api/teams/messages`. **Apply**.
-   - Note the **Microsoft App ID** (a long ID). It isn't secret.
-   - Click **Manage Password** next to it → **New client secret** → 24 months → **Add**, and copy the **Value** straight
-     into Railway (next step). Put a reminder in the calendar to renew it before it runs out.
-4. Open **Channels** → **Microsoft Teams** → agree → **Apply**.
+PSG has no Azure subscription, so the bot is made in the **Teams Developer Portal** instead (free):
+
+1. dev.teams.microsoft.com → **Tools → Bot management → New bot** → name it `PSG Hub`.
+2. **Configure → HTTPS endpoint:** `https://hub.production-solutions.group/api/teams/messages` → **Save**.
+3. **Channels:** Microsoft Teams ticked.
+4. **Client secrets → Add a client secret for your bot** → copy it straight into Railway (next step). Put a
+   reminder in the calendar to renew it before it runs out.
+
+The bot's ID is on the Bot management list (it isn't secret). PSG's is `357db0af-961f-4edf-91d0-960aabc26941`.
+A Developer Portal bot is multi-tenant, so the Hub signs it in through the Bot Framework (the default). If it's
+ever remade as a single-tenant Azure Bot instead, also add `TEAMS_BOT_TENANT` = our tenant ID in Railway.
 
 ### 2. Turn it on in the Hub
 
@@ -30,7 +32,7 @@ In Railway: open the Hub's service → **Variables → New Variable**, and add:
 
 | Name | Value |
 | --- | --- |
-| `TEAMS_BOT_APP_ID` | the Microsoft App ID from step 1 |
+| `TEAMS_BOT_APP_ID` | the bot's ID from step 1 |
 | `TEAMS_BOT_APP_SECRET` | the client secret value from step 1 |
 
 The Hub already has `AZURE_TENANT_ID` (for email), which Teams uses too. Railway redeploys.

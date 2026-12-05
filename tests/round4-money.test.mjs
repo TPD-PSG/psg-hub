@@ -30,4 +30,28 @@ export default () => run("round4-money", async ({ results }) => {
   let threw = false;
   await onlyOne("t:2", async () => { throw new Error("x"); }, () => "busy").catch(() => { threw = true; });
   ok(threw && (await onlyOne("t:2", async () => "again", () => "busy")) === "again", "a failure doesn't leave the lock stuck");
+  // Buyer's forms: answers go beside their label, never over something written, never on the wrong sheet
+  const { fillWord, fillExcel } = await import("../lib/bidFill.ts");
+  const JSZip = (await import("jszip")).default;
+  const ExcelJS = (await import("exceljs")).default;
+  const cell = t => `<w:tc><w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:tc>`;
+  const z = new JSZip();
+  z.file("word/document.xml", `<w:document><w:body><w:tbl><w:tr>${cell("")}${cell("")}${cell("Company name")}${cell("")}</w:tr></w:tbl></w:body></w:document>`);
+  const w = await fillWord(await z.generateAsync({ type: "nodebuffer" }), [{ label: "Company name", value: "Example Events Limited" }]);
+  const wx = await (await JSZip.loadAsync(w.buffer)).file("word/document.xml").async("string");
+  const texts = [...wx.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map(m => (m[0].match(/<w:t(?:\s[^>]*)?>([^<]*)</) ?? [])[1] ?? "");
+  ok(w.placed === 1 && texts[3] === "Example Events Limited" && texts[0] === "" && texts[1] === "", "Word: the answer goes in the cell beside its label, not the first empty cell in the row");
+
+  const wb0 = new ExcelJS.Workbook();
+  const cover = wb0.addWorksheet("Cover"); cover.getCell("B2").value = "Do not edit";
+  const sq = wb0.addWorksheet("SQ"); sq.getCell("A3").value = "VAT number"; sq.getCell("C7").value = "Already answered";
+  const xl = await fillExcel(Buffer.from(await wb0.xlsx.writeBuffer()), [
+    { label: "Legal name", value: "Example Events Limited", anchor: "Missing!B2" },
+    { label: "VAT number", value: "GB123", anchor: "SQ!C7" },
+  ]);
+  const wb1 = new ExcelJS.Workbook(); await wb1.xlsx.load(xl.buffer);
+  ok(wb1.getWorksheet("Cover").getCell("B2").text === "Do not edit", "Excel: a cell on a sheet that isn't there doesn't land on the first sheet");
+  ok(wb1.getWorksheet("SQ").getCell("C7").text === "Already answered", "Excel: a cell that already has something in it isn't written over");
+  ok(wb1.getWorksheet("SQ").getCell("B3").text === "GB123", "Excel: then the answer goes beside its label instead");
+  ok(xl.placed === 1 && xl.missed === 1, "Excel: what couldn't be placed is counted as missed");
 });

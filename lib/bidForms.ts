@@ -2,13 +2,14 @@
 // tender fills them in; deleting a form is for directors, BD and the bid lead (as with questions).
 // Fields fill from the company we're bidding as (its company profile) and the compliance register.
 import ExcelJS from "exceljs";
-import JSZip from "jszip";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseTurnover } from "@/lib/tenderLibraryCore";
 import { docBytes, jobRunning, type Bid } from "@/lib/bid";
+import { fillExcel, fillWord } from "@/lib/bidFill";
+export { blankCell, fillExcel, fillWord } from "@/lib/bidFill";
 import {
-  SOURCES, SOURCE_BY_KEY, isFormKind, isSource, labelKey, parseAnchor, resolveSource, sourceLine,
+  SOURCES, SOURCE_BY_KEY, isFormKind, isSource, parseAnchor, resolveSource, sourceLine,
   type Fill, type FillItem, type FillProfile,
 } from "@/lib/bidFormsCore";
 
@@ -129,82 +130,6 @@ export async function createForm(tenderId: number, name: string, kind: string, f
 }
 
 // ── The buyer's form, filled in ───────────────────────────────────────────────
-
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const cellText = (xml: string) => [...xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map(m => m[1]).join("").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-
-/** Put a value in a Word table cell, keeping the cell's own settings and first paragraph's style. */
-function setCell(tc: string, value: string) {
-  const open = tc.match(/^<w:tc(?:\s[^>]*)?>/)?.[0] ?? "<w:tc>";
-  const tcPr = tc.match(/<w:tcPr>[\s\S]*?<\/w:tcPr>/)?.[0] ?? "";
-  const pPr = tc.match(/<w:pPr>[\s\S]*?<\/w:pPr>/)?.[0] ?? "";
-  const runs = value.split("\n").map((line, i) => `${i ? "<w:br/>" : ""}<w:t xml:space="preserve">${esc(line)}</w:t>`).join("");
-  return `${open}${tcPr}<w:p>${pPr}<w:r>${runs}</w:r></w:p></w:tc>`;
-}
-
-/**
- * Fill a Word form: for each field, find the table row whose cell matches its label and put the
- * value in the next cell along. Only empty cells (or [placeholders]) are filled.
- */
-export async function fillWord(buf: Buffer, fields: { label: string; value: string }[]) {
-  const zip = await JSZip.loadAsync(buf);
-  const file = zip.file("word/document.xml");
-  if (!file) throw new Error("not a Word document");
-  let xml = await file.async("string");
-  const want = new Map(fields.filter(f => f.value.trim()).map(f => [labelKey(f.label), f.value]));
-  const placed = new Set<string>();
-  xml = xml.replace(/<w:tr[ >][\s\S]*?<\/w:tr>/g, row => {
-    const cells = [...row.matchAll(/<w:tc(?:\s[^>]*)?>[\s\S]*?<\/w:tc>/g)].map(m => m[0]);
-    if (cells.length < 2) return row;
-    let out = row;
-    for (let i = 0; i < cells.length - 1; i++) {
-      const k = labelKey(cellText(cells[i]));
-      if (!k || k.length < 3 || placed.has(k) || !want.has(k)) continue;
-      const target = cells[i + 1];
-      const existing = cellText(target).trim();
-      if (existing && !/^\[.*\]$/.test(existing) && !/^_+$/.test(existing)) continue;
-      const filled = setCell(target, want.get(k)!);
-      out = out.replace(target, () => filled);
-      placed.add(k);
-      i++;
-    }
-    return out;
-  });
-  zip.file("word/document.xml", xml);
-  return { buffer: await zip.generateAsync({ type: "nodebuffer" }), placed: placed.size, missed: want.size - placed.size };
-}
-
-/** Fill an Excel form: into each field's cell, or else the empty cell to the right of its label. */
-export async function fillExcel(buf: Buffer, fields: { label: string; value: string; anchor: string | null }[]) {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buf as unknown as ArrayBuffer);
-  let placed = 0, missed = 0;
-  for (const f of fields) {
-    if (!f.value.trim()) continue;
-    const a = parseAnchor(f.anchor);
-    if (a) {
-      const ws = (a.sheet ? wb.getWorksheet(a.sheet) : null) ?? wb.worksheets[0];
-      if (ws) { ws.getCell(a.cell).value = f.value; placed++; continue; }
-    }
-    const k = labelKey(f.label);
-    let done = false;
-    for (const ws of wb.worksheets) {
-      ws.eachRow(row => {
-        if (done) return;
-        row.eachCell((cell, col) => {
-          if (done || labelKey(String(cell.text ?? "")) !== k) return;
-          const next = row.getCell(col + 1);
-          if (String(next.text ?? "").trim()) return;
-          next.value = f.value;
-          done = true;
-        });
-      });
-      if (done) break;
-    }
-    if (done) placed++; else missed++;
-  }
-  return { buffer: Buffer.from(await wb.xlsx.writeBuffer()), placed, missed };
-}
 
 /** The buyer's form with our answers in it. */
 export async function filledForm(form: { document: { name: string; mime: string; fileKey: string | null; data: string } | null }, fields: { label: string; value: string; anchor: string | null }[]) {

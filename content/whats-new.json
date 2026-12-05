@@ -1,5 +1,13 @@
 [
  {
+  "key": "bid-form-fill-right-cell",
+  "shippedAt": "2026-12-05T22:10:00Z",
+  "area": "tenders",
+  "title": "Filled-in buyer forms put answers in the right place",
+  "summary": "When the Hub fills in a buyer's Word or Excel form, each answer now goes in the cell beside its label. It never writes over something already in the form, and never lands on the wrong sheet. Anything it can't place is counted as missed so you can add it by hand.",
+  "link": "/tenders"
+ },
+ {
   "key": "crew-run-pay",
   "shippedAt": "2026-12-05T22:00:00Z",
   "area": "quotes_crew",

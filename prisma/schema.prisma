@@ -470,6 +470,8 @@ model ProductionCrew {
   crewOffer    CrewOffer? // booked through a crew offer
 
   @@index([costerId])
+  @@index([productionId])
+  @@index([crewId])
 }
 
 // Standard crew pay by position (crew booking, 5 Dec 2026): what PSG pays someone a day, separate

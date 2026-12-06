@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
   else if (status === "unpaid") and.push({ kind: "invoice", status: { not: "paid" } });
   else if (status === "part") and.push({ kind: "invoice", status: { not: "paid" }, paidAmount: { gt: 0 } });
   else if (status === "credit") and.push({ kind: "credit" });
+  else if (status === "approval") and.push({ type: "purchase", approval: { in: ["waiting", "queried"] } });
   else if (status && status !== "all") and.push({ status });
   const entityId = Number(p.get("entityId"));
   if (Number.isInteger(entityId) && entityId > 0) and.push({ entityId });
@@ -55,7 +56,7 @@ export async function GET(req: NextRequest) {
   const [items, total, sums, credits, unpaid] = await Promise.all([
     prisma.companyInvoice.findMany({
       where, orderBy, skip, take: PAGE,
-      include: { client: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } }, entity: { select: { id: true, name: true, shortName: true } }, creditFor: { select: { id: true, number: true } } },
+      include: { client: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } }, entity: { select: { id: true, name: true, shortName: true } }, creditFor: { select: { id: true, number: true } }, approver: { select: { name: true } }, approvedBy: { select: { name: true } } },
     }),
     prisma.companyInvoice.count({ where }),
     prisma.companyInvoice.aggregate({ where: { AND: [...and, { kind: "invoice" }] }, _sum: { netAmount: true, vatAmount: true } }),

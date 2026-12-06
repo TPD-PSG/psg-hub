@@ -140,6 +140,8 @@ model User {
   emailedInvoicesDone  EmailedInvoice[]      @relation("EmailedInvoiceDoneBy")
   moneyChases          MoneyChase[]          @relation("MoneyChaseBy")
   invoicePayments      InvoicePayment[]      @relation("InvoicePaymentBy")
+  invoicesToApprove    CompanyInvoice[]      @relation("InvoiceApprover")
+  invoicesApproved     CompanyInvoice[]      @relation("InvoiceApprovedBy")
   bankBalancesSet      BankBalance[]         @relation("BankBalanceSetBy")
   crewExpensesChecked CrewExpense[] @relation("CrewExpenseCheckedBy")
   crewExpensesAdded   CrewExpense[] @relation("CrewExpenseAddedBy")
@@ -1210,8 +1212,27 @@ model CompanyInvoice {
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
   payments       InvoicePayment[]
   paidAmount     Float           @default(0)
+  // Purchase approval (6 Dec 2026): the budget owner says "we got this" before Finance pays it.
+  // approval: waiting | approved | queried (purchase invoices only). Who approves: approverId, or
+  // anyone on approveProductionId's team; neither = Finance. Where it came from: plain ids (forWhat
+  // says it in words) of the PO, job, show and show spend item it was filed against.
+  approval            String?
+  approverId          Int?
+  approver            User?     @relation("InvoiceApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  approveProductionId Int?
+  approvedById        Int?
+  approvedBy          User?     @relation("InvoiceApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt          DateTime?
+  approvalNote        String?
+  forWhat             String?
+  purchaseOrderId     Int?
+  jobId               Int?
+  productionId        Int?
+  expenseId           Int?
 
   @@index([type, status])
+  @@index([approval])
+  @@index([approverId])
   @@index([clientId])
   @@index([supplierId])
 }

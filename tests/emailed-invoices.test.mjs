@@ -179,8 +179,12 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     r = await send(a, `/api/emailed-invoices/${st.id}`, "PATCH", { action: "back" });
     ok(r.status === 200 && (await json(r)).invoice.status === "waiting", "and put back on the waiting list");
   } finally {
+    // Every filing makes a purchase invoice waiting for approval (6 Dec 2026), and tells its approvers
+    const bills = await db.emailedInvoice.findMany({ where: { id: { in: made.inv }, companyInvoiceId: { not: null } }, select: { companyInvoiceId: true } });
+    made.ci.push(...bills.map(b => b.companyInvoiceId));
+    await db.notification.deleteMany({ where: { title: { contains: "EI Test" }, link: { startsWith: "/approve-invoices" } } });
     await db.emailedInvoice.deleteMany({ where: { id: { in: made.inv } } });
-    if (made.ci.length) await db.companyInvoice.deleteMany({ where: { id: { in: made.ci } } });
+    if (made.ci.length) await db.companyInvoice.deleteMany({ where: { id: { in: [...new Set(made.ci)] } } });
     if (made.job) await db.jobCost.deleteMany({ where: { jobId: made.job.id } });
     if (made.po) { await db.purchaseOrderLine.deleteMany({ where: { poId: made.po.id } }); await db.purchaseOrder.delete({ where: { id: made.po.id } }); }
     if (made.hire) await db.rentalHire.delete({ where: { id: made.hire.id } });

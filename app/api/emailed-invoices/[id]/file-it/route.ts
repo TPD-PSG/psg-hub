@@ -5,6 +5,8 @@
 //   budget:   it's already been filed on a show budget's spend item (the matcher did that); record where
 //   freelancer: against one of their bookings: a rentals hire ticks off their crew pay in Rentals & Crew;
 //             a show booking has already been filed on that show's budget by the matcher (expenseId)
+// Whichever it is, it also goes on Purchase invoices as something to pay, waiting for its budget owner
+// to approve it (lib/purchaseApproval; 6 Dec 2026).
 // An invoice number already filed from the same supplier comes back as a 409 unless confirmDuplicate.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +16,8 @@ import { isFileAs, netOf } from "@/lib/invoiceInbox";
 import { sameSupplier } from "@/lib/invoiceMatchCore";
 import { fmtMoney } from "@/lib/format";
 import { dueFrom, resolveParty } from "@/lib/invoiceParties";
+import { askForApproval, ownerOfJob, ownerOfPo, ownerOfShow, type Owner } from "@/lib/purchaseApproval";
+import type { Prisma } from "@prisma/client";
 
 type Ctx = { params: Promise<{ id: string }> };
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -51,19 +55,25 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     supplier: inv.supplier, category, amount: net, createdById: who.userId,
   });
 
+  // The purchase invoice to pay, linked to the supplier record when the name matches one
+  const party = await resolveParty("purchase", inv.supplier);
+  const sup = "error" in party ? null : party;
+  const nobody: Owner = { approverId: null, approveProductionId: null };
+  type Links = Owner & { forWhat: string; purchaseOrderId?: number | null; jobId?: number | null; productionId?: number | null; expenseId?: number | null };
+  const bill = async (tx: Prisma.TransactionClient, l: Links) => (await tx.companyInvoice.create({
+    data: {
+      type: "purchase", reference: inv.invoiceNumber, description: (inv.summary ?? `Invoice from ${inv.supplier}`).slice(0, 300), party: inv.supplier!,
+      netAmount: net, vatAmount: vat, issueDate: inv.issueDate, dueDate: inv.dueDate ?? dueFrom(inv.issueDate, sup?.termsDays), status: "received", notes: "From an emailed invoice",
+      supplierId: sup?.supplierId ?? null, approval: "waiting", ...l, forWhat: l.forWhat.slice(0, 200),
+    },
+    select: { id: true },
+  })).id;
+  let billId: number | null = null;
+
   try {
     if (as === "overhead") {
-      // Linked to the supplier record when the name matches one (6 Dec 2026)
-      const who = await resolveParty("purchase", inv.supplier);
-      const sup = "error" in who ? null : who;
       await prisma.$transaction(async tx => {
-        const ci = await tx.companyInvoice.create({
-          data: {
-            type: "purchase", reference: inv.invoiceNumber, description: (inv.summary ?? `Invoice from ${inv.supplier}`).slice(0, 300), party: inv.supplier!,
-            netAmount: net, vatAmount: vat, issueDate: inv.issueDate, dueDate: inv.dueDate ?? dueFrom(inv.issueDate, sup?.termsDays), status: "received", notes: "From an emailed invoice",
-            supplierId: sup?.supplierId ?? null,
-          },
-        });
+        const ci = { id: billId = await bill(tx, { ...nobody, forWhat: "Company overheads" }) };
         const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, companyInvoiceId: ci.id, filedNote: `Purchase invoices · ${fmtMoney(gross)}` } });
         if (n.count !== 1) throw new Error("taken");
       });
@@ -72,11 +82,13 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       const po = poId ? await prisma.purchaseOrder.findUnique({ where: { id: poId }, select: { id: true, number: true, status: true, jobId: true, job: { select: { number: true } } } }) : null;
       if (!po) return NextResponse.json({ error: "Pick the purchase order it's for" }, { status: 400 });
       if (po.status === "cancelled") return NextResponse.json({ error: `${po.number} was cancelled: pick another PO or a job` }, { status: 400 });
+      const owner = await ownerOfPo(po.id);
       await prisma.$transaction(async tx => {
         const cost = po.jobId ? await tx.jobCost.create({ data: costLine(po.jobId, po.number) }) : null;
+        billId = await bill(tx, { ...owner, forWhat: `${po.number}${po.job ? ` · job ${po.job.number}` : ""}`, purchaseOrderId: po.id, jobId: po.jobId });
         const n = await tx.emailedInvoice.updateMany({
           where: claim,
-          data: { ...done, purchaseOrderId: po.id, jobCostId: cost?.id ?? null, poNumber: inv.poNumber ?? po.number, filedNote: `${po.number}${po.job ? ` · job ${po.job.number} costs` : ""} · ${fmtMoney(net)} net` },
+          data: { ...done, purchaseOrderId: po.id, jobCostId: cost?.id ?? null, companyInvoiceId: billId, poNumber: inv.poNumber ?? po.number, filedNote: `${po.number}${po.job ? ` · job ${po.job.number} costs` : ""} · ${fmtMoney(net)} net` },
         });
         if (n.count !== 1) throw new Error("taken");
       });
@@ -84,9 +96,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       const jobId = intOf(b.jobId);
       const job = jobId ? await prisma.job.findUnique({ where: { id: jobId }, select: { id: true, number: true } }) : null;
       if (!job) return NextResponse.json({ error: "Pick the job it's for" }, { status: 400 });
+      const owner = await ownerOfJob(job.id);
       await prisma.$transaction(async tx => {
         const cost = await tx.jobCost.create({ data: costLine(job.id) });
-        const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, jobCostId: cost.id, filedNote: `Job ${job.number} costs · ${fmtMoney(net)} net` } });
+        billId = await bill(tx, { ...owner, forWhat: `Job ${job.number}`, jobId: job.id });
+        const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, jobCostId: cost.id, companyInvoiceId: billId, filedNote: `Job ${job.number} costs · ${fmtMoney(net)} net` } });
         if (n.count !== 1) throw new Error("taken");
       });
     } else if (as === "freelancer") {
@@ -101,15 +115,23 @@ export async function POST(req: NextRequest, ctx: Ctx) {
         const expenseId = intOf(b.expenseId);
         const exp = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId }, select: { id: true, budgetLine: { select: { productionId: true, department: true, description: true } } } }) : null;
         if (!exp || exp.budgetLine.productionId !== booking.productionId) return NextResponse.json({ error: `File it on ${booking.label}'s budget first` }, { status: 400 });
-        const n = await prisma.emailedInvoice.updateMany({ where: claim, data: { ...done, crewId: crew.id, ...link, expenseId: exp.id, filedNote: `${crew.name} · ${booking.label} › ${exp.budgetLine.department}: ${exp.budgetLine.description}`.slice(0, 300) } });
-        if (n.count !== 1) throw new Error("taken");
-      } else {
+        const owner = await ownerOfShow(exp.budgetLine.productionId);
         await prisma.$transaction(async tx => {
+          billId = await bill(tx, { ...owner, forWhat: `${crew.name} · ${booking.label}`, productionId: exp.budgetLine.productionId, expenseId: exp.id });
+          const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, crewId: crew.id, ...link, expenseId: exp.id, companyInvoiceId: billId, filedNote: `${crew.name} · ${booking.label} › ${exp.budgetLine.department}: ${exp.budgetLine.description}`.slice(0, 300) } });
+          if (n.count !== 1) throw new Error("taken");
+        });
+      } else {
+        // Rentals crew: whoever set up the hire approves it
+        const offer = kind === "offer" ? await prisma.crewOffer.findUnique({ where: { id: Number(rawId) }, select: { job: { select: { hire: { select: { createdById: true } } } } } }) : null;
+        const owner: Owner = { approverId: offer?.job.hire?.createdById ?? null, approveProductionId: null };
+        await prisma.$transaction(async tx => {
+          billId = await bill(tx, { ...owner, forWhat: `${crew.name} · crew pay for ${booking.label}` });
           const f = booking.flag;
           if (f?.status === "open") await tx.financeFlag.update({ where: { id: f.id }, data: { status: "done", doneAt: new Date(), doneById: who.userId, reference: inv.invoiceNumber?.slice(0, 100) ?? undefined, notes: `Their invoice came by email: ${fmtMoney(gross)}` } });
           const n = await tx.emailedInvoice.updateMany({
             where: claim,
-            data: { ...done, crewId: crew.id, ...link, financeFlagId: f?.id ?? null, filedNote: `${crew.name} · crew pay for ${booking.label}${f ? (f.status === "open" ? " (ticked off in Rentals & Crew)" : " (already ticked off)") : " (not yet flagged to pay)"}`.slice(0, 300) },
+            data: { ...done, crewId: crew.id, ...link, financeFlagId: f?.id ?? null, companyInvoiceId: billId, filedNote: `${crew.name} · crew pay for ${booking.label}${f ? (f.status === "open" ? " (ticked off in Rentals & Crew)" : " (already ticked off)") : " (not yet flagged to pay)"}`.slice(0, 300) },
           });
           if (n.count !== 1) throw new Error("taken");
         });
@@ -118,18 +140,24 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       if (kind === "offer") await prisma.crewExpense.updateMany({ where: { offerId: Number(rawId), crewId: crew.id, status: "approved", crewInvoiceId: null }, data: { crewInvoiceId: inv.id } });
     } else {
       const expenseId = intOf(b.expenseId);
-      const exp = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId }, select: { id: true, description: true, budgetLine: { select: { department: true, description: true, production: { select: { name: true } } } } } }) : null;
+      const exp = expenseId ? await prisma.expense.findUnique({ where: { id: expenseId }, select: { id: true, description: true, budgetLine: { select: { productionId: true, department: true, description: true, production: { select: { name: true } } } } } }) : null;
       if (!exp) return NextResponse.json({ error: "File it on a show budget first" }, { status: 400 });
-      const n = await prisma.emailedInvoice.updateMany({
-        where: claim,
-        data: { ...done, expenseId: exp.id, filedNote: `${exp.budgetLine.production.name} › ${exp.budgetLine.department}: ${exp.budgetLine.description} › ${exp.description}`.slice(0, 300) },
+      const owner = await ownerOfShow(exp.budgetLine.productionId);
+      await prisma.$transaction(async tx => {
+        billId = await bill(tx, { ...owner, forWhat: `${exp.budgetLine.production.name} › ${exp.budgetLine.department}`, productionId: exp.budgetLine.productionId, expenseId: exp.id });
+        const n = await tx.emailedInvoice.updateMany({
+          where: claim,
+          data: { ...done, expenseId: exp.id, companyInvoiceId: billId, filedNote: `${exp.budgetLine.production.name} › ${exp.budgetLine.department}: ${exp.budgetLine.description} › ${exp.description}`.slice(0, 300) },
+        });
+        if (n.count !== 1) throw new Error("taken");
       });
-      if (n.count !== 1) throw new Error("taken");
     }
   } catch (e) {
     if (e instanceof Error && e.message === "taken") return NextResponse.json({ error: "Someone else has just dealt with it. Reload the list." }, { status: 409 });
     throw e;
   }
+  // Ask its budget owner (or Finance) to approve it
+  if (billId) await askForApproval(billId).catch(e => console.error("[file-it] approval", e instanceof Error ? e.message : e));
   const out = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: INVOICE_SELECT });
   return NextResponse.json({ invoice: invoiceOut(out) }, { status: 201 });
 }

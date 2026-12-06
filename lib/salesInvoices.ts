@@ -70,7 +70,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export async function settle(invoiceId: number) {
   const inv = await prisma.companyInvoice.findUnique({
     where: { id: invoiceId },
-    select: { id: true, type: true, kind: true, status: true, netAmount: true, vatAmount: true, paidAt: true, sentAt: true, number: true,
+    select: { id: true, type: true, kind: true, status: true, netAmount: true, vatAmount: true, paidAt: true, sentAt: true, number: true, expenseId: true,
       payments: { select: { amount: true, paidOn: true } }, creditNotes: { where: { number: { not: null } }, select: { netAmount: true, vatAmount: true } } },
   });
   if (!inv || inv.kind === "credit") return null;
@@ -80,6 +80,10 @@ export async function settle(invoiceId: number) {
   const last = inv.payments.map(p => p.paidOn).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
   const notPaid = inv.type === "purchase" ? "received" : inv.sentAt || inv.number ? "sent" : "draft";
   const status = full ? "paid" : inv.status === "paid" ? notPaid : inv.status;
+  // A supplier invoice for a show cost: the show's spend item follows whether it's been paid
+  if (inv.type === "purchase" && inv.expenseId && full !== (inv.status === "paid")) {
+    await prisma.expense.updateMany({ where: { id: inv.expenseId }, data: { issuedForPayment: full } });
+  }
   return prisma.companyInvoice.update({
     where: { id: inv.id },
     data: { paidAmount: paid, status, paidAt: full ? (inv.status === "paid" && inv.paidAt ? inv.paidAt : last ?? new Date()) : null },

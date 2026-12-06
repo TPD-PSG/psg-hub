@@ -28,6 +28,15 @@ export type Invoice = {
   sentAt?: string | null;
   creditFor?: { id: number; number: string | null } | null;
   lines?: InvoiceLine[];
+  // Budget-owner approval of supplier invoices (6 Dec 2026)
+  approval?: string | null; // waiting | approved | queried
+  approvalNote?: string | null;
+  approveProductionId?: number | null;
+  approvedAt?: string | null;
+  forWhat?: string | null;
+  approver?: { name: string } | null;
+  approvedBy?: { name: string } | null;
+  emailedInvoice?: { id: number; name: string } | null;
 };
 export type InvoiceLine = { description: string; quantity: number | string; unitPrice: number | string; vatRate: number };
 

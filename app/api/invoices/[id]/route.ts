@@ -37,6 +37,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       client: { select: { id: true, name: true, billingEmail: true, paymentTermsDays: true } },
       supplier: { select: { id: true, name: true, email: true, paymentTermsDays: true } },
       entity: { select: { id: true, name: true, shortName: true } },
+      approver: { select: { name: true } }, approvedBy: { select: { name: true } },
+      emailedInvoice: { select: { id: true, name: true } },
     },
   });
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });

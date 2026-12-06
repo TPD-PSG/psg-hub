@@ -3,6 +3,7 @@
 // supplier is only a typed name.
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { fmtMoney as fmt } from "@/lib/format";
 import { alertDialog } from "@/components/Dialogs";
 import type { Invoice } from "./financeTypes";
@@ -25,7 +26,12 @@ type Props = {
 
 export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, children }: Props) {
   const who = type === "sales" ? "client" : "supplier";
-  const [f, setF] = useState<Filters>(NONE);
+  const sp = useSearchParams();
+  // A link can open the list filtered, e.g. /finance?tab=purchase&status=approval
+  const [f, setF] = useState<Filters>(() => {
+    const s = sp.get("status");
+    return s && /^(approval|unpaid|part|overdue|credit)$/.test(s) ? { ...NONE, status: s } : NONE;
+  });
   const [q, setQ] = useState(""); // what's typed; searched a moment after typing stops
   const [res, setRes] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
@@ -88,6 +94,7 @@ export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, c
           <option value="part">Part paid</option>
           {invStatuses.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
           {type === "sales" && <option value="credit">Credit notes</option>}
+          {type === "purchase" && <option value="approval">Waiting for approval</option>}
         </select>
         <select aria-label={type === "sales" ? "Client" : "Supplier"} className={`${sel} max-w-[220px]`} style={inpStyle} value={f.partyId} onChange={e => set("partyId", e.target.value)}>
           <option value="">Any {who}</option>

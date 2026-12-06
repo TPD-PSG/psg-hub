@@ -55,6 +55,9 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
     prisma.cashFlowItem.findMany({ where: { archived: false } }),
   ]);
 
+  // A show cost that's come in as a supplier invoice is counted as that invoice, not twice (6 Dec 2026)
+  const billed = new Set((await prisma.companyInvoice.findMany({ where: { type: "purchase", expenseId: { not: null } }, select: { expenseId: true } })).map(b => b.expenseId!));
+
   const lines: FlowLine[] = [];
   const add = (l: FlowLine | null) => { if (l && l.amount > 0.004 && l.date <= opts.to) lines.push({ ...l, amount: r2(l.amount) }); };
 
@@ -89,7 +92,7 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
   }
   for (const e of expenses) {
     const prod = e.budgetLine.production;
-    if (prod.archived) continue;
+    if (prod.archived || billed.has(e.id)) continue;
     const net = e.spent > 0 ? e.spent : e.committed;
     const date = expectedOn(e.paymentDue, e.createdAt, 30);
     if (date) add({ date, amount: net * (e.vatExempt ? 1 : 1.2), dir: "out", group: "Show costs we pay", label: `${prod.name} · ${e.supplier ?? e.description}`, entityId: prod.entityId, link: `/productions/${prod.id}` });

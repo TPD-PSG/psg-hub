@@ -75,6 +75,10 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
     title: "Venues",
     items: [{ label: "All Venues", href: "/venues" }],
   },
+  "/approve-invoices": {
+    title: "Invoices to approve",
+    items: [{ label: "Invoices to approve", href: "/approve-invoices" }],
+  },
   "/tasks": {
     title: "Tasks",
     items: [{ label: "All Tasks", href: "/tasks" }],
@@ -96,6 +100,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
       { label: "Invoice To-Do", href: "/finance?tab=todo" },
       { label: "Match invoices", href: "/finance?tab=match" },
       { label: "Emailed invoices", href: "/finance?tab=emailed" },
+      { label: "Invoices to approve", href: "/approve-invoices" },
       { label: "Money owed", href: "/finance?tab=owed" },
       { label: "Cash flow", href: "/finance?tab=cashflow" },
       { label: "Crew expenses", href: "/crew-expenses" },

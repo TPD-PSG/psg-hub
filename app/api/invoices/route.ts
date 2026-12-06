@@ -49,6 +49,8 @@ export async function POST(req: NextRequest) {
       notes: body.notes || null,
       entityId: entityOf(body.entityId) ?? null,
       paidAt: body.status === "paid" ? new Date() : null,
+      // A purchase invoice Finance types in themselves is approved by them (6 Dec 2026)
+      ...(body.type === "purchase" ? { approval: "approved", approvedById: Number((session.user as { id?: string }).id) || null, approvedAt: new Date(), forWhat: "Typed in by Finance" } : {}),
     },
   });
   const invoice = (await saveLines(created.id, lines)) ?? created;

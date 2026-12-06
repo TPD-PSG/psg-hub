@@ -1,5 +1,13 @@
 [
  {
+  "key": "finance-purchase-approval",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Supplier invoices now go to their budget owner to approve before Finance pays them",
+  "summary": "Every supplier invoice filed from the invoice inboxes now lands on Purchase invoices, waiting for approval. It goes to whoever owns that spend: the person who raised the purchase order, the job's project manager, the show's team, or whoever set up the hire. Overheads go to Finance. They get a notification and a new Invoices to approve page, where they can open the supplier's invoice and approve it, or query it with a note saying what's wrong. Finance is told about queries, can send a queried invoice back with an answer, and can ask someone else to approve one. Approving a show's invoice signs off its budget spend item, and paying it in full marks the item paid. On Purchase invoices, filter by Waiting for approval to see what's still out. Invoices Finance types in themselves count as approved.",
+  "link": "/approve-invoices"
+ },
+ {
   "key": "finance-invoice-pdf-tidy",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

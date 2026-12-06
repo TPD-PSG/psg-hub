@@ -160,6 +160,24 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
           {inv.dueDate && !isCredit && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Due</div><div style={{ color: overdue ? "#ef4444" : "white" }}>{overdue && "⚠ "}{fmtDate(inv.dueDate)}</div></div>}
         </div>
 
+        {/* Budget-owner approval (supplier invoices) */}
+        {!sales && inv.approval && (
+          <div>
+            <div className={label} style={{ color: "var(--psg-muted)" }}>Approval</div>
+            {inv.forWhat && <p className="text-sm text-white">For {inv.forWhat}</p>}
+            <p className="text-sm" style={{ color: inv.approval === "approved" ? "#10b981" : inv.approval === "queried" ? "#f59e0b" : "#93b4f5" }}>
+              {inv.approval === "approved"
+                ? `Approved${inv.approvedBy ? ` by ${inv.approvedBy.name}` : ""}${inv.approvedAt ? ` on ${fmtDate(inv.approvedAt)}` : ""}`
+                : inv.approval === "queried" ? "Queried" : `Waiting for ${inv.approver?.name ?? (inv.approveProductionId ? "the show's team" : "Finance")} to approve it`}
+            </p>
+            {inv.approvalNote && <p className="text-sm" style={{ color: "var(--psg-muted)" }}>{inv.approvalNote}</p>}
+            <div className="flex gap-3 mt-1">
+              {inv.approval !== "approved" && <a href="/approve-invoices" className="text-xs text-blue-400 hover:text-blue-300">Open Invoices to approve</a>}
+              {inv.emailedInvoice && <a href={`/api/invoice-approvals/${inv.id}/file`} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-400 hover:text-blue-300">Open their invoice</a>}
+            </div>
+          </div>
+        )}
+
         {/* Payments */}
         {!isCredit && (
           <div>

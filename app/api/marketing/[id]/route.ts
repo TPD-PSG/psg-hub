@@ -22,7 +22,11 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if (p.status === "posted") return NextResponse.json({ error: "This has already been posted" }, { status: 409 });
   const d = await postData(m, await req.json().catch(() => ({})), false, p);
   if ("error" in d) return NextResponse.json({ error: d.error }, { status: 400 });
-  const post = await prisma.marketingPost.update({ where: { id: p.id }, data: d.data, include: POST_INCLUDE });
+  const post = await prisma.marketingPost.update({
+    where: { id: p.id },
+    data: { ...d.data, ...(d.assetIds ? { assets: { deleteMany: {}, create: d.assetIds.map(assetId => ({ assetId })) } } : {}) },
+    include: POST_INCLUDE,
+  });
   return NextResponse.json(post);
 }
 

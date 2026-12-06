@@ -36,6 +36,9 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const d = await postData(m, { ...body, status: "draft" }, true);
   if ("error" in d) return NextResponse.json({ error: d.error }, { status: 400 });
-  const post = await prisma.marketingPost.create({ data: { ...(d.data as { title: string }), status: "draft", createdByUserId: m.userId }, include: POST_INCLUDE });
+  const post = await prisma.marketingPost.create({
+    data: { ...(d.data as { title: string }), status: "draft", createdByUserId: m.userId, ...(d.assetIds?.length ? { assets: { create: d.assetIds.map(assetId => ({ assetId })) } } : {}) },
+    include: POST_INCLUDE,
+  });
   return NextResponse.json(post, { status: 201 });
 }

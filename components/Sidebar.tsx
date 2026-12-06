@@ -150,6 +150,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
     items: [
       { label: "Overview", href: "/marketing" },
       { label: "Posts", href: "/marketing?tab=posts" },
+      { label: "Assets & rights", href: "/marketing?tab=assets" },
       { label: "Brands, budgets & approvers", href: "/marketing?tab=brands" },
     ],
   },

@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import OverviewTab from "./OverviewTab";
 import PostsTab from "./PostsTab";
 import BrandsTab from "./BrandsTab";
+import AssetsTab from "./AssetsTab";
 import { eyebrow, muted, type MarketingTab, type Overview } from "./marketingTypes";
 
 const TABS: { key: MarketingTab; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "posts", label: "Posts" },
+  { key: "assets", label: "Assets & rights" },
   { key: "brands", label: "Brands, budgets & approvers" },
 ];
 
@@ -47,6 +49,7 @@ export default function MarketingShell({ admin, initialTab, initialOverview, ini
 
       {tab === "overview" && <OverviewTab initial={initialOverview} onOpen={go} />}
       {tab === "posts" && <PostsTab admin={admin} initialView={initialView} />}
+      {tab === "assets" && <AssetsTab />}
       {tab === "brands" && <BrandsTab admin={admin} />}
     </div>
   );

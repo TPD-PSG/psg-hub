@@ -44,3 +44,9 @@ export const ADMIN_ONLY = () => NextResponse.json({ error: "Only admins can chan
 
 /** This month as YYYY-MM (UK time). */
 export const ukMonth = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+
+/** Assets this person may see: limited people see their companies' brands and productions only. */
+export const assetWhere = (m: MarketingUser) => (m.limit === null ? {} : { OR: [{ brand: { entityId: { in: m.limit } } }, { production: { entityId: { in: m.limit } } }] });
+
+/** Productions this person may see, for sign-off and rights requests. */
+export const productionWhere = (m: MarketingUser) => (m.limit === null ? {} : { entityId: { in: m.limit } });

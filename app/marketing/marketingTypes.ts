@@ -17,7 +17,18 @@ export type Post = {
   notes: string | null;
   createdByUserId: number | null;
   createdByUser: { id: number; name: string } | null;
+  assets?: PostAsset[];
 };
+
+export type Asset = {
+  id: number; title: string; kind: string; brandId: number | null; productionId: number | null; rights: string; rightsNote: string | null;
+  needsCredit: boolean; creditLine: string | null; tags: string | null; fileName: string; fileMime: string; fileSize: number; createdAt: string;
+  brand: { id: number; name: string; color: string | null } | null;
+  production: { id: number; name: string; marketingSignedOffAt: string | null } | null;
+  uploadedBy: { id: number; name: string } | null;
+};
+
+export type PostAsset = { asset: { id: number; title: string; rights: string; fileMime: string; needsCredit: boolean; creditLine: string | null } };
 
 export type Channel = { id: number; platform: string; accountName: string | null; status: string; tokenExpiresAt: string | null };
 
@@ -44,7 +55,7 @@ export type Overview = {
 
 export type Settings = { creditDesigner: boolean; pauseMissedAds: boolean; stopAtCap: boolean; emailBatch: boolean };
 
-export type MarketingTab = "overview" | "posts" | "brands";
+export type MarketingTab = "overview" | "posts" | "assets" | "brands";
 
 export const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 export const muted = { color: "var(--psg-muted)" };

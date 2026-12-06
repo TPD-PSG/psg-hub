@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-module-1b-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: Assets & rights, and show sign-off",
+  "summary": "Marketing has a new Assets & rights tab: upload photos and video for each brand, tag them, and see which are cleared to use. Photos of a client's show wait until the production's new 'Marketing sign-off' tick is given (on the production page); until then they can't go on a post. You can email the client to ask, send reminders, and mark a 'no', which makes those photos not for use.",
+  "link": "/marketing?tab=assets"
+ },
+ {
   "key": "marketing-module-1a-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

@@ -44,6 +44,7 @@ const MB = 1024 * 1024;
 function maxBodyBytes(pathname: string): number {
   if (pathname === "/api/users/me/avatar" || pathname.endsWith("/logo")) return 5 * MB;
   if (pathname === "/api/venues/import-pdfs") return 100 * MB; // several PDFs at once
+  if (pathname === "/api/marketing/assets") return 200 * MB; // marketing photos and video (6 Dec 2026)
   if (pathname.startsWith("/api/integrations/")) return 1 * MB; // JSON only
   if (/^\/api\/productions\/\d+\/(documents|hs-documents)$/.test(pathname)) return 100 * MB; // drawings, packs
   return 25 * MB;

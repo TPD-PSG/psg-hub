@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { toDate } from "@/lib/parse";
 import { HAND_STATUSES, POST_CHANNELS } from "@/lib/marketingCore";
 import { seesBrand, type MarketingUser } from "@/lib/marketing";
+import { unclearedAssets } from "@/lib/marketingAssets";
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) || null : null);
 
@@ -12,6 +13,7 @@ export const POST_INCLUDE = {
   production: { select: { id: true, name: true } },
   createdByUser: { select: { id: true, name: true, avatarUrl: true } },
   brand: { select: { id: true, name: true, color: true } },
+  assets: { select: { asset: { select: { id: true, title: true, rights: true, fileMime: true, needsCredit: true, creditLine: true } } } },
 } as const;
 
 export async function postData(m: MarketingUser, body: Record<string, unknown>, creating: boolean, current?: { status: string; channel: string | null }) {
@@ -49,5 +51,12 @@ export async function postData(m: MarketingUser, body: Record<string, unknown>, 
   if ("link" in body) data.link = text(body.link, 1000);
   if ("tags" in body) data.tags = text(body.tags, 500);
   if ("notes" in body) data.notes = text(body.notes, 4000);
-  return { data };
+  // Pictures and video: only "cleared" assets can go on a post (build pack rule, checked here)
+  let assetIds: number[] | undefined;
+  if (Array.isArray(body.assetIds)) {
+    assetIds = [...new Set((body.assetIds as unknown[]).map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 10);
+    const bad = await unclearedAssets(assetIds);
+    if (bad.length) return { error: `Only cleared pictures can go on a post: ${bad.join(", ")} ${bad.length === 1 ? "isn't" : "aren't"}` };
+  }
+  return { data, assetIds };
 }

@@ -79,6 +79,9 @@ model User {
   expensesSubmitted    ProductionExpense[]      @relation("ExpenseSubmitter")
   marketingPosts       MarketingPost[]          @relation("MarketingPostCreator")
   marketingApprovals   MarketingBrandApprover[]
+  marketingSignOffs    Production[]             @relation("MarketingSignOff")
+  marketingAssets      MarketingAsset[]         @relation("MarketingAssetBy")
+  marketingRightsAsks  MarketingRightsRequest[] @relation("MarketingRightsBy")
   showReports          ShowReport[]             @relation("ShowReportCreatedBy")
   variationsRequested  BudgetVariation[]        @relation("VariationRequester")
   variationsApproved   BudgetVariation[]        @relation("VariationApprover")
@@ -158,45 +161,52 @@ model User {
 }
 
 model Production {
-  id                  Int          @id @default(autoincrement())
-  caseStudies         CaseStudy[]
-  rentalHires         RentalHire[]
-  name                String
-  logoUrl             String?
-  type                String
-  venue               String? // freetext fallback / override
-  venueId             Int?
-  venueRef            Venue?       @relation(fields: [venueId], references: [id], onDelete: SetNull)
-  isTour              Boolean      @default(false)
-  startDate           DateTime?
-  endDate             DateTime?
-  status              String       @default("planning")
-  announcementStatus  String       @default("not_announced")
-  internalStatus      String       @default("pencil") // pencil | confirmed
-  archived            Boolean      @default(false)
-  archivedAt          DateTime?
-  productionManager   String? // free-text proj lead(s), e.g. "Toby / Tom"
-  color               String?
-  notes               String?
-  contactSections     String? // JSON list of this production's own contact-sheet sections
-  reportEmail         String?
-  sharepointUrl       String?
-  haulageBudgetLineId Int?
-  budgetAlertLevel    Int          @default(0) // whole-budget overspend alert last sent (as BudgetLine.alertLevel)
-  advancingStatus     String       @default("triage")
-  contraEstimate      Float?
-  contraActual        Float?
-  bdClientId          Int?
-  bdClient            Client?      @relation("ProductionBDClient", fields: [bdClientId], references: [id], onDelete: SetNull)
-  entityId            Int?
-  entity              Entity?      @relation(fields: [entityId], references: [id], onDelete: SetNull)
-  pmFee               Float? // PM fee for this show; FeeStage rows split it into payments
-  feeStages           FeeStage[]
-  fromOpportunity     Opportunity? @relation("OpportunityProduction")
-  job                 Job?
-  builds              Job[]        @relation("JobForProduction")
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  id                      Int                      @id @default(autoincrement())
+  // Marketing sign-off (6 Dec 2026): the producer owns the design, so its photos stay "awaiting
+  // client" for marketing until this is ticked
+  marketingSignedOffAt    DateTime?
+  marketingSignedOffById  Int?
+  marketingSignedOffBy    User?                    @relation("MarketingSignOff", fields: [marketingSignedOffById], references: [id], onDelete: SetNull)
+  marketingAssets         MarketingAsset[]
+  marketingRightsRequests MarketingRightsRequest[]
+  caseStudies             CaseStudy[]
+  rentalHires             RentalHire[]
+  name                    String
+  logoUrl                 String?
+  type                    String
+  venue                   String? // freetext fallback / override
+  venueId                 Int?
+  venueRef                Venue?                   @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  isTour                  Boolean                  @default(false)
+  startDate               DateTime?
+  endDate                 DateTime?
+  status                  String                   @default("planning")
+  announcementStatus      String                   @default("not_announced")
+  internalStatus          String                   @default("pencil") // pencil | confirmed
+  archived                Boolean                  @default(false)
+  archivedAt              DateTime?
+  productionManager       String? // free-text proj lead(s), e.g. "Toby / Tom"
+  color                   String?
+  notes                   String?
+  contactSections         String? // JSON list of this production's own contact-sheet sections
+  reportEmail             String?
+  sharepointUrl           String?
+  haulageBudgetLineId     Int?
+  budgetAlertLevel        Int                      @default(0) // whole-budget overspend alert last sent (as BudgetLine.alertLevel)
+  advancingStatus         String                   @default("triage")
+  contraEstimate          Float?
+  contraActual            Float?
+  bdClientId              Int?
+  bdClient                Client?                  @relation("ProductionBDClient", fields: [bdClientId], references: [id], onDelete: SetNull)
+  entityId                Int?
+  entity                  Entity?                  @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  pmFee                   Float? // PM fee for this show; FeeStage rows split it into payments
+  feeStages               FeeStage[]
+  fromOpportunity         Opportunity?             @relation("OpportunityProduction")
+  job                     Job?
+  builds                  Job[]                    @relation("JobForProduction")
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
 
   events               Event[]
   keyDates             ProductionKeyDate[]
@@ -1547,27 +1557,28 @@ model InvoiceTodo {
 }
 
 model MarketingPost {
-  id              Int             @id @default(autoincrement())
+  id              Int                  @id @default(autoincrement())
   title           String
   caption         String?
-  platforms       String          @default("[]") // JSON array: "instagram" | "facebook" | "twitter" | "linkedin" | "tiktok"
-  status          String          @default("draft") // draft | scheduled | published | cancelled
+  platforms       String               @default("[]") // JSON array: "instagram" | "facebook" | "twitter" | "linkedin" | "tiktok"
+  status          String               @default("draft") // draft | scheduled | published | cancelled
   scheduledAt     DateTime?
   publishedAt     DateTime?
   productionId    Int?
-  production      Production?     @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  production      Production?          @relation(fields: [productionId], references: [id], onDelete: SetNull)
   imageUrl        String?
   link            String?
   tags            String? // comma-separated
   notes           String?
   createdByUserId Int?
-  createdByUser   User?           @relation("MarketingPostCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdByUser   User?                @relation("MarketingPostCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
   // Marketing module (6 Dec 2026): each post is for one brand on one channel
   brandId         Int?
-  brand           MarketingBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  brand           MarketingBrand?      @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  assets          MarketingPostAsset[]
   channel         String? // linkedin | facebook | instagram | google_business | blog | email (old posts may say twitter/tiktok)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
   @@index([brandId, scheduledAt])
 }
@@ -1590,6 +1601,60 @@ model MarketingBrand {
   approvers MarketingBrandApprover[]
   budgets   MarketingAdBudget[]
   posts     MarketingPost[]
+  assets    MarketingAsset[]
+}
+
+// Marketing asset library (6 Dec 2026): photos, logos and video the bot may use. Only "cleared"
+// ones can go on a post (checked in code). A production's photos stay "awaiting client" until its
+// Marketing sign-off is ticked.
+model MarketingAsset {
+  id           Int                  @id @default(autoincrement())
+  title        String
+  kind         String               @default("photo") // photo | logo | video
+  brandId      Int?
+  brand        MarketingBrand?      @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  productionId Int?
+  production   Production?          @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  rights       String               @default("cleared") // cleared | awaiting_client | not_for_use
+  rightsNote   String? // e.g. "Client declined"
+  needsCredit  Boolean              @default(false)
+  creditLine   String? // e.g. "Set design: Jane Smith"
+  tags         String?
+  fileName     String
+  fileMime     String
+  fileSize     Int
+  fileKey      String? // in R2
+  fileData     String? // base64 when R2 isn't set up
+  uploadedById Int?
+  uploadedBy   User?                @relation("MarketingAssetBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime             @default(now())
+  posts        MarketingPostAsset[]
+
+  @@index([productionId])
+}
+
+model MarketingPostAsset {
+  postId  Int
+  post    MarketingPost  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  assetId Int
+  asset   MarketingAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([postId, assetId])
+}
+
+// Asking a production's client to sign off its photos for marketing (6 Dec 2026)
+model MarketingRightsRequest {
+  id           Int        @id @default(autoincrement())
+  productionId Int
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  toName       String?
+  toEmail      String
+  sentAt       DateTime   @default(now())
+  lastSentAt   DateTime   @default(now())
+  reminders    Int        @default(0)
+  outcome      String     @default("waiting") // waiting | signed_off | declined
+  sentById     Int?
+  sentBy       User?      @relation("MarketingRightsBy", fields: [sentById], references: [id], onDelete: SetNull)
 }
 
 // Who may approve a brand's batch. None named = admins.

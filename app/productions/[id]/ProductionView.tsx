@@ -10,6 +10,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import { ProductionFields, useProductionLists } from "../ProductionFields";
 import { Modal, Btns, NoAccess, fmtDate, sendJson, STATUS_COLORS, ANN_COLORS, ANN_LABELS, type Production, type TabKey, type TabProps } from "./shared";
 import OverviewTab from "./tabs/Overview";
+import MarketingSignOff from "./MarketingSignOff";
 import ScheduleTab from "./tabs/Schedule";
 import BudgetTab from "./tabs/Budget";
 import CrewTab from "./tabs/Crew";
@@ -227,6 +228,7 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
               </span>
             )}
           </div>
+          {userRole !== "client" && userRole !== "freelancer" && <MarketingSignOff productionId={prod.id} />}
         </div>
         </div>
         {canEditProd && (

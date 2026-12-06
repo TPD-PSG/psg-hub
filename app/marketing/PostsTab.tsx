@@ -7,10 +7,10 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { fmtDayTime } from "@/lib/format";
 import { POST_CHANNELS, POST_STATUSES, channelLabel, channelShort } from "@/lib/marketingCore";
 import { useSession } from "next-auth/react";
-import { card, inp, inpStyle, muted, type Brand, type Post } from "./marketingTypes";
+import { card, inp, inpStyle, muted, type Asset, type Brand, type Post } from "./marketingTypes";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const BLANK = { title: "", caption: "", brandId: "", channel: "", scheduledAt: "", productionId: "", link: "", tags: "", notes: "" };
+const BLANK = { title: "", caption: "", brandId: "", channel: "", scheduledAt: "", productionId: "", link: "", tags: "", notes: "", assetIds: [] as number[] };
 const status = (k: string) => POST_STATUSES.find(s => s.key === k) ?? POST_STATUSES[0];
 const thisMonth = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`; };
 const localInput = (iso: string | null) => {
@@ -33,6 +33,15 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
   const [form, setForm] = useState<typeof BLANK | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cleared, setCleared] = useState<Asset[]>([]);
+  // Only cleared pictures can go on a post: the picker offers the brand's cleared ones (and unbranded)
+  const pickBrand = form?.brandId ?? "";
+  useEffect(() => {
+    if (!pickBrand) return;
+    let live = true;
+    fetch("/api/marketing/assets?rights=cleared").then(r => (r.ok ? r.json() : null)).then(d => { if (live && d?.assets) setCleared(d.assets.filter((a: Asset) => !a.brandId || String(a.brandId) === pickBrand)); }).catch(() => {});
+    return () => { live = false; };
+  }, [pickBrand]);
 
   const load = useCallback(async () => {
     const q = new URLSearchParams();
@@ -57,7 +66,7 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
   }
   function openEdit(p: Post) {
     setEditing(p); setSelected(null);
-    setForm({ title: p.title, caption: p.caption ?? "", brandId: p.brandId ? String(p.brandId) : "", channel: p.channel ?? "", scheduledAt: localInput(p.scheduledAt), productionId: p.productionId ? String(p.productionId) : "", link: p.link ?? "", tags: p.tags ?? "", notes: p.notes ?? "" });
+    setForm({ title: p.title, caption: p.caption ?? "", brandId: p.brandId ? String(p.brandId) : "", channel: p.channel ?? "", scheduledAt: localInput(p.scheduledAt), productionId: p.productionId ? String(p.productionId) : "", link: p.link ?? "", tags: p.tags ?? "", notes: p.notes ?? "", assetIds: (p.assets ?? []).map(x => x.asset.id) });
   }
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -185,6 +194,7 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
             </div>
             {selected.scheduledAt && <div><p className="text-xs" style={muted}>Planned for</p><p className="text-white">{fmtDayTime(selected.scheduledAt)}</p></div>}
             {selected.caption && <div><p className="text-xs" style={muted}>Copy</p><p className="text-white whitespace-pre-wrap">{selected.caption}</p></div>}
+            {!!selected.assets?.length && <div><p className="text-xs" style={muted}>Pictures</p><p className="text-white">{selected.assets.map(x => x.asset.title + (x.asset.needsCredit && x.asset.creditLine ? ` (${x.asset.creditLine})` : "")).join(", ")}</p></div>}
             {selected.production && <div><p className="text-xs" style={muted}>Production</p><p className="text-white">{selected.production.name}</p></div>}
             {selected.link && <div><p className="text-xs" style={muted}>Link</p><a href={selected.link} target="_blank" rel="noopener noreferrer" className="text-blue-400 break-all">{selected.link}</a></div>}
             {selected.tags && <div><p className="text-xs" style={muted}>Tags</p><p className="text-white">{selected.tags}</p></div>}
@@ -233,6 +243,26 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
                   {productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select></label>
             </div>
+            <fieldset>
+              <legend className="text-xs mb-1.5" style={muted}>Pictures and video — cleared ones only</legend>
+              {!form.brandId ? <p className="text-xs" style={muted}>Pick the brand first.</p> : cleared.length === 0 ? <p className="text-xs" style={muted}>No cleared assets for this brand yet (Assets &amp; rights).</p> : (
+                <div className="grid grid-cols-4 gap-1.5 max-h-40 overflow-y-auto">
+                  {cleared.map(a => {
+                    const on = form.assetIds.includes(a.id);
+                    return (
+                      <button type="button" key={a.id} title={a.title} aria-pressed={on} onClick={() => setForm({ ...form, assetIds: on ? form.assetIds.filter(x => x !== a.id) : [...form.assetIds, a.id] })}
+                        className="aspect-square overflow-hidden flex items-center justify-center text-[10px] text-white" style={{ outline: on ? "2px solid #60a5fa" : "1px solid var(--psg-card-border)", backgroundColor: "rgba(37,99,235,0.3)" }}>
+                        {a.fileMime.startsWith("image/") && !a.fileMime.includes("hei")
+                          // eslint-disable-next-line @next/next/no-img-element -- a stored file served by the Hub
+                          ? <img src={`/api/marketing/assets/${a.id}/file`} alt="" loading="lazy" className="w-full h-full object-cover" />
+                          : <span className="px-1 truncate">{a.title}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {form.assetIds.length > 0 && <p className="text-xs mt-1" style={muted}>{form.assetIds.length} picked</p>}
+            </fieldset>
             <label className="block"><span className="block text-xs mb-1" style={muted}>Link</span>
               <input type="url" className={inp} style={inpStyle} value={form.link} onChange={e => setForm({ ...form, link: e.target.value })} placeholder="https://…" /></label>
             <label className="block"><span className="block text-xs mb-1" style={muted}>Tags (comma-separated)</span>

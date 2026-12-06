@@ -1830,13 +1830,17 @@ model MarketingAdBudget {
 // The bot's rules (one row). "Nothing posts without approval" and "only cleared images" are always
 // on and enforced in code, so they aren't settings.
 model MarketingSettings {
-  id             Int      @id @default(1)
-  creditDesigner Boolean  @default(true)
-  pauseMissedAds Boolean  @default(true)
-  stopAtCap      Boolean  @default(true)
-  emailBatch     Boolean  @default(true) // email the approver on Friday morning
-  reportUserIds  String   @default("[]") // stage 2a: who gets the weekly summary and monthly report (JSON user ids)
-  updatedAt      DateTime @updatedAt
+  id                     Int       @id @default(1)
+  creditDesigner         Boolean   @default(true)
+  pauseMissedAds         Boolean   @default(true)
+  stopAtCap              Boolean   @default(true)
+  emailBatch             Boolean   @default(true) // email the approver on Friday morning
+  reportUserIds          String    @default("[]") // stage 2a: who gets the weekly summary and monthly report (JSON user ids)
+  // Stage 3e: the SocialPilot switch-over
+  switchReadyAt          DateTime? // when every connected account first had a clean month (admins told then)
+  socialPilotCancelledAt DateTime? // pressed after cancelling the subscription in SocialPilot
+  socialPilotCancelledBy Int?
+  updatedAt              DateTime  @updatedAt
 }
 
 model RoadmapItem {

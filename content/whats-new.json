@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-socialpilot-switch-over",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: switching off SocialPilot",
+  "summary": "Marketing › Overview now shows how close each connected LinkedIn, Facebook and Instagram account is to a clean month of posting straight from the Hub (30 days, no failed post). When they all get there, admins are told SocialPilot can be cancelled; once it is, an admin presses SocialPilot is cancelled and the SocialPilot link goes.",
+  "link": "/marketing"
+ },
+ {
   "key": "marketing-awards-tender-pack",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

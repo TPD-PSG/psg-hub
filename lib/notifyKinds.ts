@@ -51,6 +51,7 @@ export const NOTIFY_KINDS = [
   { key: "marketing_review_request", label: "Review requests are ready to check for a brand you approve (work just finished)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "marketing_competitors", label: "The weekly competitor watch summary is ready (marketing report recipients)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "marketing_awards", label: "An award entry's deadline is 14, 7 or 2 days away and it isn't entered yet (the brand's approvers and whoever added it)", area: "Business", audience: "staff", needs: { module: "marketing" } },
+  { key: "marketing_switch", label: "Direct posting has had a clean month, so SocialPilot can be cancelled (admins)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "marketing_ads", label: "Google Ads are paused for a brand you approve (cap reached, or cost per click too high)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "finance_flag", label: "Rentals & Crew flag something to invoice or pay", area: "Business", audience: "staff", needs: { module: "finance" } },

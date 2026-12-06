@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { serverApi } from "@/lib/serverApi";
+import { prisma } from "@/lib/prisma";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import MarketingShell from "./MarketingShell";
 import type { MarketingTab, Overview } from "./marketingTypes";
@@ -18,5 +19,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   // Old links: ?view=list opened the post list
   const tab: MarketingTab = TABS.includes(sp.tab as MarketingTab) ? (sp.tab as MarketingTab) : sp.view ? "posts" : "overview";
   const overview = tab === "overview" ? await serverApi<Overview>("/api/marketing/overview") : null;
-  return <MarketingShell admin={role === "admin"} initialTab={tab} initialOverview={overview && "week" in overview ? overview : null} initialView={sp.view === "list" ? "list" : "calendar"} initialBatch={Number(sp.batch) > 0 ? Number(sp.batch) : null} />;
+  // Stage 3e: the SocialPilot link goes once it's been cancelled
+  const socialPilot = !(await prisma.marketingSettings.findUnique({ where: { id: 1 }, select: { socialPilotCancelledAt: true } }))?.socialPilotCancelledAt;
+  return <MarketingShell socialPilot={socialPilot} admin={role === "admin"} initialTab={tab} initialOverview={overview && "week" in overview ? overview : null} initialView={sp.view === "list" ? "list" : "calendar"} initialBatch={Number(sp.batch) > 0 ? Number(sp.batch) : null} />;
 }

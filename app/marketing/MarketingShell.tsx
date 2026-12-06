@@ -33,7 +33,7 @@ const TABS: { key: MarketingTab; label: string }[] = [
   { key: "brands", label: "Brands, budgets & approvers" },
 ];
 
-export default function MarketingShell({ admin, initialTab, initialOverview, initialView, initialBatch }: { admin: boolean; initialTab: MarketingTab; initialOverview: Overview | null; initialView: "calendar" | "list"; initialBatch: number | null }) {
+export default function MarketingShell({ socialPilot = true, admin, initialTab, initialOverview, initialView, initialBatch }: { socialPilot?: boolean; admin: boolean; initialTab: MarketingTab; initialOverview: Overview | null; initialView: "calendar" | "list"; initialBatch: number | null }) {
   const router = useRouter();
   const [tab, setTab] = useState<MarketingTab>(initialTab);
   const go = (t: MarketingTab) => { setTab(t); router.replace(t === "overview" ? "/marketing" : `/marketing?tab=${t}`, { scroll: false }); };
@@ -49,9 +49,11 @@ export default function MarketingShell({ admin, initialTab, initialOverview, ini
             Marketing bot on: it drafts next week&apos;s batch overnight on Thursday; nothing posts until a batch is approved
           </p>
         </div>
-        <a href="https://app.socialpilot.co" target="_blank" rel="noopener noreferrer" className="text-sm px-3 py-2 border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
-          ↗ SocialPilot
-        </a>
+        {socialPilot && (
+          <a href="https://app.socialpilot.co" target="_blank" rel="noopener noreferrer" className="text-sm px-3 py-2 border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
+            ↗ SocialPilot
+          </a>
+        )}
       </div>
 
       <div role="tablist" aria-label="Marketing" className="flex gap-6 border-b overflow-x-auto" style={{ borderColor: "var(--psg-card-border)" }}>

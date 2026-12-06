@@ -8,6 +8,7 @@ import { change } from "@/lib/marketingReportsCore";
 import { moved } from "@/lib/marketingSeoCore";
 import { card, muted, type MarketingTab, type Overview } from "./marketingTypes";
 import { BatchCard, IdeasAndBriefs } from "./BotPanel";
+import SwitchOverCard from "./SwitchOverCard";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // Stage 2a: real figures where there are any; the rest say which stage brings them
@@ -105,10 +106,12 @@ export default function OverviewTab({ admin, initial, onOpen }: { admin: boolean
             ))}
           </div>
           <p className="text-xs mt-4" style={muted}>
-            {(d?.week.length ?? 0) === 0 ? "Nothing planned for this week yet. " : ""}SocialPilot keeps running alongside until direct posting has worked for a month.
+            {(d?.week.length ?? 0) === 0 ? "Nothing planned for this week yet." : ""}
           </p>
         </div>
       </div>
+
+      <SwitchOverCard />
 
       <IdeasAndBriefs />
 

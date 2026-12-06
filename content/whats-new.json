@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-seo-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: SEO tab with Google keyword tracking",
+  "summary": "Track the Google searches that matter for each brand. Once Google Search Console is connected, every Monday the SEO tab shows each keyword's position, the change on the week before, clicks, how often it was seen and which page shows, with an 8-week trend. It suggests SEO to-dos from the figures (page 2 keywords, pages people see but don't click), and you can add your own. The Overview shows the average Google position.",
+  "link": "/marketing?tab=seo"
+ },
+ {
   "key": "reference-numbers-yy",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "Jobs and quotes",

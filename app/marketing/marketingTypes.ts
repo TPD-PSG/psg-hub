@@ -60,13 +60,13 @@ export type Overview = {
   week: Post[];
   counts: Record<string, number>;
   brands: { id: number; name: string; color: string | null; channels: { platform: string; status: string }[] }[];
-  tiles?: { hasMetrics: boolean; reach: [number, number]; engagement: [number, number]; clicks: [number, number]; posted: [number, number] };
+  tiles?: { hasMetrics: boolean; reach: [number, number]; engagement: [number, number]; clicks: [number, number]; posted: [number, number]; position?: { now: number | null; before: number | null } };
   problems?: { id: number; title: string; channel: string | null; status: string; lastError: string | null; scheduledAt: string | null; brand: { name: string; color: string | null } | null }[];
 };
 
 export type Settings = { creditDesigner: boolean; pauseMissedAds: boolean; stopAtCap: boolean; emailBatch: boolean };
 
-export type MarketingTab = "overview" | "approvals" | "posts" | "assets" | "reports" | "brands";
+export type MarketingTab = "overview" | "approvals" | "posts" | "assets" | "seo" | "reports" | "brands";
 
 export const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 export const muted = { color: "var(--psg-muted)" };

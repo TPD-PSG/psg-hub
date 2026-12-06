@@ -1657,6 +1657,10 @@ model MarketingBrand {
   approvers      MarketingBrandApprover[]
   budgets        MarketingAdBudget[]
   metrics        MarketingMetric[]
+  // Stage 2b: the brand's website in Google Search Console, its tracked keywords and SEO to-dos
+  searchSite     String?
+  keywords       MarketingKeyword[]
+  seoTasks       MarketingSeoTask[]
   posts          MarketingPost[]
   assets         MarketingAsset[]
   briefs         MarketingBrief[]
@@ -4758,4 +4762,65 @@ model MarketingReport {
   sentTo      String? // who it was emailed to
 
   @@unique([kind, periodStart])
+}
+
+// Marketing stage 2b (6 Dec 2026): the one Google connection (read-only Search Console), encrypted
+model MarketingGoogle {
+  id             Int       @id @default(1)
+  tokenEnc       String?
+  refreshEnc     String?
+  tokenExpiresAt DateTime?
+  connectedAt    DateTime?
+  connectedById  Int?
+  sites          String? // JSON: the Search Console properties the account can read
+  lastRunAt      DateTime?
+  lastError      String?
+}
+
+// Marketing stage 2b: a keyword tracked for a brand, and its figures week by week
+model MarketingKeyword {
+  id          Int                    @id @default(autoincrement())
+  brandId     Int
+  brand       MarketingBrand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  term        String
+  targetPage  String?
+  createdById Int?
+  createdAt   DateTime               @default(now())
+  weeks       MarketingKeywordWeek[]
+
+  @@unique([brandId, term])
+}
+
+model MarketingKeywordWeek {
+  id          Int              @id @default(autoincrement())
+  keywordId   Int
+  keyword     MarketingKeyword @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+  week        String // YYYY-MM-DD, the Monday
+  position    Float?
+  clicks      Int              @default(0)
+  impressions Int              @default(0)
+  page        String?
+
+  @@unique([keywordId, week])
+}
+
+// Marketing stage 2b: an SEO to-do, suggested from the weekly figures (key set, once per brand) or added by hand
+model MarketingSeoTask {
+  id          Int            @id @default(autoincrement())
+  brandId     Int
+  brand       MarketingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  key         String? // the suggestion it came from, so it's only suggested once
+  page        String?
+  keyword     String?
+  issue       String
+  fix         String?
+  source      String         @default("manual") // auto | manual
+  status      String         @default("open") // open | done | dismissed
+  createdById Int?
+  createdAt   DateTime       @default(now())
+  doneAt      DateTime?
+  doneById    Int?
+
+  @@unique([brandId, key])
+  @@index([brandId, status])
 }

@@ -20,6 +20,8 @@ import { nextWeekStart, ukWeekday } from "@/lib/marketingBotCore";
 import { markExpiredChannels } from "@/lib/marketingPosting";
 import { pullRecentMetrics } from "@/lib/marketingMetrics";
 import { runReports } from "@/lib/marketingReports";
+import { runSeo } from "@/lib/marketingSeo";
+import { settledWeek } from "@/lib/marketingSeoCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
@@ -416,6 +418,16 @@ async function runDaily(req: NextRequest): Promise<Response> {
   await section("marketing figures", async () => {
     const r = await pullRecentMetrics(now);
     if (r.failed.length) console.error("[marketing figures]", r.failed.join("; "));
+  });
+  // Stage 2b: Search Console, once a week for the latest settled week (Monday, catching up to
+  // Wednesday), if Google is connected. Before the reports, so Monday's summary has the positions.
+  await section("marketing seo", async () => {
+    if (process.env.MARKETING_SEO === "off" || ukWeekday(now) > 2) return;
+    const g = await prisma.marketingGoogle.findUnique({ where: { id: 1 }, select: { refreshEnc: true } });
+    if (!g?.refreshEnc) return;
+    const week = settledWeek(now);
+    if (await prisma.marketingKeywordWeek.findFirst({ where: { week: week.start }, select: { id: true } })) return;
+    await runSeo(now, { week });
   });
   await section("marketing reports", async () => { await runReports(now); });
 

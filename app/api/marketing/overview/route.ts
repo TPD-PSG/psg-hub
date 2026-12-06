@@ -2,6 +2,7 @@
 // brand's channels. Reach, leads, ad spend and Google positions arrive in phase 2.
 import { NextResponse } from "next/server";
 import { addDays, ukYmd } from "@/lib/marketingReportsCore";
+import { averagePosition } from "@/lib/marketingSeo";
 import { prisma } from "@/lib/prisma";
 import { brandWhere, marketingUser, postWhere, sharedChannels } from "@/lib/marketing";
 import { weekStart } from "@/lib/marketingCore";
@@ -35,6 +36,7 @@ export async function GET() {
     hasMetrics: metrics.some(x => x.day >= from30),
     reach: [sum("reach", true), sum("reach", false)], engagement: [sum("engagement", true), sum("engagement", false)], clicks: [sum("clicks", true), sum("clicks", false)],
     posted: [posted30, posted60],
+    position: await averagePosition(seen),
   };
   return NextResponse.json({
     tiles,

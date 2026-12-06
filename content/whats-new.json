@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-app-brands",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: Night Run, Stagecycle and x-over brands",
+  "summary": "Night Run, Stagecycle and x-over are now brands in Marketing, each with its own voice, website and LinkedIn and Instagram channels (not connected yet). Write a brief for one and the bot drafts its posts in that brand's voice; edit the voice, channels and approvers on Brands, budgets & approvers.",
+  "link": "/marketing?tab=brands"
+ },
+ {
   "key": "marketing-socialpilot-switch-over",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

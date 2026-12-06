@@ -81,6 +81,11 @@ Lists:
 ## 5. Later
 
 - [ ] **TWS social accounts.** Create them, then connect them on The Workshop Stoke brand. TWS drafts wait until then.
+- [ ] **Night Run, Stagecycle and x-over.**
+  - These are now brands, with LinkedIn and Instagram channels that aren't connected yet.
+  - Check each one's voice and guidance on Brands, budgets & approvers, and change its channels to the accounts it really has.
+  - Once its accounts exist, connect them there. If its LinkedIn is a page under the same LinkedIn login, set the page first.
+  - Until then, the bot only drafts for these brands from briefs written for them.
 - [ ] **SocialPilot.** When Marketing › Overview says every account has had its clean month (and you get a notification):
   - cancel the subscription in SocialPilot's billing page;
   - then press **SocialPilot is cancelled** on the Overview.

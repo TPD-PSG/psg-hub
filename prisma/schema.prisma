@@ -735,7 +735,7 @@ model BDTask {
 }
 
 model Venue {
-  id              Int             @id @default(autoincrement())
+  id              Int                 @id @default(autoincrement())
   name            String
   type            String // theatre | arena | outdoor | club | conference | other
   city            String?
@@ -752,36 +752,150 @@ model Venue {
   techSpecName    String?
   techSpecMime    String?
   notes           String?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
   contacts        VenueContact[]
   productions     Production[]
   tourStops       TourStop[]
   documents       VenueDocument[]
   dropOff         VenueDropOff?
+  // Shared venue directory (6 Dec 2026): one record for the Hub, x-over, Night Run and Stagecycle
+  aliases         String? // other names, one per line (old names, "the Palladium"), to stop duplicates
+  operator        String? // owner or operator group, e.g. ATG
+  country         String              @default("GB")
+  techSpecDate    DateTime? // the date on the venue's tech spec
+  checkedAt       String? // JSON { section: ISO date } when each directory section was last saved
+  detail          VenueDetail?
+  dressingRooms   VenueDressingRoom[]
 
   @@index([updatedAt])
 }
 
+/// Stage, rigging, backstage, safety and sustainability for the shared venue directory. Sizes in mm, weights in kg.
+model VenueDetail {
+  id                 Int      @id @default(autoincrement())
+  venueId            Int      @unique
+  venue              Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  // stage
+  stageType          String? // proscenium | thrust | in_the_round | flat_floor | other
+  stageWidthMm       Int?
+  stageDepthMm       Int?
+  settingLineDepthMm Int?
+  prosWidthMm        Int?
+  prosHeightMm       Int?
+  wingLeftMm         Int?
+  wingRightMm        Int?
+  gridHeightMm       Int?
+  flyTowerHeightMm   Int?
+  rake               Boolean?
+  rakeRatio          String?
+  floorSurface       String?
+  floorScrewOk       Boolean?
+  floorLoad          String?
+  pit                String?
+  crossover          String?
+  // rigging and power
+  flyingSystem       String? // counterweight | motors | hemp | mixed | none
+  flyBars            Int?
+  flyBarLengthMm     Int?
+  flyBarSpacingMm    Int?
+  flyBarLimitKg      Int?
+  power              String?
+  // backstage
+  principalRooms     Int?
+  chorusRooms        Int?
+  showers            Int?
+  quickChange        String?
+  wardrobeLocation   String?
+  washers            Int?
+  dryers             Int?
+  irons              Int?
+  rails              Int?
+  greenRoom          String?
+  bandRoom           String?
+  productionOffice   String?
+  smOffice           String?
+  wifi               String?
+  stageDoorAddress   String?
+  stageDoorPhone     String?
+  accessRoutes       String?
+  localArea          String?
+  companyParking     String?
+  // health and safety
+  firstAid           String?
+  fireExits          String?
+  evacuation         String?
+  riskAssessment     String?
+  venueRules         String?
+  // sustainability
+  greenTariff        Boolean?
+  energySupplier     String?
+  recycling          String?
+  nearestStation     String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+/// One dressing room at a venue, for the shared venue directory.
+model VenueDressingRoom {
+  id        Int      @id @default(autoincrement())
+  venueId   Int
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name      String
+  floor     String?
+  side      String? // stage left | stage right | centre | other
+  capacity  Int?
+  shower    Boolean?
+  toilet    Boolean?
+  sink      Boolean?
+  stepFree  Boolean?
+  toStage   String? // distance or time to the stage
+  notes     String?
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([venueId, position])
+}
+
 // Haulage drop-off details. Night Run owns these and pushes them here; PSG Hub shows them read-only.
 model VenueDropOff {
-  id              Int      @id @default(autoincrement())
-  venueId         Int      @unique
-  venue           Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  loadingAddress  String?
-  loadingPostcode String?
-  what3words      String?
-  accessTimes     String?
-  maxVehicle      String?
-  heightLimitMm   Int?
-  widthLimitMm    Int?
-  dockNotes       String?
-  unloadingNotes  String?
-  forkliftOnSite  Boolean?
-  parkingNotes    String?
-  emissionZone    String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id               Int      @id @default(autoincrement())
+  venueId          Int      @unique
+  venue            Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  loadingAddress   String?
+  loadingPostcode  String?
+  what3words       String?
+  accessTimes      String?
+  maxVehicle       String?
+  heightLimitMm    Int?
+  widthLimitMm     Int?
+  dockNotes        String?
+  unloadingNotes   String?
+  forkliftOnSite   Boolean?
+  parkingNotes     String?
+  emissionZone     String?
+  // Shared venue directory (6 Dec 2026): unloading dock details
+  stageDoorW3w     String?
+  parkingW3w       String?
+  curfew           String?
+  weightLimitKg    Int?
+  lengthLimitMm    Int?
+  dockType         String? // level | tail_lift | street | ramp
+  dockHeightMm     Int?
+  bays             Int?
+  doorWidthMm      Int?
+  doorHeightMm     Int?
+  liftDoorWidthMm  Int?
+  liftDoorHeightMm Int?
+  liftFloorWidthMm Int?
+  liftFloorDepthMm Int?
+  liftLimitKg      Int?
+  pushDistanceMm   Int?
+  stageLevel       String? // level | up | down
+  permits          String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@index([updatedAt])
 }
@@ -794,6 +908,7 @@ model VenueDocument {
   mime      String
   file      String // base64 encoded
   fileKey   String? // object key in R2 (files/…); when set the bytes live there and the base64 column is ""
+  kind      String   @default("other") // ground_plan | section | dressing_rooms | get_in_photo | other
   createdAt DateTime @default(now())
 }
 

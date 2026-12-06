@@ -1,5 +1,13 @@
 [
  {
+  "key": "venue-directory-fields",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "productions",
+  "title": "Venues: get-in, stage, dressing rooms and more",
+  "summary": "Each venue now has a Get-in tab for the unloading dock (dock type and height, door and lift sizes, push distance, weight limits, curfew, permits), stage sizes in metres, flying and power, a backstage list with every dressing room, health and safety, and sustainability. PSG staff press Edit on any section to change it; each section shows when it was last checked. Files can be marked as a ground plan, section, dressing room plan or get-in photo.",
+  "link": "/venues"
+ },
+ {
   "key": "marketing-app-brands",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

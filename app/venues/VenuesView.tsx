@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useRef } from "react";
 import { alertDialog } from "@/components/Dialogs";
+import VenueDirectory from "./VenueDirectory";
+import { CONTACT_ROLES, DOC_KINDS } from "@/lib/venueDirectoryCore";
 
 type VenueContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null };
 type TechSpecs = {
@@ -17,8 +19,8 @@ type TechSpecs = {
   comms?: Record<string, string | null>;
   healthSafety?: Record<string, string | null>;
 };
-type VenueDoc = { id: number; name: string; mime: string; createdAt: string };
-// Sent by Night Run (haulage app) through /api/integrations/night-run; read-only here
+type VenueDoc = { id: number; name: string; mime: string; kind?: string; createdAt: string };
+// Drop-off details: Night Run and the Hub both edit these (shared venue directory, 6 Dec 2026)
 type DropOff = {
   loadingAddress: string | null; loadingPostcode: string | null; what3words: string | null; accessTimes: string | null;
   maxVehicle: string | null; heightLimitMm: number | null; widthLimitMm: number | null; dockNotes: string | null;
@@ -97,7 +99,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [selected, setSelected] = useState<Venue | null>(null);
-  const [detailTab, setDetailTab] = useState<"info" | "stage" | "rigging" | "lx" | "sound" | "facilities" | "hs" | "docs">("info");
+  const [detailTab, setDetailTab] = useState<"info" | "getin" | "stage" | "rigging" | "lx" | "sound" | "facilities" | "hs" | "docs">("info");
   const [showForm, setShowForm] = useState(false);
   const [editVenue, setEditVenue] = useState<Venue | null>(null);
   const [venueForm, setVenueForm] = useState(BLANK_VENUE);
@@ -287,6 +289,13 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
     setDocsPct(null);
     const updated = await fetch(`/api/venues/${selected.id}/documents`).then(r => r.json());
     setDocs(updated);
+  }
+
+  async function setDocKind(docId: number, kind: string) {
+    if (!selected) return;
+    const r = await fetch(`/api/venues/${selected.id}/documents`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ docId, kind }) }).catch(() => null);
+    if (r?.ok) setDocs(ds => ds.map(d => d.id === docId ? { ...d, kind } : d));
+    else await alertDialog("Couldn't change what the file is. Try again.");
   }
 
   async function deleteDoc(docId: number) {
@@ -524,11 +533,11 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
 
             {/* Detail tabs */}
             <div className="flex border-b overflow-x-auto" style={{ borderColor: "var(--psg-card-border)" }}>
-              {(["info", "stage", "rigging", "lx", "sound", "facilities", "hs", "docs"] as const).map((t) => (
+              {(["info", "getin", "stage", "rigging", "lx", "sound", "facilities", "hs", "docs"] as const).map((t) => (
                 <button key={t} onClick={() => setDetailTab(t)}
                   className="px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors"
                   style={detailTab === t ? { borderColor: "var(--psg-blue)", color: "var(--psg-text)" } : { borderColor: "transparent", color: "var(--psg-muted)" }}>
-                  {t === "info" ? "Info" : t === "stage" ? "Stage" : t === "rigging" ? "Rigging" : t === "lx" ? "LX" : t === "sound" ? "Sound" : t === "facilities" ? "Facilities" : t === "hs" ? "H&S" : `Documents${docs.length ? ` (${docs.length})` : ""}`}
+                  {t === "info" ? "Info" : t === "getin" ? "Get-in" : t === "stage" ? "Stage" : t === "rigging" ? "Rigging" : t === "lx" ? "LX" : t === "sound" ? "Sound" : t === "facilities" ? "Backstage" : t === "hs" ? "Safety & green" : `Documents${docs.length ? ` (${docs.length})` : ""}`}
                 </button>
               ))}
             </div>
@@ -620,24 +629,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                     )}
                   </div>
 
-                  {/* Drop-off details: owned by Night Run, shown read-only */}
-                  {selected.dropOff && (
-                    <div>
-                      <div className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "var(--psg-muted)" }}>Drop-off details (from Night Run)</div>
-                      <SpecRow label="Loading address" value={[selected.dropOff.loadingAddress, selected.dropOff.loadingPostcode].filter(Boolean).join(", ") || null} />
-                      <SpecRow label="what3words" value={selected.dropOff.what3words} />
-                      <SpecRow label="Access times" value={selected.dropOff.accessTimes} />
-                      <SpecRow label="Max vehicle" value={selected.dropOff.maxVehicle} />
-                      <SpecRow label="Height limit" value={selected.dropOff.heightLimitMm != null ? `${(selected.dropOff.heightLimitMm / 1000).toFixed(2)} m` : null} />
-                      <SpecRow label="Width limit" value={selected.dropOff.widthLimitMm != null ? `${(selected.dropOff.widthLimitMm / 1000).toFixed(2)} m` : null} />
-                      <SpecRow label="Forklift on site" value={selected.dropOff.forkliftOnSite == null ? null : selected.dropOff.forkliftOnSite ? "Yes" : "No"} />
-                      <SpecRow label="Emission zone" value={selected.dropOff.emissionZone} />
-                      <SpecRow label="Dock" value={selected.dropOff.dockNotes} />
-                      <SpecRow label="Unloading" value={selected.dropOff.unloadingNotes} />
-                      <SpecRow label="Parking" value={selected.dropOff.parkingNotes} />
-                      <div className="text-xs mt-2" style={{ color: "var(--psg-muted)" }}>Edit these in Night Run. Last updated {new Date(selected.dropOff.updatedAt).toLocaleDateString("en-GB")}.</div>
-                    </div>
-                  )}
+                  <VenueDirectory venueId={selected.id} sections={["details"]} />
 
                   {/* General notes */}
                   {selected.notes && (
@@ -649,28 +641,36 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                 </div>
               )}
 
-              {/* STAGE TAB */}
-              {detailTab === "stage" && (
+              {/* GET-IN TAB (shared venue directory) */}
+              {detailTab === "getin" && (
                 <div className="p-4 space-y-4">
+                  <VenueDirectory venueId={selected.id} sections={["getin"]} />
                   {ts.loadIn && Object.values(ts.loadIn).some(Boolean) && (
                     <div>
-                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Load In</div>
+                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Load in: from the tech spec</div>
                       {Object.entries(ts.loadIn).map(([k, v]) => <SpecRow key={k} label={k} value={v as string} />)}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* STAGE TAB */}
+              {detailTab === "stage" && (
+                <div className="p-4 space-y-4">
+                  <VenueDirectory venueId={selected.id} sections={["stage"]} />
                   {ts.stage && Object.values(ts.stage).some(Boolean) && (
                     <div>
-                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Stage</div>
+                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Stage: from the tech spec</div>
                       {Object.entries(ts.stage).map(([k, v]) => <SpecRow key={k} label={k} value={v as string} />)}
                     </div>
                   )}
-                  {!ts.loadIn && !ts.stage && <div className="text-sm" style={{ color: "var(--psg-muted)" }}>No stage data — upload a tech spec PDF to populate.</div>}
                 </div>
               )}
 
               {/* RIGGING TAB */}
               {detailTab === "rigging" && (
                 <div className="p-4 space-y-4">
+                  <VenueDirectory venueId={selected.id} sections={["rigging"]} />
                   {ts.rigging && Object.values(ts.rigging).some(Boolean) && (
                     <div>
                       <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Rigging</div>
@@ -683,7 +683,6 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                       {Object.entries(ts.masking).map(([k, v]) => <SpecRow key={k} label={k} value={v as string} />)}
                     </div>
                   )}
-                  {!ts.rigging && !ts.masking && <div className="text-sm" style={{ color: "var(--psg-muted)" }}>No rigging data — upload a tech spec PDF to populate.</div>}
                 </div>
               )}
 
@@ -716,15 +715,16 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
               {/* FACILITIES TAB */}
               {detailTab === "facilities" && (
                 <div className="p-4 space-y-4">
+                  <VenueDirectory venueId={selected.id} sections={["backstage", "rooms"]} />
                   {ts.wardrobe && Object.values(ts.wardrobe).some(Boolean) && (
                     <div>
-                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Wardrobe</div>
+                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Wardrobe: from the tech spec</div>
                       {Object.entries(ts.wardrobe).map(([k, v]) => <SpecRow key={k} label={k} value={v as string} />)}
                     </div>
                   )}
                   {ts.dressingRooms && Object.values(ts.dressingRooms).some(Boolean) && (
                     <div>
-                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Dressing Rooms</div>
+                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Dressing rooms: from the tech spec</div>
                       {Object.entries(ts.dressingRooms).map(([k, v]) => <SpecRow key={k} label={k} value={v as string} />)}
                     </div>
                   )}
@@ -734,20 +734,19 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                       {Object.entries(ts.comms).map(([k, v]) => <SpecRow key={k} label={k} value={v as string} />)}
                     </div>
                   )}
-                  {!ts.wardrobe && !ts.dressingRooms && !ts.comms && <div className="text-sm" style={{ color: "var(--psg-muted)" }}>No facilities data — upload a tech spec PDF to populate.</div>}
                 </div>
               )}
 
               {/* H&S TAB */}
               {detailTab === "hs" && (
                 <div className="p-4 space-y-4">
+                  <VenueDirectory venueId={selected.id} sections={["safety", "green"]} />
                   {ts.healthSafety && Object.values(ts.healthSafety).some(Boolean) && (
                     <div>
-                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Health & Safety</div>
+                      <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Health & safety: from the tech spec</div>
                       {Object.entries(ts.healthSafety).map(([k, v]) => <SpecRow key={k} label={k} value={v as string} />)}
                     </div>
                   )}
-                  {!ts.healthSafety && <div className="text-sm" style={{ color: "var(--psg-muted)" }}>No H&S data — upload a tech spec PDF to populate.</div>}
                 </div>
               )}
 
@@ -775,6 +774,10 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                               <p className="text-xs" style={{ color: "var(--psg-muted)" }}>
                                 {ext && <span className="mr-2">{ext}</span>}
                                 {new Date(doc.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                                <select aria-label="What this file is" value={doc.kind ?? "other"} onChange={e => setDocKind(doc.id, e.target.value)}
+                                  className="ml-2 rounded px-1 py-0 text-xs border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
+                                  {DOC_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                                </select>
                               </p>
                             </div>
                             <a href={`/api/venue-documents/${doc.id}`} target="_blank" rel="noreferrer"
@@ -866,7 +869,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
             </div>
             <form onSubmit={saveContact} className="p-4 space-y-3">
               <F label="Name *"><input required className={inp} style={inpStyle} value={contactForm.name} onChange={(e) => setContactForm((f) => ({ ...f, name: e.target.value }))} /></F>
-              <F label="Role"><input className={inp} style={inpStyle} placeholder="e.g. Technical Manager" value={contactForm.role} onChange={(e) => setContactForm((f) => ({ ...f, role: e.target.value }))} /></F>
+              <F label="Role"><input className={inp} style={inpStyle} placeholder="e.g. Technical manager" list="venue-contact-roles" value={contactForm.role} onChange={(e) => setContactForm((f) => ({ ...f, role: e.target.value }))} /><datalist id="venue-contact-roles">{CONTACT_ROLES.map(r => <option key={r} value={r} />)}</datalist></F>
               <div className="grid grid-cols-2 gap-3">
                 <F label="Phone"><input className={inp} style={inpStyle} value={contactForm.phone} onChange={(e) => setContactForm((f) => ({ ...f, phone: e.target.value }))} /></F>
                 <F label="Email"><input type="email" className={inp} style={inpStyle} value={contactForm.email} onChange={(e) => setContactForm((f) => ({ ...f, email: e.target.value }))} /></F>

@@ -1,0 +1,53 @@
+"use client";
+// Marketing module frame (6 Dec 2026): heading, bot status line and the tab bar. Tabs arrive as each
+// stage is built (Approvals, Assets & rights and the phase 2/3 screens come later).
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import OverviewTab from "./OverviewTab";
+import PostsTab from "./PostsTab";
+import BrandsTab from "./BrandsTab";
+import { eyebrow, muted, type MarketingTab, type Overview } from "./marketingTypes";
+
+const TABS: { key: MarketingTab; label: string }[] = [
+  { key: "overview", label: "Overview" },
+  { key: "posts", label: "Posts" },
+  { key: "brands", label: "Brands, budgets & approvers" },
+];
+
+export default function MarketingShell({ admin, initialTab, initialOverview, initialView }: { admin: boolean; initialTab: MarketingTab; initialOverview: Overview | null; initialView: "calendar" | "list" }) {
+  const router = useRouter();
+  const [tab, setTab] = useState<MarketingTab>(initialTab);
+  const go = (t: MarketingTab) => { setTab(t); router.replace(t === "overview" ? "/marketing" : `/marketing?tab=${t}`, { scroll: false }); };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className={eyebrow} style={muted}>Marketing</div>
+          <h1 className="text-3xl font-bold text-white mt-1">Marketing</h1>
+          <p className="text-sm mt-1 flex items-center gap-2" style={muted}>
+            <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: "#9ca3af" }} aria-hidden />
+            Marketing bot not switched on yet: it starts drafting once it&apos;s built (next stage)
+          </p>
+        </div>
+        <a href="https://app.socialpilot.co" target="_blank" rel="noopener noreferrer" className="text-sm px-3 py-2 border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
+          ↗ SocialPilot
+        </a>
+      </div>
+
+      <div role="tablist" aria-label="Marketing" className="flex gap-6 border-b overflow-x-auto" style={{ borderColor: "var(--psg-card-border)" }}>
+        {TABS.map(t => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => go(t.key)}
+            className="pb-2.5 -mb-px text-sm whitespace-nowrap border-b-2 transition-colors"
+            style={{ borderColor: tab === t.key ? "#fff" : "transparent", color: tab === t.key ? "#fff" : "var(--psg-muted)", fontWeight: tab === t.key ? 600 : 400 }}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "overview" && <OverviewTab initial={initialOverview} onOpen={go} />}
+      {tab === "posts" && <PostsTab admin={admin} initialView={initialView} />}
+      {tab === "brands" && <BrandsTab admin={admin} />}
+    </div>
+  );
+}

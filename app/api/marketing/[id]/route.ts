@@ -1,48 +1,38 @@
+// One marketing post: PUT changes it (only Draft or Cancelled by hand); DELETE removes a draft
+// (its maker or an admin). Posted ones stay for the record.
 import { NextRequest, NextResponse } from "next/server";
-import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/auth";
-import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
+import { marketingUser, seesBrand } from "@/lib/marketing";
+import { POST_INCLUDE, postData } from "@/lib/marketingPosts";
 
 export const dynamic = "force-dynamic";
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { id } = await params;
-  const body = await req.json().catch(() => ({}));
-  const blank = blanked(body, { title: "The title can't be blank" });
-  if (blank) return blank;
+type Ctx = { params: Promise<{ id: string }> };
 
-  const post = await prisma.marketingPost.update({
-    where: { id: Number(id) },
-    data: {
-      title: body.title ?? undefined,
-      caption: body.caption !== undefined ? (body.caption || null) : undefined,
-      platforms: body.platforms !== undefined ? JSON.stringify(body.platforms) : undefined,
-      status: body.status ?? undefined,
-      scheduledAt: body.scheduledAt !== undefined ? ((toDate(body.scheduledAt) ?? null)) : undefined,
-      publishedAt: body.publishedAt !== undefined ? ((toDate(body.publishedAt) ?? null)) : undefined,
-      productionId: body.productionId !== undefined ? (body.productionId ? Number(body.productionId) : null) : undefined,
-      imageUrl: body.imageUrl !== undefined ? (body.imageUrl || null) : undefined,
-      link: body.link !== undefined ? (body.link || null) : undefined,
-      tags: body.tags !== undefined ? (body.tags || null) : undefined,
-      notes: body.notes !== undefined ? (body.notes || null) : undefined,
-    },
-    include: {
-      production: { select: { id: true, name: true } },
-      createdByUser: { select: { id: true, name: true, avatarUrl: true } },
-    },
-  });
+async function find(ctx: Ctx) {
+  const id = Number((await ctx.params).id);
+  return Number.isInteger(id) ? prisma.marketingPost.findUnique({ where: { id }, select: { id: true, status: true, channel: true, brandId: true, createdByUserId: true } }) : null;
+}
+
+export async function PUT(req: NextRequest, ctx: Ctx) {
+  const m = await marketingUser();
+  if ("error" in m) return m.error;
+  const p = await find(ctx);
+  if (!p || !(await seesBrand(m, p.brandId))) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (p.status === "posted") return NextResponse.json({ error: "This has already been posted" }, { status: 409 });
+  const d = await postData(m, await req.json().catch(() => ({})), false, p);
+  if ("error" in d) return NextResponse.json({ error: d.error }, { status: 400 });
+  const post = await prisma.marketingPost.update({ where: { id: p.id }, data: d.data, include: POST_INCLUDE });
   return NextResponse.json(post);
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const role = (session.user as { role?: string }).role;
-  if (role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const { id } = await params;
-  await prisma.marketingPost.delete({ where: { id: Number(id) } });
+export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  const m = await marketingUser();
+  if ("error" in m) return m.error;
+  const p = await find(ctx);
+  if (!p || !(await seesBrand(m, p.brandId))) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!["draft", "sent_back", "cancelled"].includes(p.status)) return NextResponse.json({ error: "Only drafts can be deleted" }, { status: 409 });
+  if (!m.admin && p.createdByUserId !== m.userId) return NextResponse.json({ error: "Only its maker or an admin can delete it" }, { status: 403 });
+  await prisma.marketingPost.delete({ where: { id: p.id } });
   return NextResponse.json({ ok: true });
 }

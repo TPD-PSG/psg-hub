@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-module-1a-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: the new Marketing module begins",
+  "summary": "Marketing now has an Overview, Posts and Brands, budgets & approvers. Each brand (PSG, The Workshop Stoke, PSG Rentals & Crew) has its voice, channels, a monthly ad cap and who approves it. Every post is one brand on one channel and starts as a draft: from the next stages, drafts go out only after they're approved in a weekly batch. Posts from the old Marketing page have moved in as PSG drafts.",
+  "link": "/marketing"
+ },
+ {
   "key": "finance-permissions-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

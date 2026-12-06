@@ -1,17 +1,22 @@
-// Server side of Marketing: this month's posts and the productions list arrive with the page
-// (same API and checks as the browser). "This month" is the UK month.
+// Marketing (rebuilt 6 Dec 2026 as the Marketing module): Overview, Posts and Brands, budgets &
+// approvers. The opening tab's data arrives with the page (same API and checks as the browser).
+import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { serverApi } from "@/lib/serverApi";
-import MarketingView, { type MarketingPost, type Production } from "./MarketingView";
+import { canAccess, parsePerms } from "@/lib/permissions";
+import MarketingShell from "./MarketingShell";
+import type { MarketingTab, Overview } from "./marketingTypes";
 
-export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const session = await auth();
-  const role = (session?.user as { role?: string } | undefined)?.role;
-  const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
-  const [posts, productions] = await Promise.all([
-    serverApi<MarketingPost[]>(`/api/marketing?month=${month}`),
-    serverApi<Production[]>("/api/productions"),
-  ]);
-  const initialView = (await searchParams).view === "list" ? "list" : "calendar";
-  return <MarketingView role={role} initialView={initialView} initial={Array.isArray(posts) && Array.isArray(productions) ? { month, posts, productions } : null} />;
+const TABS: MarketingTab[] = ["overview", "posts", "brands"];
+
+export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string }> }) {
+  const u = (await auth())?.user as { role?: string; permissions?: string | null } | undefined;
+  const role = u?.role ?? "member";
+  // PSG staff with the Marketing section, and admins
+  if (role !== "admin" && (role !== "member" || !canAccess(parsePerms(u?.permissions ?? null), "marketing", role))) redirect("/");
+  const sp = await searchParams;
+  // Old links: ?view=list opened the post list
+  const tab: MarketingTab = TABS.includes(sp.tab as MarketingTab) ? (sp.tab as MarketingTab) : sp.view ? "posts" : "overview";
+  const overview = tab === "overview" ? await serverApi<Overview>("/api/marketing/overview") : null;
+  return <MarketingShell admin={role === "admin"} initialTab={tab} initialOverview={overview && "week" in overview ? overview : null} initialView={sp.view === "list" ? "list" : "calendar"} />;
 }

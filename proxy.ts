@@ -27,7 +27,8 @@ const RULES: Rule[] = [
   { prefixes: ["/api/extract-invoice", "/api/spend-documents"], write: ["finance", "productions"] },
   { prefixes: ["/api/invoice-match"], write: ["finance", "productions"], staff: true },
   { prefixes: ["/api/sales"], write: ["sales"] },
-  { prefixes: ["/api/marketing"], write: ["marketing"] },
+  // Marketing: PSG staff with the Marketing section (6 Dec 2026); brands limit it further
+  { prefixes: ["/api/marketing"], write: ["marketing"], staff: true },
   { prefixes: ["/api/roadmap"], write: ["roadmap"] },
   { prefixes: ["/api/property"], write: ["property"] },
   { prefixes: ["/api/suppliers"], write: ["suppliers"] },

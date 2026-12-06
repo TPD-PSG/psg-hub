@@ -1,0 +1,53 @@
+// Shapes the Marketing screens use (6 Dec 2026).
+export type Post = {
+  id: number;
+  title: string;
+  caption: string | null;
+  status: string;
+  channel: string | null;
+  scheduledAt: string | null;
+  publishedAt: string | null;
+  productionId: number | null;
+  production: { id: number; name: string } | null;
+  brandId: number | null;
+  brand: { id: number; name: string; color: string | null } | null;
+  imageUrl: string | null;
+  link: string | null;
+  tags: string | null;
+  notes: string | null;
+  createdByUserId: number | null;
+  createdByUser: { id: number; name: string } | null;
+};
+
+export type Channel = { id: number; platform: string; accountName: string | null; status: string; tokenExpiresAt: string | null };
+
+export type Brand = {
+  id: number;
+  name: string;
+  color: string | null;
+  voice: string | null;
+  guidance: string | null;
+  entityId: number | null;
+  entity: { id: number; name: string } | null;
+  active: boolean;
+  channels: Channel[];
+  approvers: { id: number; name: string }[];
+  cap: number | null;
+};
+
+export type Overview = {
+  weekStart: string;
+  week: Post[];
+  counts: Record<string, number>;
+  brands: { id: number; name: string; color: string | null; channels: { platform: string; status: string }[] }[];
+};
+
+export type Settings = { creditDesigner: boolean; pauseMissedAds: boolean; stopAtCap: boolean; emailBatch: boolean };
+
+export type MarketingTab = "overview" | "posts" | "brands";
+
+export const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
+export const muted = { color: "var(--psg-muted)" };
+export const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.2em]";
+export const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
+export const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };

@@ -6,7 +6,7 @@ import { run } from "./lib.mjs";
 const MAP_ROUTES = [
   "/", "/tasks", "/productions?mine=1", "/productions", "/venues", "/hotels", "/haulage", "/calendar", "/schedule", "/jobs",
   "/bd", "/sales", "/sales?tab=tasks", "/finance", "/finance?tab=purchase", "/finance?tab=expenses", "/property", "/suppliers",
-  "/health-safety", "/compliance", "/marketing", "/marketing?view=list", "/roadmap", "/helpdesk", "/ask", "/fun",
+  "/health-safety", "/compliance", "/marketing", "/marketing?tab=posts", "/roadmap", "/helpdesk", "/ask", "/fun",
   "/director", "/admin/users", "/admin/settings",
 ];
 

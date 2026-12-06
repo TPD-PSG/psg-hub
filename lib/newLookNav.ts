@@ -49,7 +49,7 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
       show: (v, can) => can("property") || can("suppliers") || staff(v),
       subShow: { "/property": (v, can) => can("property"), "/suppliers": (v, can) => can("suppliers"), "/health-safety": v => staff(v), "/compliance": v => staff(v) } },
     { key: "marketing", label: "Marketing", href: "/marketing", icon: "Share2", match: ["/marketing"],
-      subs: [{ label: "Content calendar", href: "/marketing" }, { label: "Post list", href: "/marketing?view=list" }], show: (v, can) => can("marketing") },
+      subs: [{ label: "Overview", href: "/marketing" }, { label: "Posts", href: "/marketing?tab=posts" }, { label: "Brands, budgets & approvers", href: "/marketing?tab=brands" }], show: (v, can) => can("marketing") },
     { key: "help", label: "Help and ideas", href: "/help", icon: "LifeBuoy", match: ["/help", "/roadmap", "/helpdesk", "/ask"],
       subs: [{ label: "Guides", href: "/help", keywords: ["how to", "manual", "help"] }, { label: "What's new", href: "/whats-new", keywords: ["new", "release notes", "updates", "changes"] }, { label: "Help desk", href: "/helpdesk", keywords: ["support", "ticket"] }, { label: "Ideas and roadmap", href: "/roadmap" }, { label: "Ask me anything", href: "/ask" }],
       show: () => true, subShow: { "/roadmap": (v, can) => can("roadmap"), "/ask": (v, can) => can("ask") } },

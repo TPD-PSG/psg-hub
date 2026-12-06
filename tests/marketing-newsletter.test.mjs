@@ -1,0 +1,151 @@
+import { run } from "./lib.mjs";
+import { contactInput, canReceive, bodyHtml, newsletterEmail, reasonLine, cleanEmail, brandIdsOf, newsletterInput, consentLabel, ICO_NUMBER, PRIVACY_EMAIL } from "../lib/marketingEmailCore.ts";
+
+// Marketing stage 3a (6 Dec 2026): newsletters and consent. Only example.test addresses; no email
+// leaves (Microsoft mail isn't set up where tests run, so the sign-up's confirm email fails quietly),
+// and the sending job (runNewsletters) isn't run here. Approving is checked; sending is the live
+// server's.
+export default () => run("marketing-newsletter", async ({ db, users, login, anon, results }) => {
+  const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
+  const [, client, member, admin] = users;
+  const tag = `Mn${Date.now().toString(36)}`;
+  const t = tag.toLowerCase();
+  const json = r => r.json().catch(() => ({}));
+  const send = (who, path, method, body) => who(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+  // ── The rules ───────────────────────────────────────────────────────────
+  ok(cleanEmail(" Sam@Example.TEST ") === "sam@example.test" && cleanEmail("nope") === null && cleanEmail("") === null, "email addresses are tidied and checked");
+  ok(brandIdsOf("[1,2,\"3\",-1]").join() === "1,2,3" && brandIdsOf("rubbish").length === 0, "brand lists are read safely");
+  ok("error" in contactInput({ email: "a@example.test", brandIds: [1] }), "someone added in the Hub needs a note of how they agreed");
+  ok("error" in contactInput({ email: "a@example.test", consentNote: "Said yes at the show", brandIds: [] }), "and a brand");
+  const ci = contactInput({ email: "A@Example.test", consentNote: " Said yes at the show ", brandIds: [2, "2", 3], name: " Sam " });
+  ok(ci.contact?.email === "a@example.test" && ci.contact.brandIds.join() === "2,3" && ci.contact.name === "Sam", "a good one is tidied");
+  const base = { consentSource: "hub", confirmedAt: new Date(), unsubscribedAt: null, brandIds: "[4]" };
+  ok(canReceive(base, 4) && !canReceive(base, 5), "only on the brands they're on");
+  ok(!canReceive({ ...base, unsubscribedAt: new Date() }, 4), "never after unsubscribing");
+  ok(!canReceive({ ...base, consentSource: "website", confirmedAt: null }, 4), "a website sign-up gets nothing until they confirm");
+  ok(!canReceive({ ...base, consentSource: "bought_list" }, 4), "and there's no other way on");
+  const html = bodyHtml("## News\n\nHello **all**\nline two\n\n- one\n- two\n\nSee [our site](https://example.test/x) <script>alert(1)</script>\n\n[bad](javascript:alert(1))");
+  ok(/<h2[^>]*>News<\/h2>/.test(html) && /<b>all<\/b><br>line two/.test(html) && /<ul[^>]*><li>one<\/li><li>two<\/li><\/ul>/.test(html) && /<a href="https:\/\/example.test\/x"/.test(html), "the simple marks become headings, bold, lists and links");
+  ok(!/<script/.test(html) && /&lt;script&gt;/.test(html) && !/href="javascript/.test(html), "anything else is shown as typed, and only https links work");
+  const mail = newsletterEmail({ brand: "Ours <b>", color: "#ff0000", subject: "Hi", body: "Text here", unsubscribeUrl: "https://hub.example.test/u?t=abc", reason: reasonLine("soft_opt_in", "Ours") });
+  ok(mail.includes("https://hub.example.test/u?t=abc") && mail.includes("Unsubscribe") && mail.includes(PRIVACY_EMAIL) && mail.includes(ICO_NUMBER) && mail.includes("Ours &lt;b&gt;"), "every email has the unsubscribe link, the privacy contact and the ICO number");
+  ok(/worked with Ours/.test(reasonLine("soft_opt_in", "Ours")) && /signed up/.test(reasonLine("website", "Ours")), "and says why they get it");
+  ok("error" in newsletterInput({ subject: "", body: "x".repeat(30) }) && "error" in newsletterInput({ subject: "Hi", body: "short" }) && newsletterInput({ subject: " Hi  there ", body: "x".repeat(30) }).subject === "Hi there", "a newsletter needs a subject and some text");
+  ok(/soft opt-in/.test(consentLabel("soft_opt_in")), "consent sources have plain names");
+
+  // ── Through the Hub ─────────────────────────────────────────────────────
+  const ours = await db.marketingBrand.create({ data: { name: `${tag} Ours`, color: "#123456", approvers: { create: { userId: admin.id } } } });
+  const cl = await db.client.create({ data: { name: `${tag} Client`, type: "venue", contacts: { create: [{ name: "Kim", email: `kim.${t}@example.test` }, { name: "Lou", email: `lou.${t}@example.test` }, { name: "No email" }] } } });
+  const erased = [];
+  try {
+    const a = await login(admin.email);
+    const m = await login(member.email);
+    const c = await login(client.email);
+    ok((await m("/api/marketing/contacts")).status === 403 && (await c("/api/marketing/newsletters")).status === 403, "people without Marketing can't see the lists");
+
+    // Added in the Hub
+    let r = await send(a, "/api/marketing/contacts", "POST", { email: `added.${t}@example.test`, name: "Ali", brandIds: [ours.id] });
+    ok(r.status === 400, "adding someone needs how they agreed");
+    r = await send(a, "/api/marketing/contacts", "POST", { email: `added.${t}@example.test`, name: "Ali", brandIds: [ours.id], consentNote: "Ticked the box at the ABTT show" });
+    const added = await json(r);
+    ok(r.status === 201 && added.consentSource === "hub" && added.confirmedAt && added.brandIds.includes(ours.id), "someone added with their agreement is on the list at once");
+
+    // From clients (soft opt-in)
+    ok((await send(a, "/api/marketing/contacts/import", "POST", { brandId: ours.id, clientIds: [] })).status === 400, "import needs the clients");
+    r = await send(a, "/api/marketing/contacts/import", "POST", { brandId: ours.id, clientIds: [cl.id] });
+    const imp = await json(r);
+    ok(r.status === 200 && imp.added === 2, "a client's contacts with emails are added");
+    const kim = await db.marketingContact.findUnique({ where: { email: `kim.${t}@example.test` } });
+    ok(kim?.consentSource === "soft_opt_in" && /Existing client/.test(kim.consentNote ?? "") && kim.confirmedAt, "as soft opt-in, saying which client");
+    ok((await json(await send(a, "/api/marketing/contacts/import", "POST", { brandId: ours.id, clientIds: [cl.id] }))).already === 2, "again, nobody is added twice");
+
+    let list = await json(await a(`/api/marketing/contacts?brandId=${ours.id}`));
+    ok(list.contacts.length === 3 && list.counts[ours.id] === 3 && list.clients.some(x => x.id === cl.id && x.withEmail === 2), "the list shows them, with the brand's count and clients to add from");
+    ok((await json(await a(`/api/marketing/contacts?brandId=${ours.id}&q=kim.${t}`))).contacts.length === 1, "and can be searched");
+
+    // Unsubscribed by request: never added back by an import, nor by hand
+    r = await send(a, `/api/marketing/contacts/${kim.id}`, "PATCH", { action: "unsubscribe" });
+    ok(r.status === 200 && (await db.marketingContact.findUnique({ where: { id: kim.id } })).unsubscribedAt, "someone can be unsubscribed when they ask");
+    ok((await json(await send(a, "/api/marketing/contacts/import", "POST", { brandId: ours.id, clientIds: [cl.id] }))).unsubscribed === 1, "an import leaves them off");
+    ok((await send(a, "/api/marketing/contacts", "POST", { email: `kim.${t}@example.test`, brandIds: [ours.id], consentNote: "Said yes on the phone" })).status === 409, "and they can't be added back by hand");
+    list = await json(await a(`/api/marketing/contacts?brandId=${ours.id}&status=unsubscribed`));
+    ok(list.contacts.some(x => x.id === kim.id) && list.counts[ours.id] === 2, "they show as unsubscribed and leave the count");
+
+    // The unsubscribe link: a page with a button (so link checkers can't unsubscribe anyone), then the button
+    const lou = await db.marketingContact.findUnique({ where: { email: `lou.${t}@example.test` } });
+    r = await anon(`/api/marketing/newsletter/unsubscribe?t=${encodeURIComponent(lou.token)}`);
+    ok(r.status === 200 && /<button/.test(await r.text()) && !(await db.marketingContact.findUnique({ where: { id: lou.id } })).unsubscribedAt, "opening the unsubscribe link shows a button and changes nothing");
+    r = await anon("/api/marketing/newsletter/unsubscribe", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `t=${encodeURIComponent(lou.token)}` });
+    ok(r.status === 200 && (await db.marketingContact.findUnique({ where: { id: lou.id } })).unsubscribedAt, "pressing it unsubscribes them, without signing in");
+    ok((await anon("/api/marketing/newsletter/unsubscribe?t=test")).status === 200, "a test email's link does nothing");
+
+    // Erase (right to be forgotten): admins only; a fingerprint stops an import adding them back
+    erased.push(lou.id);
+    ok((await send(a, `/api/marketing/contacts/${lou.id}`, "DELETE")).status === 200, "an admin can erase someone");
+    const gone = await db.marketingContact.findUnique({ where: { id: lou.id } });
+    ok(gone.email.startsWith("erased:") && !gone.email.includes("lou") && gone.name === null && gone.organisation === null, "their details go");
+    ok(!(await json(await a("/api/marketing/contacts?status=all"))).contacts.some(x => x.id === lou.id), "and they're not listed");
+    ok((await json(await send(a, "/api/marketing/contacts/import", "POST", { brandId: ours.id, clientIds: [cl.id] }))).unsubscribed === 2 && !(await db.marketingContact.findUnique({ where: { email: `lou.${t}@example.test` } })), "an import can't put them back");
+
+    // Website sign-up: double opt-in
+    const ip = `198.51.100.${Math.floor(Math.random() * 200) + 20}`;
+    const signup = (body, headers = {}) => anon("/api/marketing/newsletter/signup", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip, ...headers }, body: JSON.stringify(body) });
+    ok((await signup({ email: `web.${t}@example.test` })).status === 400, "the sign-up must say which brand");
+    ok((await signup({ brand: ours.id, email: "not-an-email" })).status === 400, "and have a real address");
+    r = await signup({ brand: ours.id, email: `web.${t}@example.test`, name: "Web Person" });
+    ok(r.status === 201 && /check your email/i.test((await json(r)).message ?? ""), "signing up asks them to confirm by email");
+    const web = await db.marketingContact.findUnique({ where: { email: `web.${t}@example.test` } });
+    ok(web?.consentSource === "website" && !web.confirmedAt && !canReceive(web, ours.id), "until they confirm, they get nothing");
+    ok((await json(await a("/api/marketing/contacts?status=waiting"))).contacts.some(x => x.id === web.id), "they wait in the Hub as not confirmed");
+    r = await signup({ brand: ours.id, email: `bot.${t}@example.test`, website: "http://spam.example.test" });
+    ok(r.status === 200 && !(await db.marketingContact.findUnique({ where: { email: `bot.${t}@example.test` } })), "a bot gets a polite reply and isn't saved");
+    r = await anon("/api/marketing/newsletter/signup", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "x-forwarded-for": `198.51.101.${Math.floor(Math.random() * 200) + 20}` }, body: `brand=${ours.id}&email=form.${t}%40example.test` });
+    ok(r.status === 201 && /text\/html/.test(r.headers.get("content-type") ?? "") && /Nearly there/.test(await r.text()), "a plain website form gets a page back, not code");
+    r = await anon(`/api/marketing/newsletter/confirm?t=${encodeURIComponent(web.token)}`);
+    const confirmed = await db.marketingContact.findUnique({ where: { id: web.id } });
+    ok(r.status === 200 && confirmed.confirmedAt && canReceive(confirmed, ours.id), "the confirm link puts them on the list");
+    ok((await anon("/api/marketing/newsletter/confirm?t=nonsense")).status === 404, "a made-up link does nothing");
+
+    // Newsletters
+    ok((await send(a, "/api/marketing/newsletters", "POST", { brandId: ours.id, subject: "", body: "x".repeat(40) })).status === 400, "a newsletter needs a subject");
+    r = await send(a, "/api/marketing/newsletters", "POST", { brandId: ours.id, subject: `${tag} Spring news`, body: "## What's new\n\nWe've built a **new** truss rig. See [it here](https://example.test/rig)." });
+    const nl = await json(r);
+    ok(r.status === 201 && nl.status === "draft", "a newsletter starts as a draft");
+    const box = await json(await a("/api/marketing/newsletters"));
+    ok(box.brands.find(b => b.id === ours.id)?.listSize === 2 && box.newsletters.some(n => n.id === nl.id), "the page shows it, and how many it would go to");
+    const pv = await json(await a(`/api/marketing/newsletters/${nl.id}`));
+    ok(/<h2[^>]*>What&#39;s new|<h2[^>]*>What's new/.test(pv.html) && /Unsubscribe/.test(pv.html), "the preview is the email as it will look");
+    ok((await send(a, `/api/marketing/newsletters/${nl.id}`, "PATCH", { action: "launch" })).status === 400, "anything but approve, cancel or test is refused");
+    ok((await send(a, `/api/marketing/newsletters/${nl.id}`, "PATCH", { action: "cancel" })).status === 409, "a draft can't be cancelled");
+    r = await send(a, `/api/marketing/newsletters/${nl.id}`, "PATCH", { action: "approve" });
+    const ap = await json(r);
+    ok(r.status === 200 && ap.status === "approved" && ap.approvedAt, "the brand's approver approves it");
+    ok(!!(await db.marketingAudit.findFirst({ where: { action: "approved", channel: "email", title: `${tag} Spring news` } })), "and it's in the audit trail");
+    ok((await send(a, `/api/marketing/newsletters/${nl.id}`, "PATCH", { action: "approve" })).status === 409 && (await send(a, `/api/marketing/newsletters/${nl.id}`, "DELETE")).status === 409, "approved, it can't be approved again or deleted");
+    r = await send(a, `/api/marketing/newsletters/${nl.id}`, "PUT", { subject: `${tag} Spring news!`, body: "Changed after approval, so it goes back." });
+    ok(r.status === 200 && (await json(r)).status === "draft", "changed after approval, it goes back to draft");
+    await send(a, `/api/marketing/newsletters/${nl.id}`, "PATCH", { action: "approve" });
+    r = await send(a, `/api/marketing/newsletters/${nl.id}`, "PATCH", { action: "cancel" });
+    ok(r.status === 200 && (await json(r)).status === "cancelled", "the approver can stop it");
+    ok((await send(a, `/api/marketing/newsletters/${nl.id}`, "PUT", { subject: "x", body: "x".repeat(30) })).status === 409, "a stopped one can't be changed");
+
+    // Only the approver approves; a brand with nobody on the list can't send
+    const other = await db.marketingBrand.create({ data: { name: `${tag} Other`, approvers: { create: { userId: client.id } } } });
+    const nl2 = await json(await send(a, "/api/marketing/newsletters", "POST", { brandId: other.id, subject: `${tag} Other news`, body: "Some news that nobody gets yet." }));
+    r = await send(a, `/api/marketing/newsletters/${nl2.id}`, "PATCH", { action: "approve" });
+    ok(r.status === 403, "only the brand's named approver can approve");
+    await db.marketingBrandApprover.deleteMany({ where: { brandId: other.id } });
+    ok((await send(a, `/api/marketing/newsletters/${nl2.id}`, "PATCH", { action: "approve" })).status === 409, "nobody on the list: nothing to send");
+    ok((await send(a, `/api/marketing/newsletters/${nl2.id}`, "DELETE")).status === 200 && !(await db.marketingNewsletter.findUnique({ where: { id: nl2.id } })), "a draft can be deleted");
+    ok((await send(a, "/api/marketing/newsletters/99999999", "PATCH", { action: "approve" })).status === 404, "an unknown newsletter is not found");
+  } finally {
+    const brands = await db.marketingBrand.findMany({ where: { name: { startsWith: tag } }, select: { id: true } });
+    const ids = brands.map(b => b.id);
+    await db.marketingNewsletter.deleteMany({ where: { brandId: { in: ids } } });
+    await db.marketingAudit.deleteMany({ where: { title: { startsWith: tag } } });
+    await db.marketingContact.deleteMany({ where: { OR: [{ email: { endsWith: `.${t}@example.test` } }, { id: { in: erased } }] } });
+    await db.client.deleteMany({ where: { name: { startsWith: tag } } });
+    await db.marketingBrand.deleteMany({ where: { id: { in: ids } } });
+  }
+});

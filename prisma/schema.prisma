@@ -1682,6 +1682,7 @@ model MarketingBrand {
   shopLastError  String?
   sales          MarketingSale[]
   ads            MarketingAd[]
+  newsletters    MarketingNewsletter[] // stage 3a
   adSpend        MarketingAdSpend[]
   capPauses      MarketingCapPause[]
   posts          MarketingPost[]
@@ -5016,4 +5017,62 @@ model MarketingSale {
 
   @@unique([brandId, orderId])
   @@index([brandId, day])
+}
+
+// Marketing stage 3a (6 Dec 2026): someone who may get newsletters, and how they agreed. Website
+// sign-ups count once confirmed by email; Hub-added contacts and existing clients (soft opt-in) from
+// when they're added. Unsubscribing is kept (never undone by an import) so they're never emailed again.
+model MarketingContact {
+  id              Int                       @id @default(autoincrement())
+  email           String                    @unique
+  name            String?
+  organisation    String?
+  brandIds        String                    @default("[]") // whose newsletters they get
+  consentSource   String // website | hub | soft_opt_in
+  consentNote     String?
+  consentAt       DateTime                  @default(now())
+  confirmedAt     DateTime?
+  unsubscribedAt  DateTime?
+  token           String                    @unique // for their confirm and unsubscribe links
+  clientContactId Int?
+  addedById       Int?
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+  sends           MarketingNewsletterSend[]
+
+  @@index([unsubscribedAt])
+}
+
+model MarketingNewsletter {
+  id           Int                       @id @default(autoincrement())
+  brandId      Int
+  brand        MarketingBrand            @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  subject      String
+  body         String
+  status       String                    @default("draft") // draft | approved | sending | sent | cancelled
+  createdById  Int?
+  approvedById Int?
+  approvedAt   DateTime?
+  sentAt       DateTime?
+  recipients   Int                       @default(0)
+  sentCount    Int                       @default(0)
+  failedCount  Int                       @default(0)
+  lastError    String?
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+  sends        MarketingNewsletterSend[]
+
+  @@index([status])
+}
+
+model MarketingNewsletterSend {
+  id           Int                 @id @default(autoincrement())
+  newsletterId Int
+  newsletter   MarketingNewsletter @relation(fields: [newsletterId], references: [id], onDelete: Cascade)
+  contactId    Int
+  contact      MarketingContact    @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  sentAt       DateTime?
+  error        String?
+
+  @@unique([newsletterId, contactId])
 }

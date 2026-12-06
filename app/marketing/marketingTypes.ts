@@ -67,7 +67,7 @@ export type Overview = {
 
 export type Settings = { creditDesigner: boolean; pauseMissedAds: boolean; stopAtCap: boolean; emailBatch: boolean };
 
-export type MarketingTab = "overview" | "approvals" | "posts" | "assets" | "campaigns" | "ads" | "seo" | "website" | "reports" | "brands";
+export type MarketingTab = "overview" | "approvals" | "posts" | "assets" | "campaigns" | "ads" | "email" | "seo" | "website" | "reports" | "brands";
 
 export const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 export const muted = { color: "var(--psg-muted)" };

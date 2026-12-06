@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-newsletters",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: email newsletters",
+  "summary": "Marketing has a new Email, Google & reviews tab. Write a brand's newsletter, preview it, send yourself a test, and the brand's approver approves it before it goes out. Lists hold only people who agreed: website sign-ups confirmed by email, people added with how they agreed, and existing client contacts. Every email has an unsubscribe link that works at once.",
+  "link": "/marketing?tab=email"
+ },
+ {
   "key": "marketing-ads-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

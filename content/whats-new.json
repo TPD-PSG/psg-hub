@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-competitor-watch",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: competitor watch",
+  "summary": "A new Competitors, PR & bids tab in Marketing. Add the competitors to watch and the pages on their websites to keep an eye on. Every Monday the Hub reads those pages and the week's Google News for each, and writes a short summary of what's new from only what it found.",
+  "link": "/marketing?tab=pr"
+ },
+ {
   "key": "marketing-review-requests",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

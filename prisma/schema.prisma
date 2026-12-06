@@ -5146,3 +5146,57 @@ model MarketingReviewRequest {
   @@index([email])
   @@index([status])
 }
+
+/// Marketing stage 3d-1: a competitor whose web pages and news are checked each week.
+model MarketingCompetitor {
+  id            Int                       @id @default(autoincrement())
+  name          String
+  website       String?
+  pages         String                    @default("[]") // JSON: up to 5 https pages to watch
+  newsTerms     String // the Google News search
+  notes         String?
+  active        Boolean                   @default(true)
+  lastCheckedAt DateTime?
+  lastError     String?
+  createdById   Int?
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  snapshots     MarketingCompetitorPage[]
+  news          MarketingCompetitorNews[]
+}
+
+/// The words on a watched page last time, to see what's new next week.
+model MarketingCompetitorPage {
+  id           Int                 @id @default(autoincrement())
+  competitorId Int
+  competitor   MarketingCompetitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  url          String
+  text         String
+  checkedAt    DateTime            @default(now())
+
+  @@unique([competitorId, url])
+}
+
+/// A news headline found for a competitor (each kept once).
+model MarketingCompetitorNews {
+  id           Int                 @id @default(autoincrement())
+  competitorId Int
+  competitor   MarketingCompetitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  title        String
+  link         String
+  source       String?
+  publishedAt  DateTime?
+  seenAt       DateTime            @default(now())
+
+  @@unique([competitorId, link])
+}
+
+/// A week's competitor summary (Claude, from only that week's changes and headlines).
+model MarketingCompetitorWeek {
+  id        Int       @id @default(autoincrement())
+  weekStart String    @unique // the Monday, YYYY-MM-DD
+  summary   String? // JSON { overview, competitors: [{ name, points }] }
+  facts     String    @default("[]") // JSON: what it was written from
+  error     String?
+  builtAt   DateTime?
+}

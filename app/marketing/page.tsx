@@ -7,7 +7,7 @@ import { canAccess, parsePerms } from "@/lib/permissions";
 import MarketingShell from "./MarketingShell";
 import type { MarketingTab, Overview } from "./marketingTypes";
 
-const TABS: MarketingTab[] = ["overview", "approvals", "posts", "assets", "campaigns", "ads", "email", "seo", "website", "reports", "brands"];
+const TABS: MarketingTab[] = ["overview", "approvals", "posts", "assets", "campaigns", "ads", "email", "pr", "seo", "website", "reports", "brands"];
 
 export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string; batch?: string }> }) {
   const u = (await auth())?.user as { role?: string; permissions?: string | null } | undefined;

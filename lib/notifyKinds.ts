@@ -49,6 +49,7 @@ export const NOTIFY_KINDS = [
   { key: "marketing_lead", label: "A new marketing lead comes in for a brand you approve", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "marketing_reviews", label: "A new Google review comes in for a brand you approve", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "marketing_review_request", label: "Review requests are ready to check for a brand you approve (work just finished)", area: "Business", audience: "staff", needs: { module: "marketing" } },
+  { key: "marketing_competitors", label: "The weekly competitor watch summary is ready (marketing report recipients)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "marketing_ads", label: "Google Ads are paused for a brand you approve (cap reached, or cost per click too high)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "finance_flag", label: "Rentals & Crew flag something to invoice or pay", area: "Business", audience: "staff", needs: { module: "finance" } },

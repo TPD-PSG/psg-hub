@@ -23,6 +23,7 @@ import { runReports } from "@/lib/marketingReports";
 import { runSeo } from "@/lib/marketingSeo";
 import { runShops } from "@/lib/marketingShop";
 import { findRequests } from "@/lib/marketingReviewRequests";
+import { runCompetitors, thisWeek } from "@/lib/marketingCompetitors";
 import { settledWeek } from "@/lib/marketingSeoCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
@@ -441,6 +442,13 @@ async function runDaily(req: NextRequest): Promise<Response> {
     const week = settledWeek(now);
     if (await prisma.marketingKeywordWeek.findFirst({ where: { week: week.start }, select: { id: true } })) return;
     await runSeo(now, { week });
+  });
+  // Stage 3d-1: competitor watch, once a week (Monday, catching up to Wednesday), live server only
+  await section("marketing competitors", async () => {
+    if (process.env.NODE_ENV !== "production" || process.env.MARKETING_COMPETITORS === "off" || ukWeekday(now) > 2) return;
+    if (!(await prisma.marketingCompetitor.count({ where: { active: true } }))) return;
+    if (await prisma.marketingCompetitorWeek.findUnique({ where: { weekStart: thisWeek(now) }, select: { id: true } })) return;
+    await runCompetitors(now);
   });
   await section("marketing reports", async () => { await runReports(now); });
 

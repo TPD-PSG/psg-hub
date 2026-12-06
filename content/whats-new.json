@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-google-business",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: Google reviews and Google posts",
+  "summary": "Google reviews for each brand now come into Marketing › Email, Google & reviews every hour, and the brand's approver is told. Write a reply, or ask the bot for a draft; it goes on Google only when the approver approves it. Posts for the Google channel now go out on their own once their batch is approved.",
+  "link": "/marketing?tab=email"
+ },
+ {
   "key": "marketing-newsletters",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

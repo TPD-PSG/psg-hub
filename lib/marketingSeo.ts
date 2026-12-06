@@ -10,8 +10,8 @@ import { keywordWeek, pageTotals, queryBody, readRows, settledWeek, suggest, typ
 const origin = () => (process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group").replace(/\/$/, "");
 export const googleCallback = () => `${origin()}/api/marketing/connect/callback/google`;
 export const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-// Search Console (stage 2b) and, from stage 2f, Google Ads: one sign-in for both
-const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/adwords";
+// Search Console (stage 2b), Google Ads (2f) and Business Profile (3b): one sign-in for all three
+const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/adwords https://www.googleapis.com/auth/business.manage";
 
 export function googleAuthorizeUrl(state: string): string {
   const q = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID ?? "", redirect_uri: googleCallback(), response_type: "code", scope: SCOPE, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state });
@@ -26,12 +26,13 @@ export async function finishGoogle(code: string, userId: number): Promise<string
   }));
   if (!t.refresh_token) throw new Error("Google didn't give a lasting sign-in: remove PSG Hub from your Google account's third-party access, then connect again");
   const scope = String(t.scope ?? "");
-  if (!scope.includes("webmasters") && !scope.includes("adwords")) throw new Error("Neither Search Console nor Google Ads access was allowed: tick them when Google asks");
+  if (!scope.includes("webmasters") && !scope.includes("adwords") && !scope.includes("business.manage")) throw new Error("No Search Console, Google Ads or Business Profile access was allowed: tick them when Google asks");
   const sites = scope.includes("webmasters") ? await listSites(t.access_token).catch(() => []) : [];
   const adsAllowed = scope.includes("adwords");
-  const data = { tokenEnc: sealToken(t.access_token), refreshEnc: sealToken(t.refresh_token), tokenExpiresAt: new Date(Date.now() + Number(t.expires_in ?? 3600) * 1000), connectedAt: new Date(), connectedById: userId, lastError: null, sites: JSON.stringify(sites), adsAllowed };
+  const gbpAllowed = scope.includes("business.manage");
+  const data = { tokenEnc: sealToken(t.access_token), refreshEnc: sealToken(t.refresh_token), tokenExpiresAt: new Date(Date.now() + Number(t.expires_in ?? 3600) * 1000), connectedAt: new Date(), connectedById: userId, lastError: null, sites: JSON.stringify(sites), adsAllowed, gbpAllowed };
   await prisma.marketingGoogle.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
-  return `Google connected: ${sites.length} Search Console site${sites.length === 1 ? "" : "s"} found. Pick each brand's site on the SEO tab.${adsAllowed ? " Google Ads access is on too." : " Google Ads access wasn't ticked, so the Ads tab can't reach Google Ads."}`;
+  return `Google connected: ${sites.length} Search Console site${sites.length === 1 ? "" : "s"} found. Pick each brand's site on the SEO tab.${adsAllowed ? " Google Ads access is on too." : " Google Ads access wasn't ticked, so the Ads tab can't reach Google Ads."}${gbpAllowed ? " Business Profile access is on: choose each brand's location on Email, Google & reviews." : ""}`;
 }
 
 /** A working Google access token, refreshed when it's nearly out of date (SEO and, from 2f, Ads). */

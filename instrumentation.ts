@@ -2,11 +2,13 @@
 // every five minutes, send approved marketing posts whose time has come. Only on the live server
 // (production); locally and in tests nothing is sent unless someone presses "Post due now".
 // Stage 3a: approved newsletters go out 30 at a time. Stage 2f: once an hour, the Google Ads check too (spend, results, the cap and cost-per-click rules).
+// Stage 3b: once an hour, new Google reviews are read too.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV !== "production" || process.env.MARKETING_POSTING === "off") return;
   const { runDuePosts } = await import("./lib/marketingPosting");
   const { runAds } = await import("./lib/marketingAds");
   const { runNewsletters } = await import("./lib/marketingEmail");
+  const { runReviews } = await import("./lib/marketingGbp");
   let running = false;
   let adsAt = 0;
   const tick = async () => {
@@ -20,6 +22,8 @@ export async function register() {
       if (nl.sent || nl.failed) console.log(`[marketing newsletter] sent ${nl.sent}, failed ${nl.failed}`);
       if (Date.now() - adsAt >= 3600e3) {
         adsAt = Date.now();
+        // Stage 3b: Google reviews (on its own, so an Ads problem doesn't stop it)
+        await runReviews().then(v => { if (v.added || v.failed.length) console.log(`[marketing reviews] ${v.added} new${v.failed.length ? `, problems: ${v.failed.join("; ")}` : ""}`); }).catch(e => console.error("[marketing reviews]", e instanceof Error ? e.message : e));
         const a = await runAds();
         if (a.brands) console.log(`[marketing ads] ${a.brands} brand(s), cap paused ${a.capPaused}, resumed ${a.resumed}, cost-per-click paused ${a.cpcPaused}${a.failed.length ? `, problems: ${a.failed.join("; ")}` : ""}`);
       }

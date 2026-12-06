@@ -9,6 +9,7 @@
 // See docs/MARKETING_POSTING_SETUP.md.
 import { prisma } from "@/lib/prisma";
 import { loadFile } from "@/lib/storage";
+import { postToGoogle } from "@/lib/marketingGbp";
 import {
   MAX_ATTEMPTS, connectionBrand, isDirect, linkedinPost, openToken, pictureToken, postText, sealToken,
   type DirectChannel,
@@ -182,7 +183,7 @@ export type RunResult = { posted: number; failed: number; waiting: number };
 
 /**
  * Send every scheduled post whose time has come. Each post is claimed first, so two runs at once
- * never send it twice. Posts on channels that can't be sent directly yet (blog, Google, email) or
+ * never send it twice. Google posts go to the brand's Business Profile (stage 3b). Posts on channels that can't be sent directly (blog, email) or
  * aren't connected wait, with the reason on the post.
  */
 export async function runDuePosts(now = new Date()): Promise<RunResult> {
@@ -202,16 +203,30 @@ export async function runDuePosts(now = new Date()): Promise<RunResult> {
     const hold = async (why: string) => { out.waiting++; await prisma.marketingPost.update({ where: { id: p.id }, data: { lastError: why } }); };
     if (!p.brand || !p.channel) { await hold("No brand or channel"); continue; }
     if (p.channel === "blog") { await hold("On Marketing › Website briefs: it's marked posted when its brief is marked live"); continue; }
-    if (!isDirect(p.channel)) { await hold("This channel isn't posted from the Hub yet: post it by hand, then mark it posted"); continue; }
+    if (p.channel !== "google_business" && !isDirect(p.channel)) { await hold("This channel isn't posted from the Hub yet: post it by hand, then mark it posted"); continue; }
     if (p.assets.some(a => a.asset.rights !== "cleared")) { await hold("A picture on it isn't cleared any more"); continue; }
-    const ch = await prisma.marketingChannel.findUnique({ where: { brandId_platform: { brandId: connectionBrand(p.brand), platform: p.channel } }, select: { id: true, status: true, accountId: true, tokenEnc: true, refreshEnc: true, tokenExpiresAt: true } });
-    if (!ch || ch.status !== "connected" || !ch.tokenEnc) { await hold("Waiting for this channel to be connected"); continue; }
-    if (!providerReady(p.channel)) { await hold("Direct posting isn't set up on the server yet"); continue; }
+    const pics = p.assets.map(a => a.asset);
+    let ch: (Conn & { status: string }) | null = null;
+    let sendIt: () => Promise<{ externalId: string; url: string | null }>;
+    if (p.channel === "google_business") {
+      // Stage 3b: a Google update on the brand's (or its account brand's) Business Profile location
+      const loc = (await prisma.marketingBrand.findUnique({ where: { id: connectionBrand(p.brand) }, select: { gbpLocation: true } }))?.gbpLocation;
+      if (!loc) { await hold("Waiting for the brand's Google location: choose it on Email, Google & reviews"); continue; }
+      if (!(await prisma.marketingGoogle.findUnique({ where: { id: 1 }, select: { gbpAllowed: true } }))?.gbpAllowed) { await hold("Waiting for Google to be connected with Business Profile access (SEO tab)"); continue; }
+      const pic = pics.find(x => x.fileMime.startsWith("image/"));
+      sendIt = () => postToGoogle(loc, { text: postText({ title: p.title, caption: p.caption }), link: p.link /* the "Learn more" button */, pictureUrl: pic ? publicPicture(pic.id) : null });
+    } else {
+      ch = await prisma.marketingChannel.findUnique({ where: { brandId_platform: { brandId: connectionBrand(p.brand), platform: p.channel } }, select: { id: true, status: true, accountId: true, tokenEnc: true, refreshEnc: true, tokenExpiresAt: true } });
+      if (!ch || ch.status !== "connected" || !ch.tokenEnc) { await hold("Waiting for this channel to be connected"); continue; }
+      if (!providerReady(p.channel)) { await hold("Direct posting isn't set up on the server yet"); continue; }
+      const conn = ch, channel = p.channel;
+      sendIt = () => send({ id: p.id, title: p.title, caption: p.caption, link: p.link, channel, pics }, conn);
+    }
     const claimed = await prisma.marketingPost.updateMany({ where: { id: p.id, status: "scheduled" }, data: { status: "posting", postingSince: now } });
     if (claimed.count !== 1) continue;
     const audit = { postId: p.id, batchId: p.batchId, brandName: p.brand.name, channel: p.channel, title: p.title };
     try {
-      const r = await send({ id: p.id, title: p.title, caption: p.caption, link: p.link, channel: p.channel, pics: p.assets.map(a => a.asset) }, ch);
+      const r = await sendIt();
       await prisma.$transaction([
         prisma.marketingPost.update({ where: { id: p.id }, data: { status: "posted", publishedAt: new Date(), externalId: r.externalId || null, postedUrl: r.url, lastError: null, postingSince: null, attempts: { increment: 1 } } }),
         prisma.marketingAudit.create({ data: { ...audit, action: "posted", detail: r.url ?? r.externalId ?? null } }),
@@ -223,7 +238,7 @@ export async function runDuePosts(now = new Date()): Promise<RunResult> {
       await prisma.marketingPost.update({ where: { id: p.id }, data: { status: last ? "failed" : "scheduled", lastError: msg, postingSince: null, attempts: { increment: 1 } } });
       if (last) { await prisma.marketingAudit.create({ data: { ...audit, action: "failed", detail: msg } }); out.failed++; }
       else out.waiting++;
-      if (/token|expired|OAuth|permission|unauthori[sz]ed|401/i.test(msg)) await prisma.marketingChannel.update({ where: { id: ch.id }, data: { lastError: msg } }).catch(() => {});
+      if (ch && /token|expired|OAuth|permission|unauthori[sz]ed|401/i.test(msg)) await prisma.marketingChannel.update({ where: { id: ch.id }, data: { lastError: msg } }).catch(() => {});
     }
   }
   return out;

@@ -8,8 +8,8 @@ import { fmtMoney } from "@/lib/format";
 import { CHANNELS, CONNECTION, channelLabel } from "@/lib/marketingCore";
 import { card, inp, inpStyle, muted, type Brand, type Settings } from "./marketingTypes";
 
-type Form = { id?: number; name: string; color: string; voice: string; guidance: string; entityId: string; channels: string[]; approverIds: number[]; active: boolean };
-const blank: Form = { name: "", color: "#93c5fd", voice: "", guidance: "", entityId: "", channels: [], approverIds: [], active: true };
+type Form = { id?: number; name: string; color: string; voice: string; guidance: string; entityId: string; accountsFromId: string; channels: string[]; approverIds: number[]; active: boolean };
+const blank: Form = { name: "", color: "#93c5fd", voice: "", guidance: "", entityId: "", accountsFromId: "", channels: [], approverIds: [], active: true };
 const monthKey = (offset: number) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const monthName = (k: string) => new Date(`${k}-01T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
@@ -48,7 +48,7 @@ export default function BrandsTab({ admin }: { admin: boolean }) {
     e.preventDefault();
     if (!form) return;
     setBusy(true);
-    const body = { ...form, entityId: form.entityId ? Number(form.entityId) : null };
+    const body = { ...form, entityId: form.entityId ? Number(form.entityId) : null, accountsFromId: form.accountsFromId ? Number(form.accountsFromId) : null };
     const r = await fetch(form.id ? `/api/marketing/brands/${form.id}` : "/api/marketing/brands", { method: form.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     setBusy(false);
     if (!r.ok) { await alertDialog((await r.json().catch(() => ({}))).error ?? "Couldn't save the brand"); return; }
@@ -90,11 +90,11 @@ export default function BrandsTab({ admin }: { admin: boolean }) {
                 {!b.active && <span className="text-xs" style={muted}>Switched off</span>}
                 {b.entity && <div className="text-xs" style={muted}>{b.entity.name}</div>}
               </div>
-              {admin && <button onClick={() => setForm({ id: b.id, name: b.name, color: b.color ?? "#93c5fd", voice: b.voice ?? "", guidance: b.guidance ?? "", entityId: b.entityId ? String(b.entityId) : "", channels: b.channels.map(c => c.platform), approverIds: b.approvers.map(a => a.id), active: b.active })} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>}
+              {admin && <button onClick={() => setForm({ id: b.id, name: b.name, color: b.color ?? "#93c5fd", voice: b.voice ?? "", guidance: b.guidance ?? "", entityId: b.entityId ? String(b.entityId) : "", accountsFromId: b.accountsFromId ? String(b.accountsFromId) : "", channels: b.channels.map(c => c.platform), approverIds: b.approvers.map(a => a.id), active: b.active })} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>}
             </div>
             <div><div className="text-xs" style={muted}>Voice</div><div className="text-white">{b.voice || <span style={muted}>Not written yet</span>}</div></div>
             <div>
-              <div className="text-xs" style={muted}>Channels</div>
+              <div className="text-xs" style={muted}>Channels{b.accountsFrom ? ` · on ${b.accountsFrom.name}'s accounts` : ""}</div>
               <div className="flex flex-wrap gap-x-3 gap-y-1 mt-0.5">
                 {b.channels.length === 0 && <span style={muted}>None yet</span>}
                 {b.channels.map(c => <span key={c.id} className="text-white">{channelLabel(c.platform)} <span className="text-xs" style={{ color: CONNECTION[c.status]?.color }}>({CONNECTION[c.status]?.label ?? c.status})</span></span>)}
@@ -170,6 +170,11 @@ export default function BrandsTab({ admin }: { admin: boolean }) {
               <textarea rows={3} className={inp} style={inpStyle} value={form.voice} onChange={e => setForm({ ...form, voice: e.target.value })} placeholder="e.g. Direct, confident, practical. Short headlines." /></label>
             <label className="block"><span className="block text-xs mb-1" style={muted}>Anything else the bot must know</span>
               <textarea rows={3} className={inp} style={inpStyle} value={form.guidance} onChange={e => setForm({ ...form, guidance: e.target.value })} placeholder="Words to use or avoid, links to include, hashtags…" /></label>
+            <label className="block"><span className="block text-xs mb-1" style={muted}>Posts on — a division keeps its own voice, approvers and ad budget but can post on its parent brand&apos;s accounts</span>
+              <select className={inp} style={inpStyle} value={form.accountsFromId} onChange={e => setForm({ ...form, accountsFromId: e.target.value })}>
+                <option value="">Its own accounts</option>
+                {brands.filter(x => x.id !== form.id && !x.accountsFromId).map(x => <option key={x.id} value={x.id}>{x.name}&apos;s accounts</option>)}
+              </select></label>
             <fieldset>
               <legend className="text-xs mb-2" style={muted}>Channels</legend>
               <div className="grid grid-cols-2 gap-1.5">

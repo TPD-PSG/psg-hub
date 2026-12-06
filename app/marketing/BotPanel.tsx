@@ -38,7 +38,7 @@ export function BatchCard({ admin, onOpen }: { admin: boolean; onOpen: (t: Marke
   let line = "The bot drafts next week's batch every Thursday night and emails the approver on Friday morning. Nothing is posted until a batch is approved.";
   if (building) { title = "Drafting…"; line = "The bot is drafting next week's posts. This takes a minute or two."; }
   else if (next?.approvedAt) { title = "Approved"; line = `Next week's batch (${next.label}) is approved.`; }
-  else if (waiting) { title = `${waiting} post${waiting === 1 ? "" : "s"} for ${next!.label}`; line = `Drafted ${next!.builtAt ? ukDate(next!.builtAt) : ""}${next!.emailedAt ? `, approver emailed ${ukDate(next!.emailedAt)}` : ""}. Approving batches arrives in the next stage; until then you can read and edit them in Posts.`; }
+  else if (waiting) { title = `${waiting} post${waiting === 1 ? "" : "s"} for ${next!.label}`; line = `Drafted ${next!.builtAt ? ukDate(next!.builtAt) : ""}${next!.emailedAt ? `, approver emailed ${ukDate(next!.emailedAt)}` : ""}. Nothing is posted until it&apos;s approved.`; }
   else if (next?.builtAt) { title = "Nothing to post"; line = `The bot found nothing new for ${next.label}. Brief it below, or add posts by hand.`; }
 
   return (
@@ -50,7 +50,7 @@ export function BatchCard({ admin, onOpen }: { admin: boolean; onOpen: (t: Marke
       {msg && <p className="text-xs" style={{ color: "#fca5a5" }}>{msg}</p>}
       <div className="flex flex-wrap gap-2">
         {waiting > 0 && (
-          <button onClick={() => onOpen("posts")} className="text-sm px-4 py-2 font-medium bg-white" style={{ color: "#0b1437" }}>Read the batch</button>
+          <button onClick={() => onOpen("approvals")} className="text-sm px-4 py-2 font-medium bg-white" style={{ color: "#0b1437" }}>Review &amp; approve</button>
         )}
         {admin && !building && !next?.approvedAt && (
           <button onClick={runNow} className="text-sm px-4 py-2 border text-white hover:bg-white/10" style={{ borderColor: "rgba(191,219,254,0.5)" }}>

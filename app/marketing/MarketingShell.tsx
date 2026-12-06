@@ -7,16 +7,18 @@ import OverviewTab from "./OverviewTab";
 import PostsTab from "./PostsTab";
 import BrandsTab from "./BrandsTab";
 import AssetsTab from "./AssetsTab";
+import ApprovalsTab from "./ApprovalsTab";
 import { eyebrow, muted, type MarketingTab, type Overview } from "./marketingTypes";
 
 const TABS: { key: MarketingTab; label: string }[] = [
   { key: "overview", label: "Overview" },
+  { key: "approvals", label: "Approvals" },
   { key: "posts", label: "Posts" },
   { key: "assets", label: "Assets & rights" },
   { key: "brands", label: "Brands, budgets & approvers" },
 ];
 
-export default function MarketingShell({ admin, initialTab, initialOverview, initialView }: { admin: boolean; initialTab: MarketingTab; initialOverview: Overview | null; initialView: "calendar" | "list" }) {
+export default function MarketingShell({ admin, initialTab, initialOverview, initialView, initialBatch }: { admin: boolean; initialTab: MarketingTab; initialOverview: Overview | null; initialView: "calendar" | "list"; initialBatch: number | null }) {
   const router = useRouter();
   const [tab, setTab] = useState<MarketingTab>(initialTab);
   const go = (t: MarketingTab) => { setTab(t); router.replace(t === "overview" ? "/marketing" : `/marketing?tab=${t}`, { scroll: false }); };
@@ -48,6 +50,7 @@ export default function MarketingShell({ admin, initialTab, initialOverview, ini
       </div>
 
       {tab === "overview" && <OverviewTab admin={admin} initial={initialOverview} onOpen={go} />}
+      {tab === "approvals" && <ApprovalsTab initialBatch={initialBatch} />}
       {tab === "posts" && <PostsTab admin={admin} initialView={initialView} />}
       {tab === "assets" && <AssetsTab />}
       {tab === "brands" && <BrandsTab admin={admin} />}

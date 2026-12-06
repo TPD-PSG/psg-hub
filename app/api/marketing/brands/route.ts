@@ -2,7 +2,7 @@
 // this month's ad cap; POST adds a brand (admins).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ADMIN_ONLY, brandWhere, marketingUser, ukMonth } from "@/lib/marketing";
+import { ADMIN_ONLY, brandWhere, marketingUser, sharedChannels, ukMonth } from "@/lib/marketing";
 import { brandData } from "@/lib/marketingBrands";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +19,10 @@ export async function GET() {
       channels: { orderBy: { id: "asc" }, select: { id: true, platform: true, accountName: true, status: true, tokenExpiresAt: true } },
       approvers: { select: { user: { select: { id: true, name: true } } } },
       budgets: { where: { month }, select: { month: true, cap: true } },
+      accountsFrom: { select: { id: true, name: true, channels: { select: { platform: true, accountName: true, status: true, tokenExpiresAt: true } } } },
     },
   });
-  return NextResponse.json({ month, brands: brands.map(b => ({ ...b, approvers: b.approvers.map(a => a.user), cap: b.budgets[0]?.cap ?? null, budgets: undefined })) });
+  return NextResponse.json({ month, brands: brands.map(b => ({ ...b, channels: sharedChannels(b), accountsFrom: b.accountsFrom ? { id: b.accountsFrom.id, name: b.accountsFrom.name } : null, approvers: b.approvers.map(a => a.user), cap: b.budgets[0]?.cap ?? null, budgets: undefined })) });
 }
 
 export async function POST(req: NextRequest) {

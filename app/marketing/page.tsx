@@ -7,9 +7,9 @@ import { canAccess, parsePerms } from "@/lib/permissions";
 import MarketingShell from "./MarketingShell";
 import type { MarketingTab, Overview } from "./marketingTypes";
 
-const TABS: MarketingTab[] = ["overview", "posts", "assets", "brands"];
+const TABS: MarketingTab[] = ["overview", "approvals", "posts", "assets", "brands"];
 
-export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string }> }) {
+export default async function MarketingPage({ searchParams }: { searchParams: Promise<{ tab?: string; view?: string; batch?: string }> }) {
   const u = (await auth())?.user as { role?: string; permissions?: string | null } | undefined;
   const role = u?.role ?? "member";
   // PSG staff with the Marketing section, and admins
@@ -18,5 +18,5 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   // Old links: ?view=list opened the post list
   const tab: MarketingTab = TABS.includes(sp.tab as MarketingTab) ? (sp.tab as MarketingTab) : sp.view ? "posts" : "overview";
   const overview = tab === "overview" ? await serverApi<Overview>("/api/marketing/overview") : null;
-  return <MarketingShell admin={role === "admin"} initialTab={tab} initialOverview={overview && "week" in overview ? overview : null} initialView={sp.view === "list" ? "list" : "calendar"} />;
+  return <MarketingShell admin={role === "admin"} initialTab={tab} initialOverview={overview && "week" in overview ? overview : null} initialView={sp.view === "list" ? "list" : "calendar"} initialBatch={Number(sp.batch) > 0 ? Number(sp.batch) : null} />;
 }

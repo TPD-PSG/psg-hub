@@ -1,5 +1,29 @@
 [
  {
+  "key": "invoice-import-15-minutes-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Finance: emailed invoices come in every 15 minutes",
+  "summary": "The Hub now reads the finance@, project.invoices@ and workshop.invoices@ mailboxes every 15 minutes, so emailed invoices reach Finance › Emailed invoices much sooner.",
+  "link": "/finance?tab=emailed"
+ },
+ {
+  "key": "marketing-module-1d-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: approve the week's posts in one go",
+  "summary": "Marketing has a new Approvals tab. It shows next week's batch as cards, all ticked. Untick anything you want changed, add a note, and press Approve & schedule: ticked posts are scheduled for their set time and unticked ones go back to the bot with your note. Only each brand's approvers can approve its posts. If an approved post is edited, it goes back in the batch to be approved again, and every decision is recorded on the post.",
+  "link": "/marketing?tab=approvals"
+ },
+ {
+  "key": "marketing-shared-accounts-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: divisions can post on PSG's accounts",
+  "summary": "A brand can now post on another brand's social accounts while keeping its own voice, approvers and ad budget. PSG Rentals & Crew is set up this way, on PSG's LinkedIn, Facebook and Instagram. Change it in Brands, budgets & approvers under 'Posts on'.",
+  "link": "/marketing?tab=brands"
+ },
+ {
   "key": "marketing-module-1c-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

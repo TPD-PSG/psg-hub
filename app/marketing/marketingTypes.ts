@@ -45,6 +45,8 @@ export type Brand = {
   guidance: string | null;
   entityId: number | null;
   entity: { id: number; name: string } | null;
+  accountsFromId?: number | null;
+  accountsFrom?: { id: number; name: string } | null;
   active: boolean;
   channels: Channel[];
   approvers: { id: number; name: string }[];
@@ -60,7 +62,7 @@ export type Overview = {
 
 export type Settings = { creditDesigner: boolean; pauseMissedAds: boolean; stopAtCap: boolean; emailBatch: boolean };
 
-export type MarketingTab = "overview" | "posts" | "assets" | "brands";
+export type MarketingTab = "overview" | "approvals" | "posts" | "assets" | "brands";
 
 export const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 export const muted = { color: "var(--psg-muted)" };

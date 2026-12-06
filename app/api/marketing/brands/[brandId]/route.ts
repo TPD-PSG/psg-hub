@@ -20,7 +20,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if (!m.admin) return ADMIN_ONLY();
   const b = await load(ctx);
   if (!b) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const d = await brandData(await req.json().catch(() => ({})), false);
+  const d = await brandData(await req.json().catch(() => ({})), false, b.id);
   if ("error" in d) return NextResponse.json({ error: d.error }, { status: 400 });
   await prisma.$transaction(async tx => {
     await tx.marketingBrand.update({ where: { id: b.id }, data: d.fields });

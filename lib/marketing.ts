@@ -50,3 +50,15 @@ export const assetWhere = (m: MarketingUser) => (m.limit === null ? {} : { OR: [
 
 /** Productions this person may see, for sign-off and rights requests. */
 export const productionWhere = (m: MarketingUser) => (m.limit === null ? {} : { entityId: { in: m.limit } });
+
+/**
+ * A brand that posts on another brand's accounts shows that brand's connection for each channel
+ * (Rentals & Crew uses PSG's LinkedIn, Facebook and Instagram).
+ */
+export function sharedChannels<C extends { platform: string; status: string }, B extends { channels: C[]; accountsFrom?: { channels: { platform: string; status: string; accountName?: string | null; tokenExpiresAt?: Date | null }[] } | null }>(b: B): C[] {
+  if (!b.accountsFrom) return b.channels;
+  return b.channels.map(c => {
+    const o = b.accountsFrom!.channels.find(x => x.platform === c.platform);
+    return o ? { ...c, ...o, platform: c.platform } : { ...c, status: "not_connected" };
+  });
+}

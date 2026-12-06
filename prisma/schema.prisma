@@ -85,6 +85,7 @@ model User {
   marketingBatchesMade MarketingBatch[]         @relation("MarketingBatchBy")
   marketingBatchesOk   MarketingBatch[]         @relation("MarketingBatchApprover")
   marketingBriefs      MarketingBrief[]         @relation("MarketingBriefBy")
+  marketingAudit       MarketingAudit[]         @relation("MarketingAuditBy")
   showReports          ShowReport[]             @relation("ShowReportCreatedBy")
   variationsRequested  BudgetVariation[]        @relation("VariationRequester")
   variationsApproved   BudgetVariation[]        @relation("VariationApprover")
@@ -1635,23 +1636,47 @@ model MarketingBrief {
 // Marketing module (6 Dec 2026): a brand the bot writes for (PSG, The Workshop Stoke, PSG Rentals &
 // Crew; Night Run, Stagecycle and x-over later). Records, not hard-coded.
 model MarketingBrand {
-  id        Int                      @id @default(autoincrement())
-  name      String
-  color     String? // #rrggbb, the strip on its card
-  voice     String? // how the bot writes for it
-  guidance  String? // anything else the bot must know (do's and don'ts, links)
-  entityId  Int? // the company it belongs to: people limited to companies only see their brands
-  entity    Entity?                  @relation(fields: [entityId], references: [id], onDelete: SetNull)
-  active    Boolean                  @default(true)
-  sortOrder Int                      @default(0)
-  createdAt DateTime                 @default(now())
-  updatedAt DateTime                 @updatedAt
-  channels  MarketingChannel[]
-  approvers MarketingBrandApprover[]
-  budgets   MarketingAdBudget[]
-  posts     MarketingPost[]
-  assets    MarketingAsset[]
-  briefs    MarketingBrief[]
+  id             Int                      @id @default(autoincrement())
+  name           String
+  color          String? // #rrggbb, the strip on its card
+  voice          String? // how the bot writes for it
+  guidance       String? // anything else the bot must know (do's and don'ts, links)
+  entityId       Int? // the company it belongs to: people limited to companies only see their brands
+  entity         Entity?                  @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  active         Boolean                  @default(true)
+  sortOrder      Int                      @default(0)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  channels       MarketingChannel[]
+  approvers      MarketingBrandApprover[]
+  budgets        MarketingAdBudget[]
+  posts          MarketingPost[]
+  assets         MarketingAsset[]
+  briefs         MarketingBrief[]
+  // A division (e.g. Rentals & Crew) can post on another brand's accounts while keeping its own
+  // voice, approvers and ad budget: its channels use that brand's connections
+  accountsFromId Int?
+  accountsFrom   MarketingBrand?          @relation("BrandAccounts", fields: [accountsFromId], references: [id], onDelete: SetNull)
+  sharers        MarketingBrand[]         @relation("BrandAccounts")
+}
+
+// The Marketing record (stage 1d): who approved, sent back, changed or cancelled what, and (from
+// stage 1e) what was posted where. Kept even if the post is later deleted.
+model MarketingAudit {
+  id        Int      @id @default(autoincrement())
+  at        DateTime @default(now())
+  userId    Int?
+  user      User?    @relation("MarketingAuditBy", fields: [userId], references: [id], onDelete: SetNull)
+  action    String // approved | sent_back | changed | cancelled | posted | failed
+  postId    Int?
+  batchId   Int?
+  brandName String?
+  channel   String?
+  title     String?
+  detail    String?
+
+  @@index([postId])
+  @@index([batchId])
 }
 
 // Marketing asset library (6 Dec 2026): photos, logos and video the bot may use. Only "cleared"
@@ -3355,6 +3380,8 @@ model RentalHire {
   notes           String? // internal, never on the client's PDF
   // Pricing and the quote (stage 2, 27 Nov 2026)
   chargeDays      Float? // days charged; null = every day it's away
+  rateBasis       String? // week | day: how its kit is charged (6 Dec 2026); null = older hires: full weeks then days
+  chargeWeeks     Float? // weeks charged on the week rate; null = its days ÷ 7 rounded up (at least 1)
   discountPct     Float? // off the kit, for the whole hire
   vatRate         Float                @default(20)
   paymentTerms    String?
@@ -3398,6 +3425,7 @@ model RentalHireLine {
   dayRate     Float? // copied from the product when added; editable on the quote
   weekRate    Float? // copied from the product too: 7 days cost this, not 7 day rates
   unitPrice   Float? // our own price per unit for the whole hire, instead of the rates
+  rateBasis   String? // week | day for this line only; null = the hire's
   discountPct Float? // off this line
   note        String?
   sortOrder   Int                @default(0)
@@ -3414,19 +3442,20 @@ model RentalHireLine {
 // It follows the hire's dates unless it has its own, which must sit inside the hire's; its kit is
 // held, and charged, for its own days.
 model RentalHireSection {
-  id         Int                @id @default(autoincrement())
-  hireId     Int
-  hire       RentalHire         @relation(fields: [hireId], references: [id], onDelete: Cascade)
-  name       String
-  outDate    DateTime? // own dates; empty = the hire's
-  returnDate DateTime?
-  chargeDays Float? // days charged for its kit; empty = every day of its dates
-  sortOrder  Int                @default(0)
-  lines      RentalHireLine[]
-  charges    RentalHireCharge[]
-  crewJobs   CrewJob[]
-  subHires   RentalSubHire[]
-  costs      RentalHireCost[]
+  id          Int                @id @default(autoincrement())
+  hireId      Int
+  hire        RentalHire         @relation(fields: [hireId], references: [id], onDelete: Cascade)
+  name        String
+  outDate     DateTime? // own dates; empty = the hire's
+  returnDate  DateTime?
+  chargeDays  Float? // days charged for its kit; empty = every day of its dates
+  chargeWeeks Float? // weeks charged on the week rate; empty = its days ÷ 7 rounded up
+  sortOrder   Int                @default(0)
+  lines       RentalHireLine[]
+  charges     RentalHireCharge[]
+  crewJobs    CrewJob[]
+  subHires    RentalSubHire[]
+  costs       RentalHireCost[]
 
   @@index([hireId])
 }

@@ -2,12 +2,12 @@
 import { prisma } from "@/lib/prisma";
 import { CHANNELS } from "@/lib/marketingCore";
 
-type Fields = { name?: string; color?: string | null; voice?: string | null; guidance?: string | null; entityId?: number | null; active?: boolean };
+type Fields = { name?: string; color?: string | null; voice?: string | null; guidance?: string | null; entityId?: number | null; active?: boolean; accountsFromId?: number | null };
 type Out = { fields: Fields; channels: string[]; approverIds: number[]; hasChannels: boolean; hasApprovers: boolean };
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) || null : null);
 
-export async function brandData(body: Record<string, unknown>, creating: boolean): Promise<Out | { error: string }> {
+export async function brandData(body: Record<string, unknown>, creating: boolean, selfId?: number): Promise<Out | { error: string }> {
   const fields: Fields = {};
   if (creating || "name" in body) {
     const name = text(body.name, 80);
@@ -30,6 +30,27 @@ export async function brandData(body: Record<string, unknown>, creating: boolean
   const hasChannels = Array.isArray(body.channels);
   const channels = hasChannels ? [...new Set((body.channels as unknown[]).map(String))] : [];
   if (channels.some(c => !CHANNELS.some(x => x.key === c))) return { error: "Unknown channel" };
+  // Posting on another brand's accounts (a division of it): its channels must be ones that brand has
+  if ("accountsFromId" in body) {
+    const id = body.accountsFromId == null || body.accountsFromId === "" ? null : Number(body.accountsFromId);
+    if (id !== null) {
+      if (id === selfId) return { error: "A brand can't post on its own accounts through itself" };
+      const owner = await prisma.marketingBrand.findUnique({ where: { id }, select: { accountsFromId: true } });
+      if (!owner) return { error: "That brand isn't in the Hub" };
+      if (owner.accountsFromId) return { error: "Pick a brand that has its own accounts" };
+      if (selfId && (await prisma.marketingBrand.count({ where: { accountsFromId: selfId } }))) return { error: "Other brands post on this brand's accounts, so it must keep its own" };
+    }
+    fields.accountsFromId = id;
+  }
+  const ownerId = "accountsFromId" in body ? fields.accountsFromId ?? null : selfId ? (await prisma.marketingBrand.findUnique({ where: { id: selfId }, select: { accountsFromId: true } }))?.accountsFromId ?? null : null;
+  if (ownerId && hasChannels) {
+    const has = (await prisma.marketingChannel.findMany({ where: { brandId: ownerId }, select: { platform: true } })).map(c => c.platform);
+    const missing = channels.filter(c => !has.includes(c));
+    if (missing.length) {
+      const owner = await prisma.marketingBrand.findUnique({ where: { id: ownerId }, select: { name: true } });
+      return { error: `${owner?.name ?? "That brand"} doesn't have ${missing.map(c => CHANNELS.find(x => x.key === c)?.label ?? c).join(", ")}: add it there first` };
+    }
+  }
   const hasApprovers = Array.isArray(body.approverIds);
   const approverIds = hasApprovers ? [...new Set((body.approverIds as unknown[]).map(Number))] : [];
   if (approverIds.length) {

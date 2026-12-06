@@ -225,7 +225,7 @@ export async function announceBatch(weekStart: string): Promise<number> {
   const counts = new Map<number, { name: string; posts: number }>();
   for (const p of posts) if (p.brandId) counts.set(p.brandId, { name: p.brand!.name, posts: (counts.get(p.brandId)?.posts ?? 0) + 1 });
   const userIds = await approversOf([...counts.keys()]);
-  const link = `/marketing?tab=posts&batch=${batch.id}`;
+  const link = `/marketing?tab=approvals&batch=${batch.id}`;
   const base = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
   const mail = batchEmail({ weekStart, link: `${base}${link}`, brands: [...counts.values()] });
   // Mark it first, so a second run the same day never sends twice

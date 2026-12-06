@@ -57,6 +57,20 @@ export default () => run("marketing-brands", async ({ db, users, login, results 
     await send(a, `/api/marketing/brands/${brand.id}/budget`, "PUT", { month, cap: "" });
     ok((await json(await a("/api/marketing/brands"))).brands.find(b => b.id === brand.id)?.cap === null, "a blank cap removes it");
 
+    // ── A division on its parent's accounts (Rentals & Crew on PSG's) ─────
+    const rentals = (await json(await a("/api/marketing/brands"))).brands.find(b => b.name === "PSG Rentals & Crew");
+    ok(rentals?.accountsFrom?.name === "PSG", "Rentals & Crew posts on PSG's accounts");
+    const parent = await db.marketingBrand.create({ data: { name: `${tag} Parent`, channels: { create: [{ platform: "linkedin", status: "connected", accountName: "Parent page" }] } } });
+    const div = await db.marketingBrand.create({ data: { name: `${tag} Division` } });
+    ok((await send(a, `/api/marketing/brands/${div.id}`, "PUT", { accountsFromId: parent.id, channels: ["linkedin", "instagram"] })).status === 400, "a division can only use channels its parent has");
+    ok((await send(a, `/api/marketing/brands/${div.id}`, "PUT", { accountsFromId: div.id })).status === 400, "not itself");
+    ok((await send(a, `/api/marketing/brands/${div.id}`, "PUT", { accountsFromId: parent.id, channels: ["linkedin"] })).status === 200, "a division is set to post on its parent's accounts");
+    const shown = (await json(await a("/api/marketing/brands"))).brands.find(b => b.id === div.id);
+    ok(shown?.channels[0]?.status === "connected" && shown.channels[0].accountName === "Parent page", "its channels show the parent's connection");
+    ok((await send(a, `/api/marketing/brands/${parent.id}`, "PUT", { accountsFromId: brand.id })).status === 400, "a brand others post through keeps its own accounts");
+    const ov = await json(await a("/api/marketing/overview"));
+    ok(ov.brands?.find(b => b.id === div.id)?.channels[0]?.status === "connected", "the Overview shows it the same way");
+
     // ── Bot rules ─────────────────────────────────────────────────────────
     ok((await send(m, "/api/marketing/settings", "PUT", { emailBatch: false })).status === 403, "only admins change the bot's rules");
     r = await send(a, "/api/marketing/settings", "PUT", { emailBatch: false });

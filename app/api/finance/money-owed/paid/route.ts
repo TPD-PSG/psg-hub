@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { parseOwedKey } from "@/lib/moneyOwed";
 import { toDate } from "@/lib/parse";
+import { settle } from "@/lib/salesInvoices";
 
 export async function POST(req: NextRequest) {
   const who = await requireFinanceStaff();
@@ -13,9 +14,17 @@ export async function POST(req: NextRequest) {
   if (!k) return NextResponse.json({ error: "Which invoice?" }, { status: 400 });
   const when = (typeof b.date === "string" && b.date ? toDate(b.date) : null) ?? new Date();
   if (when.getTime() > Date.now() + 86400e3) return NextResponse.json({ error: "It can't be paid in the future" }, { status: 400 });
-  const n = k.kind === "inv"
-    ? await prisma.companyInvoice.updateMany({ where: { id: k.id, type: "sales", status: { not: "paid" } }, data: { status: "paid", paidAt: when } })
-    : await prisma.feeStage.updateMany({ where: { id: k.id, paidAt: null }, data: { paidAt: when } });
+  let n = { count: 0 };
+  if (k.kind === "inv") {
+    // A payment for what's left on it (6 Dec 2026), so part payments and credit notes add up
+    const inv = await prisma.companyInvoice.findFirst({ where: { id: k.id, type: "sales", status: { not: "paid" } }, select: { id: true, netAmount: true, vatAmount: true, paidAmount: true } });
+    const left = inv ? Math.round((inv.netAmount + inv.vatAmount - inv.paidAmount) * 100) / 100 : 0;
+    if (inv) {
+      if (left > 0) await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount: left, paidOn: when, note: "Marked paid from Money owed", byId: who.userId } });
+      await settle(inv.id);
+      n = { count: 1 };
+    }
+  } else n = await prisma.feeStage.updateMany({ where: { id: k.id, paidAt: null }, data: { paidAt: when } });
   if (!n.count) return NextResponse.json({ error: "It's already paid, or it's gone" }, { status: 409 });
   await prisma.moneyChase.create({ data: { key: `${k.kind}:${k.id}`, kind: "note", text: `Marked paid (${when.toISOString().slice(0, 10)})`, byId: who.userId } });
   return NextResponse.json({ ok: true });

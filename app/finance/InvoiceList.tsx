@@ -7,6 +7,7 @@ import { fmtMoney as fmt } from "@/lib/format";
 import { alertDialog } from "@/components/Dialogs";
 import type { Invoice } from "./financeTypes";
 import { inp, inpStyle } from "./financeTypes";
+import InvoiceSettings from "./InvoiceSettings";
 
 type Party = { id: number; name: string; also: string | null; email: string | null; termsDays: number | null };
 type Loose = { party: string; count: number; total: number; suggestId: number | null };
@@ -33,6 +34,7 @@ export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, c
   const [loose, setLoose] = useState<Loose[]>([]);
   const [linking, setLinking] = useState(false);
   const [partyKey, setPartyKey] = useState(0);
+  const [settings, setSettings] = useState(false);
 
   useEffect(() => { const t = setTimeout(() => setF(x => (x.q === q.trim() ? x : { ...x, q: q.trim() })), 300); return () => clearTimeout(t); }, [q]);
 
@@ -83,7 +85,9 @@ export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, c
         <select aria-label="Status" className={sel} style={inpStyle} value={f.status} onChange={e => set("status", e.target.value)}>
           <option value="all">Any status</option>
           <option value="unpaid">Not paid</option>
+          <option value="part">Part paid</option>
           {invStatuses.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+          {type === "sales" && <option value="credit">Credit notes</option>}
         </select>
         <select aria-label={type === "sales" ? "Client" : "Supplier"} className={`${sel} max-w-[220px]`} style={inpStyle} value={f.partyId} onChange={e => set("partyId", e.target.value)}>
           <option value="">Any {who}</option>
@@ -107,6 +111,8 @@ export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, c
           <option value="biggest">Biggest first</option>
         </select>
         {filtered && <button onClick={() => { setQ(""); setF(x => ({ ...NONE, sort: x.sort })); }} className="text-xs text-blue-400 hover:text-blue-300 px-1">Clear</button>}
+        {type === "sales" && <button onClick={() => setSettings(true)} className="ml-auto text-xs border rounded px-2.5 py-1.5 hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Invoice settings</button>}
+        {settings && <InvoiceSettings onClose={() => setSettings(false)} />}
       </div>
 
       {/* Totals for what matches */}

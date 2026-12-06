@@ -41,7 +41,10 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
             const overdue = isOverdue(inv.dueDate, inv.status);
             return (
               <tr key={inv.id} onClick={() => { setSelectedInv(inv); setSelectedExp(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)" }}>
-                <td className="px-4 py-3 font-mono text-xs" style={{ color: "var(--psg-muted)" }}>{inv.reference || "—"}</td>
+                <td className="px-4 py-3 font-mono text-xs" style={{ color: "var(--psg-muted)" }}>
+                  <div className={inv.number ? "text-white" : ""}>{inv.number || inv.reference || "—"}</div>
+                  {inv.kind === "credit" && <div className="font-sans" style={{ color: "#a78bfa" }}>Credit note{inv.creditFor?.number ? ` · ${inv.creditFor.number}` : ""}</div>}
+                </td>
                 <td className="px-4 py-3">
                   <div className="font-medium text-white">{inv.party}</div>
                   {(inv.entity || !(inv.clientId || inv.supplierId)) && (
@@ -55,9 +58,14 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
                 <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{inv.production || "—"}</td>
                 <td className="px-4 py-3 text-right font-medium text-white">{fmt(inv.netAmount)}</td>
                 <td className="px-4 py-3 text-right text-xs" style={{ color: "var(--psg-muted)" }}>{inv.vatAmount > 0 ? fmt(inv.vatAmount) : "—"}</td>
-                <td className="px-4 py-3 text-right font-medium text-white">{fmt(inv.netAmount + inv.vatAmount)}</td>
+                <td className="px-4 py-3 text-right font-medium text-white">
+                  {inv.kind === "credit" ? "−" : ""}{fmt(inv.netAmount + inv.vatAmount)}
+                  {inv.kind !== "credit" && inv.status !== "paid" && (inv.paidAmount ?? 0) > 0 && <div className="text-xs font-normal" style={{ color: "#f59e0b" }}>{fmt(inv.netAmount + inv.vatAmount - (inv.paidAmount ?? 0))} left</div>}
+                </td>
                 <td className="px-4 py-3 text-sm" style={{ color: overdue ? "#ef4444" : "var(--psg-muted)" }}>{overdue && "⚠ "}{fmtDate(inv.dueDate)}</td>
-                <td className="px-4 py-3"><StatusBadge status={inv.status} statuses={invStatuses} /></td>
+                <td className="px-4 py-3">{inv.kind !== "credit" && inv.status !== "paid" && (inv.paidAmount ?? 0) > 0
+                  ? <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: "#f59e0b22", color: "#f59e0b" }}>Part paid</span>
+                  : <StatusBadge status={inv.status} statuses={invStatuses} />}</td>
                 <td className="px-4 py-3 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                   <div className="flex gap-3 items-center">
                     <button onClick={() => openEditInv(inv)} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>

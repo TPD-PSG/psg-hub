@@ -51,6 +51,10 @@ export function EditClientModal({ editClientForm, setEditClientForm, saveEditCli
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Payment terms (days)</label>
               <input type="number" min="0" max="365" className={inp} style={inpStyle} value={editClientForm.paymentTermsDays ?? ""} onChange={e => setEditClientForm(f => ({ ...f, paymentTermsDays: e.target.value }))} placeholder="30" />
             </div>
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Sage account ref</label>
+              <input className={inp} style={inpStyle} value={editClientForm.accountRef ?? ""} onChange={e => setEditClientForm(f => ({ ...f, accountRef: e.target.value.toUpperCase() }))} placeholder="e.g. HACKEMP" maxLength={16} />
+            </div>
             <div className="flex gap-3 pt-2">
               <button type="submit" className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>Save</button>
               <button type="button" onClick={() => setEditingClient(null)} className="border px-4 py-2 rounded text-sm hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
@@ -111,6 +115,10 @@ export function AddClientModal({ clientForm, setClientForm, saveClient, setShowC
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Payment terms (days)</label>
               <input type="number" min="0" max="365" className={inp} style={inpStyle} value={clientForm.paymentTermsDays ?? ""} onChange={e => setClientForm(f => ({ ...f, paymentTermsDays: e.target.value }))} placeholder="30" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Sage account ref</label>
+              <input className={inp} style={inpStyle} value={clientForm.accountRef ?? ""} onChange={e => setClientForm(f => ({ ...f, accountRef: e.target.value.toUpperCase() }))} placeholder="e.g. HACKEMP" maxLength={16} />
             </div>
             <div className="flex gap-3 pt-2">
               <button type="submit" className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>Add Client</button>

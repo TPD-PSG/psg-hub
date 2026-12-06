@@ -139,6 +139,7 @@ model User {
   meetingPollInvites   MeetingPollInvitee[]
   emailedInvoicesDone  EmailedInvoice[]      @relation("EmailedInvoiceDoneBy")
   moneyChases          MoneyChase[]          @relation("MoneyChaseBy")
+  invoicePayments      InvoicePayment[]      @relation("InvoicePaymentBy")
   bankBalancesSet      BankBalance[]         @relation("BankBalanceSetBy")
   crewExpensesChecked CrewExpense[] @relation("CrewExpenseCheckedBy")
   crewExpensesAdded   CrewExpense[] @relation("CrewExpenseAddedBy")
@@ -520,6 +521,8 @@ model Client {
   rentalHires    RentalHire[]
   // Finance (6 Dec 2026): days to pay our invoices (blank = 30), and the sales invoices linked to it
   paymentTermsDays Int?
+  // Their account code in Sage 50 (e.g. HACKEMP), printed on invoices as Account Ref
+  accountRef       String?
   salesInvoices    CompanyInvoice[] @relation("CompanyInvoiceClient")
 }
 
@@ -603,6 +606,12 @@ model Entity {
   logoData            String? // …or in the database (base64) when R2 isn't set up
   logoMime            String?
   address             String? // letterhead on its documents (e.g. TWS sales quotes)
+  // Bank details printed on its sales invoices (6 Dec 2026), typed in by Finance. A company that uses
+  // another's bank account (bankWithId) prints that one's.
+  bankAccountName     String?
+  bankSortCode        String?
+  bankAccountNumber   String?
+  bankIban            String?
   rentalTerms         String? // rentals spaces: T&Cs printed on the last page of hire quotes and confirmations
   phone               String?
   members             User[]               @relation("UserHomeEntity")
@@ -1188,6 +1197,19 @@ model CompanyInvoice {
   client         Client?         @relation("CompanyInvoiceClient", fields: [clientId], references: [id], onDelete: SetNull)
   supplierId     Int?
   supplier       Supplier?       @relation("CompanyInvoiceSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
+  // Proper sales invoices (6 Dec 2026): the Hub's own number from the one shared run (given when it's
+  // issued), its lines, credit notes, when and to whom it was emailed
+  number         String?         @unique
+  kind           String          @default("invoice") // invoice | credit (a credit note against creditFor)
+  creditForId    Int?
+  creditFor      CompanyInvoice? @relation("CreditNotes", fields: [creditForId], references: [id], onDelete: SetNull)
+  creditNotes    CompanyInvoice[] @relation("CreditNotes")
+  sentAt         DateTime?
+  sentTo         String?
+  lines          CompanyInvoiceLine[]
+  // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
+  payments       InvoicePayment[]
+  paidAmount     Float           @default(0)
 
   @@index([type, status])
   @@index([clientId])
@@ -1195,6 +1217,36 @@ model CompanyInvoice {
 }
 
 // Money owed (5 Dec 2026): each chase of an unpaid sales invoice or PM fee stage. key = "inv:<id>" | "fee:<id>"
+// A line on a sales invoice or credit note (6 Dec 2026). vatRate: 20, 5, 0, or -1 for exempt
+model CompanyInvoiceLine {
+  id          Int            @id @default(autoincrement())
+  invoiceId   Int
+  invoice     CompanyInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Float          @default(1)
+  unitPrice   Float          @default(0)
+  vatRate     Float          @default(20)
+  sortOrder   Int            @default(0)
+
+  @@index([invoiceId])
+}
+
+// Money in (sales) or out (purchase) against an invoice, part or whole (6 Dec 2026)
+model InvoicePayment {
+  id        Int            @id @default(autoincrement())
+  invoiceId Int
+  invoice   CompanyInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount    Float
+  paidOn    DateTime
+  method    String? // bank | card | cash | cheque | other
+  note      String?
+  byId      Int?
+  by        User?          @relation("InvoicePaymentBy", fields: [byId], references: [id], onDelete: SetNull)
+  createdAt DateTime       @default(now())
+
+  @@index([invoiceId])
+}
+
 model MoneyChase {
   id        Int      @id @default(autoincrement())
   key       String

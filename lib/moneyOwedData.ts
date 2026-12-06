@@ -20,9 +20,9 @@ export async function moneyOwed(opts: { entityId?: number | "none" | null; today
   const today = opts.today ?? new Date();
   const [invoices, fees, clients] = await Promise.all([
     prisma.companyInvoice.findMany({
-      where: { type: "sales", status: { notIn: ["draft", "paid"] } },
+      where: { type: "sales", kind: "invoice", status: { notIn: ["draft", "paid"] } }, // credit notes reduce their invoice instead (6 Dec 2026)
       select: {
-        id: true, reference: true, description: true, party: true, production: true, netAmount: true, vatAmount: true, issueDate: true, dueDate: true, createdAt: true,
+        id: true, reference: true, description: true, party: true, production: true, netAmount: true, vatAmount: true, paidAmount: true, number: true, issueDate: true, dueDate: true, createdAt: true,
         entity: { select: { id: true, name: true } },
         rentalHire: { select: { clientEmail: true, entity: { select: { id: true, name: true } }, client: { select: { billingEmail: true } } } },
       },
@@ -42,9 +42,9 @@ export async function moneyOwed(opts: { entityId?: number | "none" | null; today
     ...invoices.map(i => {
       const due = dueOf(i), over = daysOver(due, today);
       return {
-        key: `inv:${i.id}`, kind: "inv" as const, id: i.id, party: i.party, reference: i.reference, description: i.description, production: i.production,
+        key: `inv:${i.id}`, kind: "inv" as const, id: i.id, party: i.party, reference: i.number ?? i.reference, description: i.description, production: i.production,
         entity: i.entity ?? i.rentalHire?.entity ?? null,
-        issueDate: ymd(i.issueDate), due: ymd(due), daysOver: over, bucket: bucketOf(over), gross: r2(i.netAmount + i.vatAmount),
+        issueDate: ymd(i.issueDate), due: ymd(due), daysOver: over, bucket: bucketOf(over), gross: r2(i.netAmount + i.vatAmount - i.paidAmount), // what's left after part payments and credit notes
         email: i.rentalHire?.clientEmail ?? i.rentalHire?.client?.billingEmail ?? byParty(i.party),
       };
     }),

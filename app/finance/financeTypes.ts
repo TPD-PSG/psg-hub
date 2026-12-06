@@ -21,7 +21,15 @@ export type Invoice = {
   client?: { id: number; name: string } | null;
   supplier?: { id: number; name: string } | null;
   entity?: { id: number; name: string; shortName: string | null } | null;
+  // Proper sales invoices (6 Dec 2026)
+  number?: string | null;
+  kind?: string; // invoice | credit
+  paidAmount?: number;
+  sentAt?: string | null;
+  creditFor?: { id: number; number: string | null } | null;
+  lines?: InvoiceLine[];
 };
+export type InvoiceLine = { description: string; quantity: number | string; unitPrice: number | string; vatRate: number };
 
 export type Expense = {
   id: number;
@@ -134,7 +142,7 @@ export const PAYMENT_METHODS = [
 
 export const BLANK_INV: Partial<Invoice> & { type: string } = {
   type: "sales", reference: "", description: "", party: "", production: "",
-  netAmount: 0, vatAmount: 0, issueDate: "", dueDate: "", status: "draft", notes: "", entityId: null, clientId: null, supplierId: null,
+  netAmount: 0, vatAmount: 0, issueDate: "", dueDate: "", status: "draft", notes: "", entityId: null, clientId: null, supplierId: null, lines: [],
 };
 export const BLANK_EXP: Partial<Expense> & { productionId: number | null } = {
   production: "", productionId: null, productionLink: null, submittedByUser: null,

@@ -1,5 +1,13 @@
 [
  {
+  "key": "finance-sales-invoices",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Finance: send proper sales invoices, take part payments and raise credit notes",
+  "summary": "Sales invoices can now have lines, each with its own VAT rate (20%, 5%, 0% or exempt). The PDF follows the layout of the Sage invoices, with the logo, bank details and due date. Every invoice and credit note takes the next number from one shared run: set the next number under Finance › Sales › Invoice settings to carry on from Sage, and type in the bank details there too. 'Send to client' gives the invoice its number and emails it with the PDF from finance@ once you've checked the email. Once an invoice has been sent, only admins can change it. You can record part payments as they come in, and 'Raise a credit note' credits all of an invoice or part of it. Money owed and Cash flow now count only what's left to pay. Clients have a Sage account ref, which prints on their invoices.",
+  "link": "/finance"
+ },
+ {
   "key": "finance-invoice-search-parties",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

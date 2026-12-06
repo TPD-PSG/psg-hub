@@ -1,8 +1,12 @@
-// Finance invoice detail side panel.
-import type { Dispatch, SetStateAction } from "react";
+// Finance invoice detail side panel. Proper sales invoices (6 Dec 2026): its number, lines, PDF,
+// "Send to client", credit notes; payments (part or whole) for sales and purchase invoices.
+"use client";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { vatLabel } from "@/lib/salesInvoiceCore";
 import type { Invoice } from "./financeTypes";
-import { isOverdue } from "./financeTypes";
+import { inp, inpStyle, isOverdue } from "./financeTypes";
 
 type Props = {
   selectedInv: Invoice;
@@ -13,52 +17,235 @@ type Props = {
   confirmDelete: number | null;
   setConfirmDelete: Dispatch<SetStateAction<number | null>>;
   delInv: (id: number) => void;
+  onChanged?: () => void;
 };
+type Detail = Omit<Invoice, "lines" | "creditFor" | "client"> & {
+  number: string | null; kind: string; paidAmount: number; sentAt: string | null; sentTo: string | null;
+  lines: { id: number; description: string; quantity: number; unitPrice: number; vatRate: number }[];
+  payments: { id: number; amount: number; paidOn: string; method: string | null; note: string | null; by: { name: string } | null }[];
+  creditNotes: { id: number; number: string | null; status: string; netAmount: number; vatAmount: number; issueDate: string | null }[];
+  creditFor: { id: number; number: string | null; reference: string | null } | null;
+  client: { id: number; name: string; billingEmail: string | null } | null;
+};
+const today = () => new Date().toISOString().slice(0, 10);
+const label = "text-xs font-medium uppercase tracking-wider mb-2";
+const btn = "border py-2 px-3 rounded text-sm hover:bg-white/5 disabled:opacity-40";
 
-export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invStatuses, setInvStatus, openEditInv, confirmDelete, setConfirmDelete, delInv }: Props) {
+export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invStatuses, setInvStatus, openEditInv, confirmDelete, setConfirmDelete, delInv, onChanged }: Props) {
+  const [d, setD] = useState<Detail | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [pay, setPay] = useState<{ amount: string; paidOn: string; method: string; note: string } | null>(null);
+  const [credit, setCredit] = useState<{ amount: string; reason: string } | null>(null);
+  const [send, setSend] = useState<{ to: string; subject: string; body: string; from: string | null } | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/invoices/${selectedInv.id}`);
+    if (r.ok) setD(await r.json());
+  }, [selectedInv.id]);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/invoices/${selectedInv.id}`).then(r => (r.ok ? r.json() : null)).then(x => { if (live && x) setD(x); }).catch(() => {});
+    return () => { live = false; };
+  }, [selectedInv.id, selectedInv.status, selectedInv.netAmount, selectedInv.paidAmount]);
+
+  const inv = d ?? (selectedInv as Detail);
+  const sales = inv.type === "sales", isCredit = inv.kind === "credit";
+  const gross = Math.round((inv.netAmount + inv.vatAmount) * 100) / 100;
+  const paid = inv.paidAmount ?? 0;
+  const left = inv.status === "paid" ? 0 : Math.max(0, Math.round((gross - paid) * 100) / 100);
+  const overdue = !isCredit && isOverdue(inv.dueDate, inv.status);
+  const changed = async () => { await load(); onChanged?.(); };
+
+  async function call(what: string, url: string, init?: RequestInit) {
+    setBusy(what);
+    const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
+    setBusy(null);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { await alertDialog(j.error ?? "That didn't work"); return null; }
+    return j;
+  }
+  async function pdf() {
+    setBusy("pdf");
+    try { await (await import("@/lib/salesInvoicePdf")).downloadInvoicePDF(inv.id); }
+    catch (e) { await alertDialog(e instanceof Error ? e.message : "Couldn't make the PDF"); }
+    setBusy(null);
+  }
+  async function issue() {
+    if (!(await confirmDialog(`Give this ${isCredit ? "credit note" : "invoice"} the next number? Once it has one, only an admin can change it.`, { confirmLabel: "Give it a number" }))) return;
+    if (await call("issue", `/api/invoices/${inv.id}/issue`, { method: "POST" })) await changed();
+  }
+  async function openSend() {
+    if (!inv.number) {
+      if (!(await confirmDialog(`Sending gives this ${isCredit ? "credit note" : "invoice"} the next number. Once it has one, only an admin can change it.`, { confirmLabel: "Carry on" }))) return;
+      if (!(await call("issue", `/api/invoices/${inv.id}/issue`, { method: "POST" }))) return;
+      await changed();
+    }
+    const j = await call("send", `/api/invoices/${inv.id}/send`);
+    if (j) setSend({ to: j.to, subject: j.subject, body: j.body, from: j.from });
+  }
+  async function doSend() {
+    if (!send) return;
+    setBusy("sending");
+    let pdfB64 = "";
+    try { pdfB64 = await (await import("@/lib/salesInvoicePdf")).invoicePdfBase64(inv.id); }
+    catch { setBusy(null); await alertDialog("Couldn't make the PDF to attach"); return; }
+    setBusy(null);
+    const j = await call("sending", `/api/invoices/${inv.id}/send`, { method: "POST", body: JSON.stringify({ to: send.to, subject: send.subject, body: send.body, pdf: pdfB64 }) });
+    if (j) { setSend(null); await changed(); await alertDialog(`Sent to ${j.sentTo.join(", ")}${j.sentFrom !== "the Hub" ? ` from ${j.sentFrom}` : ""}.`); }
+  }
+  async function savePayment() {
+    if (!pay) return;
+    const j = await call("pay", `/api/invoices/${inv.id}/payments`, { method: "POST", body: JSON.stringify(pay) });
+    if (j) { setPay(null); await changed(); }
+  }
+  async function removePayment(pid: number) {
+    if (!(await confirmDialog("Take this payment off? Do this only if it was put in by mistake.", { danger: true, confirmLabel: "Take it off" }))) return;
+    if (await call("unpay", `/api/invoices/${inv.id}/payments/${pid}`, { method: "DELETE" })) await changed();
+  }
+  async function raiseCredit() {
+    if (!credit) return;
+    const j = await call("credit", `/api/invoices/${inv.id}/credit`, { method: "POST", body: JSON.stringify({ amount: credit.amount, reason: credit.reason }) });
+    if (j) { setCredit(null); await changed(); setSelectedInv(j); }
+  }
+
+  const statusPill = (() => {
+    if (isCredit) return { text: inv.number ? "Credit note" : "Draft credit note", color: "#a78bfa" };
+    if (inv.status === "paid") return { text: "Paid", color: "#10b981" };
+    if (paid > 0) return { text: `Part paid · ${fmt(left)} left`, color: "#f59e0b" };
+    const s = invStatuses.find(x => x.key === inv.status);
+    return { text: overdue ? "Overdue" : s?.label ?? inv.status, color: overdue ? "#ef4444" : s?.color ?? "#6b7280" };
+  })();
+
   return (
     <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-40" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
-      <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
-        <div>
-          <h2 className="font-semibold text-white">{selectedInv.party}</h2>
-          {selectedInv.reference && <div className="text-xs font-mono mt-0.5" style={{ color: "var(--psg-muted)" }}>{selectedInv.reference}</div>}
+      <div className="flex items-start justify-between px-5 py-4 border-b gap-3" style={{ borderColor: "var(--psg-card-border)" }}>
+        <div className="min-w-0">
+          <h2 className="font-semibold text-white truncate">{inv.party}</h2>
+          <div className="text-xs mt-0.5 flex flex-wrap gap-x-2" style={{ color: "var(--psg-muted)" }}>
+            {isCredit && <span>Credit note</span>}
+            <span className="font-mono">{inv.number ?? (sales ? "No number yet" : inv.reference ?? "")}</span>
+            {inv.number && inv.reference && <span>Their ref {inv.reference}</span>}
+            {inv.creditFor && <button onClick={() => setSelectedInv(inv.creditFor as unknown as Invoice)} className="text-blue-400 hover:text-blue-300">against {inv.creditFor.number ?? inv.creditFor.reference}</button>}
+          </div>
         </div>
-        <button onClick={() => setSelectedInv(null)} className="text-xl leading-none hover:text-white shrink-0" style={{ color: "var(--psg-muted)" }}>×</button>
+        <button onClick={() => setSelectedInv(null)} aria-label="Close" className="text-xl leading-none hover:text-white shrink-0" style={{ color: "var(--psg-muted)" }}>×</button>
       </div>
+
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
-        <div>
-          <div className="text-xs font-medium uppercase tracking-wider mb-2" style={{ color: "var(--psg-muted)" }}>Status</div>
-          <div className="flex flex-wrap gap-1">
-            {invStatuses.map(s => (
-              <button key={s.key} onClick={() => setInvStatus(selectedInv, s.key)} className="px-3 py-1 rounded-full text-xs font-medium transition-colors" style={{ backgroundColor: selectedInv.status === s.key ? s.color : s.color + "22", color: selectedInv.status === s.key ? "#fff" : s.color }}>
-                {s.label}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="px-3 py-1 rounded-full text-xs font-medium" style={{ backgroundColor: statusPill.color + "22", color: statusPill.color }}>{statusPill.text}</span>
+          {inv.sentAt && <span className="text-xs" style={{ color: "var(--psg-muted)" }}>Emailed {fmtDate(inv.sentAt)}{d?.sentTo ? ` to ${d.sentTo}` : ""}</span>}
+        </div>
+
+        {/* Lines and totals */}
+        <div className="rounded-lg border p-4 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
+          {d?.lines?.length ? d.lines.map(l => (
+            <div key={l.id} className="flex justify-between gap-3 text-sm">
+              <span className="text-white min-w-0">{l.description}<span className="text-xs ml-1" style={{ color: "var(--psg-muted)" }}>{l.quantity !== 1 ? `${l.quantity} × ${fmt(l.unitPrice)} · ` : ""}{vatLabel(l.vatRate)}</span></span>
+              <span className="text-white shrink-0">{fmt(Math.round(l.quantity * l.unitPrice * 100) / 100)}</span>
+            </div>
+          )) : <div className="text-sm text-white">{inv.description}</div>}
+          <div className="border-t pt-2 space-y-1" style={{ borderColor: "var(--psg-card-border)" }}>
+            <div className="flex justify-between text-sm"><span style={{ color: "var(--psg-muted)" }}>Net</span><span className="text-white">{fmt(inv.netAmount)}</span></div>
+            <div className="flex justify-between text-sm"><span style={{ color: "var(--psg-muted)" }}>VAT</span><span className="text-white">{fmt(inv.vatAmount)}</span></div>
+            <div className="flex justify-between"><span className="font-semibold text-white">{isCredit ? "Total credit" : "Total"}</span><span className="font-bold text-white text-base">{fmt(gross)}</span></div>
+            {!isCredit && paid > 0 && inv.status !== "paid" && <div className="flex justify-between text-sm"><span style={{ color: "var(--psg-muted)" }}>Paid and credited</span><span className="text-white">−{fmt(paid)}</span></div>}
+            {!isCredit && inv.status !== "paid" && <div className="flex justify-between text-sm font-medium"><span style={{ color: "#f59e0b" }}>Left to {sales ? "come in" : "pay"}</span><span style={{ color: "#f59e0b" }}>{fmt(left)}</span></div>}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          {inv.production && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Production</div><div className="text-white">{inv.production}</div></div>}
+          {inv.issueDate && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Issued</div><div className="text-white">{fmtDate(inv.issueDate)}</div></div>}
+          {inv.dueDate && !isCredit && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Due</div><div style={{ color: overdue ? "#ef4444" : "white" }}>{overdue && "⚠ "}{fmtDate(inv.dueDate)}</div></div>}
+        </div>
+
+        {/* Payments */}
+        {!isCredit && (
+          <div>
+            <div className={label} style={{ color: "var(--psg-muted)" }}>Payments</div>
+            {d?.payments?.length ? (
+              <div className="space-y-1.5">
+                {d.payments.map(p => (
+                  <div key={p.id} className="flex items-center justify-between gap-2 text-sm group">
+                    <span className="text-white">{fmt(p.amount)} <span className="text-xs" style={{ color: "var(--psg-muted)" }}>on {fmtDate(p.paidOn)}{p.method ? ` · ${p.method}` : ""}{p.note ? ` · ${p.note}` : ""}{p.by ? ` · ${p.by.name}` : ""}</span></span>
+                    <button onClick={() => removePayment(p.id)} className="text-xs text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100">Remove</button>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>{inv.status === "paid" ? "Marked paid before payments were recorded." : "None yet."}</p>}
+            {left > 0 && !pay && <button onClick={() => setPay({ amount: String(left), paidOn: today(), method: "bank", note: "" })} className="mt-2 text-xs text-blue-400 hover:text-blue-300">+ Record a payment</button>}
+            {pay && (
+              <div className="mt-2 rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs" style={{ color: "var(--psg-muted)" }}>Amount (£)<input type="number" step="0.01" min="0" className={inp} style={inpStyle} value={pay.amount} onChange={e => setPay({ ...pay, amount: e.target.value })} /></label>
+                  <label className="text-xs" style={{ color: "var(--psg-muted)" }}>Paid on<input type="date" max={today()} className={inp} style={inpStyle} value={pay.paidOn} onChange={e => setPay({ ...pay, paidOn: e.target.value })} /></label>
+                  <label className="text-xs" style={{ color: "var(--psg-muted)" }}>How<select className={inp} style={inpStyle} value={pay.method} onChange={e => setPay({ ...pay, method: e.target.value })}>
+                    <option value="bank">Bank transfer</option><option value="card">Card</option><option value="cheque">Cheque</option><option value="cash">Cash</option><option value="other">Other</option>
+                  </select></label>
+                  <label className="text-xs" style={{ color: "var(--psg-muted)" }}>Note<input className={inp} style={inpStyle} value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} placeholder="optional" /></label>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={savePayment} disabled={busy === "pay"} className="text-white px-3 py-1.5 rounded text-sm font-medium" style={{ backgroundColor: "#10b981" }}>Save payment</button>
+                  <button onClick={() => setPay(null)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Credit notes */}
+        {sales && !isCredit && inv.number && (
+          <div>
+            <div className={label} style={{ color: "var(--psg-muted)" }}>Credit notes</div>
+            {d?.creditNotes?.length ? d.creditNotes.map(c => (
+              <button key={c.id} onClick={() => setSelectedInv(c as unknown as Invoice)} className="flex w-full justify-between text-sm hover:bg-white/5 rounded px-1 -mx-1">
+                <span className="text-white">{c.number ?? "Draft credit note"}</span><span className="text-white">−{fmt(c.netAmount + c.vatAmount)}</span>
               </button>
-            ))}
+            )) : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>None.</p>}
+            {!credit && <button onClick={() => setCredit({ amount: "", reason: "" })} className="mt-2 text-xs text-blue-400 hover:text-blue-300">+ Raise a credit note</button>}
+            {credit && (
+              <div className="mt-2 rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
+                <label className="block text-xs" style={{ color: "var(--psg-muted)" }}>Why<input className={inp} style={inpStyle} value={credit.reason} onChange={e => setCredit({ ...credit, reason: e.target.value })} placeholder="e.g. one day's crew cancelled" /></label>
+                <label className="block text-xs" style={{ color: "var(--psg-muted)" }}>Amount to credit, inc. VAT (£): blank for all of it<input type="number" step="0.01" min="0" className={inp} style={inpStyle} value={credit.amount} onChange={e => setCredit({ ...credit, amount: e.target.value })} placeholder={fmt(gross)} /></label>
+                <p className="text-xs" style={{ color: "var(--psg-muted)" }}>It starts as a draft: check it, then give it a number or send it.</p>
+                <div className="flex gap-2">
+                  <button onClick={raiseCredit} disabled={busy === "credit"} className="text-white px-3 py-1.5 rounded text-sm font-medium" style={{ backgroundColor: "var(--psg-blue)" }}>Make the draft</button>
+                  <button onClick={() => setCredit(null)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-        <div className="rounded-lg p-4 space-y-2 border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }}>
-          <div className="flex justify-between text-sm"><span style={{ color: "var(--psg-muted)" }}>Net</span><span className="text-white font-medium">{fmt(selectedInv.netAmount)}</span></div>
-          {selectedInv.vatAmount > 0 && <div className="flex justify-between text-sm"><span style={{ color: "var(--psg-muted)" }}>VAT</span><span className="text-white">{fmt(selectedInv.vatAmount)}</span></div>}
-          <div className="flex justify-between text-sm border-t pt-2" style={{ borderColor: "var(--psg-card-border)" }}>
-            <span className="font-medium text-white">Total</span>
-            <span className="font-bold text-white text-base">{fmt(selectedInv.netAmount + selectedInv.vatAmount)}</span>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Description</div><div className="text-sm text-white">{selectedInv.description}</div></div>
-          {selectedInv.production && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Production</div><div className="text-sm text-white">{selectedInv.production}</div></div>}
-          {selectedInv.issueDate && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Issue date</div><div className="text-sm text-white">{fmtDate(selectedInv.issueDate)}</div></div>}
-          {selectedInv.dueDate && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Due date</div><div className="text-sm" style={{ color: isOverdue(selectedInv.dueDate, selectedInv.status) ? "#ef4444" : "white" }}>{isOverdue(selectedInv.dueDate, selectedInv.status) && "⚠ "}{fmtDate(selectedInv.dueDate)}</div></div>}
-        </div>
-        {selectedInv.notes && <div><div className="text-xs font-medium uppercase tracking-wider mb-1" style={{ color: "var(--psg-muted)" }}>Notes</div><p className="text-sm" style={{ color: "var(--psg-muted)" }}>{selectedInv.notes}</p></div>}
+        )}
+
+        {inv.notes && <div><div className={label} style={{ color: "var(--psg-muted)" }}>Notes</div><p className="text-sm whitespace-pre-wrap" style={{ color: "var(--psg-muted)" }}>{inv.notes}</p></div>}
       </div>
-      <div className="px-5 py-4 border-t flex gap-2" style={{ borderColor: "var(--psg-card-border)" }}>
-        <button onClick={() => openEditInv(selectedInv)} className="flex-1 border py-2 rounded text-sm hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>
-        {selectedInv.status !== "paid" && <button onClick={() => setInvStatus(selectedInv, "paid")} className="flex-1 text-white py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "#10b981" }}>Mark Paid</button>}
-        {confirmDelete === selectedInv.id ? (
-          <><button onClick={() => delInv(selectedInv.id)} className="border py-2 px-3 rounded text-sm text-red-400" style={{ borderColor: "rgba(239,68,68,0.3)" }}>Yes, delete</button><button onClick={() => setConfirmDelete(null)} className="border py-2 px-3 rounded text-sm" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button></>
+
+      {/* Send to the client */}
+      {send && (
+        <div className="border-t p-4 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
+          <div className="text-sm font-semibold text-white">Email {isCredit ? "credit note" : "invoice"} {inv.number}</div>
+          <p className="text-xs" style={{ color: "var(--psg-muted)" }}>{send.from ? `Sent from ${send.from}` : "Sent from the Hub, replies to you"}, with the PDF attached. Check it before sending.</p>
+          <input aria-label="To" className={inp} style={inpStyle} value={send.to} onChange={e => setSend({ ...send, to: e.target.value })} placeholder="accounts@client.com (commas for more)" />
+          <input aria-label="Subject" className={inp} style={inpStyle} value={send.subject} onChange={e => setSend({ ...send, subject: e.target.value })} />
+          <textarea aria-label="Message" rows={7} className={inp} style={inpStyle} value={send.body} onChange={e => setSend({ ...send, body: e.target.value })} />
+          <div className="flex gap-2">
+            <button onClick={doSend} disabled={!!busy} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy === "sending" ? "Sending…" : "Send"}</button>
+            <button onClick={() => setSend(null)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      <div className="px-5 py-4 border-t flex flex-wrap gap-2" style={{ borderColor: "var(--psg-card-border)" }}>
+        {sales && <button onClick={pdf} disabled={!!busy} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>{busy === "pdf" ? "Making PDF…" : "PDF"}</button>}
+        {sales && !send && <button onClick={openSend} disabled={!!busy} className="text-white py-2 px-3 rounded text-sm font-medium hover:opacity-90 disabled:opacity-40" style={{ backgroundColor: "var(--psg-blue)" }}>{inv.sentAt ? "Send again" : "Send to client"}</button>}
+        {sales && !inv.number && <button onClick={issue} disabled={!!busy} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }} title="For one you'll post or send yourself">Give it a number</button>}
+        <button onClick={() => openEditInv(inv)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>
+        {!isCredit && inv.status !== "paid" && <button onClick={() => setInvStatus(inv, "paid")} className="text-white py-2 px-3 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "#10b981" }}>Mark paid{paid > 0 ? ` (${fmt(left)})` : ""}</button>}
+        {confirmDelete === inv.id ? (
+          <><button onClick={() => delInv(inv.id)} className="border py-2 px-3 rounded text-sm text-red-400" style={{ borderColor: "rgba(239,68,68,0.3)" }}>{inv.number ? `Yes, delete ${inv.number}` : "Yes, delete"}</button><button onClick={() => setConfirmDelete(null)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button></>
         ) : (
-          <button onClick={() => setConfirmDelete(selectedInv.id)} className="border py-2 px-3 rounded text-sm text-red-400 hover:bg-red-900/20" style={{ borderColor: "rgba(239,68,68,0.3)" }}>Delete</button>
+          <button onClick={() => setConfirmDelete(inv.id)} className="border py-2 px-3 rounded text-sm text-red-400 hover:bg-red-900/20" style={{ borderColor: "rgba(239,68,68,0.3)" }}>Delete</button>
         )}
       </div>
     </div>

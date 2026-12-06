@@ -1,6 +1,8 @@
 // Finance new/edit invoice form modal.
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import { BLANK_INV, PURCHASE_STATUSES, SALES_STATUSES, inp, inpStyle } from "./financeTypes";
+import { BLANK_INV, PURCHASE_STATUSES, SALES_STATUSES, inp, inpStyle, type InvoiceLine } from "./financeTypes";
+import { VAT_RATES, lineNet, lineTotals } from "@/lib/salesInvoiceCore";
+import { fmtMoney } from "@/lib/format";
 
 type Props = {
   invForm: typeof BLANK_INV & { id?: number };
@@ -17,6 +19,27 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
     fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then((l: { id: number; name: string; archived?: boolean }[]) => { if (live) setEntities(l.filter(e => !e.archived || e.id === invForm.entityId)); }).catch(() => {});
     return () => { live = false; };
   }, [invForm.entityId]);
+  // Editing: load its lines (6 Dec 2026)
+  useEffect(() => {
+    if (!invForm.id || invForm.type !== "sales") return;
+    let live = true;
+    fetch(`/api/invoices/${invForm.id}`).then(r => (r.ok ? r.json() : null)).then(d => {
+      if (live && d?.lines) setInvForm(f => ({ ...f, lines: d.lines.map((l: InvoiceLine) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate })) }));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [invForm.id, invForm.type, setInvForm]);
+  const lines = invForm.lines ?? [];
+  const setLine = (i: number, patch: Partial<InvoiceLine>) => setInvForm(f => ({ ...f, lines: (f.lines ?? []).map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
+  const addLine = () => setInvForm(f => {
+    const ls = f.lines ?? [];
+    // The first line starts from what was typed as one figure
+    const first = !ls.length && Number(f.netAmount) > 0
+      ? { description: f.description ?? "", quantity: 1, unitPrice: Number(f.netAmount), vatRate: Number(f.netAmount) > 0 && Number(f.vatAmount) === 0 ? 0 : 20 }
+      : null;
+    return { ...f, lines: [...ls, first ?? { description: "", quantity: 1, unitPrice: "", vatRate: 20 }] };
+  });
+  const num = (v: number | string) => Number(v) || 0;
+  const totals = lineTotals(lines.map(l => ({ description: l.description, quantity: num(l.quantity), unitPrice: num(l.unitPrice), vatRate: l.vatRate })));
   // Clients (sales) or suppliers (purchase) to pick from, with their payment terms (6 Dec 2026)
   const [parties, setParties] = useState<{ id: number; name: string; also: string | null; termsDays: number | null }[]>([]);
   useEffect(() => {
@@ -49,7 +72,7 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
   }
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-      <div className="rounded-xl shadow-2xl w-full max-w-lg border" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+      <div className="rounded-xl shadow-2xl w-full max-w-2xl border" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
         <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
           <h2 className="font-semibold text-white">{invForm.id ? "Edit Invoice" : `New ${invForm.type === "sales" ? "Sales" : "Purchase"} Invoice`}</h2>
           <button onClick={() => setShowForm(false)} className="text-xl leading-none hover:text-white" style={{ color: "var(--psg-muted)" }}>×</button>
@@ -94,6 +117,34 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
               <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Production</label>
               <input className={inp} style={inpStyle} value={invForm.production ?? ""} onChange={e => setInvForm(f => ({ ...f, production: e.target.value }))} placeholder="e.g. Curious Incident UK Tour" />
             </div>
+            {invForm.type === "sales" && lines.length > 0 ? (
+              <div>
+                <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Lines</label>
+                <div className="space-y-2">
+                  {lines.map((l, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_64px_96px_84px_80px_24px] gap-2 items-center">
+                      <input aria-label="Line description" required className={inp} style={inpStyle} value={l.description} onChange={e => setLine(i, { description: e.target.value })} placeholder="What it's for" />
+                      <input aria-label="Quantity" type="number" step="any" className={inp} style={inpStyle} value={l.quantity} onChange={e => setLine(i, { quantity: e.target.value })} />
+                      <input aria-label="Unit price (£)" type="number" step="0.01" className={inp} style={inpStyle} value={l.unitPrice} onChange={e => setLine(i, { unitPrice: e.target.value })} placeholder="£" />
+                      <select aria-label="VAT rate" className={inp} style={inpStyle} value={l.vatRate} onChange={e => setLine(i, { vatRate: Number(e.target.value) })}>
+                        {VAT_RATES.map(v => <option key={v.rate} value={v.rate}>{v.label}</option>)}
+                      </select>
+                      <span className="text-right text-sm text-white">{fmtMoney(lineNet({ quantity: num(l.quantity), unitPrice: num(l.unitPrice) }))}</span>
+                      <button type="button" aria-label="Remove line" onClick={() => setInvForm(f => ({ ...f, lines: (f.lines ?? []).filter((_, j) => j !== i) }))} className="text-red-400 hover:text-red-300">×</button>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-start justify-between mt-2">
+                  <button type="button" onClick={addLine} className="text-xs text-blue-400 hover:text-blue-300">+ Add a line</button>
+                  <div className="text-sm text-right space-y-0.5" style={{ color: "var(--psg-muted)" }}>
+                    <div>Net <span className="text-white">{fmtMoney(totals.net)}</span></div>
+                    {totals.split.map(sp => <div key={sp.rate}>VAT {sp.label} <span className="text-white">{fmtMoney(sp.vat)}</span></div>)}
+                    <div className="font-semibold text-white">Total {fmtMoney(totals.gross)}</div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Net Amount (£)</label>
@@ -104,6 +155,9 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
                 <input type="number" step="0.01" min="0" className={inp} style={inpStyle} value={invForm.vatAmount ?? 0} onChange={e => setInvForm(f => ({ ...f, vatAmount: Number(e.target.value) }))} />
               </div>
             </div>
+                {invForm.type === "sales" && <button type="button" onClick={addLine} className="text-xs text-blue-400 hover:text-blue-300">+ Put it in lines (quantity, price, VAT rate)</button>}
+              </>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Issue Date</label>

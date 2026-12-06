@@ -117,13 +117,15 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
     reloadAll();
   }
   async function delInv(id: number) {
-    await fetch(`/api/invoices/${id}`, { method: "DELETE" });
+    const r = await fetch(`/api/invoices/${id}`, { method: "DELETE" });
+    if (!r.ok) { setConfirmDelete(null); await alertDialog((await r.json().catch(() => ({}))).error ?? "Couldn't delete it"); return; }
     if (selectedInv?.id === id) setSelectedInv(null);
     setConfirmDelete(null);
     reloadAll();
   }
   async function setInvStatus(inv: Invoice, status: string) {
-    await fetch(`/api/invoices/${inv.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+    const r = await fetch(`/api/invoices/${inv.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+    if (!r.ok) await alertDialog((await r.json().catch(() => ({}))).error ?? "Couldn't change it");
     reloadAll();
   }
 
@@ -199,8 +201,8 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
 
   const invStatuses = tab === "purchase" ? PURCHASE_STATUSES : SALES_STATUSES;
 
-  const outstanding = invoices.filter(i => i.type === "sales" && i.status !== "paid").reduce((s, i) => s + i.netAmount + i.vatAmount, 0);
-  const owed = invoices.filter(i => i.type === "purchase" && i.status !== "paid").reduce((s, i) => s + i.netAmount + i.vatAmount, 0);
+  const outstanding = invoices.filter(i => i.type === "sales" && i.kind !== "credit" && i.status !== "paid").reduce((s, i) => s + i.netAmount + i.vatAmount - (i.paidAmount ?? 0), 0);
+  const owed = invoices.filter(i => i.type === "purchase" && i.kind !== "credit" && i.status !== "paid").reduce((s, i) => s + i.netAmount + i.vatAmount - (i.paidAmount ?? 0), 0);
   const expTotal = expenses.filter(e => e.status !== "paid").reduce((s, e) => s + e.netAmount + e.vatAmount, 0);
   const overdueCount = invoices.filter(i => i.status !== "paid" && isOverdue(i.dueDate, i.status)).length;
 
@@ -291,7 +293,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
 
       {/* Invoice detail panel */}
       {selectedInv && (
-        <InvoiceDetailPanel selectedInv={selectedInv} setSelectedInv={setSelectedInv} invStatuses={invStatuses} setInvStatus={setInvStatus} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} />
+        <InvoiceDetailPanel selectedInv={selectedInv} setSelectedInv={setSelectedInv} invStatuses={invStatuses} setInvStatus={setInvStatus} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} onChanged={reloadAll} />
       )}
 
       {/* Expense detail panel */}

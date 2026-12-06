@@ -15,7 +15,7 @@ type Invoice = { id: number; reference: string | null; description: string; netA
 type Production = { id: number; name: string; status: string; startDate: string | null; endDate: string | null; archived: boolean; pmFee?: number | null; entity: { name: string } | null };
 export type ClientDetail = {
   id: number; name: string; type: string; website: string | null; address: string | null; notes: string | null;
-  billingName: string | null; billingAddress: string | null; billingEmail: string | null; paymentTermsDays?: number | null;
+  billingName: string | null; billingAddress: string | null; billingEmail: string | null; paymentTermsDays?: number | null; accountRef?: string | null;
   targetAccount: boolean; targetOwnerId: number | null; targetOwner: { id: number; name: string } | null; targetSource: string | null;
   contacts: Contact[]; opportunities: Opportunity[]; productions: Production[]; invoices: Invoice[] | null;
 };
@@ -234,7 +234,7 @@ export default function ClientView({ initial, users }: { initial: ClientDetail; 
             <div>
               <div className="text-xs uppercase tracking-wide mb-1" style={{ color: "var(--psg-muted)" }}>Billing</div>
               <p className="whitespace-pre-wrap text-white">{[c.billingName, c.billingAddress, c.billingEmail].filter(Boolean).join("\n")}</p>
-              <p className="mt-1 text-xs" style={{ color: "var(--psg-muted)" }}>Pays in {c.paymentTermsDays ?? 30} days{c.paymentTermsDays == null ? " (the usual)" : ""}</p>
+              <p className="mt-1 text-xs" style={{ color: "var(--psg-muted)" }}>Pays in {c.paymentTermsDays ?? 30} days{c.paymentTermsDays == null ? " (the usual)" : ""}{c.accountRef ? ` · Sage ref ${c.accountRef}` : ""}</p>
             </div>
           )}
         </section>

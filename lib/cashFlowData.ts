@@ -16,8 +16,8 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
   const recent = new Date(today.getTime() - 180 * DAY);
   const [invoices, fees, hires, flags, pos, expenses, items] = await Promise.all([
     prisma.companyInvoice.findMany({
-      where: { status: { notIn: ["draft", "paid"] } },
-      select: { id: true, type: true, party: true, reference: true, netAmount: true, vatAmount: true, issueDate: true, dueDate: true, createdAt: true, entityId: true, rentalHire: { select: { entityId: true } } },
+      where: { kind: "invoice", status: { notIn: ["draft", "paid"] } },
+      select: { id: true, type: true, party: true, reference: true, number: true, netAmount: true, vatAmount: true, paidAmount: true, issueDate: true, dueDate: true, createdAt: true, entityId: true, rentalHire: { select: { entityId: true } } },
     }),
     prisma.feeStage.findMany({
       where: { paidAt: null, amount: { gt: 0 } },
@@ -62,7 +62,7 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
     const date = expectedOn(i.dueDate, i.issueDate ?? i.createdAt);
     if (!date) continue;
     const sales = i.type === "sales";
-    add({ date, amount: i.netAmount + i.vatAmount, dir: sales ? "in" : "out", group: sales ? "Sales invoices" : "Purchase invoices", label: `${i.party}${i.reference ? ` · ${i.reference}` : ""}`, entityId: i.entityId ?? i.rentalHire?.entityId ?? null, link: `/finance${sales ? "" : "?tab=purchase"}` });
+    add({ date, amount: i.netAmount + i.vatAmount - i.paidAmount, dir: sales ? "in" : "out", group: sales ? "Sales invoices" : "Purchase invoices", label: `${i.party}${i.number || i.reference ? ` · ${i.number ?? i.reference}` : ""}`, entityId: i.entityId ?? i.rentalHire?.entityId ?? null, link: `/finance${sales ? "" : "?tab=purchase"}` });
   }
   for (const f of fees) {
     if (f.production.archived) continue;

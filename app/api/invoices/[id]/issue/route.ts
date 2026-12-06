@@ -1,0 +1,28 @@
+// Gives a sales invoice or credit note the next number in the shared run (6 Dec 2026). No issue date
+// yet: today; no due date yet: the issue date plus the client's terms. A credit note counts against
+// its invoice from here on. POST
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireFinanceStaff } from "@/lib/emailedInvoices";
+import { issueNumber, settle } from "@/lib/salesInvoices";
+import { dueFrom } from "@/lib/invoiceParties";
+
+export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const who = await requireFinanceStaff();
+  if ("error" in who) return who.error;
+  const inv = await prisma.companyInvoice.findUnique({
+    where: { id: Number((await params).id) },
+    select: { id: true, type: true, kind: true, number: true, issueDate: true, dueDate: true, netAmount: true, vatAmount: true, creditForId: true, client: { select: { paymentTermsDays: true } }, _count: { select: { lines: true } } },
+  });
+  if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (inv.type !== "sales") return NextResponse.json({ error: "Only sales invoices and credit notes get our numbers" }, { status: 400 });
+  if (!inv.number && inv.netAmount + inv.vatAmount <= 0) return NextResponse.json({ error: "Put in what it's for and how much first" }, { status: 400 });
+  const number = await issueNumber(inv.id);
+  const issueDate = inv.issueDate ?? new Date(new Date().toISOString().slice(0, 10));
+  await prisma.companyInvoice.update({
+    where: { id: inv.id },
+    data: { issueDate, dueDate: inv.kind === "credit" ? null : inv.dueDate ?? dueFrom(issueDate, inv.client?.paymentTermsDays), ...(inv.kind === "credit" ? { status: "sent" } : {}) },
+  });
+  if (inv.creditForId) await settle(inv.creditForId);
+  return NextResponse.json({ number });
+}

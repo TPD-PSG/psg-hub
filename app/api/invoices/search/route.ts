@@ -22,15 +22,17 @@ export async function GET(req: NextRequest) {
 
   const q = (p.get("q") ?? "").trim().slice(0, 100);
   if (q) {
-    const or: Prisma.CompanyInvoiceWhereInput[] = ["party", "reference", "description", "production", "notes"].map(f => ({ [f]: { contains: q } }));
+    const or: Prisma.CompanyInvoiceWhereInput[] = ["party", "number", "reference", "description", "production", "notes"].map(f => ({ [f]: { contains: q } }));
     or.push(type === "sales" ? { client: { name: { contains: q } } } : { supplier: { name: { contains: q } } });
     const n = Number(q.replace(/[£,\s]/g, ""));
     if (q.replace(/[£,\s]/g, "") !== "" && Number.isFinite(n)) or.push({ netAmount: n }, { vatAmount: n });
     and.push({ OR: or });
   }
   const status = p.get("status");
-  if (status === "overdue") and.push({ OR: [{ status: "overdue" }, { status: { not: "paid" }, dueDate: { lt: now } }] });
-  else if (status === "unpaid") and.push({ status: { not: "paid" } });
+  if (status === "overdue") and.push({ kind: "invoice", OR: [{ status: "overdue" }, { status: { not: "paid" }, dueDate: { lt: now } }] });
+  else if (status === "unpaid") and.push({ kind: "invoice", status: { not: "paid" } });
+  else if (status === "part") and.push({ kind: "invoice", status: { not: "paid" }, paidAmount: { gt: 0 } });
+  else if (status === "credit") and.push({ kind: "credit" });
   else if (status && status !== "all") and.push({ status });
   const entityId = Number(p.get("entityId"));
   if (Number.isInteger(entityId) && entityId > 0) and.push({ entityId });
@@ -50,18 +52,21 @@ export async function GET(req: NextRequest) {
     : [{ issueDate: { sort: "desc", nulls: "first" } }, { id: "desc" }];
   const skip = Math.max(0, Math.min(100000, Number(p.get("skip")) || 0));
 
-  const [items, total, sums, unpaid] = await Promise.all([
+  const [items, total, sums, credits, unpaid] = await Promise.all([
     prisma.companyInvoice.findMany({
       where, orderBy, skip, take: PAGE,
-      include: { client: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } }, entity: { select: { id: true, name: true, shortName: true } } },
+      include: { client: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } }, entity: { select: { id: true, name: true, shortName: true } }, creditFor: { select: { id: true, number: true } } },
     }),
     prisma.companyInvoice.count({ where }),
-    prisma.companyInvoice.aggregate({ where, _sum: { netAmount: true, vatAmount: true } }),
-    prisma.companyInvoice.aggregate({ where: { AND: [...and, { status: { not: "paid" } }] }, _sum: { netAmount: true, vatAmount: true } }),
+    prisma.companyInvoice.aggregate({ where: { AND: [...and, { kind: "invoice" }] }, _sum: { netAmount: true, vatAmount: true } }),
+    // Credit notes count as minus
+    prisma.companyInvoice.aggregate({ where: { AND: [...and, { kind: "credit" }] }, _sum: { netAmount: true, vatAmount: true } }),
+    // What's still to come in or pay: each unpaid invoice less its part payments and credit notes
+    prisma.companyInvoice.aggregate({ where: { AND: [...and, { kind: "invoice", status: { not: "paid" } }] }, _sum: { netAmount: true, vatAmount: true, paidAmount: true } }),
   ]);
-  const net = sums._sum.netAmount ?? 0, vat = sums._sum.vatAmount ?? 0;
+  const net = (sums._sum.netAmount ?? 0) - (credits._sum.netAmount ?? 0), vat = (sums._sum.vatAmount ?? 0) - (credits._sum.vatAmount ?? 0);
   return NextResponse.json({
     items, total, more: skip + items.length < total, page: PAGE,
-    sums: { net: r2(net), vat: r2(vat), gross: r2(net + vat), unpaid: r2((unpaid._sum.netAmount ?? 0) + (unpaid._sum.vatAmount ?? 0)) },
+    sums: { net: r2(net), vat: r2(vat), gross: r2(net + vat), unpaid: r2((unpaid._sum.netAmount ?? 0) + (unpaid._sum.vatAmount ?? 0) - (unpaid._sum.paidAmount ?? 0)) },
   });
 }

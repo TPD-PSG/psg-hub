@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { money, toDate } from "@/lib/parse";
 import { dueFrom, resolveParty } from "@/lib/invoiceParties";
+import { cleanLines } from "@/lib/salesInvoiceCore";
+import { saveLines } from "@/lib/salesInvoices";
 const entityOf = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
 
 export async function GET() {
@@ -25,8 +27,11 @@ export async function POST(req: NextRequest) {
   // Who it's with: the picked client or supplier, or a typed name that matches one (6 Dec 2026)
   const who = await resolveParty(body.type, body.party, body.type === "sales" ? body.clientId : body.supplierId);
   if ("error" in who) return NextResponse.json({ error: who.error }, { status: 400 });
+  // Lines (6 Dec 2026): when there are any, net and VAT come from them
+  const lines = cleanLines(body.lines);
+  if ("error" in lines) return NextResponse.json({ error: lines.error }, { status: 400 });
   const issueDate = toDate(body.issueDate) ?? null;
-  const invoice = await prisma.companyInvoice.create({
+  const created = await prisma.companyInvoice.create({
     data: {
       type: body.type,
       reference: body.reference || null,
@@ -46,5 +51,8 @@ export async function POST(req: NextRequest) {
       paidAt: body.status === "paid" ? new Date() : null,
     },
   });
+  const invoice = (await saveLines(created.id, lines)) ?? created;
+  // Added as already paid: it's paid in full
+  if (invoice.status === "paid") return NextResponse.json(await prisma.companyInvoice.update({ where: { id: invoice.id }, data: { paidAmount: Math.round((invoice.netAmount + invoice.vatAmount) * 100) / 100 } }));
   return NextResponse.json(invoice);
 }

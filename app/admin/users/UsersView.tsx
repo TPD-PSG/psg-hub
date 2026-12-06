@@ -39,7 +39,7 @@ const MODULES = [
   { key: "fun", label: "Fun Corner" },
 ];
 
-type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean };
+type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean };
 export type User = {
   id: number; name: string; email: string; role: string; avatarUrl?: string | null;
   color?: string | null; permissions: string | null; createdAt: string; costDayRate?: number | null; homeEntityId?: number | null; clientId?: number | null;
@@ -517,10 +517,22 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                     <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Module Access</div>
                     <div className="space-y-2">
                       {MODULES.map((m) => (
-                        <label key={m.key} className="flex items-center gap-3 cursor-pointer">
-                          <input type="checkbox" checked={perms.modules.includes(m.key)} onChange={() => toggleModule(m.key)} className="w-4 h-4 rounded" />
-                          <span className="text-sm">{m.label}</span>
-                        </label>
+                        <div key={m.key}>
+                          <label className="flex items-center gap-3 cursor-pointer">
+                            <input type="checkbox" checked={perms.modules.includes(m.key)} onChange={() => toggleModule(m.key)} className="w-4 h-4 rounded" />
+                            <span className="text-sm">{m.label}</span>
+                          </label>
+                          {/* "View only" Finance (6 Dec 2026): sees it all and downloads, changes nothing */}
+                          {m.key === "finance" && perms.modules.includes("finance") && (
+                            <label className="flex items-start gap-3 cursor-pointer ml-7 mt-1.5">
+                              <input type="checkbox" checked={!!perms.financeViewOnly} onChange={e => setPerms(p => ({ ...p, financeViewOnly: e.target.checked }))} className="w-4 h-4 rounded mt-0.5" />
+                              <div>
+                                <div className="text-sm">View only</div>
+                                <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Sees all of Finance and can download, but can&apos;t add, change, approve or pay anything.</div>
+                              </div>
+                            </label>
+                          )}
+                        </div>
                       ))}
                     </div>
                   </div>

@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
-import { canAccess, parsePerms } from "@/lib/permissions";
+import { financeLevel } from "@/lib/permissions";
 import { approve, askForApproval, mayApprove, tellFinanceOfQuery } from "@/lib/purchaseApproval";
 import { logInvoice } from "@/lib/invoiceHistory";
 
@@ -14,11 +14,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const u = session.user as { id?: string; role?: string; permissions?: string | null; name?: string | null };
   const user = { id: Number(u.id), role: u.role ?? "", permissions: u.permissions ?? null };
-  const finance = user.role === "admin" || (user.role === "member" && canAccess(parsePerms(user.permissions), "finance", user.role));
+  const finance = financeLevel(user.role, user.permissions) === "full"; // view-only Finance can't send back or pass on
   const id = Number((await params).id);
   const inv = Number.isInteger(id) ? await prisma.companyInvoice.findUnique({ where: { id }, select: { id: true, type: true, status: true, approval: true, approverId: true, approveProductionId: true } }) : null;
   if (!inv || inv.type !== "purchase") return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!(await mayApprove(user, inv))) return NextResponse.json({ error: "It's not yours to approve" }, { status: 403 });
+  if (!(await mayApprove(user, inv, { act: true }))) return NextResponse.json({ error: "It's not yours to approve" }, { status: 403 });
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 1000) : null;
   if (inv.status === "void") return NextResponse.json({ error: "It's been voided, so there's nothing to approve" }, { status: 409 });

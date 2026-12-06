@@ -4,6 +4,7 @@ import UserAvatar from "@/components/UserAvatar";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 import type { Expense, Invoice } from "./financeTypes";
 import { EXPENSE_STATUSES } from "./financeTypes";
+import { useFinanceViewOnly } from "./viewOnly";
 import StatusBadge from "./StatusBadge";
 
 type Props = {
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export default function ExpensesTable({ visibleExp, setSelectedInv, setSelectedExp, openEditExp, confirmDelete, setConfirmDelete, delExp }: Props) {
+  const viewOnly = useFinanceViewOnly();
   return (
     <div className="rounded-lg border overflow-hidden" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <table className="w-full text-sm">
@@ -52,14 +54,14 @@ export default function ExpensesTable({ visibleExp, setSelectedInv, setSelectedE
               <td className="px-4 py-3 text-right font-medium text-white">{fmt(exp.netAmount + exp.vatAmount)}</td>
               <td className="px-4 py-3"><StatusBadge status={exp.status} statuses={EXPENSE_STATUSES} /></td>
               <td className="px-4 py-3 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-                <div className="flex gap-3 items-center">
+                {(!viewOnly || exp.status === "pending") && <div className="flex gap-3 items-center">
                   <button onClick={() => openEditExp(exp)} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>
                   {confirmDelete === exp.id ? (
                     <><button onClick={() => delExp(exp.id)} className="text-xs text-red-400 hover:text-red-300">Yes</button><button onClick={() => setConfirmDelete(null)} className="text-xs" style={{ color: "var(--psg-muted)" }}>No</button></>
                   ) : (
                     <button onClick={() => setConfirmDelete(exp.id)} className="text-xs text-red-400 hover:text-red-300">Delete</button>
                   )}
-                </div>
+                </div>}
               </td>
             </tr>
           ))}

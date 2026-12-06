@@ -2,10 +2,8 @@
 // hasn't been sent) can still be deleted. Anything else (a numbered or sent sales invoice, any supplier
 // invoice) is kept and marked void, with who, when and why, so the numbers and the trail stay whole.
 // Can't be voided while money is against it: payments, issued credit notes, or a payment run.
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/auth";
-import { requireFinanceStaff } from "@/lib/emailedInvoices";
+import { requireFinanceEditor } from "@/lib/emailedInvoices";
 import { settle } from "@/lib/salesInvoices";
 import { logInvoice } from "@/lib/invoiceHistory";
 
@@ -14,15 +12,10 @@ type Inv = { type: string; number: string | null; status: string; sentAt: Date |
 /** A draft: a sales invoice or credit note with no number that hasn't been sent. Only these delete. */
 export const isDraft = (inv: Inv) => inv.type === "sales" && !inv.number && !inv.sentAt && inv.status === "draft";
 
-/** Finance staff for drafts and purchase invoices; admins for issued sales invoices. */
-export async function mayChangeInvoice(inv: Inv) {
-  const who = await requireFinanceStaff();
-  if ("error" in who) return who;
-  const session = await auth();
-  const admin = (session?.user as { role?: string } | undefined)?.role === "admin";
-  const issued = inv.type === "sales" && (!!inv.number || !!inv.sentAt || inv.status !== "draft");
-  if (issued && !admin) return { error: NextResponse.json({ error: "It's been issued, so only an admin can change it. Put a mistake right with a credit note." }, { status: 403 }) };
-  return who;
+/** Finance staff who can change things (not "view only"). Since 6 Dec 2026 that includes issued sales
+ * invoices: every change is kept in the invoice's history, so it stays traceable. */
+export async function mayChangeInvoice() {
+  return requireFinanceEditor();
 }
 
 /** Why it can't be voided right now, or null if it can. */

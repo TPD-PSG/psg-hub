@@ -33,10 +33,12 @@ export async function ownerOfShow(productionId: number): Promise<Owner> {
 }
 
 /** Is this person allowed to approve or query it? */
-export async function mayApprove(user: { id: number; role: string; permissions?: string | null }, inv: { approverId: number | null; approveProductionId: number | null }) {
+export async function mayApprove(user: { id: number; role: string; permissions?: string | null }, inv: { approverId: number | null; approveProductionId: number | null }, opts: { act?: boolean } = {}) {
   if (user.role === "admin") return true;
   if (user.role !== "member") return false;
-  if (canAccess(parsePerms(user.permissions ?? null), "finance", user.role)) return true;
+  // Finance can see any of them; "view only" Finance can't act on one that isn't theirs (6 Dec 2026)
+  const p = parsePerms(user.permissions ?? null);
+  if (canAccess(p, "finance", user.role) && !(opts.act && p.financeViewOnly)) return true;
   if (inv.approverId === user.id) return true;
   if (inv.approveProductionId) return !!(await prisma.productionTeam.findFirst({ where: { productionId: inv.approveProductionId, userId: user.id }, select: { id: true } }));
   return false;

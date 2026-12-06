@@ -2,6 +2,7 @@
 // with totals for everything that matches, so the lists stay quick however many invoices there are.
 // GET ?type=sales|purchase &q= &status= &entityId= &partyId= (a client/supplier id, or "none" for not
 // linked) &from= &to= (issue date) &sort=newest|due|biggest &skip=
+import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -12,6 +13,8 @@ const PAGE = 50;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export async function GET(req: NextRequest) {
+  const fin = await requireFinanceStaff(); // Finance only, checked here as well as at the door (6 Dec 2026)
+  if ("error" in fin) return fin.error;
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const p = req.nextUrl.searchParams;

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { useSession } from "next-auth/react";
 import { fmtMoney as fmt } from "@/lib/format";
 import type { Expense, FinanceInitial, FinanceTab, Invoice, Production } from "./financeTypes";
 import { BLANK_EXP, BLANK_INV, EXPENSE_STATUSES, PURCHASE_STATUSES, SALES_STATUSES, isOverdue } from "./financeTypes";
@@ -36,12 +35,13 @@ import ExpenseDetailPanel from "./ExpenseDetailPanel";
 import InvoiceFormModal from "./InvoiceFormModal";
 import { HaulageDetailPanel, PsgExpenseDetailPanel } from "./ProdSpendDetailPanels";
 import ExpenseFormModal from "./ExpenseFormModal";
+import { FinanceViewOnly } from "./viewOnly";
 
 export type { Invoice, Expense, Production, FinanceInitial } from "./financeTypes";
 
-function FinancePageInner({ initial }: { initial: FinanceInitial }) {
-  const { data: session } = useSession();
-  const role = (session?.user as { role?: string } | undefined)?.role ?? "member";
+function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; viewOnly: boolean }) {
+  // Admins and full Finance members handle everyone's claims; "view only" just looks (6 Dec 2026)
+  const handlesExpenses = !viewOnly;
   const searchParams = useSearchParams();
   const [invoices, setInvoices] = useState<Invoice[]>(initial?.invoices ?? []);
   const [expenses, setExpenses] = useState<Expense[]>(initial?.expenses ?? []);
@@ -229,12 +229,18 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
             {overdueCount > 0 && <span className="ml-2 text-red-400">{overdueCount} overdue</span>}
           </p>
         </div>
-        {!OWN_TABS.has(tab) && (
+        {!OWN_TABS.has(tab) && (!viewOnly || tab === "expenses") && (
           <button onClick={openNew} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>
             + {tab === "sales" ? "Sales Invoice" : tab === "purchase" ? "Purchase Invoice" : "Expense"}
           </button>
         )}
       </div>
+
+      {viewOnly && (
+        <p className="rounded border px-4 py-2.5 text-sm" style={{ borderColor: "rgba(245,158,11,0.35)", backgroundColor: "rgba(245,158,11,0.08)", color: "#fbbf24" }}>
+          You have view-only access to Finance: you can look at everything and download, but not change anything. You can still put in your own expense claims.
+        </p>
+      )}
 
       {/* Tabs, in three groups so the bar isn't one long strip (tidied 6 Dec 2026) */}
       <div className="space-y-3">
@@ -314,7 +320,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
 
       {/* Expense detail panel */}
       {selectedExp && (
-        <ExpenseDetailPanel {...expDocState} role={role} selectedExp={selectedExp} setSelectedExp={setSelectedExp} setExpStatus={setExpStatus} openEditExp={openEditExp} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delExp={delExp} />
+        <ExpenseDetailPanel {...expDocState} handles={handlesExpenses} selectedExp={selectedExp} setSelectedExp={setSelectedExp} setExpStatus={setExpStatus} openEditExp={openEditExp} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delExp={delExp} />
       )}
 
       {/* Invoice form modal */}
@@ -334,13 +340,13 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
 
       {/* Expense form modal */}
       {showForm && tab === "expenses" && (
-        <ExpenseFormModal role={role} productions={productions} expForm={expForm} setExpForm={setExpForm} setShowForm={setShowForm} saveExp={saveExp} />
+        <ExpenseFormModal role={handlesExpenses ? "admin" : "member"} productions={productions} expForm={expForm} setExpForm={setExpForm} setShowForm={setShowForm} saveExp={saveExp} />
       )}
     </div>
   );
 }
 
 // Invoices, expenses, productions and to-dos arrive with the page (loaded on the server by page.tsx)
-export default function FinanceView({ initial }: { initial: FinanceInitial }) {
-  return <Suspense><FinancePageInner initial={initial} /></Suspense>;
+export default function FinanceView({ initial, viewOnly = false }: { initial: FinanceInitial; viewOnly?: boolean }) {
+  return <FinanceViewOnly.Provider value={viewOnly}><Suspense><FinancePageInner initial={initial} viewOnly={viewOnly} /></Suspense></FinanceViewOnly.Provider>;
 }

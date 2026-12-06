@@ -2,11 +2,22 @@
 // spaceEntityIds was its first version (spaces only) and is still read.
 // editProductions (3 Dec 2026): a PSG staff login ticked in Admin → Users can edit and archive the
 // productions they can open (the Edit and Archive buttons). Deleting a production stays admin-only.
-export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean };
+// financeViewOnly (6 Dec 2026): with the Finance section, sees all of Finance and can download, but changes nothing.
+export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean };
 
 /** Can this login edit a production's settings (name, dates, venue…) and archive it? */
 export const canEditProductions = (role: string | null | undefined, rawPerms: string | null | undefined) =>
   role === "admin" || (role === "member" && parsePerms(rawPerms).editProductions === true);
+
+/** How much of Finance this login has: "full", "view" (look and download only) or null (none). */
+export function financeLevel(role: string | null | undefined, rawPerms: string | null | undefined): "full" | "view" | null {
+  if (role === "admin") return "full";
+  if (role !== "member") return null;
+  const p = parsePerms(rawPerms);
+  if (!p.modules.includes("finance")) return null;
+  return p.financeViewOnly ? "view" : "full";
+}
+export const FINANCE_VIEW_ONLY_MESSAGE = "You have view-only access to Finance: you can look and download, but not change anything";
 
 // Modules a client can access regardless of stored permissions
 const CLIENT_MODULES = new Set(["productions", "venues"]);

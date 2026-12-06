@@ -16,7 +16,7 @@ const MAX_BYTES = 20 * 1024 * 1024; // 20 MB
 export const dynamic = "force-dynamic";
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const a = await expenseOwnerAccess((await params).id); // the submitter or an admin
+  const a = await expenseOwnerAccess((await params).id); // the submitter, an admin or Finance
   if ("error" in a) return a.error;
   const id = a.expenseId;
   const docs = await prisma.productionExpenseDocument.findMany({
@@ -28,7 +28,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const a = await expenseOwnerAccess((await params).id); // the submitter or an admin
+  const a = await expenseOwnerAccess((await params).id, { write: true }); // the submitter, an admin or Finance (not view only)
   if ("error" in a) return a.error;
   const id = a.expenseId;
 

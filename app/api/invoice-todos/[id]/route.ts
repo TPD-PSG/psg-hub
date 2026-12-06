@@ -1,3 +1,4 @@
+import { requireFinanceEditor } from "@/lib/emailedInvoices";
 import { NextRequest, NextResponse } from "next/server";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -7,6 +8,8 @@ import { money, toDate } from "@/lib/parse";
 export const dynamic = "force-dynamic";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const fin = await requireFinanceEditor(); // Finance only, checked here as well as at the door (6 Dec 2026)
+  if ("error" in fin) return fin.error;
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
@@ -30,6 +33,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const fin = await requireFinanceEditor(); // Finance only, checked here as well as at the door (6 Dec 2026)
+  if ("error" in fin) return fin.error;
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;

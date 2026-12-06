@@ -1,3 +1,4 @@
+import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
 import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { logInvoice } from "@/lib/invoiceHistory";
@@ -10,6 +11,8 @@ import { saveLines } from "@/lib/salesInvoices";
 const entityOf = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
 
 export async function GET() {
+  const fin = await requireFinanceStaff(); // Finance only, checked here as well as at the door (6 Dec 2026)
+  if ("error" in fin) return fin.error;
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const invoices = await prisma.companyInvoice.findMany({ orderBy: { dueDate: "asc" }, omit: { fileData: true, fileKey: true } });
@@ -17,6 +20,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const fin = await requireFinanceEditor(); // Finance only, checked here as well as at the door (6 Dec 2026)
+  if ("error" in fin) return fin.error;
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));

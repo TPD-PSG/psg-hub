@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
-import { parsePerms, canAccess } from "@/lib/permissions";
+import { parsePerms, canAccess, FINANCE_VIEW_ONLY_MESSAGE } from "@/lib/permissions";
 
 // Which module each API area belongs to. `read` lists modules that may also GET it
 // (e.g. a production's budget picks a client from BD). "staff" = admin or member only.
@@ -59,6 +59,16 @@ function moduleDenied(pathname: string, method: string, user: { role?: string; p
   return !allowed.some(m => canAccess(perms, m, role));
 }
 
+// Finance "view only" (6 Dec 2026): looks and downloads, never changes. Expense claims are left out
+// so they can still put in their own (the expense routes check the rest).
+const FINANCE_WRITES = ["/api/invoices", "/api/invoice-todos", "/api/finance", "/api/emailed-invoices", "/api/invoice-import"]; // budget matching is shows work too, so not here
+function financeViewOnlyWrite(pathname: string, method: string, user: { role?: string; permissions?: string | null }): boolean {
+  if (method === "GET" || method === "HEAD" || user.role !== "member") return false;
+  if (!FINANCE_WRITES.some(p => pathname === p || pathname.startsWith(p + "/"))) return false;
+  const perms = parsePerms(user.permissions);
+  return !!perms.financeViewOnly && perms.modules.includes("finance");
+}
+
 // Next 16 "proxy" (formerly middleware): runs before every request, on the Node.js runtime
 export const proxy = auth((req) => {
   const isLoggedIn = !!req.auth;
@@ -112,6 +122,9 @@ export const proxy = auth((req) => {
 
   if (pathname.startsWith("/api/") && moduleDenied(pathname, req.method, (req.auth?.user ?? {}) as { role?: string; permissions?: string | null })) {
     return NextResponse.json({ error: "Your account doesn't have access to this area" }, { status: 403 });
+  }
+  if (pathname.startsWith("/api/") && financeViewOnlyWrite(pathname, req.method, (req.auth?.user ?? {}) as { role?: string; permissions?: string | null })) {
+    return NextResponse.json({ error: FINANCE_VIEW_ONLY_MESSAGE }, { status: 403 });
   }
 
   return NextResponse.next();

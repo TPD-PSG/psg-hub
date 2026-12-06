@@ -8,7 +8,8 @@ import type { useExpenseDocs } from "./financeHooks";
 import StatusBadge from "./StatusBadge";
 
 type Props = ReturnType<typeof useExpenseDocs> & {
-  role: string;
+  // Admins and full Finance members handle everyone's claims (6 Dec 2026); "view only" can't
+  handles: boolean;
   selectedExp: Expense;
   setSelectedExp: Dispatch<SetStateAction<Expense | null>>;
   setExpStatus: (exp: Expense, status: string) => void;
@@ -18,7 +19,7 @@ type Props = ReturnType<typeof useExpenseDocs> & {
   delExp: (id: number) => void;
 };
 
-export default function ExpenseDetailPanel({ role, selectedExp, setSelectedExp, setExpStatus, expDocs, setExpDocs, expDocUploading, setExpDocUploading, openEditExp, confirmDelete, setConfirmDelete, delExp }: Props) {
+export default function ExpenseDetailPanel({ handles, selectedExp, setSelectedExp, setExpStatus, expDocs, setExpDocs, expDocUploading, setExpDocUploading, openEditExp, confirmDelete, setConfirmDelete, delExp }: Props) {
   return (
     <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
@@ -31,7 +32,7 @@ export default function ExpenseDetailPanel({ role, selectedExp, setSelectedExp, 
         <button onClick={() => setSelectedExp(null)} className="text-xl leading-none hover:text-white shrink-0" style={{ color: "var(--psg-muted)" }}>×</button>
       </div>
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
-        {role === "admin" && (
+        {handles && (
           <div>
             <div className="text-xs font-medium uppercase tracking-wider mb-2" style={{ color: "var(--psg-muted)" }}>Status</div>
             <div className="flex flex-wrap gap-1">
@@ -43,7 +44,7 @@ export default function ExpenseDetailPanel({ role, selectedExp, setSelectedExp, 
             </div>
           </div>
         )}
-        {role !== "admin" && (
+        {!handles && (
           <div className="flex items-center gap-2">
             <StatusBadge status={selectedExp.status} statuses={EXPENSE_STATUSES} />
             {selectedExp.status === "rejected" && <span className="text-xs text-red-400">Your expense was rejected.</span>}
@@ -109,15 +110,15 @@ export default function ExpenseDetailPanel({ role, selectedExp, setSelectedExp, 
         </div>
       </div>
       <div className="px-5 py-4 border-t flex gap-2" style={{ borderColor: "var(--psg-card-border)" }}>
-        {(role === "admin" || selectedExp.status === "pending") && (
+        {(handles || selectedExp.status === "pending") && (
           <button onClick={() => openEditExp(selectedExp)} className="flex-1 border py-2 rounded text-sm hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>
         )}
-        {role === "admin" && selectedExp.status === "pending" && <button onClick={() => setExpStatus(selectedExp, "approved")} className="flex-1 text-white py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "#3b82f6" }}>Approve</button>}
-        {role === "admin" && selectedExp.status === "approved" && <button onClick={() => setExpStatus(selectedExp, "paid")} className="flex-1 text-white py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "#10b981" }}>Mark Paid</button>}
+        {handles && selectedExp.status === "pending" && <button onClick={() => setExpStatus(selectedExp, "approved")} className="flex-1 text-white py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "#3b82f6" }}>Approve</button>}
+        {handles && selectedExp.status === "approved" && <button onClick={() => setExpStatus(selectedExp, "paid")} className="flex-1 text-white py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "#10b981" }}>Mark Paid</button>}
         {confirmDelete === selectedExp.id ? (
           <><button onClick={() => delExp(selectedExp.id)} className="border py-2 px-3 rounded text-sm text-red-400" style={{ borderColor: "rgba(239,68,68,0.3)" }}>Yes, delete</button><button onClick={() => setConfirmDelete(null)} className="border py-2 px-3 rounded text-sm" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button></>
         ) : (
-          (role === "admin" || selectedExp.status === "pending") && (
+          (handles || selectedExp.status === "pending") && (
             <button onClick={() => setConfirmDelete(selectedExp.id)} className="border py-2 px-3 rounded text-sm text-red-400 hover:bg-red-900/20" style={{ borderColor: "rgba(239,68,68,0.3)" }}>Delete</button>
           )
         )}

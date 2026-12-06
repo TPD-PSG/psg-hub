@@ -9,6 +9,7 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { vatLabel } from "@/lib/salesInvoiceCore";
 import type { Invoice } from "./financeTypes";
 import { inp, inpStyle, isDraftInvoice, isOverdue } from "./financeTypes";
+import { useFinanceViewOnly } from "./viewOnly";
 
 type Props = {
   selectedInv: Invoice;
@@ -50,6 +51,7 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
   const [send, setSend] = useState<{ to: string; subject: string; body: string; from: string | null } | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const viewOnly = useFinanceViewOnly();
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/invoices/${selectedInv.id}`);
@@ -66,6 +68,8 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
   const gross = Math.round((inv.netAmount + inv.vatAmount) * 100) / 100;
   const paid = inv.paidAmount ?? 0;
   const isVoid = inv.status === "void";
+  // Void ones and "view only" Finance can't be changed (6 Dec 2026)
+  const locked = isVoid || viewOnly;
   const left = inv.status === "paid" || isVoid ? 0 : Math.max(0, Math.round((gross - paid) * 100) / 100);
   const overdue = !isCredit && isOverdue(inv.dueDate, inv.status);
   const changed = async () => { await load(); onChanged?.(); };
@@ -85,12 +89,12 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
     setBusy(null);
   }
   async function issue() {
-    if (!(await confirmDialog(`Give this ${isCredit ? "credit note" : "invoice"} the next number? Once it has one, only an admin can change it.`, { confirmLabel: "Give it a number" }))) return;
+    if (!(await confirmDialog(`Give this ${isCredit ? "credit note" : "invoice"} the next number? Once it has one it can't be deleted, only voided, and every change is kept in its history.`, { confirmLabel: "Give it a number" }))) return;
     if (await call("issue", `/api/invoices/${inv.id}/issue`, { method: "POST" })) await changed();
   }
   async function openSend() {
     if (!inv.number) {
-      if (!(await confirmDialog(`Sending gives this ${isCredit ? "credit note" : "invoice"} the next number. Once it has one, only an admin can change it.`, { confirmLabel: "Carry on" }))) return;
+      if (!(await confirmDialog(`Sending gives this ${isCredit ? "credit note" : "invoice"} the next number. Once it has one it can't be deleted, only voided, and every change is kept in its history.`, { confirmLabel: "Carry on" }))) return;
       if (!(await call("issue", `/api/invoices/${inv.id}/issue`, { method: "POST" }))) return;
       await changed();
     }
@@ -227,13 +231,13 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
             {inv.fileName ? (
               <div className="flex items-center gap-3 text-sm flex-wrap">
                 <a href={`/api/invoices/${inv.id}/file`} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 truncate max-w-[220px]">{inv.fileName}</a>
-                {!isVoid && <label className="text-xs text-blue-400 hover:text-blue-300 cursor-pointer">Replace<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" className="hidden" onChange={e => uploadFile(e.target.files?.[0])} /></label>}
-                {!isVoid && <button onClick={takeOffFile} className="text-xs text-red-400">Take off</button>}
+                {!locked && <label className="text-xs text-blue-400 hover:text-blue-300 cursor-pointer">Replace<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" className="hidden" onChange={e => uploadFile(e.target.files?.[0])} /></label>}
+                {!locked && <button onClick={takeOffFile} className="text-xs text-red-400">Take off</button>}
               </div>
             ) : (
               <div>
                 <p className="text-sm" style={{ color: "#f59e0b" }}>No PDF: the supplier&apos;s own invoice isn&apos;t on file.</p>
-                {!isVoid && <label className="mt-1 inline-block text-xs text-blue-400 hover:text-blue-300 cursor-pointer">{busy === "file" ? "Uploading…" : "+ Add their PDF or photo"}<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" className="hidden" disabled={busy === "file"} onChange={e => uploadFile(e.target.files?.[0])} /></label>}
+                {!locked && <label className="mt-1 inline-block text-xs text-blue-400 hover:text-blue-300 cursor-pointer">{busy === "file" ? "Uploading…" : "+ Add their PDF or photo"}<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" className="hidden" disabled={busy === "file"} onChange={e => uploadFile(e.target.files?.[0])} /></label>}
               </div>
             )}
           </div>
@@ -248,12 +252,12 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
                 {d.payments.map(p => (
                   <div key={p.id} className="flex items-center justify-between gap-2 text-sm group">
                     <span className="text-white">{fmt(p.amount)} <span className="text-xs" style={{ color: "var(--psg-muted)" }}>on {fmtDate(p.paidOn)}{p.method ? ` · ${p.method}` : ""}{p.note ? ` · ${p.note}` : ""}{p.by ? ` · ${p.by.name}` : ""}</span></span>
-                    <button onClick={() => removePayment(p.id)} className="text-xs text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100">Remove</button>
+                    {!viewOnly && <button onClick={() => removePayment(p.id)} className="text-xs text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100">Remove</button>}
                   </div>
                 ))}
               </div>
             ) : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>{inv.status === "paid" ? "Marked paid before payments were recorded." : "None yet."}</p>}
-            {left > 0 && !pay && <button onClick={() => setPay({ amount: String(left), paidOn: today(), method: "bank", note: "" })} className="mt-2 text-xs text-blue-400 hover:text-blue-300">+ Record a payment</button>}
+            {left > 0 && !pay && !viewOnly && <button onClick={() => setPay({ amount: String(left), paidOn: today(), method: "bank", note: "" })} className="mt-2 text-xs text-blue-400 hover:text-blue-300">+ Record a payment</button>}
             {pay && (
               <div className="mt-2 rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
                 <div className="grid grid-cols-2 gap-2">
@@ -282,7 +286,7 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
                 <span className="text-white">{c.number ?? "Draft credit note"}{c.status === "void" ? " (void)" : ""}</span><span className="text-white">−{fmt(c.netAmount + c.vatAmount)}</span>
               </button>
             )) : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>None.</p>}
-            {!credit && !isVoid && <button onClick={() => setCredit({ amount: "", reason: "" })} className="mt-2 text-xs text-blue-400 hover:text-blue-300">+ Raise a credit note</button>}
+            {!credit && !locked && <button onClick={() => setCredit({ amount: "", reason: "" })} className="mt-2 text-xs text-blue-400 hover:text-blue-300">+ Raise a credit note</button>}
             {credit && (
               <div className="mt-2 rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
                 <label className="block text-xs" style={{ color: "var(--psg-muted)" }}>Why<input className={inp} style={inpStyle} value={credit.reason} onChange={e => setCredit({ ...credit, reason: e.target.value })} placeholder="e.g. one day's crew cancelled" /></label>
@@ -355,11 +359,11 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
 
       <div className="px-5 py-4 border-t flex flex-wrap gap-2" style={{ borderColor: "var(--psg-card-border)" }}>
         {sales && <button onClick={pdf} disabled={!!busy} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>{busy === "pdf" ? "Making PDF…" : "PDF"}</button>}
-        {sales && !send && !isVoid && <button onClick={openSend} disabled={!!busy} className="text-white py-2 px-3 rounded text-sm font-medium hover:opacity-90 disabled:opacity-40" style={{ backgroundColor: "var(--psg-blue)" }}>{inv.sentAt ? "Send again" : "Send to client"}</button>}
-        {sales && !inv.number && !isVoid && <button onClick={issue} disabled={!!busy} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }} title="For one you'll post or send yourself">Give it a number</button>}
-        {!isVoid && <button onClick={() => openEditInv(inv)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>}
-        {!isCredit && !isVoid && inv.status !== "paid" && <button onClick={() => setInvStatus(inv, "paid")} className="text-white py-2 px-3 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "#10b981" }}>Mark paid{paid > 0 ? ` (${fmt(left)})` : ""}</button>}
-        {isVoid ? null : !isDraftInvoice(inv) ? (
+        {sales && !send && !locked && <button onClick={openSend} disabled={!!busy} className="text-white py-2 px-3 rounded text-sm font-medium hover:opacity-90 disabled:opacity-40" style={{ backgroundColor: "var(--psg-blue)" }}>{inv.sentAt ? "Send again" : "Send to client"}</button>}
+        {sales && !inv.number && !locked && <button onClick={issue} disabled={!!busy} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }} title="For one you'll post or send yourself">Give it a number</button>}
+        {!locked && <button onClick={() => openEditInv(inv)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>}
+        {!isCredit && !locked && inv.status !== "paid" && <button onClick={() => setInvStatus(inv, "paid")} className="text-white py-2 px-3 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "#10b981" }}>Mark paid{paid > 0 ? ` (${fmt(left)})` : ""}</button>}
+        {locked ? null : !isDraftInvoice(inv) ? (
           voiding === null && <button onClick={() => setVoiding("")} className="border py-2 px-3 rounded text-sm text-red-400 hover:bg-red-900/20" style={{ borderColor: "rgba(239,68,68,0.3)" }}>Void</button>
         ) : confirmDelete === inv.id ? (
           <><button onClick={() => delInv(inv.id)} className="border py-2 px-3 rounded text-sm text-red-400" style={{ borderColor: "rgba(239,68,68,0.3)" }}>{inv.number ? `Yes, delete ${inv.number}` : "Yes, delete"}</button><button onClick={() => setConfirmDelete(null)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button></>

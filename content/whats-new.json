@@ -1,5 +1,13 @@
 [
  {
+  "key": "finance-permissions-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Finance access: view only, and Finance handles all expense claims",
+  "summary": "Anyone with the Finance section can now change, mark paid or void an issued sales invoice (every change is kept in its history). Finance sees and handles everyone's expense claims and receipts. Admins can tick \"View only\" next to Finance in a person's access: they see all of Finance and can download, but can't change anything. People without Finance no longer reach the Finance page.",
+  "link": "/finance"
+ },
+ {
   "key": "invoice-void-history-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

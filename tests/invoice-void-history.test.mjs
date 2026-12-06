@@ -107,10 +107,9 @@ export default () => run("invoice-void-history", async ({ db, users, login, resu
     const cn = await db.companyInvoice.create({ data: { type: "sales", kind: "credit", creditForId: s1.id, party: `${tag} Lyric Ltd`, description: "Credit", number: `${tag}-2`, status: "sent", netAmount: 50, vatAmount: 10 } });
     await send(a, `/api/invoices/${s1.id}`, "PUT", { notes: "settle" }); // works out what's credited
     ok((await db.companyInvoice.findUnique({ where: { id: s1.id } })).paidAmount === 60, "(set-up: the credit note counts against the invoice)");
-    ok((await send(m, `/api/invoices/${s1.id}/void`, "POST", { reason: "wrong client" })).status === 403, "only an admin can void an issued sales invoice");
-    r = await send(a, `/api/invoices/${s1.id}/void`, "POST", { reason: "wrong client" });
+    r = await send(m, `/api/invoices/${s1.id}/void`, "POST", { reason: "wrong client" }); // Finance staff may (item 10)
     ok(r.status === 409 && /Credit note/.test((await json(r)).error), "it can't be voided while a credit note is against it");
-    ok((await json(await send(a, `/api/invoices/${cn.id}/void`, "POST", { reason: "raised by mistake" }))).ok, "the admin voids the credit note");
+    ok((await json(await send(m, `/api/invoices/${cn.id}/void`, "POST", { reason: "raised by mistake" }))).ok, "Finance voids the credit note");
     const s1b = await db.companyInvoice.findUnique({ where: { id: s1.id } });
     ok(s1b.paidAmount === 0 && actions(await detail(s1.id)).includes("credited"), "the voided credit note stops counting against its invoice, and the invoice's history says so");
     ok((await json(await send(a, `/api/invoices/${s1.id}/void`, "POST", { reason: "wrong client" }))).ok, "then the invoice itself can be voided");

@@ -5,6 +5,7 @@ import type { Expense, Invoice } from "./financeTypes";
 import { isDraftInvoice, isOverdue } from "./financeTypes";
 import StatusBadge from "./StatusBadge";
 import type { Pick } from "./InvoiceList";
+import { useFinanceViewOnly } from "./viewOnly";
 
 type Props = {
   tab: string;
@@ -21,6 +22,7 @@ type Props = {
 };
 
 export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelectedInv, setSelectedExp, openEditInv, confirmDelete, setConfirmDelete, delInv, filtered, pick }: Props) {
+  const viewOnly = useFinanceViewOnly();
   return (
     <div className="rounded-lg border overflow-hidden" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <table className="w-full text-sm">
@@ -75,8 +77,8 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
                   )}</td>
                 <td className="px-4 py-3 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                   <div className="flex gap-3 items-center">
-                    {inv.status !== "void" && <button onClick={() => openEditInv(inv)} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>}
-                    {!isDraftInvoice(inv) ? null : confirmDelete === inv.id ? (
+                    {inv.status !== "void" && !viewOnly && <button onClick={() => openEditInv(inv)} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>}
+                    {!isDraftInvoice(inv) || viewOnly ? null : confirmDelete === inv.id ? (
                       <><button onClick={() => delInv(inv.id)} className="text-xs text-red-400 hover:text-red-300">Yes</button><button onClick={() => setConfirmDelete(null)} className="text-xs" style={{ color: "var(--psg-muted)" }}>No</button></>
                     ) : (
                       <button onClick={() => setConfirmDelete(inv.id)} className="text-xs text-red-400 hover:text-red-300">Delete</button>

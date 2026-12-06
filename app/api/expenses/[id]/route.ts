@@ -3,21 +3,25 @@ import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { money, toDate } from "@/lib/parse";
+import { financeLevel } from "@/lib/permissions";
+
+// Admins and Finance (not view only) handle everyone's claims: approve, mark paid, edit, delete (6 Dec 2026)
+const handles = (u: { role?: string; permissions?: string | null }) => financeLevel(u.role, u.permissions) === "full";
 
 export const dynamic = "force-dynamic";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const role = (session.user as { role?: string }).role;
+  const handler = handles(session.user as { role?: string; permissions?: string | null });
   const userId = Number((session.user as { id?: string }).id);
   const { id } = await params;
 
-  // Non-admins can only edit their own pending expenses
-  if (role !== "admin") {
+  // Everyone else can only edit their own pending claims, and can't approve or pay them
+  if (!handler) {
     const existing = await prisma.productionExpense.findUnique({ where: { id: Number(id) } });
     if (!existing || existing.submittedByUserId !== userId || existing.status !== "pending") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "Only Finance can change someone else's claim, or one that's been approved" }, { status: 403 });
     }
   }
 
@@ -36,7 +40,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       vatAmount: body.vatAmount !== undefined ? (money(body.vatAmount) ?? 0) : undefined,
       date: body.date ? toDate(body.date) : body.date === "" ? null : undefined,
       paymentMethod: body.paymentMethod ?? undefined,
-      status: body.status ?? undefined,
+      status: handler ? body.status ?? undefined : undefined,
       reference: body.reference ?? undefined,
       notes: body.notes ?? undefined,
       invoicedToClient: body.invoicedToClient !== undefined ? Boolean(body.invoicedToClient) : undefined,
@@ -52,14 +56,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const role = (session.user as { role?: string }).role;
   const userId = Number((session.user as { id?: string }).id);
   const { id } = await params;
 
-  if (role !== "admin") {
+  if (!handles(session.user as { role?: string; permissions?: string | null })) {
     const existing = await prisma.productionExpense.findUnique({ where: { id: Number(id) } });
     if (!existing || existing.submittedByUserId !== userId || existing.status !== "pending") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "Only Finance can change someone else's claim, or one that's been approved" }, { status: 403 });
     }
   }
 

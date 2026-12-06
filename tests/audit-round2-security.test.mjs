@@ -29,14 +29,15 @@ export default () => run("audit-round2-security", async ({ db, users, login, res
     const r1 = await a(`/api/fun/media/${made.sub.media[0].id}`);
     ok(r1.headers.get("content-type") === "application/octet-stream" && /^attachment/.test(r1.headers.get("content-disposition") ?? "") && r1.headers.get("x-content-type-options") === "nosniff", "an old upload claiming to be a web page downloads as plain bytes");
 
-    // 2. Expense receipts: only the submitter or an admin
-    await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ modules: ["productions", "finance", "bd"], allProductions: false }) } });
+    // 2. Expense receipts: only the submitter, an admin or Finance (6 Dec 2026: Finance handles all
+    // claims, see finance-permissions), so this member is given no Finance section
+    await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ modules: ["productions", "bd"], allProductions: false }) } });
     m = await login(member.email); // a fresh session carries the new permissions
     made.exp = await db.productionExpense.create({ data: { description: "Audit taxi", submittedByUserId: admin.id, documents: { create: [{ type: "receipt", name: "r.pdf", mime: "application/pdf", file: Buffer.from("%PDF-1.4").toString("base64") }] } }, include: { documents: true } });
     const docId = made.exp.documents[0].id;
-    ok((await m(`/api/expenses/${made.exp.id}/documents`)).status === 404, "someone else can't list another person's receipts");
-    ok((await m(`/api/expenses/${made.exp.id}/documents/${docId}`)).status === 404, "or open one");
-    ok((await m(`/api/expenses/${made.exp.id}/documents/${docId}`, { method: "DELETE" })).status === 404, "or delete one");
+    ok([403, 404].includes((await m(`/api/expenses/${made.exp.id}/documents`)).status), "someone else can't list another person's receipts");
+    ok([403, 404].includes((await m(`/api/expenses/${made.exp.id}/documents/${docId}`)).status), "or open one");
+    ok([403, 404].includes((await m(`/api/expenses/${made.exp.id}/documents/${docId}`, { method: "DELETE" })).status), "or delete one");
     ok((await db.productionExpenseDocument.count({ where: { id: docId } })) === 1, "the receipt is still there");
     const own = await a(`/api/expenses/${made.exp.id}/documents/${docId}`);
     ok(own.status === 200 && own.headers.get("content-type") === "application/pdf", "the owner (here an admin) opens it");

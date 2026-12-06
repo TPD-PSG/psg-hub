@@ -86,8 +86,9 @@ export default () => run("sales-invoices", async ({ db, users, login, results })
     // ── Who can change it once issued ─────────────────────────────────────
     await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ modules: ["productions", "finance"], allProductions: false }) } });
     const m = await login(member.email);
-    ok((await send(m, `/api/invoices/${inv.id}`, "PUT", { description: "Changed" })).status === 403 && (await send(m, `/api/invoices/${inv.id}`, "DELETE")).status === 403, "once issued, Finance staff can't change or delete it…");
-    ok((await send(a, `/api/invoices/${inv.id}`, "PUT", { notes: "Admin note" })).status === 200, "…but an admin can");
+    // Since 6 Dec 2026 (item 10) Finance staff can change an issued one too (its history keeps track); it never deletes
+    ok((await send(m, `/api/invoices/${inv.id}`, "PUT", { notes: "Finance note" })).status === 200 && (await send(m, `/api/invoices/${inv.id}`, "DELETE")).status === 409, "once issued, Finance staff can change it but not delete it (it's voided instead)");
+    ok((await send(a, `/api/invoices/${inv.id}`, "PUT", { notes: "Admin note" })).status === 200, "…and so can an admin");
     const d3 = await json(await send(m, "/api/invoices", "POST", { type: "sales", party: `${tag} Walk-in`, description: "Draft", netAmount: 5 }));
     ok((await send(m, `/api/invoices/${d3.id}`, "PUT", { description: "Draft changed" })).status === 200 && (await send(m, `/api/invoices/${d3.id}`, "DELETE")).status === 200, "Finance staff can change and delete drafts");
 

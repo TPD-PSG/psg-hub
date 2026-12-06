@@ -1,4 +1,5 @@
 // Finance ticks a flag off (or opens it again), with the Sage reference and a note.
+import { requireFinanceEditor } from "@/lib/emailedInvoices";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -6,6 +7,8 @@ import { myCompanyLimit, inScope } from "@/lib/companyScope";
 import { FLAG_OUT } from "@/lib/financeFlags";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const fin = await requireFinanceEditor(); // Finance only, checked here as well as at the door (6 Dec 2026)
+  if ("error" in fin) return fin.error;
   const session = await auth();
   const userId = Number((session?.user as { id?: string } | undefined)?.id);
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -3,6 +3,7 @@ import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { money, toDate } from "@/lib/parse";
+import { financeLevel } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +11,9 @@ export async function GET() {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const userId = Number((session.user as { id?: string }).id);
-  const role = (session.user as { role?: string }).role;
-
-  const where = role === "admin" ? {} : { submittedByUserId: userId };
+  const u = session.user as { role?: string; permissions?: string | null };
+  // Admins and Finance (view only too) see everyone's claims (6 Dec 2026); everyone else their own
+  const where = financeLevel(u.role, u.permissions) ? {} : { submittedByUserId: userId };
 
   const expenses = await prisma.productionExpense.findMany({
     where,

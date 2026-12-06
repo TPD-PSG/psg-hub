@@ -19,8 +19,10 @@ export async function requireExpenseChecker(): Promise<Checker | { error: NextRe
   const role = u.role ?? "", userId = Number(u.id);
   if (role === "admin") return { userId, role, finance: true };
   if (role !== "member") return { error: NextResponse.json({ error: "PSG staff only" }, { status: 403 }) };
-  const finance = canAccess(parsePerms(u.permissions), "finance", role);
-  if (finance) return { userId, role, finance };
+  const perms = parsePerms(u.permissions);
+  // Finance "view only" (6 Dec 2026) can look but doesn't get Finance's extra powers
+  if (canAccess(perms, "finance", role)) return { userId, role, finance: !perms.financeViewOnly };
+  const finance = false;
   const rentals = (await spacesFor({ id: userId, role })).some(s => s.kind === "rentals");
   if (!rentals) return { error: NextResponse.json({ error: "Crew expenses are for Crewing and Finance" }, { status: 403 }) };
   return { userId, role, finance };

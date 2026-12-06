@@ -1,3 +1,4 @@
+import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { myCompanyLimit, productionWhere } from "@/lib/companyScope";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -6,6 +7,8 @@ import { auth } from "@/auth";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const fin = await requireFinanceStaff(); // Finance only, checked here as well as at the door (6 Dec 2026)
+  if ("error" in fin) return fin.error;
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

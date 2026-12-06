@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string; docId: string }> }) {
   const { id, docId } = await params;
-  const a = await expenseOwnerAccess(id); // the submitter or an admin
+  const a = await expenseOwnerAccess(id); // the submitter, an admin or Finance
   if ("error" in a) return a.error;
   const doc = await prisma.productionExpenseDocument.findFirst({ where: { id: Number(docId) || 0, expenseId: a.expenseId } });
   if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -23,7 +23,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 
 export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string; docId: string }> }) {
   const { id, docId } = await params;
-  const a = await expenseOwnerAccess(id); // the submitter or an admin
+  const a = await expenseOwnerAccess(id, { write: true }); // the submitter, an admin or Finance (not view only)
   if ("error" in a) return a.error;
   const doc = await prisma.productionExpenseDocument.findFirst({ where: { id: Number(docId) || 0, expenseId: a.expenseId }, select: { id: true } });
   if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });

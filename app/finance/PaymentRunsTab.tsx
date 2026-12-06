@@ -5,10 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { bySupplier, type RunLine } from "@/lib/paymentRunCore";
+import SupplierBankForm from "./SupplierBankForm";
 
 type RunSummary = { id: number; number: number; status: string; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
 type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: string };
-type Group = { key: string; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
+type Bank = { accountName: string; sortCode: string; masked: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean };
+type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
 type Run = { id: number; number: number; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[] };
 
 const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -155,6 +157,8 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
   const [busy, setBusy] = useState(false);
   const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [mail, setMail] = useState<Record<string, { send: boolean; to: string; subject: string; body: string }>>({});
+  const [bankFor, setBankFor] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const take = (r: Run) => {
     setRun(r);
     setAmounts(Object.fromEntries(r.groups.flatMap(g => g.lines.map(l => [l.invoiceId, String(l.amount)]))));
@@ -164,7 +168,21 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
     let live = true;
     fetch(`/api/finance/payment-runs/${id}`).then(async r => { const j = await r.json().catch(() => null); if (!live) return; if (!r.ok) setErr(j?.error ?? "Couldn't load the run"); else take(j); }).catch(() => { if (live) setErr("Couldn't load the run"); });
     return () => { live = false; };
-  }, [id]);
+  }, [id, reload]);
+
+  // Wise's batch file: fetched, then saved by the browser
+  async function wise() {
+    if (!run) return;
+    setBusy(true);
+    const r = await fetch(`/api/finance/payment-runs/${run.id}/wise`, { cache: "no-store" });
+    setBusy(false);
+    if (!r.ok) { await alertDialog(await errOf(r)); return; }
+    const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? `Wise payment run ${run.number}.csv`;
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
 
   async function call(url: string, init: RequestInit) {
     setBusy(true);
@@ -206,6 +224,8 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
   if (!run) return <p className="text-sm" style={muted}>Loading…</p>;
   const draft = run.status === "draft";
   const toSend = run.groups.filter(g => !g.remittance.sentAt).length;
+  const missingBank = run.groups.filter(g => !g.bank).length;
+  const recentBank = run.groups.filter(g => g.bank?.recent).map(g => g.party);
   return (
     <div className="space-y-4">
       <button type="button" onClick={onBack} className="text-sm text-blue-400 hover:text-blue-300">← Payment runs</button>
@@ -218,17 +238,30 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
           </p>
         </div>
         {draft && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy || missingBank > 0} onClick={wise} title={missingBank ? "Add every supplier's bank details first" : undefined} className={btn} style={{ borderColor: "var(--psg-blue)", color: "#fff" }}>Download Wise file</button>
             <button type="button" disabled={busy} onClick={del} className={btn} style={{ borderColor: "#f87171", color: "#f87171" }}>Delete draft</button>
             <button type="button" disabled={busy} onClick={paid} className={btn} style={{ backgroundColor: "#16a34a", borderColor: "#16a34a", color: "#fff" }}>Mark all paid</button>
           </div>
         )}
       </div>
 
+      {draft && missingBank > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{missingBank} supplier{missingBank === 1 ? " needs" : "s need"} bank details before the Wise file can be made.</p>}
+      {recentBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>Bank details changed in the last 14 days for {recentBank.join(", ")}. Ring them on a number you already had to check before paying.</p>}
+      {draft && !missingBank && <p className="text-sm" style={muted}>Download the Wise file and upload it in Wise Business › Batch payments. Once Wise has sent the payments, come back and press Mark all paid.</p>}
+
       <ul className="space-y-2">
         {run.groups.map(g => (
           <li key={g.key} className="rounded-lg border p-3 space-y-2" style={card}>
             <div className="flex items-center gap-2 font-semibold text-white">{g.party}<span className="ml-auto">{fmtMoney(g.total)}</span></div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {g.bank
+                ? <span style={muted}>Pays to {g.bank.accountName} · {g.bank.sortCode} {g.bank.masked}{g.bank.receiverType === "PERSON" ? " · a person" : ""}</span>
+                : <span style={{ color: "#fbbf24" }}>{g.supplierId ? "No bank details yet" : "Typed name only: link it to a supplier (Purchase › Link them) to add bank details"}</span>}
+              {g.bank?.recent && <span style={{ color: "#fbbf24" }}>· changed {fmtDate(g.bank.changedAt)}{g.bank.updatedBy ? ` by ${g.bank.updatedBy}` : ""}: check by phone before paying</span>}
+              {g.supplierId && bankFor !== g.key && <button type="button" onClick={() => setBankFor(g.key)} className="text-blue-400 hover:text-blue-300">{g.bank ? "Change" : "Add bank details"}</button>}
+            </div>
+            {g.supplierId && bankFor === g.key && <SupplierBankForm supplierId={g.supplierId} party={g.party} onClose={() => setBankFor(null)} onSaved={() => { setBankFor(null); setReload(x => x + 1); }} />}
             <ul className="space-y-1">
               {g.lines.map(l => (
                 <li key={l.invoiceId} className="flex flex-wrap items-center gap-2 text-sm">

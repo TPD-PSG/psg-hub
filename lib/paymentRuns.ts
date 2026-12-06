@@ -2,6 +2,7 @@
 // paid in one go (a bank payment on each), then checks and sends a remittance email to each supplier.
 import { prisma } from "@/lib/prisma";
 import { settle, invoiceSettings } from "@/lib/salesInvoices";
+import { banksFor } from "@/lib/supplierBank";
 import { amountFor, bySupplier, dueBy, groupKey, r2, remittanceEmail, type RunLine } from "@/lib/paymentRunCore";
 
 const INV_SELECT = {
@@ -66,6 +67,8 @@ export async function loadRun(id: number) {
   });
   if (!run) return null;
   const company = run.entity?.name ?? (await invoiceSettings()).from.name;
+  // Each supplier's bank details, masked: in full only in the Wise file and the bank details form
+  const banks = await banksFor([...new Set(run.items.map(it => it.invoice.supplierId).filter((x): x is number => !!x))]);
   const groups = bySupplier(run.items.map(it => lineOf(it.invoice, it.amount))).map(g => {
     const its = run.items.filter(it => groupKey({ supplierId: it.invoice.supplierId, party: it.invoice.party }) === g.key);
     const sent = its.find(it => it.remittanceSentAt);
@@ -76,6 +79,7 @@ export async function loadRun(id: number) {
         return { ...l, left: leftOn(it.invoice), paid: !!it.paymentId, status: it.invoice.status };
       }),
       remittance: { ...remittanceEmail(g, run.payOn, company), sentAt: sent?.remittanceSentAt ?? null, sentTo: sent?.remittanceTo ?? null },
+      bank: g.supplierId ? banks.get(g.supplierId) ?? null : null, // account number masked
     };
   });
   const total = r2(run.items.reduce((s, it) => s + it.amount, 0));

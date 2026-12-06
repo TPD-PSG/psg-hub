@@ -1,0 +1,63 @@
+// Wise batch payments (6 Dec 2026): supplier bank details checks, and the "Send to bank accounts"
+// CSV that Wise Business takes (Batch payments, GBP to GBP). The header row is Wise's own template,
+// word for word. No database here, so tests call it directly.
+
+export const WISE_HEADER = ["name", "recipientEmail", "paymentReference", "referenceNumber", "receiverType", "amountCurrency", "amount", "sourceCurrency", "targetCurrency", "sortCode", "accountNumber"] as const;
+export const RECEIVER_TYPES = ["BUSINESS", "PERSON"] as const;
+export type ReceiverType = (typeof RECEIVER_TYPES)[number];
+
+/** A UK sort code as 6 digits ("12-34-56", "12 34 56" and "123456" all work), else null. */
+export function normSortCode(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const d = v.replace(/[\s-]/g, "");
+  return /^\d{6}$/.test(d) ? d : null;
+}
+/** A UK account number as 8 digits (spaces allowed), else null. */
+export function normAccountNumber(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const d = v.replace(/\s/g, "");
+  return /^\d{8}$/.test(d) ? d : null;
+}
+export const showSortCode = (s: string) => `${s.slice(0, 2)}-${s.slice(2, 4)}-${s.slice(4, 6)}`;
+/** Only the last 4 digits, for lists and notifications. */
+export const maskAccount = (a: string) => `••••${a.slice(-4)}`;
+
+/** Checks what Finance typed. Returns the clean details, or what's wrong. */
+export function checkBank(b: { accountName?: unknown; sortCode?: unknown; accountNumber?: unknown; receiverType?: unknown }) {
+  const accountName = typeof b.accountName === "string" ? b.accountName.trim().replace(/\s+/g, " ") : "";
+  if (!accountName) return { error: "Put in the name on their bank account" };
+  if (accountName.length > 140) return { error: "The account name is too long" };
+  const sortCode = normSortCode(b.sortCode);
+  if (!sortCode) return { error: "The sort code should be 6 numbers, like 12-34-56" };
+  const accountNumber = normAccountNumber(b.accountNumber);
+  if (!accountNumber) return { error: "The account number should be 8 numbers" };
+  const receiverType = (RECEIVER_TYPES as readonly string[]).includes(String(b.receiverType)) ? (b.receiverType as ReceiverType) : "BUSINESS";
+  return { bank: { accountName, sortCode, accountNumber, receiverType } };
+}
+
+/** The reference the supplier sees on their statement. UK payments allow 18 characters. */
+export function wiseReference(refs: (string | null)[], runNumber: number, prefix = "PSG") {
+  const clean = (s: string) => s.replace(/[^A-Za-z0-9 /.-]/g, "").replace(/\s+/g, " ").trim();
+  const one = refs.length === 1 && refs[0] ? clean(refs[0]) : "";
+  const r = one ? `${prefix} ${one}` : `${prefix} PAY RUN ${runNumber}`;
+  return r.slice(0, 18).trim();
+}
+
+// A spreadsheet treats a cell starting = + - @ as a formula: put a ' in front of those
+const cell = (v: string) => {
+  const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export type WiseRow = { name: string; email?: string | null; reference: string; receiverType: ReceiverType; amount: number; sortCode: string; accountNumber: string };
+
+/** The CSV Wise takes: one payment per row, pounds from our GBP balance to their UK account. */
+export function buildWiseCsv(rows: WiseRow[]) {
+  const lines = [WISE_HEADER.join(",")];
+  for (const r of rows) {
+    lines.push([
+      cell(r.name), cell(r.email ?? ""), cell(r.reference), "", r.receiverType, "source", r.amount.toFixed(2), "GBP", "GBP", r.sortCode, r.accountNumber,
+    ].join(","));
+  }
+  return lines.join("\r\n") + "\r\n";
+}

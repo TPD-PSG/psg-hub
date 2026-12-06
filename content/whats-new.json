@@ -1,5 +1,13 @@
 [
  {
+  "key": "finance-supplier-bank-wise",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Finance: supplier bank details and a Wise upload file for each payment run",
+  "summary": "On a payment run, Finance can now add each supplier's bank details: the name on the account, sort code, account number, and whether they're a business or a person. Only people with the Finance section can see them, and elsewhere the account number shows only its last 4 digits. Every change is logged, and the rest of Finance is told, because changed bank details are how invoice fraud usually starts. If a supplier's account changed in the last 14 days, the run warns you to ring them on a number you already had before paying. Once every supplier has bank details, Download Wise file gives a file to upload in Wise Business › Batch payments: one payment per supplier, with the invoice number (or the run number) as the reference.",
+  "link": "/finance?tab=payruns"
+ },
+ {
   "key": "finance-payment-runs",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

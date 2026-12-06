@@ -98,7 +98,7 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
 
       {!anyOn && boxes.length > 0 && (
         <p className="text-xs rounded-lg border p-3" style={{ ...card, ...muted }}>
-          No invoice mailbox is switched on yet. Once an address is set for finance@, project.invoices@ or workshop.invoices@, the Hub reads them every hour and the invoices appear here.
+          No invoice mailbox is switched on yet. Once an address is set for finance@, project.invoices@ or workshop.invoices@, the Hub reads them every 15 minutes and the invoices appear here.
         </p>
       )}
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}

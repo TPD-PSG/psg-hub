@@ -52,7 +52,7 @@ export async function importEmailedInvoices(started = Date.now()): Promise<Impor
           ? (await g<{ value: Att[] }>(token, `/users/${u}/messages/${m.id}/attachments?$select=id,name,contentType,size,isInline`)).value.filter(isInvoiceAttachment)
           : [];
         if (!atts.length) {
-          // Nothing to read: leave it in the inbox for a person, but don't look at it every hour
+          // Nothing to read: leave it in the inbox for a person, but don't look at it every 15 minutes
           await g(token, `/users/${u}/messages/${m.id}`, { method: "PATCH", body: JSON.stringify({ isRead: true }) });
           r.skipped++;
           continue;

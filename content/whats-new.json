@@ -1,5 +1,13 @@
 [
  {
+  "key": "invoice-import-15-min",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "Finance",
+  "title": "Emailed invoices are read every 15 minutes",
+  "summary": "The Hub now checks the invoice mailboxes every 15 minutes, so a supplier invoice sent by email shows up on Finance › Emailed invoices within a quarter of an hour.",
+  "link": "/finance?tab=emailed"
+ },
+ {
   "key": "invoice-import-15-minutes-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

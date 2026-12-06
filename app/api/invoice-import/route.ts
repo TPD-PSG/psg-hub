@@ -1,4 +1,5 @@
-// Emailed invoices (5 Dec 2026): the hourly job calls this (x-cron-secret), as can an admin.
+// Emailed invoices (5 Dec 2026): the app's own 15-minute loop calls this
+// (scripts/invoice-import.js from start.sh, with x-cron-secret), as can an admin.
 // Reads the switched-on invoice mailboxes into the waiting list on Finance. Mailboxes are switched on
 // by setting FINANCE_INVOICES_MAILBOX / PROJECT_INVOICES_MAILBOX / WORKSHOP_INVOICES_MAILBOX.
 import { NextRequest, NextResponse } from "next/server";

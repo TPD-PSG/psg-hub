@@ -59,6 +59,20 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
   const shown = useMemo(() => (list ?? []).filter(i => only === "all" || i.mailbox === only), [list, only]);
   const anyOn = boxes.some(b => b.on);
   const done = () => { setOpenId(null); void load(); onFiled?.(); };
+  // Set several aside at once (6 Dec 2026): statements, junk, duplicates. Only what's showing counts.
+  const [ticked, setTicked] = useState<Set<number>>(new Set());
+  const [reason, setReason] = useState("");
+  const [asideBusy, setAsideBusy] = useState(false);
+  const picked = view === "waiting" ? shown.filter(i => ticked.has(i.id)).map(i => i.id) : [];
+  const tick = (id: number) => setTicked(t => { const n = new Set(t); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  async function setAsideAll() {
+    setAsideBusy(true); setError("");
+    const r = await fetch("/api/emailed-invoices/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: picked, reason }) });
+    const j = await r.json().catch(() => ({}));
+    setAsideBusy(false);
+    if (!r.ok) { setError(j.error ?? "That didn't work"); return; }
+    setTicked(new Set()); setReason(""); done();
+  }
 
   return (
     <div className="space-y-4">
@@ -91,11 +105,22 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
       {!list && !error && <p className="text-sm" style={muted}>Loading…</p>}
       {list && !shown.length && <p className="text-sm" style={muted}>{view === "waiting" ? "Nothing waiting. Invoices emailed in arrive here within the hour." : "Nothing filed from email yet."}</p>}
 
+      {picked.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm" style={{ backgroundColor: "rgba(91,141,239,0.08)", borderColor: "var(--psg-card-border)" }} role="region" aria-label="Ticked emailed invoices">
+          <span className="font-medium text-white">{picked.length} ticked</span>
+          <button type="button" onClick={() => setTicked(new Set())} className="text-xs text-blue-400">Clear</button>
+          <label className="sr-only" htmlFor="aside-reason">Why they&apos;re being set aside</label>
+          <input id="aside-reason" value={reason} onChange={e => setReason(e.target.value)} placeholder="Why, e.g. statements, not invoices" className="flex-1 min-w-[200px] rounded px-2 py-1 text-sm text-white border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }} />
+          <button type="button" disabled={asideBusy || !reason.trim()} onClick={setAsideAll} className="px-2.5 py-1 rounded text-xs font-medium border disabled:opacity-50" style={{ borderColor: "#fbbf24", color: "#fbbf24" }}>Set aside</button>
+        </div>
+      )}
+
       {shown.length > 0 && (
         <div className="rounded-lg border overflow-x-auto" style={card}>
           <table className="w-full text-sm min-w-[720px]">
             <thead>
               <tr className="text-left text-xs" style={muted}>
+                {view === "waiting" && <th className="pl-3 py-2 w-8"><input type="checkbox" aria-label="Tick all showing" checked={shown.length > 0 && shown.every(i => ticked.has(i.id))} onChange={e => setTicked(e.target.checked ? new Set(shown.map(i => i.id)) : new Set())} /></th>}
                 <th className="px-3 py-2 font-medium">{view === "waiting" ? "Received" : "Done"}</th>
                 <th className="px-3 py-2 font-medium">From</th>
                 <th className="px-3 py-2 font-medium">Invoice</th>
@@ -107,6 +132,7 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
               {shown.map(i => (
                 <tr key={i.id} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", backgroundColor: openId === i.id ? "rgba(91,141,239,0.1)" : undefined }}
                   onClick={() => setOpenId(openId === i.id ? null : i.id)}>
+                  {view === "waiting" && <td className="pl-3 py-2" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Tick ${i.supplier ?? i.fromName ?? "invoice"} ${i.invoiceNumber ?? ""}`} checked={ticked.has(i.id)} onChange={() => tick(i.id)} /></td>}
                   <td className="px-3 py-2 whitespace-nowrap" style={muted}>{day(view === "waiting" ? i.receivedAt : i.doneAt)}</td>
                   <td className="px-3 py-2"><button type="button" className="text-left text-white hover:underline" aria-expanded={openId === i.id}>{i.supplier ?? i.fromName ?? i.fromAddress ?? "Unknown"}</button>
                     {i.readError && view === "waiting" && <span className="block text-xs" style={{ color: "#fbbf24" }}>Check by hand</span>}</td>

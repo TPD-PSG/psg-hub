@@ -9,6 +9,7 @@ import { alertDialog } from "@/components/Dialogs";
 import type { Invoice } from "./financeTypes";
 import { inp, inpStyle } from "./financeTypes";
 import InvoiceSettings from "./InvoiceSettings";
+import InvoiceBulkBar from "./InvoiceBulkBar";
 
 type Party = { id: number; name: string; also: string | null; email: string | null; termsDays: number | null };
 type Loose = { party: string; count: number; total: number; suggestId: number | null };
@@ -16,12 +17,15 @@ type Result = { items: Invoice[]; total: number; more: boolean; sums: { net: num
 type Filters = { q: string; status: string; entityId: string; partyId: string; from: string; to: string; sort: string };
 const NONE: Filters = { q: "", status: "all", entityId: "", partyId: "", from: "", to: "", sort: "newest" };
 
+// Ticked invoices, for bulk actions (6 Dec 2026)
+export type Pick = { picked: Set<number>; toggle: (id: number) => void; setAll: (on: boolean) => void };
+
 type Props = {
   type: "sales" | "purchase";
   reloadKey: number;
   invStatuses: { key: string; label: string; color: string }[];
   onChanged: () => void;
-  children: (items: Invoice[], filtered: boolean) => ReactNode;
+  children: (items: Invoice[], filtered: boolean, pick: Pick) => ReactNode;
 };
 
 export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, children }: Props) {
@@ -41,6 +45,7 @@ export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, c
   const [linking, setLinking] = useState(false);
   const [partyKey, setPartyKey] = useState(0);
   const [settings, setSettings] = useState(false);
+  const [ticked, setTicked] = useState<Set<number>>(new Set());
 
   useEffect(() => { const t = setTimeout(() => setF(x => (x.q === q.trim() ? x : { ...x, q: q.trim() })), 300); return () => clearTimeout(t); }, [q]);
 
@@ -82,6 +87,14 @@ export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, c
   const filtered = JSON.stringify({ ...f, sort: "newest" }) !== JSON.stringify(NONE);
   const set = (k: keyof Filters, v: string) => setF(x => ({ ...x, [k]: v }));
   const sel = "rounded px-2 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
+
+  // Only what's showing counts as ticked, so a new search never acts on invoices you can't see
+  const picked = new Set((res?.items ?? []).filter(i => ticked.has(i.id)).map(i => i.id));
+  const pick: Pick = {
+    picked,
+    toggle: id => setTicked(t => { const n = new Set(t); if (n.has(id)) n.delete(id); else n.add(id); return n; }),
+    setAll: on => setTicked(on ? new Set((res?.items ?? []).map(i => i.id)) : new Set()),
+  };
 
   return (
     <div className="space-y-3">
@@ -150,7 +163,8 @@ export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, c
         </div>
       )}
 
-      {res ? children(res.items, filtered) : <div className="py-10 text-center text-sm" style={{ color: "var(--psg-muted)" }}>Loading…</div>}
+      {res && <InvoiceBulkBar type={type} picked={picked} items={res.items} query={qs(0)} onClear={() => setTicked(new Set())} onDone={onChanged} />}
+      {res ? children(res.items, filtered, pick) : <div className="py-10 text-center text-sm" style={{ color: "var(--psg-muted)" }}>Loading…</div>}
       {res?.more && (
         <div className="text-center">
           <button onClick={more} disabled={loading} className="border px-4 py-2 rounded text-sm hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>

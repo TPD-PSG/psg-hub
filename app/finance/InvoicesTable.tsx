@@ -4,6 +4,7 @@ import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 import type { Expense, Invoice } from "./financeTypes";
 import { isOverdue } from "./financeTypes";
 import StatusBadge from "./StatusBadge";
+import type { Pick } from "./InvoiceList";
 
 type Props = {
   tab: string;
@@ -16,14 +17,16 @@ type Props = {
   setConfirmDelete: Dispatch<SetStateAction<number | null>>;
   delInv: (id: number) => void;
   filtered?: boolean;
+  pick?: Pick;
 };
 
-export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelectedInv, setSelectedExp, openEditInv, confirmDelete, setConfirmDelete, delInv, filtered }: Props) {
+export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelectedInv, setSelectedExp, openEditInv, confirmDelete, setConfirmDelete, delInv, filtered, pick }: Props) {
   return (
     <div className="rounded-lg border overflow-hidden" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <table className="w-full text-sm">
         <thead>
           <tr style={{ borderBottom: "1px solid var(--psg-card-border)", backgroundColor: "rgba(255,255,255,0.03)" }}>
+            {pick && <th className="pl-4 py-3 w-8"><input type="checkbox" aria-label="Tick all showing" checked={visibleInv.length > 0 && visibleInv.every(i => pick.picked.has(i.id))} onChange={e => pick.setAll(e.target.checked)} /></th>}
             <th className="px-4 py-3 text-left font-medium text-white">Reference</th>
             <th className="px-4 py-3 text-left font-medium text-white">{tab === "sales" ? "Client" : "Supplier"}</th>
             <th className="px-4 py-3 text-left font-medium text-white">Description</th>
@@ -40,7 +43,8 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
           {visibleInv.map(inv => {
             const overdue = isOverdue(inv.dueDate, inv.status);
             return (
-              <tr key={inv.id} onClick={() => { setSelectedInv(inv); setSelectedExp(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)" }}>
+              <tr key={inv.id} onClick={() => { setSelectedInv(inv); setSelectedExp(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)", ...(pick?.picked.has(inv.id) ? { backgroundColor: "rgba(91,141,239,0.08)" } : {}) }}>
+                {pick && <td className="pl-4 py-3" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Tick ${inv.party} ${inv.number || inv.reference || ""}`} checked={pick.picked.has(inv.id)} onChange={() => pick.toggle(inv.id)} /></td>}
                 <td className="px-4 py-3 font-mono text-xs" style={{ color: "var(--psg-muted)" }}>
                   <div className={inv.number ? "text-white" : ""}>{inv.number || inv.reference || "—"}</div>
                   {inv.kind === "credit" && <div className="font-sans" style={{ color: "#a78bfa" }}>Credit note{inv.creditFor?.number ? ` · ${inv.creditFor.number}` : ""}</div>}

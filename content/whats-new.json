@@ -1,5 +1,13 @@
 [
  {
+  "key": "finance-bulk-actions",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Finance: tick several invoices to mark paid, send, approve or download",
+  "summary": "Sales and Purchase invoices now have a tick box on each row and one to tick everything showing. With some ticked you can mark them all paid on a date you pick (each gets a payment of what's left), or download them as a spreadsheet. On Sales you can send them: check who each goes to, then drafts get their numbers and each is emailed with its PDF from finance@. On Purchase you can approve them as Finance or put them on a new payment run. Download everything matching gives a spreadsheet of the whole filtered list. On Emailed in, tick several to set them aside in one go, for example statements or duplicates.",
+  "link": "/finance"
+ },
+ {
   "key": "finance-supplier-bank-wise",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

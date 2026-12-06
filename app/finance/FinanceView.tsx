@@ -270,7 +270,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       {/* Invoice Table */}
       {(tab === "sales" || tab === "purchase") && (
         <InvoiceList key={tab} type={tab} reloadKey={listKey} invStatuses={invStatuses} onChanged={reloadAll}>
-          {(items, filtered) => <InvoicesTable tab={tab} filtered={filtered} visibleInv={items} invStatuses={invStatuses} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} />}
+          {(items, filtered, pick) => <InvoicesTable tab={tab} filtered={filtered} pick={pick} visibleInv={items} invStatuses={invStatuses} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} />}
         </InvoiceList>
       )}
 

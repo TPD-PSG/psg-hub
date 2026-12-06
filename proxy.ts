@@ -95,6 +95,7 @@ export const proxy = auth((req) => {
     pathname.startsWith("/invite/") ||
     pathname.startsWith("/api/integrations/night-run/") ||
     pathname.startsWith("/api/integrations/x-over/") ||
+    pathname.startsWith("/api/integrations/directory/") /* venue directory link for every app (bearer token per app, lib/venueDirectoryApi.ts) */ ||
     pathname.startsWith("/api/invites/") ||
     pathname === "/api/notify/daily" ||
     pathname.startsWith("/api/marketing/picture/") /* Instagram fetches the picture: signed one-hour link, checked in the route */ ||

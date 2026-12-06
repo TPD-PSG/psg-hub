@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { alertDialog } from "@/components/Dialogs";
 import VenueDirectory from "./VenueDirectory";
+import VenueSuggestions from "./VenueSuggestions";
 import { CONTACT_ROLES, DOC_KINDS } from "@/lib/venueDirectoryCore";
 
 type VenueContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null };
@@ -124,6 +125,19 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
   const [dupDialog, setDupDialog] = useState<{ file: File; existing: { id: number; name: string; city: string | null }; extractedName: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  // Venue directory part 3: changes suggested from the apps, for PSG staff (null = not staff, so no button)
+  const [suggestionCount, setSuggestionCount] = useState<number | null>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [suggestionsVersion, setSuggestionsVersion] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/venues/suggestions").then(r => r.ok ? r.json() : null).then(j => { if (live) setSuggestionCount(j ? j.pending.length : null); }).catch(() => {});
+    return () => { live = false; };
+  }, [suggestionsVersion]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the queue from a notification link (?suggestions=1)
+    if (new URLSearchParams(window.location.search).get("suggestions") === "1") setShowSuggestions(true);
+  }, []);
 
   // Fallback: the server couldn't load the list, so load it here
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -440,6 +454,12 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
             <div className="w-48"><UploadProgress pct={importPct} label="Analysing with AI…" /></div>
           )}
           {importError && <span className="text-xs" style={{ color: "#f87171" }}>{importError}</span>}
+          {suggestionCount !== null && (
+            <button onClick={() => setShowSuggestions(true)} className="px-3 py-2 rounded text-sm font-medium"
+              style={suggestionCount ? { color: "#fbbf24", backgroundColor: "rgba(251,191,36,0.12)" } : { color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>
+              Suggestions{suggestionCount ? ` (${suggestionCount})` : ""}
+            </button>
+          )}
           <button onClick={() => { setEditVenue(null); setVenueForm(BLANK_VENUE); setShowForm(true); }} className="px-4 py-2 rounded font-medium text-white text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>+ Add Venue</button>
         </div>
       </div>
@@ -828,6 +848,10 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
           </div>
         ))}
       </div>
+
+      {showSuggestions && (
+        <VenueSuggestions onClose={() => { setShowSuggestions(false); setSuggestionsVersion(v => v + 1); }} onChanged={() => { reload(); setSuggestionsVersion(v => v + 1); }} />
+      )}
 
       {/* Modal: Add / Edit Venue */}
       {showForm && (

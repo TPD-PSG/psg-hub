@@ -166,6 +166,7 @@ model User {
   crewExpensesAdded       CrewExpense[]            @relation("CrewExpenseAddedBy")
   marketingPressApproved  MarketingPressRelease[]  @relation("MarketingPressApprover")
   marketingAwardsApproved MarketingAward[]         @relation("MarketingAwardApprover")
+  venueSuggestionsDecided VenueSuggestion[]        @relation("VenueSuggestionReviewer")
 }
 
 model Production {
@@ -769,6 +770,7 @@ model Venue {
   sizesReadAt     DateTime? // when the tech spec was last read for sizes; null = not yet
   detail          VenueDetail?
   dressingRooms   VenueDressingRoom[]
+  suggestions     VenueSuggestion[]
 
   @@index([updatedAt])
 }
@@ -836,6 +838,28 @@ model VenueDetail {
   nearestStation     String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+}
+
+/// A change to the venue directory sent by an app (part 3). PSG staff's changes are logged as "applied";
+/// everyone else's wait as "pending" until PSG staff approve or turn them down on Venues › Suggestions.
+model VenueSuggestion {
+  id           Int       @id @default(autoincrement())
+  venueId      Int? // null = a new venue, until it's approved
+  venue        Venue?    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  app          String // xover | nightrun | stagecycle
+  byName       String
+  byEmail      String?
+  byCompany    String?
+  changes      String // JSON { venue?, sections?, rooms? }
+  status       String // pending | approved | rejected | applied
+  note         String? // a note back to the person, from whoever decided
+  reviewedById Int?
+  reviewedBy   User?     @relation("VenueSuggestionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([status, id])
+  @@index([app, reviewedAt])
 }
 
 /// One dressing room at a venue, for the shared venue directory.

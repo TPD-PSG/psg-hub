@@ -1,5 +1,13 @@
 [
  {
+  "key": "venue-suggestions",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "productions",
+  "title": "Venues: suggestions from x-over, Night Run and Stagecycle",
+  "summary": "x-over, Night Run and Stagecycle now share the Hub's venue directory. When someone outside PSG suggests a change in one of those apps, such as a dressing room or the unloading dock, nothing changes until PSG staff approve it. Admins get a notification; press Suggestions on the Venues page to see what's waiting, what would change, and approve or turn each one down with an optional note back.",
+  "link": "/venues?suggestions=1"
+ },
+ {
   "key": "venue-sizes-from-tech-spec",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "productions",

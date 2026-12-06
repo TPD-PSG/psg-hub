@@ -1,5 +1,13 @@
 [
  {
+  "key": "show-reports-upload-word-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "productions",
+  "title": "Upload Word show reports by hand",
+  "summary": "On a show's Show reports page, the upload box now takes Word documents (.docx) as well as PDFs, the same as reports that come in by email. An old-style Word file (.doc) gets a message asking you to save it as .docx or PDF first.",
+  "link": "/productions"
+ },
+ {
   "key": "aged-debtors-creditors-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

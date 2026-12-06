@@ -223,8 +223,9 @@ export default function ReportsTab({ prod }: TabProps) {
   }
 
   async function uploadReportPdfs(files: File[]) {
-    const pdfs = files.filter(f => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
-    if (!pdfs.length) { flashPdfStatus("No PDF files found.", 4000); return; }
+    // PDFs and Word documents (.docx); an old .doc goes too, so the server can say to re-save it
+    const pdfs = files.filter(f => /\.(pdf|docx?)$/i.test(f.name) || f.type === "application/pdf" || f.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    if (!pdfs.length) { flashPdfStatus("No PDF or Word files found.", 4000); return; }
     setUploadingPdfs(true);
     let imported = 0;
     try {
@@ -333,14 +334,14 @@ export default function ReportsTab({ prod }: TabProps) {
           opacity: uploadingPdfs ? 0.6 : 1,
           pointerEvents: uploadingPdfs ? "none" : undefined,
         }}
-        onClick={() => pickFiles(uploadReportPdfs, ".pdf,application/pdf")}
+        onClick={() => pickFiles(uploadReportPdfs, ".pdf,application/pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document")}
         onDragOver={(e) => { e.preventDefault(); setPdfDragOver(true); }}
         onDragLeave={() => setPdfDragOver(false)}
         onDrop={(e) => { e.preventDefault(); setPdfDragOver(false); const files = Array.from(e.dataTransfer.files); if (files.length) uploadReportPdfs(files); }}
       >
         {uploadingPdfs
           ? <><span className="inline-block w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" style={{ color: "var(--psg-blue)" }} /><p className="text-xs" style={{ color: "var(--psg-blue)" }}>{pdfUploadStatus}</p></>
-          : <><p className="text-xs font-medium" style={{ color: "var(--psg-muted)" }}>Drop PDF show reports here, or click to select</p><p className="text-xs" style={{ color: "var(--psg-muted)", opacity: 0.6 }}>Multiple files supported — each will be parsed by AI</p></>
+          : <><p className="text-xs font-medium" style={{ color: "var(--psg-muted)" }}>Drop show reports (PDF or Word) here, or click to select</p><p className="text-xs" style={{ color: "var(--psg-muted)", opacity: 0.6 }}>Multiple files supported — each will be parsed by AI</p></>
         }
       </div>
 

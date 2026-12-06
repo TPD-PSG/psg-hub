@@ -6,6 +6,7 @@ import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { saveFile } from "@/lib/storage";
 import { alertShowReports } from "@/lib/showReportAlert";
+import { DOCX_MIME, isDocx } from "@/lib/reportFiles";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -24,23 +25,29 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const formData = await req.formData().catch(() => null);
   if (!formData) return NextResponse.json({ error: "Choose a file to upload" }, { status: 400 });
   const file = formData.get("pdf") as File | null;
-  if (!file) return NextResponse.json({ error: "No PDF file provided" }, { status: 400 });
-  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-    return NextResponse.json({ error: "File must be a PDF" }, { status: 400 });
+  if (!file) return NextResponse.json({ error: "No file provided" }, { status: 400 });
+  // A PDF or a Word document (.docx), as the email import takes (6 Dec 2026)
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".doc")) return NextResponse.json({ error: `${file.name}: that's an old Word file (.doc). Save it as .docx or PDF and upload that` }, { status: 400 });
+  const wantsDocx = file.type === DOCX_MIME || name.endsWith(".docx");
+  if (!wantsDocx && file.type !== "application/pdf" && !name.endsWith(".pdf")) {
+    return NextResponse.json({ error: "File must be a PDF or a Word document (.docx)" }, { status: 400 });
   }
 
   const buffer = await file.arrayBuffer();
+  const docx = isDocx(Buffer.from(buffer));
+  if (wantsDocx && !docx) return NextResponse.json({ error: `${file.name} doesn't look like a Word document` }, { status: 400 });
   const base64 = Buffer.from(buffer).toString("base64");
   let parsed: ParsedReport[];
   try {
     parsed = await parseShowReportPdf(base64, { filename: file.name });
   } catch (err) {
-    const message = err instanceof ClaudeOutputError ? err.message : "Couldn't read this PDF";
+    const message = err instanceof ClaudeOutputError ? err.message : `Couldn't read this ${docx ? "Word document" : "PDF"}`;
     return NextResponse.json({ error: `${file.name}: ${message}` }, { status: 422 });
   }
 
-  // Store the PDF once (R2 if configured), shared by every report it contains
-  const stored = await saveFile("show-reports", file.name, buffer, "application/pdf");
+  // Store the file once (R2 if configured), shared by every report it contains
+  const stored = await saveFile("show-reports", file.name, buffer, docx ? DOCX_MIME : "application/pdf");
 
   // A PDF can hold several performances (e.g. matinee + evening): save each one
   const sessionUserId = (session.user as { id?: string })?.id;

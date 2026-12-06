@@ -19,4 +19,10 @@ export default () => run("report-waiting", async ({ results }) => {
   ok(a.body.includes("this show at Harrow Arts Centre") && a.body.includes("the one at Hackney Empire") && a.body.includes("sm@example.test"), "…names both venues and the sender");
   ok(a.link === "/productions/5?section=reports", "…and opens the show's Reports tab");
   ok(a.body.length + a.link.length < 300, "…short enough for WhatsApp");
+
+  // An email that names no show (6 Dec 2026, "Show report 4") can be given one in Hub Settings
+  const { attentionFrom } = await import("../lib/importAttention.ts");
+  const nm = attentionFrom([{ subject: "Show report 4", from: "sm@example.test", receivedAt: "2026-12-06T15:14:58Z", status: "skipped_no_match", messageId: "m9" }]);
+  ok(nm.items[0]?.reason === "no_match" && nm.items[0].messageId === "m9" && !nm.items[0].choices, "an email that names no show keeps its id, so someone can choose its show");
+  ok(waitingFor(nm, 5).length === 0, "…without showing on every show's Reports tab");
 });

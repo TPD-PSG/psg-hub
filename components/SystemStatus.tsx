@@ -39,12 +39,14 @@ export default function SystemStatus({ initialJobs = null, initialAttention = nu
   // Choosing which same-named show an email is for imports it there (and teaches the sender)
   const [choosing, setChoosing] = useState<string | null>(null);
   const [chooseMsg, setChooseMsg] = useState<string | null>(null);
+  const [shows, setShows] = useState<{ id: number; name: string }[]>([]);
+  const [picked, setPicked] = useState<Record<string, number>>({});
   const [ai, setAi] = useState<{ feature: string; calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number }[] | null>(null);
 
   const load = useCallback(() => {
     fetch("/api/admin/status")
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(d => { setJobs(d.jobs); setAttention(d.attention ?? null); setAi(d.aiUsage ?? null); setError(null); })
+      .then(d => { setJobs(d.jobs); setAttention(d.attention ?? null); setAi(d.aiUsage ?? null); setShows(d.shows ?? []); setError(null); })
       .catch(e => setError(e.message));
   }, []);
 
@@ -116,8 +118,8 @@ export default function SystemStatus({ initialJobs = null, initialAttention = nu
           <div className="px-3 pb-3 space-y-2">
             <p className="text-xs" style={{ color: "var(--psg-muted)" }}>
               Unread emails in the reports inbox that the import left alone. &ldquo;No show match&rdquo; means the subject doesn&apos;t
-              contain the name of a Hub production: fine for shows we don&apos;t run, but if it&apos;s one of ours, check the
-              production&apos;s name matches how the company writes it. &ldquo;Which show?&rdquo; means more than one show has that name and
+              contain the name of a Hub production: fine for shows we don&apos;t run, but if it&apos;s one of ours, choose the show
+              and press Import. That sender&apos;s later reports then go to the same show. &ldquo;Which show?&rdquo; means more than one show has that name and
               the Hub couldn&apos;t tell which from the sender or venue: choose one and it&apos;s imported there, and that sender&apos;s
               later reports follow. Reading an email in Outlook takes it off this list.
             </p>
@@ -135,6 +137,22 @@ export default function SystemStatus({ initialJobs = null, initialAttention = nu
                         {[i.from, i.receivedAt ? fmtDateTime(i.receivedAt) : null].filter(Boolean).join(" · ")}
                         {i.detail ? ` — ${i.detail}` : ""}
                       </p>
+                      {i.reason === "no_match" && i.messageId && shows.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <span className="text-xs" style={{ color: "var(--psg-muted)" }}>One of ours?</span>
+                          <select aria-label={`Show for ${i.subject}`} value={picked[i.messageId] ?? ""} onChange={e => setPicked(p => ({ ...p, [i.messageId!]: Number(e.target.value) }))}
+                            className="text-xs px-2 py-1 rounded text-white" style={{ backgroundColor: "var(--psg-card)", border: "1px solid var(--psg-card-border)" }}>
+                            <option value="">Choose the show…</option>
+                            {shows.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                          </select>
+                          <button type="button" disabled={!picked[i.messageId] || choosing === i.messageId}
+                            onClick={() => choose(i.messageId!, picked[i.messageId!], shows.find(s => s.id === picked[i.messageId!])?.name ?? "that show")}
+                            className="text-xs px-2 py-1 rounded font-medium disabled:opacity-50"
+                            style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.15)", border: "1px solid rgba(59,130,246,0.3)" }}>
+                            {choosing === i.messageId ? "Importing…" : "Import"}
+                          </button>
+                        </div>
+                      )}
                       {i.reason === "which_show" && i.messageId && (
                         <div className="mt-1.5 flex flex-wrap items-center gap-2">
                           <span className="text-xs" style={{ color: "var(--psg-muted)" }}>More than one show has this name. Which is it for?</span>

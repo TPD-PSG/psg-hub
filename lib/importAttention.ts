@@ -31,6 +31,7 @@ export function attentionFrom(results: Result[], now = new Date()): Attention {
     items.push({
       subject: r.subject ?? "(no subject)", from: r.from ?? null, receivedAt: r.receivedAt ?? null, reason,
       ...(reason === "which_show" && r.messageId ? { messageId: r.messageId, choices: r.choices ?? [] } : {}),
+      ...(reason === "no_match" && r.messageId ? { messageId: r.messageId } : {}), // so someone can choose its show
       ...(reason === "unreadable" && r.status !== "error" ? { detail: r.status.replace(/^parse_error: |^error: /, "").slice(0, 200) } : {}),
     });
   }

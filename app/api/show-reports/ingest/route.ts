@@ -120,7 +120,8 @@ async function runIngest(req: NextRequest): Promise<Response> {
   if (chosenMessage && chosenTo) {
     // Only one of the shows the email could be for, and only a show this person can open (round 4 audit)
     const waiting = (await readAttention(prisma))?.items.find(i => i.messageId === chosenMessage);
-    if (!waiting?.choices?.some(c => c.id === chosenTo)) {
+    // A "which show?" email: one of its shows. An email that matched no show (6 Dec 2026): any Hub show.
+    if (!waiting || (waiting.reason !== "no_match" && !waiting.choices?.some(c => c.id === chosenTo))) {
       return NextResponse.json({ error: "That email isn't waiting for a show any more, or that's not one of its shows" }, { status: 400 });
     }
     if (!isCron) {
@@ -216,8 +217,14 @@ async function runIngest(req: NextRequest): Promise<Response> {
     const candidates = chosenTo
       ? productions.filter(p => p.id === chosenTo).map(p => asMatch(p, msg.receivedDateTime))
       : matchCandidates(msg.subject, productions.map(p => asMatch(p, msg.receivedDateTime)));
+    // No show named (6 Dec 2026, "Show report 4"): if every earlier report from this sender went to
+    // one Hub show, it's that show's; else it waits in Hub Settings for someone to choose.
+    if (!candidates.length && !chosenTo) {
+      const before = [...(sentBy.get((msg.from?.emailAddress?.address ?? "").toLowerCase()) ?? [])].filter(id => productions.some(p => p.id === id));
+      if (before.length === 1) candidates.push(asMatch(productions.find(p => p.id === before[0])!, msg.receivedDateTime));
+    }
     if (!candidates.length) {
-      results.push({ ...about(msg), status: "skipped_no_match" });
+      results.push({ ...about(msg), status: "skipped_no_match", messageId: msg.id });
       return;
     }
     // Same-named shows: try the sender, then the email's own words, before reading anything

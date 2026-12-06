@@ -1,5 +1,13 @@
 [
  {
+  "key": "show-report-choose-show",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "Show reports",
+  "title": "Choose the show for a report email that names none",
+  "summary": "In Hub Settings › Report emails not imported, an email marked \"No show match\" now has a show picker: choose the show, press Import, and it's imported there. That sender's later reports go to the same show by themselves.",
+  "link": "/admin/settings"
+ },
+ {
   "key": "show-report-import-newest-first",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "Show reports",

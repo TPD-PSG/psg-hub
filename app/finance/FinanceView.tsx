@@ -20,7 +20,7 @@ const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", 
 // The tabs, grouped: what comes in and goes out on invoices, what's been spent, and money overall
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string }[] }[] = [
   { label: "Invoices", tabs: [{ key: "sales", label: "Sales" }, { key: "purchase", label: "Purchase" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "todo", label: "To-do" }] },
-  { label: "Spending", tabs: [{ key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }, { key: "rentals", label: "Rentals & crew" }] },
+  { label: "Spending", tabs: [{ key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }, { key: "rentals", label: "Rentals & Crew" }] },
   { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "cashflow", label: "Cash flow" }] },
 ];
 import InvoicesTable from "./InvoicesTable";
@@ -41,7 +41,11 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
   const [invoices, setInvoices] = useState<Invoice[]>(initial?.invoices ?? []);
   const [expenses, setExpenses] = useState<Expense[]>(initial?.expenses ?? []);
   const [productions, setProductions] = useState<Production[]>(initial?.productions ?? []);
-  const [tab, setTab] = useState<FinanceTab>("sales");
+  // Start on the tab the link asks for, so the right group shows from the first paint
+  const [tab, setTab] = useState<FinanceTab>(() => {
+    const t = searchParams.get("tab");
+    return t && (t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab)) ? (t as FinanceTab) : "sales";
+  });
 
   // Sync tab with URL search param so sidebar nav links work
   useEffect(() => {

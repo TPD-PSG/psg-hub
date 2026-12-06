@@ -24,6 +24,7 @@ import { runSeo } from "@/lib/marketingSeo";
 import { runShops } from "@/lib/marketingShop";
 import { findRequests } from "@/lib/marketingReviewRequests";
 import { runCompetitors, thisWeek } from "@/lib/marketingCompetitors";
+import { runAwardReminders } from "@/lib/marketingAwards";
 import { settledWeek } from "@/lib/marketingSeoCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
@@ -450,6 +451,8 @@ async function runDaily(req: NextRequest): Promise<Response> {
     if (await prisma.marketingCompetitorWeek.findUnique({ where: { weekStart: thisWeek(now) }, select: { id: true } })) return;
     await runCompetitors(now);
   });
+  // Stage 3d-3: award deadlines, 14, 7 and 2 days before, until it's entered
+  await section("marketing awards", async () => { await runAwardReminders(now); });
   await section("marketing reports", async () => { await runReports(now); });
 
   await section("marketing batch", async () => {

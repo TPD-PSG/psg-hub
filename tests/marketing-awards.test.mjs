@@ -69,7 +69,8 @@ export default () => run("marketing-awards", async ({ db, users, login, results 
     ok(r.status === 200 && (await json(r)).status === "approved", "the approver approves it");
     r = await send(a, `/api/marketing/awards/${aw.id}`, "PUT", { ...base, entry: [{ question: "Q1 Tell us about your year", answer: "A changed answer about the main stage we built this summer." }] });
     ok((await json(r)).status === "drafting", "changed after approval, it goes back to be approved again");
-    ok((await send(a, `/api/marketing/awards/${aw.id}`, "PATCH", { action: "draft" })).status === 503 || !process.env.ANTHROPIC_API_KEY, "without Claude set up, the bot says so (it isn't called in tests)");
+    // Only on CI, where the server has no Claude key: locally the dev server has one, and this would be a paid call.
+    if (process.env.CI) ok((await send(a, `/api/marketing/awards/${aw.id}`, "PATCH", { action: "draft" })).status === 503, "without Claude set up, the bot says so (it isn't called in tests)");
     await send(a, `/api/marketing/awards/${aw.id}`, "PATCH", { action: "approve" });
     r = await send(a, `/api/marketing/awards/${aw.id}`, "PATCH", { action: "entered" });
     ok(r.status === 200 && (await json(r)).status === "entered", "someone enters it on the organiser's site and marks it entered");

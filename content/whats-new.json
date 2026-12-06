@@ -1,5 +1,13 @@
 [
  {
+  "key": "sage-50-export-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Sage 50 export",
+  "summary": "Finance › Money › Sage 50 export makes a file to import into Sage 50, with the sales invoices, credit notes, approved supplier invoices and payments that haven't gone before. Anything missing a Sage account code is held back, and you can add the code right there. If Sage doesn't take a file, put it back and it goes again next time.",
+  "link": "/finance?tab=sage"
+ },
+ {
   "key": "finance-bulk-actions",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

@@ -104,6 +104,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
       { label: "Payment runs", href: "/finance?tab=payruns" },
       { label: "Money owed", href: "/finance?tab=owed" },
       { label: "Cash flow", href: "/finance?tab=cashflow" },
+      { label: "Sage 50 export", href: "/finance?tab=sage" },
       { label: "Crew expenses", href: "/crew-expenses" },
     ],
   },

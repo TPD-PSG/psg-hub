@@ -1,0 +1,128 @@
+// Sage 50 export (6 Dec 2026): what's ready to go into Sage, the file, and the batches made so far.
+// All three companies are one Sage company (one VAT registration), so it's one file. Each export takes
+// only what hasn't gone before and marks it; a batch can be put back if Sage's import fails.
+import { prisma } from "@/lib/prisma";
+import { SAGE_DEFAULTS, goodAccountRef, invoiceRows, paymentRow, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
+
+const KEYS: Record<keyof SageSettings, string> = {
+  salesNominal: "sage.salesNominal", purchaseNominal: "sage.purchaseNominal", bankNominal: "sage.bankNominal",
+  department: "sage.department", standardTax: "sage.standardTax", zeroTax: "sage.zeroTax", noVatTax: "sage.noVatTax",
+};
+
+export async function sageSettings(): Promise<SageSettings> {
+  const rows = await prisma.setting.findMany({ where: { key: { in: Object.values(KEYS) } } });
+  return Object.fromEntries(Object.entries(KEYS).map(([k, key]) => [k, rows.find(r => r.key === key)?.value || SAGE_DEFAULTS[k as keyof SageSettings]])) as SageSettings;
+}
+export async function saveSageSettings(s: SageSettings) {
+  await prisma.$transaction(Object.entries(KEYS).map(([k, key]) => prisma.setting.upsert({ where: { key }, create: { key, value: s[k as keyof SageSettings] }, update: { value: s[k as keyof SageSettings] } })));
+}
+
+export type Held = { kind: "invoice" | "payment"; id: number; type: "sales" | "purchase"; party: string; partyId: number | null; reference: string; amount: number; why: string };
+
+const INV_SELECT = {
+  id: true, type: true, kind: true, party: true, number: true, reference: true, description: true, issueDate: true, createdAt: true, netAmount: true, vatAmount: true,
+  clientId: true, supplierId: true, sageExportId: true,
+  client: { select: { accountRef: true } }, supplier: { select: { accountRef: true } },
+  lines: { select: { quantity: true, unitPrice: true, vatRate: true } },
+} as const;
+
+/** Everything not yet in Sage: the rows that can go, and what's held back and why. */
+export async function pending() {
+  const s = await sageSettings();
+  const invs = await prisma.companyInvoice.findMany({
+    where: {
+      sageExportId: null,
+      OR: [
+        { type: "sales", number: { not: null } }, // numbered sales invoices and credit notes
+        { type: "purchase", OR: [{ approval: "approved" }, { approval: null }] }, // approved supplier invoices
+      ],
+    },
+    select: INV_SELECT, orderBy: { id: "asc" }, take: 5000,
+  });
+  const pays = await prisma.invoicePayment.findMany({
+    where: { sageExportId: null },
+    select: { id: true, amount: true, paidOn: true, method: true, invoice: { select: INV_SELECT } },
+    orderBy: { id: "asc" }, take: 5000,
+  });
+
+  const rows: SageRow[] = [], held: Held[] = [];
+  const invIds: number[] = [], payIds: number[] = [];
+  const going = new Set<number>();
+  const accountOf = (i: { type: string; client: { accountRef: string | null } | null; supplier: { accountRef: string | null } | null }) => (i.type === "sales" ? i.client?.accountRef : i.supplier?.accountRef) ?? null;
+  const refOf = (i: { type: string; number: string | null; reference: string | null; id: number }) => (i.type === "sales" ? i.number ?? "" : i.reference || `HUB${i.id}`);
+  const whyNot = (i: { type: string; clientId: number | null; supplierId: number | null; client: { accountRef: string | null } | null; supplier: { accountRef: string | null } | null }) => {
+    const who = i.type === "sales" ? "client" : "supplier";
+    if (!(i.type === "sales" ? i.clientId : i.supplierId)) return `not linked to a ${who} record`;
+    const ref = accountOf(i);
+    if (!ref) return `the ${who} has no Sage account code`;
+    if (!goodAccountRef(ref)) return `the ${who}'s Sage code "${ref}" is longer than Sage's 8 characters`;
+    return null;
+  };
+
+  for (const i of invs) {
+    const why = whyNot(i);
+    const gross = Math.round((i.netAmount + i.vatAmount) * 100) / 100;
+    if (why) { held.push({ kind: "invoice", id: i.id, type: i.type as "sales" | "purchase", party: i.party, partyId: i.type === "sales" ? i.clientId : i.supplierId, reference: refOf(i), amount: gross, why }); continue; }
+    rows.push(...invoiceRows({
+      type: i.type as "sales" | "purchase", kind: i.kind, account: accountOf(i)!, date: i.issueDate ?? i.createdAt, reference: refOf(i),
+      details: i.description || i.party, net: i.netAmount, vat: i.vatAmount, lines: i.type === "sales" ? i.lines : undefined,
+    }, s).map(r => ({ ...r, extra: i.type === "purchase" ? `HUB${i.id}` : "" })));
+    invIds.push(i.id); going.add(i.id);
+  }
+  for (const p of pays) {
+    const i = p.invoice;
+    const inSage = i.sageExportId != null || going.has(i.id);
+    if (!inSage) {
+      // Its invoice hasn't gone (held back, or a draft/unapproved one): the payment waits for it
+      const why = (i.type === "sales" && !i.number) ? "its invoice has no number yet" : whyNot(i) ?? "its invoice hasn't been approved";
+      held.push({ kind: "payment", id: p.id, type: i.type as "sales" | "purchase", party: i.party, partyId: i.type === "sales" ? i.clientId : i.supplierId, reference: refOf(i), amount: p.amount, why });
+      continue;
+    }
+    rows.push(paymentRow({ type: i.type as "sales" | "purchase", account: accountOf(i)!, date: p.paidOn, reference: refOf(i), amount: p.amount, method: p.method }, s));
+    payIds.push(p.id);
+  }
+  return { settings: s, rows, held, invIds, payIds };
+}
+
+/** Counts and totals by Sage type, for the screen and the batch list. */
+export function summary(rows: SageRow[]) {
+  const by: Record<string, { count: number; net: number; tax: number }> = {};
+  for (const r of rows) {
+    const b = by[r.type] ?? { count: 0, net: 0, tax: 0 };
+    b.count++; b.net = Math.round((b.net + r.net) * 100) / 100; b.tax = Math.round((b.tax + r.tax) * 100) / 100;
+    by[r.type] = b;
+  }
+  return by;
+}
+
+/** Makes a batch: the file, kept so it can be downloaded again, and everything in it marked. */
+export async function makeExport(userId: number) {
+  const p = await pending();
+  if (!p.rows.length) return { error: "Nothing new to export" };
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+  const csv = sageCsv(p.rows, p.settings, me?.name ?? "");
+  return prisma.$transaction(async tx => {
+    const exp = await tx.sageExport.create({ data: { byId: userId, rows: p.rows.length, invoices: p.invIds.length, payments: p.payIds.length, summary: JSON.stringify(summary(p.rows)), csv } });
+    // Only what's still unexported, in case two people press it at once
+    const a = await tx.companyInvoice.updateMany({ where: { id: { in: p.invIds }, sageExportId: null }, data: { sageExportId: exp.id } });
+    const b = await tx.invoicePayment.updateMany({ where: { id: { in: p.payIds }, sageExportId: null }, data: { sageExportId: exp.id } });
+    if (a.count !== p.invIds.length || b.count !== p.payIds.length) throw new Error("Someone else exported at the same time: try again");
+    return { id: exp.id };
+  });
+}
+
+/** Puts a batch back (Sage's import failed): its invoices and payments go out again next time. */
+export async function undoExport(id: number, userId: number) {
+  const exp = await prisma.sageExport.findUnique({ where: { id }, select: { id: true, undoneAt: true } });
+  if (!exp) return { error: "Not found", status: 404 };
+  if (exp.undoneAt) return { error: "It's already been put back", status: 409 };
+  // Only the latest: a later batch's payments may belong to this batch's invoices
+  const later = await prisma.sageExport.findFirst({ where: { id: { gt: id }, undoneAt: null }, select: { id: true } });
+  if (later) return { error: "Put back the later exports first: only the latest one can be put back", status: 409 };
+  await prisma.$transaction([
+    prisma.companyInvoice.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
+    prisma.invoicePayment.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
+    prisma.sageExport.update({ where: { id }, data: { undoneAt: new Date(), undoneById: userId } }),
+  ]);
+  return { ok: true };
+}

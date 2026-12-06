@@ -122,7 +122,7 @@ model User {
   teamsConversationId  String?
   teamsServiceUrl      String?
   teamsLinkedAt        DateTime?
-  showReportsAll       Boolean   @default(false) // show report alerts for every show they can see, not only their teams (6 Dec 2026)
+  showReportsAll       Boolean               @default(false) // show report alerts for every show they can see, not only their teams (6 Dec 2026)
   // Holidays (resource planning, Dec 2026): who approves their leave (none = the admins) and their
   // days a year (none = the Hub's default, Setting "leaveDefaultAllowance")
   leaveApproverId      Int?
@@ -146,9 +146,11 @@ model User {
   paymentRunsPaid      PaymentRun[]          @relation("PaymentRunPaidBy")
   supplierBanksSet     SupplierBank[]        @relation("SupplierBankBy")
   supplierBankChanges  SupplierBankChange[]  @relation("SupplierBankChangeBy")
+  sageExportsMade      SageExport[]          @relation("SageExportBy")
+  sageExportsUndone    SageExport[]          @relation("SageExportUndoneBy")
   bankBalancesSet      BankBalance[]         @relation("BankBalanceSetBy")
-  crewExpensesChecked CrewExpense[] @relation("CrewExpenseCheckedBy")
-  crewExpensesAdded   CrewExpense[] @relation("CrewExpenseAddedBy")
+  crewExpensesChecked  CrewExpense[]         @relation("CrewExpenseCheckedBy")
+  crewExpensesAdded    CrewExpense[]         @relation("CrewExpenseAddedBy")
 }
 
 model Production {
@@ -225,7 +227,7 @@ model Production {
   documentFolders      DocumentFolder[]
   staffingCosters      StaffingCoster[] // crew costings, signed off before booking (3 Dec 2026)
   meetingPolls         MeetingPoll[]
-  crewExpenses CrewExpense[]
+  crewExpenses         CrewExpense[]
 }
 
 model PerformanceSchedule {
@@ -503,28 +505,28 @@ model CrewPayRate {
 }
 
 model Client {
-  id             Int           @id @default(autoincrement())
-  name           String
-  type           String // promoter | venue | council | broadcaster | corporate | other
-  website        String?
-  address        String?
-  notes          String?
-  billingName    String?
-  billingAddress String?
-  billingEmail   String?
-  targetAccount  Boolean       @default(false) // an account we're actively going after
-  targetOwnerId  Int?
-  targetOwner    User?         @relation("ClientTargetOwner", fields: [targetOwnerId], references: [id], onDelete: SetNull)
-  targetSource   String? // e.g. "Ammonite"
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  contacts       Contact[]
-  opportunities  Opportunity[]
-  productions    Production[]  @relation("ProductionBDClient")
-  quotes         Quote[]
-  jobs           Job[]
-  users          User[]        @relation("ClientUsers")
-  rentalHires    RentalHire[]
+  id               Int              @id @default(autoincrement())
+  name             String
+  type             String // promoter | venue | council | broadcaster | corporate | other
+  website          String?
+  address          String?
+  notes            String?
+  billingName      String?
+  billingAddress   String?
+  billingEmail     String?
+  targetAccount    Boolean          @default(false) // an account we're actively going after
+  targetOwnerId    Int?
+  targetOwner      User?            @relation("ClientTargetOwner", fields: [targetOwnerId], references: [id], onDelete: SetNull)
+  targetSource     String? // e.g. "Ammonite"
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  contacts         Contact[]
+  opportunities    Opportunity[]
+  productions      Production[]     @relation("ProductionBDClient")
+  quotes           Quote[]
+  jobs             Job[]
+  users            User[]           @relation("ClientUsers")
+  rentalHires      RentalHire[]
   // Finance (6 Dec 2026): days to pay our invoices (blank = 30), and the sales invoices linked to it
   paymentTermsDays Int?
   // Their account code in Sage 50 (e.g. HACKEMP), printed on invoices as Account Ref
@@ -1178,59 +1180,62 @@ model ProductionKeyDate {
 }
 
 model CompanyInvoice {
-  id             Int             @id @default(autoincrement())
-  type           String // sales | purchase
-  reference      String?
-  description    String
-  party          String // client (sales) or supplier (purchase)
-  production     String? // free-text production name, for context
-  netAmount      Float           @default(0)
-  vatAmount      Float           @default(0)
-  issueDate      DateTime?
-  dueDate        DateTime?
-  status         String          @default("draft") // draft | sent | received | overdue | paid
-  notes          String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  rentalHire     RentalHire? // raised from a hire (PSG Rentals & Crew)
-  emailedInvoice EmailedInvoice? // the emailed invoice it was filed from (its PDF)
-  crewExpenses   CrewExpense[] // crew expenses recharged on it (6 Dec 2026)
+  id                  Int                  @id @default(autoincrement())
+  type                String // sales | purchase
+  reference           String?
+  description         String
+  party               String // client (sales) or supplier (purchase)
+  production          String? // free-text production name, for context
+  netAmount           Float                @default(0)
+  vatAmount           Float                @default(0)
+  issueDate           DateTime?
+  dueDate             DateTime?
+  status              String               @default("draft") // draft | sent | received | overdue | paid
+  notes               String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  rentalHire          RentalHire? // raised from a hire (PSG Rentals & Crew)
+  emailedInvoice      EmailedInvoice? // the emailed invoice it was filed from (its PDF)
+  crewExpenses        CrewExpense[] // crew expenses recharged on it (6 Dec 2026)
   // Cash flow and money owed (5 Dec 2026): which company it belongs to (else its hire's), and when it was paid
-  entityId       Int?
-  entity         Entity?         @relation("CompanyInvoiceEntity", fields: [entityId], references: [id], onDelete: SetNull)
-  paidAt         DateTime?
+  entityId            Int?
+  entity              Entity?              @relation("CompanyInvoiceEntity", fields: [entityId], references: [id], onDelete: SetNull)
+  paidAt              DateTime?
   // Who it's with as a record, not just a name (6 Dec 2026): a client for sales, a supplier for purchase
-  clientId       Int?
-  client         Client?         @relation("CompanyInvoiceClient", fields: [clientId], references: [id], onDelete: SetNull)
-  supplierId     Int?
-  supplier       Supplier?       @relation("CompanyInvoiceSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
+  clientId            Int?
+  client              Client?              @relation("CompanyInvoiceClient", fields: [clientId], references: [id], onDelete: SetNull)
+  supplierId          Int?
+  supplier            Supplier?            @relation("CompanyInvoiceSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
   // Proper sales invoices (6 Dec 2026): the Hub's own number from the one shared run (given when it's
   // issued), its lines, credit notes, when and to whom it was emailed
-  number         String?         @unique
-  kind           String          @default("invoice") // invoice | credit (a credit note against creditFor)
-  creditForId    Int?
-  creditFor      CompanyInvoice? @relation("CreditNotes", fields: [creditForId], references: [id], onDelete: SetNull)
-  creditNotes    CompanyInvoice[] @relation("CreditNotes")
-  sentAt         DateTime?
-  sentTo         String?
-  lines          CompanyInvoiceLine[]
+  number              String?              @unique
+  kind                String               @default("invoice") // invoice | credit (a credit note against creditFor)
+  creditForId         Int?
+  creditFor           CompanyInvoice?      @relation("CreditNotes", fields: [creditForId], references: [id], onDelete: SetNull)
+  creditNotes         CompanyInvoice[]     @relation("CreditNotes")
+  sentAt              DateTime?
+  sentTo              String?
+  lines               CompanyInvoiceLine[]
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
-  payments       InvoicePayment[]
-  paymentRunItems PaymentRunItem[]
-  paidAmount     Float           @default(0)
+  payments            InvoicePayment[]
+  paymentRunItems     PaymentRunItem[]
+  paidAmount          Float                @default(0)
   // Purchase approval (6 Dec 2026): the budget owner says "we got this" before Finance pays it.
   // approval: waiting | approved | queried (purchase invoices only). Who approves: approverId, or
   // anyone on approveProductionId's team; neither = Finance. Where it came from: plain ids (forWhat
   // says it in words) of the PO, job, show and show spend item it was filed against.
   approval            String?
   approverId          Int?
-  approver            User?     @relation("InvoiceApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  approver            User?                @relation("InvoiceApprover", fields: [approverId], references: [id], onDelete: SetNull)
   approveProductionId Int?
   approvedById        Int?
-  approvedBy          User?     @relation("InvoiceApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedBy          User?                @relation("InvoiceApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   approvedAt          DateTime?
   approvalNote        String?
   forWhat             String?
+  // Sage 50 export batch it went in (6 Dec 2026); null = not yet in Sage
+  sageExportId        Int?
+  sageExport          SageExport?          @relation(fields: [sageExportId], references: [id], onDelete: SetNull)
   purchaseOrderId     Int?
   jobId               Int?
   productionId        Int?
@@ -1241,6 +1246,7 @@ model CompanyInvoice {
   @@index([approverId])
   @@index([clientId])
   @@index([supplierId])
+  @@index([sageExportId])
 }
 
 // Money owed (5 Dec 2026): each chase of an unpaid sales invoice or PM fee stage. key = "inv:<id>" | "fee:<id>"
@@ -1260,18 +1266,40 @@ model CompanyInvoiceLine {
 
 // Money in (sales) or out (purchase) against an invoice, part or whole (6 Dec 2026)
 model InvoicePayment {
-  id        Int            @id @default(autoincrement())
-  invoiceId Int
-  invoice   CompanyInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  amount    Float
-  paidOn    DateTime
-  method    String? // bank | card | cash | cheque | other
-  note      String?
-  byId      Int?
-  by        User?          @relation("InvoicePaymentBy", fields: [byId], references: [id], onDelete: SetNull)
-  createdAt DateTime       @default(now())
+  id           Int            @id @default(autoincrement())
+  invoiceId    Int
+  invoice      CompanyInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount       Float
+  paidOn       DateTime
+  method       String? // bank | card | cash | cheque | other
+  note         String?
+  byId         Int?
+  by           User?          @relation("InvoicePaymentBy", fields: [byId], references: [id], onDelete: SetNull)
+  createdAt    DateTime       @default(now())
+  // Sage 50 export batch it went in (6 Dec 2026); null = not yet in Sage
+  sageExportId Int?
+  sageExport   SageExport?    @relation(fields: [sageExportId], references: [id], onDelete: SetNull)
 
   @@index([invoiceId])
+  @@index([sageExportId])
+}
+
+// A Sage 50 import file made in the Hub (6 Dec 2026). Kept so it can be downloaded again or put back
+model SageExport {
+  id          Int              @id @default(autoincrement())
+  createdAt   DateTime         @default(now())
+  byId        Int?
+  by          User?            @relation("SageExportBy", fields: [byId], references: [id], onDelete: SetNull)
+  rows        Int
+  invoices    Int
+  payments    Int
+  summary     String // JSON totals by Sage type
+  csv         String
+  undoneAt    DateTime?
+  undoneById  Int?
+  undoneBy    User?            @relation("SageExportUndoneBy", fields: [undoneById], references: [id], onDelete: SetNull)
+  invoiceRows CompanyInvoice[]
+  paymentRows InvoicePayment[]
 }
 
 model MoneyChase {
@@ -1443,27 +1471,29 @@ model HelpTicket {
 }
 
 model Supplier {
-  rentalRepairs  RentalRepair[]
-  id             Int             @id @default(autoincrement())
-  name           String
-  category       String          @default("other") // venue | contractor | equipment | transport | catering | marketing | legal | insurance | other
-  contactName    String?
-  email          String?
-  phone          String?
-  website        String?
-  address        String?
-  notes          String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  stockItems     StockItem[]
-  purchaseOrders PurchaseOrder[]
-  rentalSubHires RentalSubHire[]
+  rentalRepairs    RentalRepair[]
+  id               Int                  @id @default(autoincrement())
+  name             String
+  category         String               @default("other") // venue | contractor | equipment | transport | catering | marketing | legal | insurance | other
+  contactName      String?
+  email            String?
+  phone            String?
+  website          String?
+  address          String?
+  notes            String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  stockItems       StockItem[]
+  purchaseOrders   PurchaseOrder[]
+  rentalSubHires   RentalSubHire[]
   // Finance (6 Dec 2026): days we have to pay them (blank = 30), and their invoices to us
   paymentTermsDays Int?
-  purchaseInvoices CompanyInvoice[] @relation("CompanyInvoiceSupplier")
+  purchaseInvoices CompanyInvoice[]     @relation("CompanyInvoiceSupplier")
   // Bank details (6 Dec 2026): Finance only, kept off this record
   bank             SupplierBank?
   bankChanges      SupplierBankChange[]
+  // Sage 50 account code (6 Dec 2026), up to 8 letters or numbers
+  accountRef       String?
 }
 
 model InvoiceTodo {
@@ -3129,10 +3159,10 @@ model RentalHire {
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
   lines           RentalHireLine[]
+  crewExpenses    CrewExpense[]
 
   @@index([entityId, outDate])
   @@index([productionId])
-  crewExpenses    CrewExpense[]
 }
 
 model RentalHireLine {
@@ -3417,10 +3447,10 @@ model CrewOffer {
   productionCrewId Int?            @unique // their place on the production's crew, once booked
   productionCrew   ProductionCrew? @relation(fields: [productionCrewId], references: [id], onDelete: SetNull)
   financeFlag      FinanceFlag?
+  expenses         CrewExpense[]
 
   @@unique([jobId, crewId])
   @@index([crewId])
-  expenses         CrewExpense[]
 }
 
 // Terms and conditions (2 Dec 2026): admins paste the wording in Admin → Terms; each change is a new
@@ -4294,43 +4324,42 @@ model EmailedInvoice {
   @@index([purchaseOrderId])
 }
 
-
 // Crew expenses (6 Dec 2026): train fares, mileage and other costs crew claim back, sent from their
 // booking link or added by staff (from their invoice, say). Crewing or Finance approve them; the
 // approved ones make the client's expenses sheet for each Flex job number, recharged at 2.5%.
 model CrewExpense {
-  id           Int          @id @default(autoincrement())
-  crewId       Int
-  crew         Crew         @relation(fields: [crewId], references: [id], onDelete: Cascade)
-  offerId      Int? // the booking it's for (crew send them from its link)
-  offer        CrewOffer?   @relation(fields: [offerId], references: [id], onDelete: SetNull)
-  productionId Int?
-  production   Production?  @relation(fields: [productionId], references: [id], onDelete: SetNull)
-  hireId       Int?
-  hire         RentalHire?  @relation(fields: [hireId], references: [id], onDelete: SetNull)
-  flexNumber   String? // set by staff; else the booking's (its job's, then its hire's), else the Hub's own number
-  shift        String? // what the work was, e.g. "Load in", "Prep"
-  date         DateTime? // the day it was for
-  kind         String // train | mileage | other
-  description  String // e.g. "Home to Leicester return", "Parking"
-  fromPlace    String? // mileage
-  toPlace      String?
-  miles        Float? // one way
-  returnTrip   Boolean      @default(false)
-  mileRate     Float? // the rate when it was claimed (55p)
-  amount       Float // what they're paid back
-  receiptName  String?
-  receiptMime  String?
-  receiptKey   String?
-  receiptData  String? // base64, where there's no file store
-  status       String       @default("submitted") // submitted | approved | queried | rejected
-  checkNote    String? // why it was queried or rejected (crew see it)
-  checkedById  Int?
-  checkedBy    User?        @relation("CrewExpenseCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
-  checkedAt    DateTime?
-  source       String       @default("crew") // crew | staff | invoice
-  addedById    Int?
-  addedBy      User?        @relation("CrewExpenseAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  id             Int             @id @default(autoincrement())
+  crewId         Int
+  crew           Crew            @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  offerId        Int? // the booking it's for (crew send them from its link)
+  offer          CrewOffer?      @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  productionId   Int?
+  production     Production?     @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  hireId         Int?
+  hire           RentalHire?     @relation(fields: [hireId], references: [id], onDelete: SetNull)
+  flexNumber     String? // set by staff; else the booking's (its job's, then its hire's), else the Hub's own number
+  shift          String? // what the work was, e.g. "Load in", "Prep"
+  date           DateTime? // the day it was for
+  kind           String // train | mileage | other
+  description    String // e.g. "Home to Leicester return", "Parking"
+  fromPlace      String? // mileage
+  toPlace        String?
+  miles          Float? // one way
+  returnTrip     Boolean         @default(false)
+  mileRate       Float? // the rate when it was claimed (55p)
+  amount         Float // what they're paid back
+  receiptName    String?
+  receiptMime    String?
+  receiptKey     String?
+  receiptData    String? // base64, where there's no file store
+  status         String          @default("submitted") // submitted | approved | queried | rejected
+  checkNote      String? // why it was queried or rejected (crew see it)
+  checkedById    Int?
+  checkedBy      User?           @relation("CrewExpenseCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
+  checkedAt      DateTime?
+  source         String          @default("crew") // crew | staff | invoice
+  addedById      Int?
+  addedBy        User?           @relation("CrewExpenseAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
   // Stage 3 (6 Dec 2026): on the client's bill (a travel-and-stay cost on its hire, or a draft sales
   // invoice), and the crew invoice it was paid on
   hireCostId     Int?            @unique
@@ -4340,14 +4369,15 @@ model CrewExpense {
   rechargedAt    DateTime?
   crewInvoiceId  Int?
   crewInvoice    EmailedInvoice? @relation(fields: [crewInvoiceId], references: [id], onDelete: SetNull)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@index([crewId])
   @@index([offerId])
   @@index([flexNumber])
   @@index([status])
 }
+
 // Payment runs (6 Dec 2026): approved supplier invoices Finance pays together, then remits
 model PaymentRun {
   id          Int              @id @default(autoincrement())

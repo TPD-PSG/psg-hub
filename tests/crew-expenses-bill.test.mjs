@@ -89,6 +89,12 @@ export default () => run("crew-expenses-bill", async ({ db, users, login, result
     d = await json(await a("/api/crew-expenses?show=all&q=Billme"));
     ok(d.groups.flatMap(g => g.items).find(i => i.id === h2.id)?.crewInvoice === "Paid on their invoice BT-1", "the claim says which invoice paid it");
   } finally {
+    // Filing their invoice also put it on Purchase invoices, waiting for approval, and told Finance
+    if (made.emailedId) {
+      const filed = await db.emailedInvoice.findUnique({ where: { id: made.emailedId }, select: { companyInvoiceId: true } }).catch(() => null);
+      if (filed?.companyInvoiceId) made.invoiceIds.push(filed.companyInvoiceId);
+      await db.notification.deleteMany({ where: { title: { contains: "Billme Testcrew" }, link: { startsWith: "/approve-invoices" } } });
+    }
     if (made.emailedId) await db.emailedInvoice.delete({ where: { id: made.emailedId } }).catch(() => null);
     if (made.crewIds.length) await db.crewExpense.deleteMany({ where: { crewId: { in: made.crewIds } } });
     const ids = made.invoiceIds.filter(Boolean);

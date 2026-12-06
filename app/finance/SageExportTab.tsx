@@ -1,0 +1,181 @@
+"use client";
+// Sage 50 export (6 Dec 2026): what's ready to go into Sage, what's held back (and the Sage codes to
+// fix it), making the import file, and the batches made so far.
+import { useEffect, useState } from "react";
+import { fmtDate, fmtMoney } from "@/lib/format";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { saveFile } from "./InvoiceBulkBar";
+
+type Totals = Record<string, { count: number; net: number; tax: number }>;
+type Held = { kind: "invoice" | "payment"; id: number; type: "sales" | "purchase"; party: string; partyId: number | null; reference: string; amount: number; why: string };
+type Exp = { id: number; createdAt: string; rows: number; invoices: number; payments: number; summary: Totals; undoneAt: string | null; by: string | null; undoneBy: string | null };
+type Settings = { salesNominal: string; purchaseNominal: string; bankNominal: string; department: string; standardTax: string; zeroTax: string; noVatTax: string };
+type Data = { settings: Settings; ready: { rows: number; invoices: number; payments: number; byType: Totals }; held: Held[]; exports: Exp[] };
+
+const TYPES: [string, string][] = [["SI", "Sales invoices"], ["SC", "Sales credit notes"], ["PI", "Purchase invoices"], ["PC", "Purchase credit notes"], ["SR", "Payments received"], ["PP", "Payments made"]];
+const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
+const muted = { color: "var(--psg-muted)" };
+const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
+const btn = "px-3 py-1.5 rounded text-sm font-medium border disabled:opacity-50";
+const errOf = async (r: Response) => (await r.json().catch(() => ({}))).error ?? "That didn't work";
+
+export default function SageExportTab() {
+  const [data, setData] = useState<Data | null>(null);
+  const [err, setErr] = useState("");
+  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const reload = () => setTick(t => t + 1);
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/finance/sage", { cache: "no-store" }).then(async r => { const j = await r.json().catch(() => null); if (!live) return; if (!r.ok) setErr(j?.error ?? "Couldn't load"); else { setErr(""); setData(j); } }).catch(() => { if (live) setErr("Couldn't load"); });
+    return () => { live = false; };
+  }, [tick]);
+
+  async function make() {
+    if (!data || !(await confirmDialog(`Make a Sage 50 import file with ${data.ready.rows} row${data.ready.rows === 1 ? "" : "s"}? Everything in it is marked as exported, so it won't go again.`, { confirmLabel: "Make the file" }))) return;
+    setBusy(true);
+    const r = await fetch("/api/finance/sage", { method: "POST" });
+    setBusy(false);
+    if (!r.ok) { await alertDialog(await errOf(r)); reload(); return; }
+    const { id } = await r.json();
+    await saveFile(`/api/finance/sage/${id}`, "Sage 50 import.csv");
+    reload();
+  }
+  async function undo(e: Exp) {
+    if (!(await confirmDialog(`Put back export ${e.id}? Its ${e.invoices} invoice${e.invoices === 1 ? "" : "s"} and ${e.payments} payment${e.payments === 1 ? "" : "s"} will go in the next export. Only do this if Sage didn't import it.`, { confirmLabel: "Put it back", danger: true }))) return;
+    const r = await fetch(`/api/finance/sage/${e.id}`, { method: "DELETE" });
+    if (!r.ok) { await alertDialog(await errOf(r)); return; }
+    reload();
+  }
+
+  if (err) return <p role="alert" className="text-sm text-red-400">{err}</p>;
+  if (!data) return <p className="text-sm" style={muted}>Loading…</p>;
+  // Held back for a missing Sage code: one line per client or supplier, to fix once
+  const needCode = new Map<string, { type: "sales" | "purchase"; id: number; party: string; count: number; why: string }>();
+  for (const h of data.held) if (h.partyId && /Sage (account )?code/.test(h.why)) {
+    const k = `${h.type}:${h.partyId}`;
+    const x = needCode.get(k) ?? { type: h.type, id: h.partyId, party: h.party, count: 0, why: h.why };
+    x.count++; needCode.set(k, x);
+  }
+  const other = data.held.filter(h => !(h.partyId && /Sage (account )?code/.test(h.why)));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-sm max-w-2xl" style={muted}>
+          Make a file to import into Sage 50 (File › Import › Audit trail transactions), so invoices and payments made in the Hub don&apos;t have to be typed into Sage again.
+          Each file has only what hasn&apos;t gone before.
+        </p>
+        <button type="button" onClick={() => setShowSettings(v => !v)} className="text-xs border rounded px-2.5 py-1.5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Sage codes</button>
+      </div>
+      {showSettings && <SettingsForm s={data.settings} onSaved={() => { setShowSettings(false); reload(); }} />}
+
+      <section className="rounded-lg border p-4 space-y-3" style={card} aria-label="Ready for Sage">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold text-white">Ready for Sage</h3>
+          <button type="button" disabled={busy || !data.ready.rows} onClick={make} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Make the Sage file{data.ready.rows ? ` (${data.ready.rows} row${data.ready.rows === 1 ? "" : "s"})` : ""}</button>
+        </div>
+        {!data.ready.rows ? <p className="text-sm" style={muted}>Nothing new since the last export.</p> : (
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs" style={muted}><th className="py-1">Type</th><th className="py-1 text-right">Rows</th><th className="py-1 text-right">Net</th><th className="py-1 text-right">VAT</th></tr></thead>
+            <tbody>
+              {TYPES.filter(([k]) => data.ready.byType[k]).map(([k, l]) => (
+                <tr key={k} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                  <td className="py-1 text-white">{l} <span className="text-xs" style={muted}>{k}</span></td>
+                  <td className="py-1 text-right text-white">{data.ready.byType[k].count}</td>
+                  <td className="py-1 text-right text-white">{fmtMoney(data.ready.byType[k].net)}</td>
+                  <td className="py-1 text-right" style={muted}>{fmtMoney(data.ready.byType[k].tax)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {data.held.length > 0 && (
+        <section className="rounded-lg border p-4 space-y-3" style={{ borderColor: "rgba(245,158,11,0.35)", backgroundColor: "rgba(245,158,11,0.06)" }} aria-label="Held back">
+          <h3 className="font-semibold text-white">Held back ({data.held.length})</h3>
+          {needCode.size > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm" style={muted}>These need their Sage account code: the one they have in Sage 50, up to 8 letters or numbers.</p>
+              {[...needCode.values()].map(n => <CodeRow key={`${n.type}:${n.id}`} n={n} onSaved={reload} />)}
+            </div>
+          )}
+          {other.length > 0 && (
+            <ul className="text-sm space-y-0.5">
+              {other.slice(0, 50).map(h => (
+                <li key={`${h.kind}${h.id}`}><span className="text-white">{h.party} {h.reference}</span> <span style={muted}>· {h.kind === "payment" ? "payment " : ""}{fmtMoney(h.amount)} · {h.why}</span></li>
+              ))}
+              {other.length > 50 && <li style={muted}>…and {other.length - 50} more</li>}
+            </ul>
+          )}
+          {other.some(h => /not linked/.test(h.why)) && <p className="text-xs" style={muted}>Link names to a client or supplier under Sales or Purchase › Link them.</p>}
+        </section>
+      )}
+
+      <section className="space-y-2" aria-label="Exports made">
+        <h3 className="font-semibold text-white">Exports made</h3>
+        {!data.exports.length ? <p className="text-sm" style={muted}>None yet.</p> : (
+          <ul className="space-y-1">
+            {data.exports.map((e, i) => (
+              <li key={e.id} className="flex flex-wrap items-center gap-2 rounded border px-3 py-2 text-sm" style={card}>
+                <span className="text-white">Export {e.id}</span>
+                <span style={muted}>{fmtDate(e.createdAt)}{e.by ? ` · ${e.by}` : ""} · {e.invoices} invoice{e.invoices === 1 ? "" : "s"}, {e.payments} payment{e.payments === 1 ? "" : "s"}</span>
+                {e.undoneAt && <span className="text-xs" style={{ color: "#fbbf24" }}>Put back {fmtDate(e.undoneAt)}{e.undoneBy ? ` by ${e.undoneBy}` : ""}</span>}
+                <span className="ml-auto flex gap-3">
+                  <button type="button" onClick={() => saveFile(`/api/finance/sage/${e.id}`, "Sage 50 import.csv")} className="text-xs text-blue-400 hover:text-blue-300">Download again</button>
+                  {!e.undoneAt && i === data.exports.findIndex(x => !x.undoneAt) && <button type="button" onClick={() => undo(e)} className="text-xs text-red-400">Sage didn&apos;t take it: put back</button>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function CodeRow({ n, onSaved }: { n: { type: "sales" | "purchase"; id: number; party: string; count: number; why: string }; onSaved: () => void }) {
+  const [ref, setRef] = useState("");
+  const [err, setErr] = useState("");
+  async function save() {
+    const r = await fetch("/api/finance/sage/account-ref", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: n.type, id: n.id, ref }) });
+    if (!r.ok) { setErr(await errOf(r)); return; }
+    onSaved();
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-white min-w-[180px]">{n.party} <span className="text-xs" style={muted}>({n.type === "sales" ? "client" : "supplier"}, {n.count} item{n.count === 1 ? "" : "s"})</span></span>
+      <label className="sr-only" htmlFor={`sage-${n.type}-${n.id}`}>Sage account code for {n.party}</label>
+      <input id={`sage-${n.type}-${n.id}`} value={ref} maxLength={8} onChange={e => setRef(e.target.value.toUpperCase())} placeholder={/longer/.test(n.why) ? "Shorter code" : "e.g. HACKNEY"} className="w-32 rounded px-2 py-1 text-sm text-white border uppercase" style={inpStyle} />
+      <button type="button" disabled={!ref.trim()} onClick={save} className="px-2.5 py-1 rounded text-xs font-medium border disabled:opacity-50" style={{ borderColor: "var(--psg-blue)", color: "#fff" }}>Save</button>
+      {err && <span className="text-xs text-red-400">{err}</span>}
+    </div>
+  );
+}
+
+function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
+  const [f, setF] = useState(s);
+  const [err, setErr] = useState("");
+  async function save() {
+    const r = await fetch("/api/finance/sage/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    if (!r.ok) { setErr(await errOf(r)); return; }
+    onSaved();
+  }
+  const field = (k: keyof Settings, label: string) => (
+    <label className="text-xs" style={muted}>{label}<input value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} className="w-full rounded px-2 py-1 text-sm text-white border" style={inpStyle} /></label>
+  );
+  return (
+    <div className="rounded-lg border p-4 space-y-3" style={card}>
+      <p className="text-sm" style={muted}>The codes from your Sage 50 chart of accounts. Check them with your accountant.</p>
+      <div className="grid gap-2 sm:grid-cols-4">
+        {field("salesNominal", "Sales nominal")}{field("purchaseNominal", "Purchases nominal")}{field("bankNominal", "Bank nominal")}{field("department", "Department")}
+        {field("standardTax", "Tax code with VAT")}{field("zeroTax", "Tax code, no VAT")}{field("noVatTax", "Tax code for payments")}
+      </div>
+      {err && <p role="alert" className="text-xs text-red-400">{err}</p>}
+      <button type="button" onClick={save} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Save</button>
+    </div>
+  );
+}

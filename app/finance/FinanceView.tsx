@@ -16,15 +16,16 @@ import MoneyOwedTab from "./MoneyOwedTab";
 import CashFlowTab from "./CashFlowTab";
 import InvoiceList from "./InvoiceList";
 import PaymentRunsTab from "./PaymentRunsTab";
+import SageExportTab from "./SageExportTab";
 import { alertDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
-const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns"]);
+const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "sage"]);
 // The tabs, grouped: what comes in and goes out on invoices, what's been spent, and money overall
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string }[] }[] = [
   { label: "Invoices", tabs: [{ key: "sales", label: "Sales" }, { key: "purchase", label: "Purchase" }, { key: "payruns", label: "Payment runs" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "todo", label: "To-do" }] },
   { label: "Spending", tabs: [{ key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }, { key: "rentals", label: "Rentals & Crew" }] },
-  { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "cashflow", label: "Cash flow" }] },
+  { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "cashflow", label: "Cash flow" }, { key: "sage", label: "Sage 50 export" }] },
 ];
 import InvoicesTable from "./InvoicesTable";
 import ExpensesTable from "./ExpensesTable";
@@ -291,6 +292,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       {/* ── MONEY OWED and CASH FLOW (5 Dec 2026) ── */}
       {tab === "owed" && <MoneyOwedTab onChanged={reloadAll} />}
       {tab === "payruns" && <PaymentRunsTab onChanged={reloadAll} />}
+      {tab === "sage" && <SageExportTab />}
       {tab === "cashflow" && <CashFlowTab />}
 
       {/* Invoice detail panel */}

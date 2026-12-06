@@ -10,6 +10,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BriefcaseBusiness, CalendarDays, CheckSquare, Clapperboard, Hammer, Home as HomeIcon, LifeBuoy, Megaphone, PartyPopper, PoundSterling, Settings, Share2, Star, Wrench,
 } from "lucide-react";
+import { cleanHex, edgeOf, inkOn } from "@/lib/colourInk";
 import { Button, Chip, EmptyState, ListRow, NeedsYou, Panel, PinnedShortcut, SearchField, SpaceCard, StatTile } from "@/components/nl";
 import { navFor, navPages } from "@/lib/newLookNav";
 import type { HomeData } from "@/lib/newHome";
@@ -79,7 +80,8 @@ export default function NewHome({ viewer, data }: { viewer: { name: string; role
         <SpaceCard href="/productions" name="Production Solutions Group" line={data.director.live ? `${plural(data.director.live, "live show")}` : "Nothing on"} />
         {data.spaces.map(s => (
           <SpaceCard key={s.slug} href={`/spaces/${s.slug}`} name={s.name} line={s.kind === "rentals" ? (s.hires ? `${plural(s.hires, "hire")} confirmed or out` : "No hires booked") : s.builds ? `${plural(s.builds, "build")} in the workshop` : "Nothing in the workshop"}
-            ground="#f4efe6" ink="#1a1d21" rule={s.color ?? "#c49a6c"}
+            /* Each company card in its own colour (Admin › Settings › Companies), text dark or white to suit; cream if none is set */
+            ground={cleanHex(s.color) ?? "#f4efe6"} ink={cleanHex(s.color) ? inkOn(s.color!) : "#1a1d21"} rule={cleanHex(s.color) ? edgeOf(s.color!) : "#c49a6c"}
             /* eslint-disable-next-line @next/next/no-img-element -- the space's own logo */
             logo={s.logoUrl ? <img src={s.logoUrl} alt="" width={44} height={44} style={{ objectFit: "contain", width: 44, height: 44 }} /> : undefined} />
         ))}

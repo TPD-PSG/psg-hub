@@ -148,6 +148,7 @@ model User {
   supplierBankChanges  SupplierBankChange[]  @relation("SupplierBankChangeBy")
   sageExportsMade      SageExport[]          @relation("SageExportBy")
   sageExportsUndone    SageExport[]          @relation("SageExportUndoneBy")
+  statementsSent       StatementSent[]       @relation("StatementSentBy")
   bankBalancesSet      BankBalance[]         @relation("BankBalanceSetBy")
   crewExpensesChecked  CrewExpense[]         @relation("CrewExpenseCheckedBy")
   crewExpensesAdded    CrewExpense[]         @relation("CrewExpenseAddedBy")
@@ -531,6 +532,7 @@ model Client {
   paymentTermsDays Int?
   // Their account code in Sage 50 (e.g. HACKEMP), printed on invoices as Account Ref
   accountRef       String?
+  statementsSent   StatementSent[]
   salesInvoices    CompanyInvoice[] @relation("CompanyInvoiceClient")
 }
 
@@ -1282,6 +1284,23 @@ model InvoicePayment {
 
   @@index([invoiceId])
   @@index([sageExportId])
+}
+
+// A statement of account emailed to a client (6 Dec 2026). mode: open (what's owed) | activity (a period)
+model StatementSent {
+  id          Int       @id @default(autoincrement())
+  clientId    Int
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  mode        String
+  periodStart DateTime?
+  periodEnd   DateTime?
+  balance     Float
+  sentTo      String
+  byId        Int?
+  by          User?     @relation("StatementSentBy", fields: [byId], references: [id], onDelete: SetNull)
+  at          DateTime  @default(now())
+
+  @@index([clientId, at])
 }
 
 // A Sage 50 import file made in the Hub (6 Dec 2026). Kept so it can be downloaded again or put back

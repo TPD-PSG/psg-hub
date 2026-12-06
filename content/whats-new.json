@@ -1,5 +1,21 @@
 [
  {
+  "key": "aged-debtors-creditors-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Aged debtors, aged creditors and statements",
+  "summary": "Finance › Money now has Aged debtors and Aged creditors: one line per client or supplier with what's not due, 1–30, 31–60, 61–90 and over 90 days, and a click to see the invoices behind it. Both download as a spreadsheet. From Aged debtors you can make a client statement, either what's owed or everything in a period with a running balance, download it, or email it from finance@ after checking. Tick several clients to send their statements in one go.",
+  "link": "/finance?tab=debtors"
+ },
+ {
+  "key": "home-company-colours-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Company cards on Home in their own colours",
+  "summary": "The company cards on Home (like PSG Rentals / Crewing and The Workshop) now take each company's own colour, set by an admin under Admin › Settings › Companies. The text turns dark or white to stay readable. Companies with no colour set stay cream.",
+  "link": "/"
+ },
+ {
   "key": "payment-runs-one-bank-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

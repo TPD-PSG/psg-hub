@@ -208,7 +208,7 @@ async function toBase64(url: string) {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
-function loadFonts(): Promise<InvoiceFonts> {
+export function loadInvoiceFonts(): Promise<InvoiceFonts> {
   fontsLoading ??= Promise.all([toBase64("/fonts/DejaVuSans.ttf"), toBase64("/fonts/DejaVuSans-Bold.ttf")])
     .then(([regular, bold]) => ({ regular, bold }))
     .catch(() => { fontsLoading = null; return null; });
@@ -219,7 +219,7 @@ async function build(id: number) {
   const r = await fetch(`/api/invoices/${id}/pdf`);
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "Couldn't load the invoice");
   const d = (await r.json()) as InvoicePdfData;
-  const [logo, fonts] = await Promise.all([fetchLogoAsset(d.from.logoUrl ?? undefined), loadFonts()]);
+  const [logo, fonts] = await Promise.all([fetchLogoAsset(d.from.logoUrl ?? undefined), loadInvoiceFonts()]);
   return { d, doc: buildInvoicePDF(d, logo, fonts) };
 }
 

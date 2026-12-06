@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
-import { issueNumber, settle } from "@/lib/salesInvoices";
+import { invoiceForPdf, issueNumber, settle } from "@/lib/salesInvoices";
 import { dueFrom } from "@/lib/invoiceParties";
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +17,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (inv.type !== "sales") return NextResponse.json({ error: "Only sales invoices and credit notes get our numbers" }, { status: 400 });
   if (!inv.number && inv.netAmount + inv.vatAmount <= 0) return NextResponse.json({ error: "Put in what it's for and how much first" }, { status: 400 });
+  // An invoice goes out with our bank details on it, so they must be in first
+  if (!inv.number && inv.kind !== "credit" && !(await invoiceForPdf(inv.id))?.bank)
+    return NextResponse.json({ error: "Add the bank details under Finance › Sales › Invoice settings first, so they print on the invoice" }, { status: 400 });
   const number = await issueNumber(inv.id);
   const issueDate = inv.issueDate ?? new Date(new Date().toISOString().slice(0, 10));
   await prisma.companyInvoice.update({

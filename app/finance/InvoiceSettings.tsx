@@ -6,7 +6,8 @@ import { alertDialog } from "@/components/Dialogs";
 import { inp, inpStyle } from "./financeTypes";
 
 type Bank = { entityId: number; name: string; accountName: string; sortCode: string; accountNumber: string; iban: string };
-type S = { prefix: string; next: number | string; footer: string; set: boolean; preview: string; lastNumber: string | null; banks: Bank[] };
+type From = { name: string; address: string; phone: string; email: string; vatNumber: string; companyNumber: string };
+type S = { prefix: string; next: number | string; footer: string; from: From; set: boolean; preview: string; lastNumber: string | null; banks: Bank[] };
 
 export default function InvoiceSettings({ onClose }: { onClose: () => void }) {
   const [s, setS] = useState<S | null>(null);
@@ -19,11 +20,12 @@ export default function InvoiceSettings({ onClose }: { onClose: () => void }) {
   async function save() {
     if (!s) return;
     setSaving(true);
-    const r = await fetch("/api/finance/invoice-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefix: s.prefix, next: Number(s.next), footer: s.footer, banks: s.banks }) });
+    const r = await fetch("/api/finance/invoice-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefix: s.prefix, next: Number(s.next), footer: s.footer, from: s.from, banks: s.banks }) });
     setSaving(false);
     if (!r.ok) { await alertDialog((await r.json().catch(() => ({}))).error ?? "Couldn't save"); return; }
     onClose();
   }
+  const setFrom = (patch: Partial<From>) => setS(x => (x ? { ...x, from: { ...x.from, ...patch } } : x));
   const setBank = (i: number, patch: Partial<Bank>) => setS(x => (x ? { ...x, banks: x.banks.map((b, j) => (j === i ? { ...b, ...patch } : b)) } : x));
   const lab = "block text-xs font-medium mb-1";
 
@@ -49,6 +51,19 @@ export default function InvoiceSettings({ onClose }: { onClose: () => void }) {
             </section>
 
             <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-white">Our details on invoices</h3>
+              <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Printed top left of every invoice and credit note, as on the Sage invoices.</p>
+              <label className={lab} style={{ color: "var(--psg-muted)" }}>Company name<input className={inp} style={inpStyle} value={s.from.name} onChange={e => setFrom({ name: e.target.value })} /></label>
+              <label className={lab} style={{ color: "var(--psg-muted)" }}>Address (one line each)<textarea rows={4} className={inp} style={inpStyle} value={s.from.address} onChange={e => setFrom({ address: e.target.value })} /></label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className={lab} style={{ color: "var(--psg-muted)" }}>Phone<input className={inp} style={inpStyle} value={s.from.phone} onChange={e => setFrom({ phone: e.target.value })} /></label>
+                <label className={lab} style={{ color: "var(--psg-muted)" }}>Email<input type="email" className={inp} style={inpStyle} value={s.from.email} onChange={e => setFrom({ email: e.target.value })} /></label>
+                <label className={lab} style={{ color: "var(--psg-muted)" }}>VAT registration no.<input className={inp} style={inpStyle} value={s.from.vatNumber} onChange={e => setFrom({ vatNumber: e.target.value })} /></label>
+                <label className={lab} style={{ color: "var(--psg-muted)" }}>Company no. (optional)<input className={inp} style={inpStyle} value={s.from.companyNumber} onChange={e => setFrom({ companyNumber: e.target.value })} /></label>
+              </div>
+            </section>
+
+            <section className="space-y-2">
               <h3 className="text-sm font-semibold text-white">Bank details on invoices</h3>
               <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Companies that share a bank account (Cash flow › Shared bank accounts) print the same details.</p>
               {s.banks.map((b, i) => (
@@ -68,8 +83,7 @@ export default function InvoiceSettings({ onClose }: { onClose: () => void }) {
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-white">Note at the foot of every invoice</h3>
               <textarea rows={3} className={inp} style={inpStyle} value={s.footer} onChange={e => setS({ ...s, footer: e.target.value })} placeholder="e.g. Late payments may be charged interest under the Late Payment of Commercial Debts Act." />
-              <p className="text-xs" style={{ color: "var(--psg-muted)" }}>The company number, VAT number and address come from each company&apos;s profile.</p>
-            </section>
+                          </section>
 
             <div className="flex gap-3 pt-1">
               <button onClick={save} disabled={saving} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{saving ? "Saving…" : "Save"}</button>

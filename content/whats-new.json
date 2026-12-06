@@ -1,5 +1,13 @@
 [
  {
+  "key": "finance-invoice-pdf-tidy",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Finance: tidier invoice PDFs with our details, bank details and due date",
+  "summary": "Sales invoices and credit notes now use a font like the one on the Sage invoices, with one text size throughout, and each line's figures sit level with its description. Our name, address, phone, email and VAT number print at the top left. They start as the ones on the Sage invoices, and Finance can change them under Finance › Sales › Invoice settings › Our details on invoices. Every invoice shows its due date. An invoice can't be numbered or sent until the bank details are in under Invoice settings, and until then a draft shows a red reminder where they go.",
+  "link": "/finance"
+ },
+ {
   "key": "finance-sales-invoices",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

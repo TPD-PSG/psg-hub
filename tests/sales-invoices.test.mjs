@@ -6,7 +6,7 @@ export default () => run("sales-invoices", async ({ db, users, login, results })
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [, client, member, admin] = users;
   const tag = `Si${Date.now().toString(36)}`;
-  const KEYS = ["invoiceNumberPrefix", "invoiceNextNumber", "invoiceFooter"];
+  const KEYS = ["invoiceNumberPrefix", "invoiceNextNumber", "invoiceFooter", "invoiceFromName", "invoiceFromAddress", "invoiceFromPhone", "invoiceFromEmail", "invoiceFromVat", "invoiceFromCompanyNo"];
   const made = { clientId: null, entityIds: [], settings: [] };
   const json = r => r.json().catch(() => ({}));
   const send = (who, path, method, body) => who(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -38,6 +38,13 @@ export default () => run("sales-invoices", async ({ db, users, login, results })
     let s = await json(r);
     ok(r.status === 200 && s.preview === `${tag}-5001` && s.set, "Finance sets the prefix and next number (to carry on from Sage)");
     ok((await send(a, "/api/finance/invoice-settings", "PUT", { banks: [{ entityId: e1.id, sortCode: "12-34", accountNumber: "1" }] })).status === 400, "bank details are checked");
+    // Our details on invoices: the Sage ones until Finance changes them; blank falls back to the company profile
+    await db.setting.deleteMany({ where: { key: { startsWith: "invoiceFrom" } } });
+    s = await json(await a("/api/finance/invoice-settings"));
+    ok(s.from?.name === "Production Solutions Group Limited" && s.from.vatNumber === "476599619" && s.from.address.includes("ST4 7AW"), "our details start as the ones on the Sage invoices");
+    ok((await send(a, "/api/finance/invoice-settings", "PUT", { from: { email: "not an email" } })).status === 400 && (await send(a, "/api/finance/invoice-settings", "PUT", { from: { name: " " } })).status === 400, "our email and name are checked");
+    r = await send(a, "/api/finance/invoice-settings", "PUT", { from: { name: `${tag} Trading Ltd`, vatNumber: "", phone: "01234 567890" } });
+    ok(r.status === 200 && (await json(r)).from.name === `${tag} Trading Ltd`, "Finance can change our details on invoices");
 
     // ── A draft with lines, numbered when issued ──────────────────────────
     r = await send(a, "/api/invoices", "POST", { type: "sales", clientId: cl.id, description: "Get-in crew", entityId: e2.id, reference: "PO-77", lines: [
@@ -52,8 +59,16 @@ export default () => run("sales-invoices", async ({ db, users, login, results })
     ok(r.status === 200 && (await db.client.findUnique({ where: { id: cl.id } })).accountRef === "LYRICPR", "a client's Sage account ref is saved in capitals, no spaces");
     let pdf = await json(await a(`/api/invoices/${inv.id}/pdf`));
     ok(pdf.to.accountRef === "LYRICPR", "the invoice PDF prints the client's account ref");
-    ok(pdf.number === null && pdf.lines.length === 2 && pdf.to.address?.includes("Test Street") && pdf.bank?.accountNumber === "12345678" && pdf.from.vatNumber === "GB123456789" && pdf.footer === "Thank you.", "the PDF gets the client's billing address, the shared bank account's details and the group VAT number");
+    ok(pdf.number === null && pdf.lines.length === 2 && pdf.to.address?.includes("Test Street") && pdf.bank?.accountNumber === "12345678" && pdf.from.vatNumber === "GB123456789" && pdf.from.name === `${tag} Trading Ltd` && pdf.from.phone === "01234 567890" && pdf.dueDate && pdf.footer === "Thank you.", "the PDF gets the client's billing address, the shared bank account's details and the group VAT number");
     ok((await send(a, `/api/invoices/${inv.id}/send`, "POST", { to: "a@example.test", subject: "x", body: "y", pdf: "JVBERi0=" })).status === 400, "it can't be emailed before it has a number");
+    // No bank details for its company: it can't be numbered, and the draft PDF says what's missing
+    const e3 = await db.entity.create({ data: { name: `${tag} No Bank` } });
+    made.entityIds.unshift(e3.id);
+    const nobank = await json(await send(a, "/api/invoices", "POST", { type: "sales", party: `${tag} Cash Ltd`, description: "Hire", netAmount: 50, vatAmount: 10, entityId: e3.id }));
+    const nb = await json(await a(`/api/invoices/${nobank.id}/pdf`));
+    r = await send(a, `/api/invoices/${nobank.id}/issue`, "POST");
+    ok(nb.bank === null && nb.dueDate && r.status === 400 && /bank details/.test((await json(r)).error) && !(await db.companyInvoice.findUnique({ where: { id: nobank.id } })).number, "an invoice can't be numbered until its bank details are in; a draft still shows a due date");
+    await db.companyInvoice.delete({ where: { id: nobank.id } });
     r = await send(a, `/api/invoices/${inv.id}/issue`, "POST");
     ok((await json(r)).number === `${tag}-5001`, "issuing gives it the next number");
     const after = await db.companyInvoice.findUnique({ where: { id: inv.id } });

@@ -3,19 +3,36 @@
 // invoice PDF prints.
 import { prisma } from "@/lib/prisma";
 import { formatNumber, lineTotals } from "@/lib/salesInvoiceCore";
+import { dueFrom } from "@/lib/invoiceParties";
 
 export const INVOICE_KEYS = { prefix: "invoiceNumberPrefix", next: "invoiceNextNumber", footer: "invoiceFooter" } as const;
+/** Our details printed top left of every invoice (one VAT registration for the group). Finance can
+ *  change them under Invoice settings; until then they're what the Sage 50 invoices show. */
+export const FROM_KEYS = {
+  name: "invoiceFromName", address: "invoiceFromAddress", phone: "invoiceFromPhone",
+  email: "invoiceFromEmail", vatNumber: "invoiceFromVat", companyNumber: "invoiceFromCompanyNo",
+} as const;
+export type InvoiceFrom = Record<keyof typeof FROM_KEYS, string>;
+export const FROM_DEFAULTS: InvoiceFrom = {
+  name: "Production Solutions Group Limited",
+  address: "Unit 2\nCockshute Industrial Estate\nStoke on Trent\nST4 7AW",
+  phone: "020 7362 9000",
+  email: "finance@production-solutions.group",
+  vatNumber: "476599619",
+  companyNumber: "",
+};
 export const DEFAULT_PREFIX = ""; // Sage 50 numbers are plain (3145)
 export const DEFAULT_NEXT = 1001;
 
 export async function invoiceSettings() {
-  const rows = await prisma.setting.findMany({ where: { key: { in: Object.values(INVOICE_KEYS) } } });
+  const rows = await prisma.setting.findMany({ where: { key: { in: [...Object.values(INVOICE_KEYS), ...Object.values(FROM_KEYS)] } } });
   const get = (k: string) => rows.find(r => r.key === k)?.value;
   const next = Number(get(INVOICE_KEYS.next));
   return {
     prefix: get(INVOICE_KEYS.prefix) ?? DEFAULT_PREFIX,
     next: Number.isInteger(next) && next > 0 ? next : DEFAULT_NEXT,
     footer: get(INVOICE_KEYS.footer) ?? "",
+    from: Object.fromEntries(Object.entries(FROM_KEYS).map(([k, key]) => [k, get(key) ?? FROM_DEFAULTS[k as keyof InvoiceFrom]])) as InvoiceFrom,
     set: rows.some(r => r.key === INVOICE_KEYS.next), // false until Finance has set where to carry on from
   };
 }
@@ -84,7 +101,7 @@ export async function invoiceForPdf(id: number) {
     where: { id },
     include: {
       lines: { orderBy: { sortOrder: "asc" } },
-      client: { select: { name: true, billingName: true, billingAddress: true, billingEmail: true, address: true, accountRef: true } },
+      client: { select: { name: true, billingName: true, billingAddress: true, billingEmail: true, address: true, accountRef: true, paymentTermsDays: true } },
       creditFor: { select: { number: true, reference: true } },
       payments: { select: { amount: true, paidOn: true } },
       entity: {
@@ -106,9 +123,12 @@ export async function invoiceForPdf(id: number) {
     : await prisma.entity.findFirst({ where: { bankAccountNumber: { not: null }, bankWithId: null }, select: { name: true, bankAccountName: true, bankSortCode: true, bankAccountNumber: true, bankIban: true } });
   const settings = await invoiceSettings();
   const p = inv.entity?.companyProfile;
+  const f = settings.from;
   return {
     id: inv.id, kind: inv.kind, number: inv.number, status: inv.status, reference: inv.reference, description: inv.description,
-    production: inv.production, issueDate: inv.issueDate?.toISOString() ?? null, dueDate: inv.dueDate?.toISOString() ?? null,
+    production: inv.production, issueDate: inv.issueDate?.toISOString() ?? null,
+    // Every invoice shows a due date: a draft shows the one it would get if issued today
+    dueDate: inv.kind === "credit" ? null : (inv.dueDate ?? dueFrom(inv.issueDate ?? new Date(new Date().toISOString().slice(0, 10)), inv.client?.paymentTermsDays))?.toISOString() ?? null,
     netAmount: inv.netAmount, vatAmount: inv.vatAmount, paidAmount: inv.paidAmount, notes: inv.notes,
     creditFor: inv.creditFor ? inv.creditFor.number ?? inv.creditFor.reference : null,
     lines: inv.lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate })),
@@ -118,12 +138,14 @@ export async function invoiceForPdf(id: number) {
       email: inv.client?.billingEmail ?? null,
       accountRef: inv.client?.accountRef ?? null,
     },
+    // Our details from Invoice settings (as on the Sage invoices); anything left blank there comes
+    // from the company's profile
     from: {
-      name: p?.legalName || inv.entity?.name || "Production Solutions Group",
+      name: f.name || p?.legalName || inv.entity?.name || "Production Solutions Group",
       shortName: inv.entity?.shortName ?? null,
-      // Where we trade from, as on the Sage invoices; replies go to the finance mailbox
-      address: p?.tradingAddress || p?.registeredAddress || inv.entity?.address || null,
-      companyNumber: p?.companyNumber ?? null, vatNumber, email: process.env.FINANCE_INVOICES_MAILBOX?.trim() || p?.email || null, phone: p?.phone ?? null, website: p?.website ?? null,
+      address: f.address || p?.tradingAddress || p?.registeredAddress || inv.entity?.address || null,
+      companyNumber: f.companyNumber || p?.companyNumber || null, vatNumber: f.vatNumber || vatNumber,
+      email: f.email || process.env.FINANCE_INVOICES_MAILBOX?.trim() || p?.email || null, phone: f.phone || p?.phone || null, website: p?.website ?? null,
       logoUrl: inv.entity && (inv.entity.logoKey || inv.entity.logoData) ? `/api/entities/${inv.entity.id}/logo` : null,
     },
     bank: holder && (holder.bankAccountNumber || holder.bankIban)

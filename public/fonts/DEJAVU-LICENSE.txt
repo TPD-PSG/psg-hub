@@ -1,0 +1,4 @@
+DejaVu Sans (DejaVuSans.ttf, DejaVuSans-Bold.ttf): used to draw sales invoice PDFs.
+Free fonts: Bitstream Vera Fonts copyright (c) 2003 Bitstream, Inc. DejaVu changes are in the public domain.
+They may be used, copied, embedded and redistributed (not sold on their own).
+Full licence: https://dejavu-fonts.github.io/License.html

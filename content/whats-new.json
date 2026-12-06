@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-campaigns-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: campaign planner",
+  "summary": "Plan campaigns on the new Campaigns tab: a name, goal, start and end dates, the brands and channels it covers. The month view shows each campaign as a bar across its days; open one to see its posts and how far along they are. Link a post to a campaign in the post editor. The marketing bot is told about campaigns running that week and links its drafts when only one campaign fits.",
+  "link": "/marketing?tab=campaigns"
+ },
+ {
   "key": "marketing-website-briefs-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

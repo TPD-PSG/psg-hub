@@ -11,7 +11,7 @@ import { useSession } from "next-auth/react";
 import { card, inp, inpStyle, muted, type Asset, type Brand, type Post } from "./marketingTypes";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const BLANK = { title: "", caption: "", brandId: "", channel: "", scheduledAt: "", productionId: "", link: "", tags: "", notes: "", assetIds: [] as number[] };
+const BLANK = { title: "", caption: "", brandId: "", channel: "", scheduledAt: "", productionId: "", link: "", tags: "", notes: "", campaignId: "", assetIds: [] as number[] };
 const status = (k: string) => POST_STATUSES.find(s => s.key === k) ?? POST_STATUSES[0];
 const thisMonth = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`; };
 const localInput = (iso: string | null) => {
@@ -35,6 +35,7 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
   const [editing, setEditing] = useState<Post | null>(null);
   const [saving, setSaving] = useState(false);
   const [cleared, setCleared] = useState<Asset[]>([]);
+  const [campaigns, setCampaigns] = useState<{ id: number; name: string; brandIds: number[]; startDate: string; endDate: string }[]>([]);
   // Only cleared pictures can go on a post: the picker offers the brand's cleared ones (and unbranded)
   const pickBrand = form?.brandId ?? "";
   useEffect(() => {
@@ -43,6 +44,15 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
     fetch("/api/marketing/assets?rights=cleared").then(r => (r.ok ? r.json() : null)).then(d => { if (live && d?.assets) setCleared(d.assets.filter((a: Asset) => !a.brandId || String(a.brandId) === pickBrand)); }).catch(() => {});
     return () => { live = false; };
   }, [pickBrand]);
+
+  // Campaigns running in the month the post is planned for (stage 2d)
+  const formMonth = form ? (form.scheduledAt || new Date().toISOString()).slice(0, 7) : null;
+  useEffect(() => {
+    if (!formMonth) return;
+    let live = true;
+    fetch(`/api/marketing/campaigns?month=${formMonth}`).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d?.campaigns) setCampaigns(d.campaigns); }).catch(() => {});
+    return () => { live = false; };
+  }, [formMonth]);
 
   const load = useCallback(async () => {
     const q = new URLSearchParams();
@@ -67,13 +77,13 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
   }
   function openEdit(p: Post) {
     setEditing(p); setSelected(null);
-    setForm({ title: p.title, caption: p.caption ?? "", brandId: p.brandId ? String(p.brandId) : "", channel: p.channel ?? "", scheduledAt: localInput(p.scheduledAt), productionId: p.productionId ? String(p.productionId) : "", link: p.link ?? "", tags: p.tags ?? "", notes: p.notes ?? "", assetIds: (p.assets ?? []).map(x => x.asset.id) });
+    setForm({ title: p.title, caption: p.caption ?? "", brandId: p.brandId ? String(p.brandId) : "", channel: p.channel ?? "", scheduledAt: localInput(p.scheduledAt), productionId: p.productionId ? String(p.productionId) : "", link: p.link ?? "", tags: p.tags ?? "", notes: p.notes ?? "", campaignId: p.campaign ? String(p.campaign.id) : "", assetIds: (p.assets ?? []).map(x => x.asset.id) });
   }
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!form) return;
     setSaving(true);
-    const body = { ...form, brandId: Number(form.brandId) || null, scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : null, productionId: form.productionId || null };
+    const body = { ...form, brandId: Number(form.brandId) || null, scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : null, productionId: form.productionId || null, campaignId: form.campaignId || null };
     const r = await fetch(editing ? `/api/marketing/${editing.id}` : "/api/marketing", { method: editing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     setSaving(false);
     if (!r.ok) { await alertDialog((await r.json().catch(() => ({}))).error ?? "Couldn't save the post"); return; }
@@ -197,6 +207,7 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
             {selected.scheduledAt && <div><p className="text-xs" style={muted}>Planned for</p><p className="text-white">{fmtDayTime(selected.scheduledAt)}</p></div>}
             {selected.caption && <div><p className="text-xs" style={muted}>Copy</p><p className="text-white whitespace-pre-wrap">{selected.caption}</p></div>}
             {!!selected.assets?.length && <div><p className="text-xs" style={muted}>Pictures</p><p className="text-white">{selected.assets.map(x => x.asset.title + (x.asset.needsCredit && x.asset.creditLine ? ` (${x.asset.creditLine})` : "")).join(", ")}</p></div>}
+            {selected.campaign && <div><p className="text-xs" style={muted}>Campaign</p><p className="text-white">{selected.campaign.name}</p></div>}
             {selected.production && <div><p className="text-xs" style={muted}>Production</p><p className="text-white">{selected.production.name}</p></div>}
             {selected.link && <div><p className="text-xs" style={muted}>Link</p><a href={selected.link} target="_blank" rel="noopener noreferrer" className="text-blue-400 break-all">{selected.link}</a></div>}
             {selected.tags && <div><p className="text-xs" style={muted}>Tags</p><p className="text-white">{selected.tags}</p></div>}
@@ -251,6 +262,12 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
                   {productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select></label>
             </div>
+            <label className="block"><span className="block text-xs mb-1" style={muted}>Campaign</span>
+              <select className={inp} style={inpStyle} value={form.campaignId} onChange={e => setForm({ ...form, campaignId: e.target.value })}>
+                <option value="">None</option>
+                {editing?.campaign && !campaigns.some(c => c.id === editing.campaign!.id) && <option value={editing.campaign.id}>{editing.campaign.name}</option>}
+                {campaigns.filter(c => !form.brandId || c.brandIds.includes(Number(form.brandId))).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select></label>
             <fieldset>
               <legend className="text-xs mb-1.5" style={muted}>Pictures and video — cleared ones only</legend>
               {!form.brandId ? <p className="text-xs" style={muted}>Pick the brand first.</p> : cleared.length === 0 ? <p className="text-xs" style={muted}>No cleared assets for this brand yet (Assets &amp; rights).</p> : (

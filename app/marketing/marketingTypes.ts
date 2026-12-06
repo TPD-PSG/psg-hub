@@ -25,6 +25,7 @@ export type Post = {
   sentBackNote?: string | null;
   lastError?: string | null;
   postedUrl?: string | null;
+  campaign?: { id: number; name: string } | null;
 };
 
 export type Asset = {
@@ -66,7 +67,7 @@ export type Overview = {
 
 export type Settings = { creditDesigner: boolean; pauseMissedAds: boolean; stopAtCap: boolean; emailBatch: boolean };
 
-export type MarketingTab = "overview" | "approvals" | "posts" | "assets" | "seo" | "website" | "reports" | "brands";
+export type MarketingTab = "overview" | "approvals" | "posts" | "assets" | "campaigns" | "seo" | "website" | "reports" | "brands";
 
 export const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 export const muted = { color: "var(--psg-muted)" };

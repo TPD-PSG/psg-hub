@@ -3,6 +3,8 @@
 // runs Thursday night from the daily job and emails the approvers on Friday. It never posts:
 // everything it makes waits in the batch for a person to approve (stage 1d).
 import { prisma } from "@/lib/prisma";
+import { campaignLines, matchCampaign } from "@/lib/marketingCampaignCore";
+import { campaignsBetween } from "@/lib/marketingCampaigns";
 import { extractJson } from "@/lib/claude";
 import { sendEmail } from "@/lib/mail";
 import { deliver, wantsEmail } from "@/lib/notifyPrefs";
@@ -113,6 +115,9 @@ export async function findSources(now = new Date()): Promise<Source[]> {
   return fresh.sort((a, b) => b.when.localeCompare(a.when));
 }
 
+const ukDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const addDaysYmd = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
 function activeBrands(): Promise<BrandRow[]> {
   return prisma.marketingBrand.findMany({
     where: { active: true },
@@ -152,9 +157,11 @@ export async function buildBatch(weekStart: string, opts: { userId?: number | nu
       orderBy: { id: "desc" }, take: 60,
     });
     const history = (await prisma.marketingPost.findMany({ where: { brandId: brand.id, status: { in: ["posted", "scheduled", "approved"] } }, select: { caption: true }, orderBy: { id: "desc" }, take: 10 })).map(p => p.caption ?? "").filter(Boolean);
+    // Campaigns running in the week for this brand (stage 2d)
+    const campaigns = (await campaignsBetween(weekStart, addDaysYmd(weekStart, 6))).filter(c => c.brandIds.includes(brand.id));
     let drafts;
     try {
-      const raw = await draft(BOT_SYSTEM, botPrompt({ ...brand, channels }, weekStart, mine, assets, history));
+      const raw = await draft(BOT_SYSTEM, botPrompt({ ...brand, channels }, weekStart, mine, assets, history, campaignLines(campaigns)));
       drafts = cleanDrafts(raw, { weekStart, channels, sources: mine, assets });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -187,6 +194,7 @@ export async function buildBatch(weekStart: string, opts: { userId?: number | nu
         data: {
           title: d.title, caption: d.caption, channel: d.channel, status: "in_batch", scheduledAt: d.scheduledAt, brandId: brand.id, productionId: src.productionId,
           batchId: batch.id, byBot: true, sourceType: src.type === "brief" ? "brief" : src.type, sourceId: src.id, sourceLabel: src.label, notes: d.notes,
+          campaignId: matchCampaign(campaigns, { brandId: brand.id, channel: d.channel, day: ukDay(d.scheduledAt) }),
           assets: { create: d.assetIds.map(assetId => ({ assetId })) },
         },
       });

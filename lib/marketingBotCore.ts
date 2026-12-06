@@ -160,7 +160,7 @@ Rules you must follow:
 - Not every item needs a post on every channel. Up to ${MAX_PER_SOURCE} posts per item; spread them over the week at sensible UK times.
 - No emojis unless the brand guidance asks for them.`;
 
-export function botPrompt(brand: { name: string; voice: string | null; guidance: string | null; channels: string[] }, weekStart: string, sources: Source[], assets: OfferedAsset[], history: string[]): string {
+export function botPrompt(brand: { name: string; voice: string | null; guidance: string | null; channels: string[] }, weekStart: string, sources: Source[], assets: OfferedAsset[], history: string[], extra: string[] = []): string {
   const lines: string[] = [];
   lines.push(`Brand: ${brand.name}`);
   lines.push(`Voice: ${brand.voice?.trim() || "Clear, friendly and professional."}`);
@@ -181,6 +181,8 @@ export function botPrompt(brand: { name: string; voice: string | null; guidance:
     lines.push("Recent posts for this brand (don't repeat them):");
     for (const h of history.slice(0, 10)) lines.push(`- ${h.replace(/\n+/g, " ").slice(0, 200)}`);
   }
+  // Anything else to know (stage 2d: campaigns running this week)
+  lines.push(...extra);
   return lines.join("\n");
 }
 

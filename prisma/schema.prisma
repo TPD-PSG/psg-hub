@@ -1596,9 +1596,13 @@ model MarketingPost {
   postingSince    DateTime?
   externalId      String?
   postedUrl       String?
+  // Campaign planner (stage 2d)
+  campaignId      Int?
+  campaign        MarketingCampaign?   @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
+  @@index([campaignId])
   @@index([brandId, scheduledAt])
   @@index([sourceType, sourceId])
   @@index([batchId])
@@ -4852,4 +4856,24 @@ model MarketingWebBrief {
 
   @@unique([sourceType, sourceId])
   @@index([brandId, status])
+}
+
+// Marketing stage 2d (6 Dec 2026): a campaign on the planner. Dates are UK days (YYYY-MM-DD, end
+// included). Brands and channels are JSON lists (no channels = any). Posts link to it; the bot is
+// told about running campaigns and links a draft when exactly one fits its brand, channel and day.
+model MarketingCampaign {
+  id          Int             @id @default(autoincrement())
+  name        String
+  goal        String?
+  startDate   String
+  endDate     String
+  brandIds    String          @default("[]")
+  channels    String          @default("[]")
+  notes       String?
+  createdById Int?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  posts       MarketingPost[]
+
+  @@index([startDate, endDate])
 }

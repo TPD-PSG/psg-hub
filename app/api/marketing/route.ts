@@ -1,5 +1,5 @@
 // Marketing posts (rebuilt 6 Dec 2026 for the Marketing module): one brand on one channel each.
-// GET ?month=YYYY-MM or ?from=&to= (dates), ?status=, ?brandId=, ?channel=. POST adds a draft.
+// GET ?month=YYYY-MM or ?from=&to= (dates), ?status=, ?brandId=, ?channel=, ?campaignId=. POST adds a draft.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { marketingUser, postWhere } from "@/lib/marketing";
@@ -16,6 +16,8 @@ export async function GET(req: NextRequest) {
   if (status) where.status = status;
   const brandId = Number(q.get("brandId"));
   if (brandId) where.brandId = brandId;
+  const campaignId = Number(q.get("campaignId"));
+  if (campaignId) where.campaignId = campaignId;
   const channel = q.get("channel");
   if (channel) where.channel = channel;
   const month = q.get("month");

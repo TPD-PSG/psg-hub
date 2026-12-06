@@ -13,6 +13,7 @@ export const POST_INCLUDE = {
   production: { select: { id: true, name: true } },
   createdByUser: { select: { id: true, name: true, avatarUrl: true } },
   brand: { select: { id: true, name: true, color: true } },
+  campaign: { select: { id: true, name: true } },
   assets: { select: { asset: { select: { id: true, title: true, rights: true, fileMime: true, needsCredit: true, creditLine: true } } } },
 } as const;
 
@@ -51,6 +52,12 @@ export async function postData(m: MarketingUser, body: Record<string, unknown>, 
   if ("link" in body) data.link = text(body.link, 1000);
   if ("tags" in body) data.tags = text(body.tags, 500);
   if ("notes" in body) data.notes = text(body.notes, 4000);
+  // Campaign planner (stage 2d): the campaign it's part of, if any
+  if ("campaignId" in body) {
+    const cid = body.campaignId ? Number(body.campaignId) : null;
+    if (cid !== null && (!Number.isInteger(cid) || !(await prisma.marketingCampaign.findUnique({ where: { id: cid }, select: { id: true } })))) return { error: "That campaign isn't there any more" };
+    data.campaignId = cid;
+  }
   // Pictures and video: only "cleared" assets can go on a post (build pack rule, checked here)
   let assetIds: number[] | undefined;
   if (Array.isArray(body.assetIds)) {

@@ -1,5 +1,13 @@
 [
  {
+  "key": "show-report-import-newest-first",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "Show reports",
+  "title": "New show reports no longer get stuck behind old emails",
+  "summary": "The show-report import now reads the reports inbox newest first and looks at up to 100 unread emails, so a new report is picked up even when older emails for shows that aren't in the Hub are still sitting there.",
+  "link": "/productions"
+ },
+ {
   "key": "rentals-week-day-rate",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "Rentals",

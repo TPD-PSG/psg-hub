@@ -42,10 +42,13 @@ async function getGraphToken(): Promise<string> {
 // The Graph message fields this route asks for ($select below)
 type GraphMessage = { id: string; subject: string; from?: { emailAddress?: { address?: string } }; receivedDateTime: string; hasAttachments?: boolean; bodyPreview?: string };
 
-async function fetchAllMessages(token: string, url: string): Promise<{ messages: GraphMessage[]; error?: string }> {
+/** How many unread emails a scheduled run looks at, newest first. */
+const UNREAD_LIMIT = 100;
+
+async function fetchAllMessages(token: string, url: string, limit = 500): Promise<{ messages: GraphMessage[]; error?: string }> {
   const all: GraphMessage[] = [];
   let next: string | null = url;
-  while (next && all.length < 500) {
+  while (next && all.length < limit) {
     const res: Response = await fetch(next, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) {
       const errText = await res.text();
@@ -167,15 +170,14 @@ async function runIngest(req: NextRequest): Promise<Response> {
       graphErrors.push(`folders list: Graph ${processedFolderRes.status}`);
     }
   } else {
-    const msgsRes = await fetch(
-      `https://graph.microsoft.com/v1.0/users/${REPORTS_MAILBOX}/mailFolders/inbox/messages?$filter=isRead eq false&$top=20&${fields}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    if (!msgsRes.ok) {
-      const errText = await msgsRes.text();
-      return NextResponse.json({ error: `Graph messages error: ${errText}` }, { status: 502 });
-    }
-    messages = (await msgsRes.json()).value ?? [];
+    // Unread emails, newest first (6 Dec 2026). Emails for shows that aren't in the Hub stay unread,
+    // and the old call took 20 in no set order, so a run of those could hide a new report for good.
+    // Graph only sorts a filtered list by a field the filter names first, hence the date test.
+    const unread = await fetchAllMessages(token,
+      `https://graph.microsoft.com/v1.0/users/${REPORTS_MAILBOX}/mailFolders/inbox/messages?$filter=receivedDateTime ge 2000-01-01T00:00:00Z and isRead eq false&$orderby=receivedDateTime desc&$top=50&${fields}`,
+      UNREAD_LIMIT);
+    if (unread.error && !unread.messages.length) return NextResponse.json({ error: `Graph messages error: ${unread.error}` }, { status: 502 });
+    messages = unread.messages.slice(0, UNREAD_LIMIT);
   }
 
   const processedFolderId = await getOrCreateProcessedFolder(token);

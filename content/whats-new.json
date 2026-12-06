@@ -1,5 +1,13 @@
 [
  {
+  "key": "show-reports-upload-alert-uploader-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "productions",
+  "title": "Show report alerts now reach whoever uploaded the report",
+  "summary": "When you upload a show report by hand, you now get its alert too, the same as the rest of the show's team, in whichever way you chose under My notifications › Settings (the Hub, email, WhatsApp or Teams).",
+  "link": "/notifications?tab=settings"
+ },
+ {
   "key": "show-reports-upload-word-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "productions",

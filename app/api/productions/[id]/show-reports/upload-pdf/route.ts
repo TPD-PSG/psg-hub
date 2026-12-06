@@ -76,8 +76,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }));
   }
 
-  // Tell the rest of the show's team (not the person who uploaded it)
-  void alertShowReports(productionId, reports.map(r => r.id), createdBy);
+  // Tell the show's team, the person who uploaded it included (6 Dec 2026: so it's on their phone too)
+  void alertShowReports(productionId, reports.map(r => r.id));
 
   return NextResponse.json({ reportId: reports[0]?.id, reportIds: reports.map(r => r.id), parsed });
 }

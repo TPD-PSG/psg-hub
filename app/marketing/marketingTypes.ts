@@ -61,7 +61,7 @@ export type Overview = {
   week: Post[];
   counts: Record<string, number>;
   brands: { id: number; name: string; color: string | null; channels: { platform: string; status: string }[] }[];
-  tiles?: { hasMetrics: boolean; reach: [number, number]; engagement: [number, number]; clicks: [number, number]; posted: [number, number]; position?: { now: number | null; before: number | null } };
+  tiles?: { hasMetrics: boolean; reach: [number, number]; engagement: [number, number]; clicks: [number, number]; posted: [number, number]; leads?: [number, number]; position?: { now: number | null; before: number | null } };
   problems?: { id: number; title: string; channel: string | null; status: string; lastError: string | null; scheduledAt: string | null; brand: { name: string; color: string | null } | null }[];
 };
 

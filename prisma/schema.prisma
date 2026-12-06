@@ -1668,6 +1668,7 @@ model MarketingBrand {
   // Stage 2c: the brand's website address and its website briefs for Claude Code
   website        String?
   webBriefs      MarketingWebBrief[]
+  leads          MarketingLead[] // stage 2e
   posts          MarketingPost[]
   assets         MarketingAsset[]
   briefs         MarketingBrief[]
@@ -4874,6 +4875,36 @@ model MarketingCampaign {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
   posts       MarketingPost[]
+  leads       MarketingLead[]
 
   @@index([startDate, endDate])
+}
+
+// Marketing stage 2e (6 Dec 2026): leads from the website's enquiry form, the enquiries inbox or typed
+// in. Each waits as "new" until someone adds it to BD (a deal at Lead stage, with its source) or
+// marks it "not a lead".
+model MarketingLead {
+  id             Int                @id @default(autoincrement())
+  brandId        Int?
+  brand          MarketingBrand?    @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  source         String // website | email | manual
+  channel        String? // where they found us, e.g. LinkedIn, Google, Email
+  campaignId     Int?
+  campaign       MarketingCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  page           String? // the web page the form was sent from
+  name           String
+  organisation   String?
+  email          String?
+  phone          String?
+  message        String?
+  status         String             @default("new") // new | added | dismissed
+  opportunityId  Int? // the BD deal it became
+  emailMessageId String?            @unique // the enquiries-inbox email it came from
+  createdById    Int?
+  decidedById    Int?
+  decidedAt      DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@index([status, createdAt])
+  @@index([brandId])
 }

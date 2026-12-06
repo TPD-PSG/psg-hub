@@ -4,7 +4,7 @@
 // and send the latest one now.
 import { useCallback, useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { change, channelName, type ReportData } from "@/lib/marketingReportsCore";
+import { change, channelName, leadLine, type ReportData } from "@/lib/marketingReportsCore";
 import { card, muted } from "./marketingTypes";
 
 type Row = { id: number; kind: "weekly" | "monthly"; label: string; sentAt: string | null; sentTo: string | null; totals: ReportData["totals"] };
@@ -146,6 +146,7 @@ export default function ReportsTab() {
                 </ul>
               </div>
             )}
+            {open.leads && <p className="text-white">{leadLine(open.leads)}</p>}
             {open.nextBatch && <p className="text-white">Next week&apos;s batch: {open.nextBatch.posts} post{open.nextBatch.posts === 1 ? "" : "s"}, {open.nextBatch.approved ? "approved" : "waiting for approval"}.</p>}
             <p className="text-xs" style={muted}>Not in reports yet: {open.notYet.join("; ")}.</p>
           </div>

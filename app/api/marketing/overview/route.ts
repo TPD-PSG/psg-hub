@@ -1,5 +1,5 @@
 // Marketing › Overview (6 Dec 2026): this week's schedule (Mon–Sun), post counts by status and each
-// brand's channels. Reach, leads, ad spend and Google positions arrive in phase 2.
+// brand's channels, and the 30-day tiles (reach, posts, leads, Google position). Ad spend arrives in 2f.
 import { NextResponse } from "next/server";
 import { addDays, ukYmd } from "@/lib/marketingReportsCore";
 import { averagePosition } from "@/lib/marketingSeo";
@@ -26,16 +26,20 @@ export async function GET() {
   const today = ukYmd(new Date());
   const from30 = addDays(today, -30), from60 = addDays(today, -60);
   const seen = brands.map(b => b.id);
-  const [metrics, posted30, posted60] = await Promise.all([
+  const seenLeads = m.limit === null ? {} : { brand: brandWhere(m) };
+  const [metrics, posted30, posted60, leads30, leads60] = await Promise.all([
     prisma.marketingMetric.findMany({ where: { brandId: { in: seen }, day: { gte: from60, lt: today } }, select: { day: true, reach: true, engagement: true, clicks: true } }),
     prisma.marketingPost.count({ where: { ...postWhere(m), status: "posted", publishedAt: { gte: new Date(`${from30}T00:00:00Z`) } } }),
     prisma.marketingPost.count({ where: { ...postWhere(m), status: "posted", publishedAt: { gte: new Date(`${from60}T00:00:00Z`), lt: new Date(`${from30}T00:00:00Z`) } } }),
+    prisma.marketingLead.count({ where: { ...seenLeads, createdAt: { gte: new Date(`${from30}T00:00:00Z`) } } }),
+    prisma.marketingLead.count({ where: { ...seenLeads, createdAt: { gte: new Date(`${from60}T00:00:00Z`), lt: new Date(`${from30}T00:00:00Z`) } } }),
   ]);
   const sum = (k: "reach" | "engagement" | "clicks", recent: boolean) => metrics.filter(x => (recent ? x.day >= from30 : x.day < from30)).reduce((n, x) => n + x[k], 0);
   const tiles = {
     hasMetrics: metrics.some(x => x.day >= from30),
     reach: [sum("reach", true), sum("reach", false)], engagement: [sum("engagement", true), sum("engagement", false)], clicks: [sum("clicks", true), sum("clicks", false)],
     posted: [posted30, posted60],
+    leads: [leads30, leads60],
     position: await averagePosition(seen),
   };
   return NextResponse.json({

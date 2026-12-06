@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-leads-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: leads",
+  "summary": "The Campaigns tab is now Campaigns & leads. Leads come in from the website's enquiry form and the enquiries inbox, or can be typed in. Each waits as new until someone checks it: Add to BD makes a BD deal at Lead stage that says where the lead came from, and Not a lead sets it aside. The brand's approvers are told when a lead arrives. The Overview and the weekly and monthly reports now count leads.",
+  "link": "/marketing?tab=campaigns"
+ },
+ {
   "key": "marketing-campaigns-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

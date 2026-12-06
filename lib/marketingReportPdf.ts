@@ -3,7 +3,7 @@
 // the PSG style; the figures as kept in the report.
 import jsPDF from "jspdf";
 import { autoTable, pdfSafe } from "@/lib/exports";
-import { change, channelName, type ReportData } from "@/lib/marketingReportsCore";
+import { change, channelName, leadLine, type ReportData } from "@/lib/marketingReportsCore";
 
 const NAVY: [number, number, number] = [15, 23, 42];
 const n = (x: number) => x.toLocaleString("en-GB");
@@ -25,6 +25,7 @@ export function buildReportPdf(d: ReportData): jsPDF {
   const lines = [
     `${t.posted} post${t.posted === 1 ? "" : "s"} went out${t.failed ? `, ${t.failed} failed` : ""}${t.waiting ? `, ${t.waiting} waiting to go` : ""}.`,
     t.hasMetrics ? `Reach ${n(t.now.reach)} (${change(t.now.reach, t.before.reach) || "no earlier figure"}) · engagement ${n(t.now.engagement)} (${change(t.now.engagement, t.before.engagement) || "no earlier figure"}) · clicks ${n(t.now.clicks)} (${change(t.now.clicks, t.before.clicks) || "no earlier figure"}).` : "Reach and engagement fill in once LinkedIn and Meta are connected.",
+    ...(d.leads ? [leadLine(d.leads)] : []),
   ];
   for (const l of lines) { doc.text(doc.splitTextToSize(l, W - 2 * L), L, y); y += 6; }
 

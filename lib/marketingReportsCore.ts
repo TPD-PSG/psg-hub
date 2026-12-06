@@ -57,8 +57,11 @@ export type ReportData = {
   brands: ReportBrand[];
   totals: { posted: number; failed: number; waiting: number; now: Figures; before: Figures; hasMetrics: boolean };
   nextBatch: { weekStart: string; posts: number; approved: boolean } | null;
+  /** Leads that came in (stage 2e). Missing on reports made before leads arrived. */
+  leads?: ReportLeads;
   notYet: string[];
 };
+export type ReportLeads = { now: number; before: number; added: number; bySource: { label: string; total: number }[] };
 
 export type ReportInput = {
   kind: ReportKind; start: string; end: string;
@@ -68,12 +71,27 @@ export type ReportInput = {
   waiting: { brandId: number | null }[];
   metrics: { brandId: number; day: string; reach: number; engagement: number; clicks: number }[];
   nextBatch?: ReportData["nextBatch"];
+  leads?: { source: string; status: string; day: string }[];
 };
 
 const zero = (): Figures => ({ reach: 0, engagement: 0, clicks: 0 });
 const addTo = (f: Figures, m: Figures) => { f.reach += m.reach; f.engagement += m.engagement; f.clicks += m.clicks; };
 
-export const NOT_YET = ["Leads (stage 2e: website form, enquiries inbox and typed in)", "Ad spend against caps, and sales (stage 2f: Google Ads, Sage and Shopify)", "Google positions (stage 2b: Search Console)"];
+export const NOT_YET = ["Ad spend against caps, and sales (stage 2f: Google Ads, Sage and Shopify)", "Google positions (on Marketing › SEO for now)"];
+const LEAD_LABELS: [string, string][] = [["website", "Website form"], ["email", "Enquiries inbox"], ["manual", "Typed in"]];
+
+/** Leads in the period against the period before, and how many have gone to BD. */
+export function leadFigures(leads: { source: string; status: string; day: string }[], start: string, end: string, prev: { start: string; end: string }): ReportLeads {
+  const now = leads.filter(l => l.day >= start && l.day <= end);
+  return {
+    now: now.length,
+    before: leads.filter(l => l.day >= prev.start && l.day <= prev.end).length,
+    added: now.filter(l => l.status === "added").length,
+    bySource: LEAD_LABELS.map(([k, label]) => ({ label, total: now.filter(l => l.source === k).length })).filter(x => x.total),
+  };
+}
+export const leadLine = (l: ReportLeads) =>
+  `${l.now} lead${l.now === 1 ? "" : "s"} came in${change(l.now, l.before) ? ` (${change(l.now, l.before)})` : ""}${l.now ? `, ${l.added} added to BD` : ""}${l.bySource.length ? `: ${l.bySource.map(x => `${x.label} ${x.total}`).join(", ")}` : ""}.`;
 
 export function summarise(i: ReportInput): ReportData {
   const prev = previousPeriod(i.kind, i.start, i.end);
@@ -97,7 +115,7 @@ export function summarise(i: ReportInput): ReportData {
   });
   const totals = { posted: 0, failed: 0, waiting: 0, now: zero(), before: zero(), hasMetrics: false };
   for (const b of brands) { totals.posted += b.posted; totals.failed += b.failed; totals.waiting += b.waiting; addTo(totals.now, b.now); addTo(totals.before, b.before); totals.hasMetrics ||= b.hasMetrics; }
-  return { kind: i.kind, start: i.start, end: i.end, label: periodLabel(i.kind, i.start, i.end), brands, totals, nextBatch: i.nextBatch ?? null, notYet: NOT_YET };
+  return { kind: i.kind, start: i.start, end: i.end, label: periodLabel(i.kind, i.start, i.end), brands, totals, nextBatch: i.nextBatch ?? null, ...(i.leads ? { leads: leadFigures(i.leads, i.start, i.end, prev) } : {}), notYet: NOT_YET };
 }
 
 /** "+12%" / "−5%" / "new" / "" against the period before. */
@@ -130,6 +148,7 @@ export function reportEmail(d: ReportData, link: string): { subject: string; htm
 <p><b>${d.totals.posted}</b> post${d.totals.posted === 1 ? "" : "s"} went out${d.totals.failed ? `, <b style="color:#c00">${d.totals.failed} failed</b>` : ""}${d.totals.waiting ? `, ${d.totals.waiting} waiting to go` : ""}.${d.totals.hasMetrics ? ` Reach ${n(d.totals.now.reach)} (${esc(change(d.totals.now.reach, d.totals.before.reach) || "no earlier figure")}), engagement ${n(d.totals.now.engagement)} (${esc(change(d.totals.now.engagement, d.totals.before.engagement) || "no earlier figure")}).` : ""}</p>
 <table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th ${th}>Brand</th><th ${th}>Posts</th><th ${th}>Reach</th><th ${th}>Engagement</th><th ${th}>Clicks</th></tr>${rows}</table>
 ${noMetrics}
+${d.leads ? `<p>${esc(leadLine(d.leads))}</p>` : ""}
 ${top ? `<h3 style="margin:20px 0 6px;font-size:15px">What went out</h3><ul style="padding-left:18px;margin:0">${top}</ul>` : ""}
 ${batch}
 <p style="color:#777;font-size:12px">Not in this ${weekly ? "summary" : "report"} yet: ${d.notYet.map(esc).join("; ")}.</p>

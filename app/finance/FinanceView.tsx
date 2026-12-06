@@ -17,6 +17,12 @@ import CashFlowTab from "./CashFlowTab";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
 const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow"]);
+// The tabs, grouped: what comes in and goes out on invoices, what's been spent, and money overall
+const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string }[] }[] = [
+  { label: "Invoices", tabs: [{ key: "sales", label: "Sales" }, { key: "purchase", label: "Purchase" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "todo", label: "To-do" }] },
+  { label: "Spending", tabs: [{ key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }, { key: "rentals", label: "Rentals & crew" }] },
+  { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "cashflow", label: "Cash flow" }] },
+];
 import InvoicesTable from "./InvoicesTable";
 import ExpensesTable from "./ExpensesTable";
 import ProdSpendTab from "./ProdSpendTab";
@@ -211,26 +217,38 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
         )}
       </div>
 
-      {/* Tabs */}
-      <div className="flex items-center gap-4 flex-wrap">
-        {/* Scrolls sideways on a phone rather than cutting tabs off (round 4 audit) */}
-        <div role="tablist" aria-label="Finance" className="flex rounded-lg border overflow-x-auto max-w-full" style={{ borderColor: "var(--psg-card-border)" }}>
-          {(["sales", "purchase", "expenses", "todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow"] as const).map(t => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => switchTab(t)} className="px-4 py-1.5 text-sm transition-colors whitespace-nowrap shrink-0" style={{ backgroundColor: tab === t ? "var(--psg-blue)" : "transparent", color: tab === t ? "#fff" : "var(--psg-muted)" }}>
-              {t === "sales" ? "Sales Invoices" : t === "purchase" ? "Purchase Invoices" : t === "expenses" ? "Expenses" : t === "todo" ? "Invoice To-Do" : t === "rentals" ? "Rentals & Crew" : t === "prod-spend" ? "Production Expenses" : t === "match" ? "Match invoices" : t === "emailed" ? "Emailed invoices" : t === "owed" ? "Money owed" : "Cash flow"}
-            </button>
-          ))}
+      {/* Tabs, in three groups so the bar isn't one long strip (tidied 6 Dec 2026) */}
+      <div className="space-y-3">
+        <div role="tablist" aria-label="Finance area" className="inline-flex rounded-lg border p-0.5 gap-0.5 max-w-full overflow-x-auto" style={{ borderColor: "var(--psg-card-border)" }}>
+          {TAB_GROUPS.map(g => {
+            const on = g.tabs.some(x => x.key === tab);
+            return (
+              <button key={g.label} role="tab" aria-selected={on} onClick={() => { if (!on) switchTab(g.tabs[0].key); }} className="px-4 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0" style={{ backgroundColor: on ? "var(--psg-blue)" : "transparent", color: on ? "#fff" : "var(--psg-muted)" }}>
+                {g.label}
+              </button>
+            );
+          })}
         </div>
-        {!OWN_TABS.has(tab) && (
-          <div className="flex gap-1 flex-wrap">
-            <button onClick={() => setFilterStatus("all")} className="px-3 py-1 rounded text-xs transition-colors" style={{ backgroundColor: filterStatus === "all" ? "rgba(255,255,255,0.1)" : "transparent", color: "var(--psg-muted)" }}>All</button>
-            {(tab === "expenses" ? EXPENSE_STATUSES : invStatuses).map(s => (
-              <button key={s.key} onClick={() => setFilterStatus(s.key)} className="px-3 py-1 rounded text-xs transition-colors" style={{ backgroundColor: filterStatus === s.key ? s.color + "33" : "transparent", color: filterStatus === s.key ? s.color : "var(--psg-muted)" }}>
-                {s.label}
+        <div className="flex items-end gap-x-6 gap-y-2 flex-wrap border-b" style={{ borderColor: "var(--psg-card-border)" }}>
+          {/* Scrolls sideways on a phone rather than cutting tabs off (round 4 audit) */}
+          <div role="tablist" aria-label="Finance" className="flex gap-5 overflow-x-auto max-w-full">
+            {(TAB_GROUPS.find(g => g.tabs.some(x => x.key === tab)) ?? TAB_GROUPS[0]).tabs.map(t => (
+              <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => switchTab(t.key)} className="pb-2 -mb-px text-sm transition-colors whitespace-nowrap shrink-0 border-b-2" style={{ borderColor: tab === t.key ? "var(--psg-blue)" : "transparent", color: tab === t.key ? "#fff" : "var(--psg-muted)", fontWeight: tab === t.key ? 600 : 400 }}>
+                {t.label}
               </button>
             ))}
           </div>
-        )}
+          {!OWN_TABS.has(tab) && (
+            <div className="flex gap-1 flex-wrap ml-auto pb-1.5" aria-label="Show">
+              <button onClick={() => setFilterStatus("all")} className="px-3 py-1 rounded text-xs transition-colors" style={{ backgroundColor: filterStatus === "all" ? "rgba(255,255,255,0.1)" : "transparent", color: "var(--psg-muted)" }}>All</button>
+              {(tab === "expenses" ? EXPENSE_STATUSES : invStatuses).map(s => (
+                <button key={s.key} onClick={() => setFilterStatus(s.key)} className="px-3 py-1 rounded text-xs transition-colors" style={{ backgroundColor: filterStatus === s.key ? s.color + "33" : "transparent", color: filterStatus === s.key ? s.color : "var(--psg-muted)" }}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── INVOICE TO-DO TAB ─────────────────────────────────────────── */}

@@ -50,6 +50,8 @@ export type ReportBrand = {
   byChannel: Record<string, number>;
   now: Figures; before: Figures; hasMetrics: boolean;
   cap: number | null;
+  /** Google Ads spend in the period (stage 2f); missing on older reports and brands without Google Ads. */
+  adSpend?: number | null;
   top: { title: string; channel: string | null; day: string; url: string | null }[];
 };
 export type ReportData = {
@@ -59,25 +61,28 @@ export type ReportData = {
   nextBatch: { weekStart: string; posts: number; approved: boolean } | null;
   /** Leads that came in (stage 2e). Missing on reports made before leads arrived. */
   leads?: ReportLeads;
+  /** Online sales from Shopify (stage 2f), when a shop is connected. */
+  sales?: { orders: number; total: number; fromAds: number };
   notYet: string[];
 };
 export type ReportLeads = { now: number; before: number; added: number; bySource: { label: string; total: number }[] };
 
 export type ReportInput = {
   kind: ReportKind; start: string; end: string;
-  brands: { id: number; name: string; color: string | null; cap: number | null }[];
+  brands: { id: number; name: string; color: string | null; cap: number | null; adSpend?: number | null }[];
   posted: { brandId: number | null; title: string; channel: string | null; day: string; url: string | null }[];
   failed: { brandId: number | null }[];
   waiting: { brandId: number | null }[];
   metrics: { brandId: number; day: string; reach: number; engagement: number; clicks: number }[];
   nextBatch?: ReportData["nextBatch"];
   leads?: { source: string; status: string; day: string }[];
+  sales?: { day: string; total: number; fromAds: boolean }[];
 };
 
 const zero = (): Figures => ({ reach: 0, engagement: 0, clicks: 0 });
 const addTo = (f: Figures, m: Figures) => { f.reach += m.reach; f.engagement += m.engagement; f.clicks += m.clicks; };
 
-export const NOT_YET = ["Ad spend against caps, and sales (stage 2f: Google Ads, Sage and Shopify)", "Google positions (on Marketing › SEO for now)"];
+export const NOT_YET = ["Google positions (on Marketing › SEO for now)"];
 const LEAD_LABELS: [string, string][] = [["website", "Website form"], ["email", "Enquiries inbox"], ["manual", "Typed in"]];
 
 /** Leads in the period against the period before, and how many have gone to BD. */
@@ -90,6 +95,14 @@ export function leadFigures(leads: { source: string; status: string; day: string
     bySource: LEAD_LABELS.map(([k, label]) => ({ label, total: now.filter(l => l.source === k).length })).filter(x => x.total),
   };
 }
+/** Online sales in the period, and the part traced to ads. */
+export function salesFigures(sales: { day: string; total: number; fromAds: boolean }[], start: string, end: string) {
+  const now = sales.filter(s => s.day >= start && s.day <= end);
+  const r = (x: number) => Math.round(x * 100) / 100;
+  return { orders: now.length, total: r(now.reduce((a, s) => a + s.total, 0)), fromAds: r(now.filter(s => s.fromAds).reduce((a, s) => a + s.total, 0)) };
+}
+export const salesLine = (s: { orders: number; total: number; fromAds: number }) =>
+  `Online sales: £${s.total.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} from ${s.orders} order${s.orders === 1 ? "" : "s"}, £${s.fromAds.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} traced to ads.`;
 export const leadLine = (l: ReportLeads) =>
   `${l.now} lead${l.now === 1 ? "" : "s"} came in${change(l.now, l.before) ? ` (${change(l.now, l.before)})` : ""}${l.now ? `, ${l.added} added to BD` : ""}${l.bySource.length ? `: ${l.bySource.map(x => `${x.label} ${x.total}`).join(", ")}` : ""}.`;
 
@@ -109,13 +122,13 @@ export function summarise(i: ReportInput): ReportData {
     return {
       id: b.id, name: b.name, color: b.color,
       posted: posted.length, failed: i.failed.filter(p => p.brandId === b.id).length, waiting: i.waiting.filter(p => p.brandId === b.id).length,
-      byChannel, now, before, hasMetrics, cap: b.cap,
+      byChannel, now, before, hasMetrics, cap: b.cap, adSpend: b.adSpend ?? null,
       top: posted.slice(0, i.kind === "monthly" ? 10 : 5).map(p => ({ title: p.title, channel: p.channel, day: p.day, url: p.url })),
     };
   });
   const totals = { posted: 0, failed: 0, waiting: 0, now: zero(), before: zero(), hasMetrics: false };
   for (const b of brands) { totals.posted += b.posted; totals.failed += b.failed; totals.waiting += b.waiting; addTo(totals.now, b.now); addTo(totals.before, b.before); totals.hasMetrics ||= b.hasMetrics; }
-  return { kind: i.kind, start: i.start, end: i.end, label: periodLabel(i.kind, i.start, i.end), brands, totals, nextBatch: i.nextBatch ?? null, ...(i.leads ? { leads: leadFigures(i.leads, i.start, i.end, prev) } : {}), notYet: NOT_YET };
+  return { kind: i.kind, start: i.start, end: i.end, label: periodLabel(i.kind, i.start, i.end), brands, totals, nextBatch: i.nextBatch ?? null, ...(i.leads ? { leads: leadFigures(i.leads, i.start, i.end, prev) } : {}), ...(i.sales?.length ? { sales: salesFigures(i.sales, i.start, i.end) } : {}), notYet: NOT_YET };
 }
 
 /** "+12%" / "−5%" / "new" / "" against the period before. */
@@ -131,13 +144,17 @@ const n = (x: number) => x.toLocaleString("en-GB");
 const CH: Record<string, string> = { linkedin: "LinkedIn", facebook: "Facebook", instagram: "Instagram", google_business: "Google Business", blog: "Blog", email: "Email" };
 export const channelName = (c: string | null) => (c ? CH[c] ?? c : "Other");
 
+/** "£120 of £400 cap" / "£120" / "—": a brand's Google Ads spend in the period, with the month's cap. */
+export const adCell = (b: { adSpend?: number | null; cap: number | null }) =>
+  b.adSpend == null ? (b.cap == null ? "—" : `cap £${n(b.cap)}`) : `£${n(Math.round(b.adSpend))}${b.cap == null ? "" : ` of £${n(b.cap)} cap`}`;
+
 export function reportEmail(d: ReportData, link: string): { subject: string; html: string } {
   const weekly = d.kind === "weekly";
   const subject = `${weekly ? "Marketing summary" : "Marketing report"}: ${d.label}`;
   const th = `style="text-align:left;padding:6px 10px;border-bottom:1px solid #ddd;font-size:12px;color:#555"`;
   const td = `style="padding:6px 10px;border-bottom:1px solid #eee"`;
   const fig = (now: number, before: number, has: boolean) => (has ? `${n(now)} <span style="color:#777">${esc(change(now, before))}</span>` : `<span style="color:#999">—</span>`);
-  const rows = d.brands.map(b => `<tr><td ${td}><b>${esc(b.name)}</b></td><td ${td}>${b.posted}${b.failed ? ` <span style="color:#c00">(${b.failed} failed)</span>` : ""}</td><td ${td}>${fig(b.now.reach, b.before.reach, b.hasMetrics)}</td><td ${td}>${fig(b.now.engagement, b.before.engagement, b.hasMetrics)}</td><td ${td}>${fig(b.now.clicks, b.before.clicks, b.hasMetrics)}</td></tr>`).join("");
+  const rows = d.brands.map(b => `<tr><td ${td}><b>${esc(b.name)}</b></td><td ${td}>${b.posted}${b.failed ? ` <span style="color:#c00">(${b.failed} failed)</span>` : ""}</td><td ${td}>${fig(b.now.reach, b.before.reach, b.hasMetrics)}</td><td ${td}>${fig(b.now.engagement, b.before.engagement, b.hasMetrics)}</td><td ${td}>${fig(b.now.clicks, b.before.clicks, b.hasMetrics)}</td><td ${td}>${esc(adCell(b))}</td></tr>`).join("");
   const top = d.brands.flatMap(b => b.top.map(t => ({ ...t, brand: b.name }))).slice(0, weekly ? 6 : 12)
     .map(t => `<li>${esc(t.brand)} · ${esc(channelName(t.channel))} · ${t.url ? `<a href="${esc(t.url)}">${esc(t.title)}</a>` : esc(t.title)}</li>`).join("");
   const batch = d.nextBatch ? `<p>Next week's batch (w/c ${esc(d.nextBatch.weekStart)}): ${d.nextBatch.posts} post${d.nextBatch.posts === 1 ? "" : "s"}, ${d.nextBatch.approved ? "approved" : "<b>waiting for approval</b>"}.</p>` : "";
@@ -146,9 +163,10 @@ export function reportEmail(d: ReportData, link: string): { subject: string; htm
 <h2 style="margin:0 0 4px">${esc(weekly ? "Weekly marketing summary" : "Monthly marketing report")}</h2>
 <p style="margin:0 0 16px;color:#555">${esc(d.label)}${weekly ? "" : " · the full report is attached as a PDF"}</p>
 <p><b>${d.totals.posted}</b> post${d.totals.posted === 1 ? "" : "s"} went out${d.totals.failed ? `, <b style="color:#c00">${d.totals.failed} failed</b>` : ""}${d.totals.waiting ? `, ${d.totals.waiting} waiting to go` : ""}.${d.totals.hasMetrics ? ` Reach ${n(d.totals.now.reach)} (${esc(change(d.totals.now.reach, d.totals.before.reach) || "no earlier figure")}), engagement ${n(d.totals.now.engagement)} (${esc(change(d.totals.now.engagement, d.totals.before.engagement) || "no earlier figure")}).` : ""}</p>
-<table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th ${th}>Brand</th><th ${th}>Posts</th><th ${th}>Reach</th><th ${th}>Engagement</th><th ${th}>Clicks</th></tr>${rows}</table>
+<table style="border-collapse:collapse;width:100%;font-size:13px"><tr><th ${th}>Brand</th><th ${th}>Posts</th><th ${th}>Reach</th><th ${th}>Engagement</th><th ${th}>Clicks</th><th ${th}>Ad spend</th></tr>${rows}</table>
 ${noMetrics}
 ${d.leads ? `<p>${esc(leadLine(d.leads))}</p>` : ""}
+${d.sales ? `<p>${esc(salesLine(d.sales))}</p>` : ""}
 ${top ? `<h3 style="margin:20px 0 6px;font-size:15px">What went out</h3><ul style="padding-left:18px;margin:0">${top}</ul>` : ""}
 ${batch}
 <p style="color:#777;font-size:12px">Not in this ${weekly ? "summary" : "report"} yet: ${d.notYet.map(esc).join("; ")}.</p>

@@ -1669,6 +1669,21 @@ model MarketingBrand {
   website        String?
   webBriefs      MarketingWebBrief[]
   leads          MarketingLead[] // stage 2e
+  // Stage 2f: Google Ads. The account number, the supplier Google's invoices are filed under, and
+  // how Google bills (monthly invoice for the month before, or card receipts)
+  adsCustomerId  String?
+  adsSupplierId  Int?
+  adsBilling     String                   @default("monthly")
+  adsLastRunAt   DateTime?
+  adsLastError   String?
+  // Stage 2f: the brand's Shopify shop (xxx.myshopify.com), read daily for online sales
+  shopDomain     String?
+  shopLastRunAt  DateTime?
+  shopLastError  String?
+  sales          MarketingSale[]
+  ads            MarketingAd[]
+  adSpend        MarketingAdSpend[]
+  capPauses      MarketingCapPause[]
   posts          MarketingPost[]
   assets         MarketingAsset[]
   briefs         MarketingBrief[]
@@ -4781,6 +4796,7 @@ model MarketingGoogle {
   connectedAt    DateTime?
   connectedById  Int?
   sites          String? // JSON: the Search Console properties the account can read
+  adsAllowed     Boolean   @default(false) // stage 2f: Google Ads access was ticked when connecting
   lastRunAt      DateTime?
   lastError      String?
 }
@@ -4876,6 +4892,7 @@ model MarketingCampaign {
   updatedAt   DateTime        @updatedAt
   posts       MarketingPost[]
   leads       MarketingLead[]
+  ads         MarketingAd[]
 
   @@index([startDate, endDate])
 }
@@ -4907,4 +4924,96 @@ model MarketingLead {
 
   @@index([status, createdAt])
   @@index([brandId])
+}
+
+// Marketing stage 2f (6 Dec 2026): a Google search ad drafted in the Hub. Made in Google Ads once the
+// brand's approver approves it; paused by hand, at the month's cap (its campaign), or after 7 days
+// over its highest cost per click.
+model MarketingAd {
+  id              Int                @id @default(autoincrement())
+  brandId         Int
+  brand           MarketingBrand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  campaignId      Int?
+  campaign        MarketingCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  name            String
+  headlines       String // JSON list, 3-15 of up to 30 characters
+  descriptions    String // JSON list, 2-4 of up to 90 characters
+  finalUrl        String
+  keywords        String // JSON list
+  matchType       String             @default("PHRASE")
+  dailyBudget     Float
+  maxCpc          Float // the highest cost per click: the bid, and the 7-day rule's target
+  status          String             @default("draft") // draft | approved | live | paused | ended | failed
+  googleCampaign  String? // resource names in Google Ads
+  googleAdGroupAd String?
+  pausedReason    String?
+  pausedAt        DateTime?
+  lastError       String?
+  createdById     Int?
+  approvedById    Int?
+  approvedAt      DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  days            MarketingAdDay[]
+
+  @@index([brandId, status])
+}
+
+model MarketingAdDay {
+  id          Int         @id @default(autoincrement())
+  adId        Int
+  ad          MarketingAd @relation(fields: [adId], references: [id], onDelete: Cascade)
+  day         String // YYYY-MM-DD
+  cost        Float       @default(0)
+  clicks      Int         @default(0)
+  impressions Int         @default(0)
+  conversions Float       @default(0)
+
+  @@unique([adId, day])
+}
+
+// A brand's whole Google Ads account spend by day (ads made outside the Hub count against the cap too)
+model MarketingAdSpend {
+  id      Int            @id @default(autoincrement())
+  brandId Int
+  brand   MarketingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  day     String
+  cost    Float          @default(0)
+  clicks  Int            @default(0)
+
+  @@unique([brandId, day])
+}
+
+// Campaigns the Hub paused because a brand reached its month's cap, switched back on next month
+model MarketingCapPause {
+  id        Int            @id @default(autoincrement())
+  brandId   Int
+  brand     MarketingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  month     String
+  campaign  String
+  pausedAt  DateTime       @default(now())
+  resumedAt DateTime?
+
+  @@unique([brandId, month, campaign])
+}
+
+// Marketing stage 2f: an online order from a brand's Shopify shop, traced to a Hub ad, post or
+// campaign by the tracking tags on the visit (hub-ad-12, hub-post-5, hub-camp-3), or just by source
+model MarketingSale {
+  id         Int            @id @default(autoincrement())
+  brandId    Int
+  brand      MarketingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  orderId    String
+  day        String
+  total      Float
+  currency   String         @default("GBP")
+  source     String?
+  medium     String?
+  campaign   String?
+  adId       Int?
+  postId     Int?
+  campaignId Int?
+
+  @@unique([brandId, orderId])
+  @@index([brandId, day])
 }

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { brandWhere, marketingUser, postWhere, sharedChannels } from "@/lib/marketing";
 import { weekStart } from "@/lib/marketingCore";
 import { POST_INCLUDE } from "@/lib/marketingPosts";
+import { fromAds } from "@/lib/marketingAdsCore";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +28,14 @@ export async function GET() {
   const from30 = addDays(today, -30), from60 = addDays(today, -60);
   const seen = brands.map(b => b.id);
   const seenLeads = m.limit === null ? {} : { brand: brandWhere(m) };
-  const [metrics, posted30, posted60, leads30, leads60] = await Promise.all([
+  const [metrics, posted30, posted60, leads30, leads60, spend, sales30] = await Promise.all([
     prisma.marketingMetric.findMany({ where: { brandId: { in: seen }, day: { gte: from60, lt: today } }, select: { day: true, reach: true, engagement: true, clicks: true } }),
     prisma.marketingPost.count({ where: { ...postWhere(m), status: "posted", publishedAt: { gte: new Date(`${from30}T00:00:00Z`) } } }),
     prisma.marketingPost.count({ where: { ...postWhere(m), status: "posted", publishedAt: { gte: new Date(`${from60}T00:00:00Z`), lt: new Date(`${from30}T00:00:00Z`) } } }),
     prisma.marketingLead.count({ where: { ...seenLeads, createdAt: { gte: new Date(`${from30}T00:00:00Z`) } } }),
     prisma.marketingLead.count({ where: { ...seenLeads, createdAt: { gte: new Date(`${from60}T00:00:00Z`), lt: new Date(`${from30}T00:00:00Z`) } } }),
+    prisma.marketingAdSpend.findMany({ where: { brandId: { in: seen }, day: { gte: from60, lt: today } }, select: { day: true, cost: true } }),
+    prisma.marketingSale.findMany({ where: { brandId: { in: seen }, day: { gte: from30 } }, select: { total: true, adId: true, source: true, medium: true } }),
   ]);
   const sum = (k: "reach" | "engagement" | "clicks", recent: boolean) => metrics.filter(x => (recent ? x.day >= from30 : x.day < from30)).reduce((n, x) => n + x[k], 0);
   const tiles = {
@@ -40,6 +43,8 @@ export async function GET() {
     reach: [sum("reach", true), sum("reach", false)], engagement: [sum("engagement", true), sum("engagement", false)], clicks: [sum("clicks", true), sum("clicks", false)],
     posted: [posted30, posted60],
     leads: [leads30, leads60],
+    adSales: sales30.length ? Math.round(sales30.filter(fromAds).reduce((n, s) => n + s.total, 0)) : null,
+    adSpend: spend.length ? [spend.filter(x => x.day >= from30).reduce((n, x) => n + x.cost, 0), spend.filter(x => x.day < from30).reduce((n, x) => n + x.cost, 0)].map(n => Math.round(n)) : null,
     position: await averagePosition(seen),
   };
   return NextResponse.json({

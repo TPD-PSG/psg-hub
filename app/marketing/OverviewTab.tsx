@@ -11,12 +11,12 @@ import { BatchCard, IdeasAndBriefs } from "./BotPanel";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // Stage 2a: real figures where there are any; the rest say which stage brings them
-const TILES: { label: string; key?: "reach" | "engagement" | "clicks" | "posted" | "leads" | "position"; why: string }[] = [
+const TILES: { label: string; key?: "reach" | "engagement" | "clicks" | "posted" | "leads" | "adSpend" | "position"; why: string }[] = [
   { label: "Posts published", key: "posted", why: "Sent by the Hub" },
   { label: "Reach", key: "reach", why: "Once LinkedIn and Meta are connected" },
   { label: "Engagement", key: "engagement", why: "Once LinkedIn and Meta are connected" },
   { label: "Leads", key: "leads", why: "Website form, enquiries inbox and typed in" },
-  { label: "Ad spend → sales", why: "Stage 2f: Google Ads, Sage and Shopify" },
+  { label: "Google Ads spend (£)", key: "adSpend", why: "Once Google Ads is connected (Ads tab)" },
   { label: "Avg Google position", key: "position", why: "Once Google Search Console is connected (SEO tab)" },
 ];
 
@@ -66,13 +66,13 @@ export default function OverviewTab({ admin, initial, onOpen }: { admin: boolean
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           {TILES.map(t => {
             const pos = t.key === "position" ? d?.tiles?.position : null;
-            const v: [number, number] | null = pos ? (pos.now == null ? null : [pos.now, pos.before ?? 0]) : t.key === "leads" ? d?.tiles?.leads ?? null : t.key && t.key !== "position" && d?.tiles && (t.key === "posted" || d.tiles.hasMetrics) ? d.tiles[t.key] : null;
+            const v: [number, number] | null = pos ? (pos.now == null ? null : [pos.now, pos.before ?? 0]) : t.key === "leads" ? d?.tiles?.leads ?? null : t.key === "adSpend" ? d?.tiles?.adSpend ?? null : t.key && t.key !== "position" && d?.tiles && (t.key === "posted" || d.tiles.hasMetrics) ? d.tiles[t.key] : null;
             const ch = pos ? moved(pos.now, pos.before) : v ? change(v[0], v[1]) : "";
             return (
-              <div key={t.label} className={`border p-4${t.key === "leads" ? " cursor-pointer" : ""}`} style={card} onClick={t.key === "leads" ? () => onOpen("campaigns") : undefined}>
+              <div key={t.label} className={`border p-4${t.key === "leads" || t.key === "adSpend" ? " cursor-pointer" : ""}`} style={card} onClick={t.key === "leads" ? () => onOpen("campaigns") : t.key === "adSpend" ? () => onOpen("ads") : undefined}>
                 <div className="text-sm" style={muted}>{t.label}</div>
                 <div className="text-2xl font-bold text-white mt-1">{v ? v[0].toLocaleString("en-GB") : "—"}</div>
-                <div className="text-xs mt-1" style={muted}>{v ? (pos ? (ch ? `${ch} on the week before` : "Tracked keywords, latest week") : ch ? `${ch} on the 30 days before` : "Last 30 days") : t.why}</div>
+                <div className="text-xs mt-1" style={muted}>{t.key === "adSpend" && d?.tiles?.adSales != null ? `£${d.tiles.adSales.toLocaleString("en-GB")} of online sales from ads` : v ? (pos ? (ch ? `${ch} on the week before` : "Tracked keywords, latest week") : ch ? `${ch} on the 30 days before` : "Last 30 days") : t.why}</div>
               </div>
             );
           })}

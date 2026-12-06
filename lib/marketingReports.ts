@@ -6,6 +6,7 @@ import { mailConfigured, sendEmail } from "@/lib/mail";
 import { nextWeekStart } from "@/lib/marketingBotCore";
 import { addDays, due, lastPeriod, previousPeriod, reportEmail, summarise, ukYmd, type ReportData, type ReportKind } from "@/lib/marketingReportsCore";
 import { reportPdfBase64 } from "@/lib/marketingReportPdf";
+import { fromAds } from "@/lib/marketingAdsCore";
 
 const origin = () => (process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group").replace(/\/$/, "");
 
@@ -16,13 +17,15 @@ const span = (start: string, end: string) => ({ gte: new Date(`${addDays(start, 
 export async function gather(kind: ReportKind, start: string, end: string, now = new Date()): Promise<ReportData> {
   const prev = previousPeriod(kind, start, end);
   const months = [...new Set([start.slice(0, 7), end.slice(0, 7)])];
-  const [brands, posted, failed, waiting, metrics, leads] = await Promise.all([
+  const [brands, posted, failed, waiting, metrics, leads, adSpend, sales] = await Promise.all([
     prisma.marketingBrand.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, color: true, budgets: { where: { month: { in: months } }, select: { cap: true } } } }),
     prisma.marketingPost.findMany({ where: { status: "posted", publishedAt: span(start, end) }, orderBy: { publishedAt: "asc" }, select: { brandId: true, title: true, channel: true, publishedAt: true, postedUrl: true } }),
     prisma.marketingPost.findMany({ where: { status: "failed", scheduledAt: span(start, end) }, select: { brandId: true } }),
     prisma.marketingPost.findMany({ where: { status: { in: ["approved", "scheduled"] }, scheduledAt: span(start, end), lastError: { not: null } }, select: { brandId: true } }),
     prisma.marketingMetric.findMany({ where: { day: { gte: prev.start, lte: end } }, select: { brandId: true, day: true, reach: true, engagement: true, clicks: true } }),
     prisma.marketingLead.findMany({ where: { createdAt: span(prev.start, end) }, select: { source: true, status: true, createdAt: true } }),
+    prisma.marketingAdSpend.groupBy({ by: ["brandId"], where: { day: { gte: start, lte: end } }, _sum: { cost: true } }),
+    prisma.marketingSale.findMany({ where: { day: { gte: start, lte: end } }, select: { day: true, total: true, adId: true, source: true, medium: true } }),
   ]);
   let nextBatch: ReportData["nextBatch"] = null;
   if (kind === "weekly") {
@@ -32,9 +35,10 @@ export async function gather(kind: ReportKind, start: string, end: string, now =
   }
   return summarise({
     kind, start, end, nextBatch,
-    brands: brands.map(b => ({ id: b.id, name: b.name, color: b.color, cap: b.budgets.length ? b.budgets.reduce((s, x) => s + x.cap, 0) : null })),
+    brands: brands.map(b => ({ id: b.id, name: b.name, color: b.color, cap: b.budgets.length ? b.budgets.reduce((s, x) => s + x.cap, 0) : null, adSpend: adSpend.find(x => x.brandId === b.id)?._sum.cost ?? null })),
     posted: posted.map(p => ({ brandId: p.brandId, title: p.title, channel: p.channel, day: ukYmd(p.publishedAt!), url: p.postedUrl })),
     failed, waiting, metrics,
+    sales: sales.map(s => ({ day: s.day, total: s.total, fromAds: fromAds(s) })),
     leads: leads.map(l => ({ source: l.source, status: l.status, day: ukYmd(l.createdAt) })),
   });
 }

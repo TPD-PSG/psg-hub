@@ -4,7 +4,7 @@
 // and send the latest one now.
 import { useCallback, useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { change, channelName, leadLine, type ReportData } from "@/lib/marketingReportsCore";
+import { adCell, change, channelName, leadLine, salesLine, type ReportData } from "@/lib/marketingReportsCore";
 import { card, muted } from "./marketingTypes";
 
 type Row = { id: number; kind: "weekly" | "monthly"; label: string; sentAt: string | null; sentTo: string | null; totals: ReportData["totals"] };
@@ -123,14 +123,14 @@ export default function ReportsTab() {
             {!open.totals.hasMetrics && <p className="text-xs" style={muted}>Reach and engagement fill in once LinkedIn and Meta are connected.</p>}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="text-left text-xs" style={muted}><th className="py-1.5 pr-3">Brand</th><th className="pr-3">Posts</th><th className="pr-3">Reach</th><th className="pr-3">Engagement</th><th className="pr-3">Clicks</th><th>Ad cap</th></tr></thead>
+                <thead><tr className="text-left text-xs" style={muted}><th className="py-1.5 pr-3">Brand</th><th className="pr-3">Posts</th><th className="pr-3">Reach</th><th className="pr-3">Engagement</th><th className="pr-3">Clicks</th><th>Ad spend</th></tr></thead>
                 <tbody>
                   {open.brands.map(b => (
                     <tr key={b.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
                       <td className="py-1.5 pr-3 text-white">{b.name}</td>
                       <td className="pr-3 text-white">{b.posted}{b.failed ? <span className="text-red-400"> ({b.failed} failed)</span> : null}</td>
                       {(["reach", "engagement", "clicks"] as const).map(k => <td key={k} className="pr-3 text-white">{b.hasMetrics ? <>{n(b.now[k])} <span className="text-xs" style={muted}>{change(b.now[k], b.before[k])}</span></> : <span style={muted}>—</span>}</td>)}
-                      <td className="text-white">{b.cap == null ? <span style={muted}>—</span> : `£${n(b.cap)}`}</td>
+                      <td className="text-white">{adCell(b)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -147,6 +147,7 @@ export default function ReportsTab() {
               </div>
             )}
             {open.leads && <p className="text-white">{leadLine(open.leads)}</p>}
+            {open.sales && <p className="text-white">{salesLine(open.sales)}</p>}
             {open.nextBatch && <p className="text-white">Next week&apos;s batch: {open.nextBatch.posts} post{open.nextBatch.posts === 1 ? "" : "s"}, {open.nextBatch.approved ? "approved" : "waiting for approval"}.</p>}
             <p className="text-xs" style={muted}>Not in reports yet: {open.notYet.join("; ")}.</p>
           </div>

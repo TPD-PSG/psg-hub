@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-ads-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: Google Ads",
+  "summary": "A new Ads tab. Draft Google search ads in the Hub; once the brand's approver approves one, it's made in Google Ads. Each brand's spend this month shows against its cap, and the Hub pauses its campaigns when the cap is reached. An ad that costs more per click than you set for 7 days running is paused and flagged. Each month's Google spend is checked against Google's invoices filed in the Hub, so it matches Sage. When a Shopify shop is connected, online sales show too, with the part that came from ads. Ad spend and sales are in the Overview and the weekly and monthly reports.",
+  "link": "/marketing?tab=ads"
+ },
+ {
   "key": "marketing-leads-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

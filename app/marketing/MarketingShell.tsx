@@ -13,6 +13,7 @@ import SeoTab from "./SeoTab";
 import CampaignsTab from "./CampaignsTab";
 import LeadsPanel from "./LeadsPanel";
 import WebsiteTab from "./WebsiteTab";
+import AdsTab from "./AdsTab";
 import { eyebrow, muted, type MarketingTab, type Overview } from "./marketingTypes";
 
 const TABS: { key: MarketingTab; label: string }[] = [
@@ -21,6 +22,7 @@ const TABS: { key: MarketingTab; label: string }[] = [
   { key: "posts", label: "Posts" },
   { key: "assets", label: "Assets & rights" },
   { key: "campaigns", label: "Campaigns & leads" },
+  { key: "ads", label: "Ads" },
   { key: "seo", label: "SEO" },
   { key: "website", label: "Website briefs" },
   { key: "reports", label: "Reports" },
@@ -63,6 +65,7 @@ export default function MarketingShell({ admin, initialTab, initialOverview, ini
       {tab === "posts" && <PostsTab admin={admin} initialView={initialView} />}
       {tab === "assets" && <AssetsTab />}
       {tab === "campaigns" && <div className="space-y-8"><CampaignsTab /><LeadsPanel /></div>}
+      {tab === "ads" && <AdsTab />}
       {tab === "seo" && <SeoTab />}
       {tab === "website" && <WebsiteTab />}
       {tab === "reports" && <ReportsTab />}

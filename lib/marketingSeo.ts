@@ -10,7 +10,8 @@ import { keywordWeek, pageTotals, queryBody, readRows, settledWeek, suggest, typ
 const origin = () => (process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group").replace(/\/$/, "");
 export const googleCallback = () => `${origin()}/api/marketing/connect/callback/google`;
 export const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
+// Search Console (stage 2b) and, from stage 2f, Google Ads: one sign-in for both
+const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/adwords";
 
 export function googleAuthorizeUrl(state: string): string {
   const q = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID ?? "", redirect_uri: googleCallback(), response_type: "code", scope: SCOPE, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state });
@@ -24,14 +25,17 @@ export async function finishGoogle(code: string, userId: number): Promise<string
     body: new URLSearchParams({ code, client_id: process.env.GOOGLE_CLIENT_ID ?? "", client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "", redirect_uri: googleCallback(), grant_type: "authorization_code" }),
   }));
   if (!t.refresh_token) throw new Error("Google didn't give a lasting sign-in: remove PSG Hub from your Google account's third-party access, then connect again");
-  if (!String(t.scope ?? "").includes("webmasters")) throw new Error("Search Console access wasn't allowed: tick it when Google asks");
-  const sites = await listSites(t.access_token).catch(() => []);
-  const data = { tokenEnc: sealToken(t.access_token), refreshEnc: sealToken(t.refresh_token), tokenExpiresAt: new Date(Date.now() + Number(t.expires_in ?? 3600) * 1000), connectedAt: new Date(), connectedById: userId, lastError: null, sites: JSON.stringify(sites) };
+  const scope = String(t.scope ?? "");
+  if (!scope.includes("webmasters") && !scope.includes("adwords")) throw new Error("Neither Search Console nor Google Ads access was allowed: tick them when Google asks");
+  const sites = scope.includes("webmasters") ? await listSites(t.access_token).catch(() => []) : [];
+  const adsAllowed = scope.includes("adwords");
+  const data = { tokenEnc: sealToken(t.access_token), refreshEnc: sealToken(t.refresh_token), tokenExpiresAt: new Date(Date.now() + Number(t.expires_in ?? 3600) * 1000), connectedAt: new Date(), connectedById: userId, lastError: null, sites: JSON.stringify(sites), adsAllowed };
   await prisma.marketingGoogle.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
-  return `Google connected: ${sites.length} Search Console site${sites.length === 1 ? "" : "s"} found. Pick each brand's site on the SEO tab.`;
+  return `Google connected: ${sites.length} Search Console site${sites.length === 1 ? "" : "s"} found. Pick each brand's site on the SEO tab.${adsAllowed ? " Google Ads access is on too." : " Google Ads access wasn't ticked, so the Ads tab can't reach Google Ads."}`;
 }
 
-async function liveToken(): Promise<string> {
+/** A working Google access token, refreshed when it's nearly out of date (SEO and, from 2f, Ads). */
+export async function liveGoogleToken(): Promise<string> {
   const g = await prisma.marketingGoogle.findUnique({ where: { id: 1 } });
   const token = openToken(g?.tokenEnc), refresh = openToken(g?.refreshEnc);
   if (!g || !refresh) throw new Error("Google isn't connected");
@@ -51,7 +55,7 @@ async function listSites(token: string): Promise<string[]> {
 
 /** Ask Google again which sites the connected account can read (the SEO tab's site list). */
 export async function refreshSites(): Promise<string[]> {
-  const sites = await listSites(await liveToken());
+  const sites = await listSites(await liveGoogleToken());
   await prisma.marketingGoogle.update({ where: { id: 1 }, data: { sites: JSON.stringify(sites) } });
   return sites;
 }
@@ -69,7 +73,7 @@ export type SeoRun = { week: string; brands: number; keywords: number; todos: nu
 export async function runSeo(now = new Date(), opts: { week?: { start: string; end: string } } = {}): Promise<SeoRun> {
   const week = opts.week ?? settledWeek(now);
   const out: SeoRun = { week: week.start, brands: 0, keywords: 0, todos: 0, failed: [] };
-  const token = await liveToken();
+  const token = await liveGoogleToken();
   const brands = await prisma.marketingBrand.findMany({ where: { active: true, searchSite: { not: null } }, select: { id: true, name: true, searchSite: true, keywords: { select: { id: true, term: true, targetPage: true } } } });
   for (const b of brands) {
     try {

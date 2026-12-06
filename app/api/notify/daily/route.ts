@@ -21,6 +21,7 @@ import { markExpiredChannels } from "@/lib/marketingPosting";
 import { pullRecentMetrics } from "@/lib/marketingMetrics";
 import { runReports } from "@/lib/marketingReports";
 import { runSeo } from "@/lib/marketingSeo";
+import { runShops } from "@/lib/marketingShop";
 import { settledWeek } from "@/lib/marketingSeoCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
@@ -418,6 +419,12 @@ async function runDaily(req: NextRequest): Promise<Response> {
   await section("marketing figures", async () => {
     const r = await pullRecentMetrics(now);
     if (r.failed.length) console.error("[marketing figures]", r.failed.join("; "));
+  });
+  // Stage 2f: online sales from each brand's Shopify shop (off until one is connected)
+  await section("marketing shop sales", async () => {
+    if (process.env.NODE_ENV !== "production") return;
+    const r = await runShops(now);
+    if (r.failed.length) console.error("[marketing shop sales]", r.failed.join("; "));
   });
   // Stage 2b: Search Console, once a week for the latest settled week (Monday, catching up to
   // Wednesday), if Google is connected. Before the reports, so Monday's summary has the positions.

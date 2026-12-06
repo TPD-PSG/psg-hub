@@ -1,5 +1,21 @@
 [
  {
+  "key": "reference-numbers-yy",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "Jobs and quotes",
+  "title": "New reference numbers: R-26, S-26, PM-26, TWS-26",
+  "summary": "New numbers now show the year as two digits and what the work is: rental hires R-26-437, sales quotes S-26-512, production management jobs PM-26-4821, TWS builds TWS-26-2614, haulage NR-26-… and other jobs J-26-…. Numbers already issued keep theirs, and emailed invoices quoting the new job numbers still link to their job.",
+  "link": "/jobs"
+ },
+ {
+  "key": "marketing-reports-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: weekly summary, monthly report and real figures",
+  "summary": "A new Reports tab in Marketing. Every Monday a short marketing summary is emailed, and on the 1st a full monthly report with a PDF: posts that went out, failures, and reach and engagement against the period before once LinkedIn and Meta are connected. Admins choose who gets them. The Overview tiles now show real 30-day figures.",
+  "link": "/marketing?tab=reports"
+ },
+ {
   "key": "show-report-choose-show",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "Show reports",

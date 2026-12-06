@@ -18,6 +18,8 @@ import { mondayOfUk } from "@/lib/whatsNewCore";
 import { announceBatch, buildBatch } from "@/lib/marketingBot";
 import { nextWeekStart, ukWeekday } from "@/lib/marketingBotCore";
 import { markExpiredChannels } from "@/lib/marketingPosting";
+import { pullRecentMetrics } from "@/lib/marketingMetrics";
+import { runReports } from "@/lib/marketingReports";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
@@ -409,6 +411,13 @@ async function runDaily(req: NextRequest): Promise<Response> {
   // if Friday's run was missed. Drafting takes a while, so it carries on after this job replies.
   // Direct posting (stage 1e): connections that have run out show as "Needs reconnecting"
   await section("marketing connections", () => markExpiredChannels(now));
+  // Stage 2a: yesterday's figures from LinkedIn and Meta, then the weekly summary (Mondays) and the
+  // monthly report (the 1st), emailed to the people set on Marketing › Reports
+  await section("marketing figures", async () => {
+    const r = await pullRecentMetrics(now);
+    if (r.failed.length) console.error("[marketing figures]", r.failed.join("; "));
+  });
+  await section("marketing reports", async () => { await runReports(now); });
 
   await section("marketing batch", async () => {
     if (ukWeekday(now) < 4) return;

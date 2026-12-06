@@ -23,7 +23,7 @@ function linkedinVersion(now = new Date()) {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1));
   return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
-const graph = () => `https://graph.facebook.com/${process.env.META_GRAPH_VERSION ?? "v23.0"}`;
+export const graph = () => `https://graph.facebook.com/${process.env.META_GRAPH_VERSION ?? "v23.0"}`;
 
 export function providerReady(platform: string): boolean {
   if (platform === "linkedin") return !!(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET);
@@ -42,7 +42,7 @@ export function authorizeUrl(platform: DirectChannel, state: string): string {
   return `https://www.facebook.com/${process.env.META_GRAPH_VERSION ?? "v23.0"}/dialog/oauth?${q}`;
 }
 
-async function json(r: Response) {
+export async function json(r: Response) {
   const x = await r.json().catch(() => ({}));
   if (!r.ok) {
     const msg = x?.error?.message ?? x?.message ?? x?.error_description ?? `${r.status} ${r.statusText}`;
@@ -109,10 +109,10 @@ export async function finishConnect(platform: DirectChannel, brandId: number, co
   return `${done.join(" and ")} connected${channels.some(c => c.platform === "instagram") && !done.includes("Instagram") ? " (Instagram isn't linked to that Facebook Page as a business account yet)" : ""}`;
 }
 
-const liHeaders = (token: string) => ({ Authorization: `Bearer ${token}`, "LinkedIn-Version": linkedinVersion(), "X-Restli-Protocol-Version": "2.0.0", "Content-Type": "application/json" });
+export const liHeaders = (token: string) => ({ Authorization: `Bearer ${token}`, "LinkedIn-Version": linkedinVersion(), "X-Restli-Protocol-Version": "2.0.0", "Content-Type": "application/json" });
 
 /** LinkedIn tokens last 60 days; use the refresh token (if LinkedIn gave one) before they run out. */
-async function liveLinkedInToken(ch: { id: number; tokenEnc: string | null; refreshEnc: string | null; tokenExpiresAt: Date | null }): Promise<string> {
+export async function liveLinkedInToken(ch: { id: number; tokenEnc: string | null; refreshEnc: string | null; tokenExpiresAt: Date | null }): Promise<string> {
   const token = openToken(ch.tokenEnc);
   if (!token) throw new Error("LinkedIn isn't connected");
   if (!ch.tokenExpiresAt || ch.tokenExpiresAt.getTime() - Date.now() > 7 * 86400e3) return token;

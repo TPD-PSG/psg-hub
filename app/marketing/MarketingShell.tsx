@@ -8,6 +8,7 @@ import PostsTab from "./PostsTab";
 import BrandsTab from "./BrandsTab";
 import AssetsTab from "./AssetsTab";
 import ApprovalsTab from "./ApprovalsTab";
+import ReportsTab from "./ReportsTab";
 import { eyebrow, muted, type MarketingTab, type Overview } from "./marketingTypes";
 
 const TABS: { key: MarketingTab; label: string }[] = [
@@ -15,6 +16,7 @@ const TABS: { key: MarketingTab; label: string }[] = [
   { key: "approvals", label: "Approvals" },
   { key: "posts", label: "Posts" },
   { key: "assets", label: "Assets & rights" },
+  { key: "reports", label: "Reports" },
   { key: "brands", label: "Brands, budgets & approvers" },
 ];
 
@@ -53,6 +55,7 @@ export default function MarketingShell({ admin, initialTab, initialOverview, ini
       {tab === "approvals" && <ApprovalsTab initialBatch={initialBatch} />}
       {tab === "posts" && <PostsTab admin={admin} initialView={initialView} />}
       {tab === "assets" && <AssetsTab />}
+      {tab === "reports" && <ReportsTab />}
       {tab === "brands" && <BrandsTab admin={admin} />}
     </div>
   );

@@ -4,16 +4,19 @@
 import { useEffect, useState } from "react";
 import { CONNECTION, POST_STATUSES, channelShort } from "@/lib/marketingCore";
 import { alertDialog } from "@/components/Dialogs";
+import { change } from "@/lib/marketingReportsCore";
 import { card, muted, type MarketingTab, type Overview } from "./marketingTypes";
 import { BatchCard, IdeasAndBriefs } from "./BotPanel";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const TILES = [
-  { label: "Reach", why: "Once LinkedIn and Meta are connected" },
-  { label: "Engagement", why: "Once LinkedIn and Meta are connected" },
-  { label: "Leads", why: "Phase 2: leads into BD & Revenue" },
-  { label: "Ad spend → sales", why: "Phase 2: Google Ads, Sage and Shopify" },
-  { label: "Avg Google position", why: "Phase 2: Google Search Console" },
+// Stage 2a: real figures where there are any; the rest say which stage brings them
+const TILES: { label: string; key?: "reach" | "engagement" | "clicks" | "posted"; why: string }[] = [
+  { label: "Posts published", key: "posted", why: "Sent by the Hub" },
+  { label: "Reach", key: "reach", why: "Once LinkedIn and Meta are connected" },
+  { label: "Engagement", key: "engagement", why: "Once LinkedIn and Meta are connected" },
+  { label: "Leads", why: "Stage 2e: website form, enquiries inbox, typed in" },
+  { label: "Ad spend → sales", why: "Stage 2f: Google Ads, Sage and Shopify" },
+  { label: "Avg Google position", why: "Stage 2b: Google Search Console" },
 ];
 
 export default function OverviewTab({ admin, initial, onOpen }: { admin: boolean; initial: Overview | null; onOpen: (t: MarketingTab) => void }) {
@@ -59,14 +62,18 @@ export default function OverviewTab({ admin, initial, onOpen }: { admin: boolean
         <div className="flex items-baseline justify-between gap-3 mb-3">
           <h2 className="text-lg font-semibold text-white">Progress · last 30 days</h2>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-          {TILES.map(t => (
-            <div key={t.label} className="border p-4" style={card}>
-              <div className="text-sm" style={muted}>{t.label}</div>
-              <div className="text-2xl font-bold text-white mt-1">—</div>
-              <div className="text-xs mt-1" style={muted}>{t.why}</div>
-            </div>
-          ))}
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          {TILES.map(t => {
+            const v = t.key && d?.tiles && (t.key === "posted" || d.tiles.hasMetrics) ? d.tiles[t.key] : null;
+            const ch = v ? change(v[0], v[1]) : "";
+            return (
+              <div key={t.label} className="border p-4" style={card}>
+                <div className="text-sm" style={muted}>{t.label}</div>
+                <div className="text-2xl font-bold text-white mt-1">{v ? v[0].toLocaleString("en-GB") : "—"}</div>
+                <div className="text-xs mt-1" style={muted}>{v ? (ch ? `${ch} on the 30 days before` : "Last 30 days") : t.why}</div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

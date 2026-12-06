@@ -1,6 +1,7 @@
 // Marketing › Overview (6 Dec 2026): this week's schedule (Mon–Sun), post counts by status and each
 // brand's channels. Reach, leads, ad spend and Google positions arrive in phase 2.
 import { NextResponse } from "next/server";
+import { addDays, ukYmd } from "@/lib/marketingReportsCore";
 import { prisma } from "@/lib/prisma";
 import { brandWhere, marketingUser, postWhere, sharedChannels } from "@/lib/marketing";
 import { weekStart } from "@/lib/marketingCore";
@@ -20,7 +21,23 @@ export async function GET() {
     // Direct posting (stage 1e): posts that failed, and approved ones held back (with the reason)
     prisma.marketingPost.findMany({ where: { ...postWhere(m), OR: [{ status: "failed" }, { status: "scheduled", lastError: { not: null }, scheduledAt: { lte: new Date() } }] }, orderBy: { scheduledAt: "asc" }, take: 20, select: { id: true, title: true, channel: true, status: true, lastError: true, scheduledAt: true, brand: { select: { name: true, color: true } } } }),
   ]);
+  // Stage 2a: the last 30 days against the 30 before, from the channels' daily figures and the posts sent
+  const today = ukYmd(new Date());
+  const from30 = addDays(today, -30), from60 = addDays(today, -60);
+  const seen = brands.map(b => b.id);
+  const [metrics, posted30, posted60] = await Promise.all([
+    prisma.marketingMetric.findMany({ where: { brandId: { in: seen }, day: { gte: from60, lt: today } }, select: { day: true, reach: true, engagement: true, clicks: true } }),
+    prisma.marketingPost.count({ where: { ...postWhere(m), status: "posted", publishedAt: { gte: new Date(`${from30}T00:00:00Z`) } } }),
+    prisma.marketingPost.count({ where: { ...postWhere(m), status: "posted", publishedAt: { gte: new Date(`${from60}T00:00:00Z`), lt: new Date(`${from30}T00:00:00Z`) } } }),
+  ]);
+  const sum = (k: "reach" | "engagement" | "clicks", recent: boolean) => metrics.filter(x => (recent ? x.day >= from30 : x.day < from30)).reduce((n, x) => n + x[k], 0);
+  const tiles = {
+    hasMetrics: metrics.some(x => x.day >= from30),
+    reach: [sum("reach", true), sum("reach", false)], engagement: [sum("engagement", true), sum("engagement", false)], clicks: [sum("clicks", true), sum("clicks", false)],
+    posted: [posted30, posted60],
+  };
   return NextResponse.json({
+    tiles,
     weekStart: from.toISOString(),
     week,
     counts: Object.fromEntries(counts.map(c => [c.status, c._count._all])),

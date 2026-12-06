@@ -21,6 +21,15 @@ export async function PUT(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const data: Partial<Record<(typeof KEYS)[number], boolean>> = {};
   for (const k of KEYS) if (typeof body[k] === "boolean") data[k] = body[k] as boolean;
-  const s = await prisma.marketingSettings.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+  // Who gets the weekly summary and monthly report (stage 2a): staff only
+  let reportUserIds: string | undefined;
+  if (Array.isArray(body.reportUserIds)) {
+    const ids = [...new Set((body.reportUserIds as unknown[]).map(Number).filter(Number.isInteger))];
+    const ok = await prisma.user.count({ where: { id: { in: ids }, role: { in: ["admin", "member"] } } });
+    if (ok !== ids.length) return NextResponse.json({ error: "Reports can only go to PSG staff" }, { status: 400 });
+    reportUserIds = JSON.stringify(ids);
+  }
+  const all = { ...data, ...(reportUserIds !== undefined ? { reportUserIds } : {}) };
+  const s = await prisma.marketingSettings.upsert({ where: { id: 1 }, create: { id: 1, ...all }, update: all });
   return NextResponse.json(s);
 }

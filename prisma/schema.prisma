@@ -765,6 +765,8 @@ model Venue {
   country         String              @default("GB")
   techSpecDate    DateTime? // the date on the venue's tech spec
   checkedAt       String? // JSON { section: ISO date } when each directory section was last saved
+  sizesToCheck    String? // JSON [{ field, section, label, text, suggest }]: tech spec sizes staff need to check (part 2)
+  sizesReadAt     DateTime? // when the tech spec was last read for sizes; null = not yet
   detail          VenueDetail?
   dressingRooms   VenueDressingRoom[]
 

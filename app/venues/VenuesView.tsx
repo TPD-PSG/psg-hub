@@ -35,6 +35,7 @@ export type Venue = {
   dropOff?: DropOff | null;
   _count: { contacts: number };
   partial?: boolean; // from the list: its spec, notes and contacts haven't loaded yet
+  sizesToCheckCount?: number; // tech spec sizes waiting for staff (venue directory part 2)
 };
 
 const VENUE_TYPES = ["theatre", "arena", "outdoor", "club", "conference", "hotel", "other"];
@@ -145,6 +146,9 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
     setSelected(v);
     const f = await full(v.id);
     if (f) setSelected(prev => (prev?.id === v.id ? f : prev));
+  }
+  function setCheckCount(id: number, n: number) {
+    setVenues(vs => vs.map(v => v.id === id && (v.sizesToCheckCount ?? 0) !== n ? { ...v, sizesToCheckCount: n } : v));
   }
   async function reload() {
     const data = await fetch("/api/venues?list=1").then((r) => r.json()).catch(() => null);
@@ -364,7 +368,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
   const filtered = venues.filter((v) => {
     const q = search.toLowerCase();
     const matchSearch = !search || v.name.toLowerCase().includes(q) || (v.city ?? "").toLowerCase().includes(q) || (v.address ?? "").toLowerCase().includes(q);
-    return matchSearch && (typeFilter === "all" || v.type === typeFilter);
+    return matchSearch && (typeFilter === "all" || (typeFilter === "check" ? (v.sizesToCheckCount ?? 0) > 0 : v.type === typeFilter));
   });
 
   const ts: TechSpecs = selected?.techSpecs ? JSON.parse(selected.techSpecs) : {};
@@ -466,6 +470,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
         <input type="search" placeholder="Search name, city, address…" value={search} onChange={(e) => setSearch(e.target.value)} className={inp + " max-w-xs"} style={inpStyle} />
         <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={inp + " w-auto"} style={inpStyle}>
           <option value="all">All types</option>
+            {venues.some(v => v.sizesToCheckCount) && <option value="check">Sizes to check ({venues.filter(v => v.sizesToCheckCount).length})</option>}
           {VENUE_TYPES.map((t) => <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
         </select>
       </div>
@@ -491,6 +496,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                     <span className="font-semibold">{v.name}</span>
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TYPE_COLORS[v.type] ?? TYPE_COLORS.other}`}>{v.type}</span>
                     {v.techSpecName && <span className="text-xs px-2 py-0.5 rounded-full bg-green-900/40 text-green-400">Tech spec</span>}
+                    {!!v.sizesToCheckCount && <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "rgba(251,191,36,0.12)", color: "#fbbf24" }}>{v.sizesToCheckCount} size{v.sizesToCheckCount === 1 ? "" : "s"} to check</span>}
                   </div>
                   <div className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>
                     {[v.city, v.postcode].filter(Boolean).join(" · ")}
@@ -644,7 +650,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
               {/* GET-IN TAB (shared venue directory) */}
               {detailTab === "getin" && (
                 <div className="p-4 space-y-4">
-                  <VenueDirectory venueId={selected.id} sections={["getin"]} />
+                  <VenueDirectory venueId={selected.id} sections={["getin"]} onCheckCount={n => setCheckCount(selected.id, n)} />
                   {ts.loadIn && Object.values(ts.loadIn).some(Boolean) && (
                     <div>
                       <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Load in: from the tech spec</div>
@@ -657,7 +663,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
               {/* STAGE TAB */}
               {detailTab === "stage" && (
                 <div className="p-4 space-y-4">
-                  <VenueDirectory venueId={selected.id} sections={["stage"]} />
+                  <VenueDirectory venueId={selected.id} sections={["stage"]} onCheckCount={n => setCheckCount(selected.id, n)} />
                   {ts.stage && Object.values(ts.stage).some(Boolean) && (
                     <div>
                       <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Stage: from the tech spec</div>
@@ -670,7 +676,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
               {/* RIGGING TAB */}
               {detailTab === "rigging" && (
                 <div className="p-4 space-y-4">
-                  <VenueDirectory venueId={selected.id} sections={["rigging"]} />
+                  <VenueDirectory venueId={selected.id} sections={["rigging"]} onCheckCount={n => setCheckCount(selected.id, n)} />
                   {ts.rigging && Object.values(ts.rigging).some(Boolean) && (
                     <div>
                       <div className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: "var(--psg-muted)" }}>Rigging</div>

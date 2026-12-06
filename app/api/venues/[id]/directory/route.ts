@@ -6,11 +6,13 @@ import { auth } from "@/auth";
 import { isStaffRole } from "@/lib/spaceStaffPage";
 import { touchVenue } from "@/lib/night-run-sync";
 import { DirectoryInputError, parseRooms, parseSection, readChecked, sectionOf } from "@/lib/venueDirectoryCore";
+import { readCheckList } from "@/lib/venueSizesCore";
+import { withoutSection } from "@/lib/venueSizes";
 
 export const dynamic = "force-dynamic";
 
 const SELECT = {
-  id: true, aliases: true, operator: true, country: true, techSpecDate: true, checkedAt: true,
+  id: true, aliases: true, operator: true, country: true, techSpecDate: true, checkedAt: true, sizesToCheck: true,
   dropOff: true, detail: true,
   dressingRooms: { orderBy: [{ position: "asc" as const }, { id: "asc" as const }] },
 };
@@ -18,7 +20,8 @@ const SELECT = {
 async function load(id: number, canEdit: boolean) {
   const v = await prisma.venue.findUnique({ where: { id }, select: SELECT });
   if (!v) return null;
-  return { ...v, checkedAt: readChecked(v.checkedAt), canEdit };
+  const { sizesToCheck, ...rest } = v;
+  return { ...rest, checkedAt: readChecked(v.checkedAt), toCheck: readCheckList(sizesToCheck), canEdit };
 }
 
 const roleOf = (session: { user?: unknown } | null) => (session?.user as { role?: string } | undefined)?.role;
@@ -37,7 +40,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isStaffRole(roleOf(session))) return NextResponse.json({ error: "Only PSG staff can change the venue directory" }, { status: 403 });
   const id = Number((await params).id);
-  const venue = Number.isInteger(id) ? await prisma.venue.findUnique({ where: { id }, select: { id: true, checkedAt: true } }) : null;
+  const venue = Number.isInteger(id) ? await prisma.venue.findUnique({ where: { id }, select: { id: true, checkedAt: true, sizesToCheck: true } }) : null;
   if (!venue) return NextResponse.json({ error: "Venue not found" }, { status: 404 });
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
@@ -67,7 +70,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         } else {
           await prisma.venueDetail.upsert({ where: { venueId: id }, create: { venueId: id, ...data }, update: data });
         }
-        await prisma.venue.update({ where: { id }, data: { checkedAt: JSON.stringify(checked) } });
+        // Staff have looked at this section's sizes, so its tech-spec questions go (part 2)
+        await prisma.venue.update({ where: { id }, data: { checkedAt: JSON.stringify(checked), sizesToCheck: withoutSection(venue.sizesToCheck, key) } });
       }
     }
   } catch (e) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { touchVenue } from "@/lib/night-run-sync";
+import { readVenueSizes } from "@/lib/venueSizes";
 import { fileToContent, parseVenueDocument, type ParsedVenue } from "@/lib/venueParser";
 import { ClaudeOutputError } from "@/lib/claude";
 import { saveFile, removeFile } from "@/lib/storage";
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
         techSpecs: techSpecs ? JSON.stringify(techSpecs) : undefined,
       },
     });
+    if (techSpecs) await readVenueSizes(updateId).catch(() => null); // empty size fields only (venue directory part 2)
 
     // Merge contacts by name: add new people, fill gaps on existing ones, never duplicate
     const existing = await prisma.venueContact.findMany({ where: { venueId: updateId } });
@@ -147,6 +149,7 @@ export async function POST(req: NextRequest) {
     },
     include: { contacts: true, _count: { select: { contacts: true } } },
   });
+  await readVenueSizes(venue.id).catch(() => null); // venue directory part 2
 
   if (rawContacts.length > 0) {
     await prisma.venueContact.createMany({

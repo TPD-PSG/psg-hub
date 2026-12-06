@@ -4,7 +4,14 @@
 // Stage 3a: approved newsletters go out 30 at a time. Stage 2f: once an hour, the Google Ads check too (spend, results, the cap and cost-per-click rules).
 // Stage 3b: once an hour, new Google reviews are read too. Stage 3d-2: press releases go out each tick.
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV !== "production" || process.env.MARKETING_POSTING === "off") return;
+  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV !== "production") return;
+  // Venue directory part 2 (6 Dec 2026): after each deploy, read the tech spec sizes of any venue not read yet
+  setTimeout(() => {
+    import("./lib/venueSizes").then(m => m.readAllVenueSizes())
+      .then(r => { if (r.venues) console.log(`[venue sizes] read ${r.venues} venue(s): filled ${r.filled}, to check ${r.toCheck}`); })
+      .catch(e => console.error("[venue sizes]", e instanceof Error ? e.message : e));
+  }, 90e3);
+  if (process.env.MARKETING_POSTING === "off") return;
   const { runDuePosts } = await import("./lib/marketingPosting");
   const { runAds } = await import("./lib/marketingAds");
   const { runNewsletters } = await import("./lib/marketingEmail");

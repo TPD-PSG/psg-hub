@@ -1,5 +1,13 @@
 [
  {
+  "key": "venue-sizes-from-tech-spec",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "productions",
+  "title": "Venues: sizes read from the tech spec",
+  "summary": "The Hub now reads each venue's tech spec for its sizes (stage, proscenium, wings, grid, bars, get-in door) and fills them in as numbers. Where a line isn't clear, such as two sizes in one line, it doesn't guess: the venue shows \"sizes to check\" with a suggestion you can use or turn down. Filter the Venues list by \"Sizes to check\" to work through them.",
+  "link": "/venues"
+ },
+ {
   "key": "venue-directory-fields",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "productions",

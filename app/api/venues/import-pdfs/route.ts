@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { touchVenue } from "@/lib/night-run-sync";
+import { readVenueSizes } from "@/lib/venueSizes";
 import { fileToContent, parseVenueDocument } from "@/lib/venueParser";
 import { ClaudeOutputError } from "@/lib/claude";
 import { saveFile } from "@/lib/storage";
@@ -53,6 +54,7 @@ async function processPDF(file: File): Promise<{ ok: true; name: string } | { ok
       });
       await touchVenue(venue.id);
     }
+    await readVenueSizes(venue.id).catch(() => null); // fill the directory's sizes from the spec (venue directory part 2)
     return { ok: true, name: v.name };
   } catch (err) {
     return { ok: false, name: file.name, error: err instanceof ClaudeOutputError ? err.message : "Couldn't read this document" };

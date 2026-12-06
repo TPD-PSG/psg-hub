@@ -5,6 +5,7 @@ import { fileToContent, parseTechSpec } from "@/lib/venueParser";
 import { ClaudeOutputError } from "@/lib/claude";
 import { auth } from "@/auth";
 import { saveFile, loadFile, removeFile } from "@/lib/storage";
+import { readVenueSizes } from "@/lib/venueSizes";
 
 const ALLOWED_MIME = [
   "application/pdf",
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       where: { id: Number(id) },
       data: { techSpecs: JSON.stringify(techSpecs) },
     });
+    await readVenueSizes(Number(id)).catch(() => null); // empty size fields only (venue directory part 2)
     return NextResponse.json({ ok: true, name: file.name, parsed: true, techSpecs });
   } catch (err) {
     console.error("Tech spec parse error:", err instanceof Error ? err.message : err);

@@ -7,6 +7,7 @@ import {
   SECTIONS, ROOM_SIDES, type Field, type SectionKey, type Room,
   fromInput, toInput, showValue, unitOf, isStale, DirectoryInputError,
 } from "@/lib/venueDirectoryCore";
+import { type CheckItem } from "@/lib/venueSizesCore";
 
 type Directory = {
   id: number; aliases: string | null; operator: string | null; country: string; techSpecDate: string | null;
@@ -14,6 +15,7 @@ type Directory = {
   dropOff: Record<string, unknown> | null;
   detail: Record<string, unknown> | null;
   dressingRooms: (Room & { id: number })[];
+  toCheck: CheckItem[];
   canEdit: boolean;
 };
 
@@ -60,7 +62,45 @@ function Input({ field, value, onChange }: { field: Field; value: string; onChan
   );
 }
 
-function SectionBlock({ d, sectionKey, onSaved }: { d: Directory; sectionKey: SectionKey; onSaved: (d: Directory) => void }) {
+/** Sizes read from the tech spec that the Hub wasn't sure of: staff use the suggestion or turn it down. */
+function Questions({ d, sectionKey, onAnswered }: { d: Directory; sectionKey: SectionKey; onAnswered: () => void }) {
+  const items = d.toCheck.filter(i => i.section === sectionKey);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!items.length) return null;
+  const field = (key: string) => SECTIONS.find(s => s.key === sectionKey)!.fields.find(f => f.key === key);
+  async function answer(item: CheckItem, use: boolean) {
+    setBusy(item.field); setError(null);
+    const r = await fetch(`/api/venues/${d.id}/sizes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ field: item.field, use }) }).catch(() => null);
+    setBusy(null);
+    if (!r?.ok) { setError((await r?.json().catch(() => null))?.error ?? "Couldn't save. Try again."); return; }
+    onAnswered();
+  }
+  return (
+    <div className="rounded p-3 mb-3 space-y-2" style={{ backgroundColor: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.3)" }}>
+      <div className="text-xs font-medium" style={{ color: "#fbbf24" }}>Sizes to check: read from the tech spec, but not clear enough to fill in</div>
+      {items.map(item => {
+        const f = field(item.field);
+        const suggestion = f && item.suggest !== null ? showValue(f, item.suggest) : null;
+        return (
+          <div key={item.field} className="text-sm space-y-1">
+            <div><span className="font-medium">{item.label}</span><span className="text-xs ml-2" style={muted}>“{item.text}”</span></div>
+            {d.canEdit && (
+              <div className="flex flex-wrap gap-2">
+                {suggestion && <button disabled={busy === item.field} onClick={() => answer(item, true)} className="text-xs px-2 py-0.5 rounded disabled:opacity-50" style={btn}>Use {suggestion}</button>}
+                <button disabled={busy === item.field} onClick={() => answer(item, false)} className="text-xs px-2 py-0.5 rounded disabled:opacity-50" style={{ ...muted, backgroundColor: "rgba(255,255,255,0.05)" }}>{suggestion ? "Not this" : "Dismiss"}</button>
+                {!suggestion && <span className="text-xs" style={muted}>Press Edit to type it in.</span>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {error && <div className="text-xs" style={{ color: "#f87171" }}>{error}</div>}
+    </div>
+  );
+}
+
+function SectionBlock({ d, sectionKey, onSaved, reload }: { d: Directory; sectionKey: SectionKey; onSaved: (d: Directory) => void; reload: () => void }) {
   const section = SECTIONS.find(s => s.key === sectionKey)!;
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +139,7 @@ function SectionBlock({ d, sectionKey, onSaved }: { d: Directory; sectionKey: Se
           {d.canEdit && !form && <button onClick={edit} className="text-xs px-2 py-0.5 rounded" style={btn}>Edit</button>}
         </div>
       </div>
+      {!form && <Questions d={d} sectionKey={sectionKey} onAnswered={reload} />}
       {form ? (
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2">
@@ -252,22 +293,24 @@ function Rooms({ d, onSaved }: { d: Directory; onSaved: (d: Directory) => void }
 }
 
 /** One or more directory sections for a venue; "rooms" is the dressing room list. */
-export default function VenueDirectory({ venueId, sections, onDropOffChange }: { venueId: number; sections: (SectionKey | "rooms")[]; onDropOffChange?: () => void }) {
+export default function VenueDirectory({ venueId, sections, onDropOffChange, onCheckCount }: { venueId: number; sections: (SectionKey | "rooms")[]; onDropOffChange?: () => void; onCheckCount?: (n: number) => void }) {
   const [d, setD] = useState<Directory | null>(null);
   const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     let live = true;
-    fetch(`/api/venues/${venueId}/directory`).then(r => r.ok ? r.json() : Promise.reject()).then(j => { if (live) setD(j); }).catch(() => { if (live) setFailed(true); });
+    fetch(`/api/venues/${venueId}/directory`).then(r => r.ok ? r.json() : Promise.reject()).then(j => { if (live) { setD(j); onCheckCount?.(j.toCheck?.length ?? 0); } }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [venueId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onCheckCount is a fresh arrow each render
+  }, [venueId, version]);
   if (failed) return <div className="text-sm" style={muted}>Couldn&apos;t load the venue directory.</div>;
   if (!d) return <div className="text-sm" style={muted}>Loading…</div>;
-  const saved = (next: Directory) => { setD(next); if (sections.includes("getin")) onDropOffChange?.(); };
+  const saved = (next: Directory) => { setD(next); onCheckCount?.(next.toCheck?.length ?? 0); if (sections.includes("getin")) onDropOffChange?.(); };
   return (
     <div className="space-y-5">
       {sections.map(s => s === "rooms"
         ? <Rooms key={s} d={d} onSaved={saved} />
-        : <SectionBlock key={s} d={d} sectionKey={s} onSaved={saved} />)}
+        : <SectionBlock key={s} d={d} sectionKey={s} onSaved={saved} reload={() => setVersion(v => v + 1)} />)}
     </div>
   );
 }

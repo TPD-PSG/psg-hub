@@ -15,7 +15,7 @@ export default () => run("jobs", async ({ db, users, login, results }) => {
     // A job opened by hand, with time and a cost
     let r = await a("/api/jobs", { method: "POST", body: JSON.stringify({ title: "Jobs test build", jobType: "workshop", price: "10000" }) });
     const job = await json(r); made.jobs.push(job.id);
-    ok(r.status === 201 && /^J-\d{4}-\d{3}$/.test(job.number), `job opened (${job.number})`);
+    ok(r.status === 201 && /^TWS-\d{2}-\d{4}$/.test(job.number), `workshop job opened as TWS-YY-NNNN (${job.number})`);
     ok((await a(`/api/jobs/${job.id}/time`, { method: "POST", body: JSON.stringify({ date: "2026-11-20", days: 2 }) })).status === 201, "admin logs 2 days");
     ok((await a(`/api/jobs/${job.id}/time`, { method: "POST", body: JSON.stringify({ date: "2026-11-20", days: 0.3 }) })).status === 400, "days must be in halves");
     ok((await a(`/api/jobs/${job.id}/costs`, { method: "POST", body: JSON.stringify({ description: "Timber", amount: 500, category: "Materials" }) })).status === 201, "admin logs a cost");

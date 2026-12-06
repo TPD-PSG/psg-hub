@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { clientViewer } from "@/lib/clientPortal";
 import { parseDay, text } from "@/lib/rentalAccess";
-import { nextHireNumber } from "@/lib/rentals";
+import { nextHireNumber, hireNumberPrefix } from "@/lib/rentals";
 import { rentalCompanies, tellRentalStaff, clientHires } from "@/lib/rentalClients";
 
 export async function POST(req: Request) {
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   // Numbered like the team's own hires, trying the next number if one is taken at the same moment (audit 1 Dec)
   let hire: { id: number; entityId: number; createdById: number | null; number: string } | null = null;
   for (let attempt = 0; attempt < 3 && !hire; attempt++) {
-    const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: `H-${year}-` } }, select: { number: true } })).map(h => h.number);
+    const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: hireNumberPrefix(year) } }, select: { number: true } })).map(h => h.number);
     try {
       hire = await prisma.rentalHire.create({
         data: {

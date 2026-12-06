@@ -18,7 +18,7 @@ export default () => run("quotes", async ({ db, users, login, results }) => {
 
     let r = await a("/api/quotes", { method: "POST", body: JSON.stringify({ opportunityId: deal.id }) });
     const q = await json(r); quoteIds.push(q.id);
-    ok(r.status === 201 && /^Q-\d{4}-\d{3}$/.test(q.number), `quote numbered (${q.number})`);
+    ok(r.status === 201 && /^S-\d{2}-\d{3}$/.test(q.number), `sales quote numbered S-YY-NNN (${q.number})`);
     ok(q.title === "Quote test deal" && q.client?.id === client.id && q.entity?.id === entity.id && q.opportunity?.id === deal.id, "quote from a deal takes its title, client and company");
 
     const lines = [

@@ -22,7 +22,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     try {
       const job = await prisma.job.create({
         data: {
-          number: await newNumber("J"), title, jobType: "workshop", entityId: s.space.id, clientId, forProductionId,
+          number: await newNumber("J", "workshop"), title, jobType: "workshop", entityId: s.space.id, clientId, forProductionId,
           startDate: dayUtc(body.startDate), endDate: dayUtc(body.dueOut), deliveryMethod,
           notes: typeof body.notes === "string" && body.notes.trim() ? body.notes.trim().slice(0, 2000) : null,
           stage: "quote", stageChangedAt: new Date(),

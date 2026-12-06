@@ -10,6 +10,12 @@ export default () => run("quote-items", async ({ users, login, results }) => {
   const a = await login(admin.email);
   try {
     const q = await import("../lib/quotes.ts");
+    // Numbers from 6 Dec 2026: S-YY-NNN sales quotes, jobs by kind with four digits
+    const N = await import("../lib/numberStart.ts");
+    ok(q.nextRefFor({ kind: "quote" }, 2026, []) === `S-26-${N.startFor("S", 2026)}`, "a sales quote reads S-26-NNN");
+    ok(q.nextRefFor({ kind: "job", jobType: "pm" }, 2026, []) === `PM-26-${N.startFor4("PM", 2026)}` && q.nextRefFor({ kind: "job", jobType: "workshop" }, 2026, []).startsWith("TWS-26-")
+      && q.nextRefFor({ kind: "job", jobType: "haulage" }, 2026, []).startsWith("NR-26-") && q.nextRefFor({ kind: "job", jobType: "other" }, 2026, []).startsWith("J-26-"), "jobs: PM-, TWS-, NR- and J-, by kind");
+    ok(q.nextRefFor({ kind: "job", jobType: "pm" }, 2026, ["PM-26-7000", "PM-25-8999", "J-2026-950"]) === `PM-26-${Math.max(7001, N.startFor4("PM", 2026))}` && /^PM-26-\d{4}$/.test(q.nextRefFor({ kind: "job", jobType: "pm" }, 2026, [])), "carry on from the highest that year, always four digits");
     ok(q.defaultKind("Coffin refit", "days") === "labour" && q.defaultKind("Coffin refit", "sheets") === "material" && q.defaultKind("Coffin refit", "each") === "misc" && q.defaultKind("Timber", "each") === "material", "a line's type is worked out from its unit or section");
     const t = q.quoteTotals([{ quantity: 1, unitCost: 50, unitPrice: 100 }, { quantity: 2, unitCost: 10, unitPrice: 40, leaveOut: true }], 20);
     ok(t.net === 100 && t.cost === 50 && t.gross === 120, "items left out don't count in the totals");

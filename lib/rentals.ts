@@ -1,6 +1,6 @@
 // PSG Rentals & Crew (replacing Flex, 27 Nov 2026): the rules for rental kit, kept free of the
 // database so tests can check them directly. Every unit is serialised, cables included.
-import { startFor, nextInRun } from "./numberStart.ts";
+import { startFor, nextInRun, nextRef, refPrefix } from "./numberStart.ts";
 
 export const RENTAL_CATEGORIES = ["Lighting", "Sound", "Video", "Rigging", "Power", "Cable", "Staging", "Comms", "Cases", "Consumables"] as const;
 export const NO_CATEGORY = "Other";
@@ -133,12 +133,13 @@ export function shortages(
   return short;
 }
 
-/** Hire numbers run per year, starting part-way up (H-2026-437, H-2026-438…; see numberStart). */
+/** Hire numbers run per year, starting part-way up: R-26-437, R-26-438… (6 Dec 2026; before that
+ *  H-2026-437, which keep their numbers). See numberStart. */
 export function nextHireNumber(year: number, existing: string[]) {
-  const re = new RegExp(`^H-${year}-(\\d+)$`);
-  const max = existing.reduce((m, n) => { const x = re.exec(n); return x ? Math.max(m, Number(x[1])) : m; }, 0);
-  return `H-${year}-${String(nextInRun(max, startFor("H", year))).padStart(3, "0")}`;
+  return nextRef("R", year, 3, existing);
 }
+/** What every new hire number that year starts with, to find the ones already used. */
+export const hireNumberPrefix = (year: number) => refPrefix("R", year);
 
 /** Group products by category: the usual order first, then the team's own, then Other. */
 export function groupByCategory<T extends { category: string | null; name: string }>(items: T[]) {

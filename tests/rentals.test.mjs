@@ -30,11 +30,14 @@ export default () => run("rentals", async ({ db, users, login, results }) => {
     ok(av.free === 1 && av.byDay[3].free === 4 && av.byDay[1].pencilled === 2, "confirmed hires hold kit, quotes are only pencilled, cancelled hold nothing");
     ok(L.shortages({ outDate: "2026-12-02", returnDate: "2026-12-02", lines: [{ productId: 1, quantity: 2 }] }, owned, hs)[0]?.short === 1, "a hire wanting 2 when 1 is free is short by 1");
     ok(L.shortages({ id: 10, outDate: "2026-12-01", returnDate: "2026-12-03", lines: [{ productId: 1, quantity: 3 }] }, owned, hs).length === 0, "a hire isn't short against itself");
-    const hs26 = N.startFor("H", 2026);
-    ok(L.nextHireNumber(2026, ["H-2026-004", "H-2025-010"]) === `H-2026-${hs26}`, `hire numbers start part-way up each year (H-2026-${hs26})`);
-    ok(L.nextHireNumber(2026, [`H-2026-${hs26 + 3}`]) === `H-2026-${hs26 + 4}`, "then carry on from the highest used that year");
-    ok(N.startFor("H", 2026) !== N.startFor("H", 2027) && N.startFor("H", 2026) === hs26, "each year has its own start, the same every time");
-    ok([2026, 2027, 2028].every(y => ["H", "Q", "J", "PO", "INC"].every(k => { const s = N.startFor(k, y); return s >= 100 && s <= 900; })), "every start is between 100 and 900");
+    const hs26 = N.startFor("R", 2026);
+    ok(L.nextHireNumber(2026, ["H-2026-004", "R-25-010"]) === `R-26-${hs26}`, `hire numbers read R-YY-NNN and start part-way up each year (R-26-${hs26})`);
+    ok(L.nextHireNumber(2026, [`R-26-${hs26 + 3}`]) === `R-26-${hs26 + 4}`, "then carry on from the highest used that year");
+    ok(L.nextHireNumber(2026, [`H-2026-${hs26 + 50}`]) === `R-26-${hs26}`, "older H-2026-… numbers keep theirs and don't move the new run");
+    ok(N.startFor("R", 2026) !== N.startFor("R", 2027) && N.startFor("R", 2026) === hs26, "each year has its own start, the same every time");
+    ok([2026, 2027, 2028].every(y => ["H", "R", "S", "Q", "J", "PO", "INC"].every(k => { const s = N.startFor(k, y); return s >= 100 && s <= 900; })), "every three-digit start is between 100 and 900");
+    ok([2026, 2027, 2028].every(y => ["PM", "TWS", "NR", "J"].every(k => { const s = N.startFor4(k, y); return s >= 1000 && s <= 8999; })), "every four-digit start is between 1000 and 8999");
+    ok(N.yy(2026) === "26" && N.yy(2105) === "05", "two-digit years");
     ok(L.groupByCategory([{ name: "b", category: null }, { name: "x", category: "Zips" }, { name: "c", category: "Cable" }, { name: "l", category: "Lighting" }]).map(g => g.category).join("|") === "Lighting|Cable|Zips|Other", "categories sort: usual order, the team's own, then Other");
 
     // ── A rentals space, and a workshop one that doesn't hold kit ────────────
@@ -96,7 +99,7 @@ export default () => run("rentals", async ({ db, users, login, results }) => {
     ok((await send(m, H, "POST", { title: "Gala", outDate: "2027-03-05", returnDate: "2027-03-01" })).status === 400, "kit can't come back before it goes out");
     r = await send(m, H, "POST", { title: "Gala", clientName: "Lowry", outDate: "2027-03-01", returnDate: "2027-03-03", lines: [{ productId: mega.id, quantity: 4 }] });
     const gala = await json(r);
-    ok(r.status === 201 && gala.status === "quote" && /^H-2027-\d{3}$/.test(gala.number) && gala.lines[0].dayRate === 85, `a new hire is a quote, numbered ${gala.number}, with the product's day rate`);
+    ok(r.status === 201 && gala.status === "quote" && /^R-27-\d{3}$/.test(gala.number) && gala.lines[0].dayRate === 85, `a new hire is a quote, numbered ${gala.number}, with the product's day rate`);
     let avr = await json(await m(`${S}/availability?from=2027-03-01&to=2027-03-04`));
     let row = avr.products.find(p => p.id === mega.id);
     ok(row.owned === 5 && row.free === 5 && row.pencilled === 4, "a quote is pencilled on availability and holds nothing");

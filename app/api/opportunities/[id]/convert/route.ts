@@ -54,7 +54,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const existingJob = await tx.job.findUnique({ where: { opportunityId: id }, select: { id: true } });
     const job = existingJob
       ? await tx.job.update({ where: { id: existingJob.id }, data: { productionId: p.id } })
-      : await tx.job.create({ data: { number: await newNumber("J"), title: p.name, jobType: "pm", entityId: deal.entityId, clientId: deal.clientId, opportunityId: id, productionId: p.id, startDate: day(body.startDate), endDate: day(body.endDate) } });
+      : await tx.job.create({ data: { number: await newNumber("J", "pm"), title: p.name, jobType: "pm", entityId: deal.entityId, clientId: deal.clientId, opportunityId: id, productionId: p.id, startDate: day(body.startDate), endDate: day(body.endDate) } });
     await tx.quote.updateMany({ where: { opportunityId: id, jobId: null }, data: { jobId: job.id } });
     await tx.bDActivity.create({ data: { opportunityId: id, kind: "stage", text: `Became the production "${p.name}"`, userId } });
     return p;

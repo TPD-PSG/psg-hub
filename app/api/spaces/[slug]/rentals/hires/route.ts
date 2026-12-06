@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffInRentals, bad } from "@/lib/rentalAccess";
 import { hireFields, HIRE_INCLUDE, hireOut, writeContents } from "@/lib/rentalHires";
-import { nextHireNumber } from "@/lib/rentals";
+import { nextHireNumber, hireNumberPrefix } from "@/lib/rentals";
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const s = await staffInRentals((await params).slug);
@@ -13,7 +13,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if ("error" in f) return bad(f.error!);
   const year = f.outDate.getUTCFullYear();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: `H-${year}-` } }, select: { number: true } })).map(h => h.number);
+    const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: hireNumberPrefix(year) } }, select: { number: true } })).map(h => h.number);
     try {
       const hire = await prisma.rentalHire.create({
         data: { ...(f.data as { title: string; outDate: Date; returnDate: Date }), entityId: s.space.id, number: nextHireNumber(year, existing), createdById: s.user.userId },

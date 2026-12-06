@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad, text, parseDay } from "@/lib/rentalAccess";
 import { HIRE_INCLUDE, hireOut } from "@/lib/rentalHires";
-import { nextHireNumber } from "@/lib/rentals";
+import { nextHireNumber, hireNumberPrefix } from "@/lib/rentals";
 import { syncCostCharge } from "@/lib/hireCostsServer";
 
 const DAY = 86_400_000;
@@ -28,7 +28,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const today = new Date(new Date().toISOString().slice(0, 10));
   const outDate = move(was.outDate), year = outDate.getUTCFullYear();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: `H-${year}-` } }, select: { number: true } })).map(h => h.number);
+    const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: hireNumberPrefix(year) } }, select: { number: true } })).map(h => h.number);
     let id: number;
     try {
       id = (await prisma.rentalHire.create({ data: {

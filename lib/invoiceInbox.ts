@@ -74,9 +74,12 @@ export function netOf(i: { net?: number | null; vat?: number | null; gross?: num
   return null;
 }
 
-/** A job number written on the invoice or in the email ("J-2026-412"), our way. */
+/** A job number written on the invoice or in the email, our way: PM-26-4821, TWS-26-2614, NR-26-…,
+ *  J-26-… (6 Dec 2026), or the older J-2026-412. */
 export function jobNumberIn(...texts: (string | null | undefined)[]): string | null {
   for (const t of texts) {
+    const n = t?.match(/\b(PM|TWS|NR|J)[\s-]?(\d\d)[\s-/](\d{4})\b/i);
+    if (n) return `${n[1].toUpperCase()}-${n[2]}-${n[3]}`;
     const m = t?.match(/\bJ[\s-]?(20\d\d)[\s-/]0*(\d{1,6})\b/i);
     if (m) return `J-${m[1]}-${m[2].padStart(3, "0")}`;
   }

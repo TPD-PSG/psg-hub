@@ -24,7 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const j = await tx.job.create({
       // A won deal has been confirmed, so workshop builds start at Confirmation
       data: {
-        number: await newNumber("J"), title: deal.title, jobType, entityId: deal.entityId, clientId: deal.clientId, opportunityId: id, price: deal.value,
+        number: await newNumber("J", jobType), title: deal.title, jobType, entityId: deal.entityId, clientId: deal.clientId, opportunityId: id, price: deal.value,
         ...(jobType === "workshop" ? { stage: "confirmation", stageChangedAt: new Date() } : {}),
       },
     });

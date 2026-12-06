@@ -94,7 +94,7 @@ export default () => run("rentals-warehouse", async ({ db, users, login, results
     const ag1 = lamp.units.find(x => x.barcode === "AG1");
     ok(r.status === 200 && (await db.rentalHireUnit.count({ where: { hireId: again.id, unitId: ag1.id, backAt: null } })) === 1, "a unit that came back can go out again on the same hire");
     r = await scan(show.id, "WH2", "in");
-    ok(r.status === 200 && /out on .*H-/.test((await json(r)).message), "checking in on the wrong hire still works, and says which hire it was on");
+    ok(r.status === 200 && /out on .*\b[RH]-\d/.test((await json(r)).message), "checking in on the wrong hire still works, and says which hire it was on");
     let view = await json(await m(`/api/rentals/hires/${gala.id}/warehouse`));
     const hu4 = view.hire.units.find(x => x.unit.barcode === "WH4");
     ok((await send(m, `/api/rentals/hire-units/${hu4.id}`, "PATCH", { condition: "damaged" })).status === 400, "damage needs a note saying what's wrong");

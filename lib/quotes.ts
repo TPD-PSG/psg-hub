@@ -1,5 +1,5 @@
 // Quote rules shared by the quote API, editor and PDF.
-import { startFor, nextInRun } from "./numberStart.ts";
+import { startFor, nextInRun, nextRef } from "./numberStart.ts";
 
 export const JOB_TYPES = [
   { key: "pm", label: "Production management" },
@@ -74,9 +74,21 @@ export function parseLines(raw: unknown): { lines: LineInput[] } | { error: stri
   return { lines };
 }
 
-/** Next number like Q-2026-437 / J-2026-512: one after the highest used this year, starting part-way up (see numberStart). */
+/** Next number like Q-2026-437 / J-2026-512 / PO-2026-301: one after the highest used this year, starting part-way up (see numberStart). Purchase orders still use this. */
 export function nextNumber(prefix: "Q" | "J" | "PO", year: number, existing: string[]): string {
   const re = new RegExp(`^${prefix}-${year}-(\\d+)$`);
   const max = existing.reduce((m, s) => Math.max(m, Number(re.exec(s)?.[1] ?? 0)), 0);
   return `${prefix}-${year}-${String(nextInRun(max, startFor(prefix, year))).padStart(3, "0")}`;
+}
+
+/** New numbers from 6 Dec 2026: sales quotes S-26-437; jobs by kind, four digits: PM-26-4821
+ *  (production management), TWS-26-2614 (workshop builds), NR-26-… (haulage), J-26-… (other).
+ *  Numbers issued before keep them. */
+export const JOB_PREFIX: Record<string, string> = { pm: "PM", workshop: "TWS", haulage: "NR", other: "J" };
+export const jobPrefix = (jobType?: string | null) => JOB_PREFIX[jobType ?? ""] ?? "J";
+export type RefKind = { kind: "quote" } | { kind: "job"; jobType?: string | null };
+export const refPrefixOf = (k: RefKind) => (k.kind === "quote" ? "S" : jobPrefix(k.jobType));
+/** The next sales-quote or job number this year, from the numbers already used. */
+export function nextRefFor(k: RefKind, year: number, existing: string[]) {
+  return nextRef(refPrefixOf(k), year, k.kind === "quote" ? 3 : 4, existing);
 }

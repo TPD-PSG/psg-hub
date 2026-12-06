@@ -2,7 +2,8 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
-import { nextNumber, JOB_TYPES, QUOTE_STATUSES } from "@/lib/quotes";
+import { nextNumber, nextRefFor, refPrefixOf, type RefKind, JOB_TYPES, QUOTE_STATUSES } from "@/lib/quotes";
+import { refPrefix } from "@/lib/numberStart";
 
 export const QUOTE_INCLUDE = {
   lines: { orderBy: { sortOrder: "asc" as const } },
@@ -36,15 +37,20 @@ export async function retryOnNumberClash<T>(fn: () => Promise<T>, tries = 4): Pr
   }
 }
 
-export async function newNumber(prefix: "Q" | "J" | "PO") {
+/** A new number: "Q" a sales quote (S-26-437), "J" a job by its kind (PM-26-4821, TWS-26-2614…),
+ *  "PO" a purchase order (PO-2026-301, unchanged). See lib/quotes nextRefFor. */
+export async function newNumber(prefix: "Q" | "J" | "PO", jobType?: string | null) {
   const year = new Date().getFullYear();
-  const like = { startsWith: `${prefix}-${year}-` };
+  if (prefix === "PO") {
+    const used = (await prisma.purchaseOrder.findMany({ where: { number: { startsWith: `PO-${year}-` } }, select: { number: true } })).map(p => p.number);
+    return nextNumber("PO", year, used);
+  }
+  const kind: RefKind = prefix === "Q" ? { kind: "quote" } : { kind: "job", jobType };
+  const like = { startsWith: refPrefix(refPrefixOf(kind), year) };
   const used = prefix === "Q"
     ? (await prisma.quote.findMany({ where: { number: like }, select: { number: true } })).map(q => q.number)
-    : prefix === "PO"
-      ? (await prisma.purchaseOrder.findMany({ where: { number: like }, select: { number: true } })).map(p => p.number)
-      : (await prisma.job.findMany({ where: { number: like }, select: { number: true } })).map(j => j.number);
-  return nextNumber(prefix, year, used);
+    : (await prisma.job.findMany({ where: { number: like }, select: { number: true } })).map(j => j.number);
+  return nextRefFor(kind, year, used);
 }
 
 /** Header fields from a body; only keys sent are changed. */

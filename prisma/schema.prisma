@@ -66,104 +66,105 @@ model User {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 
-  tasksAssigned        Task[]                   @relation("TaskAssignee")
-  tasksSignoff         Task[]                   @relation("TaskSignoff")
-  tasksCreated         Task[]                   @relation("TaskCreatedBy")
-  notifications        Notification[]
-  funSubmissions       FunSubmission[]
-  productionTeams      ProductionTeam[]
-  roadmapItems         RoadmapItem[]
-  staffAssignments     StaffAssignment[]
-  helpTicketsCreated   HelpTicket[]             @relation("TicketCreator")
-  helpTicketsAssigned  HelpTicket[]             @relation("TicketAssignee")
-  expensesSubmitted    ProductionExpense[]      @relation("ExpenseSubmitter")
-  marketingPosts       MarketingPost[]          @relation("MarketingPostCreator")
-  marketingApprovals   MarketingBrandApprover[]
-  marketingSignOffs    Production[]             @relation("MarketingSignOff")
-  marketingAssets      MarketingAsset[]         @relation("MarketingAssetBy")
-  marketingRightsAsks  MarketingRightsRequest[] @relation("MarketingRightsBy")
-  marketingBatchesMade MarketingBatch[]         @relation("MarketingBatchBy")
-  marketingBatchesOk   MarketingBatch[]         @relation("MarketingBatchApprover")
-  marketingBriefs      MarketingBrief[]         @relation("MarketingBriefBy")
-  marketingAudit       MarketingAudit[]         @relation("MarketingAuditBy")
-  marketingReviewsOk   MarketingReview[]        @relation("MarketingReviewApprover")
-  marketingReviewAsks  MarketingReviewRequest[] @relation("MarketingReviewRequestBy")
-  showReports          ShowReport[]             @relation("ShowReportCreatedBy")
-  variationsRequested  BudgetVariation[]        @relation("VariationRequester")
-  variationsApproved   BudgetVariation[]        @relation("VariationApprover")
-  productionNotes      ProductionNote[]
-  meetings             Meeting[]
-  opportunitiesOwned   Opportunity[]            @relation("OpportunityOwner")
-  quotesCreated        Quote[]                  @relation("QuoteCreatedBy")
-  jobCostsCreated      JobCost[]                @relation("JobCostCreatedBy")
-  timeEntries          TimeEntry[]              @relation("TimeEntryUser")
-  bdActivities         BDActivity[]             @relation("BDActivityUser")
-  targetClients        Client[]                 @relation("ClientTargetOwner")
-  buildParts           BuildPart[]              @relation("BuildParts")
-  posRaised            PurchaseOrder[]          @relation("PORaisedBy")
-  posApproved          PurchaseOrder[]          @relation("POApprovedBy")
-  stockMoves           StockMove[]              @relation("StockMoveUser")
-  spacePosts           SpacePost[]              @relation("SpacePostAuthor")
-  spacePhotos          SpacePhoto[]             @relation("SpacePhotoUploader")
-  buildVotes           BuildVote[]              @relation("BuildVotes")
-  buildChecksDone      BuildCheck[]             @relation("BuildCheckDoneBy")
-  buildChecksRaised    BuildCheck[]             @relation("BuildCheckCreatedBy")
-  jobFilesUploaded     JobFile[]                @relation("JobFileUploader")
-  drawingDecisions     DrawingDecision[]        @relation("DrawingDecisionBy")
-  jobLogs              JobLog[]                 @relation("JobLogBy")
-  incidentsReported    Incident[]               @relation("IncidentReporter")
-  incidentsClosed      Incident[]               @relation("IncidentClosedBy")
-  incidentActions      IncidentAction[]         @relation("IncidentActionOwner")
-  machinesTraining     MachineTrainer[]
-  machineInductions    MachineInduction[]       @relation("InductionPerson")
-  inductionsGiven      MachineInduction[]       @relation("InductionTrainer")
-  complianceOwned      ComplianceItem[]         @relation("ComplianceOwner")
-  complianceUploads    ComplianceDocument[]     @relation("ComplianceUploader")
-  callSheetRows        CallSheetEntry[]         @relation("CallSheetPerson")
-  callSheetSends       CallSheetSend[]          @relation("CallSheetSender")
-  jobStagesOpened      JobStage[]               @relation("JobStageOpenedBy")
-  jobStagesCompleted   JobStage[]               @relation("JobStageCompletedBy")
-  jobsAsPm             Job[]                    @relation("JobPm")
-  termsAcceptances     TermsAcceptance[]
-  mobile               String? // for WhatsApp messages (1 Dec 2026)
-  whatsappOptIn        Boolean                  @default(false) // they've chosen to get WhatsApp messages
-  whatsappLogs         WhatsAppLog[]
-  notificationPrefs    NotificationPref[]
+  tasksAssigned          Task[]                   @relation("TaskAssignee")
+  tasksSignoff           Task[]                   @relation("TaskSignoff")
+  tasksCreated           Task[]                   @relation("TaskCreatedBy")
+  notifications          Notification[]
+  funSubmissions         FunSubmission[]
+  productionTeams        ProductionTeam[]
+  roadmapItems           RoadmapItem[]
+  staffAssignments       StaffAssignment[]
+  helpTicketsCreated     HelpTicket[]             @relation("TicketCreator")
+  helpTicketsAssigned    HelpTicket[]             @relation("TicketAssignee")
+  expensesSubmitted      ProductionExpense[]      @relation("ExpenseSubmitter")
+  marketingPosts         MarketingPost[]          @relation("MarketingPostCreator")
+  marketingApprovals     MarketingBrandApprover[]
+  marketingSignOffs      Production[]             @relation("MarketingSignOff")
+  marketingAssets        MarketingAsset[]         @relation("MarketingAssetBy")
+  marketingRightsAsks    MarketingRightsRequest[] @relation("MarketingRightsBy")
+  marketingBatchesMade   MarketingBatch[]         @relation("MarketingBatchBy")
+  marketingBatchesOk     MarketingBatch[]         @relation("MarketingBatchApprover")
+  marketingBriefs        MarketingBrief[]         @relation("MarketingBriefBy")
+  marketingAudit         MarketingAudit[]         @relation("MarketingAuditBy")
+  marketingReviewsOk     MarketingReview[]        @relation("MarketingReviewApprover")
+  marketingReviewAsks    MarketingReviewRequest[] @relation("MarketingReviewRequestBy")
+  showReports            ShowReport[]             @relation("ShowReportCreatedBy")
+  variationsRequested    BudgetVariation[]        @relation("VariationRequester")
+  variationsApproved     BudgetVariation[]        @relation("VariationApprover")
+  productionNotes        ProductionNote[]
+  meetings               Meeting[]
+  opportunitiesOwned     Opportunity[]            @relation("OpportunityOwner")
+  quotesCreated          Quote[]                  @relation("QuoteCreatedBy")
+  jobCostsCreated        JobCost[]                @relation("JobCostCreatedBy")
+  timeEntries            TimeEntry[]              @relation("TimeEntryUser")
+  bdActivities           BDActivity[]             @relation("BDActivityUser")
+  targetClients          Client[]                 @relation("ClientTargetOwner")
+  buildParts             BuildPart[]              @relation("BuildParts")
+  posRaised              PurchaseOrder[]          @relation("PORaisedBy")
+  posApproved            PurchaseOrder[]          @relation("POApprovedBy")
+  stockMoves             StockMove[]              @relation("StockMoveUser")
+  spacePosts             SpacePost[]              @relation("SpacePostAuthor")
+  spacePhotos            SpacePhoto[]             @relation("SpacePhotoUploader")
+  buildVotes             BuildVote[]              @relation("BuildVotes")
+  buildChecksDone        BuildCheck[]             @relation("BuildCheckDoneBy")
+  buildChecksRaised      BuildCheck[]             @relation("BuildCheckCreatedBy")
+  jobFilesUploaded       JobFile[]                @relation("JobFileUploader")
+  drawingDecisions       DrawingDecision[]        @relation("DrawingDecisionBy")
+  jobLogs                JobLog[]                 @relation("JobLogBy")
+  incidentsReported      Incident[]               @relation("IncidentReporter")
+  incidentsClosed        Incident[]               @relation("IncidentClosedBy")
+  incidentActions        IncidentAction[]         @relation("IncidentActionOwner")
+  machinesTraining       MachineTrainer[]
+  machineInductions      MachineInduction[]       @relation("InductionPerson")
+  inductionsGiven        MachineInduction[]       @relation("InductionTrainer")
+  complianceOwned        ComplianceItem[]         @relation("ComplianceOwner")
+  complianceUploads      ComplianceDocument[]     @relation("ComplianceUploader")
+  callSheetRows          CallSheetEntry[]         @relation("CallSheetPerson")
+  callSheetSends         CallSheetSend[]          @relation("CallSheetSender")
+  jobStagesOpened        JobStage[]               @relation("JobStageOpenedBy")
+  jobStagesCompleted     JobStage[]               @relation("JobStageCompletedBy")
+  jobsAsPm               Job[]                    @relation("JobPm")
+  termsAcceptances       TermsAcceptance[]
+  mobile                 String? // for WhatsApp messages (1 Dec 2026)
+  whatsappOptIn          Boolean                  @default(false) // they've chosen to get WhatsApp messages
+  whatsappLogs           WhatsAppLog[]
+  notificationPrefs      NotificationPref[]
   // Microsoft Teams (2 Dec 2026): set when the PSG Hub app is installed in their Teams, so the Hub
   // can message them there (lib/teams.ts)
-  teamsConversationId  String?
-  teamsServiceUrl      String?
-  teamsLinkedAt        DateTime?
-  showReportsAll       Boolean                  @default(false) // show report alerts for every show they can see, not only their teams (6 Dec 2026)
+  teamsConversationId    String?
+  teamsServiceUrl        String?
+  teamsLinkedAt          DateTime?
+  showReportsAll         Boolean                  @default(false) // show report alerts for every show they can see, not only their teams (6 Dec 2026)
   // Holidays (resource planning, Dec 2026): who approves their leave (none = the admins) and their
   // days a year (none = the Hub's default, Setting "leaveDefaultAllowance")
-  leaveApproverId      Int?
-  leaveApprover        User?                    @relation("LeaveApprover", fields: [leaveApproverId], references: [id], onDelete: SetNull)
-  leaveApprovees       User[]                   @relation("LeaveApprover")
-  leaveAllowance       Float?
-  leaveRequests        LeaveRequest[]           @relation("LeaveOwner")
-  leaveDecided         LeaveRequest[]           @relation("LeaveDecider")
-  teamsLogs            TeamsLog[]
-  meetingPolls         MeetingPoll[]            @relation("MeetingPollOwner")
-  meetingPollTemplates MeetingPollTemplate[]
-  whatsNewSeenAt       DateTime? // last opened What's new (the dot on Help)
-  whatsNewSends        WhatsNewSend[]
-  meetingPollInvites   MeetingPollInvitee[]
-  emailedInvoicesDone  EmailedInvoice[]         @relation("EmailedInvoiceDoneBy")
-  moneyChases          MoneyChase[]             @relation("MoneyChaseBy")
-  invoicePayments      InvoicePayment[]         @relation("InvoicePaymentBy")
-  invoicesToApprove    CompanyInvoice[]         @relation("InvoiceApprover")
-  invoicesApproved     CompanyInvoice[]         @relation("InvoiceApprovedBy")
-  paymentRunsMade      PaymentRun[]             @relation("PaymentRunBy")
-  paymentRunsPaid      PaymentRun[]             @relation("PaymentRunPaidBy")
-  supplierBanksSet     SupplierBank[]           @relation("SupplierBankBy")
-  supplierBankChanges  SupplierBankChange[]     @relation("SupplierBankChangeBy")
-  sageExportsMade      SageExport[]             @relation("SageExportBy")
-  sageExportsUndone    SageExport[]             @relation("SageExportUndoneBy")
-  statementsSent       StatementSent[]          @relation("StatementSentBy")
-  bankBalancesSet      BankBalance[]            @relation("BankBalanceSetBy")
-  crewExpensesChecked  CrewExpense[]            @relation("CrewExpenseCheckedBy")
-  crewExpensesAdded    CrewExpense[]            @relation("CrewExpenseAddedBy")
+  leaveApproverId        Int?
+  leaveApprover          User?                    @relation("LeaveApprover", fields: [leaveApproverId], references: [id], onDelete: SetNull)
+  leaveApprovees         User[]                   @relation("LeaveApprover")
+  leaveAllowance         Float?
+  leaveRequests          LeaveRequest[]           @relation("LeaveOwner")
+  leaveDecided           LeaveRequest[]           @relation("LeaveDecider")
+  teamsLogs              TeamsLog[]
+  meetingPolls           MeetingPoll[]            @relation("MeetingPollOwner")
+  meetingPollTemplates   MeetingPollTemplate[]
+  whatsNewSeenAt         DateTime? // last opened What's new (the dot on Help)
+  whatsNewSends          WhatsNewSend[]
+  meetingPollInvites     MeetingPollInvitee[]
+  emailedInvoicesDone    EmailedInvoice[]         @relation("EmailedInvoiceDoneBy")
+  moneyChases            MoneyChase[]             @relation("MoneyChaseBy")
+  invoicePayments        InvoicePayment[]         @relation("InvoicePaymentBy")
+  invoicesToApprove      CompanyInvoice[]         @relation("InvoiceApprover")
+  invoicesApproved       CompanyInvoice[]         @relation("InvoiceApprovedBy")
+  paymentRunsMade        PaymentRun[]             @relation("PaymentRunBy")
+  paymentRunsPaid        PaymentRun[]             @relation("PaymentRunPaidBy")
+  supplierBanksSet       SupplierBank[]           @relation("SupplierBankBy")
+  supplierBankChanges    SupplierBankChange[]     @relation("SupplierBankChangeBy")
+  sageExportsMade        SageExport[]             @relation("SageExportBy")
+  sageExportsUndone      SageExport[]             @relation("SageExportUndoneBy")
+  statementsSent         StatementSent[]          @relation("StatementSentBy")
+  bankBalancesSet        BankBalance[]            @relation("BankBalanceSetBy")
+  crewExpensesChecked    CrewExpense[]            @relation("CrewExpenseCheckedBy")
+  crewExpensesAdded      CrewExpense[]            @relation("CrewExpenseAddedBy")
+  marketingPressApproved MarketingPressRelease[]  @relation("MarketingPressApprover")
 }
 
 model Production {
@@ -1706,6 +1707,7 @@ model MarketingBrand {
   accountsFromId Int?
   accountsFrom   MarketingBrand?          @relation("BrandAccounts", fields: [accountsFromId], references: [id], onDelete: SetNull)
   sharers        MarketingBrand[]         @relation("BrandAccounts")
+  pressReleases  MarketingPressRelease[]
 }
 
 // The Marketing record (stage 1d): who approved, sent back, changed or cancelled what, and (from
@@ -5199,4 +5201,60 @@ model MarketingCompetitorWeek {
   facts     String    @default("[]") // JSON: what it was written from
   error     String?
   builtAt   DateTime?
+}
+
+// Marketing stage 3d-2 (6 Dec 2026): the media list and press releases, each emailed to journalists
+// one by one after the brand's approver approves it.
+model MarketingMediaContact {
+  id             Int                  @id @default(autoincrement())
+  name           String
+  email          String               @unique
+  outlet         String?
+  beat           String?
+  phone          String?
+  brandIds       String               @default("[]") // JSON: which brands' releases they get
+  why            String // why they'd want our releases (legitimate interest)
+  token          String               @unique // for the unsubscribe link
+  unsubscribedAt DateTime?
+  addedById      Int?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  sends          MarketingPressSend[]
+}
+
+model MarketingPressRelease {
+  id           Int                  @id @default(autoincrement())
+  brandId      Int
+  brand        MarketingBrand       @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  headline     String
+  body         String
+  embargoUntil DateTime?
+  contactLine  String?
+  mediaIds     String               @default("[]") // JSON: chosen journalists; empty = the brand's whole list
+  status       String               @default("draft") // draft | sending | sent | cancelled
+  approvedById Int?
+  approvedBy   User?                @relation("MarketingPressApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt   DateTime?
+  sentAt       DateTime?
+  recipients   Int                  @default(0)
+  sentCount    Int                  @default(0)
+  failedCount  Int                  @default(0)
+  createdById  Int?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  sends        MarketingPressSend[]
+
+  @@index([status])
+}
+
+model MarketingPressSend {
+  id        Int                   @id @default(autoincrement())
+  releaseId Int
+  release   MarketingPressRelease @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  mediaId   Int
+  media     MarketingMediaContact @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  sentAt    DateTime?
+  error     String?
+
+  @@unique([releaseId, mediaId])
 }

@@ -2,13 +2,14 @@
 // every five minutes, send approved marketing posts whose time has come. Only on the live server
 // (production); locally and in tests nothing is sent unless someone presses "Post due now".
 // Stage 3a: approved newsletters go out 30 at a time. Stage 2f: once an hour, the Google Ads check too (spend, results, the cap and cost-per-click rules).
-// Stage 3b: once an hour, new Google reviews are read too.
+// Stage 3b: once an hour, new Google reviews are read too. Stage 3d-2: press releases go out each tick.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV !== "production" || process.env.MARKETING_POSTING === "off") return;
   const { runDuePosts } = await import("./lib/marketingPosting");
   const { runAds } = await import("./lib/marketingAds");
   const { runNewsletters } = await import("./lib/marketingEmail");
   const { runReviews } = await import("./lib/marketingGbp");
+  const { runPress } = await import("./lib/marketingPress");
   let running = false;
   let adsAt = 0;
   const tick = async () => {
@@ -20,6 +21,8 @@ export async function register() {
       // Stage 3a: approved newsletters, 30 emails a tick
       const nl = await runNewsletters(30);
       if (nl.sent || nl.failed) console.log(`[marketing newsletter] sent ${nl.sent}, failed ${nl.failed}`);
+      // Stage 3d-2: approved press releases, each journalist on their own, 30 a tick
+      await runPress(30).then(p => { if (p.sent || p.failed) console.log(`[marketing press] sent ${p.sent}, failed ${p.failed}`); }).catch(e => console.error("[marketing press]", e instanceof Error ? e.message : e));
       if (Date.now() - adsAt >= 3600e3) {
         adsAt = Date.now();
         // Stage 3b: Google reviews (on its own, so an Ads problem doesn't stop it)

@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-press-releases",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: press releases and a media list",
+  "summary": "Write a press release in Marketing › Competitors, PR & bids (or have the bot draft it from facts you type, using only those facts), set an embargo if needed and send yourself a test. Once the brand's approver approves it, the Hub emails each journalist on the media list on their own, with an unsubscribe link. Keep the media list there too, with a note of why each journalist would want our news.",
+  "link": "/marketing?tab=pr"
+ },
+ {
   "key": "marketing-competitor-watch",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

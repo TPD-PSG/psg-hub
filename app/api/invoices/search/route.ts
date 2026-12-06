@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
   const [items, total, sums, credits, unpaid] = await Promise.all([
     prisma.companyInvoice.findMany({
       where, orderBy, skip, take: PAGE,
+      omit: { fileData: true, fileKey: true },
       include: { client: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } }, entity: { select: { id: true, name: true, shortName: true } }, creditFor: { select: { id: true, number: true } }, approver: { select: { name: true } }, approvedBy: { select: { name: true } } },
     }),
     prisma.companyInvoice.count({ where }),

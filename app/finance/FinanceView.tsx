@@ -75,6 +75,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
   const [selectedExp, setSelectedExp] = useState<Expense | null>(null);
   const expDocState = useExpenseDocs(selectedExp);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  const [invFile, setInvFile] = useState<File | null>(null);
   // Bumped after any invoice change so the searched list loads again (6 Dec 2026)
   const [listKey, setListKey] = useState(0);
 
@@ -115,6 +116,14 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       ? await fetch(`/api/invoices/${invForm.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invForm) })
       : await fetch("/api/invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invForm) });
     if (!r.ok) { await alertDialog((await r.json().catch(() => ({}))).error ?? "Couldn't save the invoice"); return; }
+    // The supplier's own invoice, if Finance picked one (6 Dec 2026)
+    if (!invForm.id && invForm.type === "purchase" && invFile) {
+      const made = await r.json().catch(() => null) as { id?: number } | null;
+      const fd = new FormData(); fd.append("file", invFile);
+      const u = made?.id ? await fetch(`/api/invoices/${made.id}/file`, { method: "POST", body: fd }) : null;
+      if (!u?.ok) await alertDialog(`The invoice is saved, but its file didn't upload${u ? `: ${(await u.json().catch(() => ({}))).error ?? "try again"}` : ""}. Add it from the invoice.`);
+    }
+    setInvFile(null);
     setShowForm(false);
     setInvForm({ ...BLANK_INV, type: tab === "purchase" ? "purchase" : "sales" });
     reloadAll();
@@ -310,7 +319,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
 
       {/* Invoice form modal */}
       {showForm && tab !== "expenses" && (
-        <InvoiceFormModal invForm={invForm} setInvForm={setInvForm} setShowForm={setShowForm} saveInv={saveInv} />
+        <InvoiceFormModal invForm={invForm} setInvForm={setInvForm} setShowForm={setShowForm} saveInv={saveInv} file={invFile} setFile={setInvFile} />
       )}
 
       {/* PSG Expense detail panel */}

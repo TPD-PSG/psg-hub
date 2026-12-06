@@ -1,6 +1,7 @@
 // One sales or purchase invoice. GET: everything about it (lines, payments, credit notes).
 // PUT/DELETE: Finance staff can change drafts and purchase invoices; once a sales invoice or credit
-// note has a number or has been sent, only admins can (6 Dec 2026).
+// note has a number or has been sent, only admins can (6 Dec 2026). Only drafts delete; anything else
+// is voided (POST ./void), and a void invoice can't be changed. Every change goes in its history.
 import { NextRequest, NextResponse } from "next/server";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -10,19 +11,10 @@ import { dueFrom, resolveParty } from "@/lib/invoiceParties";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { cleanLines } from "@/lib/salesInvoiceCore";
 import { saveLines, settle } from "@/lib/salesInvoices";
+import { isDraft, mayChangeInvoice as mayChange } from "@/lib/invoiceVoid";
+import { diffInvoice, invoiceHistory, logInvoice } from "@/lib/invoiceHistory";
 const entityOf = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
 const r2 = (n: number) => Math.round(n * 100) / 100;
-
-/** Finance staff for drafts and purchase invoices; admins for issued sales invoices. */
-async function mayChange(inv: { type: string; number: string | null; status: string; sentAt: Date | null }) {
-  const who = await requireFinanceStaff();
-  if ("error" in who) return who;
-  const session = await auth();
-  const admin = (session?.user as { role?: string } | undefined)?.role === "admin";
-  const issued = inv.type === "sales" && (!!inv.number || !!inv.sentAt || inv.status !== "draft");
-  if (issued && !admin) return { error: NextResponse.json({ error: "It's been issued, so only an admin can change it. Put a mistake right with a credit note." }, { status: 403 }) };
-  return who;
-}
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const who = await requireFinanceStaff();
@@ -39,10 +31,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       entity: { select: { id: true, name: true, shortName: true } },
       approver: { select: { name: true } }, approvedBy: { select: { name: true } },
       emailedInvoice: { select: { id: true, name: true } },
+      voidedBy: { select: { name: true } },
+      sageExport: { select: { id: true, createdAt: true } },
     },
+    omit: { fileData: true, fileKey: true },
   });
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json(inv);
+  return NextResponse.json({ ...inv, history: await invoiceHistory(inv.id) });
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -52,13 +47,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const body = await req.json().catch(() => ({}));
   const blank = blanked(body, { description: "The description can't be blank", party: "Who it's with can't be blank" });
   if (blank) return blank;
-  const before = await prisma.companyInvoice.findUnique({
-    where: { id: Number(id) },
-    select: { id: true, status: true, type: true, kind: true, party: true, issueDate: true, clientId: true, supplierId: true, number: true, sentAt: true, netAmount: true, vatAmount: true, paidAmount: true, creditForId: true },
-  });
+  const before = await prisma.companyInvoice.findUnique({ where: { id: Number(id) }, omit: { fileData: true } });
   if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const ok = await mayChange(before);
   if ("error" in ok) return ok.error;
+  if (before.status === "void") return NextResponse.json({ error: "It's void, so it can't be changed" }, { status: 409 });
+  if (body.status === "void") return NextResponse.json({ error: "Use Void, which asks why" }, { status: 400 });
+  const linesBefore = body.lines === undefined ? null : await prisma.companyInvoiceLine.findMany({ where: { invoiceId: before.id }, orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitPrice: true, vatRate: true } });
 
   // Marking it paid records a payment for what's left; it can't be un-paid while payments cover it
   if (body.status === "paid" && before.status !== "paid" && before.kind !== "credit") {
@@ -116,7 +111,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   await settle(before.id);
   if (before.creditForId) await settle(before.creditForId);
   if (before.kind === "credit" && body.status === "paid") await prisma.companyInvoice.update({ where: { id: before.id }, data: { status: "paid", paidAt: new Date() } });
-  return NextResponse.json(await prisma.companyInvoice.findUnique({ where: { id: before.id } }));
+  const after = await prisma.companyInvoice.findUnique({ where: { id: before.id }, omit: { fileData: true, fileKey: true } });
+  if (after) {
+    const changes = diffInvoice(before, after);
+    const count = (n: number) => (n ? `${n} line${n === 1 ? "" : "s"}` : null);
+    const same = (a: object[], b: object[]) => JSON.stringify(a.map(l => Object.values(l))) === JSON.stringify(b.map(l => Object.values(l)));
+    if (lines && linesBefore && !same(linesBefore, lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate }))))
+      changes.push({ field: "Lines", from: count(linesBefore.length), to: count(lines.length) === count(linesBefore.length) ? `${count(lines.length)} (changed)` : count(lines.length) });
+    if (changes.length) await logInvoice(before.id, "edited", ok.userId, { changes });
+  }
+  return NextResponse.json(after);
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -127,6 +131,8 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const ok = await mayChange(before);
   if ("error" in ok) return ok.error;
+  // Only drafts go; anything numbered, sent or from a supplier is kept and voided
+  if (!isDraft(before)) return NextResponse.json({ error: before.status === "void" ? "It's void: void invoices are kept for the record" : "Once it's numbered, sent or a supplier's invoice it's kept: void it instead" }, { status: 409 });
   await prisma.companyInvoice.delete({ where: { id: before.id } });
   if (before.creditForId) await settle(before.creditForId);
   return NextResponse.json({ ok: true });

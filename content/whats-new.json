@@ -1,5 +1,13 @@
 [
  {
+  "key": "invoice-void-history-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Void instead of delete, invoice history and supplier PDFs",
+  "summary": "In Finance, only a draft sales invoice can now be deleted. Anything numbered, sent or from a supplier is voided instead: you say why, it's kept for the record and marked Void, and it stops counting in totals, what's owed, payment runs and Sage (pick Void in the status filter to see them). An invoice with payments, credit notes or a payment run against it can't be voided until those are sorted, and you're warned if it has already gone to Sage. Every invoice now has a History: each change, who made it and when, with the old and new values. And when you type in a supplier invoice you can attach their PDF or photo, so approvers see it; one without gets a 'No PDF' note.",
+  "link": "/finance?tab=purchase"
+ },
+ {
   "key": "show-reports-upload-alert-uploader-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "productions",

@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     ],
   };
   const where: Prisma.CompanyInvoiceWhereInput = {
-    type: "purchase",
+    type: "purchase", status: { not: "void" },
     ...(show === "done"
       ? { approval: "approved", approvedAt: { gte: new Date(Date.now() - 60 * 86400e3) }, ...(all ? {} : { approvedById: me }) }
       : { approval: show, ...(all ? {} : mine) }),
@@ -44,12 +44,12 @@ export async function GET(req: NextRequest) {
     select: {
       id: true, party: true, reference: true, description: true, forWhat: true, netAmount: true, vatAmount: true, issueDate: true, dueDate: true,
       status: true, approval: true, approvalNote: true, approvedAt: true, approverId: true, approveProductionId: true, createdAt: true,
-      approver: { select: { name: true } }, approvedBy: { select: { name: true } }, emailedInvoice: { select: { id: true, name: true } },
+      approver: { select: { name: true } }, approvedBy: { select: { name: true } }, emailedInvoice: { select: { id: true, name: true } }, fileName: true,
     },
   });
   const prodIds = [...new Set(rows.map(r => r.approveProductionId).filter((x): x is number => !!x))];
   const prods = new Map((prodIds.length ? await prisma.production.findMany({ where: { id: { in: prodIds } }, select: { id: true, name: true } }) : []).map(p => [p.id, p.name]));
-  const count = async (approval: string) => prisma.companyInvoice.count({ where: { type: "purchase", approval, ...(all ? {} : mine) } });
+  const count = async (approval: string) => prisma.companyInvoice.count({ where: { type: "purchase", approval, status: { not: "void" }, ...(all ? {} : mine) } });
   const [waiting, queried] = await Promise.all([count("waiting"), count("queried")]);
 
   return NextResponse.json({
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       issueDate: r.issueDate, dueDate: r.dueDate, paid: r.status === "paid",
       approval: r.approval, approvalNote: r.approvalNote, approvedAt: r.approvedAt, approvedBy: r.approvedBy?.name ?? null,
       whoApproves: r.approver?.name ?? (r.approveProductionId ? `${prods.get(r.approveProductionId) ?? "The show"}'s team` : "Finance"),
-      file: r.emailedInvoice ? { name: r.emailedInvoice.name } : null,
+      file: r.emailedInvoice ? { name: r.emailedInvoice.name } : r.fileName ? { name: r.fileName } : null,
     })),
   });
 }

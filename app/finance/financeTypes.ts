@@ -37,7 +37,15 @@ export type Invoice = {
   approver?: { name: string } | null;
   approvedBy?: { name: string } | null;
   emailedInvoice?: { id: number; name: string } | null;
+  // Void instead of delete, and the supplier's own file on a typed-in one (6 Dec 2026)
+  voidedAt?: string | null;
+  voidReason?: string | null;
+  fileName?: string | null;
 };
+
+/** Only a draft deletes: a sales invoice or credit note with no number that hasn't been sent. Anything else is voided. */
+export const isDraftInvoice = (inv: Pick<Invoice, "type" | "number" | "sentAt" | "status">) =>
+  inv.type === "sales" && !inv.number && !inv.sentAt && inv.status === "draft";
 export type InvoiceLine = { description: string; quantity: number | string; unitPrice: number | string; vatRate: number };
 
 export type Expense = {
@@ -127,11 +135,13 @@ export const SALES_STATUSES = [
   { key: "sent",     label: "Sent",     color: "#3b82f6" },
   { key: "overdue",  label: "Overdue",  color: "#ef4444" },
   { key: "paid",     label: "Paid",     color: "#10b981" },
+  { key: "void",     label: "Void",     color: "#9ca3af" },
 ];
 export const PURCHASE_STATUSES = [
   { key: "received", label: "Received", color: "#6b7280" },
   { key: "overdue",  label: "Overdue",  color: "#ef4444" },
   { key: "paid",     label: "Paid",     color: "#10b981" },
+  { key: "void",     label: "Void",     color: "#9ca3af" },
 ];
 export const EXPENSE_STATUSES = [
   { key: "pending",  label: "Pending",  color: "#6b7280" },
@@ -163,7 +173,7 @@ export const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:out
 export const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 
 export function isOverdue(s: string | null, status: string) {
-  if (!s || status === "paid") return false;
+  if (!s || status === "paid" || status === "void") return false;
   return new Date(s) < new Date();
 }
 export function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }

@@ -3,6 +3,7 @@
 //  - "approve": supplier invoices waiting for (or queried at) approval, approved by Finance
 // Each invoice is done on its own; the answer says how many were done and which were skipped, and why.
 import { NextRequest, NextResponse } from "next/server";
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { toDate } from "@/lib/parse";
@@ -32,18 +33,22 @@ export async function POST(req: NextRequest) {
     if (paidOn.getTime() > Date.now() + 86400e3) return NextResponse.json({ error: "The payment date can't be in the future" }, { status: 400 });
     const method = typeof b.method === "string" && METHODS.includes(b.method) ? b.method : "bank";
     for (const i of invs) {
+      if (i.status === "void") { skipped.push({ id: i.id, name: name(i), why: "void" }); continue; }
       if (i.kind === "credit") { skipped.push({ id: i.id, name: name(i), why: "a credit note" }); continue; }
       const left = i.status === "paid" ? 0 : r2(i.netAmount + i.vatAmount - (i.paidAmount ?? 0));
       if (left <= 0) { skipped.push({ id: i.id, name: name(i), why: "already paid" }); continue; }
       await prisma.invoicePayment.create({ data: { invoiceId: i.id, amount: left, paidOn, method, note: "Marked paid with others", byId: who.userId } });
       await settle(i.id);
+      await logInvoice(i.id, "payment", who.userId, { detail: `Marked paid with others: £${left.toFixed(2)} on ${paidOn.toISOString().slice(0, 10)} (${method})` });
       done++;
     }
   } else if (b.action === "approve") {
     for (const i of invs) {
+      if (i.status === "void") { skipped.push({ id: i.id, name: name(i), why: "void" }); continue; }
       if (i.type !== "purchase") { skipped.push({ id: i.id, name: name(i), why: "not a supplier invoice" }); continue; }
       if (i.approval === "approved" || !i.approval) { skipped.push({ id: i.id, name: name(i), why: "already approved" }); continue; }
       await approve(i.id, who.userId, "Approved by Finance with others");
+      await logInvoice(i.id, "approval", who.userId, { detail: "Approved by Finance with others" });
       done++;
     }
   } else {

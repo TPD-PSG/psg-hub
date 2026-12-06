@@ -9,6 +9,7 @@
 // to approve it (lib/purchaseApproval; 6 Dec 2026).
 // An invoice number already filed from the same supplier comes back as a 409 unless confirmDuplicate.
 import { NextRequest, NextResponse } from "next/server";
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff, INVOICE_SELECT, invoiceOut, crewBookings } from "@/lib/emailedInvoices";
 import { COST_CATEGORIES } from "@/lib/jobCosting";
@@ -157,6 +158,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     throw e;
   }
   // Ask its budget owner (or Finance) to approve it
+  if (billId) await logInvoice(billId, "created", who.userId, { detail: `Filed from an emailed invoice (${inv.name})` });
   if (billId) await askForApproval(billId).catch(e => console.error("[file-it] approval", e instanceof Error ? e.message : e));
   const out = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: INVOICE_SELECT });
   return NextResponse.json({ invoice: invoiceOut(out) }, { status: 201 });

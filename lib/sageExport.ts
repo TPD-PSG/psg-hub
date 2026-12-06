@@ -1,6 +1,7 @@
 // Sage 50 export (6 Dec 2026): what's ready to go into Sage, the file, and the batches made so far.
 // All three companies are one Sage company (one VAT registration), so it's one file. Each export takes
 // only what hasn't gone before and marks it; a batch can be put back if Sage's import fails.
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { SAGE_DEFAULTS, goodAccountRef, invoiceRows, paymentRow, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
 
@@ -31,7 +32,7 @@ export async function pending() {
   const s = await sageSettings();
   const invs = await prisma.companyInvoice.findMany({
     where: {
-      sageExportId: null,
+      sageExportId: null, status: { not: "void" }, // a voided one that never went needn't go
       OR: [
         { type: "sales", number: { not: null } }, // numbered sales invoices and credit notes
         { type: "purchase", OR: [{ approval: "approved" }, { approval: null }] }, // approved supplier invoices
@@ -101,7 +102,7 @@ export async function makeExport(userId: number) {
   if (!p.rows.length) return { error: "Nothing new to export" };
   const me = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
   const csv = sageCsv(p.rows, p.settings, me?.name ?? "");
-  return prisma.$transaction(async tx => {
+  const made = await prisma.$transaction(async tx => {
     const exp = await tx.sageExport.create({ data: { byId: userId, rows: p.rows.length, invoices: p.invIds.length, payments: p.payIds.length, summary: JSON.stringify(summary(p.rows)), csv } });
     // Only what's still unexported, in case two people press it at once
     const a = await tx.companyInvoice.updateMany({ where: { id: { in: p.invIds }, sageExportId: null }, data: { sageExportId: exp.id } });
@@ -109,6 +110,8 @@ export async function makeExport(userId: number) {
     if (a.count !== p.invIds.length || b.count !== p.payIds.length) throw new Error("Someone else exported at the same time: try again");
     return { id: exp.id };
   });
+  await logInvoice(p.invIds, "sage", userId, { detail: `Exported to Sage (export ${made.id})` });
+  return made;
 }
 
 /** Puts a batch back (Sage's import failed): its invoices and payments go out again next time. */
@@ -119,10 +122,12 @@ export async function undoExport(id: number, userId: number) {
   // Only the latest: a later batch's payments may belong to this batch's invoices
   const later = await prisma.sageExport.findFirst({ where: { id: { gt: id }, undoneAt: null }, select: { id: true } });
   if (later) return { error: "Put back the later exports first: only the latest one can be put back", status: 409 };
+  const ids = (await prisma.companyInvoice.findMany({ where: { sageExportId: id }, select: { id: true } })).map(i => i.id);
   await prisma.$transaction([
     prisma.companyInvoice.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
     prisma.invoicePayment.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
     prisma.sageExport.update({ where: { id }, data: { undoneAt: new Date(), undoneById: userId } }),
   ]);
+  await logInvoice(ids, "sage", userId, { detail: `Sage export ${id} put back: it goes to Sage again next time` });
   return { ok: true };
 }

@@ -34,7 +34,7 @@ export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, c
   // A link can open the list filtered, e.g. /finance?tab=purchase&status=approval
   const [f, setF] = useState<Filters>(() => {
     const s = sp.get("status");
-    return s && /^(approval|unpaid|part|overdue|credit)$/.test(s) ? { ...NONE, status: s } : NONE;
+    return s && /^(approval|unpaid|part|overdue|credit|void)$/.test(s) ? { ...NONE, status: s } : NONE;
   });
   const [q, setQ] = useState(""); // what's typed; searched a moment after typing stops
   const [res, setRes] = useState<Result | null>(null);

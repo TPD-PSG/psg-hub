@@ -16,7 +16,7 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
   const recent = new Date(today.getTime() - 180 * DAY);
   const [invoices, fees, hires, flags, pos, expenses, items] = await Promise.all([
     prisma.companyInvoice.findMany({
-      where: { kind: "invoice", status: { notIn: ["draft", "paid"] } },
+      where: { kind: "invoice", status: { notIn: ["draft", "paid", "void"] } },
       select: { id: true, type: true, party: true, reference: true, number: true, netAmount: true, vatAmount: true, paidAmount: true, issueDate: true, dueDate: true, createdAt: true, entityId: true, rentalHire: { select: { entityId: true } } },
     }),
     prisma.feeStage.findMany({
@@ -56,7 +56,7 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
   ]);
 
   // A show cost that's come in as a supplier invoice is counted as that invoice, not twice (6 Dec 2026)
-  const billed = new Set((await prisma.companyInvoice.findMany({ where: { type: "purchase", expenseId: { not: null } }, select: { expenseId: true } })).map(b => b.expenseId!));
+  const billed = new Set((await prisma.companyInvoice.findMany({ where: { type: "purchase", expenseId: { not: null }, status: { not: "void" } }, select: { expenseId: true } })).map(b => b.expenseId!));
 
   const lines: FlowLine[] = [];
   const add = (l: FlowLine | null) => { if (l && l.amount > 0.004 && l.date <= opts.to) lines.push({ ...l, amount: r2(l.amount) }); };

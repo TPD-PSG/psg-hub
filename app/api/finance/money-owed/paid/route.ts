@@ -1,5 +1,6 @@
 // Money owed: mark an invoice or PM fee stage paid (on the day given, else today). Finance only.
 import { NextRequest, NextResponse } from "next/server";
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { parseOwedKey } from "@/lib/moneyOwed";
@@ -17,11 +18,12 @@ export async function POST(req: NextRequest) {
   let n = { count: 0 };
   if (k.kind === "inv") {
     // A payment for what's left on it (6 Dec 2026), so part payments and credit notes add up
-    const inv = await prisma.companyInvoice.findFirst({ where: { id: k.id, type: "sales", status: { not: "paid" } }, select: { id: true, netAmount: true, vatAmount: true, paidAmount: true } });
+    const inv = await prisma.companyInvoice.findFirst({ where: { id: k.id, type: "sales", status: { notIn: ["paid", "void"] } }, select: { id: true, netAmount: true, vatAmount: true, paidAmount: true } });
     const left = inv ? Math.round((inv.netAmount + inv.vatAmount - inv.paidAmount) * 100) / 100 : 0;
     if (inv) {
       if (left > 0) await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount: left, paidOn: when, note: "Marked paid from Money owed", byId: who.userId } });
       await settle(inv.id);
+      await logInvoice(inv.id, "payment", who.userId, { detail: `Marked paid from Money owed: £${left.toFixed(2)} on ${when.toISOString().slice(0, 10)}` });
       n = { count: 1 };
     }
   } else n = await prisma.feeStage.updateMany({ where: { id: k.id, paidAt: null }, data: { paidAt: when } });

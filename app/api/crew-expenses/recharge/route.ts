@@ -6,6 +6,7 @@
 //     and send.
 // A claim is only ever recharged once; approved ones added later can be recharged on their own.
 import { NextResponse } from "next/server";
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { expenseRates } from "@/lib/crewExpenses";
 import { recharge } from "@/lib/crewExpensesCore";
@@ -71,6 +72,7 @@ export async function POST(req: Request) {
       select: { id: true, netAmount: true },
     });
     await prisma.crewExpense.updateMany({ where: { id: { in: rest.map(e => e.id) } }, data: { salesInvoiceId: invoice.id, rechargedAt: new Date() } });
+    await logInvoice(invoice.id, "created", c.userId, { detail: `Draft raised from ${rest.length} crew expense claim${rest.length === 1 ? "" : "s"}` });
   }
   return NextResponse.json({ onHire, hires: [...hires], invoice });
 }

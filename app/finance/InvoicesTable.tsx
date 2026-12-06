@@ -2,7 +2,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 import type { Expense, Invoice } from "./financeTypes";
-import { isOverdue } from "./financeTypes";
+import { isDraftInvoice, isOverdue } from "./financeTypes";
 import StatusBadge from "./StatusBadge";
 import type { Pick } from "./InvoiceList";
 
@@ -43,7 +43,7 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
           {visibleInv.map(inv => {
             const overdue = isOverdue(inv.dueDate, inv.status);
             return (
-              <tr key={inv.id} onClick={() => { setSelectedInv(inv); setSelectedExp(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)", ...(pick?.picked.has(inv.id) ? { backgroundColor: "rgba(91,141,239,0.08)" } : {}) }}>
+              <tr key={inv.id} onClick={() => { setSelectedInv(inv); setSelectedExp(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)", ...(inv.status === "void" ? { opacity: 0.55 } : {}), ...(pick?.picked.has(inv.id) ? { backgroundColor: "rgba(91,141,239,0.08)" } : {}) }}>
                 {pick && <td className="pl-4 py-3" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Tick ${inv.party} ${inv.number || inv.reference || ""}`} checked={pick.picked.has(inv.id)} onChange={() => pick.toggle(inv.id)} /></td>}
                 <td className="px-4 py-3 font-mono text-xs" style={{ color: "var(--psg-muted)" }}>
                   <div className={inv.number ? "text-white" : ""}>{inv.number || inv.reference || "—"}</div>
@@ -75,8 +75,8 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
                   )}</td>
                 <td className="px-4 py-3 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                   <div className="flex gap-3 items-center">
-                    <button onClick={() => openEditInv(inv)} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>
-                    {confirmDelete === inv.id ? (
+                    {inv.status !== "void" && <button onClick={() => openEditInv(inv)} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>}
+                    {!isDraftInvoice(inv) ? null : confirmDelete === inv.id ? (
                       <><button onClick={() => delInv(inv.id)} className="text-xs text-red-400 hover:text-red-300">Yes</button><button onClick={() => setConfirmDelete(null)} className="text-xs" style={{ color: "var(--psg-muted)" }}>No</button></>
                     ) : (
                       <button onClick={() => setConfirmDelete(inv.id)} className="text-xs text-red-400 hover:text-red-300">Delete</button>

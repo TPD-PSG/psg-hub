@@ -20,7 +20,7 @@ export async function moneyOwed(opts: { entityId?: number | "none" | null; today
   const today = opts.today ?? new Date();
   const [invoices, fees, clients] = await Promise.all([
     prisma.companyInvoice.findMany({
-      where: { type: "sales", kind: "invoice", status: { notIn: ["draft", "paid"] } }, // credit notes reduce their invoice instead (6 Dec 2026)
+      where: { type: "sales", kind: "invoice", status: { notIn: ["draft", "paid", "void"] } }, // credit notes reduce their invoice instead (6 Dec 2026)
       select: {
         id: true, reference: true, description: true, party: true, production: true, netAmount: true, vatAmount: true, paidAmount: true, number: true, issueDate: true, dueDate: true, createdAt: true,
         entity: { select: { id: true, name: true } },

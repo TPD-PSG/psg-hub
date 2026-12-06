@@ -5,7 +5,7 @@ import type { PSGExpense, RechargeableMovement } from "./financeTypes";
 
 export function PsgExpenseDetailPanel({ selectedPsgExpense, setSelectedPsgExpense }: { selectedPsgExpense: PSGExpense; setSelectedPsgExpense: Dispatch<SetStateAction<PSGExpense | null>> }) {
   return (
-    <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-40" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+    <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
         <div>
           <h2 className="font-semibold text-white">{selectedPsgExpense.description}</h2>
@@ -71,7 +71,7 @@ export function PsgExpenseDetailPanel({ selectedPsgExpense, setSelectedPsgExpens
 
 export function HaulageDetailPanel({ selectedHaulage, setSelectedHaulage }: { selectedHaulage: RechargeableMovement; setSelectedHaulage: Dispatch<SetStateAction<RechargeableMovement | null>> }) {
   return (
-    <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-40" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+    <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
         <div>
           <h2 className="font-semibold text-white">{selectedHaulage.haulageCompany}</h2>

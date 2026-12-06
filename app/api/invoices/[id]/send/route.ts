@@ -3,6 +3,7 @@
 // Items). It must have its number first; the browser draws the PDF and sends it here. Nothing is sent
 // without someone pressing Send.
 import { NextRequest, NextResponse } from "next/server";
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { textToHtml } from "@/lib/moneyOwed";
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if ("error" in who) return who.error;
   const inv = await load(Number((await params).id));
   if (!inv || inv.type !== "sales") return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (inv.status === "void") return NextResponse.json({ error: "It's void, so it can't be sent" }, { status: 409 });
   if (!inv.number) return NextResponse.json({ error: "Give it its number first" }, { status: 400 });
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const to = (typeof b.to === "string" ? b.to : "").split(/[,;]/).map(s => s.trim()).filter(Boolean);
@@ -91,5 +93,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     where: { id: inv.id },
     data: { sentAt: new Date(), sentTo: to.join(", ").slice(0, 500), ...(inv.status === "draft" ? { status: "sent" } : {}) },
   });
+  await logInvoice(inv.id, "sent", who.userId, { detail: `Emailed to ${to.join(", ")}${sentFrom ? ` from ${sentFrom}` : ""}` });
   return NextResponse.json({ sentFrom, sentTo: to }, { status: 201 });
 }

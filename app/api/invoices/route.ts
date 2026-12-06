@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { money, toDate } from "@/lib/parse";
@@ -11,7 +12,7 @@ const entityOf = (v: unknown) => (v === null || v === "" ? null : Number.isInteg
 export async function GET() {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const invoices = await prisma.companyInvoice.findMany({ orderBy: { dueDate: "asc" } });
+  const invoices = await prisma.companyInvoice.findMany({ orderBy: { dueDate: "asc" }, omit: { fileData: true, fileKey: true } });
   return NextResponse.json(invoices);
 }
 
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
     },
   });
   const invoice = (await saveLines(created.id, lines)) ?? created;
+  await logInvoice(created.id, "created", Number((session.user as { id?: string }).id) || null, { detail: created.type === "purchase" ? "Typed in by Finance" : "Draft started" });
   // Added as already paid: it's paid in full
   if (invoice.status === "paid") return NextResponse.json(await prisma.companyInvoice.update({ where: { id: invoice.id }, data: { paidAmount: Math.round((invoice.netAmount + invoice.vatAmount) * 100) / 100 } }));
   return NextResponse.json(invoice);

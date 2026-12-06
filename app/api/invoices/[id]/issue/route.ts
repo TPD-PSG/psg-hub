@@ -2,6 +2,7 @@
 // yet: today; no due date yet: the issue date plus the client's terms. A credit note counts against
 // its invoice from here on. POST
 import { NextRequest, NextResponse } from "next/server";
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { invoiceForPdf, issueNumber, settle } from "@/lib/salesInvoices";
@@ -12,9 +13,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if ("error" in who) return who.error;
   const inv = await prisma.companyInvoice.findUnique({
     where: { id: Number((await params).id) },
-    select: { id: true, type: true, kind: true, number: true, issueDate: true, dueDate: true, netAmount: true, vatAmount: true, creditForId: true, client: { select: { paymentTermsDays: true } }, _count: { select: { lines: true } } },
+    select: { id: true, type: true, kind: true, status: true, number: true, issueDate: true, dueDate: true, netAmount: true, vatAmount: true, creditForId: true, client: { select: { paymentTermsDays: true } }, _count: { select: { lines: true } } },
   });
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (inv.status === "void") return NextResponse.json({ error: "It's void" }, { status: 409 });
   if (inv.type !== "sales") return NextResponse.json({ error: "Only sales invoices and credit notes get our numbers" }, { status: 400 });
   if (!inv.number && inv.netAmount + inv.vatAmount <= 0) return NextResponse.json({ error: "Put in what it's for and how much first" }, { status: 400 });
   // An invoice goes out with our bank details on it, so they must be in first
@@ -27,5 +29,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     data: { issueDate, dueDate: inv.kind === "credit" ? null : inv.dueDate ?? dueFrom(issueDate, inv.client?.paymentTermsDays), ...(inv.kind === "credit" ? { status: "sent" } : {}) },
   });
   if (inv.creditForId) await settle(inv.creditForId);
+  if (!inv.number) {
+    await logInvoice(inv.id, "issued", who.userId, { detail: `Given number ${number}` });
+    if (inv.creditForId) await logInvoice(inv.creditForId, "credited", who.userId, { detail: `Credit note ${number} issued against it` });
+  }
   return NextResponse.json({ number });
 }

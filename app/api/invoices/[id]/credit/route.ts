@@ -2,6 +2,7 @@
 // (its lines copied), or { amount, reason } for part of it at the invoice's main VAT rate. It counts
 // against the invoice once it's given a number. POST
 import { NextRequest, NextResponse } from "next/server";
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { money } from "@/lib/parse";
@@ -13,10 +14,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if ("error" in who) return who.error;
   const inv = await prisma.companyInvoice.findUnique({
     where: { id: Number((await params).id) },
-    include: { lines: { orderBy: { sortOrder: "asc" } }, creditNotes: { select: { netAmount: true, vatAmount: true } } },
+    include: { lines: { orderBy: { sortOrder: "asc" } }, creditNotes: { where: { status: { not: "void" } }, select: { netAmount: true, vatAmount: true } } },
   });
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (inv.type !== "sales" || inv.kind === "credit") return NextResponse.json({ error: "Credit notes are raised against a sales invoice" }, { status: 400 });
+  if (inv.status === "void") return NextResponse.json({ error: "It's void, so there's nothing to credit" }, { status: 409 });
   if (!inv.number) return NextResponse.json({ error: "It hasn't been issued yet: change or delete the draft instead" }, { status: 400 });
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const reason = typeof b.reason === "string" && b.reason.trim() ? b.reason.trim().slice(0, 300) : null;
@@ -53,5 +55,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (amount === null && saved && Math.abs(saved.netAmount + saved.vatAmount - (inv.netAmount + inv.vatAmount)) > 0.001 && !inv.lines.length) {
     await prisma.companyInvoice.update({ where: { id: cn.id }, data: { netAmount: inv.netAmount, vatAmount: inv.vatAmount } });
   }
+  await logInvoice(cn.id, "created", who.userId, { detail: `Credit note drafted against invoice ${inv.number}${reason ? `: ${reason}` : ""}` });
+  await logInvoice(inv.id, "credited", who.userId, { detail: `Credit note drafted against it${amount !== null ? ` for £${amount.toFixed(2)}` : " for the whole invoice"}` });
   return NextResponse.json(await prisma.companyInvoice.findUnique({ where: { id: cn.id } }), { status: 201 });
 }

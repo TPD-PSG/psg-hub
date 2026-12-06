@@ -1,5 +1,6 @@
 // Payment runs (6 Dec 2026): Finance picks approved supplier invoices to pay together, marks them all
 // paid in one go (a bank payment on each), then checks and sends a remittance email to each supplier.
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { settle, invoiceSettings } from "@/lib/salesInvoices";
 import { banksFor } from "@/lib/supplierBank";
@@ -39,7 +40,7 @@ export async function bankGroup(entityId: number) {
 export async function candidates(entityId: number | null, payOn: Date) {
   const group = entityId ? await bankGroup(entityId) : null;
   const onDraft = (await prisma.paymentRunItem.findMany({ where: { run: { status: "draft" } }, select: { invoiceId: true } })).map(x => x.invoiceId);
-  const base = { type: "purchase", kind: "invoice", status: { not: "paid" } };
+  const base = { type: "purchase", kind: "invoice", status: { notIn: ["paid", "void"] } };
   const sum = (a: { _count: number; _sum: { netAmount: number | null; vatAmount: number | null; paidAmount: number | null } }) =>
     ({ count: a._count, total: r2((a._sum.netAmount ?? 0) + (a._sum.vatAmount ?? 0) - (a._sum.paidAmount ?? 0)) });
   const mine = group ? { entityId: { in: group.companies.map(c => c.id) } } : null;
@@ -66,9 +67,10 @@ export async function checkItems(items: { invoiceId: number; amount?: number | n
   const ids = [...new Set(items.map(i => i.invoiceId))];
   if (!ids.length) return { error: "Pick at least one invoice to pay" };
   if (ids.length > 500) return { error: "That's too many for one run" };
-  const invs = await prisma.companyInvoice.findMany({ where: { id: { in: ids } }, select: { ...INV_SELECT, type: true, kind: true } });
+  const invs = await prisma.companyInvoice.findMany({ where: { id: { in: ids } }, select: { ...INV_SELECT, type: true, kind: true, status: true } });
   if (invs.length !== ids.length) return { error: "One of those invoices has gone" };
   for (const i of invs) {
+    if (i.status === "void") return { error: `${i.party}'s ${i.reference ?? "invoice"} has been voided` };
     if (i.type !== "purchase" || i.kind !== "invoice") return { error: `${i.party}'s ${i.reference ?? "invoice"} isn't a supplier invoice` };
     if (i.approval !== "approved") return { error: `${i.party}'s ${i.reference ?? "invoice"} hasn't been approved yet` };
     if (leftOn(i) <= 0) return { error: `${i.party}'s ${i.reference ?? "invoice"} is already paid` };
@@ -138,6 +140,7 @@ export async function markPaid(runId: number, userId: number) {
     const p = await prisma.invoicePayment.create({ data: { invoiceId: it.invoiceId, amount, paidOn: run.payOn, method: "bank", note: `Payment run ${run.number}`, byId: userId } });
     await prisma.paymentRunItem.update({ where: { id: it.id }, data: { paymentId: p.id, amount } });
     await settle(it.invoiceId);
+    await logInvoice(it.invoiceId, "run", userId, { detail: `Paid £${amount.toFixed(2)} on payment run ${run.number}` });
   }
   return { skipped };
 }

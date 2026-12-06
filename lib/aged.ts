@@ -21,7 +21,7 @@ export function entityParam(req: { nextUrl: { searchParams: URLSearchParams } })
 export async function debtorItems(entity: EntityFilter = null): Promise<AgedItem[]> {
   const [invs, fees] = await Promise.all([
     prisma.companyInvoice.findMany({
-      where: { type: "sales", kind: "invoice", status: { not: "draft" }, ...entityWhere(entity) },
+      where: { type: "sales", kind: "invoice", status: { notIn: ["draft", "void"] }, ...entityWhere(entity) },
       select: {
         id: true, number: true, reference: true, description: true, party: true, issueDate: true, dueDate: true, createdAt: true, netAmount: true, vatAmount: true, paidAmount: true,
         client: { select: { id: true, name: true, billingName: true, accountRef: true, billingEmail: true } },
@@ -57,7 +57,7 @@ export async function debtorItems(entity: EntityFilter = null): Promise<AgedItem
 
 export async function creditorItems(entity: EntityFilter = null): Promise<AgedItem[]> {
   const invs = await prisma.companyInvoice.findMany({
-    where: { type: "purchase", kind: "invoice", ...entityWhere(entity) },
+    where: { type: "purchase", kind: "invoice", status: { not: "void" }, ...entityWhere(entity) },
     select: {
       id: true, reference: true, description: true, party: true, issueDate: true, dueDate: true, createdAt: true, netAmount: true, vatAmount: true, paidAmount: true, status: true,
       supplier: { select: { id: true, name: true, accountRef: true, email: true, paymentTermsDays: true } },
@@ -86,7 +86,7 @@ export async function statementData(clientId: number) {
   if (!client) return null;
   const [invs, fees, holder, settings] = await Promise.all([
     prisma.companyInvoice.findMany({
-      where: { type: "sales", clientId, number: { not: null } },
+      where: { type: "sales", clientId, number: { not: null }, status: { not: "void" } },
       select: {
         kind: true, number: true, reference: true, description: true, issueDate: true, createdAt: true, dueDate: true, netAmount: true, vatAmount: true, paidAmount: true,
         creditFor: { select: { number: true } }, payments: { select: { amount: true, paidOn: true, method: true } },

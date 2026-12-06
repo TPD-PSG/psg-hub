@@ -1,6 +1,6 @@
 // Finance invoice lists (6 Dec 2026): the search and filters, shared by the list itself and its
 // spreadsheet download so both always match. Params: type=sales|purchase, q, status (overdue |
-// unpaid | part | credit | approval | a status), entityId, partyId (a client/supplier id, or "none"),
+// unpaid | part | credit | approval | void | a status), entityId, partyId (a client/supplier id, or "none"),
 // from, to (issue date), sort=newest|due|biggest.
 import type { Prisma } from "@prisma/client";
 import { toDate } from "@/lib/parse";
@@ -24,7 +24,10 @@ export function invoiceSearch(p: URLSearchParams) {
   else if (status === "part") and.push({ kind: "invoice", status: { not: "paid" }, paidAmount: { gt: 0 } });
   else if (status === "credit") and.push({ kind: "credit" });
   else if (status === "approval") and.push({ type: "purchase", approval: { in: ["waiting", "queried"] } });
+  else if (status === "void") and.push({ status: "void" });
   else if (status && status !== "all") and.push({ status });
+  // Voided ones only show when asked for (6 Dec 2026): never in the lists or the totals otherwise
+  if (status !== "void") and.push({ status: { not: "void" } });
   const entityId = Number(p.get("entityId"));
   if (Number.isInteger(entityId) && entityId > 0) and.push({ entityId });
   const partyId = p.get("partyId");

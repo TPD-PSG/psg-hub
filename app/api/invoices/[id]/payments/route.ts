@@ -1,6 +1,7 @@
 // A payment against a sales or purchase invoice, part or whole (6 Dec 2026).
 // POST { amount, paidOn, method?, note? }. It can't be more than what's left.
 import { NextRequest, NextResponse } from "next/server";
+import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { money, toDate } from "@/lib/parse";
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if ("error" in who) return who.error;
   const inv = await prisma.companyInvoice.findUnique({ where: { id: Number((await params).id) }, select: { id: true, kind: true, status: true, netAmount: true, vatAmount: true, paidAmount: true } });
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (inv.status === "void") return NextResponse.json({ error: "It's void, so it can't take payments" }, { status: 409 });
   if (inv.kind === "credit") return NextResponse.json({ error: "Payments go on the invoice, not the credit note" }, { status: 400 });
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const amount = money(b.amount);
@@ -27,5 +29,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 300) : null;
   const payment = await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount, paidOn, method, note, byId: who.userId } });
   const after = await settle(inv.id);
+  await logInvoice(inv.id, "payment", who.userId, { detail: `Payment of £${amount.toFixed(2)} on ${paidOn.toISOString().slice(0, 10)}${method ? ` (${method})` : ""}${note ? `: ${note}` : ""}` });
   return NextResponse.json({ payment, invoice: after }, { status: 201 });
 }

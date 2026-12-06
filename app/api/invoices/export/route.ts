@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
   const rows = await prisma.companyInvoice.findMany({
     where: ids.length ? { AND: [{ type }, { id: { in: ids } }] } : where,
     orderBy, take: 5000,
+    omit: { fileData: true, fileKey: true },
     include: { client: { select: { name: true, accountRef: true } }, supplier: { select: { name: true } }, entity: { select: { name: true } }, creditFor: { select: { number: true } } },
   });
   const sales = type === "sales";

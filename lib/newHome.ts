@@ -103,7 +103,7 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
   if (homeRole === "office") {
     const hsWhere = staff ? await visibleWhere(viewer.id, viewer.role) : null;
     const [chase, cockshute, hs] = await Promise.all([
-      can("finance") ? prisma.companyInvoice.count({ where: { type: "sales", status: { not: "paid" }, dueDate: { lt: now } } }) : 0,
+      can("finance") ? prisma.companyInvoice.count({ where: { type: "sales", status: { notIn: ["paid", "void"] }, dueDate: { lt: now } } }) : 0,
       can("property") ? prisma.propertyMaintenance.count({ where: { status: { not: "resolved" } } }) : 0,
       hsWhere ? prisma.incident.count({ where: { AND: [hsWhere, { status: { not: "closed" } }] } }) : 0,
     ]);

@@ -9,9 +9,14 @@ type Props = {
   setInvForm: Dispatch<SetStateAction<typeof BLANK_INV & { id?: number }>>;
   setShowForm: Dispatch<SetStateAction<boolean>>;
   saveInv: (e: React.FormEvent) => void;
+  // The supplier's own invoice, on a new purchase invoice (optional, 6 Dec 2026)
+  file?: File | null;
+  setFile?: (f: File | null) => void;
 };
 
-export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, saveInv }: Props) {
+export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, saveInv, file, setFile }: Props) {
+  // A fresh form starts with no file picked
+  useEffect(() => { setFile?.(null); }, [setFile]);
   // Which company it's for (cash flow and money owed, 5 Dec 2026)
   const [entities, setEntities] = useState<{ id: number; name: string; archived?: boolean }[]>([]);
   useEffect(() => {
@@ -172,7 +177,7 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
             <div>
               <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Status</label>
               <select className={inp} style={inpStyle} value={invForm.status ?? "draft"} onChange={e => setInvForm(f => ({ ...f, status: e.target.value }))}>
-                {(invForm.type === "sales" ? SALES_STATUSES : PURCHASE_STATUSES).map(s => (
+                {(invForm.type === "sales" ? SALES_STATUSES : PURCHASE_STATUSES).filter(s => s.key !== "void").map(s => (
                   <option key={s.key} value={s.key}>{s.label}</option>
                 ))}
               </select>
@@ -181,6 +186,13 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
               <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Notes</label>
               <textarea rows={2} className={inp} style={inpStyle} value={invForm.notes ?? ""} onChange={e => setInvForm(f => ({ ...f, notes: e.target.value }))} />
             </div>
+            {invForm.type === "purchase" && !invForm.id && setFile && (
+              <div>
+                <label htmlFor="inv-file" className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Their invoice (PDF or photo, optional)</label>
+                <input id="inv-file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" className="text-xs" style={{ color: "var(--psg-muted)" }} onChange={e => setFile(e.target.files?.[0] ?? null)} />
+                {!file && <p className="text-xs mt-1" style={{ color: "#f59e0b" }}>No PDF yet: whoever approves or pays it won&apos;t see the supplier&apos;s own invoice. You can add it later from the invoice.</p>}
+              </div>
+            )}
             <div className="flex gap-3 pt-2">
               <button type="submit" className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>{invForm.id ? "Save" : "Add Invoice"}</button>
               <button type="button" onClick={() => setShowForm(false)} className="border px-4 py-2 rounded text-sm hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>

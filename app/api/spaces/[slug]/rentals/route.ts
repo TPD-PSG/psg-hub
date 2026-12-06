@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     prisma.rentalPackage.findMany({ where: { entityId: space.id, archived: false }, include: { items: { include: { product: { select: { id: true, name: true } } } } }, orderBy: { name: "asc" } }),
     prisma.rentalHire.findMany({
       where: { entityId: space.id, OR: [{ status: { in: ["quote", "confirmed", "out"] } }, { returnDate: { gte: new Date(now.getTime() - 30 * 86_400_000) } }] },
-      include: { lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true } }, charges: { select: { quantity: true, unitPrice: true, sectionId: true } }, sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true } }, production: { select: { id: true, name: true } }, invoice: { select: { id: true, status: true } } },
+      include: { lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true, rateBasis: true } }, charges: { select: { quantity: true, unitPrice: true, sectionId: true } }, sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true } }, production: { select: { id: true, name: true } }, invoice: { select: { id: true, status: true } } },
       orderBy: { outDate: "asc" }, take: 300,
     }),
     prisma.production.findMany({ where: { archived: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }),

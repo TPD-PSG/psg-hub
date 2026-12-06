@@ -88,6 +88,15 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
     if (!isFinite(n) || n < 0 || n > max) return { error: msg };
     data[k] = Math.round(n * 100) / 100;
   }
+  // Charged on the week rate or the day rate (6 Dec 2026), and weeks charged if not its days in whole weeks
+  if ("rateBasis" in b) {
+    if (b.rateBasis != null && b.rateBasis !== "" && b.rateBasis !== "week" && b.rateBasis !== "day") return { error: "Charge by the week rate or the day rate" };
+    data.rateBasis = b.rateBasis || null;
+  } else if (creating) data.rateBasis = "week";
+  if ("chargeWeeks" in b) {
+    if (b.chargeWeeks === null || b.chargeWeeks === "") data.chargeWeeks = null;
+    else { const n = Number(b.chargeWeeks); if (!isFinite(n) || n < 0 || n > 200) return { error: "Weeks charged is 0 to 200" }; data.chargeWeeks = Math.round(n * 100) / 100; }
+  }
   for (const k of ["paymentTerms", "customerPo"] as const) if (k in b) data[k] = text(b[k], 80);
   // The Flex job number, for crew expenses (6 Dec 2026), until Flex is switched off
   if ("flexNumber" in b) { const fx = readFlexNumber(b.flexNumber); if ("error" in fx) return { error: fx.error }; data.flexNumber = fx.value; }
@@ -124,8 +133,14 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
         if (!isFinite(n) || n < 0 || n > 1000) return { error: `${name}: days charged is 0 to 1000` };
         chargeDays = Math.round(n * 100) / 100;
       }
+      let chargeWeeks: number | null = null;
+      if (x?.chargeWeeks != null && x.chargeWeeks !== "") {
+        const n = Number(x.chargeWeeks);
+        if (!isFinite(n) || n < 0 || n > 200) return { error: `${name}: weeks charged is 0 to 200` };
+        chargeWeeks = Math.round(n * 100) / 100;
+      }
       const id = Number(x?.id);
-      sections.push({ id: Number.isInteger(id) && id > 0 ? id : null, name, outDate: o, returnDate: r, chargeDays, sortOrder: i });
+      sections.push({ id: Number.isInteger(id) && id > 0 ? id : null, name, outDate: o, returnDate: r, chargeDays, chargeWeeks, sortOrder: i });
     }
   }
   const sectionAt = (v: unknown): number | null | "bad" => {
@@ -165,13 +180,13 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
   return { data, charges, lines: list, sections, outDate: outDate!, returnDate: returnDate! };
 }
 
-export type SectionIn = { id: number | null; name: string; outDate: Date | null; returnDate: Date | null; chargeDays: number | null; sortOrder: number };
+export type SectionIn = { id: number | null; name: string; outDate: Date | null; returnDate: Date | null; chargeDays: number | null; chargeWeeks?: number | null; sortOrder: number };
 
 /** The sections a save works with: the ones sent, else the hire's own (in order). */
 export async function sectionsFor(hireId: number | null, sent: SectionIn[] | null): Promise<SectionIn[]> {
   if (sent) return sent;
   if (!hireId) return [];
-  return (await prisma.rentalHireSection.findMany({ where: { hireId }, orderBy: { sortOrder: "asc" } })).map(s => ({ id: s.id, name: s.name, outDate: s.outDate, returnDate: s.returnDate, chargeDays: s.chargeDays, sortOrder: s.sortOrder }));
+  return (await prisma.rentalHireSection.findMany({ where: { hireId }, orderBy: { sortOrder: "asc" } })).map(s => ({ id: s.id, name: s.name, outDate: s.outDate, returnDate: s.returnDate, chargeDays: s.chargeDays, chargeWeeks: s.chargeWeeks, sortOrder: s.sortOrder }));
 }
 
 /** Lines with the dates their kit is away, for checking what's free: by section place (as sent) or id (as saved). */
@@ -199,7 +214,7 @@ export async function writeContents(hireId: number, f: { sections: SectionIn[] |
       await tx.rentalHireSection.deleteMany({ where: { hireId, id: { notIn: [...keep] } } });
       ids = [];
       for (const s of f.sections) {
-        const data = { name: s.name, outDate: s.outDate, returnDate: s.returnDate, chargeDays: s.chargeDays, sortOrder: s.sortOrder };
+        const data = { name: s.name, outDate: s.outDate, returnDate: s.returnDate, chargeDays: s.chargeDays, chargeWeeks: s.chargeWeeks ?? null, sortOrder: s.sortOrder };
         ids.push(s.id != null && keep.has(s.id) ? (await tx.rentalHireSection.update({ where: { id: s.id }, data })).id : (await tx.rentalHireSection.create({ data: { ...data, hireId } })).id);
       }
     } else ids = (await tx.rentalHireSection.findMany({ where: { hireId }, orderBy: { sortOrder: "asc" }, select: { id: true } })).map(s => s.id);
@@ -224,6 +239,7 @@ export async function withRates(lines: LineIn[]) {
     weekRate: l.weekRate !== undefined ? l.weekRate : rates.get(l.productId)?.weekRate ?? null,
     unitPrice: l.accessoryOf != null ? 0 : l.unitPrice ?? null, discountPct: l.accessoryOf != null ? null : l.discountPct ?? null,
     accessoryOf: l.accessoryOf ?? null, // accessories go free with their product
+    rateBasis: l.rateBasis ?? null,
   }));
 }
 
@@ -232,7 +248,7 @@ type LineWithProduct = { productId: number; quantity: number; sectionId: number 
 /** A hire as the API sends it (to PSG staff): with its money, margin by section, and what it's short of */
 export async function hireOut<T extends Omit<HireForTotals, "lines"> & { id: number; entityId: number; outDate: Date; returnDate: Date; sections: SectionDates[]; lines: (HireForTotals["lines"][number] & LineWithProduct)[] }>(h: T) {
   const lines = h.lines.map(l => ({ ...l, weightKg: l.product.weightKg }));
-  const secs: SectionIn[] = h.sections.map((s, i) => ({ id: s.id, name: s.name ?? "", outDate: s.outDate ? new Date(s.outDate) : null, returnDate: s.returnDate ? new Date(s.returnDate) : null, chargeDays: s.chargeDays ?? null, sortOrder: i }));
+  const secs: SectionIn[] = h.sections.map((s, i) => ({ id: s.id, name: s.name ?? "", outDate: s.outDate ? new Date(s.outDate) : null, returnDate: s.returnDate ? new Date(s.returnDate) : null, chargeDays: s.chargeDays ?? null, chargeWeeks: s.chargeWeeks ?? null, sortOrder: i }));
   const versions = (h as { versions?: { number: number; fingerprint: string }[] }).versions;
   // Changed since the latest quote version (to send it again as the next one)
   const quoteChanged = versions ? changedSince(h as unknown as Parameters<typeof changedSince>[0], versions) : null;

@@ -5,13 +5,13 @@
 // price per section when the hire says so. Never shows internal notes or what anything costs us.
 import { buildQuotePDF, PSG_SALES_BRAND, type QuoteForPdf } from "@/lib/quotePdf";
 import { fetchLogoAsset } from "@/lib/exports";
-import { hireTotals, hasOwnDates, type PricedLine, type SectionDates } from "@/lib/rentals";
+import { hireTotals, hasOwnDates, chargedFor, plural, type PricedLine, type SectionDates } from "@/lib/rentals";
 import { fmtDate } from "@/lib/format";
 import { displayOrder } from "@/lib/rentalAccessories";
 
 export type HireForPdf = {
   number: string; title: string; status: string; clientName: string | null; clientEmail: string | null;
-  outDate: string; returnDate: string; chargeDays: number | null; discountPct: number | null; vatRate: number;
+  outDate: string; returnDate: string; chargeDays: number | null; chargeWeeks?: number | null; rateBasis?: string | null; discountPct: number | null; vatRate: number;
   paymentTerms: string | null; customerPo: string | null; delivery: string | null; deliveryTo: string | null;
   validUntil: string | null; terms: string | null; quoteSentAt: string | null; createdAt: string;
   createdBy: { name: string } | null; production: { name: string } | null;
@@ -25,7 +25,7 @@ const short = (iso: Date | string) => new Date(iso).toLocaleDateString("en-GB", 
 
 export function hireToQuote(h: HireForPdf): QuoteForPdf {
   const t = hireTotals(h);
-  const daysLabel = `${t.days} day${t.days === 1 ? "" : "s"}`;
+  const daysLabel = h.rateBasis === "week" ? plural(t.weeks, "week") : plural(t.days, "day");
   const lines: QuoteForPdf["lines"] = [];
   const secs = h.sections ?? [];
   // Each product with its accessories straight under it; an accessory is free and shows no price
@@ -44,7 +44,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
         if ((l.sectionId != null && label.has(l.sectionId) ? l.sectionId : null) !== sid) return;
         const p = t.priced[i], sec = head(sid) ?? "Kit";
         if (l.accessoryOf != null) { lines.push(accLine(l, sec)); return; }
-        lines.push({ section: sec, description: `${l.product.name}${l.note ? ` (${l.note})` : ""} · ${p.days} day${p.days === 1 ? "" : "s"}`, quantity: l.quantity, unit: "each", unitCost: 0, unitPrice: p.each, kind: "kit" });
+        lines.push({ section: sec, description: `${l.product.name}${l.note ? ` (${l.note})` : ""} · ${chargedFor(p)}`, quantity: l.quantity, unit: "each", unitCost: 0, unitPrice: p.each, kind: "kit" });
         if (p.off) lines.push({ section: sec, description: `Discount on ${l.product.name} (${l.discountPct}%)`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -p.off, kind: "discount" });
       });
       for (const c of h.charges) {
@@ -57,7 +57,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
   } else order.forEach(i => {
     const l = h.lines[i], p = t.priced[i];
     if (l.accessoryOf != null) { const m = mainOf(l); lines.push(accLine(l, (m ?? l).product.category || "Kit")); return; }
-    lines.push({ section: l.product.category || "Kit", description: `${l.product.name}${l.note ? ` (${l.note})` : ""} · ${daysLabel}`, quantity: l.quantity, unit: "each", unitCost: 0, unitPrice: p.each, kind: "kit" });
+    lines.push({ section: l.product.category || "Kit", description: `${l.product.name}${l.note ? ` (${l.note})` : ""} · ${chargedFor(p)}`, quantity: l.quantity, unit: "each", unitCost: 0, unitPrice: p.each, kind: "kit" });
     if (p.off) lines.push({ section: l.product.category || "Kit", description: `Discount on ${l.product.name} (${l.discountPct}%)`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -p.off, kind: "discount" });
   });
   // The hire's discount sits on its own after the kit (no heading of its own)

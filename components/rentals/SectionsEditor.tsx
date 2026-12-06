@@ -5,7 +5,7 @@
 // they cost us), and its total, cost, margin and weight.
 import { useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
-import { hireDays, overlaps } from "@/lib/rentals";
+import { hireDays, overlaps, weeksFor } from "@/lib/rentals";
 import { input, label as lbl, muted } from "@/lib/twsUi";
 import LineEditor, { type EditLine } from "./LineEditor";
 import KitPicker from "./KitPicker";
@@ -13,25 +13,30 @@ import { addWithAccessories, setMainQuantity, withItsAccessories, type Accessori
 import { gbp, type Product, type Pkg } from "./format";
 import CrewLineRow, { blankCrewLine, type CrewLineForm, type CrewRatePick } from "./CrewLineRow";
 
-export type SecForm = { id?: number; name: string; ownDates: boolean; outDate: string; returnDate: string; chargeDays: string };
+export type SecForm = { id?: number; name: string; ownDates: boolean; outDate: string; returnDate: string; chargeDays: string; chargeWeeks?: string };
 export type ChargeForm = { description: string; quantity: string; unitPrice: string; unitCost: string; section: number | null; crew?: CrewLineForm };
 export type SecLine = EditLine & { section?: number | null };
 export type Group = { sectionId: number | null; kit: number; discount: number; charges: number; net: number; cost: number; margin: number; marginPct: number | null; weightKg: number };
 export type CrewCharge = { description: string; quantity: number; unitPrice: number; unitCost?: number | null; section: number | null; crewRole?: string | null; note?: string };
 
-export const blankSection = (name: string): SecForm => ({ name, ownDates: false, outDate: "", returnDate: "", chargeDays: "" });
+export const blankSection = (name: string): SecForm => ({ name, ownDates: false, outDate: "", returnDate: "", chargeDays: "", chargeWeeks: "" });
 const validOwn = (s: SecForm) => s.ownDates && !!s.outDate && !!s.returnDate && s.returnDate >= s.outDate;
-/** A section's dates (its own when they're set, else the hire's) and the days its kit is charged for. */
-export function windowOf(s: SecForm | undefined, hire: { outDate: string; returnDate: string; days: number }) {
-  if (s && validOwn(s)) return { outDate: s.outDate, returnDate: s.returnDate, days: s.chargeDays.trim() !== "" ? Math.max(0, Number(s.chargeDays) || 0) : hireDays(s.outDate, s.returnDate) };
-  return { outDate: hire.outDate, returnDate: hire.returnDate, days: s && s.chargeDays.trim() !== "" ? Math.max(0, Number(s.chargeDays) || 0) : hire.days };
+export type HireWindow = { outDate: string; returnDate: string; days: number; weeks: number; basis: string | null };
+const typed = (v: string | undefined) => (v != null && v.trim() !== "" ? Math.max(0, Number(v) || 0) : null);
+/** A section's dates (its own when they're set, else the hire's) and the days and weeks its kit is
+ *  charged for: as typed, else its own days (in whole weeks), else the hire's. */
+export function windowOf(s: SecForm | undefined, hire: HireWindow) {
+  const own = !!s && validOwn(s);
+  const days = typed(s?.chargeDays) ?? (own ? hireDays(s!.outDate, s!.returnDate) : hire.days);
+  const weeks = typed(s?.chargeWeeks) ?? (own || typed(s?.chargeDays) != null ? weeksFor(days) : hire.weeks);
+  return own ? { outDate: s!.outDate, returnDate: s!.returnDate, days, weeks } : { outDate: hire.outDate, returnDate: hire.returnDate, days, weeks };
 }
 export const marginText = (g: Pick<Group, "margin" | "marginPct">) => `${gbp(g.margin)}${g.marginPct != null ? ` (${g.marginPct}%)` : ""}`;
 export const kg = (n: number) => `${n.toLocaleString("en-GB", { maximumFractionDigits: 1 })} kg`;
 
 type Props = {
   S: string; hireId?: number; closed: boolean;
-  hire: { outDate: string; returnDate: string; days: number };
+  hire: HireWindow;
   products: Product[]; packages: Pkg[]; free: Map<number, number> | null;
   sections: SecForm[]; lines: SecLine[]; charges: ChargeForm[]; crewCharges: CrewCharge[]; groups: Group[]; crewRates: CrewRatePick[];
   onChange: (p: { sections?: SecForm[]; lines?: SecLine[]; charges?: ChargeForm[] }) => void;
@@ -177,15 +182,16 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
               </div>
             </div>
             {s.ownDates ? (
-              <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">
+              <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
                 <div><label style={lbl} htmlFor={`${id}-out`}>Its kit goes out</label><input id={`${id}-out`} type="date" style={input} min={hire.outDate} max={hire.returnDate} value={s.outDate} onChange={e => setSec(i, { outDate: e.target.value })} /></div>
                 <div><label style={lbl} htmlFor={`${id}-back`}>Comes back</label><input id={`${id}-back`} type="date" style={input} min={s.outDate || hire.outDate} max={hire.returnDate} value={s.returnDate} onChange={e => setSec(i, { returnDate: e.target.value })} /></div>
                 <div><label style={lbl} htmlFor={`${id}-days`}>Days charged</label><input id={`${id}-days`} style={input} inputMode="decimal" placeholder={validOwn(s) ? String(hireDays(s.outDate, s.returnDate)) : ""} value={s.chargeDays} onChange={e => setSec(i, { chargeDays: e.target.value })} /></div>
+                <div><label style={lbl} htmlFor={`${id}-weeks`}>Weeks charged</label><input id={`${id}-weeks`} style={input} inputMode="decimal" placeholder={String(weeksFor(w.days))} value={s.chargeWeeks ?? ""} onChange={e => setSec(i, { chargeWeeks: e.target.value })} /></div>
                 {own && <p className="col-span-full text-xs" style={{ color: "var(--tws-bad-ink)" }}>Its kit can&apos;t come back before it goes out.</p>}
               </div>
-            ) : <p className="text-xs" style={muted}>On the hire&apos;s dates: {w.days} day{w.days === 1 ? "" : "s"} charged.</p>}
+            ) : <p className="text-xs" style={muted}>On the hire&apos;s dates: {hire.basis === "week" ? `${w.weeks} week${w.weeks === 1 ? "" : "s"}` : `${w.days} day${w.days === 1 ? "" : "s"}`} charged.</p>}
             <fieldset disabled={closed} className="contents">
-              <LineEditor products={products} packages={packages} lines={lines.filter(l => l.section === i)} free={freeFor(i)} needOf={needOf(i)} pricing={{ days: w.days }}
+              <LineEditor products={products} packages={packages} lines={lines.filter(l => l.section === i)} free={freeFor(i)} needOf={needOf(i)} pricing={{ days: w.days, weeks: w.weeks, basis: hire.basis }}
                 onChange={next => setLinesOf(i, next)} label={`Kit in ${s.name || `section ${i + 1}`}`} noPicker accessories
                 moveTo={sections.length > 1 ? { options: names.map((n, j) => ({ value: j, label: n })).filter(o => o.value !== i), onMove: (n, to) => moveLine(i, n, to) } : undefined}
                 drag={sections.length > 1 ? { from: i } : undefined} />

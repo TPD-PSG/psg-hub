@@ -25,13 +25,13 @@ export async function clientHires(clientId: number) {
     where: { clientId, ...clientCanSee },
     select: {
       id: true, number: true, title: true, status: true, clientName: true, clientEmail: true, outDate: true, returnDate: true,
-      chargeDays: true, discountPct: true, vatRate: true, paymentTerms: true, customerPo: true, delivery: true, deliveryTo: true,
+      chargeDays: true, chargeWeeks: true, rateBasis: true, discountPct: true, vatRate: true, paymentTerms: true, customerPo: true, delivery: true, deliveryTo: true,
       validUntil: true, terms: true, quoteSentAt: true, createdAt: true, requestedAt: true, acceptedAt: true, acceptedBy: true,
       createdBy: { select: { name: true } }, production: { select: { name: true } },
       entity: { select: { name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true, rentalTerms: true } },
-      lines: { orderBy: { sortOrder: "asc" }, select: { quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, note: true, sectionId: true, product: { select: { name: true, category: true } } } },
+      lines: { orderBy: { sortOrder: "asc" }, select: { quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, rateBasis: true, note: true, sectionId: true, product: { select: { name: true, category: true } } } },
       charges: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitPrice: true, sectionId: true, crewRole: true } }, // never what it costs us
-      sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true } }, pdfDetail: true,
+      sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true } }, pdfDetail: true,
     },
     orderBy: { outDate: "desc" },
   });
@@ -58,11 +58,11 @@ export async function clientHires(clientId: number) {
 }
 
 type Snap = {
-  title: string; clientName: string | null; clientEmail: string | null; outDate: string; returnDate: string; chargeDays: number | null; discountPct: number | null; vatRate: number;
+  title: string; clientName: string | null; clientEmail: string | null; outDate: string; returnDate: string; chargeDays: number | null; chargeWeeks?: number | null; rateBasis?: string | null; discountPct: number | null; vatRate: number;
   paymentTerms: string | null; customerPo: string | null; delivery: string | null; deliveryTo: string | null; validUntil: string | null; terms: string | null; pdfDetail: string | null;
   production: { name: string } | null; createdBy: { name: string | null } | null;
-  sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[];
-  lines: { quantity: number; dayRate: number | null; weekRate: number | null; unitPrice: number | null; discountPct: number | null; note: string | null; sectionId: number | null; product: { name: string; category: string | null } }[];
+  sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null; chargeWeeks?: number | null }[];
+  lines: { quantity: number; dayRate: number | null; weekRate: number | null; unitPrice: number | null; discountPct: number | null; rateBasis?: string | null; note: string | null; sectionId: number | null; product: { name: string; category: string | null } }[];
   charges: { description: string; quantity: number; unitPrice: number; sectionId: number | null; crewRole?: string | null }[];
 };
 /** A sent version's content in the shape the client sees: only what was on the quote, never our costs. */
@@ -70,11 +70,11 @@ function asSent(json: string) {
   const s = JSON.parse(json) as Snap;
   const d = (x: string | null | undefined) => (x ? new Date(x) : null);
   return {
-    title: s.title, clientName: s.clientName, clientEmail: s.clientEmail, outDate: new Date(s.outDate), returnDate: new Date(s.returnDate), chargeDays: s.chargeDays, discountPct: s.discountPct, vatRate: s.vatRate,
+    title: s.title, clientName: s.clientName, clientEmail: s.clientEmail, outDate: new Date(s.outDate), returnDate: new Date(s.returnDate), chargeDays: s.chargeDays, chargeWeeks: s.chargeWeeks ?? null, rateBasis: s.rateBasis ?? null, discountPct: s.discountPct, vatRate: s.vatRate,
     paymentTerms: s.paymentTerms, customerPo: s.customerPo, delivery: s.delivery, deliveryTo: s.deliveryTo, validUntil: d(s.validUntil), terms: s.terms, pdfDetail: s.pdfDetail,
     production: s.production ? { name: s.production.name } : null, createdBy: s.createdBy ? { name: s.createdBy.name } : null,
-    sections: s.sections.map(x => ({ id: x.id, name: x.name, outDate: d(x.outDate), returnDate: d(x.returnDate), chargeDays: x.chargeDays })),
-    lines: s.lines.map(l => ({ quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate, unitPrice: l.unitPrice, discountPct: l.discountPct, note: l.note, sectionId: l.sectionId, product: { name: l.product.name, category: l.product.category } })),
+    sections: s.sections.map(x => ({ id: x.id, name: x.name, outDate: d(x.outDate), returnDate: d(x.returnDate), chargeDays: x.chargeDays, chargeWeeks: x.chargeWeeks ?? null })),
+    lines: s.lines.map(l => ({ quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate, unitPrice: l.unitPrice, discountPct: l.discountPct, rateBasis: l.rateBasis ?? null, note: l.note, sectionId: l.sectionId, product: { name: l.product.name, category: l.product.category } })),
     charges: s.charges.map(c => ({ description: c.description, quantity: c.quantity, unitPrice: c.unitPrice, sectionId: c.sectionId, crewRole: c.crewRole ?? null })),
   };
 }

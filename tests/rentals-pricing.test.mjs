@@ -18,6 +18,25 @@ export default () => run("rentals-pricing", async ({ db, users, login, results }
     ok(L.chargedDays({ chargeDays: 2, outDate: "2027-01-01", returnDate: "2027-01-05" }) === 2 && L.chargedDays({ chargeDays: null, outDate: "2027-01-01", returnDate: "2027-01-05" }) === 5, "days charged: as set, else every day away");
     const t = L.hireTotals({ outDate: "2027-03-01", returnDate: "2027-03-03", discountPct: 10, vatRate: 20, lines: [{ quantity: 4, dayRate: 85 }, { quantity: 10, dayRate: 2, discountPct: 50 }], charges: [{ quantity: 1, unitPrice: 150 }] });
     ok(t.kit === 1050 && t.hireDiscount === 105 && t.net === 1095 && t.vat === 219 && t.gross === 1314, "totals: kit after line discounts, hire discount off the kit only, charges, then VAT");
+    // Week rate or day rate, as Flex shows it (6 Dec 2026)
+    const wk = { quantity: 1, dayRate: 5, weekRate: 24 };
+    let lp = L.linePrice(wk, 3, { basis: "week" });
+    ok(lp.each === 24 && lp.charge.basis === "week" && lp.charge.rate === 24 && lp.charge.units === 1, "on the week rate, 3 days is one week at the week rate");
+    ok(L.linePrice(wk, 9, { basis: "week" }).each === 48 && L.linePrice(wk, 9, { basis: "week", weeks: 1 }).each === 24, "9 days is 2 weeks, unless the hire says how many weeks");
+    lp = L.linePrice(wk, 3, { basis: "day" });
+    ok(lp.each === 15 && lp.charge.basis === "day" && lp.charge.units === 3, "on the day rate, 3 days is 3 × the day rate");
+    ok(L.linePrice({ ...wk, rateBasis: "day" }, 3, { basis: "week" }).each === 15, "a line can be charged by the day on a week-rate hire");
+    lp = L.linePrice({ quantity: 1, dayRate: 2, weekRate: null }, 3, { basis: "week" });
+    ok(lp.each === 6 && lp.charge.basis === "day", "a line with no week rate falls back to its day rate");
+    lp = L.linePrice({ quantity: 1, dayRate: null, weekRate: 30 }, 3, { basis: "day" });
+    ok(lp.each === 30 && lp.charge.basis === "week", "a line with no day rate falls back to its week rate");
+    ok(L.linePrice(wk, 9).each === L.rateFor(9, 5, 24) && L.linePrice(wk, 9).charge.basis === "mixed", "hires from before keep the older rule (full weeks, then days)");
+    ok(L.linePrice({ ...wk, unitPrice: 10 }, 9, { basis: "week" }).charge.basis === "own", "our own price still wins");
+    ok(L.chargeText(L.linePrice(wk, 3, { basis: "week" }).charge, n => `£${n.toFixed(2)}`) === "Week rate £24.00 × 1 wk" && L.chargeText(L.linePrice(wk, 3, { basis: "day" }).charge, n => `£${n.toFixed(2)}`) === "Day rate £5.00 × 3 days", "the line reads like Flex: rate × weeks or days");
+    ok(L.weeksFor(1) === 1 && L.weeksFor(7) === 1 && L.weeksFor(8) === 2 && L.weeksFor(0) === 1, "weeks charged: days ÷ 7 rounded up, at least one");
+    const ev = L.hireTotals({ rateBasis: "week", outDate: "2027-03-01", returnDate: "2027-03-20", vatRate: 0, sections: [{ id: 1, name: "A", outDate: "2027-03-01", returnDate: "2027-03-03" }, { id: 2, name: "B", chargeWeeks: 4 }],
+      lines: [{ ...wk, sectionId: 1 }, { ...wk, sectionId: 2 }, { ...wk }], charges: [] });
+    ok(ev.weeks === 3 && ev.priced[0].each === 24 && ev.priced[1].each === 96 && ev.priced[2].each === 72, "sections: their own dates in whole weeks, or weeks as set, else the hire's");
     const iss = new Date("2027-01-10T00:00:00Z"), out = new Date("2027-02-01T00:00:00Z");
     ok(L.invoiceDue("30 days", iss, out).toISOString().startsWith("2027-02-09") && L.invoiceDue("In advance", iss, out).toISOString().startsWith("2027-02-01") && L.invoiceDue(null, iss, out).toISOString().startsWith("2027-02-09"),
       "invoice due: '30 days' after issue, 'In advance' by the day it goes out, else 30 days");
@@ -33,7 +52,7 @@ export default () => run("rentals-pricing", async ({ db, users, login, results }
     ok((await send(m, `${S}/hires`, "POST", { title: "X", outDate: "2027-04-01", returnDate: "2027-04-02", lines: [{ productId: mega.id, quantity: 1, discountPct: 101 }] })).status === 400, "a line's discount is 0 to 100%");
     let r = await send(m, `${S}/hires`, "POST", {
       title: "Lowry gala", clientName: "The Lowry", clientEmail: "events@lowry.example", outDate: "2027-04-01", returnDate: "2027-04-09",
-      chargeDays: 8, discountPct: 10, vatRate: 20, paymentTerms: "30 days", customerPo: "PO-778", delivery: "delivery", deliveryTo: "Pier 8, Salford", validUntil: "2027-03-15", terms: "Damage charged at replacement cost.",
+      chargeDays: 8, rateBasis: null, discountPct: 10, vatRate: 20, paymentTerms: "30 days", customerPo: "PO-778", delivery: "delivery", deliveryTo: "Pier 8, Salford", validUntil: "2027-03-15", terms: "Damage charged at replacement cost.",
       lines: [{ productId: mega.id, quantity: 4 }, { productId: cable.id, quantity: 10, unitPrice: 5 }],
       charges: [{ description: "Delivery and collection", quantity: 1, unitPrice: 180 }],
     });
@@ -43,6 +62,22 @@ export default () => run("rentals-pricing", async ({ db, users, login, results }
     ok(gala.totals.days === 8 && gala.totals.kit === 1410 && gala.totals.hireDiscount === 141 && gala.totals.net === 1449 && gala.totals.gross === 1738.8, `the hire's totals come back with it (net £${gala.totals.net})`);
     let list = await json(await m(S));
     ok(list.hires.find(h => h.id === gala.id)?.net === 1449, "the hire list carries each hire's value");
+    // New hires charge by the week rate; weeks charged can be set
+    ok((await send(m, `${S}/hires`, "POST", { title: "X", outDate: "2027-04-01", returnDate: "2027-04-02", rateBasis: "month" })).status === 400, "charging is by the week or the day");
+    ok((await send(m, `${S}/hires`, "POST", { title: "X", outDate: "2027-04-01", returnDate: "2027-04-02", lines: [{ productId: mega.id, quantity: 1, rateBasis: "hour" }] })).status === 400, "and so is a line's");
+    r = await send(m, `${S}/hires`, "POST", { title: "Week hire", outDate: "2027-05-01", returnDate: "2027-05-10", lines: [{ productId: mega.id, quantity: 2 }, { productId: cable.id, quantity: 10, rateBasis: "day" }] });
+    let wh = await json(r);
+    // 10 days → 2 weeks × £255 × 2 = 1020; cable £2 × 10 days × 10 = 200
+    ok(r.status === 201 && wh.rateBasis === "week" && wh.totals.weeks === 2 && wh.totals.kit === 1220 && wh.lines[1].rateBasis === "day", `a new hire charges by the week rate, a line by the day if asked (kit £${wh.totals.kit})`);
+    wh = await json(await send(m, `/api/rentals/hires/${wh.id}`, "PATCH", { chargeWeeks: 1 }));
+    ok(wh.chargeWeeks === 1 && wh.totals.kit === 710, "weeks charged can be set on the hire");
+    wh = await json(await send(m, `/api/rentals/hires/${wh.id}`, "PATCH", { rateBasis: "day" }));
+    ok(wh.totals.kit === 1900, "and the hire can switch to the day rate");
+    const dupe = await json(await send(m, `/api/rentals/hires/${wh.id}/duplicate`, "POST", { title: "Copy", outDate: "2027-06-01" }));
+    const dupeHire = dupe.id ? await db.rentalHire.findUnique({ where: { id: dupe.id }, include: { lines: { orderBy: { sortOrder: "asc" } } } }) : null;
+    ok(dupeHire?.rateBasis === "day" && dupeHire?.chargeWeeks === 1 && dupeHire?.lines[1].rateBasis === "day", "a copy keeps how it's charged");
+    const pdfT = L.hireTotals({ ...wh, rateBasis: "week" });
+    ok(L.chargedFor(pdfT.priced[0]) === "1 week at £255.00/week" && L.chargedFor(pdfT.priced[1]) === "10 days at £2.00/day" && L.chargedFor({ charge: { basis: "mixed", rate: null, units: 9 }, days: 9 }) === "9 days", "the PDF says what each line is charged for");
     r = await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { quoteSent: true });
     ok(!!(await json(r)).quoteSentAt, "a quote is marked as sent");
 

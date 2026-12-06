@@ -83,7 +83,7 @@ export async function unitBarcodes(b: Record<string, unknown>, prefixFrom: strin
 }
 
 /** Package or hire lines: [{ productId, quantity }], each product from this company's kit. */
-export type LineIn = { productId: number; quantity: number; note: string | null; dayRate?: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; section?: number | null; accessoryOf?: number | null };
+export type LineIn = { productId: number; quantity: number; note: string | null; dayRate?: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; section?: number | null; accessoryOf?: number | null; rateBasis?: string | null };
 const optNum = (l: Record<string, unknown>, k: string, max: number): number | null | undefined | "bad" => {
   if (!l || !(k in l)) return undefined;
   if (l[k] === null || l[k] === "") return null;
@@ -103,6 +103,11 @@ export async function lineList(raw: unknown, entityId: number, max = 300): Promi
       const v = optNum(l, k, mx);
       if (v === "bad") return { error: msg };
       if (v !== undefined) extra[k] = v;
+    }
+    // On a hire: this line charged on the week or day rate whatever the hire's (6 Dec 2026)
+    if ("rateBasis" in l) {
+      if (l.rateBasis != null && l.rateBasis !== "" && l.rateBasis !== "week" && l.rateBasis !== "day") return { error: "A line is charged by the week or the day" };
+      extra.rateBasis = (l.rateBasis as string) || null;
     }
     // On a hire: the event-quote section it's in, by its place in the hire's list of sections
     if (l.section != null && l.section !== "") {

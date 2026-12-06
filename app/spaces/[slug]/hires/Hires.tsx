@@ -6,14 +6,14 @@
 // split into sections (3 Dec 2026), each with its own kit, charges, dates if it needs them, and margin.
 import { useEffect, useMemo, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { hireDays, hireTotals } from "@/lib/rentals";
+import { hireDays, hireTotals, weeksFor } from "@/lib/rentals";
 import { downloadHirePDF, hirePdfUrl, type HireForPdf } from "@/lib/hirePdf";
 import { fmtDate } from "@/lib/format";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip, api } from "@/components/rentals/shared";
 import { gbp, day, todayIso, addDays, HIRE_TONE, HIRE_LABEL, type RentalsData, type HireRow } from "@/components/rentals/format";
 import LineEditor from "@/components/rentals/LineEditor";
-import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm } from "@/components/rentals/SectionsEditor";
+import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm, type HireWindow } from "@/components/rentals/SectionsEditor";
 import CrewJobs from "@/components/CrewJobs";
 import HireCosts from "@/components/rentals/HireCosts";
 import CrewLineRow, { blankCrewLine, chargeQty, type CrewRatePick } from "@/components/rentals/CrewLineRow";
@@ -29,7 +29,7 @@ type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDe
   versions: Version[]; quoteChanged: boolean | null; copiedFrom: string | null; acceptedVersion: number | null;
   subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null; costId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null }[];
   costs?: { quantity: number; unitCost: number; sectionId: number | null }[]; // travel and stay, for the margin
-  sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null }[]; pdfDetail: string };
+  sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null; chargeWeeks?: number | null }[]; pdfDetail: string };
 type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; sectionId?: number | null; product: { id: number; name: string } | null; financeFlag?: Flag | null };
 type Version = { id: number; number: number; netAmount: number; grossAmount: number; sentAt: string | null; note: string | null; createdAt: string; createdBy: { name: string } | null };
 const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
@@ -37,7 +37,7 @@ const offline = () => { void alertDialog(OFFLINE); return null; };
 const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered", received: "Received", returned: "Sent back" };
 type Charge = ChargeForm;
 type Form = { id?: number; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
-  chargeDays: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
+  chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
   sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
@@ -47,7 +47,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
   const { space, products, packages, productions } = data;
   const S = `/api/spaces/${space.slug}/rentals`;
   const fresh = (event = false): Form => ({ status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
-    chargeDays: "", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: [],
+    chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: [],
     sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
   const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent) : null);
   const [shorts, setShorts] = useState<Short[]>([]);
@@ -74,12 +74,12 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
   const toForm = (h: Full): Form => {
     const at = (sid: number | null | undefined) => { const i = sid == null ? -1 : h.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
     return { id: h.id, status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
-      lines: h.lines.map(l => ({ productId: l.productId, accessoryOf: l.accessoryOf ?? null, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, note: l.note, section: at(l.sectionId) })),
-      chargeDays: str(h.chargeDays), discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", flexNumber: h.flexNumber ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
+      lines: h.lines.map(l => ({ productId: l.productId, accessoryOf: l.accessoryOf ?? null, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, rateBasis: l.rateBasis ?? null, note: l.note, section: at(l.sectionId) })),
+      chargeDays: str(h.chargeDays), chargeWeeks: str(h.chargeWeeks), rateBasis: h.rateBasis ?? "", discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", flexNumber: h.flexNumber ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
       validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
       charges: h.charges.filter(c => !c.crewJobId && !c.costId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId),
         ...(c.crewRole ? { crew: { role: c.crewRole, people: str(c.crewPeople ?? 1), days: str(c.crewDays ?? 1) } } : {}) })),
-      sections: h.sections.map(x => ({ id: x.id, name: x.name, ownDates: !!(x.outDate && x.returnDate), outDate: x.outDate?.slice(0, 10) ?? "", returnDate: x.returnDate?.slice(0, 10) ?? "", chargeDays: str(x.chargeDays) })),
+      sections: h.sections.map(x => ({ id: x.id, name: x.name, ownDates: !!(x.outDate && x.returnDate), outDate: x.outDate?.slice(0, 10) ?? "", returnDate: x.returnDate?.slice(0, 10) ?? "", chargeDays: str(x.chargeDays), chargeWeeks: str(x.chargeWeeks) })),
       pdfDetail: h.pdfDetail ?? "lines" };
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- opens the hire named in the link, once
@@ -109,11 +109,12 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     ...(c.costId ? { note: "from Travel and stay below" } : {}) })) : [];
   // The money as the form stands (the same rules the server and PDF use); sections by their place in the list
   const charged = form && form.chargeDays.trim() !== "" ? Math.max(0, Number(form.chargeDays) || 0) : days;
-  const hireWin = { outDate: form?.outDate || todayIso(), returnDate: form?.returnDate || todayIso(), days: charged };
+  const weeksCharged = form && form.chargeWeeks.trim() !== "" ? Math.max(0, Number(form.chargeWeeks) || 0) : weeksFor(charged);
+  const hireWin: HireWindow = { outDate: form?.outDate || todayIso(), returnDate: form?.returnDate || todayIso(), days: charged, weeks: weeksCharged, basis: form?.rateBasis || null };
   const totals = form ? hireTotals({
-    chargeDays: charged, outDate: hireWin.outDate, returnDate: hireWin.returnDate, discountPct: Number(form.discountPct) || null, vatRate: Number(form.vatRate) || 0,
-    sections: form.sections.map((x, i) => ({ id: i, name: x.name, chargeDays: windowOf(x, hireWin).days })),
-    lines: form.lines.map(l => ({ quantity: l.quantity, unitPrice: l.unitPrice, discountPct: l.discountPct, sectionId: l.section ?? null, weightKg: products.find(p => p.id === l.productId)?.weightKg ?? null,
+    chargeDays: charged, chargeWeeks: weeksCharged, rateBasis: form.rateBasis || null, outDate: hireWin.outDate, returnDate: hireWin.returnDate, discountPct: Number(form.discountPct) || null, vatRate: Number(form.vatRate) || 0,
+    sections: form.sections.map((x, i) => { const w = windowOf(x, hireWin); return { id: i, name: x.name, chargeDays: w.days, chargeWeeks: w.weeks }; }),
+    lines: form.lines.map(l => ({ quantity: l.quantity, unitPrice: l.unitPrice, rateBasis: l.rateBasis ?? null, discountPct: l.discountPct, sectionId: l.section ?? null, weightKg: products.find(p => p.id === l.productId)?.weightKg ?? null,
       dayRate: l.dayRate !== undefined ? l.dayRate : products.find(p => p.id === l.productId)?.dayRate ?? null, weekRate: l.weekRate !== undefined ? l.weekRate : products.find(p => p.id === l.productId)?.weekRate ?? null })),
     charges: [...form.charges.map(c => ({ quantity: chargeQty(c), unitPrice: Number(c.unitPrice) || 0, unitCost: c.unitCost.trim() === "" ? null : Number(c.unitCost) || 0, sectionId: c.section })),
       ...crewCharges.map(c => ({ quantity: c.quantity, unitPrice: c.unitPrice, unitCost: c.unitCost ?? null, sectionId: c.section }))],
@@ -121,8 +122,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     costs: form.id && full?.id === form.id ? (full.costs ?? []).map(x => ({ quantity: x.quantity, unitCost: x.unitCost, sectionId: secAt(x.sectionId) })) : [],
   }) : null;
   const body = (f: Form) => ({ title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, productionId: f.productionId || null, outDate: f.outDate, returnDate: f.returnDate, notes: f.notes,
-    sections: f.sections.map(x => ({ id: x.id ?? null, name: x.name, outDate: x.ownDates ? x.outDate : null, returnDate: x.ownDates ? x.returnDate : null, chargeDays: x.chargeDays })), pdfDetail: f.pdfDetail,
-    ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo, flexNumber: f.flexNumber,
+    sections: f.sections.map(x => ({ id: x.id ?? null, name: x.name, outDate: x.ownDates ? x.outDate : null, returnDate: x.ownDates ? x.returnDate : null, chargeDays: x.chargeDays, chargeWeeks: x.chargeWeeks ?? "" })), pdfDetail: f.pdfDetail,
+    ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, chargeWeeks: f.chargeWeeks, rateBasis: f.rateBasis || null, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo, flexNumber: f.flexNumber,
     delivery: f.delivery, deliveryTo: f.deliveryTo, validUntil: f.validUntil, terms: f.terms,
     charges: f.charges.filter(c => (c.crew ? c.crew.role.trim() : c.description.trim())).map(c => (c.crew
       ? { crewRole: c.crew.role, crewPeople: c.crew.people || 1, crewDays: c.crew.days || 1, unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section }
@@ -290,19 +291,27 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
             <p className="text-sm" style={muted}>{days ? `${days} day${days === 1 ? "" : "s"} away, counting the day it goes and the day it\u2019s back.` : "The kit can\u2019t come back before it goes out."}</p>
 
             <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-              <div><label style={lbl} htmlFor="h-days">Days charged</label><input id="h-days" style={input} inputMode="decimal" placeholder={String(days || "")} {...set("chargeDays")} /></div>
+              <div><label style={lbl} htmlFor="h-basis">Charge by</label>
+                <select id="h-basis" style={input} {...set("rateBasis")}>
+                  {form.rateBasis === "" && <option value="">Weeks, then days</option>}
+                  <option value="week">Week rate</option><option value="day">Day rate</option></select></div>
+              {form.rateBasis === "week"
+                ? <div><label style={lbl} htmlFor="h-weeks">Weeks charged</label><input id="h-weeks" style={input} inputMode="decimal" placeholder={String(weeksFor(charged))} {...set("chargeWeeks")} /></div>
+                : <div><label style={lbl} htmlFor="h-days">Days charged</label><input id="h-days" style={input} inputMode="decimal" placeholder={String(days || "")} {...set("chargeDays")} /></div>}
               <div><label style={lbl} htmlFor="h-disc">Hire discount %</label><input id="h-disc" style={input} inputMode="decimal" placeholder="0" {...set("discountPct")} /></div>
               <div><label style={lbl} htmlFor="h-vat">VAT %</label><input id="h-vat" style={input} inputMode="decimal" {...set("vatRate")} /></div>
               <div><label style={lbl} htmlFor="h-valid">Quote valid until</label><input id="h-valid" type="date" style={input} {...set("validUntil")} /></div>
             </div>
-            <p className="text-xs" style={muted}>Each line costs its day rate for each day charged; with a week rate, every full week costs the week rate. Type a price in “£ each” to use your own price for the whole hire instead.</p>
+            <p className="text-xs" style={muted}>{form.rateBasis === "week" ? "Each line costs its week rate for each week charged (a line with no week rate uses its day rate for each day)."
+              : form.rateBasis === "day" ? "Each line costs its day rate for each day charged (a line with no day rate uses its week rate for each week)."
+              : "Each line costs its day rate for each day charged; with a week rate, every full week costs the week rate. Pick Week rate or Day rate to charge like Flex."} A line can switch between week and day on its own. Type a price in “£ each” to use your own price for the whole hire instead.</p>
             {form.sections.length ? (
               <SectionsEditor S={S} hireId={form.id} closed={!!closed} hire={hireWin} products={products} packages={packages} free={free}
                 sections={form.sections} lines={form.lines} charges={form.charges} crewCharges={crewCharges} groups={totals?.groups ?? []} crewRates={crewRates}
                 onChange={p => setForm({ ...form, ...p })} />
             ) : (<>
               <fieldset disabled={!!closed} className="contents">
-                <LineEditor products={products} packages={packages} lines={form.lines} free={closed ? null : free} pricing={{ days: charged }} onChange={lines => setForm({ ...form, lines })} label="Kit on this hire" accessories />
+                <LineEditor products={products} packages={packages} lines={form.lines} free={closed ? null : free} pricing={{ days: charged, weeks: weeksCharged, basis: form.rateBasis || null }} onChange={lines => setForm({ ...form, lines })} label="Kit on this hire" accessories />
               </fieldset>
               {!closed && <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}
                 onClick={() => setForm({ ...form, sections: [blankSection("Main")], lines: form.lines.map(l => ({ ...l, section: 0 })), charges: form.charges.map(c => ({ ...c, section: 0 })) })}>

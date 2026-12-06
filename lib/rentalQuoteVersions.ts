@@ -17,9 +17,11 @@ export function quoteContent(h: Hire) {
     title: h.title, clientName: h.clientName, clientEmail: h.clientEmail, outDate: day(h.outDate), returnDate: day(h.returnDate),
     chargeDays: h.chargeDays, discountPct: h.discountPct, vatRate: h.vatRate, paymentTerms: h.paymentTerms, customerPo: h.customerPo,
     delivery: h.delivery, deliveryTo: h.deliveryTo, validUntil: day(h.validUntil), terms: h.terms, pdfDetail: h.pdfDetail,
-    sections: h.sections.map(s => [s.name, day(s.outDate), day(s.returnDate), s.chargeDays]),
-    lines: h.lines.map(l => [l.productId, l.quantity, l.dayRate, l.weekRate, l.unitPrice, l.discountPct, l.note, at(l.sectionId)]),
+    sections: h.sections.map(s => [s.name, day(s.outDate), day(s.returnDate), s.chargeDays, ...(s.chargeWeeks != null ? [s.chargeWeeks] : [])]),
+    lines: h.lines.map(l => [l.productId, l.quantity, l.dayRate, l.weekRate, l.unitPrice, l.discountPct, l.note, at(l.sectionId), ...(l.rateBasis ? [l.rateBasis] : [])]),
     charges: h.charges.map(c => [c.description, c.quantity, c.unitPrice, at(c.sectionId)]),
+    // Week or day charging (6 Dec 2026): only when set, so hires from before it keep their fingerprint
+    ...(h.rateBasis ? { rateBasis: h.rateBasis } : {}), ...(h.chargeWeeks != null ? { chargeWeeks: h.chargeWeeks } : {}),
   };
 }
 export const fingerprintOf = (h: Hire) => createHash("sha256").update(JSON.stringify(quoteContent(h))).digest("hex");
@@ -28,7 +30,7 @@ export const fingerprintOf = (h: Hire) => createHash("sha256").update(JSON.strin
 function snapshotOf(h: Hire, sentAt: Date | null) {
   return {
     number: h.number, title: h.title, status: "quote", clientId: h.clientId, clientName: h.clientName, clientEmail: h.clientEmail, productionId: h.productionId,
-    outDate: h.outDate, returnDate: h.returnDate, chargeDays: h.chargeDays, discountPct: h.discountPct, vatRate: h.vatRate, paymentTerms: h.paymentTerms,
+    outDate: h.outDate, returnDate: h.returnDate, chargeDays: h.chargeDays, chargeWeeks: h.chargeWeeks, rateBasis: h.rateBasis, discountPct: h.discountPct, vatRate: h.vatRate, paymentTerms: h.paymentTerms,
     customerPo: h.customerPo, delivery: h.delivery, deliveryTo: h.deliveryTo, validUntil: h.validUntil, terms: h.terms, pdfDetail: h.pdfDetail,
     quoteSentAt: sentAt, createdAt: h.createdAt, createdBy: h.createdBy, production: h.production, entity: h.entity,
     sections: h.sections, lines: h.lines, charges: h.charges,

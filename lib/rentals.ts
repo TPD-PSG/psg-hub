@@ -168,22 +168,69 @@ export function rateFor(days: number, dayRate: number | null, weekRate: number |
   return r2(weeks * weekRate + Math.min(rest * day, weekRate));
 }
 
-export type PricedLine = { quantity: number; dayRate: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; sectionId?: number | null; weightKg?: number | null };
-/** A kit line: its price per unit for the hire (our own price, else the rates) and its amount after its discount. */
-export function linePrice(l: PricedLine, chargeDays: number) {
-  const each = l.unitPrice != null ? r2(l.unitPrice) : rateFor(chargeDays, l.dayRate, l.weekRate ?? null);
+export type RateBasis = "week" | "day";
+export const RATE_BASES: { key: RateBasis; label: string; unit: string; units: string }[] = [
+  { key: "week", label: "Week rate", unit: "wk", units: "wks" },
+  { key: "day", label: "Day rate", unit: "day", units: "days" },
+];
+export const isRateBasis = (v: unknown): v is RateBasis => v === "week" || v === "day";
+/** Weeks charged for some days on the week rate: whole weeks, rounded up, at least one. */
+export const weeksFor = (days: number) => Math.max(1, Math.ceil(Math.max(0, days) / 7 - 1e-9));
+
+export type PricedLine = { quantity: number; dayRate: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; sectionId?: number | null; weightKg?: number | null; rateBasis?: string | null };
+/** How a line is charged, for showing it like Flex: "Week rate £24.00 × 1 wk". mixed = older hires (full weeks then days). */
+export type LineCharge = { basis: RateBasis | "mixed" | "own"; rate: number | null; units: number };
+/**
+ * A kit line: its price per unit for the hire and its amount after its discount. Charged on the
+ * week rate (rate × weeks) or the day rate (rate × days): the line's own choice, else the hire's
+ * (6 Dec 2026). A line with no rate of that kind uses its other rate. Hires from before that have
+ * no choice and keep the older rule: full weeks at the week rate, then days. Our own price per
+ * unit replaces all of it.
+ */
+export function linePrice(l: PricedLine, days: number, opts: { basis?: string | null; weeks?: number | null } = {}) {
+  const basis = isRateBasis(l.rateBasis) ? l.rateBasis : isRateBasis(opts.basis) ? opts.basis : null;
+  const weeks = opts.weeks != null && opts.weeks >= 0 ? opts.weeks : weeksFor(days);
+  const dayR = l.dayRate ?? null, weekR = l.weekRate != null && l.weekRate > 0 ? l.weekRate : null;
+  let charge: LineCharge;
+  if (basis === "week") charge = weekR != null || dayR == null ? { basis: "week", rate: weekR ?? 0, units: weeks } : { basis: "day", rate: dayR, units: Math.max(0, days) };
+  else if (basis === "day") charge = dayR != null || weekR == null ? { basis: "day", rate: dayR ?? 0, units: Math.max(0, days) } : { basis: "week", rate: weekR, units: weeks };
+  else charge = { basis: "mixed", rate: null, units: Math.max(0, days) };
+  const listed = charge.basis === "mixed" ? rateFor(days, dayR, l.weekRate ?? null) : r2((charge.rate ?? 0) * charge.units);
+  if (l.unitPrice != null) charge = { ...charge, basis: "own" };
+  const each = l.unitPrice != null ? r2(l.unitPrice) : listed;
   const gross = r2(each * l.quantity);
   const off = l.discountPct ? r2((gross * Math.min(100, Math.max(0, l.discountPct))) / 100) : 0;
-  return { each, gross, off, amount: r2(gross - off) };
+  return { each, gross, off, amount: r2(gross - off), charge, listed };
+}
+
+const num = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
+/** "Week rate £24.00 × 1 wk", "Day rate £5.00 × 3 days", "£31.00 for 9 days", "Our price". */
+export function chargeText(c: LineCharge, money: (n: number) => string, days?: number): string {
+  if (c.basis === "own") return "Our price";
+  if (c.basis === "mixed") return `Weeks + days · ${num(days ?? c.units)} day${(days ?? c.units) === 1 ? "" : "s"}`;
+  const b = RATE_BASES.find(x => x.key === c.basis)!;
+  return `${b.label} ${money(c.rate ?? 0)} × ${num(c.units)} ${c.units === 1 ? b.unit : b.units}`;
+}
+
+const gbp2 = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const plural = (n: number, one: string) => `${num(n)} ${one}${n === 1 ? "" : "s"}`;
+/** What a kit line is charged for on the PDF, as Flex shows it: "1 week at £24.00/week", "3 days at £5.00/day". */
+export function chargedFor(p: { charge: LineCharge; days: number }) {
+  if (p.charge.basis === "week") return `${plural(p.charge.units, "week")} at ${gbp2(p.charge.rate ?? 0)}/week`;
+  if (p.charge.basis === "day") return `${plural(p.charge.units, "day")} at ${gbp2(p.charge.rate ?? 0)}/day`;
+  return plural(p.days, "day");
 }
 
 /** Days charged: as set on the hire, else every day it's away. */
 export const chargedDays = (h: { chargeDays?: number | null; outDate: Date | string; returnDate: Date | string }) =>
   h.chargeDays != null && h.chargeDays >= 0 ? h.chargeDays : hireDays(h.outDate, h.returnDate);
+/** Weeks charged on the week rate: as set on the hire, else its days charged in whole weeks. */
+export const chargedWeeks = (h: { chargeWeeks?: number | null; chargeDays?: number | null; outDate: Date | string; returnDate: Date | string }) =>
+  h.chargeWeeks != null && h.chargeWeeks >= 0 ? h.chargeWeeks : weeksFor(chargedDays(h));
 
 // ── Event quotes (3 Dec 2026) ─────────────────────────────────────────────────────────────────
 /** A section of an event quote: the hire's dates unless it has its own. */
-export type SectionDates = { id: number; name?: string; outDate?: Date | string | null; returnDate?: Date | string | null; chargeDays?: number | null };
+export type SectionDates = { id: number; name?: string; outDate?: Date | string | null; returnDate?: Date | string | null; chargeDays?: number | null; chargeWeeks?: number | null };
 export const hasOwnDates = (s: { outDate?: Date | string | null; returnDate?: Date | string | null }) => !!(s.outDate && s.returnDate);
 /** A section's dates: its own, else the hire's. */
 export const sectionWindow = (h: { outDate: Date | string; returnDate: Date | string }, s?: SectionDates | null) =>
@@ -193,6 +240,13 @@ export function sectionDays(h: { chargeDays?: number | null; outDate: Date | str
   if (s?.chargeDays != null && s.chargeDays >= 0) return s.chargeDays;
   if (s && hasOwnDates(s)) return hireDays(s.outDate!, s.returnDate!);
   return chargedDays(h);
+}
+type HireTime = { chargeDays?: number | null; chargeWeeks?: number | null; outDate: Date | string; returnDate: Date | string };
+/** Weeks charged for a section's kit: as set on it, else its own days in whole weeks, else the hire's weeks. */
+export function sectionWeeks(h: HireTime, s?: SectionDates | null) {
+  if (s?.chargeWeeks != null && s.chargeWeeks >= 0) return s.chargeWeeks;
+  if (s && ((s.chargeDays != null && s.chargeDays >= 0) || hasOwnDates(s))) return weeksFor(sectionDays(h, s));
+  return chargedWeeks(h);
 }
 /** The hire's lines with the dates their kit is away (their section's, else the hire's). */
 export function datedLines<L extends { productId: number; quantity: number; sectionId?: number | null }>(
@@ -209,14 +263,17 @@ type ChargeIn = { quantity: number; unitPrice: number; unitCost?: number | null;
  * margin, and `groups` splits it all by section (sections in order, then anything in none).
  */
 export function hireTotals(h: {
-  chargeDays?: number | null; outDate: Date | string; returnDate: Date | string; discountPct?: number | null; vatRate: number;
+  chargeDays?: number | null; chargeWeeks?: number | null; rateBasis?: string | null; outDate: Date | string; returnDate: Date | string; discountPct?: number | null; vatRate: number;
   lines: PricedLine[]; charges: ChargeIn[]; sections?: SectionDates[] | null; subHires?: { cost: number | null; sectionId?: number | null }[] | null;
   costs?: { quantity: number; unitCost: number; sectionId?: number | null }[] | null; // travel and stay: what they cost us
 }) {
   const days = chargedDays(h);
   const secs = new Map((h.sections ?? []).map(s => [s.id, s]));
-  const lineDays = h.lines.map(l => (l.sectionId != null && secs.has(l.sectionId) ? sectionDays(h, secs.get(l.sectionId)) : days));
-  const priced = h.lines.map((l, i) => ({ ...linePrice(l, lineDays[i]), days: lineDays[i] }));
+  const weeks = chargedWeeks(h);
+  const inSec = (l: PricedLine) => l.sectionId != null && secs.has(l.sectionId);
+  const lineDays = h.lines.map(l => (inSec(l) ? sectionDays(h, secs.get(l.sectionId!)) : days));
+  const lineWeeks = h.lines.map(l => (inSec(l) ? sectionWeeks(h, secs.get(l.sectionId!)) : weeks));
+  const priced = h.lines.map((l, i) => ({ ...linePrice(l, lineDays[i], { basis: h.rateBasis, weeks: lineWeeks[i] }), days: lineDays[i], weeks: lineWeeks[i] }));
   const kit = r2(priced.reduce((a, p) => a + p.amount, 0));
   const lineDiscounts = r2(priced.reduce((a, p) => a + p.off, 0));
   const pct = Math.min(100, Math.max(0, h.discountPct ?? 0));
@@ -245,7 +302,7 @@ export function hireTotals(h: {
       margin: r2(gNet - cost), marginPct: gNet > 0 ? Math.round(((gNet - cost) / gNet) * 1000) / 10 : null, weightKg: Math.round(x.weightKg * 10) / 10 };
   });
   const cost = r2(groups.reduce((a, x) => a + x.cost, 0));
-  return { days, priced, kit, lineDiscounts, hireDiscount, charges, net, vat, gross: r2(net + vat), cost, margin: r2(net - cost),
+  return { days, weeks, priced, kit, lineDiscounts, hireDiscount, charges, net, vat, gross: r2(net + vat), cost, margin: r2(net - cost),
     marginPct: net > 0 ? Math.round(((net - cost) / net) * 1000) / 10 : null, groups };
 }
 

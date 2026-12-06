@@ -3,12 +3,13 @@
 // Contacts come from the website sign-up (confirmed by email), from being added here with how and when
 // they agreed, or from existing client contacts (soft opt-in). A newsletter is written here, approved by
 // the brand's approver, then sent 30 at a time by the live server; every email has an unsubscribe link.
-// Google Business Profile posts and review replies (stage 3b) are in ReviewsPanel; review requests come in 3c.
+// Google Business Profile posts and review replies (stage 3b) are in ReviewsPanel; review requests (3c) in ReviewRequestsPanel.
 import { useCallback, useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { CONSENT_SOURCES, consentLabel } from "@/lib/marketingEmailCore";
 import { card, inp, inpStyle, muted } from "./marketingTypes";
 import ReviewsPanel from "./ReviewsPanel";
+import ReviewRequestsPanel from "./ReviewRequestsPanel";
 
 type Brand = { id: number; name: string; color: string | null; listSize: number; approves: boolean };
 type Newsletter = { id: number; brandId: number; subject: string; body: string; status: string; approvedAt: string | null; sentAt: string | null; recipients: number; sentCount: number; failedCount: number; lastError: string | null; createdAt: string; brand: { id: number; name: string; color: string | null } };
@@ -290,6 +291,8 @@ export default function EmailTab() {
       </section>
 
       <ReviewsPanel />
+
+      <ReviewRequestsPanel />
 
       {/* ── Website sign-up ── */}
       <section className="space-y-3">

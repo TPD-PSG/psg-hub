@@ -22,6 +22,7 @@ import { pullRecentMetrics } from "@/lib/marketingMetrics";
 import { runReports } from "@/lib/marketingReports";
 import { runSeo } from "@/lib/marketingSeo";
 import { runShops } from "@/lib/marketingShop";
+import { findRequests } from "@/lib/marketingReviewRequests";
 import { settledWeek } from "@/lib/marketingSeoCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
@@ -425,6 +426,11 @@ async function runDaily(req: NextRequest): Promise<Response> {
     if (process.env.NODE_ENV !== "production") return;
     const r = await runShops(now);
     if (r.failed.length) console.error("[marketing shop sales]", r.failed.join("; "));
+  });
+  // Stage 3c: draft review requests for work just finished (live server only; sent only by an approver)
+  await section("marketing review requests", async () => {
+    if (process.env.NODE_ENV !== "production" || process.env.MARKETING_POSTING === "off") return;
+    await findRequests(now);
   });
   // Stage 2b: Search Console, once a week for the latest settled week (Monday, catching up to
   // Wednesday), if Google is connected. Before the reports, so Monday's summary has the positions.

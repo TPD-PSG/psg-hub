@@ -87,6 +87,7 @@ model User {
   marketingBriefs      MarketingBrief[]         @relation("MarketingBriefBy")
   marketingAudit       MarketingAudit[]         @relation("MarketingAuditBy")
   marketingReviewsOk   MarketingReview[]        @relation("MarketingReviewApprover")
+  marketingReviewAsks  MarketingReviewRequest[] @relation("MarketingReviewRequestBy")
   showReports          ShowReport[]             @relation("ShowReportCreatedBy")
   variationsRequested  BudgetVariation[]        @relation("VariationRequester")
   variationsApproved   BudgetVariation[]        @relation("VariationApprover")
@@ -1692,6 +1693,9 @@ model MarketingBrand {
   gbpLastRunAt   DateTime?
   gbpLastError   String?
   reviews        MarketingReview[]
+  // Stage 3c: the brand's "write a review" link (else its Google location's), and review requests
+  reviewLink     String?
+  reviewRequests MarketingReviewRequest[]
   adSpend        MarketingAdSpend[]
   capPauses      MarketingCapPause[]
   posts          MarketingPost[]
@@ -5113,5 +5117,32 @@ model MarketingReview {
   updatedAt    DateTime       @updatedAt
 
   @@unique([brandId, reviewId])
+  @@index([status])
+}
+
+/// Marketing stage 3c: a thank-you asking a client for a Google review, drafted when a job is
+/// complete, a hire returned or a production closed. Sent only when the brand's approver presses Send.
+model MarketingReviewRequest {
+  id          Int            @id @default(autoincrement())
+  brandId     Int
+  brand       MarketingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  source      String // job | hire | production
+  sourceId    Int
+  title       String // the record, e.g. "J-26-0012 Panto set"
+  contactName String?
+  email       String?
+  subject     String
+  body        String
+  status      String         @default("draft") // draft | sent | skipped | failed
+  reason      String? // why it can't or won't be sent
+  sentAt      DateTime?
+  sentById    Int?
+  sentBy      User?          @relation("MarketingReviewRequestBy", fields: [sentById], references: [id], onDelete: SetNull)
+  lastError   String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([source, sourceId])
+  @@index([email])
   @@index([status])
 }

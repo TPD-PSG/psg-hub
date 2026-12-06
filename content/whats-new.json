@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-review-requests",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: asking clients for Google reviews",
+  "summary": "When a job is complete, a hire is returned or a production closes, the Hub drafts a thank-you to the client contact asking for a Google review. The brand's approver checks the words and presses Send on Marketing › Email, Google & reviews. Nobody is asked twice in 90 days, and nobody who has unsubscribed.",
+  "link": "/marketing?tab=email"
+ },
+ {
   "key": "marketing-google-business",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

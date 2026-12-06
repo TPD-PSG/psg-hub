@@ -11,8 +11,10 @@ export default () => run("marketing-posting", async ({ db, users, login, anon, r
   const tag = `Mq${Date.now().toString(36)}`;
   const json = r => r.json().catch(() => ({}));
   const send = (who, path, method, body) => who(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
-  // The server's AUTH_SECRET (read from .env, never printed), to sign picture links like the server does
-  const secret = (readFileSync(new URL("../.env", import.meta.url), "utf8").match(/^AUTH_SECRET=["']?([^"'\n]+)/m) ?? [])[1] ?? "";
+  // The server's AUTH_SECRET (from the environment on GitHub, else .env locally; never printed), to sign
+  // picture links like the server does
+  let secret = process.env.AUTH_SECRET ?? "";
+  if (!secret) { try { secret = (readFileSync(new URL("../.env", import.meta.url), "utf8").match(/^AUTH_SECRET=["']?([^"'\n]+)/m) ?? [])[1] ?? ""; } catch { /* no .env */ } }
 
   // ── The rules (no server) ───────────────────────────────────────────────
   const s = "x".repeat(40);

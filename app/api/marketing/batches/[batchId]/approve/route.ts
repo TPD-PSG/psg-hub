@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { approvesBrand, marketingUser, postWhere } from "@/lib/marketing";
 import { unclearedAssets } from "@/lib/marketingAssets";
+import { briefsForApprovedPosts } from "@/lib/marketingWebBriefs";
 
 export const dynamic = "force-dynamic";
 
@@ -54,8 +55,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ bat
       ],
     }),
   ]);
+  // Approved blog and case-study posts become website briefs for Claude Code (stage 2c)
+  const briefs = await briefsForApprovedPosts(toApprove.map(p => p.id), m.userId);
   // The batch is done once nothing in it is waiting
   const left = await prisma.marketingPost.count({ where: { batchId, status: "in_batch" } });
   if (!left) await prisma.marketingBatch.update({ where: { id: batchId }, data: { approvedAt: now, approvedById: m.userId, note: note || null } });
-  return NextResponse.json({ approved: toApprove.length, sentBack: sendBack.length, waiting: left });
+  return NextResponse.json({ approved: toApprove.length, sentBack: sendBack.length, waiting: left, briefs });
 }

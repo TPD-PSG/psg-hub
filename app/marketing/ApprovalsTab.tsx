@@ -61,7 +61,7 @@ export default function ApprovalsTab({ initialBatch }: { initialBatch: number | 
     const x = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setMsg({ ok: false, text: x.error ?? "Couldn't save" }); return; }
-    setMsg({ ok: true, text: [x.approved ? `${x.approved} scheduled` : null, x.sentBack ? `${x.sentBack} sent back to the bot` : null].filter(Boolean).join(", ") + "." });
+    setMsg({ ok: true, text: [x.approved ? `${x.approved} scheduled` : null, x.sentBack ? `${x.sentBack} sent back to the bot` : null, x.briefs ? `${x.briefs} website brief${x.briefs === 1 ? "" : "s"} made` : null].filter(Boolean).join(", ") + "." });
     setNote("");
     load(d.id);
   };

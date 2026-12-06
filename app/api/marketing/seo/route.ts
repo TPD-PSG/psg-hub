@@ -22,9 +22,12 @@ export async function GET() {
       },
     }),
   ]);
+  // Which open to-dos already have a website brief (stage 2c)
+  const taskIds = brands.flatMap(b => b.seoTasks.map(t => t.id));
+  const briefed = new Set(taskIds.length ? (await prisma.marketingWebBrief.findMany({ where: { sourceType: "seo_task", sourceId: { in: taskIds } }, select: { sourceId: true } })).map(w => w.sourceId) : []);
   return NextResponse.json({
     admin: m.admin,
     google: { ready: googleReady(), connected: !!g?.refreshEnc, connectedAt: g?.connectedAt ?? null, lastRunAt: g?.lastRunAt ?? null, lastError: g?.lastError ?? null, sites: m.admin && g?.sites ? JSON.parse(g.sites) : [] },
-    brands,
+    brands: brands.map(b => ({ ...b, seoTasks: b.seoTasks.map(t => ({ ...t, briefed: briefed.has(t.id) })) })),
   });
 }

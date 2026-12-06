@@ -1661,6 +1661,9 @@ model MarketingBrand {
   searchSite     String?
   keywords       MarketingKeyword[]
   seoTasks       MarketingSeoTask[]
+  // Stage 2c: the brand's website address and its website briefs for Claude Code
+  website        String?
+  webBriefs      MarketingWebBrief[]
   posts          MarketingPost[]
   assets         MarketingAsset[]
   briefs         MarketingBrief[]
@@ -4822,5 +4825,31 @@ model MarketingSeoTask {
   doneById    Int?
 
   @@unique([brandId, key])
+  @@index([brandId, status])
+}
+
+// Marketing stage 2c (6 Dec 2026): a website brief for Claude Code. Made when a blog or case-study
+// post is approved, when an approver turns an SEO to-do into a brief, or typed in by hand. The Hub
+// page shows it with a "Copy for Claude Code" button; marked live once it's on the website.
+model MarketingWebBrief {
+  id          Int            @id @default(autoincrement())
+  brandId     Int
+  brand       MarketingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  kind        String // blog | seo_fix | page
+  title       String
+  details     String // what's needed: the post's text, or the SEO issue and fix, or typed in
+  page        String? // the page to change, if there is one
+  sourceType  String? // post | seo_task (null = typed in)
+  sourceId    Int?
+  status      String         @default("ready") // ready | copied | live | dismissed
+  copiedAt    DateTime?
+  copiedById  Int?
+  liveUrl     String?
+  doneAt      DateTime?
+  doneById    Int?
+  createdById Int?
+  createdAt   DateTime       @default(now())
+
+  @@unique([sourceType, sourceId])
   @@index([brandId, status])
 }

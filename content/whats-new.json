@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-website-briefs-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: website briefs for Claude Code",
+  "summary": "A new Website briefs tab collects work for the website. Approved blog and case-study posts arrive by themselves, and approvers can send an SEO to-do there with Send to website. Press Copy for Claude Code to copy a ready-written brief (the text, cleared pictures with credits, the brand's voice and checks), paste it into the website's Claude Code session, then mark it live with its address: the post is marked posted, or the SEO to-do done.",
+  "link": "/marketing?tab=website"
+ },
+ {
   "key": "marketing-seo-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

@@ -201,6 +201,7 @@ export async function runDuePosts(now = new Date()): Promise<RunResult> {
   for (const p of due) {
     const hold = async (why: string) => { out.waiting++; await prisma.marketingPost.update({ where: { id: p.id }, data: { lastError: why } }); };
     if (!p.brand || !p.channel) { await hold("No brand or channel"); continue; }
+    if (p.channel === "blog") { await hold("On Marketing › Website briefs: it's marked posted when its brief is marked live"); continue; }
     if (!isDirect(p.channel)) { await hold("This channel isn't posted from the Hub yet: post it by hand, then mark it posted"); continue; }
     if (p.assets.some(a => a.asset.rights !== "cleared")) { await hold("A picture on it isn't cleared any more"); continue; }
     const ch = await prisma.marketingChannel.findUnique({ where: { brandId_platform: { brandId: connectionBrand(p.brand), platform: p.channel } }, select: { id: true, status: true, accountId: true, tokenEnc: true, refreshEnc: true, tokenExpiresAt: true } });

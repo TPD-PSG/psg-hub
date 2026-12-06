@@ -64,7 +64,7 @@ export default () => run("marketing-posting", async ({ db, users, login, anon, r
     r = await send(a, "/api/marketing/run", "POST");
     const after = Object.fromEntries((await db.marketingPost.findMany({ where: { id: { in: [p1.id, p2.id, p3.id, p4.id] } } })).map(p => [p.id, p]));
     ok(r.status === 200 && after[p1.id].status === "scheduled" && /connected/.test(after[p1.id].lastError ?? ""), "a post on a channel that isn't connected waits, saying why");
-    ok(after[p2.id].status === "scheduled" && /by hand/.test(after[p2.id].lastError ?? ""), "blog posts wait to be posted by hand");
+    ok(after[p2.id].status === "scheduled" && /Website briefs/.test(after[p2.id].lastError ?? ""), "blog posts wait for their website brief to go live");
     ok(!after[p3.id].lastError && !after[p4.id].lastError && after[p4.id].status === "draft", "posts not due yet, and drafts, are left alone");
     ok((await db.marketingAudit.count({ where: { postId: { in: [p1.id, p2.id] } } })) === 0, "nothing is recorded as posted");
 

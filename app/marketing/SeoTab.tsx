@@ -2,7 +2,8 @@
 // Marketing › SEO (stage 2b, 6 Dec 2026): each brand's tracked Google keywords from Search Console
 // (position, change on the week before, clicks, impressions, the page that shows) and its SEO
 // to-dos, suggested from the figures or added by hand. Admins connect Google and pick each brand's
-// site. Figures are read every Monday for the latest settled week.
+// site. Figures are read every Monday for the latest settled week. Approvers send a to-do to the
+// website as a Claude Code brief (stage 2c).
 import { useCallback, useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { moved } from "@/lib/marketingSeoCore";
@@ -10,7 +11,7 @@ import { card, muted } from "./marketingTypes";
 
 type Week = { week: string; position: number | null; clicks: number; impressions: number; page: string | null };
 type Keyword = { id: number; term: string; targetPage: string | null; weeks: Week[] };
-type Task = { id: number; page: string | null; keyword: string | null; issue: string; fix: string | null; source: string; createdAt: string };
+type Task = { id: number; page: string | null; keyword: string | null; issue: string; fix: string | null; source: string; createdAt: string; briefed?: boolean };
 type SeoBrand = { id: number; name: string; color: string | null; searchSite: string | null; keywords: Keyword[]; seoTasks: Task[] };
 type Seo = { admin: boolean; google: { ready: boolean; connected: boolean; connectedAt: string | null; lastRunAt: string | null; lastError: string | null; sites: string[] }; brands: SeoBrand[] };
 
@@ -145,6 +146,9 @@ export default function SeoTab() {
                   {t.fix && <div className="text-xs" style={muted}>{t.fix}</div>}
                   <div className="flex flex-wrap gap-3 text-xs mt-0.5">
                     <span style={muted}>{t.source === "auto" ? "Suggested" : "Added"} {new Date(t.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{t.page ? ` · ${short(t.page)}` : ""}</span>
+                    {t.briefed
+                      ? <span className="text-violet-300">On the website briefs list</span>
+                      : <button disabled={busy} onClick={async () => { if (await act(send("/api/marketing/web-briefs", "POST", { seoTaskId: t.id }), "Couldn't make the brief")) alertDialog("Added to Website briefs: copy it for Claude Code from there. This to-do is ticked off when the brief is marked live."); }} className="text-violet-300 hover:text-violet-200" title="Brand approvers only">Send to website</button>}
                     <button disabled={busy} onClick={() => act(send(`/api/marketing/seo/tasks/${t.id}`, "PUT", { status: "done" }), "Couldn't save")} className="text-emerald-400 hover:text-emerald-300">Done</button>
                     <button disabled={busy} onClick={() => act(send(`/api/marketing/seo/tasks/${t.id}`, "PUT", { status: "dismissed" }), "Couldn't save")} style={muted}>Not needed</button>
                   </div>

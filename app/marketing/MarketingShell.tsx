@@ -28,8 +28,8 @@ export default function MarketingShell({ admin, initialTab, initialOverview, ini
           <div className={eyebrow} style={muted}>Marketing</div>
           <h1 className="text-3xl font-bold text-white mt-1">Marketing</h1>
           <p className="text-sm mt-1 flex items-center gap-2" style={muted}>
-            <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: "#9ca3af" }} aria-hidden />
-            Marketing bot not switched on yet: it starts drafting once it&apos;s built (next stage)
+            <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: "#10b981" }} aria-hidden />
+            Marketing bot on: it drafts next week&apos;s batch overnight on Thursday; nothing posts until a batch is approved
           </p>
         </div>
         <a href="https://app.socialpilot.co" target="_blank" rel="noopener noreferrer" className="text-sm px-3 py-2 border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
@@ -47,7 +47,7 @@ export default function MarketingShell({ admin, initialTab, initialOverview, ini
         ))}
       </div>
 
-      {tab === "overview" && <OverviewTab initial={initialOverview} onOpen={go} />}
+      {tab === "overview" && <OverviewTab admin={admin} initial={initialOverview} onOpen={go} />}
       {tab === "posts" && <PostsTab admin={admin} initialView={initialView} />}
       {tab === "assets" && <AssetsTab />}
       {tab === "brands" && <BrandsTab admin={admin} />}

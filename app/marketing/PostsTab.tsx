@@ -2,6 +2,7 @@
 // Marketing › Posts (6 Dec 2026, from the old Marketing page): every post by month (calendar, Mon–Sun)
 // or as a list. Each post is one brand on one channel. People write drafts here; Approved,
 // Scheduled and Posted only come from an approved batch.
+import { SOURCE_LABEL } from "@/lib/marketingBotCore";
 import { useCallback, useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { fmtDayTime } from "@/lib/format";
@@ -191,6 +192,7 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
               <p className="text-xs mb-1" style={muted}>Status</p>
               <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: `${status(selected.status).color}33`, color: status(selected.status).color }}>{status(selected.status).label}</span>
               {["draft", "sent_back"].includes(selected.status) && <p className="text-xs mt-2" style={muted}>Drafts go out only after they&apos;re approved in a weekly batch.</p>}
+              {selected.status === "in_batch" && <p className="text-xs mt-2" style={muted}>In next week&apos;s batch, waiting for the approver. You can still edit it.</p>}
             </div>
             {selected.scheduledAt && <div><p className="text-xs" style={muted}>Planned for</p><p className="text-white">{fmtDayTime(selected.scheduledAt)}</p></div>}
             {selected.caption && <div><p className="text-xs" style={muted}>Copy</p><p className="text-white whitespace-pre-wrap">{selected.caption}</p></div>}
@@ -199,12 +201,15 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
             {selected.link && <div><p className="text-xs" style={muted}>Link</p><a href={selected.link} target="_blank" rel="noopener noreferrer" className="text-blue-400 break-all">{selected.link}</a></div>}
             {selected.tags && <div><p className="text-xs" style={muted}>Tags</p><p className="text-white">{selected.tags}</p></div>}
             {selected.notes && <div><p className="text-xs" style={muted}>Notes</p><p style={muted}>{selected.notes}</p></div>}
-            {selected.createdByUser && <div><p className="text-xs" style={muted}>Made by</p><p className="text-white">{selected.createdByUser.name}</p></div>}
+            {selected.createdByUser ? <div><p className="text-xs" style={muted}>Made by</p><p className="text-white">{selected.createdByUser.name}</p></div>
+              : selected.byBot ? <div><p className="text-xs" style={muted}>Made by</p><p className="text-white">The marketing bot</p></div> : null}
+            {selected.sourceLabel && <div><p className="text-xs" style={muted}>About</p><p className="text-white">{SOURCE_LABEL[selected.sourceType ?? ""] ? `${SOURCE_LABEL[selected.sourceType ?? ""]}: ` : ""}{selected.sourceLabel}</p></div>}
+            {selected.sentBackNote && <div><p className="text-xs" style={muted}>Sent back with</p><p className="text-white">{selected.sentBackNote}</p></div>}
           </div>
           <div className="px-5 py-4 border-t flex flex-wrap gap-2" style={{ borderColor: "var(--psg-card-border)" }}>
             {selected.status !== "posted" && <button onClick={() => openEdit(selected)} className="flex-1 py-2 text-sm font-medium text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Edit</button>}
             {selected.status === "cancelled" && <button onClick={() => setStatus(selected, "draft")} className="px-3 py-2 text-sm border" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Back to draft</button>}
-            {["draft", "sent_back"].includes(selected.status) && <button onClick={() => setStatus(selected, "cancelled")} className="px-3 py-2 text-sm border" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel it</button>}
+            {["draft", "sent_back", "in_batch"].includes(selected.status) && <button onClick={() => setStatus(selected, "cancelled")} className="px-3 py-2 text-sm border" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel it</button>}
             {canDelete(selected) && <button onClick={() => del(selected)} className="px-3 py-2 text-sm border text-red-400" style={{ borderColor: "rgba(248,113,113,0.3)" }}>Delete</button>}
           </div>
         </div>

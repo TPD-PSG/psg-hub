@@ -18,6 +18,11 @@ export type Post = {
   createdByUserId: number | null;
   createdByUser: { id: number; name: string } | null;
   assets?: PostAsset[];
+  batchId?: number | null;
+  byBot?: boolean;
+  sourceType?: string | null;
+  sourceLabel?: string | null;
+  sentBackNote?: string | null;
 };
 
 export type Asset = {

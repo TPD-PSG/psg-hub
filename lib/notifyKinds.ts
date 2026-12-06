@@ -45,6 +45,7 @@ export const NOTIFY_KINDS = [
   { key: "crew_expense_sent", label: "Crew send an expense for a job you set up", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "crew_offer", label: "You're offered crew work", area: "Rentals & crew", audience: "staff" },
+  { key: "marketing_batch", label: "The marketing bot's weekly batch is ready to approve", area: "Business", audience: "staff", needs: { module: "marketing" }, email: true, ownEmail: true },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "finance_flag", label: "Rentals & Crew flag something to invoice or pay", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "invoice_approval", label: "A supplier invoice for you to approve (your PO, job or show)", area: "Business", audience: "staff", email: true }, // addressed to the budget owner, whatever their modules

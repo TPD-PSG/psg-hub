@@ -15,6 +15,8 @@ import { deleteOldPolls, loadPoll, remindNonVoters } from "@/lib/meetingPolls";
 import { dueAutoReminder } from "@/lib/meetingPollsCore";
 import { sendWeekly } from "@/lib/whatsNew";
 import { mondayOfUk } from "@/lib/whatsNewCore";
+import { announceBatch, buildBatch } from "@/lib/marketingBot";
+import { nextWeekStart, ukWeekday } from "@/lib/marketingBotCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
@@ -399,6 +401,23 @@ async function runDaily(req: NextRequest): Promise<Response> {
   await section("whats new email", async () => {
     const forced = req.nextUrl.searchParams.get("whatsNewFor");
     if (isMondayUk || (forced && /^\d{4}-\d{2}-\d{2}$/.test(forced))) whatsNew = await sendWeekly({ now, ...(forced ? { week: mondayOfUk(`${forced}T12:00:00Z`) } : {}) });
+  });
+
+  // Marketing bot (stage 1c): next week's batch is drafted in Friday's early run (so it takes in
+  // everything up to Thursday night), then the approvers are emailed. Saturday and Sunday catch up
+  // if Friday's run was missed. Drafting takes a while, so it carries on after this job replies.
+  await section("marketing batch", async () => {
+    if (ukWeekday(now) < 4) return;
+    const week = nextWeekStart(now);
+    const batch = await prisma.marketingBatch.findUnique({ where: { weekStart: week }, select: { id: true, builtAt: true, buildingSince: true, approvedAt: true } });
+    if (batch?.approvedAt) return;
+    if (batch?.builtAt) { await announceBatch(week); return; }
+    if (batch?.buildingSince && batch.buildingSince.getTime() > now.getTime() - 10 * 60e3) return;
+    const row = await prisma.marketingBatch.upsert({ where: { weekStart: week }, create: { weekStart: week, buildingSince: now }, update: { buildingSince: now }, select: { id: true } });
+    void buildBatch(week, { now })
+      .then(() => announceBatch(week))
+      .catch(e => prisma.marketingBatch.update({ where: { id: row.id }, data: { error: e instanceof Error ? e.message : String(e) } }))
+      .finally(() => prisma.marketingBatch.update({ where: { id: row.id }, data: { buildingSince: null } }).catch(() => {}));
   });
 
   // ── 5. SQLite backup to Cloudflare R2 ────────────────────────────────────

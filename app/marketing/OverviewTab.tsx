@@ -1,9 +1,10 @@
 "use client";
-// Marketing › Overview (6 Dec 2026). Real figures only: the 30-day tiles wait for phase 2 (platform
+// Marketing › Overview (6 Dec 2026; the bot's batch, ideas and briefs added in stage 1c). Real figures only: the 30-day tiles wait for phase 2 (platform
 // metrics, leads, Sage, Search Console) and say so rather than showing made-up numbers.
 import { useEffect, useState } from "react";
 import { CONNECTION, POST_STATUSES, channelShort } from "@/lib/marketingCore";
-import { card, eyebrow, muted, type MarketingTab, type Overview } from "./marketingTypes";
+import { card, muted, type MarketingTab, type Overview } from "./marketingTypes";
+import { BatchCard, IdeasAndBriefs } from "./BotPanel";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TILES = [
@@ -14,7 +15,7 @@ const TILES = [
   { label: "Avg Google position", why: "Phase 2: Google Search Console" },
 ];
 
-export default function OverviewTab({ initial, onOpen }: { initial: Overview | null; onOpen: (t: MarketingTab) => void }) {
+export default function OverviewTab({ admin, initial, onOpen }: { admin: boolean; initial: Overview | null; onOpen: (t: MarketingTab) => void }) {
   const [d, setD] = useState<Overview | null>(initial);
   useEffect(() => {
     if (initial) return;
@@ -23,7 +24,6 @@ export default function OverviewTab({ initial, onOpen }: { initial: Overview | n
 
   const start = d ? new Date(d.weekStart) : null;
   const byDay = DAYS.map((_, i) => (d?.week ?? []).filter(p => p.scheduledAt && (new Date(p.scheduledAt).getDay() + 6) % 7 === i));
-  const drafts = (d?.counts.draft ?? 0) + (d?.counts.sent_back ?? 0);
 
   return (
     <div className="space-y-6">
@@ -43,18 +43,7 @@ export default function OverviewTab({ initial, onOpen }: { initial: Overview | n
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
-        <div className="border p-5 space-y-3" style={{ backgroundColor: "rgba(37,99,235,0.18)", borderColor: "rgba(96,165,250,0.35)" }}>
-          <div className={eyebrow} style={{ color: "#bfdbfe" }}>Awaiting your approval</div>
-          <h3 className="text-xl font-bold text-white">No batch yet</h3>
-          <p className="text-sm" style={{ color: "#dbeafe" }}>
-            Once the bot is on, it makes next week&apos;s batch every Thursday night and emails the approver on Friday morning. Nothing is posted until a batch is approved.
-          </p>
-          {drafts > 0 && (
-            <button onClick={() => onOpen("posts")} className="text-sm px-4 py-2 font-medium bg-white" style={{ color: "#0b1437" }}>
-              {drafts} draft{drafts === 1 ? "" : "s"} waiting
-            </button>
-          )}
-        </div>
+        <BatchCard admin={admin} onOpen={onOpen} />
 
         <div className="border p-5" style={card}>
           <div className="flex items-baseline justify-between gap-2 mb-3">
@@ -83,6 +72,8 @@ export default function OverviewTab({ initial, onOpen }: { initial: Overview | n
           </p>
         </div>
       </div>
+
+      <IdeasAndBriefs />
 
       <div className="border p-5" style={card}>
         <div className="flex items-baseline justify-between gap-2 mb-3">

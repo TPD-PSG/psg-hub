@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-module-1c-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: the marketing bot drafts next week's posts",
+  "summary": "Every Thursday night the marketing bot looks through the Hub for things worth a post (finished TWS builds, shows that closed, new hire stock, tenders won, new people) and anything you've asked for in 'Brief the bot', then drafts next week's posts in each brand's voice. It only uses facts from the Hub and cleared pictures, and adds designer credits itself. The approvers get an email on Friday. Nothing is posted until the batch is approved. See the ideas it has found, and brief it, on Marketing › Overview.",
+  "link": "/marketing"
+ },
+ {
   "key": "marketing-module-1b-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

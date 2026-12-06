@@ -19,23 +19,50 @@ export const leftOn = (i: { netAmount: number; vatAmount: number; paidAmount: nu
 const emailOf = (i: Inv) => i.supplier?.email?.trim() || i.emailedInvoice?.fromAddress?.trim() || null;
 const lineOf = (i: Inv, amount: number): RunLine => ({ invoiceId: i.id, supplierId: i.supplierId, party: i.party, reference: i.reference, issueDate: i.issueDate, dueDate: i.dueDate, amount, email: emailOf(i) });
 
-/** Approved supplier invoices with something left to pay and not already on a draft run. */
+/**
+ * The bank accounts runs are paid from (6 Dec 2026): each company that holds its own account, with the
+ * companies that share it (Cash flow › Shared bank accounts). A run is paid from ONE account, so TWS,
+ * with its own account, always gets its own run, while PSG, Rental/Crew and PSG Apps share one.
+ */
+export async function bankAccounts() {
+  const ents = await prisma.entity.findMany({ where: { archived: false }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, shortName: true, bankWithId: true } });
+  const holders = ents.filter(e => !e.bankWithId || !ents.some(x => x.id === e.bankWithId));
+  return holders.map(h => ({ id: h.id, name: h.name, shortName: h.shortName, companies: ents.filter(e => e.id === h.id || e.bankWithId === h.id).map(e => ({ id: e.id, name: e.name })) }));
+}
+/** The account a company pays from (its own, or the one it shares), and every company on it. */
+export async function bankGroup(entityId: number) {
+  const accounts = await bankAccounts();
+  return accounts.find(a => a.companies.some(c => c.id === entityId)) ?? null;
+}
+
+/** Approved supplier invoices with something left to pay, for companies paid from this bank account, not already on a draft run. */
 export async function candidates(entityId: number | null, payOn: Date) {
+  const group = entityId ? await bankGroup(entityId) : null;
   const onDraft = (await prisma.paymentRunItem.findMany({ where: { run: { status: "draft" } }, select: { invoiceId: true } })).map(x => x.invoiceId);
-  const base = { type: "purchase", kind: "invoice", status: { not: "paid" }, ...(entityId ? { entityId } : {}) };
-  const [rows, waiting] = await Promise.all([
-    prisma.companyInvoice.findMany({ where: { ...base, approval: "approved", id: { notIn: onDraft } }, select: INV_SELECT, orderBy: [{ dueDate: "asc" }, { id: "asc" }], take: 1000 }),
-    prisma.companyInvoice.aggregate({ where: { ...base, approval: { in: ["waiting", "queried"] } }, _count: true, _sum: { netAmount: true, vatAmount: true, paidAmount: true } }),
+  const base = { type: "purchase", kind: "invoice", status: { not: "paid" } };
+  const sum = (a: { _count: number; _sum: { netAmount: number | null; vatAmount: number | null; paidAmount: number | null } }) =>
+    ({ count: a._count, total: r2((a._sum.netAmount ?? 0) + (a._sum.vatAmount ?? 0) - (a._sum.paidAmount ?? 0)) });
+  const mine = group ? { entityId: { in: group.companies.map(c => c.id) } } : null;
+  const [rows, waiting, noCompany] = await Promise.all([
+    mine ? prisma.companyInvoice.findMany({ where: { ...base, ...mine, approval: "approved", id: { notIn: onDraft } }, select: INV_SELECT, orderBy: [{ dueDate: "asc" }, { id: "asc" }], take: 1000 }) : Promise.resolve([]),
+    mine ? prisma.companyInvoice.aggregate({ where: { ...base, ...mine, approval: { in: ["waiting", "queried"] } }, _count: true, _sum: { netAmount: true, vatAmount: true, paidAmount: true } }) : Promise.resolve(null),
+    // Approved but with no company set: they can't go on any run until someone says which company they're for
+    prisma.companyInvoice.aggregate({ where: { ...base, entityId: null, approval: "approved" }, _count: true, _sum: { netAmount: true, vatAmount: true, paidAmount: true } }),
   ]);
   const lines = rows.map(i => ({ ...lineOf(i, leftOn(i)), due: dueBy(i.dueDate, payOn) })).filter(l => l.amount > 0);
   return {
-    lines,
-    waiting: { count: waiting._count, total: r2((waiting._sum.netAmount ?? 0) + (waiting._sum.vatAmount ?? 0) - (waiting._sum.paidAmount ?? 0)) },
+    account: group, lines,
+    waiting: waiting ? sum(waiting) : { count: 0, total: 0 },
+    noCompany: sum(noCompany),
   };
 }
 
 /** Checks a list of { invoiceId, amount } can go on a run: approved, unpaid, not on another draft. */
 export async function checkItems(items: { invoiceId: number; amount?: number | null }[], entityId: number | null, runId: number | null) {
+  // Every run is paid from one bank account, so it never mixes companies with different accounts (e.g. TWS and PSG)
+  const group = entityId ? await bankGroup(entityId) : null;
+  if (!group) return { error: "Pick which bank account this run is paid from" };
+  const inGroup = new Set(group.companies.map(c => c.id));
   const ids = [...new Set(items.map(i => i.invoiceId))];
   if (!ids.length) return { error: "Pick at least one invoice to pay" };
   if (ids.length > 500) return { error: "That's too many for one run" };
@@ -45,7 +72,8 @@ export async function checkItems(items: { invoiceId: number; amount?: number | n
     if (i.type !== "purchase" || i.kind !== "invoice") return { error: `${i.party}'s ${i.reference ?? "invoice"} isn't a supplier invoice` };
     if (i.approval !== "approved") return { error: `${i.party}'s ${i.reference ?? "invoice"} hasn't been approved yet` };
     if (leftOn(i) <= 0) return { error: `${i.party}'s ${i.reference ?? "invoice"} is already paid` };
-    if (entityId && i.entityId && i.entityId !== entityId) return { error: `${i.party}'s ${i.reference ?? "invoice"} is for another company` };
+    if (!i.entityId) return { error: `${i.party}'s ${i.reference ?? "invoice"} has no company set: say which company it's for before paying it` };
+    if (!inGroup.has(i.entityId)) return { error: `${i.party}'s ${i.reference ?? "invoice"} is paid from a different bank account: it needs its own run` };
   }
   const clash = await prisma.paymentRunItem.findFirst({ where: { invoiceId: { in: ids }, run: { status: "draft", ...(runId ? { id: { not: runId } } : {}) } }, select: { run: { select: { number: true } }, invoice: { select: { party: true, reference: true } } } });
   if (clash) return { error: `${clash.invoice.party}'s ${clash.invoice.reference ?? "invoice"} is already on payment run ${clash.run.number}` };
@@ -95,6 +123,11 @@ export async function markPaid(runId: number, userId: number) {
   const run = await prisma.paymentRun.findUnique({ where: { id: runId }, include: { items: { include: { invoice: { select: INV_SELECT } } } } });
   if (!run) return { error: "Not found", status: 404 };
   if (run.status !== "draft") return { error: "This run has already been paid", status: 409 };
+  // One bank account per run: a run that mixes them (or says none) can't be paid as it stands
+  const group = run.entityId ? await bankGroup(run.entityId) : null;
+  if (!group) return { error: "This run doesn't say which bank account pays it: delete it and make it again", status: 409 };
+  const bad = run.items.find(it => !it.invoice.entityId || !group.companies.some(c => c.id === it.invoice.entityId));
+  if (bad) return { error: `${bad.invoice.party}'s ${bad.invoice.reference ?? "invoice"} is paid from a different bank account: take it off this run`, status: 409 };
   // Claim the run first, so two clicks can't pay it twice
   const claimed = await prisma.paymentRun.updateMany({ where: { id: runId, status: "draft" }, data: { status: "paid", paidAt: new Date(), paidById: userId } });
   if (!claimed.count) return { error: "This run has already been paid", status: 409 };

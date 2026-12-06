@@ -4,12 +4,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { toDate } from "@/lib/parse";
-import { candidates } from "@/lib/paymentRuns";
+import { candidates, bankAccounts } from "@/lib/paymentRuns";
 
 export async function GET(req: NextRequest) {
   const who = await requireFinanceStaff();
   if ("error" in who) return who.error;
   const p = req.nextUrl.searchParams;
   const entityId = Number(p.get("entityId")) > 0 ? Number(p.get("entityId")) : null;
-  return NextResponse.json(await candidates(entityId, toDate(p.get("payOn")) ?? new Date()));
+  return NextResponse.json({ ...(await candidates(entityId, toDate(p.get("payOn")) ?? new Date())), accounts: await bankAccounts() });
 }

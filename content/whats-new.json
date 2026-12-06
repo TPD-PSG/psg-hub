@@ -1,5 +1,13 @@
 [
  {
+  "key": "payment-runs-one-bank-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Payment runs: one bank account each",
+  "summary": "Each payment run is now paid from one bank account, picked when you make it. Companies sharing an account share a run, and TWS, with its own account, always gets its own run, so its supplier invoices never end up in a PSG run. Approved invoices with no company set are flagged and wait until someone says which company they're for.",
+  "link": "/finance?tab=payruns"
+ },
+ {
   "key": "sage-50-export-2026-12-06",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

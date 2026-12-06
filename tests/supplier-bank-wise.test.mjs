@@ -9,7 +9,7 @@ export default () => run("supplier-bank-wise", async ({ db, users, login, result
   const a = await login(admin.email), f = await login(free.email), m = await login(member.email);
   const json = r => r.json().catch(() => ({}));
   const send = (who, url, method, body) => who(url, { method, body: JSON.stringify(body) });
-  const made = { ci: [], runs: [], sup: [] };
+  const made = { ci: [], runs: [], sup: [], entity: null };
   try {
     // ── The rules, on their own ──────────────────────────────────────────────
     const W = await import("../lib/wiseCsv.ts");
@@ -53,12 +53,13 @@ export default () => run("supplier-bank-wise", async ({ db, users, login, result
     ok(d.history?.length === 2 && d.history[0].what === "changed", "the log of changes shows newest first");
 
     // ── The Wise file for a run ──────────────────────────────────────────────
-    const inv = (over) => db.companyInvoice.create({ data: { type: "purchase", kind: "invoice", description: "SB test", status: "received", approval: "approved", issueDate: new Date("2026-11-20"), ...over } });
+    made.entity = await db.entity.create({ data: { name: "SB test company", slug: "sb-test-co" } });
+    const inv = (over) => db.companyInvoice.create({ data: { type: "purchase", kind: "invoice", description: "SB test", status: "received", approval: "approved", entityId: made.entity.id, issueDate: new Date("2026-11-20"), ...over } });
     const i1 = await inv({ party: "SB Test Timber", supplierId: s1.id, reference: "SBT-1", netAmount: 100, vatAmount: 20 });
     const i2 = await inv({ party: "SB Test Timber", supplierId: s1.id, reference: "SBT-2", netAmount: 50, vatAmount: 10 });
     const i3 = await inv({ party: "SB Test Paint", supplierId: s2.id, reference: "SBP-1", netAmount: 10, vatAmount: 2 });
     made.ci.push(i1.id, i2.id, i3.id);
-    d = await json(await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-04", items: [{ invoiceId: i1.id }, { invoiceId: i2.id }, { invoiceId: i3.id }] }));
+    d = await json(await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-04", entityId: made.entity.id, items: [{ invoiceId: i1.id }, { invoiceId: i2.id }, { invoiceId: i3.id }] }));
     if (d.id) made.runs.push(d.id);
     const runId = d.id, runNo = d.number;
     ok((await m(`/api/finance/payment-runs/${runId}/wise`)).status === 403, "only Finance can download the Wise file");
@@ -83,5 +84,6 @@ export default () => run("supplier-bank-wise", async ({ db, users, login, result
     if (made.runs.length) await db.paymentRun.deleteMany({ where: { id: { in: made.runs } } });
     if (made.ci.length) { await db.invoicePayment.deleteMany({ where: { invoiceId: { in: made.ci } } }); await db.companyInvoice.deleteMany({ where: { id: { in: made.ci } } }); }
     if (made.sup.length) { await db.supplierBankChange.deleteMany({ where: { supplierId: { in: made.sup } } }); await db.supplierBank.deleteMany({ where: { supplierId: { in: made.sup } } }); await db.supplier.deleteMany({ where: { id: { in: made.sup } } }); }
+    if (made.entity) await db.entity.delete({ where: { id: made.entity.id } });
   }
 });

@@ -1,10 +1,10 @@
-// Payment runs (6 Dec 2026). GET: the runs, newest first. POST { payOn, entityId?, note?, items: [{ invoiceId, amount? }] }
+// Payment runs (6 Dec 2026). GET: the runs, newest first. POST { payOn, entityId (the bank account's company), note?, items: [{ invoiceId, amount? }] }
 // makes a draft run of approved supplier invoices (amount blank = all that's left to pay).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { toDate } from "@/lib/parse";
-import { checkItems, nextRunNumber } from "@/lib/paymentRuns";
+import { checkItems, nextRunNumber, bankGroup } from "@/lib/paymentRuns";
 import { r2 } from "@/lib/paymentRunCore";
 
 export async function GET() {
@@ -28,8 +28,10 @@ export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const payOn = toDate(b.payOn);
   if (!payOn) return NextResponse.json({ error: "Pick the day you'll pay" }, { status: 400 });
-  const entityId = Number(b.entityId) > 0 ? Number(b.entityId) : null;
-  if (entityId && !(await prisma.entity.findUnique({ where: { id: entityId }, select: { id: true } }))) return NextResponse.json({ error: "That company isn't there" }, { status: 400 });
+  // Paid from one bank account: stored as the company that holds it, so TWS and PSG never share a run
+  const group = Number(b.entityId) > 0 ? await bankGroup(Number(b.entityId)) : null;
+  if (!group) return NextResponse.json({ error: "Pick which bank account this run is paid from" }, { status: 400 });
+  const entityId = group.id;
   const raw = Array.isArray(b.items) ? b.items as Record<string, unknown>[] : [];
   const checked = await checkItems(raw.map(i => ({ invoiceId: Number(i.invoiceId), amount: i.amount == null || i.amount === "" ? null : Number(i.amount) })).filter(i => Number.isInteger(i.invoiceId)), entityId, null);
   if ("error" in checked) return NextResponse.json({ error: checked.error }, { status: 400 });

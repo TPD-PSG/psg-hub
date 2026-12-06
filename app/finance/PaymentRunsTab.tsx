@@ -50,14 +50,14 @@ function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onO
         <div className="rounded-lg border overflow-x-auto" style={card}>
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs uppercase tracking-wider" style={muted}>
-              <th className="px-4 py-2">Run</th><th className="px-4 py-2">Pay day</th><th className="px-4 py-2">Company</th><th className="px-4 py-2 text-right">Invoices</th><th className="px-4 py-2 text-right">Total</th><th className="px-4 py-2">Status</th>
+              <th className="px-4 py-2">Run</th><th className="px-4 py-2">Pay day</th><th className="px-4 py-2">Paid from</th><th className="px-4 py-2 text-right">Invoices</th><th className="px-4 py-2 text-right">Total</th><th className="px-4 py-2">Status</th>
             </tr></thead>
             <tbody>
               {runs.map(r => (
                 <tr key={r.id} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }} onClick={() => onOpen(r.id)}>
                   <td className="px-4 py-2 text-white"><button type="button" className="hover:underline" onClick={e => { e.stopPropagation(); onOpen(r.id); }}>Run {r.number}</button></td>
                   <td className="px-4 py-2 text-white">{fmtDate(r.payOn)}</td>
-                  <td className="px-4 py-2" style={muted}>{r.entity ?? "Any"}</td>
+                  <td className="px-4 py-2" style={muted}>{r.entity ? `${r.entity}\u2019s account` : "Not set"}</td>
                   <td className="px-4 py-2 text-right text-white">{r.count} · {r.suppliers} supplier{r.suppliers === 1 ? "" : "s"}</td>
                   <td className="px-4 py-2 text-right font-medium text-white">{fmtMoney(r.total)}</td>
                   <td className="px-4 py-2">{r.status === "draft"
@@ -76,20 +76,17 @@ function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onO
 function NewRun({ onCancel, onMade }: { onCancel: () => void; onMade: (id: number) => void }) {
   const [payOn, setPayOn] = useState(today());
   const [entityId, setEntityId] = useState("");
-  const [entities, setEntities] = useState<{ id: number; name: string }[]>([]);
-  const [data, setData] = useState<{ lines: Line[]; waiting: { count: number; total: number } } | null>(null);
+  type Account = { id: number; name: string; shortName: string | null; companies: { id: number; name: string }[] };
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [data, setData] = useState<{ lines: Line[]; waiting: { count: number; total: number }; noCompany: { count: number; total: number } } | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then(l => { if (live && Array.isArray(l)) setEntities(l.filter((e: { archived?: boolean }) => !e.archived)); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
   useEffect(() => {
     let live = true;
     fetch(`/api/finance/payment-runs/candidates?payOn=${payOn}${entityId ? `&entityId=${entityId}` : ""}`).then(r => (r.ok ? r.json() : null)).then(d => {
       if (!live || !d) return;
       setData(d);
+      setAccounts(d.accounts ?? []);
       setPicked(new Set((d.lines as Line[]).filter(l => l.due).map(l => l.invoiceId)));
     }).catch(() => {});
     return () => { live = false; };
@@ -110,18 +107,21 @@ function NewRun({ onCancel, onMade }: { onCancel: () => void; onMade: (id: numbe
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs" style={muted}>Pay day<input type="date" className={inp} style={inpStyle} value={payOn} onChange={e => setPayOn(e.target.value || today())} /></label>
-        <label className="text-xs" style={muted}>Paid by<select className={inp} style={inpStyle} value={entityId} onChange={e => setEntityId(e.target.value)}>
-          <option value="">Any company</option>{entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+        <label className="text-xs" style={muted}>Paid from<select className={inp} style={inpStyle} value={entityId} onChange={e => setEntityId(e.target.value)}>
+          <option value="">Pick the bank account…</option>
+          {accounts.map(a => <option key={a.id} value={a.id}>{a.name}&apos;s account{a.companies.length > 1 ? ` (${a.companies.map(c => c.name).join(", ")})` : ""}</option>)}
         </select></label>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={onCancel} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
           <button type="button" disabled={busy || !picked.size} onClick={make} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Make the run · {fmtMoney(total)}</button>
         </div>
       </div>
-      <p className="text-sm" style={muted}>Approved supplier invoices with something left to pay. Those due by the pay day are ticked.
+      {!entityId && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>Pick the bank account the run is paid from. Each account gets its own run, so companies with their own account (like TWS) are never paid in the same run as the others.</p>}
+      {data && data.noCompany.count > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{data.noCompany.count} approved invoice{data.noCompany.count === 1 ? "" : "s"} ({fmtMoney(data.noCompany.total)}) {data.noCompany.count === 1 ? "has" : "have"} no company set, so can&apos;t go on any run until someone says which company {data.noCompany.count === 1 ? "it's" : "they're"} for (on Purchase invoices).</p>}
+      {entityId && <p className="text-sm" style={muted}>Approved supplier invoices with something left to pay. Those due by the pay day are ticked.
         {data && data.waiting.count > 0 && <> <a href="/approve-invoices" className="underline" style={{ color: "#fbbf24" }}>{data.waiting.count} more ({fmtMoney(data.waiting.total)}) still waiting for approval</a> can&apos;t go on a run yet.</>}
-      </p>
-      {data && !groups.length && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>Nothing approved to pay.</p>}
+      </p>}
+      {entityId && data && !groups.length && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>Nothing approved to pay.</p>}
       <ul className="space-y-2">
         {groups.map(g => {
           const ids = g.lines.map(l => l.invoiceId), all = ids.every(i => picked.has(i));

@@ -9,7 +9,7 @@ export default () => run("payment-runs", async ({ db, users, login, results }) =
   const a = await login(admin.email), f = await login(free.email), m = await login(member.email);
   const json = r => r.json().catch(() => ({}));
   const send = (who, url, method, body) => who(url, { method, body: JSON.stringify(body) });
-  const made = { ci: [], runs: [], sup: [], entity: null };
+  const made = { ci: [], runs: [], sup: [], entity: null, ents: [] };
   try {
     // ── The rules, on their own ──────────────────────────────────────────────
     const R = await import("../lib/paymentRunCore.ts");
@@ -67,7 +67,7 @@ export default () => run("payment-runs", async ({ db, users, login, results }) =
     d = await json(await a(`/api/finance/payment-runs/${run1}`));
     ok(d.status === "draft" && d.total === 320 && d.groups?.length === 2, "it's grouped by supplier, and never asks for more than is left (£120 + £200)");
     ok(d.groups[0].party === "PR Test Paint" && d.groups[0].remittance.subject.includes("£200.00"), "each supplier has a remittance ready");
-    r = await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-04", items: [{ invoiceId: i1.id }] });
+    r = await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-04", entityId: made.entity.id, items: [{ invoiceId: i1.id }] });
     ok(r.status === 400 && (await json(r)).error?.includes("already on payment run"), "an invoice can't be on two draft runs");
     d = await json(await a(`/api/finance/payment-runs/candidates?payOn=2026-12-04&entityId=${made.entity.id}`));
     ok(!d.lines.some(l => l.invoiceId === i1.id) && d.lines.some(l => l.invoiceId === i2.id), "and it leaves the list to pick from");
@@ -100,10 +100,41 @@ export default () => run("payment-runs", async ({ db, users, login, results }) =
     ok((await send(a, `/api/finance/payment-runs/${run1}/remittances`, "POST", { emails: [{ key: "s:999999", to: "x@example.test", subject: "s", body: "b" }] })).status === 400, "only suppliers on the run");
     ok((await send(a, `/api/finance/payment-runs/${run1}/remittances`, "POST", { emails: [{ key: timber.key, to: timber.email, subject: "", body: "b" }] })).status === 400, "an email needs a subject");
 
+    // ── One bank account per run: TWS (own account) never shares a run ───────
+    const shared = await db.entity.create({ data: { name: "PR test rentals", slug: "pr-test-rentals", bankWithId: made.entity.id } });
+    const tws = await db.entity.create({ data: { name: "PR test TWS", slug: "pr-test-tws" } });
+    made.ents.push(shared.id, tws.id);
+    const iS = await inv({ party: "PR Test Paint", supplierId: s2.id, reference: "PRS-1", netAmount: 20, vatAmount: 4, entityId: shared.id });
+    const iT = await inv({ party: "PR Test Paint", supplierId: s2.id, reference: "PRW-1", netAmount: 30, vatAmount: 6, entityId: tws.id });
+    const iN = await inv({ party: "PR Test Paint", supplierId: s2.id, reference: "PRN-1", netAmount: 5, vatAmount: 1, entityId: null });
+    made.ci.push(iS.id, iT.id, iN.id);
+    r = await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-11", items: [{ invoiceId: iS.id }] });
+    ok(r.status === 400 && /bank account/.test((await json(r)).error), "a run has to say which bank account pays it");
+    d = await json(await a(`/api/finance/payment-runs/candidates?payOn=2026-12-11&entityId=${made.entity.id}`));
+    ok(d.lines.some(l => l.invoiceId === iS.id) && !d.lines.some(l => l.invoiceId === iT.id) && !d.lines.some(l => l.invoiceId === iN.id), "a run offers the companies sharing that account, never TWS's own");
+    ok(d.noCompany?.count >= 1 && d.accounts?.some(x => x.id === made.entity.id && x.companies.some(c => c.id === shared.id)) && d.accounts.some(x => x.id === tws.id), "it lists each bank account, and says how many have no company set");
+    d = await json(await a(`/api/finance/payment-runs/candidates?payOn=2026-12-11&entityId=${tws.id}`));
+    ok(d.lines.some(l => l.invoiceId === iT.id) && !d.lines.some(l => l.invoiceId === iS.id), "TWS's run offers only TWS's invoices");
+    r = await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-11", entityId: made.entity.id, items: [{ invoiceId: iS.id }, { invoiceId: iT.id }] });
+    ok(r.status === 400 && /different bank account/.test((await json(r)).error), "a TWS invoice can't go on another account's run");
+    r = await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-11", entityId: made.entity.id, items: [{ invoiceId: iN.id }] });
+    ok(r.status === 400 && /no company set/.test((await json(r)).error), "nor can one with no company set");
+    r = await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-11", entityId: shared.id, items: [{ invoiceId: iS.id }] });
+    d = await json(r);
+    if (d.id) made.runs.push(d.id);
+    const sharedRun = await db.paymentRun.findUnique({ where: { id: d.id ?? 0 } });
+    ok(r.status === 201 && sharedRun?.entityId === made.entity.id, "picking a company that shares an account makes the run for that account");
+    r = await send(a, `/api/finance/payment-runs/${d.id}`, "PATCH", { items: [{ invoiceId: iS.id }, { invoiceId: iT.id }] });
+    ok(r.status === 400 && /different bank account/.test((await json(r)).error), "and a TWS invoice can't be added to it later");
+    await db.companyInvoice.update({ where: { id: iS.id }, data: { entityId: tws.id } });
+    r = await send(a, `/api/finance/payment-runs/${d.id}/paid`, "POST");
+    ok(r.status === 409 && (await db.paymentRun.findUnique({ where: { id: d.id } })).status === "draft", "if an invoice is moved to TWS after, the run won't be paid until it's taken off");
+    await a(`/api/finance/payment-runs/${d.id}`, { method: "DELETE" });
+
     // ── A draft can be thrown away ───────────────────────────────────────────
     const i5 = await inv({ party: "PR Test Paint", supplierId: s2.id, reference: "PRP-3", netAmount: 5, vatAmount: 1 });
     made.ci.push(i5.id);
-    d = await json(await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-11", items: [{ invoiceId: i5.id }] }));
+    d = await json(await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-11", entityId: made.entity.id, items: [{ invoiceId: i5.id }] }));
     if (d.id) made.runs.push(d.id);
     ok((await a(`/api/finance/payment-runs/${d.id}`, { method: "DELETE" })).status === 200 && !(await db.paymentRun.findUnique({ where: { id: d.id } })), "a draft can be deleted");
     d = await json(await a("/api/finance/payment-runs"));
@@ -112,6 +143,7 @@ export default () => run("payment-runs", async ({ db, users, login, results }) =
     if (made.runs.length) await db.paymentRun.deleteMany({ where: { id: { in: made.runs } } });
     if (made.ci.length) { await db.invoicePayment.deleteMany({ where: { invoiceId: { in: made.ci } } }); await db.companyInvoice.deleteMany({ where: { id: { in: made.ci } } }); }
     if (made.sup.length) await db.supplier.deleteMany({ where: { id: { in: made.sup } } });
+    if (made.ents.length) await db.entity.deleteMany({ where: { id: { in: made.ents } } });
     if (made.entity) await db.entity.delete({ where: { id: made.entity.id } });
   }
 });

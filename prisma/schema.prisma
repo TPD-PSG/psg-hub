@@ -142,6 +142,8 @@ model User {
   invoicePayments      InvoicePayment[]      @relation("InvoicePaymentBy")
   invoicesToApprove    CompanyInvoice[]      @relation("InvoiceApprover")
   invoicesApproved     CompanyInvoice[]      @relation("InvoiceApprovedBy")
+  paymentRunsMade      PaymentRun[]          @relation("PaymentRunBy")
+  paymentRunsPaid      PaymentRun[]          @relation("PaymentRunPaidBy")
   bankBalancesSet      BankBalance[]         @relation("BankBalanceSetBy")
   crewExpensesChecked CrewExpense[] @relation("CrewExpenseCheckedBy")
   crewExpensesAdded   CrewExpense[] @relation("CrewExpenseAddedBy")
@@ -649,6 +651,7 @@ model Entity {
   rentalHires         RentalHire[]
   crewRates           CrewRate[]
   staffProfiles       StaffProfile[]
+  paymentRuns         PaymentRun[]
 }
 
 // An entity's revenue target for a calendar year
@@ -1211,6 +1214,7 @@ model CompanyInvoice {
   lines          CompanyInvoiceLine[]
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
   payments       InvoicePayment[]
+  paymentRunItems PaymentRunItem[]
   paidAmount     Float           @default(0)
   // Purchase approval (6 Dec 2026): the budget owner says "we got this" before Finance pays it.
   // approval: waiting | approved | queried (purchase invoices only). Who approves: approverId, or
@@ -4338,4 +4342,39 @@ model CrewExpense {
   @@index([offerId])
   @@index([flexNumber])
   @@index([status])
+}
+// Payment runs (6 Dec 2026): approved supplier invoices Finance pays together, then remits
+model PaymentRun {
+  id          Int              @id @default(autoincrement())
+  number      Int              @unique
+  status      String           @default("draft") // draft | paid
+  payOn       DateTime
+  note        String?
+  entityId    Int?
+  entity      Entity?          @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  createdById Int?
+  createdBy   User?            @relation("PaymentRunBy", fields: [createdById], references: [id], onDelete: SetNull)
+  paidAt      DateTime?
+  paidById    Int?
+  paidBy      User?            @relation("PaymentRunPaidBy", fields: [paidById], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  items       PaymentRunItem[]
+
+  @@index([status])
+}
+
+model PaymentRunItem {
+  id               Int            @id @default(autoincrement())
+  runId            Int
+  run              PaymentRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  invoiceId        Int
+  invoice          CompanyInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount           Float
+  paymentId        Int? // the InvoicePayment made when the run was paid
+  remittanceSentAt DateTime?
+  remittanceTo     String?
+
+  @@unique([runId, invoiceId])
+  @@index([invoiceId])
 }

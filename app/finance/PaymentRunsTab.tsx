@@ -1,0 +1,291 @@
+"use client";
+// Payment runs (6 Dec 2026): pick approved supplier invoices to pay together, grouped by supplier;
+// mark them all paid in one go; then check each supplier's remittance email and send it.
+import { useEffect, useMemo, useState } from "react";
+import { fmtDate, fmtMoney } from "@/lib/format";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { bySupplier, type RunLine } from "@/lib/paymentRunCore";
+
+type RunSummary = { id: number; number: number; status: string; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
+type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: string };
+type Group = { key: string; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
+type Run = { id: number; number: number; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[] };
+
+const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
+const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
+const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
+const muted = { color: "var(--psg-muted)" };
+const btn = "px-3 py-1.5 rounded text-sm font-medium border disabled:opacity-50";
+const today = () => new Date().toISOString().slice(0, 10);
+const errOf = async (r: Response) => (await r.json().catch(() => ({}))).error ?? "That didn't work";
+
+export default function PaymentRunsTab({ onChanged }: { onChanged?: () => void }) {
+  const [view, setView] = useState<{ kind: "list" } | { kind: "new" } | { kind: "run"; id: number }>({ kind: "list" });
+  const [tick, setTick] = useState(0);
+  const back = () => { setView({ kind: "list" }); setTick(t => t + 1); };
+  if (view.kind === "new") return <NewRun onCancel={back} onMade={id => { setView({ kind: "run", id }); onChanged?.(); }} />;
+  if (view.kind === "run") return <RunView id={view.id} onBack={back} onChanged={onChanged} />;
+  return <RunList tick={tick} onNew={() => setView({ kind: "new" })} onOpen={id => setView({ kind: "run", id })} />;
+}
+
+function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onOpen: (id: number) => void }) {
+  const [runs, setRuns] = useState<RunSummary[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let live = true;
+    fetch("/api/finance/payment-runs").then(async r => { const j = await r.json().catch(() => null); if (!live) return; if (!r.ok) setErr(j?.error ?? "Couldn't load the payment runs"); else setRuns(j); }).catch(() => { if (live) setErr("Couldn't load the payment runs"); });
+    return () => { live = false; };
+  }, [tick]);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm max-w-2xl" style={muted}>Pay approved supplier invoices together: pick them, mark them all paid once the bank payments have gone, then check and send each supplier&apos;s remittance.</p>
+        <button type="button" onClick={onNew} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>+ New payment run</button>
+      </div>
+      {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+      {runs && !runs.length && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>No payment runs yet.</p>}
+      {!!runs?.length && (
+        <div className="rounded-lg border overflow-x-auto" style={card}>
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs uppercase tracking-wider" style={muted}>
+              <th className="px-4 py-2">Run</th><th className="px-4 py-2">Pay day</th><th className="px-4 py-2">Company</th><th className="px-4 py-2 text-right">Invoices</th><th className="px-4 py-2 text-right">Total</th><th className="px-4 py-2">Status</th>
+            </tr></thead>
+            <tbody>
+              {runs.map(r => (
+                <tr key={r.id} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }} onClick={() => onOpen(r.id)}>
+                  <td className="px-4 py-2 text-white"><button type="button" className="hover:underline" onClick={e => { e.stopPropagation(); onOpen(r.id); }}>Run {r.number}</button></td>
+                  <td className="px-4 py-2 text-white">{fmtDate(r.payOn)}</td>
+                  <td className="px-4 py-2" style={muted}>{r.entity ?? "Any"}</td>
+                  <td className="px-4 py-2 text-right text-white">{r.count} · {r.suppliers} supplier{r.suppliers === 1 ? "" : "s"}</td>
+                  <td className="px-4 py-2 text-right font-medium text-white">{fmtMoney(r.total)}</td>
+                  <td className="px-4 py-2">{r.status === "draft"
+                    ? <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#5b8def22", color: "#93b4f5" }}>Draft</span>
+                    : <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#10b98122", color: "#10b981" }}>Paid{r.remitted < r.suppliers ? ` · ${r.suppliers - r.remitted} remittance${r.suppliers - r.remitted === 1 ? "" : "s"} to send` : " · remittances sent"}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewRun({ onCancel, onMade }: { onCancel: () => void; onMade: (id: number) => void }) {
+  const [payOn, setPayOn] = useState(today());
+  const [entityId, setEntityId] = useState("");
+  const [entities, setEntities] = useState<{ id: number; name: string }[]>([]);
+  const [data, setData] = useState<{ lines: Line[]; waiting: { count: number; total: number } } | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then(l => { if (live && Array.isArray(l)) setEntities(l.filter((e: { archived?: boolean }) => !e.archived)); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/finance/payment-runs/candidates?payOn=${payOn}${entityId ? `&entityId=${entityId}` : ""}`).then(r => (r.ok ? r.json() : null)).then(d => {
+      if (!live || !d) return;
+      setData(d);
+      setPicked(new Set((d.lines as Line[]).filter(l => l.due).map(l => l.invoiceId)));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [payOn, entityId]);
+  const groups = useMemo(() => bySupplier(data?.lines ?? []), [data]);
+  const total = (data?.lines ?? []).filter(l => picked.has(l.invoiceId)).reduce((s, l) => s + l.amount, 0);
+  const toggle = (ids: number[], on: boolean) => setPicked(p => { const n = new Set(p); for (const i of ids) { if (on) n.add(i); else n.delete(i); } return n; });
+
+  async function make() {
+    setBusy(true);
+    const r = await fetch("/api/finance/payment-runs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ payOn, entityId: entityId || null, items: [...picked].map(invoiceId => ({ invoiceId })) }) });
+    setBusy(false);
+    if (!r.ok) { await alertDialog(await errOf(r)); return; }
+    onMade((await r.json()).id);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="text-xs" style={muted}>Pay day<input type="date" className={inp} style={inpStyle} value={payOn} onChange={e => setPayOn(e.target.value || today())} /></label>
+        <label className="text-xs" style={muted}>Paid by<select className={inp} style={inpStyle} value={entityId} onChange={e => setEntityId(e.target.value)}>
+          <option value="">Any company</option>{entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+        </select></label>
+        <div className="ml-auto flex gap-2">
+          <button type="button" onClick={onCancel} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
+          <button type="button" disabled={busy || !picked.size} onClick={make} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Make the run · {fmtMoney(total)}</button>
+        </div>
+      </div>
+      <p className="text-sm" style={muted}>Approved supplier invoices with something left to pay. Those due by the pay day are ticked.
+        {data && data.waiting.count > 0 && <> <a href="/approve-invoices" className="underline" style={{ color: "#fbbf24" }}>{data.waiting.count} more ({fmtMoney(data.waiting.total)}) still waiting for approval</a> can&apos;t go on a run yet.</>}
+      </p>
+      {data && !groups.length && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>Nothing approved to pay.</p>}
+      <ul className="space-y-2">
+        {groups.map(g => {
+          const ids = g.lines.map(l => l.invoiceId), all = ids.every(i => picked.has(i));
+          return (
+            <li key={g.key} className="rounded-lg border p-3" style={card}>
+              <label className="flex items-center gap-2 font-semibold text-white">
+                <input type="checkbox" checked={all} onChange={e => toggle(ids, e.target.checked)} aria-label={`All of ${g.party}'s invoices`} />
+                {g.party}<span className="ml-auto">{fmtMoney(g.lines.filter(l => picked.has(l.invoiceId)).reduce((s, l) => s + l.amount, 0))}</span>
+              </label>
+              <ul className="mt-1 space-y-0.5 pl-6">
+                {(g.lines as Line[]).map(l => (
+                  <li key={l.invoiceId}>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={picked.has(l.invoiceId)} onChange={e => toggle([l.invoiceId], e.target.checked)} />
+                      <span className="text-white">{l.reference ?? "No number"}</span>
+                      <span style={muted}>{l.issueDate ? fmtDate(l.issueDate) : ""}{l.dueDate ? ` · due ${fmtDate(l.dueDate)}` : ""}</span>
+                      <span className="ml-auto text-white">{fmtMoney(l.amount)}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; onChanged?: () => void }) {
+  const [run, setRun] = useState<Run | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [amounts, setAmounts] = useState<Record<number, string>>({});
+  const [mail, setMail] = useState<Record<string, { send: boolean; to: string; subject: string; body: string }>>({});
+  const take = (r: Run) => {
+    setRun(r);
+    setAmounts(Object.fromEntries(r.groups.flatMap(g => g.lines.map(l => [l.invoiceId, String(l.amount)]))));
+    setMail(Object.fromEntries(r.groups.map(g => [g.key, { send: !g.remittance.sentAt && !!g.email, to: g.remittance.sentTo ?? g.email ?? "", subject: g.remittance.subject, body: g.remittance.body }])));
+  };
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/finance/payment-runs/${id}`).then(async r => { const j = await r.json().catch(() => null); if (!live) return; if (!r.ok) setErr(j?.error ?? "Couldn't load the run"); else take(j); }).catch(() => { if (live) setErr("Couldn't load the run"); });
+    return () => { live = false; };
+  }, [id]);
+
+  async function call(url: string, init: RequestInit) {
+    setBusy(true);
+    const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
+    setBusy(false);
+    if (!r.ok) { await alertDialog(await errOf(r)); return null; }
+    return r.json();
+  }
+  async function saveAmounts(drop?: number) {
+    if (!run) return;
+    const items = run.groups.flatMap(g => g.lines).filter(l => l.invoiceId !== drop).map(l => ({ invoiceId: l.invoiceId, amount: amounts[l.invoiceId] }));
+    const j = await call(`/api/finance/payment-runs/${run.id}`, { method: "PATCH", body: JSON.stringify({ items }) });
+    if (j) take(j);
+  }
+  async function del() {
+    if (!run || !(await confirmDialog(`Delete draft payment run ${run.number}? Its invoices go back to the list to pay.`, { confirmLabel: "Delete it", danger: true }))) return;
+    if (await call(`/api/finance/payment-runs/${run.id}`, { method: "DELETE" })) onBack();
+  }
+  async function paid() {
+    if (!run || !(await confirmDialog(`Mark all ${run.count} invoice${run.count === 1 ? "" : "s"} paid (${fmtMoney(run.total)}) on ${fmtDate(run.payOn)}? Do this once the bank payments have gone.`, { confirmLabel: "Mark all paid" }))) return;
+    const j = await call(`/api/finance/payment-runs/${run.id}/paid`, { method: "POST" });
+    if (!j) return;
+    take(j.run); onChanged?.();
+    if (j.skipped?.length) await alertDialog(`Already paid, so left off: ${j.skipped.join(", ")}`);
+  }
+  async function sendRemittances() {
+    if (!run) return;
+    const emails = run.groups.filter(g => mail[g.key]?.send).map(g => ({ key: g.key, to: mail[g.key].to, subject: mail[g.key].subject, body: mail[g.key].body }));
+    if (!emails.length) { await alertDialog("Tick the remittances to send"); return; }
+    const again = run.groups.some(g => mail[g.key]?.send && g.remittance.sentAt);
+    if (!(await confirmDialog(`Send ${emails.length} remittance email${emails.length === 1 ? "" : "s"}?`, { confirmLabel: "Send" }))) return;
+    const j = await call(`/api/finance/payment-runs/${run.id}/remittances`, { method: "POST", body: JSON.stringify({ emails, again }) });
+    if (!j) return;
+    take(j.run);
+    if (j.failed?.length) await alertDialog(`These didn't send: ${j.failed.map((f: { party: string; error: string }) => `${f.party} (${f.error})`).join("; ")}`);
+  }
+
+  if (err) return <div className="space-y-2"><button type="button" onClick={onBack} className="text-sm text-blue-400">← Payment runs</button><p role="alert" className="text-sm text-red-400">{err}</p></div>;
+  if (!run) return <p className="text-sm" style={muted}>Loading…</p>;
+  const draft = run.status === "draft";
+  const toSend = run.groups.filter(g => !g.remittance.sentAt).length;
+  return (
+    <div className="space-y-4">
+      <button type="button" onClick={onBack} className="text-sm text-blue-400 hover:text-blue-300">← Payment runs</button>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-white">Payment run {run.number} · {fmtMoney(run.total)}</h2>
+          <p className="text-sm" style={muted}>
+            Pay day {fmtDate(run.payOn)} · {run.count} invoice{run.count === 1 ? "" : "s"} · {run.groups.length} supplier{run.groups.length === 1 ? "" : "s"}{run.entity ? ` · ${run.entity.name}` : ""}
+            {draft ? (run.createdBy ? ` · made by ${run.createdBy}` : "") : ` · paid${run.paidBy ? ` by ${run.paidBy}` : ""}${run.paidAt ? ` on ${fmtDate(run.paidAt)}` : ""}`}
+          </p>
+        </div>
+        {draft && (
+          <div className="flex gap-2">
+            <button type="button" disabled={busy} onClick={del} className={btn} style={{ borderColor: "#f87171", color: "#f87171" }}>Delete draft</button>
+            <button type="button" disabled={busy} onClick={paid} className={btn} style={{ backgroundColor: "#16a34a", borderColor: "#16a34a", color: "#fff" }}>Mark all paid</button>
+          </div>
+        )}
+      </div>
+
+      <ul className="space-y-2">
+        {run.groups.map(g => (
+          <li key={g.key} className="rounded-lg border p-3 space-y-2" style={card}>
+            <div className="flex items-center gap-2 font-semibold text-white">{g.party}<span className="ml-auto">{fmtMoney(g.total)}</span></div>
+            <ul className="space-y-1">
+              {g.lines.map(l => (
+                <li key={l.invoiceId} className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-white">{l.reference ?? "No number"}</span>
+                  <span style={muted}>{l.issueDate ? fmtDate(l.issueDate) : ""}{l.dueDate ? ` · due ${fmtDate(l.dueDate)}` : ""}</span>
+                  {draft ? (
+                    <span className="ml-auto flex items-center gap-2">
+                      <label className="sr-only" htmlFor={`amt-${l.invoiceId}`}>Amount to pay on {l.reference ?? "this invoice"}</label>
+                      <input id={`amt-${l.invoiceId}`} type="number" step="0.01" min="0" className="w-28 rounded px-2 py-1 text-sm text-white border text-right" style={inpStyle}
+                        value={amounts[l.invoiceId] ?? ""} onChange={e => setAmounts(a => ({ ...a, [l.invoiceId]: e.target.value }))} onBlur={() => { if (Number(amounts[l.invoiceId]) !== l.amount) void saveAmounts(); }} />
+                      {l.left !== undefined && l.left !== l.amount && <span className="text-xs" style={muted}>of {fmtMoney(l.left)}</span>}
+                      <button type="button" disabled={busy || run.count === 1} onClick={() => saveAmounts(l.invoiceId)} className="text-xs text-red-400 disabled:opacity-40">Take off</button>
+                    </span>
+                  ) : (
+                    <span className="ml-auto text-white">{fmtMoney(l.amount)} {l.paid ? <span className="text-xs" style={{ color: "#10b981" }}>paid</span> : <span className="text-xs" style={muted}>left off</span>}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+
+      {!draft && (
+        <section className="space-y-3" aria-label="Remittances">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-semibold text-white">Remittances</h3>
+              <p className="text-sm" style={muted}>One email to each supplier saying what&apos;s been paid. Check each one, then send. {toSend ? `${toSend} still to send.` : "All sent."}</p>
+            </div>
+            <button type="button" disabled={busy} onClick={sendRemittances} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Send ticked remittances</button>
+          </div>
+          {run.groups.map(g => {
+            const m = mail[g.key];
+            if (!m) return null;
+            const set = (x: Partial<typeof m>) => setMail(s => ({ ...s, [g.key]: { ...m, ...x } }));
+            return (
+              <div key={g.key} className="rounded-lg border p-3 space-y-2" style={card}>
+                <label className="flex items-center gap-2 text-sm text-white font-semibold">
+                  <input type="checkbox" checked={m.send} onChange={e => set({ send: e.target.checked })} />
+                  {g.party} · {fmtMoney(g.total)}
+                  <span className="ml-auto text-xs font-normal" style={{ color: g.remittance.sentAt ? "#10b981" : "var(--psg-muted)" }}>
+                    {g.remittance.sentAt ? `Sent ${fmtDate(g.remittance.sentAt)} to ${g.remittance.sentTo}` : g.email ? "Not sent yet" : "No email address on file"}
+                  </span>
+                </label>
+                {m.send && (
+                  <div className="space-y-2">
+                    <label className="block text-xs" style={muted}>To<input className={inp} style={inpStyle} value={m.to} onChange={e => set({ to: e.target.value })} placeholder="accounts@supplier.co.uk" /></label>
+                    <label className="block text-xs" style={muted}>Subject<input className={inp} style={inpStyle} value={m.subject} onChange={e => set({ subject: e.target.value })} /></label>
+                    <label className="block text-xs" style={muted}>Message<textarea rows={9} className={inp} style={inpStyle} value={m.body} onChange={e => set({ body: e.target.value })} /></label>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+    </div>
+  );
+}

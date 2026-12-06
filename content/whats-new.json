@@ -1,5 +1,13 @@
 [
  {
+  "key": "finance-payment-runs",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Finance: payment runs to pay suppliers together and send remittances",
+  "summary": "Finance › Payment runs lists every approved supplier invoice with something left to pay, grouped by supplier, with those due by the pay day already ticked. It also says how many are still waiting for approval. Make the run, change any amount to pay part of an invoice, then press Mark all paid once the bank payments have gone: each invoice gets a bank payment on the pay day. After that, each supplier has a remittance email ready, saying what was paid and for which invoices. Check it, put in an address if we don't have one, and send it from the finance mailbox.",
+  "link": "/finance?tab=payruns"
+ },
+ {
   "key": "finance-purchase-approval",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

@@ -16,10 +16,10 @@ export async function GET() {
     orderBy: [{ active: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
     include: {
       entity: { select: { id: true, name: true } },
-      channels: { orderBy: { id: "asc" }, select: { id: true, platform: true, accountName: true, status: true, tokenExpiresAt: true } },
+      channels: { orderBy: { id: "asc" }, select: { id: true, platform: true, accountName: true, status: true, tokenExpiresAt: true, accountId: true, lastError: true } },
       approvers: { select: { user: { select: { id: true, name: true } } } },
       budgets: { where: { month }, select: { month: true, cap: true } },
-      accountsFrom: { select: { id: true, name: true, channels: { select: { platform: true, accountName: true, status: true, tokenExpiresAt: true } } } },
+      accountsFrom: { select: { id: true, name: true, channels: { select: { platform: true, accountName: true, status: true, tokenExpiresAt: true, lastError: true } } } },
     },
   });
   return NextResponse.json({ month, brands: brands.map(b => ({ ...b, channels: sharedChannels(b), accountsFrom: b.accountsFrom ? { id: b.accountsFrom.id, name: b.accountsFrom.name } : null, approvers: b.approvers.map(a => a.user), cap: b.budgets[0]?.cap ?? null, budgets: undefined })) });

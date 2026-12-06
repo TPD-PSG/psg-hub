@@ -3,6 +3,7 @@
 // metrics, leads, Sage, Search Console) and say so rather than showing made-up numbers.
 import { useEffect, useState } from "react";
 import { CONNECTION, POST_STATUSES, channelShort } from "@/lib/marketingCore";
+import { alertDialog } from "@/components/Dialogs";
 import { card, muted, type MarketingTab, type Overview } from "./marketingTypes";
 import { BatchCard, IdeasAndBriefs } from "./BotPanel";
 
@@ -17,16 +18,43 @@ const TILES = [
 
 export default function OverviewTab({ admin, initial, onOpen }: { admin: boolean; initial: Overview | null; onOpen: (t: MarketingTab) => void }) {
   const [d, setD] = useState<Overview | null>(initial);
+  const [running, setRunning] = useState(false);
+  const reload = () => fetch("/api/marketing/overview").then(r => (r.ok ? r.json() : null)).then(x => { if (x) setD(x); }).catch(() => {});
   useEffect(() => {
     if (initial) return;
-    fetch("/api/marketing/overview").then(r => (r.ok ? r.json() : null)).then(x => { if (x) setD(x); }).catch(() => {});
+    reload();
   }, [initial]);
+  // Send approved posts whose time has come now, instead of waiting for the five-minute check
+  async function postDue() {
+    setRunning(true);
+    const r = await fetch("/api/marketing/run", { method: "POST" });
+    const x = await r.json().catch(() => ({}));
+    setRunning(false);
+    await alertDialog(r.ok ? `Posted ${x.posted ?? 0}, failed ${x.failed ?? 0}, waiting ${x.waiting ?? 0}.` : x.error ?? "Couldn't run posting");
+    reload();
+  }
+  const problems = d?.problems ?? [];
 
   const start = d ? new Date(d.weekStart) : null;
   const byDay = DAYS.map((_, i) => (d?.week ?? []).filter(p => p.scheduledAt && (new Date(p.scheduledAt).getDay() + 6) % 7 === i));
 
   return (
     <div className="space-y-6">
+      {(problems.length > 0 || admin) && (
+        <div className="border p-4 text-sm space-y-2" style={{ ...card, borderLeft: `3px solid ${problems.some(p => p.status === "failed") ? "#ef4444" : problems.length ? "#f59e0b" : "#10b981"}` }}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="font-semibold text-white">{problems.length ? `${problems.length} post${problems.length === 1 ? "" : "s"} not gone out` : "Posting: nothing stuck"}</span>
+            {admin && <button disabled={running} onClick={postDue} className="text-xs text-blue-400 hover:text-blue-300 disabled:opacity-50">{running ? "Posting…" : "Post due now"}</button>}
+          </div>
+          {problems.map(p => (
+            <button key={p.id} onClick={() => onOpen("posts")} className="block w-full text-left">
+              <span className={p.status === "failed" ? "text-red-400" : "text-amber-400"}>{p.status === "failed" ? "Failed" : "Waiting"}</span>
+              <span className="text-white"> · {p.brand?.name ? `${p.brand.name} · ` : ""}{channelShort(p.channel)} · {p.title}</span>
+              {p.lastError && <span className="block text-xs" style={muted}>{p.lastError}</span>}
+            </button>
+          ))}
+        </div>
+      )}
       <div>
         <div className="flex items-baseline justify-between gap-3 mb-3">
           <h2 className="text-lg font-semibold text-white">Progress · last 30 days</h2>

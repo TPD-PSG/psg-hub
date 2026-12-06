@@ -24,16 +24,18 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   const p = await find(ctx);
   if (!p || !(await seesBrand(m, p.brandId))) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (p.status === "posted") return NextResponse.json({ error: "This has already been posted" }, { status: 409 });
+  if (p.status === "posting") return NextResponse.json({ error: "This is being posted right now: try again in a minute" }, { status: 409 });
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const d = await postData(m, body, false, p);
   if ("error" in d) return NextResponse.json({ error: d.error }, { status: 400 });
-  const approved = ["approved", "scheduled"].includes(p.status);
+  // A failed post (stage 1e) counts too: fixing it sends it back for approval, with a fresh try
+  const approved = ["approved", "scheduled", "failed"].includes(p.status);
   const cancelling = approved && d.data.status === "cancelled";
   const changing = approved && !cancelling && CONTENT.some(k => k in body);
   if (changing) d.data.status = "in_batch";
   const post = await prisma.marketingPost.update({
     where: { id: p.id },
-    data: { ...d.data, ...(d.assetIds ? { assets: { deleteMany: {}, create: d.assetIds.map(assetId => ({ assetId })) } } : {}) },
+    data: { ...d.data, ...(changing || cancelling ? { attempts: 0, lastError: null } : {}), ...(d.assetIds ? { assets: { deleteMany: {}, create: d.assetIds.map(assetId => ({ assetId })) } } : {}) },
     include: POST_INCLUDE,
   });
   if (changing || cancelling) {

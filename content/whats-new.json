@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-direct-posting-2026-12-06",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Marketing: posting straight to LinkedIn, Facebook and Instagram",
+  "summary": "Once PSG's LinkedIn and Meta accounts are connected (Brands, budgets & approvers › Connect), approved posts go out at their set time by themselves. Posts that fail or are waiting show on the Marketing Overview with the reason, and each post's history shows who approved it and where it went. Until then nothing changes: posts wait, and SocialPilot carries on.",
+  "link": "/marketing?tab=brands"
+ },
+ {
   "key": "invoice-import-15-min",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "Finance",

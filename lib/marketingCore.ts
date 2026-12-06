@@ -22,6 +22,7 @@ export const POST_STATUSES: { key: string; label: string; color: string }[] = [
   { key: "sent_back", label: "Sent back", color: "#f59e0b" },
   { key: "approved", label: "Approved", color: "#60a5fa" },
   { key: "scheduled", label: "Scheduled", color: "#3b82f6" },
+  { key: "posting", label: "Posting", color: "#0ea5e9" },
   { key: "posted", label: "Posted", color: "#10b981" },
   { key: "failed", label: "Failed", color: "#ef4444" },
   { key: "cancelled", label: "Cancelled", color: "#6b7280" },

@@ -4,8 +4,9 @@
 // Marketing can see them. Ad spend from Sage arrives in phase 2.
 import { useCallback, useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import ChannelConnect from "./ChannelConnect";
 import { fmtMoney } from "@/lib/format";
-import { CHANNELS, CONNECTION, channelLabel } from "@/lib/marketingCore";
+import { CHANNELS } from "@/lib/marketingCore";
 import { card, inp, inpStyle, muted, type Brand, type Settings } from "./marketingTypes";
 
 type Form = { id?: number; name: string; color: string; voice: string; guidance: string; entityId: string; accountsFromId: string; channels: string[]; approverIds: number[]; active: boolean };
@@ -38,6 +39,15 @@ export default function BrandsTab({ admin }: { admin: boolean }) {
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from the server when the filters change
   useEffect(() => { load(); }, [load]);
+  // Back from connecting LinkedIn / Facebook: say how it went, then tidy the address
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    const msg = u.searchParams.get("connect");
+    if (!msg) return;
+    u.searchParams.delete("connect");
+    window.history.replaceState(null, "", u.pathname + u.search);
+    alertDialog(msg);
+  }, []);
   useEffect(() => {
     if (!admin) return;
     fetch("/api/users?staff=1").then(r => (r.ok ? r.json() : [])).then(x => { if (Array.isArray(x)) setStaff(x); }).catch(() => {});
@@ -95,10 +105,7 @@ export default function BrandsTab({ admin }: { admin: boolean }) {
             <div><div className="text-xs" style={muted}>Voice</div><div className="text-white">{b.voice || <span style={muted}>Not written yet</span>}</div></div>
             <div>
               <div className="text-xs" style={muted}>Channels{b.accountsFrom ? ` · on ${b.accountsFrom.name}'s accounts` : ""}</div>
-              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-0.5">
-                {b.channels.length === 0 && <span style={muted}>None yet</span>}
-                {b.channels.map(c => <span key={c.id} className="text-white">{channelLabel(c.platform)} <span className="text-xs" style={{ color: CONNECTION[c.status]?.color }}>({CONNECTION[c.status]?.label ?? c.status})</span></span>)}
-              </div>
+              <ChannelConnect brandId={b.id} channels={b.channels} canConnect={admin && !b.accountsFrom} onChanged={load} />
             </div>
             <div>
               <div className="text-xs" style={muted}>Ad budget / month</div>

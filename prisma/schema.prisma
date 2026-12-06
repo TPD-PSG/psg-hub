@@ -1590,6 +1590,12 @@ model MarketingPost {
   sourceId        Int?
   sourceLabel     String?
   sentBackNote    String? // the approver's note when sending it back to the bot
+  // Direct posting (stage 1e)
+  attempts        Int                  @default(0)
+  lastError       String?
+  postingSince    DateTime?
+  externalId      String?
+  postedUrl       String?
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
@@ -1744,14 +1750,22 @@ model MarketingBrandApprover {
 
 // A place a brand posts to. Account connection (tokens) arrives with direct posting.
 model MarketingChannel {
-  id             Int            @id @default(autoincrement())
-  brandId        Int
-  brand          MarketingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  platform       String // linkedin | facebook | instagram | google_business | blog | email | google_ads
-  accountName    String?
-  status         String         @default("not_connected") // not_connected | connected | expired
-  tokenExpiresAt DateTime?
-  createdAt      DateTime       @default(now())
+  id               Int            @id @default(autoincrement())
+  brandId          Int
+  brand            MarketingBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  platform         String // linkedin | facebook | instagram | google_business | blog | email | google_ads
+  accountName      String?
+  status           String         @default("not_connected") // not_connected | connected | expired
+  tokenExpiresAt   DateTime?
+  // Direct posting (stage 1e): the page/account posted to, and its sign-in, encrypted
+  accountId        String?
+  tokenEnc         String?
+  refreshEnc       String?
+  refreshExpiresAt DateTime?
+  connectedAt      DateTime?
+  connectedById    Int?
+  lastError        String?
+  createdAt        DateTime       @default(now())
 
   @@unique([brandId, platform])
 }

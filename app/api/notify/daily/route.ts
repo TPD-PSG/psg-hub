@@ -17,6 +17,7 @@ import { sendWeekly } from "@/lib/whatsNew";
 import { mondayOfUk } from "@/lib/whatsNewCore";
 import { announceBatch, buildBatch } from "@/lib/marketingBot";
 import { nextWeekStart, ukWeekday } from "@/lib/marketingBotCore";
+import { markExpiredChannels } from "@/lib/marketingPosting";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
@@ -406,6 +407,9 @@ async function runDaily(req: NextRequest): Promise<Response> {
   // Marketing bot (stage 1c): next week's batch is drafted in Friday's early run (so it takes in
   // everything up to Thursday night), then the approvers are emailed. Saturday and Sunday catch up
   // if Friday's run was missed. Drafting takes a while, so it carries on after this job replies.
+  // Direct posting (stage 1e): connections that have run out show as "Needs reconnecting"
+  await section("marketing connections", () => markExpiredChannels(now));
+
   await section("marketing batch", async () => {
     if (ukWeekday(now) < 4) return;
     const week = nextWeekStart(now);

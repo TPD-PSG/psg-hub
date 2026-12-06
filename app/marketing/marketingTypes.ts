@@ -23,6 +23,8 @@ export type Post = {
   sourceType?: string | null;
   sourceLabel?: string | null;
   sentBackNote?: string | null;
+  lastError?: string | null;
+  postedUrl?: string | null;
 };
 
 export type Asset = {
@@ -35,7 +37,7 @@ export type Asset = {
 
 export type PostAsset = { asset: { id: number; title: string; rights: string; fileMime: string; needsCredit: boolean; creditLine: string | null } };
 
-export type Channel = { id: number; platform: string; accountName: string | null; status: string; tokenExpiresAt: string | null };
+export type Channel = { id: number; platform: string; accountName: string | null; status: string; tokenExpiresAt: string | null; accountId?: string | null; lastError?: string | null };
 
 export type Brand = {
   id: number;
@@ -58,6 +60,7 @@ export type Overview = {
   week: Post[];
   counts: Record<string, number>;
   brands: { id: number; name: string; color: string | null; channels: { platform: string; status: string }[] }[];
+  problems?: { id: number; title: string; channel: string | null; status: string; lastError: string | null; scheduledAt: string | null; brand: { name: string; color: string | null } | null }[];
 };
 
 export type Settings = { creditDesigner: boolean; pauseMissedAds: boolean; stopAtCap: boolean; emailBatch: boolean };

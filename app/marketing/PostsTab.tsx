@@ -205,6 +205,9 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
               : selected.byBot ? <div><p className="text-xs" style={muted}>Made by</p><p className="text-white">The marketing bot</p></div> : null}
             {selected.sourceLabel && <div><p className="text-xs" style={muted}>About</p><p className="text-white">{SOURCE_LABEL[selected.sourceType ?? ""] ? `${SOURCE_LABEL[selected.sourceType ?? ""]}: ` : ""}{selected.sourceLabel}</p></div>}
             {selected.sentBackNote && <div><p className="text-xs" style={muted}>Sent back with</p><p className="text-white">{selected.sentBackNote}</p></div>}
+            {selected.postedUrl && <div><p className="text-xs" style={muted}>Posted</p><a href={selected.postedUrl} target="_blank" rel="noreferrer" className="text-blue-400 hover:text-blue-300 break-all">See it on {channelLabel(selected.channel ?? "")}</a></div>}
+            {selected.lastError && <div><p className="text-xs" style={muted}>{selected.status === "failed" ? "Why it failed" : "Why it's waiting"}</p><p className={selected.status === "failed" ? "text-red-400" : "text-amber-400"}>{selected.lastError}</p></div>}
+            <PostHistory postId={selected.id} />
           </div>
           <div className="px-5 py-4 border-t flex flex-wrap gap-2" style={{ borderColor: "var(--psg-card-border)" }}>
             {selected.status !== "posted" && <button onClick={() => openEdit(selected)} className="flex-1 py-2 text-sm font-medium text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Edit</button>}
@@ -282,6 +285,32 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
           </form>
         </div>
       )}
+    </div>
+  );
+}
+
+// One post's record (stage 1e): approvals, changes, and what was posted or failed, newest first
+const ACTION: Record<string, string> = { approved: "Approved", sent_back: "Sent back", changed: "Changed after approval", cancelled: "Cancelled", posted: "Posted", failed: "Failed" };
+function PostHistory({ postId }: { postId: number }) {
+  const [rows, setRows] = useState<{ id: number; at: string; action: string; detail: string | null; user: { name: string } | null }[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/marketing/audit?postId=${postId}`).then(r => (r.ok ? r.json() : [])).then(x => { if (live) setRows(Array.isArray(x) ? x : []); }).catch(() => {});
+    return () => { live = false; };
+  }, [postId]);
+  if (!rows?.length) return null;
+  return (
+    <div>
+      <p className="text-xs" style={muted}>History</p>
+      <ul className="space-y-1 mt-1">
+        {rows.map(r => (
+          <li key={r.id} className="text-xs">
+            <span className="text-white">{ACTION[r.action] ?? r.action}</span>
+            <span style={muted}> · {new Date(r.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{r.user ? ` · ${r.user.name}` : ""}</span>
+            {r.detail && <span className="block" style={muted}>{r.detail}</span>}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1,5 +1,13 @@
 [
  {
+  "key": "venue-supplier-places",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "productions",
+  "title": "Venues: workshops, warehouses and suppliers' yards",
+  "summary": "Venues has three new types: Workshop, Warehouse and Supplier, for places trucks collect from or deliver to. They have the Get-in, Safety & green and Documents tabs, and you can link each one to its supplier in Finance. They're shared with Night Run only; x-over and Stagecycle still see performance venues only.",
+  "link": "/venues"
+ },
+ {
   "key": "venue-suggestions",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "productions",

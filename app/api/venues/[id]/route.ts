@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { removeFile } from "@/lib/storage";
 import { VENUE_FULL } from "@/lib/venueSelect";
+import { supplierIdOf } from "@/lib/venueDirectoryCore";
 
 /** One venue in full, for the Venues page when it's opened (round 4 audit). */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -36,6 +37,7 @@ export async function PUT(req: NextRequest, {
       capacity: body.capacity !== undefined ? (body.capacity ? Number(body.capacity) : null) : undefined,
       techNotes: body.techNotes ?? undefined,
       notes: body.notes ?? undefined,
+      supplierId: body.supplierId === undefined ? undefined : supplierIdOf(body.supplierId),
     },
     include: { contacts: true, dropOff: true, _count: { select: { contacts: true } } },
   });

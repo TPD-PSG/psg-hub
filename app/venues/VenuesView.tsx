@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { alertDialog } from "@/components/Dialogs";
 import VenueDirectory from "./VenueDirectory";
 import VenueSuggestions from "./VenueSuggestions";
-import { CONTACT_ROLES, DOC_KINDS } from "@/lib/venueDirectoryCore";
+import { CONTACT_ROLES, DOC_KINDS, PERFORMANCE_TYPES, PLACE_TYPES, isPlace } from "@/lib/venueDirectoryCore";
 
 type VenueContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null };
 type TechSpecs = {
@@ -37,9 +37,19 @@ export type Venue = {
   _count: { contacts: number };
   partial?: boolean; // from the list: its spec, notes and contacts haven't loaded yet
   sizesToCheckCount?: number; // tech spec sizes waiting for staff (venue directory part 2)
+  supplierId?: number | null; supplier?: { id: number; name: string } | null; // supplier places: the Finance supplier
 };
 
-const VENUE_TYPES = ["theatre", "arena", "outdoor", "club", "conference", "hotel", "other"];
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+// Venue types, then supplier places (workshops, warehouses, suppliers' yards: Night Run only, 6 Dec 2026)
+function TypeOptions() {
+  return (<>
+    {PERFORMANCE_TYPES.map(t => <option key={t} value={t}>{cap(t)}</option>)}
+    <optgroup label="Supplier places (Night Run only)">{PLACE_TYPES.map(t => <option key={t} value={t}>{cap(t)}</option>)}</optgroup>
+  </>);
+}
+// Tabs a supplier place has: no stage, rigging, LX, sound or dressing rooms
+const PLACE_TABS = ["info", "getin", "hs", "docs"];
 const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 
@@ -82,7 +92,7 @@ function SpecRow({ label, value }: { label: string; value: string | null | undef
   );
 }
 
-const BLANK_VENUE = { name: "", type: "theatre", city: "", address: "", postcode: "", phone: "", email: "", website: "", capacity: "", techNotes: "", notes: "" };
+const BLANK_VENUE = { name: "", type: "theatre", city: "", address: "", postcode: "", phone: "", email: "", website: "", capacity: "", techNotes: "", notes: "", supplierId: "" };
 const BLANK_CONTACT = { name: "", role: "", phone: "", email: "", notes: "" };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -92,6 +102,9 @@ const TYPE_COLORS: Record<string, string> = {
   club: "bg-pink-900/60 text-pink-300",
   conference: "bg-yellow-900/60 text-yellow-300",
   hotel: "bg-orange-900/60 text-orange-300",
+  workshop: "bg-teal-900/60 text-teal-300",
+  warehouse: "bg-teal-900/60 text-teal-300",
+  supplier: "bg-teal-900/60 text-teal-300",
   other: "bg-white/10 text-white/50",
 };
 
@@ -105,6 +118,12 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
   const [showForm, setShowForm] = useState(false);
   const [editVenue, setEditVenue] = useState<Venue | null>(null);
   const [venueForm, setVenueForm] = useState(BLANK_VENUE);
+  const [suppliers, setSuppliers] = useState<{ id: number; name: string }[] | null>(null);
+  const formIsPlace = showForm && isPlace(venueForm.type);
+  useEffect(() => {
+    if (!formIsPlace || suppliers) return;
+    fetch("/api/suppliers").then(r => r.ok ? r.json() : []).then(j => setSuppliers(Array.isArray(j) ? j.map((s: { id: number; name: string }) => ({ id: s.id, name: s.name })) : [])).catch(() => setSuppliers([]));
+  }, [formIsPlace, suppliers]);
   const [showContactForm, setShowContactForm] = useState(false);
   const [editContact, setEditContact] = useState<VenueContact | null>(null);
   const [contactForm, setContactForm] = useState(BLANK_CONTACT);
@@ -177,10 +196,11 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
 
   async function saveVenue(e: React.FormEvent) {
     e.preventDefault();
+    const body = JSON.stringify({ ...venueForm, supplierId: isPlace(venueForm.type) ? venueForm.supplierId : null });
     if (editVenue) {
-      await fetch(`/api/venues/${editVenue.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(venueForm) });
+      await fetch(`/api/venues/${editVenue.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
     } else {
-      await fetch("/api/venues", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(venueForm) });
+      await fetch("/api/venues", { method: "POST", headers: { "Content-Type": "application/json" }, body });
     }
     setShowForm(false); setEditVenue(null); setVenueForm(BLANK_VENUE);
     await reload();
@@ -491,7 +511,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
         <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={inp + " w-auto"} style={inpStyle}>
           <option value="all">All types</option>
             {venues.some(v => v.sizesToCheckCount) && <option value="check">Sizes to check ({venues.filter(v => v.sizesToCheckCount).length})</option>}
-          {VENUE_TYPES.map((t) => <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
+          <TypeOptions />
         </select>
       </div>
 
@@ -542,7 +562,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                   </div>
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  <button disabled={!!selected.partial} title={selected.partial ? "Loading the venue…" : undefined} onClick={() => { if (selected.partial) return; setEditVenue(selected); setVenueForm({ name: selected.name, type: selected.type, city: selected.city ?? "", address: selected.address ?? "", postcode: selected.postcode ?? "", phone: selected.phone ?? "", email: selected.email ?? "", website: selected.website ?? "", capacity: selected.capacity?.toString() ?? "", techNotes: selected.techNotes ?? "", notes: selected.notes ?? "" }); setShowForm(true); }}
+                  <button disabled={!!selected.partial} title={selected.partial ? "Loading the venue…" : undefined} onClick={() => { if (selected.partial) return; setEditVenue(selected); setVenueForm({ name: selected.name, type: selected.type, city: selected.city ?? "", address: selected.address ?? "", postcode: selected.postcode ?? "", phone: selected.phone ?? "", email: selected.email ?? "", website: selected.website ?? "", capacity: selected.capacity?.toString() ?? "", techNotes: selected.techNotes ?? "", notes: selected.notes ?? "", supplierId: selected.supplierId ? String(selected.supplierId) : "" }); setShowForm(true); }}
                     className="text-xs px-2 py-1 rounded disabled:opacity-40" style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.1)" }}>Edit</button>
                   {confirmDelete === selected.id ? (
                     <span className="flex items-center gap-1">
@@ -559,7 +579,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
 
             {/* Detail tabs */}
             <div className="flex border-b overflow-x-auto" style={{ borderColor: "var(--psg-card-border)" }}>
-              {(["info", "getin", "stage", "rigging", "lx", "sound", "facilities", "hs", "docs"] as const).map((t) => (
+              {(["info", "getin", "stage", "rigging", "lx", "sound", "facilities", "hs", "docs"] as const).filter(t => !isPlace(selected.type) || PLACE_TABS.includes(t)).map((t) => (
                 <button key={t} onClick={() => setDetailTab(t)}
                   className="px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors"
                   style={detailTab === t ? { borderColor: "var(--psg-blue)", color: "var(--psg-text)" } : { borderColor: "transparent", color: "var(--psg-muted)" }}>
@@ -579,6 +599,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                     {selected.city && <div className="text-sm mb-1" style={{ color: "var(--psg-muted)" }}>{selected.city}</div>}
                     {selected.phone && <div className="text-sm">{selected.phone}</div>}
                     {selected.email && <div className="text-sm">{selected.email}</div>}
+                    {isPlace(selected.type) && <div className="text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Supplier place: shared with Night Run only.{selected.supplier ? ` Supplier in Finance: ${selected.supplier.name}.` : ""}</div>}
                     {selected.website && <a href={selected.website} target="_blank" rel="noreferrer" className="text-sm underline" style={{ color: "var(--psg-blue)" }}>{selected.website.replace(/^https?:\/\//, "")}</a>}
                     {ts.general?.stageDoorAddress && <div className="text-xs mt-2" style={{ color: "var(--psg-muted)" }}>Stage door: {ts.general.stageDoorAddress}</div>}
                     {ts.general?.stageDoorTimes && <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Hours: {ts.general.stageDoorTimes}</div>}
@@ -864,8 +885,16 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
             <form onSubmit={saveVenue} className="p-4 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <F label="Name *"><input required className={inp} style={inpStyle} value={venueForm.name} onChange={(e) => setVenueForm((f) => ({ ...f, name: e.target.value }))} /></F>
-                <F label="Type"><select className={inp} style={inpStyle} value={venueForm.type} onChange={(e) => setVenueForm((f) => ({ ...f, type: e.target.value }))}>{VENUE_TYPES.map((t) => <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}</select></F>
+                <F label="Type"><select className={inp} style={inpStyle} value={venueForm.type} onChange={(e) => setVenueForm((f) => ({ ...f, type: e.target.value }))}><TypeOptions /></select></F>
               </div>
+              {formIsPlace && (
+                <F label="Supplier in Finance (optional)">
+                  <select className={inp} style={inpStyle} value={venueForm.supplierId} onChange={(e) => setVenueForm((f) => ({ ...f, supplierId: e.target.value }))}>
+                    <option value="">{suppliers ? "Not linked" : "Loading…"}</option>
+                    {(suppliers ?? []).map(s => <option key={s.id} value={String(s.id)}>{s.name}</option>)}
+                  </select>
+                </F>
+              )}
               <F label="Address"><input className={inp} style={inpStyle} value={venueForm.address} onChange={(e) => setVenueForm((f) => ({ ...f, address: e.target.value }))} /></F>
               <div className="grid grid-cols-2 gap-3">
                 <F label="City"><input className={inp} style={inpStyle} value={venueForm.city} onChange={(e) => setVenueForm((f) => ({ ...f, city: e.target.value }))} /></F>

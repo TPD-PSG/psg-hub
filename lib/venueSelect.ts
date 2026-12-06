@@ -5,6 +5,7 @@ export const VENUE_FULL = {
   phone: true, email: true, website: true, capacity: true,
   techNotes: true, techSpecs: true, techSpecName: true, techSpecMime: true,
   notes: true,
+  supplierId: true, supplier: { select: { id: true, name: true } }, // supplier places (6 Dec 2026)
   contacts: { orderBy: { name: "asc" as const } },
   dropOff: true, // read-only here; Night Run owns it
   _count: { select: { contacts: true } },

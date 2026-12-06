@@ -132,6 +132,31 @@ export default () => run("venue-directory-api", async ({ db, users, login, resul
     ok(back[newId]?.venueId === made?.id, "and the new venue's id once it's in");
     ok(!(await json(await nr(`/suggestions?decidedSince=${encodeURIComponent(new Date(Date.now() - 600000).toISOString())}`))).suggestions.some(s => s.id === pendingId), "each app only hears about its own");
     ok((await db.notification.count({ where: { kind: "venue_suggestion", userId: admin.id, createdAt: { gte: new Date(Date.now() - 600000) } } })) >= 2, "admins are told when something is waiting");
+
+    // ── Supplier places: Night Run only (6 Dec 2026) ──────────────────────
+    const supplier = await db.supplier.create({ data: { name: "Directory API Test Supplier" } });
+    try {
+      const yard = await db.venue.create({ data: { name: "Directory API Test Workshop", type: "workshop", dropOff: { create: { dockType: "level" } } } });
+      created.push(yard.id);
+      d = await json(await nr("/venues"));
+      ok(d.ids.includes(yard.id) && d.venues.find(v => v.id === yard.id)?.type === "workshop", "Night Run gets workshops, warehouses and suppliers' yards");
+      d = await json(await xo("/venues"));
+      ok(!d.ids.includes(yard.id) && !d.venues.some(v => v.id === yard.id) && d.ids.includes(venue.id), "x-over doesn't see them at all, only performance venues");
+      ok((await xo(`/venues/${yard.id}`)).status === 404 && (await xo(`/venues/${yard.id}`, { method: "PATCH", body: JSON.stringify({ by, changes: { venue: { phone: "01" } } }) })).status === 404, "and can't read or change one by its id");
+      ok((await xo("/venues", { method: "POST", body: JSON.stringify({ by, changes: { venue: { name: "Directory API Sneaky Yard", type: "warehouse" } } }) })).status === 400, "x-over can't add one");
+      r = await nr(`/venues/${yard.id}`, { method: "PATCH", body: JSON.stringify({ by, direct: true, changes: { venue: { type: "warehouse" }, sections: { getin: { curfew: "No collections after 17:00" } } } }) });
+      const yardNow = await db.venue.findUnique({ where: { id: yard.id }, include: { dropOff: true } });
+      ok(r.status === 200 && yardNow.type === "warehouse" && yardNow.dropOff.curfew === "No collections after 17:00", "Night Run's own staff can change one directly");
+      r = await a(`/api/venues/${yard.id}`, { method: "PUT", body: JSON.stringify({ supplierId: supplier.id }) });
+      ok(r.status === 200 && (await json(await a(`/api/venues/${yard.id}`))).supplier?.name === "Directory API Test Supplier", "PSG staff can link a place to its supplier in Finance");
+      await a(`/api/venues/${yard.id}`, { method: "PUT", body: JSON.stringify({ supplierId: "nonsense" }) });
+      ok((await db.venue.findUnique({ where: { id: yard.id } })).supplierId === null, "a bad supplier id unlinks rather than breaking");
+      await a(`/api/venues/${yard.id}`, { method: "PUT", body: JSON.stringify({ supplierId: supplier.id }) });
+      await db.supplier.delete({ where: { id: supplier.id } });
+      ok((await db.venue.findUnique({ where: { id: yard.id } }))?.supplierId === null, "removing the supplier keeps the place, just unlinked");
+    } finally {
+      await db.supplier.deleteMany({ where: { id: supplier.id } }).catch(() => {});
+    }
   } finally {
     await db.notification.deleteMany({ where: { kind: "venue_suggestion", title: { contains: "Directory API" } } }).catch(() => {});
     await db.venueSuggestion.deleteMany({ where: { byEmail: "test-person@example.test" } }).catch(() => {});

@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readJson, InputError } from "@/lib/night-run-sync";
-import { bad, directoryGuard, parseBy, parseChanges, submitChange, venueOut, VENUE_OUT, withFiles } from "@/lib/venueDirectoryApi";
+import { bad, directoryGuard, parseBy, parseChanges, seenBy, submitChange, venueOut, VENUE_OUT, withFiles } from "@/lib/venueDirectoryApi";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +23,8 @@ export async function GET(req: NextRequest) {
     { detail: { updatedAt: { gte: since } } }, { dressingRooms: { some: { updatedAt: { gte: since } } } },
   ] } : undefined;
   const [venues, all] = await Promise.all([
-    prisma.venue.findMany({ where: changed, select: VENUE_OUT, orderBy: { id: "asc" } }),
-    prisma.venue.findMany({ select: { id: true }, orderBy: { id: "asc" } }),
+    prisma.venue.findMany({ where: { AND: [seenBy(g.app), changed ?? {}] }, select: VENUE_OUT, orderBy: { id: "asc" } }),
+    prisma.venue.findMany({ where: seenBy(g.app), select: { id: true }, orderBy: { id: "asc" } }),
   ]);
   const files = await withFiles(venues.map(v => v.id));
   return NextResponse.json({
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   const json = await readJson(req);
   if (!json.ok) return bad("Body must be a JSON object");
   try {
-    const changes = parseChanges(json.body.changes, { newVenue: true });
+    const changes = parseChanges(json.body.changes, { newVenue: true, app: g.app });
     const by = parseBy(json.body.by);
     const r = await submitChange(g.app, null, changes, by, json.body.direct === true);
     return NextResponse.json(r, { status: 201 });

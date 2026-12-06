@@ -13,6 +13,15 @@ export const STAGE_TYPES: [string, string][] = [["proscenium", "Proscenium"], ["
 export const FLYING_SYSTEMS: [string, string][] = [["counterweight", "Counterweight"], ["motors", "Motors"], ["hemp", "Hemp"], ["mixed", "Mixed"], ["none", "No flying"]];
 export const ROOM_SIDES: [string, string][] = [["stage_left", "Stage left"], ["stage_right", "Stage right"], ["centre", "Centre"], ["other", "Other"]];
 export const DOC_KINDS: [string, string][] = [["ground_plan", "Ground plan"], ["section", "Section"], ["dressing_rooms", "Dressing room plan"], ["get_in_photo", "Get-in photo"], ["other", "Other"]];
+// Supplier places (Toby, 6 Dec 2026): workshops, warehouses and suppliers' yards share the directory so Night Run can
+// collect from and deliver to them. They have get-in, safety and green details but no stage, rigging or dressing rooms,
+// and only Night Run sees them (x-over and Stagecycle get performance venues only).
+export const PERFORMANCE_TYPES = ["theatre", "arena", "outdoor", "club", "conference", "hotel", "other"];
+export const PLACE_TYPES = ["workshop", "warehouse", "supplier"];
+export const ALL_VENUE_TYPES = [...PERFORMANCE_TYPES, ...PLACE_TYPES];
+export const isPlace = (type: string | null | undefined) => PLACE_TYPES.includes(type ?? "");
+/** The Finance supplier id sent with a venue save: a positive whole number, or null to unlink. */
+export const supplierIdOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0) ? v : typeof v === "string" && /^\d{1,9}$/.test(v) && Number(v) > 0 ? Number(v) : null;
 export const CONTACT_ROLES = ["Technical manager", "Stage door", "Get-in / dock", "Deliveries (on the day)", "Box office", "Marketing", "General manager", "Production manager"];
 
 export const SECTIONS: Section[] = [

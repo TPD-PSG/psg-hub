@@ -6,8 +6,8 @@
 // (Venues › Suggestions) for PSG staff to approve (Toby, 6 Dec).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { makeGuard, text, InputError, VENUE_TYPES } from "@/lib/night-run-sync";
-import { SECTIONS, parseRooms, parseSection, sectionOf, readChecked, showValue, DirectoryInputError, type Room } from "@/lib/venueDirectoryCore";
+import { makeGuard, text, InputError } from "@/lib/night-run-sync";
+import { ALL_VENUE_TYPES, PLACE_TYPES, SECTIONS, parseRooms, parseSection, sectionOf, readChecked, showValue, DirectoryInputError, type Room } from "@/lib/venueDirectoryCore";
 import { techSpecsJson } from "@/lib/xover-sync";
 
 export const APPS = {
@@ -26,6 +26,10 @@ export function directoryGuard(req: NextRequest): { app: AppKey } | { response: 
   return denied ? { response: denied } : { app };
 }
 
+/** Supplier places (workshops, warehouses, suppliers' yards) are for Night Run only (Toby, 6 Dec 2026): every
+ *  query an app makes is narrowed by this, so to x-over and Stagecycle those places don't exist. */
+export const seenBy = (app: AppKey) => app === "nightrun" ? {} : { type: { notIn: PLACE_TYPES } };
+
 export const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
 
 // ---------- what apps send ----------
@@ -41,7 +45,7 @@ export type Changes = {
 };
 export type By = { name: string; email: string | null; company: string | null };
 
-function parseBase(raw: unknown, requireName: boolean): Record<string, string | number | null> | undefined {
+function parseBase(raw: unknown, requireName: boolean, app?: AppKey): Record<string, string | number | null> | undefined {
   if (raw === undefined) {
     if (requireName) throw new InputError("A new venue needs changes.venue.name");
     return undefined;
@@ -59,7 +63,8 @@ function parseBase(raw: unknown, requireName: boolean): Record<string, string | 
       out.capacity = v as number | null;
     } else if (k === "type") {
       const t = text(body, k, LIMITS.type)?.toLowerCase() ?? "";
-      out.type = VENUE_TYPES.includes(t) ? t : "other";
+      if (PLACE_TYPES.includes(t) && app && app !== "nightrun") throw new InputError(`type ${t} is for Night Run only`);
+      out.type = ALL_VENUE_TYPES.includes(t) ? t : "other";
     } else out[k] = text(body, k, LIMITS[k]);
   }
   if ("name" in out && !out.name) throw new InputError("name can't be empty");
@@ -84,13 +89,13 @@ function parseSectionPartial(key: string, raw: unknown): Record<string, unknown>
   return Object.fromEntries(Object.keys(body).map(k => [k, full[k]]));
 }
 
-export function parseChanges(raw: unknown, opts: { newVenue: boolean }): Changes {
+export function parseChanges(raw: unknown, opts: { newVenue: boolean; app?: AppKey }): Changes {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new InputError("changes must be an object");
   const body = raw as Record<string, unknown>;
   const unknown = Object.keys(body).filter(k => !["venue", "sections", "rooms"].includes(k));
   if (unknown.length) throw new InputError(`Unknown part of changes: ${unknown.join(", ")}`);
   const out: Changes = {};
-  const venue = parseBase(body.venue, opts.newVenue);
+  const venue = parseBase(body.venue, opts.newVenue, opts.app);
   if (venue && Object.keys(venue).length) out.venue = venue;
   if (body.sections !== undefined) {
     if (!body.sections || typeof body.sections !== "object" || Array.isArray(body.sections)) throw new InputError("changes.sections must be an object");

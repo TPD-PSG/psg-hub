@@ -26,6 +26,14 @@ Other rules:
 - A token shorter than 32 characters, or a missing one, is refused.
 - Each app has its own rate limit: 600 requests a minute, and 20 bad tokens a minute.
 
+## Supplier places (Night Run only)
+
+Added 6 Dec 2026. The directory also holds workshops, warehouses and suppliers' yards, so Night Run can collect from and deliver to them. Their `type` is `workshop`, `warehouse` or `supplier`.
+- Only Night Run sees them. For x-over and Stagecycle they don't exist: they're left out of `ids` and `venues`, a read or change by id gets a 404, and adding one is refused with a 400.
+- They have `getin`, `safety` and `green` details. They have no stage, rigging or dressing rooms; those sections come back empty.
+- In Night Run they're part of the paid venue directory, the same as venues.
+- If PSG staff change a venue's type to or from a supplier place, it appears in or drops out of x-over's and Stagecycle's `ids`, the same as a venue being added or removed.
+
 ## Reading
 
 `GET /api/integrations/directory/venues?updatedSince=<ISO>`

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { supplierIdOf } from "@/lib/venueDirectoryCore";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
       capacity: body.capacity ? Number(body.capacity) : null,
       techNotes: body.techNotes || null,
       notes: body.notes || null,
+      supplierId: supplierIdOf(body.supplierId),
     },
     include: { contacts: true, _count: { select: { contacts: true } } },
   });

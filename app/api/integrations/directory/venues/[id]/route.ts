@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readJson, InputError } from "@/lib/night-run-sync";
-import { bad, directoryGuard, parseBy, parseChanges, submitChange, venueOut, VENUE_OUT, withFiles } from "@/lib/venueDirectoryApi";
+import { bad, directoryGuard, parseBy, parseChanges, seenBy, submitChange, venueOut, VENUE_OUT, withFiles } from "@/lib/venueDirectoryApi";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const g = directoryGuard(req);
   if ("response" in g) return g.response;
   const id = await venueIdOf(params);
-  const v = id ? await prisma.venue.findUnique({ where: { id }, select: VENUE_OUT }) : null;
+  const v = id ? await prisma.venue.findFirst({ where: { id, ...seenBy(g.app) }, select: VENUE_OUT }) : null;
   if (!v) return NextResponse.json({ error: "Venue not found" }, { status: 404 });
   return NextResponse.json(venueOut(v as never, (await withFiles([v.id])).has(v.id)));
 }
@@ -25,11 +25,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const g = directoryGuard(req);
   if ("response" in g) return g.response;
   const id = await venueIdOf(params);
-  if (!id || !(await prisma.venue.findUnique({ where: { id }, select: { id: true } }))) return NextResponse.json({ error: "Venue not found" }, { status: 404 });
+  if (!id || !(await prisma.venue.findFirst({ where: { id, ...seenBy(g.app) }, select: { id: true } }))) return NextResponse.json({ error: "Venue not found" }, { status: 404 });
   const json = await readJson(req);
   if (!json.ok) return bad("Body must be a JSON object");
   try {
-    const changes = parseChanges(json.body.changes, { newVenue: false });
+    const changes = parseChanges(json.body.changes, { newVenue: false, app: g.app });
     const by = parseBy(json.body.by);
     return NextResponse.json(await submitChange(g.app, id, changes, by, json.body.direct === true));
   } catch (e) {

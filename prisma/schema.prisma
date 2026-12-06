@@ -771,6 +771,9 @@ model Venue {
   detail          VenueDetail?
   dressingRooms   VenueDressingRoom[]
   suggestions     VenueSuggestion[]
+  // Supplier places (6 Dec 2026): the Finance supplier this workshop, warehouse or yard belongs to, if any
+  supplierId      Int?
+  supplier        Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
 
   @@index([updatedAt])
 }
@@ -1690,6 +1693,8 @@ model Supplier {
   bankChanges      SupplierBankChange[]
   // Sage 50 account code (6 Dec 2026), up to 8 letters or numbers
   accountRef       String?
+  // Supplier places (6 Dec 2026): their workshops, warehouses or yards in the venue directory
+  venues           Venue[]
 }
 
 model InvoiceTodo {

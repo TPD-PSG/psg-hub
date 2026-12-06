@@ -8,6 +8,7 @@ export type Supplier = {
   id: number; name: string; category: string;
   contactName: string | null; email: string | null; phone: string | null;
   website: string | null; address: string | null; notes: string | null;
+  paymentTermsDays?: number | string | null; // days; a string while typed in the form
 };
 
 const CATEGORIES = [
@@ -39,7 +40,7 @@ const inp = "w-full rounded-lg px-3 py-2 text-sm text-white border focus:outline
 const inpStyle = { backgroundColor: "rgba(255,255,255,0.05)", borderColor: "var(--psg-card-border)" };
 
 const BLANK: Omit<Supplier, "id"> = {
-  name: "", category: "other", contactName: "", email: "", phone: "", website: "", address: "", notes: "",
+  name: "", category: "other", contactName: "", email: "", phone: "", website: "", address: "", notes: "", paymentTermsDays: "" as string | number,
 };
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
@@ -71,7 +72,7 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
   }
 
   function startEdit(s: Supplier) {
-    setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "" });
+    setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "", paymentTermsDays: s.paymentTermsDays ?? "" });
     setAdding(false);
     setEditing(s);
   }
@@ -158,6 +159,10 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
             <div>
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Website</label>
               <input value={form.website ?? ""} onChange={e => setForm(f => ({ ...f, website: e.target.value }))} className={inp} style={inpStyle} placeholder="https://…" />
+            </div>
+            <div>
+              <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Payment terms (days)</label>
+              <input type="number" min="0" max="365" value={form.paymentTermsDays ?? ""} onChange={e => setForm(f => ({ ...f, paymentTermsDays: e.target.value }))} className={inp} style={inpStyle} placeholder="30" />
             </div>
             <div className="md:col-span-2">
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Address</label>

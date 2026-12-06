@@ -14,6 +14,8 @@ import MatchInvoicesTab from "./MatchInvoicesTab";
 import EmailedInvoicesTab from "./EmailedInvoicesTab";
 import MoneyOwedTab from "./MoneyOwedTab";
 import CashFlowTab from "./CashFlowTab";
+import InvoiceList from "./InvoiceList";
+import { alertDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
 const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow"]);
@@ -70,6 +72,8 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
   const [selectedExp, setSelectedExp] = useState<Expense | null>(null);
   const expDocState = useExpenseDocs(selectedExp);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  // Bumped after any invoice change so the searched list loads again (6 Dec 2026)
+  const [listKey, setListKey] = useState(0);
 
   useEffect(() => {
     if (initial) return; // already loaded on the server
@@ -80,6 +84,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
   }, []);
 
   async function reloadAll() {
+    setListKey(k => k + 1);
     const [invData, expData] = await Promise.all([
       fetch("/api/invoices").then(r => r.json()),
       fetch("/api/expenses").then(r => r.json()),
@@ -103,11 +108,10 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
   // Invoice CRUD
   async function saveInv(e: React.FormEvent) {
     e.preventDefault();
-    if (invForm.id) {
-      await fetch(`/api/invoices/${invForm.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invForm) });
-    } else {
-      await fetch("/api/invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invForm) });
-    }
+    const r = invForm.id
+      ? await fetch(`/api/invoices/${invForm.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invForm) })
+      : await fetch("/api/invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invForm) });
+    if (!r.ok) { await alertDialog((await r.json().catch(() => ({}))).error ?? "Couldn't save the invoice"); return; }
     setShowForm(false);
     setInvForm({ ...BLANK_INV, type: tab === "purchase" ? "purchase" : "sales" });
     reloadAll();
@@ -163,6 +167,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       issueDate: inv.issueDate ? inv.issueDate.slice(0, 10) : "",
       dueDate: inv.dueDate ? inv.dueDate.slice(0, 10) : "",
       status: inv.status, notes: inv.notes ?? "", entityId: inv.entityId ?? null,
+      clientId: inv.clientId ?? null, supplierId: inv.supplierId ?? null,
     });
     setShowForm(true);
   }
@@ -188,10 +193,6 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
     setSelectedPsgExpense(null);
     setSelectedHaulage(null);
   }
-
-  const visibleInv = invoices
-    .filter(i => i.type === tab)
-    .filter(i => filterStatus === "all" || i.status === filterStatus);
 
   const visibleExp = expenses
     .filter(i => filterStatus === "all" || i.status === filterStatus);
@@ -242,7 +243,7 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
               </button>
             ))}
           </div>
-          {!OWN_TABS.has(tab) && (
+          {tab === "expenses" && (
             <div className="flex gap-1 flex-wrap ml-auto pb-1.5" aria-label="Show">
               <button onClick={() => setFilterStatus("all")} className="px-3 py-1 rounded text-xs transition-colors" style={{ backgroundColor: filterStatus === "all" ? "rgba(255,255,255,0.1)" : "transparent", color: "var(--psg-muted)" }}>All</button>
               {(tab === "expenses" ? EXPENSE_STATUSES : invStatuses).map(s => (
@@ -264,8 +265,10 @@ function FinancePageInner({ initial }: { initial: FinanceInitial }) {
       {tab === "rentals" && <RentalsFlagsTab />}
 
       {/* Invoice Table */}
-      {tab !== "expenses" && !OWN_TABS.has(tab) && (
-        <InvoicesTable tab={tab} visibleInv={visibleInv} invStatuses={invStatuses} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} />
+      {(tab === "sales" || tab === "purchase") && (
+        <InvoiceList key={tab} type={tab} reloadKey={listKey} invStatuses={invStatuses} onChanged={reloadAll}>
+          {(items, filtered) => <InvoicesTable tab={tab} filtered={filtered} visibleInv={items} invStatuses={invStatuses} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} />}
+        </InvoiceList>
       )}
 
       {/* Expenses Table */}

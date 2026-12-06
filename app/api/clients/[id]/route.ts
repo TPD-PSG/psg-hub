@@ -30,8 +30,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   let invoices = null;
   if (canAccess(parsePerms(user.permissions), "finance", role)) {
-    const sales = await prisma.companyInvoice.findMany({ where: { type: "sales" }, orderBy: { issueDate: "desc" } });
-    invoices = sales.filter(i => sameParty(i.party, [client.name, client.billingName]));
+    // Linked to this client, or (not linked yet) under its name
+    const sales = await prisma.companyInvoice.findMany({ where: { type: "sales", OR: [{ clientId: client.id }, { clientId: null }] }, orderBy: { issueDate: "desc" } });
+    invoices = sales.filter(i => i.clientId === client.id || sameParty(i.party, [client.name, client.billingName]));
   }
   return NextResponse.json({ ...client, opportunities: client.opportunities.map(shapeOpportunity), invoices });
 }

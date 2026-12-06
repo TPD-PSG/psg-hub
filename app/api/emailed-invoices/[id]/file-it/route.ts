@@ -13,6 +13,7 @@ import { COST_CATEGORIES } from "@/lib/jobCosting";
 import { isFileAs, netOf } from "@/lib/invoiceInbox";
 import { sameSupplier } from "@/lib/invoiceMatchCore";
 import { fmtMoney } from "@/lib/format";
+import { dueFrom, resolveParty } from "@/lib/invoiceParties";
 
 type Ctx = { params: Promise<{ id: string }> };
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -52,11 +53,15 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
   try {
     if (as === "overhead") {
+      // Linked to the supplier record when the name matches one (6 Dec 2026)
+      const who = await resolveParty("purchase", inv.supplier);
+      const sup = "error" in who ? null : who;
       await prisma.$transaction(async tx => {
         const ci = await tx.companyInvoice.create({
           data: {
             type: "purchase", reference: inv.invoiceNumber, description: (inv.summary ?? `Invoice from ${inv.supplier}`).slice(0, 300), party: inv.supplier!,
-            netAmount: net, vatAmount: vat, issueDate: inv.issueDate, dueDate: inv.dueDate, status: "received", notes: "From an emailed invoice",
+            netAmount: net, vatAmount: vat, issueDate: inv.issueDate, dueDate: inv.dueDate ?? dueFrom(inv.issueDate, sup?.termsDays), status: "received", notes: "From an emailed invoice",
+            supplierId: sup?.supplierId ?? null,
           },
         });
         const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, companyInvoiceId: ci.id, filedNote: `Purchase invoices · ${fmtMoney(gross)}` } });

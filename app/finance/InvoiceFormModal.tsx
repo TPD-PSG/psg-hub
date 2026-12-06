@@ -17,6 +17,36 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
     fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then((l: { id: number; name: string; archived?: boolean }[]) => { if (live) setEntities(l.filter(e => !e.archived || e.id === invForm.entityId)); }).catch(() => {});
     return () => { live = false; };
   }, [invForm.entityId]);
+  // Clients (sales) or suppliers (purchase) to pick from, with their payment terms (6 Dec 2026)
+  const [parties, setParties] = useState<{ id: number; name: string; also: string | null; termsDays: number | null }[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/finance/parties?type=${invForm.type}`).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d) setParties(d.parties ?? []); }).catch(() => {});
+    return () => { live = false; };
+  }, [invForm.type]);
+  const idKey = invForm.type === "sales" ? "clientId" : "supplierId";
+  const who = invForm.type === "sales" ? "client" : "supplier";
+  const linked = parties.find(p => p.id === invForm[idKey]) ?? null;
+  const terms = linked?.termsDays ?? 30;
+  // The due date the terms give, filled in while it's blank or still the one we worked out
+  const [autoDue, setAutoDue] = useState<string | null>(null);
+  const dueFor = (issue: string | null | undefined, days: number) => {
+    if (!issue) return "";
+    const d = new Date(`${issue}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  function fillDue(issue: string | null | undefined, days: number) {
+    if (invForm.dueDate && invForm.dueDate !== autoDue) return; // they typed their own
+    const due = dueFor(issue, days);
+    setAutoDue(due || null);
+    setInvForm(f => ({ ...f, dueDate: due }));
+  }
+  function typeParty(v: string) {
+    const n = v.trim().toLowerCase();
+    const hit = parties.find(p => p.name.trim().toLowerCase() === n || (p.also ?? "").trim().toLowerCase() === n) ?? null;
+    setInvForm(f => ({ ...f, party: v, [idKey]: hit?.id ?? null }));
+    if (hit) fillDue(invForm.issueDate, hit.termsDays ?? 30);
+  }
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
       <div className="rounded-xl shadow-2xl w-full max-w-lg border" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
@@ -29,7 +59,7 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Type</label>
-                <select className={inp} style={inpStyle} value={invForm.type} onChange={e => setInvForm(f => ({ ...f, type: e.target.value, status: e.target.value === "sales" ? "draft" : "received" }))}>
+                <select className={inp} style={inpStyle} value={invForm.type} onChange={e => setInvForm(f => ({ ...f, type: e.target.value, status: e.target.value === "sales" ? "draft" : "received", clientId: null, supplierId: null }))}>
                   <option value="sales">Sales Invoice</option>
                   <option value="purchase">Purchase Invoice</option>
                 </select>
@@ -41,7 +71,11 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
             </div>
             <div>
               <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>{invForm.type === "sales" ? "Client" : "Supplier"} *</label>
-              <input required className={inp} style={inpStyle} value={invForm.party ?? ""} onChange={e => setInvForm(f => ({ ...f, party: e.target.value }))} />
+              <input required list="inv-parties" autoComplete="off" className={inp} style={inpStyle} value={invForm.party ?? ""} onChange={e => typeParty(e.target.value)} placeholder={`Start typing a ${who}…`} />
+              <datalist id="inv-parties">{parties.map(p => <option key={p.id} value={p.name} />)}</datalist>
+              <p className="text-xs mt-1" style={{ color: linked ? "var(--psg-muted)" : "#f59e0b" }}>
+                {linked ? `On the ${who} list · pays in ${terms} days` : invForm.party?.trim() ? `Not on the ${who} list yet: it'll be under "Names to link" until it is` : ""}
+              </p>
             </div>
             <div>
               <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Description *</label>
@@ -73,11 +107,12 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Issue Date</label>
-                <input type="date" className={inp} style={inpStyle} value={invForm.issueDate ?? ""} onChange={e => setInvForm(f => ({ ...f, issueDate: e.target.value }))} />
+                <input type="date" className={inp} style={inpStyle} value={invForm.issueDate ?? ""} onChange={e => { const v = e.target.value; setInvForm(f => ({ ...f, issueDate: v })); fillDue(v, terms); }} />
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Due Date</label>
                 <input type="date" className={inp} style={inpStyle} value={invForm.dueDate ?? ""} onChange={e => setInvForm(f => ({ ...f, dueDate: e.target.value }))} />
+                {invForm.dueDate && invForm.dueDate === autoDue && <p className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>Issue date + {terms} days</p>}
               </div>
             </div>
             <div>

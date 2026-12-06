@@ -47,6 +47,10 @@ export function EditClientModal({ editClientForm, setEditClientForm, saveEditCli
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Billing Email</label>
               <input type="email" className={inp} style={inpStyle} value={editClientForm.billingEmail} onChange={e => setEditClientForm(f => ({ ...f, billingEmail: e.target.value }))} placeholder="accounts@..." />
             </div>
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Payment terms (days)</label>
+              <input type="number" min="0" max="365" className={inp} style={inpStyle} value={editClientForm.paymentTermsDays ?? ""} onChange={e => setEditClientForm(f => ({ ...f, paymentTermsDays: e.target.value }))} placeholder="30" />
+            </div>
             <div className="flex gap-3 pt-2">
               <button type="submit" className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>Save</button>
               <button type="button" onClick={() => setEditingClient(null)} className="border px-4 py-2 rounded text-sm hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
@@ -103,6 +107,10 @@ export function AddClientModal({ clientForm, setClientForm, saveClient, setShowC
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Billing Email</label>
               <input type="email" className={inp} style={inpStyle} value={clientForm.billingEmail} onChange={e => setClientForm(f => ({ ...f, billingEmail: e.target.value }))} placeholder="accounts@..." />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Payment terms (days)</label>
+              <input type="number" min="0" max="365" className={inp} style={inpStyle} value={clientForm.paymentTermsDays ?? ""} onChange={e => setClientForm(f => ({ ...f, paymentTermsDays: e.target.value }))} placeholder="30" />
             </div>
             <div className="flex gap-3 pt-2">
               <button type="submit" className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>Add Client</button>

@@ -1,5 +1,13 @@
 [
  {
+  "key": "finance-invoice-search-parties",
+  "shippedAt": "2026-12-06T00:00:00Z",
+  "area": "business",
+  "title": "Finance: search invoices, and link them to clients and suppliers",
+  "summary": "Sales and Purchase invoices now have a search box (client or supplier, reference, description, show or amount) and filters for status, client or supplier, company and issue date, with totals for whatever matches and what's still to come in or pay. Lists load 50 at a time. On a new invoice, pick the client or supplier from the list: the due date fills itself in from their payment terms (30 days if none), which you can set on the client in BD or on the Suppliers page. Invoices that only have a typed name show under 'Names to link': link each name once and every invoice under it follows.",
+  "link": "/finance"
+ },
+ {
   "key": "finance-tabs-tidy",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "business",

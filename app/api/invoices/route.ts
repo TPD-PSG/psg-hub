@@ -3,6 +3,7 @@ import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { money, toDate } from "@/lib/parse";
+import { dueFrom, resolveParty } from "@/lib/invoiceParties";
 const entityOf = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
 
 export async function GET() {
@@ -16,19 +17,29 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
-  const bad = missing(body, { type: "Say whether it's a sales or purchase invoice", party: "Who's the invoice with?", description: "Add a description" });
+  // Who it's with: a typed name, or a picked client/supplier
+  const picked = body.type === "sales" ? body.clientId : body.supplierId;
+  const bad = missing(body, picked ? { type: "Say whether it's a sales or purchase invoice", description: "Add a description" } : { type: "Say whether it's a sales or purchase invoice", party: "Who's the invoice with?", description: "Add a description" });
   if (bad) return bad;
+  if (body.type !== "sales" && body.type !== "purchase") return NextResponse.json({ error: "Say whether it's a sales or purchase invoice" }, { status: 400 });
+  // Who it's with: the picked client or supplier, or a typed name that matches one (6 Dec 2026)
+  const who = await resolveParty(body.type, body.party, body.type === "sales" ? body.clientId : body.supplierId);
+  if ("error" in who) return NextResponse.json({ error: who.error }, { status: 400 });
+  const issueDate = toDate(body.issueDate) ?? null;
   const invoice = await prisma.companyInvoice.create({
     data: {
       type: body.type,
       reference: body.reference || null,
       description: body.description,
-      party: body.party,
+      party: who.party || body.party,
+      clientId: who.clientId,
+      supplierId: who.supplierId,
       production: body.production || null,
       netAmount: (money(body.netAmount) ?? 0),
       vatAmount: (money(body.vatAmount) ?? 0),
-      issueDate: (toDate(body.issueDate) ?? null),
-      dueDate: (toDate(body.dueDate) ?? null),
+      issueDate,
+      // No due date given: the issue date plus their payment terms
+      dueDate: toDate(body.dueDate) ?? dueFrom(issueDate, who.termsDays),
       status: body.status || "draft",
       notes: body.notes || null,
       entityId: entityOf(body.entityId) ?? null,

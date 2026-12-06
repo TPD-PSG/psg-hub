@@ -38,7 +38,7 @@ export default function ClientsList({ clients, targetsOnly, setTargetsOnly, setE
               {c.billingName && <div className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>Bill to: {c.billingName}</div>}
               {c.billingEmail && <div className="text-xs" style={{ color: "var(--psg-muted)" }}>{c.billingEmail}</div>}
             </div>
-            <button onClick={() => { setEditingClient(c); setEditClientForm({ name: c.name, type: c.type, website: c.website ?? "", address: c.address ?? "", notes: c.notes ?? "", billingName: c.billingName ?? "", billingAddress: c.billingAddress ?? "", billingEmail: c.billingEmail ?? "" }); }} className="text-xs px-2 py-1 rounded border shrink-0 hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>
+            <button onClick={() => { setEditingClient(c); setEditClientForm({ name: c.name, type: c.type, website: c.website ?? "", address: c.address ?? "", notes: c.notes ?? "", billingName: c.billingName ?? "", billingAddress: c.billingAddress ?? "", billingEmail: c.billingEmail ?? "", paymentTermsDays: c.paymentTermsDays ?? "" }); }} className="text-xs px-2 py-1 rounded border shrink-0 hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>
           </div>
           );
         })}

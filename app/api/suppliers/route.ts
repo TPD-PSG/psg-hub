@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { termsOf } from "@/lib/invoiceParties";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
       website: body.website ?? null,
       address: body.address ?? null,
       notes: body.notes ?? null,
+      paymentTermsDays: body.paymentTermsDays === undefined ? undefined : termsOf(body.paymentTermsDays) ?? null,
     },
   });
   return NextResponse.json(supplier);

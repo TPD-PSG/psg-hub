@@ -15,9 +15,10 @@ type Props = {
   confirmDelete: number | null;
   setConfirmDelete: Dispatch<SetStateAction<number | null>>;
   delInv: (id: number) => void;
+  filtered?: boolean;
 };
 
-export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelectedInv, setSelectedExp, openEditInv, confirmDelete, setConfirmDelete, delInv }: Props) {
+export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelectedInv, setSelectedExp, openEditInv, confirmDelete, setConfirmDelete, delInv, filtered }: Props) {
   return (
     <div className="rounded-lg border overflow-hidden" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <table className="w-full text-sm">
@@ -41,7 +42,15 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
             return (
               <tr key={inv.id} onClick={() => { setSelectedInv(inv); setSelectedExp(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)" }}>
                 <td className="px-4 py-3 font-mono text-xs" style={{ color: "var(--psg-muted)" }}>{inv.reference || "—"}</td>
-                <td className="px-4 py-3 font-medium text-white">{inv.party}</td>
+                <td className="px-4 py-3">
+                  <div className="font-medium text-white">{inv.party}</div>
+                  {(inv.entity || !(inv.clientId || inv.supplierId)) && (
+                    <div className="text-xs" style={{ color: "var(--psg-muted)" }}>
+                      {inv.entity ? inv.entity.shortName || inv.entity.name : ""}
+                      {!(inv.clientId || inv.supplierId) && <span title={`Not linked to a ${tab === "sales" ? "client" : "supplier"} record yet`} style={{ color: "#f59e0b" }}>{inv.entity ? " · " : ""}not linked</span>}
+                    </div>
+                  )}
+                </td>
                 <td className="px-4 py-3" style={{ color: "var(--psg-muted)" }}>{inv.description}</td>
                 <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{inv.production || "—"}</td>
                 <td className="px-4 py-3 text-right font-medium text-white">{fmt(inv.netAmount)}</td>
@@ -63,7 +72,7 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
             );
           })}
           {visibleInv.length === 0 && (
-            <tr><td colSpan={10} className="px-4 py-10 text-center text-sm" style={{ color: "var(--psg-muted)" }}>No {tab === "sales" ? "sales invoices" : "purchase invoices"} yet</td></tr>
+            <tr><td colSpan={10} className="px-4 py-10 text-center text-sm" style={{ color: "var(--psg-muted)" }}>{filtered ? "Nothing matches: try fewer filters" : `No ${tab === "sales" ? "sales invoices" : "purchase invoices"} yet`}</td></tr>
           )}
         </tbody>
       </table>

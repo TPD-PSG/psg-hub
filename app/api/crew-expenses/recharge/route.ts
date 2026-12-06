@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   const project = typeof b.project === "string" && b.project.trim() ? b.project.trim() : null;
   const rows = await prisma.crewExpense.findMany({
     where: { status: "approved", hireCostId: null, salesInvoiceId: null },
-    include: { ...EXPENSE_INCLUDE, production: { select: { id: true, name: true, entityId: true, bdClient: { select: { name: true } }, job: { select: { number: true } } } } },
+    include: { ...EXPENSE_INCLUDE, production: { select: { id: true, name: true, entityId: true, bdClient: { select: { id: true, name: true, paymentTermsDays: true } }, job: { select: { number: true } } } } },
     orderBy: { createdAt: "asc" },
   });
   const mine = rows.filter(r => expenseView(r).project === project);
@@ -62,6 +62,7 @@ export async function POST(req: Request) {
       data: {
         type: "sales", status: "draft", reference: project,
         party: prod?.bdClient?.name ?? showName ?? "Client to fill in",
+        clientId: prod?.bdClient?.id ?? null,
         description: `Crew expenses recharge${project ? ` · ${project}` : ""} (${rest.length} claim${rest.length === 1 ? "" : "s"}, ${rechargePct}% added)`,
         production: showName, netAmount: net, vatAmount: Math.round(net * 0.2 * 100) / 100,
         entityId: prod?.entityId ?? null,

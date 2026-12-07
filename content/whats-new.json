@@ -1,5 +1,12 @@
 [
  {
+  "key": "teamtrack-people-import",
+  "shippedAt": "2026-12-08T22:00:00Z",
+  "area": "quotes_crew",
+  "title": "Bring your TeamTrack people into the Hub",
+  "summary": "Crew › Import from TeamTrack takes TeamTrack's freelancer export. It shows you first who's new, who's already here and anything to check (odd emails, non-UK numbers), then brings them in: Crew as casual crew, Production Carp and Electrics as freelancers. People already here only get gaps filled, plus their TeamTrack history as a note."
+ },
+ {
   "key": "tws-freelancer-pay",
   "shippedAt": "2026-12-08T21:00:00Z",
   "area": "tws",

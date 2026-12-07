@@ -502,6 +502,8 @@ model Crew {
   // isFreelance is kept in step (freelancer = true) for older screens and exports.
   workerType         String                  @default("freelancer")
   worksFor           String                  @default("psg") // psg | tws | both
+  // Stage 6: their TeamTrack ID, when imported from a TeamTrack export (so a second import doesn't double up)
+  teamtrackId        Int?                    @unique
   userId             Int?                    @unique // their Hub login, when they have one (crew app, stage 3)
   user               User?                   @relation("CrewLogin", fields: [userId], references: [id], onDelete: SetNull)
   staffProfiles      StaffProfile[] // TWS staff profiles linked to this person (TWS stage)

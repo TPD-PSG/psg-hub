@@ -166,6 +166,10 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
         <span className="font-semibold text-white">Rates and IR35</span>
         <span style={{ color: "var(--psg-muted)" }}>Rate card by role, own rates, freelancers&apos; IR35 →</span>
       </Link>
+      <Link href={h("/crew/import")} className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm hover:opacity-90" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+        <span className="font-semibold text-white">Import from TeamTrack</span>
+        <span style={{ color: "var(--psg-muted)" }}>Bring people in from a TeamTrack export, with a dry run first →</span>
+      </Link>
       <CrewPayDays />
       <CrewPrivateViewers />
 

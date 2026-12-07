@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { cleanRateCard, cleanPersonRates, rateFor, rulesLine, ir35State, ir35ReviewDue, cleanIr35, readIr35Factors } from "../lib/crewPayCardCore.ts";
+import { cleanRateCard, cleanPersonRates, rateFor, rulesLine, rentalRate, chargeLabel, ir35State, ir35ReviewDue, cleanIr35, readIr35Factors } from "../lib/crewPayCardCore.ts";
 import { crewReminders } from "../lib/crewRemindCore.ts";
 
 // Replacing TeamTrack, stage 4a (7 Dec 2026): the PSG rate card (day, half day, hour, overtime, minimum
@@ -18,6 +18,21 @@ export default () => run("crew-rate-card", async ({ db, users, login, results })
   ok(c.data[1].workerType === "crew" && c.data[1].hourRate === 18 && c.data[1].minHours === 4 && c.data[1].dayRate === 0, "a crew position: hourly and the minimum call only");
   ok(cleanRateCard([{ position: "Rigger", workerType: "crew", dayRate: 300 }]).error && cleanRateCard([{ position: "Rigger", workerType: "staff", dayRate: 300 }]).error, "crew need an hourly rate; only crew or freelancer");
   ok(cleanRateCard([{ position: "Rigger", workerType: "crew", hourRate: 20, minHours: 30 }]).error && cleanRateCard([{ position: "Rigger", workerType: "crew", hourRate: -1 }]).error && cleanRateCard([{ position: "Rigger" }]).error, "silly hours, negative rates and a missing day rate are refused");
+  // Client charges (7 Dec 2026): one card for pay and charge; the charge set on its own terms
+  ok(c.data[0].chargeRate === null && c.data[0].chargeUnit === null && c.data[0].onRateCard === true, "no charge given: none, shown on the rate card once there is one");
+  const ch = cleanRateCard([
+    { position: "LX Tech", workerType: "crew", hourRate: 18, minHours: 4, chargeRate: "£250", chargeUnit: "day", chargeHours: 10, chargeHalfDayRate: 140, clientNotes: " 10-hour  day ", onRateCard: false },
+    { position: "Sound No.1", workerType: "crew", hourRate: 25, chargeRate: 38.5, chargeHours: 10 },
+    { position: "Carpenter", dayRate: 300, chargeRate: 400, chargeUnit: "job", chargeHalfDayRate: 99 },
+  ]);
+  ok(!ch.error && ch.data[0].chargeUnit === "day" && ch.data[0].chargeRate === 250 && ch.data[0].chargeHalfDayRate === 140 && ch.data[0].clientNotes === "10-hour day" && ch.data[0].onRateCard === false, "hourly crew can be charged to the client by the day, with a half day and a note");
+  ok(ch.data[1].chargeUnit === "hour" && ch.data[2].chargeUnit === "job" && ch.data[2].chargeHalfDayRate === null, "unsaid, crew are charged by the hour (freelancers by the day); a half day only by the day");
+  ok(cleanRateCard([{ position: "X", dayRate: 1, chargeRate: -1 }]).error && cleanRateCard([{ position: "X", dayRate: 1, chargeRate: 5, chargeUnit: "week" }]).error && cleanRateCard([{ position: "X", dayRate: 1, chargeHours: 30 }]).error, "silly charges, units and hours are refused");
+  ok(chargeLabel(ch.data[1]) === "£38.50 an hour (10 hours)" && chargeLabel(ch.data[2]) === "£400 for the job" && chargeLabel(c.data[0]) === null, "charges read as £38.50 an hour (10 hours), £400 for the job");
+  const rr = ch.data.map((x, i) => rentalRate({ ...x, id: i + 1 }));
+  ok(rr[0].unit === "day" && rr[0].payRate === 180 && rr[0].chargeRate === 250 && rr[0].notes === "10-hour day" && !rr[0].onRateCard, "for quotes: crew charged by the day are paid the hourly rate × the usual hours (10 × £18)");
+  ok(rr[1].unit === "hour" && rr[1].payRate === 25 && rr[1].hours === 10 && rr[2].unit === "job" && rr[2].payRate === 300, "…by the hour at the hourly rate; a freelancer by the job at the day rate");
+  ok(rentalRate({ ...ch.data[0], chargeHours: 2, id: 9 }).payRate === 72 && rentalRate({ ...ch.data[0], chargeHours: null, id: 9 }).payRate === null, "…at least the minimum call (4 × £18), and unknown without usual hours");
   ok(rulesLine(c.data[1]) === "minimum 4 paid hours" && rulesLine(c.data[0]) === "", "the rules read as a line");
   const p = cleanPersonRates([{ position: "", dayRate: 350 }, { position: "Stage Crew", hourRate: 25 }]);
   ok(!p.error && p.data[0].position === null && p.data.length === 2 && p.data[1].dayRate === 0, "someone's own rates: one for any role, and per role (crew: just an hourly rate)");
@@ -53,6 +68,9 @@ export default () => run("crew-rate-card", async ({ db, users, login, results })
     let d = await json(r);
     ok(r.status === 200 && d.rates[0].workerType === "freelancer" && d.rates[0].halfDayRate === 170 && d.rates[1].workerType === "crew" && d.rates[1].hourRate === 18 && d.rates[1].minHours === 4, "an admin saves crew and freelancer positions");
     ok((await send(a, "/api/crew-pay-rates", "PUT", { rates: [{ position: "ZZ Card Crew", workerType: "crew" }] })).status === 400, "a crew position without an hourly rate is refused");
+    r = await send(a, "/api/crew-pay-rates", "PUT", { rates: [{ position: "ZZ Card Carpenter", workerType: "freelancer", dayRate: 300, halfDayRate: 170, chargeRate: 420, chargeHalfDayRate: 240, clientNotes: "12-hour day" }, { position: "ZZ Card Crew", workerType: "crew", hourRate: 18, minHours: 4, chargeRate: 32, chargeHours: 10, onRateCard: false }] });
+    d = await json(r);
+    ok(r.status === 200 && d.rates[0].chargeUnit === "day" && d.rates[0].chargeRate === 420 && d.rates[0].chargeHalfDayRate === 240 && d.rates[0].clientNotes === "12-hour day" && d.rates[1].chargeUnit === "hour" && d.rates[1].chargeHours === 10 && d.rates[1].onRateCard === false, "client charges save with the card");
     const upBefore = await db.setting.findUnique({ where: { key: "crewOvernightUplift" } });
     ok((await send(m, "/api/crew-pay-rates", "PUT", { uplift: 3 })).status === 403 && (await send(a, "/api/crew-pay-rates", "PUT", { uplift: -2 })).status === 400, "the uplift: staff who can't edit rates can't; it can't be negative");
     const up = await json(await send(a, "/api/crew-pay-rates", "PUT", { uplift: "2.5" }));
@@ -91,7 +109,7 @@ export default () => run("crew-rate-card", async ({ db, users, login, results })
   } finally {
     await db.crew.deleteMany({ where: { id: { in: made } } }).catch(() => {});
     await db.crewPayRate.deleteMany({}).catch(() => {});
-    for (const x of before) await db.crewPayRate.create({ data: { position: x.position, key: x.key, dayRate: x.dayRate, halfDayRate: x.halfDayRate, hourRate: x.hourRate, overtimeAfter: x.overtimeAfter, overtimeRate: x.overtimeRate, minHours: x.minHours, notes: x.notes, sortOrder: x.sortOrder } }).catch(() => {});
+    for (const { id: _id, createdAt: _c, updatedAt: _u, ...x } of before) await db.crewPayRate.create({ data: x }).catch(() => {});
     await db.user.update({ where: { id: member.id }, data: { permissions: memberPerms } }).catch(() => {});
   }
 });

@@ -9,6 +9,8 @@ export default () => run("crew-rates", async ({ db, users, login, results }) => 
   const json = r => r.json();
   const send = (who, url, method, body) => who(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   let entity = null, other = null, acme = null;
+  const made = [];
+  let r;
   try {
     // ── The rules ────────────────────────────────────────────────────────────
     ok("error" in crewRateFields({}, true), "a rate needs a role");
@@ -32,64 +34,55 @@ export default () => run("crew-rates", async ({ db, users, login, results }) => 
     ]);
     ok(card.length === 1 && card[0].role === "A" && !("payRate" in card[0]), "the rate card shows only roles marked for it, with a charge, in use, and never the pay");
 
-    // ── Setting them up in the space ─────────────────────────────────────────
+    // ── From the one crew rate card (7 Dec 2026) ─────────────────────────────
     entity = await db.entity.create({ data: { name: "Crew rates co", slug: "crew-rates", hasSpace: true, spaceKind: "rentals", sortOrder: -100 } });
     other = await db.entity.create({ data: { name: "Crew rates workshop", slug: "crew-rates-ws", hasSpace: true, spaceKind: "workshop" } });
     const m = await login(member.email), fr = await login(free.email);
     const R = `/api/spaces/${entity.slug}/rentals/crew-rates`;
-    ok((await send(fr, R, "POST", { role: "Tech" })).status === 403, "a freelancer can't set crew rates");
+    const pos = (position, data) => db.crewPayRate.create({ data: { position, key: position.toLowerCase(), dayRate: 0, sortOrder: 9000, ...data } });
+    const lxRow = await pos("ZZ Rates Lighting technician", { workerType: "freelancer", dayRate: 180, chargeUnit: "day", chargeRate: 260, clientNotes: "10-hour day" });
+    await pos("ZZ Rates Sound No.1", { workerType: "crew", hourRate: 25, chargeUnit: "hour", chargeRate: 38.5, chargeHours: 10, onRateCard: false, sortOrder: 9001 });
+    await pos("ZZ Rates Stagehand", { workerType: "crew", hourRate: 14, minHours: 4, sortOrder: 9002 });
+    made.push(...["zz rates lighting technician", "zz rates sound no.1", "zz rates stagehand"]);
+    ok((await fr(R)).status === 403, "a freelancer can't see crew rates");
     ok((await send(m, `/api/spaces/${other.slug}/rentals/crew-rates`, "POST", { role: "Tech" })).status === 404, "a workshop space has no crew rates");
-    ok((await send(m, R, "POST", { role: "" })).status === 400, "a rate needs a role (API)");
-    let r = await send(m, R, "POST", { role: "Lighting technician", payRate: 180, chargeRate: 250, notes: "10-hour day" });
-    const lx = await json(r);
-    ok(r.status === 201 && lx.unit === "day" && lx.onRateCard, "a lighting technician rate: £180 pay, £250 charge, a day, on the rate card");
-    ok((await send(m, R, "POST", { role: "LIGHTING TECHNICIAN" })).status === 409, "one rate per role (any case)");
-    r = await send(m, R, "POST", { role: "Sound No.1", unit: "hour", hours: 10, payRate: 25, chargeRate: 38.5, onRateCard: false });
-    const snd = await json(r);
-    ok(r.status === 201 && snd.unit === "hour" && snd.hours === 10, "an hourly sound rate, kept off the rate card");
-    const stage = await json(await send(m, R, "POST", { role: "Stagehand", payRate: 140, chargeRate: 195 }));
-    let list = await json(await m(R));
-    ok(list.rates.length === 3 && list.rates.map(x => x.role).join() === "Lighting technician,Sound No.1,Stagehand", "the space lists its crew rates");
-    ok((await send(m, `/api/rentals/crew-rates/${snd.id}`, "PATCH", { role: "Stagehand" })).status === 409, "renaming can't clash with another role");
-    r = await send(m, `/api/rentals/crew-rates/${lx.id}`, "PATCH", { chargeRate: 260 });
-    ok(r.status === 200 && (await json(r)).chargeRate === 260, "a rate can be changed");
-    ok((await send(fr, `/api/rentals/crew-rates/${lx.id}`, "PATCH", { chargeRate: 1 })).status === 403, "…but not by a freelancer");
-    await send(m, `/api/rentals/crew-rates/${stage.id}`, "PATCH", { archived: true });
+    ok((await send(m, R, "POST", { role: "Tech", payRate: 1 })).status === 410 && (await send(m, `/api/rentals/crew-rates/${lxRow.id}`, "PATCH", { chargeRate: 1 })).status === 410 && (await send(m, `/api/rentals/crew-rates/${lxRow.id}`, "DELETE")).status === 410, "rates aren't added or changed in the space any more (Rates and IR35 does it)");
+    let list = (await json(await m(R))).rates.filter(x => x.role.startsWith("ZZ Rates"));
+    const [lx, snd, stage] = list;
+    ok(list.length === 3 && lx.unit === "day" && lx.payRate === 180 && lx.chargeRate === 260 && lx.notes === "10-hour day", "the space lists the card: a freelancer charged £260 a day, paid £180");
+    ok(snd.unit === "hour" && snd.hours === 10 && snd.payRate === 25 && snd.chargeRate === 38.5 && !snd.onRateCard, "…hourly crew charged by the hour, kept off the client rate card");
+    ok(stage.chargeRate === null && stage.unit === "hour", "…and a position with no charge yet");
     const crewPage = await json(await m(`/api/spaces/${entity.slug}/rentals/crew`));
-    ok(crewPage.rates.length === 3 && crewPage.rates[2].archived, "the Crew page has them too, with ones not in use last");
+    ok(crewPage.rates.some(x => x.role === "ZZ Rates Stagehand"), "the space's Crew page has them too");
 
     // ── Picking on a hire ────────────────────────────────────────────────────
     const hire = await db.rentalHire.create({ data: { entityId: entity.id, number: "H-2099-888", title: "Rates gala", outDate: new Date("2099-07-01"), returnDate: new Date("2099-07-02"), status: "confirmed", clientName: "Lowry" } });
     r = await m(`/api/rentals/hires/${hire.id}/crew-rates`);
-    const onHire = await json(r);
-    ok(r.status === 200 && onHire.rates.map(x => x.role).join() === "Lighting technician,Sound No.1", "a hire's crew job can pick from its space's rates in use");
+    const onHire = (await json(r)).rates.filter(x => x.role.startsWith("ZZ Rates"));
+    ok(r.status === 200 && onHire.length === 3, "a hire's crew job can pick from the card");
     ok((await fr(`/api/rentals/hires/${hire.id}/crew-rates`)).status === 403, "…staff only");
-    // The form fills the job in from the rate; the job keeps its own figures after
-    const filled = jobFromRate(onHire.rates[0]);
+    const filled = jobFromRate(onHire[0]);
     r = await send(m, "/api/crew-jobs", "POST", { hireId: hire.id, date: "2099-07-01", ...filled });
     const job = await json(r);
-    ok(r.status === 201 && job.role === "Lighting technician" && job.payRate === 180 && job.chargeRate === 260, "a crew job filled in from the rate");
-    await send(m, `/api/rentals/crew-rates/${lx.id}`, "PATCH", { chargeRate: 999 });
-    ok((await db.crewJob.findUnique({ where: { id: job.id } })).chargeRate === 260, "changing the rate later doesn't change the job");
-    await send(m, `/api/rentals/crew-rates/${lx.id}`, "PATCH", { chargeRate: 260 });
+    ok(r.status === 201 && job.role === "ZZ Rates Lighting technician" && job.payRate === 180 && job.chargeRate === 260, "a crew job filled in from the card");
+    ok(jobFromRate(onHire[1]).chargeRate === 385, "…by the hour, the charge × the usual hours (10 × £38.50)");
+    await db.crewPayRate.update({ where: { id: lxRow.id }, data: { chargeRate: 999 } });
+    ok((await db.crewJob.findUnique({ where: { id: job.id } })).chargeRate === 260, "changing the card later doesn't change the job");
+    await db.crewPayRate.update({ where: { id: lxRow.id }, data: { chargeRate: 260 } });
 
-    // ── The rate card ────────────────────────────────────────────────────────
+    // ── The client rate card ─────────────────────────────────────────────────
     acme = await db.client.create({ data: { name: "Crew rates client (test)", type: "corporate" } });
     await db.user.update({ where: { id: client.id }, data: { clientId: acme.id } });
     const c = await login(client.email);
     r = await c(`/api/rate-card?companyId=${entity.id}`);
-    const rc = await json(r);
-    ok(r.status === 200 && rc.crew.length === 1 && rc.crew[0].role === "Lighting technician" && rc.crew[0].chargeRate === 260 && rc.crew[0].notes === "10-hour day", "clients see the lighting technician's charge on the rate card (not the hidden or unused roles)");
-    ok(!JSON.stringify(rc.crew).includes("180") && !JSON.stringify(rc.crew).includes("payRate"), "…and never what crew are paid");
-    ok((await send(c, R, "POST", { role: "Mine" })).status === 403 && (await c(R)).status === 403, "a client can't see or change crew rates");
-
-    // ── Deleting ─────────────────────────────────────────────────────────────
-    ok((await send(m, `/api/rentals/crew-rates/${lx.id}`, "DELETE")).status === 200, "a rate can be deleted");
-    ok((await db.crewJob.findUnique({ where: { id: job.id } }))?.payRate === 180, "…and the job set up from it keeps its pay and charge");
-    ok((await send(m, `/api/rentals/crew-rates/${lx.id}`, "DELETE")).status === 404, "…once");
+    const rc = (await json(r)).crew.filter(x => x.role.startsWith("ZZ Rates"));
+    ok(r.status === 200 && rc.length === 1 && rc[0].role === "ZZ Rates Lighting technician" && rc[0].chargeRate === 260 && rc[0].notes === "10-hour day", "clients see the lighting technician's charge on the rate card (not the hidden or uncharged ones)");
+    ok(!JSON.stringify(rc).includes("180") && !JSON.stringify(rc).includes("payRate"), "…and never what crew are paid");
+    ok((await c(R)).status === 403, "a client can't see crew rates");
   } finally {
     await db.user.update({ where: { id: client.id }, data: { clientId: null } }).catch(() => {});
     for (const e of [entity, other]) if (e) { await db.rentalHire.deleteMany({ where: { entityId: e.id } }); await db.entity.delete({ where: { id: e.id } }).catch(() => {}); }
+    await db.crewPayRate.deleteMany({ where: { key: { in: made } } }).catch(() => {});
     if (acme) await db.client.delete({ where: { id: acme.id } }).catch(() => {});
   }
 });

@@ -7,6 +7,7 @@ import { hireTotals } from "@/lib/rentals";
 import { notify } from "@/lib/clientPortal";
 import type { SpaceTheme } from "@/lib/spaces";
 import { forRateCard } from "@/lib/crewRates";
+import { crewRatesFor } from "@/lib/crewRateAccess";
 
 const ENTITY = { id: true, name: true, shortName: true, slug: true, color: true, logoMime: true, updatedAt: true, hasSpace: true, archived: true, address: true, phone: true, spaceKind: true } as const;
 
@@ -99,7 +100,7 @@ export async function rateCard(entityId: number) {
       select: { id: true, name: true, category: true, manufacturer: true, model: true, dayRate: true, weekRate: true, weightKg: true, powerW: true, isCase: true },
       orderBy: { name: "asc" },
     }),
-    prisma.crewRate.findMany({ where: { entityId, onRateCard: true, archived: false, chargeRate: { not: null } }, orderBy: [{ sortOrder: "asc" }, { role: "asc" }] }),
+    crewRatesFor(entityId), // the one crew rate card (7 Dec 2026); forRateCard keeps only charges shown to clients
   ]);
   if (!entity) return null;
   return { company: { id: entity.id, name: entity.name, address: entity.address, phone: entity.phone, brand: brandOf(entity) }, products: products.filter(p => !p.isCase), crew: forRateCard(crew) };

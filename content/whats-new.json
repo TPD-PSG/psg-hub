@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-client-charges",
+  "shippedAt": "2026-12-08T10:00:00Z",
+  "area": "productions",
+  "title": "Client charges on the crew rate card",
+  "summary": "There's now one crew rate card for what we pay and what the client is charged. On Rates and IR35, each position can have a client charge by the hour, the day or the job (with a half-day charge and usual hours), set on its own terms: hourly crew can be charged to the client by the day, for example. A note and a tick say what clients see on the rate card, never the pay. Hire quotes, crew jobs and the client rate card in PSG Rentals & Crew now read from this card, and the crew rates already set up there have been moved onto it. The space's Rates tab shows the card with the margin, and links to Rates and IR35 to change it.",
+  "link": "/crew/rates"
+ },
+ {
   "key": "crew-pay-rules",
   "shippedAt": "2026-12-08T09:00:00Z",
   "area": "productions",

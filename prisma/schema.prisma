@@ -665,22 +665,31 @@ model ProductionCrew {
 // Standard crew pay by position (crew booking, 5 Dec 2026): what PSG pays someone a day, separate
 // from what the producer is charged on a staffing coster. Matched to a position by name, ignoring case.
 model CrewPayRate {
-  id            Int      @id @default(autoincrement())
-  position      String
-  key           String   @unique // the position, trimmed and lower case
+  id                Int      @id @default(autoincrement())
+  position          String
+  key               String   @unique // the position, trimmed and lower case
   // crew (paid by the hour: hourRate, minHours) | freelancer (paid by the day: dayRate, halfDayRate). 7 Dec 2026
-  workerType    String   @default("freelancer")
-  dayRate       Float // 0 for a crew position
+  workerType        String   @default("freelancer")
+  dayRate           Float // 0 for a crew position
   // Replacing TeamTrack, stage 4a: half day (blank = half the day rate), hourly, overtime and minimum call
-  halfDayRate   Float?
-  hourRate      Float?
-  overtimeAfter Float? // hours worked before overtime starts
-  overtimeRate  Float? // £ an hour
-  minHours      Float? // minimum paid hours for a call
-  notes         String?
-  sortOrder     Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  halfDayRate       Float?
+  hourRate          Float?
+  overtimeAfter     Float? // hours worked before overtime starts
+  overtimeRate      Float? // £ an hour
+  minHours          Float? // minimum paid hours for a call
+  notes             String?
+  // What the client is charged (7 Dec 2026: one card for pay and charge, the charge set on its own
+  // terms). By the hour, the day or the job; usual hours turn an hourly rate into a day. Used by hire
+  // quotes, crew jobs, the client rate card and the staffing coster. Replaces the Rentals space's CrewRate.
+  chargeUnit        String? // hour | day | job
+  chargeRate        Float?
+  chargeHalfDayRate Float? // by the day: blank = half the day charge
+  chargeHours       Float? // usual hours for the day
+  clientNotes       String? // shown on the client rate card
+  onRateCard        Boolean  @default(true)
+  sortOrder         Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }
 
 model Client {

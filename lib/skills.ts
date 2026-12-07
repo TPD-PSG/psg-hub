@@ -2,7 +2,7 @@
 // to it. Only people who can change crew (the Crew area) change ratings or the list; each rating change
 // is logged with who and from/to. Self-grades from sign-up are shown beside the rating until accepted.
 import { prisma } from "@/lib/prisma";
-import { LEVELS, levelName, readGrades, isLevel, cleanName, groupCount, type Level } from "@/lib/skillsCore";
+import { LEVELS, levelName, readGrades, isLevel, cleanName, groupCount, skillGapLine, type Level } from "@/lib/skillsCore";
 
 export type SkillList = { id: number; name: string; skills: { id: number; name: string; archived: boolean; teamtrackId: number | null }[] }[];
 
@@ -146,4 +146,42 @@ export async function allLevels() {
   const out: Record<number, Record<number, Level>> = {};
   for (const r of rows) (out[r.crewId] ??= {})[r.skillId] = r.level as Level;
   return out;
+}
+
+// ── Part B: shifts that need a skill ─────────────────────────────────────
+// The people an admin names who can book someone below a shift's level (with a reason, logged)
+export const OVERRIDERS_KEY = "crewSkillOverriders";
+
+export async function skillOverriders(): Promise<number[]> {
+  const s = await prisma.setting.findUnique({ where: { key: OVERRIDERS_KEY } });
+  try {
+    const v = JSON.parse(s?.value ?? "[]");
+    return Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : [];
+  } catch {
+    return [];
+  }
+}
+export async function saveSkillOverriders(ids: number[]) {
+  const value = JSON.stringify([...new Set(ids)].sort((a, b) => a - b));
+  await prisma.setting.upsert({ where: { key: OVERRIDERS_KEY }, update: { value }, create: { key: OVERRIDERS_KEY, value } });
+}
+export const mayOverride = async (userId: number) => !!userId && (await skillOverriders()).includes(userId);
+
+/** The skills the roles on a plan need, by id: name and whether it's still on the list. */
+export async function skillNames(ids: number[]) {
+  const rows = ids.length ? await prisma.skill.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true } }) : [];
+  return new Map(rows.map(r => [r.id, r.name]));
+}
+
+/** Whether a crew member is rated high enough for a role: null when the role needs no skill (or they're fine). */
+export async function belowLevel(crewId: number, role: { skillId?: number | null; minLevel?: number }) {
+  if (!role.skillId) return null;
+  const min = role.minLevel ?? 1;
+  const [skill, row] = await Promise.all([
+    prisma.skill.findUnique({ where: { id: role.skillId }, select: { name: true } }),
+    prisma.crewSkillLevel.findUnique({ where: { crewId_skillId: { crewId, skillId: role.skillId } }, select: { level: true } }),
+  ]);
+  if (!skill) return null; // the skill's gone from the list: nothing to check against
+  const level = row?.level ?? 0;
+  return level >= min ? null : { skill: skill.name, level, min, line: skillGapLine(skill.name, level, min) };
 }

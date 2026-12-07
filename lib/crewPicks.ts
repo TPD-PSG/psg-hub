@@ -77,10 +77,11 @@ export type Candidate = {
   kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null;
   doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean;
   rating?: { avg: number | null; count: number } | null; // stage 5d: their average rating
+  skill?: { level: number; ok: boolean } | null; // skill ratings part B: their rating on the role's skill
 };
 
 /** Who could fill a role: the crew directory (and staff for a staff role), best first. */
-export async function candidates(plan: { id: number; content: string }, roleId: string): Promise<{ role: string; days: string[]; people: Candidate[] } | null> {
+export async function candidates(plan: { id: number; content: string }, roleId: string): Promise<{ role: string; days: string[]; people: Candidate[]; needs?: { skill: string; min: number } | null } | null> {
   const content = readPlan(plan.content);
   const role = content.roles.find(r => r.id === roleId);
   if (!role) return null;
@@ -99,6 +100,10 @@ export async function candidates(plan: { id: number; content: string }, roleId: 
     firstDay && lastDay && role.type === "staff" ? staffItems(null, firstDay, lastDay, null) : Promise.resolve(new Map()),
   ]);
   const ratings = await ratingSummaries(crew.map(c => c.id));
+  // Skill ratings part B: the role's skill and everyone's level on it
+  const needSkill = role.skillId ? await prisma.skill.findUnique({ where: { id: role.skillId }, select: { name: true } }) : null;
+  const min = role.minLevel ?? 1;
+  const lv = needSkill ? new Map((await prisma.crewSkillLevel.findMany({ where: { skillId: role.skillId! }, select: { crewId: true, level: true } })).map(l => [l.crewId, l.level])) : null;
   const busyOn = (items: { group: string; kind: string; label: string; pending?: boolean; days?: string[] | null; from: string; to: string }[] | undefined) => {
     const out: { date: string; label: string }[] = [];
     for (const it of items ?? []) {
@@ -112,16 +117,19 @@ export async function candidates(plan: { id: number; content: string }, roleId: 
       const expired = outOfDate(lastDay, c.qualifications, c.insuranceExpiry, c.workerType === "freelancer");
       const cantWork = blockedDates(dates, c.unavailable), busy = busyOn(crewBusy.get(c.id));
       const does = doesRole(role.role, c.discipline, readSkills(c.skills));
-      return { kind: "crew" as const, id: c.id, name: c.name, type: c.workerType, discipline: c.discipline, doesRole: does, expired, cantWork, busy, picked: picked.some(p => p.crewId === c.id), free: !cantWork.length && !busy.length, rating: ratings.get(c.id) ?? null };
+      return { kind: "crew" as const, id: c.id, name: c.name, type: c.workerType, discipline: c.discipline, doesRole: does, expired, cantWork, busy, picked: picked.some(p => p.crewId === c.id), free: !cantWork.length && !busy.length, rating: ratings.get(c.id) ?? null,
+        skill: lv ? { level: lv.get(c.id) ?? 0, ok: (lv.get(c.id) ?? 0) >= min } : null };
     }),
     ...staff.map(u => {
       const busy = busyOn(staffBusy.get(u.id));
       return { kind: "staff" as const, id: u.id, name: u.name ?? u.email, type: "staff", discipline: "Staff", doesRole: true, expired: [], cantWork: [], busy, picked: picked.some(p => p.userId === u.id), free: !busy.length };
     }),
   ];
-  const score = (c: Candidate) => (c.picked ? 8 : 0) + (c.free ? 0 : 4) + (c.doesRole ? 0 : 2) + (c.expired.length ? 1 : 0);
+  const score = (c: Candidate) => (c.skill && !c.skill.ok ? 16 : 0) + (c.picked ? 8 : 0) + (c.free ? 0 : 4) + (c.doesRole ? 0 : 2) + (c.expired.length ? 1 : 0);
   people.sort((a, b) => score(a) - score(b) || (role.type === a.type ? 0 : 1) - (role.type === b.type ? 0 : 1) || a.name.localeCompare(b.name));
-  return { role: role.role, days: dates, people };
+  // Higher-rated first among equals when the role needs a skill
+  if (lv) people.sort((a, b) => score(a) - score(b) || (b.skill?.level ?? 0) - (a.skill?.level ?? 0) || (role.type === a.type ? 0 : 1) - (role.type === b.type ? 0 : 1) || a.name.localeCompare(b.name));
+  return { role: role.role, days: dates, people, needs: needSkill ? { skill: needSkill.name, min } : null };
 }
 
 /** The warning before picking someone who can't work or is busy: null when all's clear. */

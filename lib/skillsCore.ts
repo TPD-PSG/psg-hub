@@ -55,4 +55,7 @@ export function groupCount(skillIds: number[], levels: Record<number, number>) {
   return { rated: skillIds.filter(id => (levels[id] ?? 0) > 0).length, of: skillIds.length };
 }
 
+/** "Lighting Crew: rated Basic, this shift needs Good or above" */
+export const skillGapLine = (skill: string, level: number, min: number) => `${skill}: rated ${levelName(level)}, this shift needs ${levelName(min)} or above`;
+
 export const cleanName = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");

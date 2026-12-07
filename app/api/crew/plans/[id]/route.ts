@@ -79,6 +79,13 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if ("content" in b) {
     const c = cleanPlan(b.content, { template: p.isTemplate });
     if ("error" in c) return NextResponse.json({ error: c.error }, { status: 400 });
+    // Skill ratings part B: a role's skill must be on the skills list (an archived one only if it was already there)
+    const want = [...new Set(c.data.roles.map(r => r.skillId).filter((x): x is number => !!x))];
+    if (want.length) {
+      const found = new Map((await prisma.skill.findMany({ where: { id: { in: want } }, select: { id: true, archived: true } })).map(x => [x.id, x.archived]));
+      const before = new Set(readPlan(p.content).roles.map(r => r.skillId).filter(Boolean));
+      if (want.some(id => !found.has(id) || (found.get(id) && !before.has(id)))) return NextResponse.json({ error: "A role's skill isn't on the skills list" }, { status: 400 });
+    }
     // People picked for a role keep it on the plan: let them go first (stage 2b)
     if (!p.isTemplate) {
       const held = await prisma.crewPlanPick.findMany({ where: { planId: p.id, status: { in: FILLS } }, select: { roleId: true } });

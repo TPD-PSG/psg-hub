@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCrewHref } from "@/components/CrewBase";
+import SkillOverriders from "./SkillOverriders";
 
 type Group = { id: number; name: string; skills: { id: number; name: string; archived: boolean; teamtrackId: number | null }[] };
 
@@ -51,6 +52,7 @@ export default function SkillListView() {
         <h1 className="text-2xl font-bold text-white">Skills list</h1>
         <p className="text-sm" style={muted}>One list for the whole Hub. Everyone is rated on these skills (No, Basic, Good, Very Good, Expert) on their profile, crew grade themselves on them when they sign up, and shifts can ask for a skill at a level.</p>
       </div>
+      <SkillOverriders />
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
       {archivedCount > 0 && (
         <label className="flex items-center gap-2 text-sm" style={muted}>

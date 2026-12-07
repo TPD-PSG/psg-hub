@@ -21,6 +21,7 @@ import { STATUS_CHIP } from "../BookingsView";
 import PickPeople from "./PickPeople";
 import RateCrew from "./RateCrew";
 import WorkedTimes from "./WorkedTimes";
+import { RoleSkillBadge, RoleSkillFields } from "@/components/RoleSkill";
 import { useCrewHref } from "@/components/CrewBase";
 
 type Ref = { id: number; name: string } | null;
@@ -317,6 +318,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
                             ) : <div className="text-xs" style={muted}>{ROLE_TYPES[r.type]}</div>}
                           </div>
                         )}
+                        <RoleSkillBadge role={r} />
                         <div className="text-[11px] mt-0.5" style={muted}>{!rate ? (r.role ? "Not on the rate card" : "") : r.type === "crew" ? (rate.hourRate != null ? `${gbp(rate.hourRate)} an hour${rate.workerType === "freelancer" ? " (a freelancer position)" : ""}` : "No hourly rate: a freelancer position") : r.type === "freelancer" ? `${gbp(rate.dayRate)} a day${rate.workerType === "crew" ? " (a crew position)" : ""}` : `${gbp(rate.dayRate)} a day`}</div>
                       </td>
                       {content.days.map(day => {
@@ -394,6 +396,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
                 </div>
               )}
               <label className="block text-xs" style={muted}>Kit to bring for every {sRole.role || "role"} shift<input value={sRole.kit ?? ""} disabled={!edit} maxLength={500} onChange={e => change({ ...content, roles: content.roles.map(x => (x.id === sRole.id ? { ...x, kit: e.target.value || null } : x)) })} className={inp} style={field} /></label>
+              {sRole.type !== "staff" && <RoleSkillFields role={sRole} edit={edit} inputClass={inp} inputStyle={field} onChange={bits => change({ ...content, roles: content.roles.map(x => (x.id === sRole.id ? { ...x, ...bits } : x)) })} />}
             </div>
           )}
         </section>

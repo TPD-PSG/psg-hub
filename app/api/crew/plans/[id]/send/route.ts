@@ -8,6 +8,7 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { canSend } from "@/lib/crewPickCore";
 import { PICK_INCLUDE, findPlan, peopleView, tellPick } from "@/lib/crewPicks";
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
+import { belowLevel } from "@/lib/skills";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +24,20 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!ids.length) return NextResponse.json({ error: "Tick who to send to" }, { status: 400 });
   if (p.status === "cancelled") return NextResponse.json({ error: "This booking is cancelled" }, { status: 409 });
   const picks = await prisma.crewPlanPick.findMany({ where: { id: { in: ids }, planId: p.id }, include: PICK_INCLUDE });
-  const skipped: string[] = [];
+  const skipped: string[] = [], belowLevelNames: string[] = [];
   const sent: { id: number; channel: string }[] = [];
+  const content = readPlan(p.content);
   for (const k of picks) {
     if (!canSend(k.status, as)) { skipped.push(k.crew?.name ?? k.user?.name ?? "Someone"); continue; }
+    // Skill ratings part B: rated below the role's level since being picked (and not booked anyway by a named person)
+    const role = content.roles.find(r => r.id === k.roleId);
+    if (k.crewId && role?.skillId && await belowLevel(k.crewId, role)) {
+      const overridden = await prisma.crewSafetyOverride.findFirst({ where: { planId: p.id, crewId: k.crewId, role: role.role, warnings: { contains: "Skill: " } }, select: { id: true } });
+      if (!overridden) { belowLevelNames.push(k.crew?.name ?? "Someone"); continue; }
+    }
     const fresh = await prisma.crewPlanPick.update({ where: { id: k.id }, data: { status: as, toldAt: new Date(), ...(k.status !== as ? { answer: null, answeredAt: null } : {}) }, include: PICK_INCLUDE });
     sent.push({ id: k.id, channel: await tellPick(as, fresh, p, u.userId || null) });
   }
   await syncFreelancerPosQuietly(p.id); // confirmed freelancers get their PO (stage 4b part 4)
-  return NextResponse.json({ sent, skipped, ...(await peopleView(p.id, readPlan(p.content))) });
+  return NextResponse.json({ sent, skipped, belowLevel: belowLevelNames, ...(await peopleView(p.id, content)) });
 }

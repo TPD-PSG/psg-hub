@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-shift-skill-levels",
+  "shippedAt": "2026-12-09T00:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew booking roles can need a skill at a level",
+  "summary": "On a crew booking's plan, click a role's shift to set the skill it needs and the lowest level (Basic, Good, Very Good or Expert); the role shows \"Needs …\" under its name. The people picker shows everyone's rating on that skill and puts anyone below the level last. They can't be picked, except by the people an admin names on Crew › Skills list, who must give a reason that's kept on the booking. Anyone rated lower after being picked isn't sent the booking unless they were booked anyway. Roles with no skill set work as before."
+ },
+ {
   "key": "crew-skill-ratings",
   "shippedAt": "2026-12-08T23:00:00Z",
   "area": "quotes_crew",

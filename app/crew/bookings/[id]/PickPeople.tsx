@@ -12,6 +12,7 @@ import { alertDialog } from "@/components/Dialogs";
 import { cellKey, type PlanContent } from "@/lib/crewPlanCore";
 import { inPack, type InfoPack } from "@/lib/crewInfoPackCore";
 import { ratingBadge } from "@/lib/crewRatingCore";
+import { LEVELS } from "@/lib/skillsCore";
 import { HOTEL, PICK_STATUS, PICK_STATUS_HELP, SETTABLE, roleDays, type Hotel, type PickStatus } from "@/lib/crewPickCore";
 
 type Pick = {
@@ -25,7 +26,7 @@ type People = {
   overrides?: { id: number; name: string; role: string; warnings: string[]; reason: string | null; by: string | null; at: string }[];
   canEdit: boolean;
 };
-type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean; rating?: { avg: number | null; count: number } | null };
+type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean; rating?: { avg: number | null; count: number } | null; skill?: { level: number; ok: boolean } | null };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
@@ -45,24 +46,31 @@ async function call(url: string, method: string, body?: unknown) {
 }
 
 function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId: string; onPicked: (p: People) => void; onClose: () => void }) {
-  const [list, setList] = useState<{ role: string; days: string[]; people: Candidate[] } | null>(null);
+  const [list, setList] = useState<{ role: string; days: string[]; people: Candidate[]; needs?: { skill: string; min: number } | null } | null>(null);
   const [q, setQ] = useState("");
   const [onlyGood, setOnlyGood] = useState(true);
-  const [warn, setWarn] = useState<{ c: Candidate; text: string; safety: boolean } | null>(null);
+  const [warn, setWarn] = useState<{ c: Candidate; text: string; safety: boolean; skill?: boolean } | null>(null);
+  // Skill ratings part B: people a named person has chosen to book below the role's level in this picker
+  const [skillOk, setSkillOk] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     fetch(`/api/crew/plans/${planId}/candidates?roleId=${encodeURIComponent(roleId)}`).then(r => r.json()).then(d => (d.people ? setList(d) : setError(d.error ?? "Couldn't load the list"))).catch(() => setError("Couldn't reach the Hub"));
   }, [planId, roleId]);
-  async function pick(c: Candidate, confirmClash = false) {
+  async function pick(c: Candidate, confirmClash = false, overSkill = skillOk.has(`${c.kind}${c.id}`)) {
     setError("");
-    const r = await call(`/api/crew/plans/${planId}/people`, "POST", { roleId, ...(c.kind === "crew" ? { crewId: c.id } : { userId: c.id }), confirmClash, reason: confirmClash ? reason : undefined });
-    if (r.status === 409 && r.data.clash) { setReason(""); return setWarn({ c, text: r.data.error, safety: Array.isArray(r.data.safety) && r.data.safety.length > 0 }); }
+    const r = await call(`/api/crew/plans/${planId}/people`, "POST", { roleId, ...(c.kind === "crew" ? { crewId: c.id } : { userId: c.id }), confirmClash, overrideSkill: overSkill, reason: confirmClash || overSkill ? reason : undefined });
+    if (r.data.skillBlock) {
+      if (r.status === 409 && r.data.canOverride) { if (!overSkill) setReason(""); return setWarn({ c, text: r.data.error, safety: true, skill: true }); }
+      setWarn(null);
+      return setError(`${c.name}: ${r.data.error}`);
+    }
+    if (r.status === 409 && r.data.clash) { if (!overSkill) setReason(""); return setWarn({ c, text: r.data.error, safety: overSkill || (Array.isArray(r.data.safety) && r.data.safety.length > 0) }); }
     if (!r.ok) return setError(r.data.error ?? "That didn't work");
-    setWarn(null); setReason(""); onPicked(r.data);
+    setWarn(null); setReason(""); setSkillOk(new Set()); onPicked(r.data);
     setList(l => l && { ...l, people: l.people.map(x => (x.kind === c.kind && x.id === c.id ? { ...x, picked: true } : x)) });
   }
-  const shown = (list?.people ?? []).filter(c => (!q || c.name.toLowerCase().includes(q.toLowerCase()) || (c.discipline ?? "").toLowerCase().includes(q.toLowerCase())) && (!onlyGood || q || (c.doesRole && !c.picked)));
+  const shown = (list?.people ?? []).filter(c => (!q || c.name.toLowerCase().includes(q.toLowerCase()) || (c.discipline ?? "").toLowerCase().includes(q.toLowerCase())) && (!onlyGood || q || ((list?.needs ? c.skill?.ok !== false : c.doesRole) && !c.picked)));
   return (
     <div className="rounded border p-3 space-y-2" style={{ ...field }}>
       <div className="flex flex-wrap items-center gap-2">
@@ -71,6 +79,7 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
         <label className="text-xs flex items-center gap-1" style={muted}><input type="checkbox" checked={onlyGood} onChange={e => setOnlyGood(e.target.checked)} /> Only people who do this role</label>
         <button onClick={onClose} className="text-xs" style={muted}>Close</button>
       </div>
+      {list?.needs && <p className="text-xs m-0 text-amber-300">Needs {list.needs.skill}, {LEVELS[list.needs.min]} or above. People rated lower can&apos;t be booked unless someone named on the Skills list books them anyway, with a reason.</p>}
       {list && list.days.length > 0 && <p className="text-xs m-0" style={muted}>Checked against {list.days.map(day).join(", ")}. Free and doing the role come first.</p>}
       {error && <p role="alert" className="text-sm text-red-300 m-0">{error}</p>}
       {warn && (
@@ -78,7 +87,10 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
           <p className="m-0 text-yellow-100"><strong>{warn.c.name}</strong>: {warn.text.replace(/^They /, "")}</p>
           {warn.safety && <label className="block text-xs" style={muted}>Why you&apos;re picking them anyway (kept on the booking)
             <input value={reason} onChange={e => setReason(e.target.value)} maxLength={300} placeholder="e.g. they asked for the extra day; short day before" className={`${inp} w-full mt-1`} style={field} /></label>}
-          <div className="flex gap-3"><button onClick={() => pick(warn.c, true)} className="px-3 py-1 rounded text-sm text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Pick anyway</button><button onClick={() => setWarn(null)} className="text-sm" style={muted}>Don&apos;t</button></div>
+          <div className="flex gap-3"><button disabled={warn.skill && !reason.trim()} onClick={() => {
+            if (warn.skill) { const key = `${warn.c.kind}${warn.c.id}`; setSkillOk(x => new Set(x).add(key)); pick(warn.c, false, true); }
+            else pick(warn.c, true);
+          }} className="px-3 py-1 rounded text-sm text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{warn.skill ? "Book below level" : "Pick anyway"}</button><button onClick={() => setWarn(null)} className="text-sm" style={muted}>Don&apos;t</button></div>
         </div>
       )}
       {!list && !error && <p className="text-sm m-0" style={muted}>Loading…</p>}
@@ -90,7 +102,10 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
               <div className="flex flex-wrap gap-1 mt-1 text-[11px]">
                 {c.free ? <span className="px-1.5 rounded bg-green-900/50 text-green-300">Free</span> : null}
                 {c.rating?.avg != null && <span className="px-1.5 rounded bg-white/10 text-yellow-300" title="Average rating">{ratingBadge(c.rating.avg, c.rating.count)}</span>}
-                {!c.doesRole && <span className="px-1.5 rounded bg-white/10 text-gray-300">Not their usual role</span>}
+                {c.skill && list?.needs && (c.skill.ok
+                  ? <span className="px-1.5 rounded bg-green-900/50 text-green-300">{list.needs.skill}: {LEVELS[c.skill.level]}</span>
+                  : <span className="px-1.5 rounded bg-red-900/50 text-red-300">Below level: {LEVELS[c.skill.level]} at {list.needs.skill}</span>)}
+                {!c.doesRole && !list?.needs && <span className="px-1.5 rounded bg-white/10 text-gray-300">Not their usual role</span>}
                 {c.expired.map(x => <span key={x} className="px-1.5 rounded bg-red-900/40 text-red-300">Out of date: {x}</span>)}
                 {c.cantWork.length > 0 && <span className="px-1.5 rounded bg-red-900/40 text-red-300">Can&apos;t work {c.cantWork.map(day).join(", ")}</span>}
                 {[...new Set(c.busy.map(b => b.label))].map(l => <span key={l} className="px-1.5 rounded bg-yellow-900/50 text-yellow-300">On {l} ({c.busy.filter(b => b.label === l).map(b => day(b.date)).join(", ")})</span>)}
@@ -146,7 +161,7 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
     if (!r.ok) return setError(r.data.error ?? "That didn't send");
     keep(r.data); setTicked([]);
     const none = (r.data.sent as { channel: string }[]).filter(s => s.channel === "none").length;
-    setNote(`Sent to ${r.data.sent.length} as ${as === "pencil" ? "a pencil" : "confirmed"}.${r.data.skipped.length ? ` Not sent to ${r.data.skipped.join(", ")} (already further on).` : ""}${none ? ` ${none} couldn't be reached by email or the Hub: use Copy link to send it yourself.` : ""}`);
+    setNote(`Sent to ${r.data.sent.length} as ${as === "pencil" ? "a pencil" : "confirmed"}.${r.data.skipped.length ? ` Not sent to ${r.data.skipped.join(", ")} (already further on).` : ""}${r.data.belowLevel?.length ? ` Not sent to ${r.data.belowLevel.join(", ")}: now rated below the role's skill level.` : ""}${none ? ` ${none} couldn't be reached by email or the Hub: use Copy link to send it yourself.` : ""}`);
   }
 
   async function getPack(): Promise<InfoPack | null> {

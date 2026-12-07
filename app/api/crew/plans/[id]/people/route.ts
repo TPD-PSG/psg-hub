@@ -12,6 +12,7 @@ import { findPlan, newPickToken, peopleView, pickWarning } from "@/lib/crewPicks
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 import { logOverride, overridesFor, safetyWarnings } from "@/lib/safeWorking";
 import { readOverrideReason } from "@/lib/safeWorkingCore";
+import { belowLevel, mayOverride, skillOverriders } from "@/lib/skills";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -48,6 +49,20 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if ("error" in days) return NextResponse.json({ error: days.error }, { status: 400 });
   const already = await prisma.crewPlanPick.findFirst({ where: { planId: p.id, roleId: role.id, ...who, status: { in: FILLS } }, select: { id: true } });
   if (already) return NextResponse.json({ error: "They're already picked for this role" }, { status: 409 });
+  // Skill ratings part B: a role needing a skill takes people rated that level or above. Below it is
+  // blocked; only the people an admin has named can book them anyway, with a reason (logged).
+  const gap = who.crewId ? await belowLevel(who.crewId, role) : null;
+  if (gap) {
+    const can = await mayOverride(u.userId);
+    const reason = readOverrideReason(b.reason);
+    if (!can || b.overrideSkill !== true || !reason) {
+      const names = can ? [] : (await prisma.user.findMany({ where: { id: { in: await skillOverriders() }, deactivatedAt: null }, select: { name: true, email: true } })).map(x => x.name || x.email);
+      return NextResponse.json({
+        skillBlock: true, canOverride: can, gap,
+        error: can ? `${gap.line}. To book them anyway, give a reason.` : `${gap.line}, so they can't be booked on it.${names.length ? ` Only ${names.join(", ")} can book them anyway.` : " Nobody is named to book below a shift's level yet (Crew › Skills list)."}`,
+      }, { status: can ? 409 : 403 });
+    }
+  }
   const safety = await safetyWarnings(who, type === "crew", content, role.id, days.data, p.id);
   if (b.confirmClash !== true) {
     const warn = await pickWarning(who, content, days.data, p.id);
@@ -57,6 +72,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     }
   }
   if (safety.length) await logOverride(p.id, who, role.role, safety, readOverrideReason(b.reason), u.userId || null);
+  if (gap) await logOverride(p.id, who, role.role, [`Skill: ${gap.line}`], readOverrideReason(b.reason), u.userId || null);
   const made = await prisma.crewPlanPick.create({
     data: { planId: p.id, roleId: role.id, ...who, dayIds: JSON.stringify(days.data), status: "quote", hotel: hotelDefault(type), token: newPickToken(), createdById: u.userId || null },
   });

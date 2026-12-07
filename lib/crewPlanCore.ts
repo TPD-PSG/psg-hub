@@ -27,7 +27,9 @@ export const HALF_DAY_HOURS = 5;
 export const MAX_PLAN_DAYS = 60, MAX_PLAN_ROLES = 60, MAX_HEADCOUNT = 50;
 
 export type PlanDay = { id: string; date: string | null; label: string };
-export type PlanRole = { id: string; role: string; type: RoleType; kit: string | null };
+// Skill ratings part B (7 Dec 2026): a role can need a skill at a level (1 Basic … 4 Expert); only people
+// rated that or above can be picked, unless a named person overrides with a reason
+export type PlanRole = { id: string; role: string; type: RoleType; kit: string | null; skillId?: number | null; minLevel?: number };
 export type Part = { call: string | null; end: string | null };
 export type Cell = { count: number; call: string | null; end: string | null; split: Part | null; notes: string | null; kit: string | null };
 export type PlanContent = { days: PlanDay[]; roles: PlanRole[]; cells: Record<string, Cell> };
@@ -72,7 +74,9 @@ export function cleanPlan(b: unknown, { template = false } = {}): { data: PlanCo
     if (!r || !isId(r.id) || roles.some(x => x.id === r.id)) return { error: "A role is missing its id" };
     const role = str(r.role, 80);
     if (!role) return { error: "Give every role a name" };
-    roles.push({ id: r.id, role, type: isRoleType(r.type) ? r.type : "freelancer", kit: text(r.kit, 500) });
+    const skillId = Number.isInteger(r.skillId) && (r.skillId as number) > 0 ? (r.skillId as number) : null;
+    const minLevel = Number.isInteger(r.minLevel) && (r.minLevel as number) >= 1 && (r.minLevel as number) <= 4 ? (r.minLevel as number) : 1;
+    roles.push({ id: r.id, role, type: isRoleType(r.type) ? r.type : "freelancer", kit: text(r.kit, 500), ...(skillId ? { skillId, minLevel } : {}) });
   }
   if (!roles.some(r => r.role.toLowerCase() === CREW_CHIEF.toLowerCase())) roles.unshift({ id: newPlanId(), role: CREW_CHIEF, type: "crew", kit: null });
   const cells: Record<string, Cell> = {};

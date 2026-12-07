@@ -32,6 +32,7 @@ export const EXPENSE_INCLUDE = {
   crew: { select: { id: true, name: true, email: true } },
   offer: { select: { id: true, job: { select: { id: true, role: true, date: true, flexNumber: true, hire: { select: { id: true, number: true, title: true, flexNumber: true } }, production: { select: { id: true, name: true } } } } } },
   hire: { select: { id: true, number: true, title: true, flexNumber: true } },
+  pick: { select: { plan: { select: { id: true, name: true } } } }, // crew app claims (stage 3c)
   production: { select: { id: true, name: true, job: { select: { number: true } } } },
   checkedBy: { select: { name: true } },
   addedBy: { select: { name: true } },
@@ -53,7 +54,7 @@ export function expenseView(e: Row) {
     checkedBy: e.checkedBy?.name ?? null, checkedAt: e.checkedAt?.toISOString() ?? null,
     source: e.source, addedBy: e.addedBy?.name ?? null, sentAt: e.createdAt.toISOString(),
     flexNumber: e.flexNumber, project: projectNumberOf(e),
-    for: e.offer?.job.hire?.title ?? e.hire?.title ?? e.offer?.job.production?.name ?? e.production?.name ?? null,
+    for: e.offer?.job.hire?.title ?? e.hire?.title ?? e.offer?.job.production?.name ?? e.production?.name ?? e.pick?.plan.name ?? null,
     job: e.offer ? { role: e.offer.job.role, date: e.offer.job.date.toISOString().slice(0, 10) } : null,
     // Stage 3: on the client's bill, and the crew invoice that paid it
     onBill: e.hireCost ? { kind: "hire" as const, label: `On hire ${e.hireCost.hire.number}`, link: e.hireCost.hire.entity.slug ? `/spaces/${e.hireCost.hire.entity.slug}/hires?hire=${e.hireCost.hire.id}` : null }

@@ -127,6 +127,7 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
         {j.others.map((o, i) => <li key={i}><span style={{ fontWeight: 600 }}>{o.name}</span> <span style={crewUi.muted}>· {o.role}</span></li>)}
       </ul>)}
       {d.hasPack && <button disabled={making} onClick={pack} style={btn("#fff", crewUi.navy, `2px solid ${crewUi.navy}`)}>{making ? "Making it…" : "Download the crew info pack (PDF)"}</button>}
+      {d.hasPack && <Link href={`/crew-app/expenses?pick=${d.id}`} style={btn("#fff", crewUi.navy, `2px solid ${crewUi.navy}`)}>Add an expense</Link>}
     </div>
   );
 }

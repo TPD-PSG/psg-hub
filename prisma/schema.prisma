@@ -4978,6 +4978,9 @@ model CrewExpense {
   crew           Crew            @relation(fields: [crewId], references: [id], onDelete: Cascade)
   offerId        Int? // the booking it's for (crew send them from its link)
   offer          CrewOffer?      @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  // Crew app (stage 3c, 7 Dec 2026): a claim on one of their crew bookings
+  pickId         Int?
+  pick           CrewPlanPick?   @relation(fields: [pickId], references: [id], onDelete: SetNull)
   productionId   Int?
   production     Production?     @relation(fields: [productionId], references: [id], onDelete: SetNull)
   hireId         Int?
@@ -5019,6 +5022,7 @@ model CrewExpense {
 
   @@index([crewId])
   @@index([offerId])
+  @@index([pickId])
   @@index([flexNumber])
   @@index([status])
 }
@@ -5732,6 +5736,7 @@ model CrewPlanPick {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
   messages    CrewPlanMessage[]
+  expenses    CrewExpense[]
 
   @@index([planId])
   @@index([crewId])

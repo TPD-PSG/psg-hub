@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-app-earnings-expenses",
+  "shippedAt": "2026-12-08T04:00:00Z",
+  "area": "productions",
+  "title": "The crew app: Earnings and Expenses",
+  "summary": "The crew app has two new tabs. Earnings shows last month, this month and next: the days each person is booked for at their day rate, by job, and the expenses they've sent. Crew also see their next pay day and which shifts it covers; freelancers see which finished jobs to invoice. Expenses lets them send a train fare, mileage (worked out at the mileage rate) or another cost with a photo of the receipt, against one of their booked jobs, also from Add an expense on the job page. The booking's PM is told, it waits on Crew expenses as usual, and they can take one back until it's approved. Self-billed invoices and invoicing against a PO come next.",
+  "link": "/crew-expenses"
+ },
+ {
   "key": "crew-app-job-page",
   "shippedAt": "2026-12-08T03:00:00Z",
   "area": "productions",

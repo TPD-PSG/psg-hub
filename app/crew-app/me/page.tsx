@@ -1,7 +1,7 @@
 "use client";
 
 // Crew app (stage 3a, 7 Dec 2026): Me. Their name, login, phone and type of work, and signing out.
-// Their tickets, can't-work days and private details come here in stage 3c.
+// Their tickets and can't-work days come here in stage 3d.
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { crewUi } from "../CrewAppShell";

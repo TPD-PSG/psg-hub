@@ -15,6 +15,8 @@ export const crewUi = {
 
 const TABS = [
   { href: "/crew-app", label: "Shifts", icon: "M4 6h16M4 12h16M4 18h10" },
+  { href: "/crew-app/earnings", label: "Earnings", icon: "M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.7 7 7.8c0 4.7 10 2.4 10 7.2 0 2.2-2.3 3.5-5 3.5s-5-1.2-5-3.2" },
+  { href: "/crew-app/expenses", label: "Expenses", icon: "M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6" },
   { href: "/crew-app/me", label: "Me", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0" },
 ];
 
@@ -32,7 +34,7 @@ export default function CrewAppShell({ children }: { children: React.ReactNode }
         {TABS.map(t => {
           const on = t.href === "/crew-app" ? path === "/crew-app" || path.startsWith("/crew-app/shift") : path.startsWith(t.href);
           return (
-            <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} style={{ flex: "0 1 140px", minHeight: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, textDecoration: "none", color: on ? crewUi.navy : "#5f626a", fontWeight: on ? 700 : 500, fontSize: 13 }}>
+            <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} style={{ flex: "1 1 0", maxWidth: 140, minHeight: 60, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, textDecoration: "none", color: on ? crewUi.navy : "#5f626a", fontWeight: on ? 700 : 500, fontSize: 13 }}>
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2.4 : 1.8} strokeLinecap="round" aria-hidden="true"><path d={t.icon} /></svg>
               {t.label}
             </Link>

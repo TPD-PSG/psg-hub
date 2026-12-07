@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { parseContent } from "@/lib/staffingCosterServer";
 import { bookableRows, rowChange, runSpan, runTotal, parseRun, CHANGE, type Change } from "@/lib/crewRun";
 import { payRateFor } from "@/lib/crewBooking";
+import { payAsDayRate } from "@/lib/crewPayRules";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -19,8 +20,9 @@ export async function crewingState(costerId: number, productionId: number, conte
   const [jobs, bookings, rates] = await Promise.all([
     prisma.crewJob.findMany({ where: { costerId }, select: { id: true, role: true, costerRowId: true, payRate: true, runDays: true, offers: { select: { crewId: true, status: true, crew: { select: { name: true } } } } } }),
     prisma.productionCrew.findMany({ where: { costerId, crewOffer: { is: null } }, select: { id: true, role: true, crewId: true, costerRowId: true, bookedVia: true, viaCompany: true, runDays: true, crew: { select: { name: true } } } }),
-    prisma.crewPayRate.findMany({ select: { position: true, dayRate: true } }),
+    prisma.crewPayRate.findMany({ select: { position: true, workerType: true, dayRate: true, hourRate: true, minHours: true, chargeHours: true } }),
   ]);
+  const dayRates = rates.flatMap(r => { const d = payAsDayRate(r); return d == null ? [] : [{ position: r.position, dayRate: d }]; });
   const ids = [...new Set(bookable.map(r => r.row.crewId).filter((x): x is number => !!x))];
   const crew = new Map((ids.length ? await prisma.crew.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, phone: true } }) : []).map(c => [c.id, c]));
   const movedFor = (rowId: string): Moved | null => {
@@ -35,7 +37,8 @@ export async function crewingState(costerId: number, productionId: number, conte
     const person = row.crewId ? crew.get(row.crewId) : null;
     const days = runTotal(run);
     const charge = row.rate == null ? null : r2(row.rate * days);
-    const standardPay = payRateFor(row.position, rates);
+    // Crew are paid by the hour (7 Dec 2026): their day guide is the hourly rate × the usual hours
+    const standardPay = payRateFor(row.position, dayRates);
     // What PSG pays: the job's day rate once moved via PSG; nothing for a company or direct booking; else the standard rate, as a guide
     const payRate = moved?.kind === "job" ? moved.payRate : moved?.kind === "crew" ? null : standardPay;
     const pay = payRate == null ? null : r2(payRate * days);

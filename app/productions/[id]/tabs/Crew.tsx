@@ -6,6 +6,7 @@ import ExportMenu from "@/components/ExportMenu";
 import { exportCrewPDF, exportCrewXLSX } from "@/lib/exports";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { BOOKED_VIA, bookedLabel, payRateFor, type BookedVia } from "@/lib/crewBooking";
+import { payAsDayRate } from "@/lib/crewPayRules";
 import CrewJobs from "@/components/CrewJobs";
 import StaffingCosters from "@/components/StaffingCosters";
 import { F, Modal, Btns, inp, inpStyle, fmt, fmtShortDate, useList, type CrewMember, type TabProps } from "../shared";
@@ -19,7 +20,8 @@ export default function CrewTab({ prod, reload }: TabProps) {
   const [editing, setEditing] = useState<number | null>(null); // the crew-list row being edited
   // Standard pay by position (PSG staff only): fills in the day rate for people booked via PSG
   const [payRates, setPayRates] = useState<{ position: string; dayRate: number }[]>([]);
-  useEffect(() => { fetch("/api/crew-pay-rates").then(r => (r.ok ? r.json() : null)).then(d => { if (d?.rates) setPayRates(d.rates); }).catch(() => {}); }, []);
+  // Crew positions are paid by the hour (7 Dec 2026): as a day, the hourly rate × the usual hours; none without
+  useEffect(() => { fetch("/api/crew-pay-rates").then(r => (r.ok ? r.json() : null)).then(d => { if (d?.rates) setPayRates((d.rates as (Parameters<typeof payAsDayRate>[0] & { position: string })[]).flatMap(x => { const day = payAsDayRate(x); return day == null ? [] : [{ position: x.position, dayRate: day }]; })); }).catch(() => {}); }, []);
   const roleOf = (f: typeof crewForm) => f.role || allCrew.find(c => String(c.id) === f.crewId)?.discipline || "";
   /** Change the form; via PSG with no day rate typed, the standard pay for the role fills it in */
   const setForm = (patch: Partial<typeof crewForm>) => setCrewForm(f => {

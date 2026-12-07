@@ -42,6 +42,12 @@ export default () => run("crew-plans", async ({ db, users, login, results }) => 
   ok(s.shifts === 9 && s.peak === 6 && s.peakDay === "Get-in 2099-03-02", "shifts and the busiest day");
   ok(s.people.freelancer === 4 && s.people.crew === 2 && s.rooms === 4 && s.roomNights === 3, "people of each type at their most; rooms and room nights for freelancers only");
   ok(s.cost === 4 * 300 + 3 * 200 && s.unpriced.includes("LX") && s.quoted === 2000, "the cost at the rate card (freelancers: a 15-hour day is a day and a half), unpriced roles named, against the quote");
+  // The client charge at the rate card (7 Dec 2026): set on its own terms, not the pay rules
+  const charged = (charge) => planSummary(c.data, role => (role === "Stage Crew" ? { ...rate, charge } : null), 2000);
+  const byDay = charged({ chargeUnit: "day", chargeRate: 250, chargeHalfDayRate: null, chargeHours: null });
+  ok(byDay.charge === 7 * 250 && byDay.uncharged.includes("LX") && !byDay.uncharged.includes("Stage Crew"), "charged by the day: every shift a day (a 15-hour day is still a day to the client); roles with no charge named");
+  ok(charged({ chargeUnit: "job", chargeRate: 500, chargeHalfDayRate: null, chargeHours: null }).charge === 4 * 500, "charged for the job: once for each person (4 at the most)");
+  ok(s.charge === 0, "no charges on the card: nothing");
 
   const tpl = asTemplate(c.data);
   ok(tpl.days.every(d => d.date === null) && tpl.days[0].label === "Get-in", "a template drops the dates, keeps the rest");

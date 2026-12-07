@@ -35,7 +35,8 @@ export async function rateMap(): Promise<Record<string, RoleRate>> {
   const out: Record<string, RoleRate> = {};
   for (const c of card) {
     const r = rateFor(c.position, [], card);
-    if (r) out[positionKey(c.position)] = { dayRate: r.dayRate, halfDayRate: r.halfDayRate, overtimeAfter: r.overtimeAfter, overtimeRate: r.overtimeRate, hourRate: r.hourRate, minHours: r.minHours, position: c.position, workerType: c.workerType };
+    if (r) out[positionKey(c.position)] = { dayRate: r.dayRate, halfDayRate: r.halfDayRate, overtimeAfter: r.overtimeAfter, overtimeRate: r.overtimeRate, hourRate: r.hourRate, minHours: r.minHours, position: c.position, workerType: c.workerType,
+      charge: { chargeUnit: c.chargeUnit, chargeRate: c.chargeRate, chargeHalfDayRate: c.chargeHalfDayRate, chargeHours: c.chargeHours } };
   }
   return out;
 }

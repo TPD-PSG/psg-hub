@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-charges-in-quotes",
+  "shippedAt": "2026-12-08T11:00:00Z",
+  "area": "productions",
+  "title": "Client charges in staffing costers and crew bookings",
+  "summary": "On a staffing coster, typing a position from the crew rate card fills in its client charge as a day rate if the rate is empty (an hourly charge × the usual hours). A crew booking's summary now shows the client charge at the rate card next to the crew cost, with the margin, and names any roles with no charge. A charge by the day is a half day at 6 hours or less; a charge for the job counts once for each person. Crew positions, paid by the hour, now give a day-rate guide of their hourly rate × the usual hours on costers and a show's Crew tab, instead of £0.",
+  "link": "/crew/bookings"
+ },
+ {
   "key": "crew-client-charges",
   "shippedAt": "2026-12-08T10:00:00Z",
   "area": "productions",

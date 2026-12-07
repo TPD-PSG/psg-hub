@@ -16,6 +16,7 @@ const downloadCosterPDF = async (c: CosterForPdf) => (await import("@/lib/coster
 import type { CosterOut } from "@/lib/staffingCosterServer";
 import type { CrewMember } from "../../shared";
 import CosterCrewing from "@/components/CosterCrewing";
+import { chargeAsDayRate, type ClientCharge } from "@/lib/crewPayRules";
 
 type Out = Omit<CosterOut, "decidedAt" | "sentAt" | "createdAt" | "updatedAt"> & { decidedAt: string | null; sentAt: string | null; message?: string };
 type Approver = { id: number; name: string | null };
@@ -139,6 +140,20 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
 
   const edit = (f: (x: CosterContent) => CosterContent) => { setContent(x => (x ? f(x) : x)); setDirty(true); };
   const setRow = (id: string, patch: Partial<CosterRow>) => edit(x => ({ ...x, rows: x.rows.map(r => (r.id === id ? { ...r, ...patch } : r)) }));
+  // The one crew rate card's client charges (7 Dec 2026): typing a position on the card fills an empty day rate
+  const [cardCharges, setCardCharges] = useState<Record<string, number>>({});
+  const [cardPositions, setCardPositions] = useState<string[]>([]);
+  useEffect(() => {
+    fetch("/api/crew-pay-rates").then(r => (r.ok ? r.json() : { rates: [] })).then((j: { rates?: (ClientCharge & { position: string })[] }) => {
+      const m: Record<string, number> = {};
+      for (const c of j.rates ?? []) { const d = chargeAsDayRate(c); if (d != null) m[c.position.trim().toLowerCase()] = d; }
+      setCardCharges(m); setCardPositions((j.rates ?? []).map(c => c.position));
+    }).catch(() => {});
+  }, []);
+  const setPosition = (r: CosterRow, position: string) => {
+    const fill = r.rate == null || String(r.rate) === "" ? cardCharges[position.trim().replace(/\s+/g, " ").toLowerCase()] : undefined;
+    setRow(r.id, fill != null ? { position, rate: fill } : { position });
+  };
   const rowTotal = new Map(totals.rows.map(r => [r.id, r]));
 
   async function save() {
@@ -423,7 +438,7 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
                         </div>
                         </div>
                       </td>
-                      <td className="sticky z-10 px-2 py-1" style={{ background: "var(--psg-card-bg)", ...posCol }}><input aria-label="Position" value={r.position} maxLength={80} disabled={locked} onChange={e => setRow(r.id, { position: e.target.value })} style={field} /></td>
+                      <td className="sticky z-10 px-2 py-1" style={{ background: "var(--psg-card-bg)", ...posCol }}><input aria-label="Position" list="coster-card-positions" value={r.position} maxLength={80} disabled={locked} onChange={e => setPosition(r, e.target.value)} style={field} /></td>
                       <td className="px-1 py-1 text-center text-xs font-semibold" style={{ color: pli === "yes" ? "#86efac" : pli ? "#fca5a5" : "var(--psg-muted)" }} title={pli === "expires" ? "Their insurance runs out before the last day" : pli === "no" ? "No insurance on their crew record" : undefined}>{pli === "yes" ? "Yes" : pli === "expires" ? "Lapses" : pli === "no" ? "No" : "—"}</td>
                       <td className="px-1 py-1"><input aria-label={`Day rate for ${r.position}`} inputMode="decimal" value={r.rate ?? ""} disabled={locked} onChange={e => setRow(r.id, { rate: e.target.value === "" ? null : (e.target.value as unknown as number) })} style={{ ...field, width: 76, textAlign: "right" }} placeholder="£" /></td>
                       {content.days.map(d => (
@@ -455,12 +470,13 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
             </tr>
           </tbody>
         </table>
+        <datalist id="coster-card-positions">{cardPositions.map(p => <option key={p} value={p} />)}</datalist>
       </div>
       {/* Sideways scrollbar that stays at the bottom of the screen (the grid's own one is hidden) */}
       <div ref={barRef} className="sticky bottom-0 z-20 overflow-x-auto" style={{ height: 14 }}><div style={{ width: barW, height: 1 }} /></div>
       </div>
       <style>{`.coster-grid{scrollbar-width:none}.coster-grid::-webkit-scrollbar{display:none}`}</style>
-      <p className="text-xs" style={muted}>Each day: 1 for a full day, 0.5 for half, or more (e.g. 3 for three people on one position). Leave cells blank where nobody&apos;s needed. Contingency rows are just positions. Totals are ex VAT.</p>
+      <p className="text-xs" style={muted}>Each day: 1 for a full day, 0.5 for half, or more (e.g. 3 for three people on one position). Leave cells blank where nobody&apos;s needed. Contingency rows are just positions. Typing a position from the crew rate card fills in its client charge as a day rate, if the rate is empty. Totals are ex VAT.</p>
 
       <div style={card} className="p-4 space-y-2">
         <label className="text-sm font-semibold text-white" htmlFor="coster-notes">Notes on the coster</label>

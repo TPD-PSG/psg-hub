@@ -64,7 +64,7 @@ export default () => run("crew-booking", async ({ db, users, login, results }) =
   } finally {
     await db.user.update({ where: { id: member.id }, data: { permissions: memberPerms } });
     await db.crewPayRate.deleteMany({});
-    for (const x of before) await db.crewPayRate.create({ data: { position: x.position, key: x.key, dayRate: x.dayRate, notes: x.notes, sortOrder: x.sortOrder } });
+    for (const { id: _id, createdAt: _c, updatedAt: _u, ...x } of before) await db.crewPayRate.create({ data: x });
     if (prod) await db.production.delete({ where: { id: prod.id } }).catch(() => {});
     await db.crew.deleteMany({ where: { id: { in: crewIds } } });
   }

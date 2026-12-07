@@ -175,6 +175,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
   const sRole = sel ? content.roles.find(r => r.id === sel.roleId) : null;
   const sDayI = sel ? content.days.findIndex(x => x.id === sel.dayId) : -1;
   const margin = summary.quoted ? Math.round(((summary.quoted - summary.cost) / summary.quoted) * 100) : null;
+  const cardMargin = summary.charge ? Math.round(((summary.charge - summary.cost) / summary.charge) * 100) : null;
 
   return (
     <div className="p-4 sm:p-6 space-y-4">
@@ -404,11 +405,13 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
               ...(summary.people.staff ? [["Staff", `${summary.people.staff} · own arrangements`]] : []),
               ["Hotels", summary.people.freelancer ? `Freelancers only: ${summary.rooms} ${summary.rooms === 1 ? "room" : "rooms"}, ${summary.roomNights} room-nights` : "None (no freelancers)"],
               ["Crew cost", `${gbp(summary.cost)} at rate card`],
+              ...(summary.charge ? [["Client charge", `${gbp(summary.charge)} at rate card${cardMargin != null ? ` · margin ${cardMargin}%` : ""}`]] : []),
               ...(summary.quoted != null ? [["Quoted", `${gbp(summary.quoted)}${margin != null ? ` · margin ${margin}%` : ""}`]] : []),
             ] as [string, string][]).map(([k, v]) => (
               <div key={k} className="flex justify-between gap-3 py-1.5" style={{ borderColor: "var(--psg-card-border)" }}><dt style={muted}>{k}</dt><dd className="m-0 text-white font-semibold text-right">{v}</dd></div>
             ))}
           </dl>
+          {summary.charge > 0 && summary.uncharged.length > 0 && <p className="text-xs m-0" style={muted}>No client charge on the <Link href={h("/crew/rates")} className="underline">rate card</Link> (or no times for an hourly charge), so not in the client charge: {summary.uncharged.filter(Boolean).join(", ")}</p>}
           {summary.unpriced.length > 0 && <p className="text-xs m-0 text-yellow-300">Not on the <Link href={h("/crew/rates")} className="underline">rate card</Link>, so not costed: {summary.unpriced.filter(Boolean).join(", ")}</p>}
           {checks.length > 0 && (
             <div className="rounded border p-2 text-xs space-y-1" style={{ borderColor: "rgba(234,179,8,0.6)", backgroundColor: "rgba(234,179,8,0.08)" }} role="status">

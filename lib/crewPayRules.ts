@@ -64,3 +64,31 @@ export function readUplift(v: unknown): number | null {
   const n = Number(String(v ?? "").replace(/[£\s]/g, ""));
   return Number.isFinite(n) && n >= 0 && n <= 100 ? r2(n) : null;
 }
+
+// ── What the client is charged (7 Dec 2026: set on its own terms on the one crew rate card) ─────────
+export type ClientCharge = { chargeUnit: string | null; chargeRate: number | null; chargeHalfDayRate: number | null; chargeHours: number | null };
+
+/**
+ * A day's charge for one person: by the hour, the hours worked (else the usual hours) × the rate; by
+ * the day, a half day at 6 hours or less (blank = half the day charge), else the day. Null when there's
+ * no charge, the hours can't be known, or it's charged for the job (counted once per person, not daily).
+ */
+export function dayCharge(c: ClientCharge, hours: number | null): number | null {
+  if (c.chargeRate == null || !c.chargeUnit) return null;
+  if (c.chargeUnit === "hour") { const h = hours ?? c.chargeHours; return h == null ? null : r2(c.chargeRate * h); }
+  if (c.chargeUnit === "day") return hours != null && hours <= FREELANCE_HALF_HOURS ? r2(c.chargeHalfDayRate ?? c.chargeRate / 2) : c.chargeRate;
+  return null;
+}
+
+/** A charge as a day rate (the staffing coster prices by the day): by the hour × the usual hours; a job as it is. */
+export function chargeAsDayRate(c: ClientCharge): number | null {
+  if (c.chargeRate == null || !c.chargeUnit) return null;
+  if (c.chargeUnit === "hour") return c.chargeHours ? r2(c.chargeRate * c.chargeHours) : null;
+  return c.chargeRate;
+}
+
+/** What a position pays a day, as a guide: a freelancer's day rate; crew the hourly rate × the usual hours (at least the minimum call). */
+export function payAsDayRate(r: { workerType: string; dayRate: number; hourRate: number | null; minHours: number | null; chargeHours: number | null }): number | null {
+  if (r.workerType !== "crew") return r.dayRate;
+  return r.hourRate != null && r.chargeHours ? r2(r.hourRate * Math.max(r.chargeHours, r.minHours ?? 0)) : null;
+}

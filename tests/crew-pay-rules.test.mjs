@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { hoursOf, overnightHours, crewPay, freelancePay, readUplift } from "../lib/crewPayRules.ts";
+import { hoursOf, overnightHours, crewPay, freelancePay, readUplift, dayCharge, chargeAsDayRate, payAsDayRate } from "../lib/crewPayRules.ts";
 
 // Pay rules (Toby, 7 Dec 2026): crew by the hour (every hour worked, topped up to the role's minimum
 // call, no overtime, a fixed uplift an hour between 23:00 and 08:00); freelancers by the day (a day
@@ -24,5 +24,11 @@ export default () => run("crew-pay-rules", async ({ results }) => {
   const fr = { dayRate: 300, halfDayRate: 160 };
   ok(freelancePay(6, fr).amount === 160 && freelancePay(6.5, fr).amount === 300 && freelancePay(12, fr).amount === 300 && freelancePay(12.5, fr).amount === 460, "freelancers: half day to 6 hours, a day to 12, a day and a half over 12");
   ok(freelancePay(null, fr).kind === "day", "no times booked: a day");
+  // Client charges (7 Dec 2026)
+  const hr = { chargeUnit: "hour", chargeRate: 30, chargeHalfDayRate: null, chargeHours: 10 }, dy = { chargeUnit: "day", chargeRate: 250, chargeHalfDayRate: 140, chargeHours: null };
+  ok(dayCharge(hr, 8) === 240 && dayCharge(hr, null) === 300 && dayCharge({ ...hr, chargeHours: null }, null) === null, "charged by the hour: hours worked, else the usual hours");
+  ok(dayCharge(dy, 6) === 140 && dayCharge(dy, 14) === 250 && dayCharge({ ...dy, chargeHalfDayRate: null }, 5) === 125 && dayCharge({ ...dy, chargeUnit: "job" }, 8) === null && dayCharge({ ...dy, chargeRate: null }, 8) === null, "by the day: a half day at 6 hours or less; the job isn't daily; no charge, nothing");
+  ok(chargeAsDayRate(hr) === 300 && chargeAsDayRate(dy) === 250 && chargeAsDayRate({ ...hr, chargeHours: null }) === null, "as a day rate for the staffing coster");
+  ok(payAsDayRate({ workerType: "crew", dayRate: 0, hourRate: 18, minHours: 4, chargeHours: 10 }) === 180 && payAsDayRate({ workerType: "crew", dayRate: 0, hourRate: 18, minHours: 4, chargeHours: null }) === null && payAsDayRate({ workerType: "freelancer", dayRate: 300, hourRate: null, minHours: null, chargeHours: null }) === 300, "pay as a day: crew hourly × usual hours, freelancers the day rate");
   ok(readUplift("£2.50") === 2.5 && readUplift("0") === 0 && readUplift("-1") === null && readUplift("x") === null, "the uplift setting");
 });

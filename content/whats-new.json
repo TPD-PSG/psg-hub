@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-stock-take-qr",
+  "shippedAt": "2026-12-09T04:00:00Z",
+  "area": "tws",
+  "title": "QR labels, scanning out to builds and stock takes",
+  "summary": "Every workshop stock item now has a code (Flex's number if it came from Flex) and a QR label you can print from Materials & kit. Scan out to a build lets you scan several items with a handheld scanner or your phone's camera and book them all out to one build at once, or back in. Stock take counts everything or one section: scan each label and put what's there next to what the Hub expects; a workshop manager checks the differences and only the ones they accept change the stock levels."
+ },
+ {
   "key": "tws-dialogs-space-look",
   "shippedAt": "2026-12-09T03:00:00Z",
   "area": "tws",

@@ -45,6 +45,25 @@ Each item has three buttons:
 
 **Recent changes** shows an item's history. You can also book out from a [build's page](/help/build-jobs).
 
+## Codes and QR labels
+
+Every stock item has a code, shown as **#01140** next to its name. Items from Flex keep their Flex number; anything added in the Hub gets the next number. Click **QR labels** (at the top, or by a section) to print labels, 8 to an A4 sheet, and stick them on the shelf or bin.
+
+## Scanning out to a build
+
+1. Click **Scan out to a build**.
+2. Pick the **Build**, and **Out to the build** (or **Back in from it** to return things).
+3. Scan each item's QR label with a handheld scanner, or press **Use camera** to scan with your phone. You can also type a code or part of a name. Scanning the same label again adds one more.
+4. Check the quantities and press **Book out**. Stock comes off the shelf and goes on the build's costs. If anything is more than is in stock, nothing is booked out.
+
+## Stock take
+
+1. Click **Stock take**, pick **Everything** or one section, and press **Start counting**. Only one stock take runs at a time.
+2. Scan each item's label (or find it by name) and put what's there. The Hub shows what it expects next to it, and anyone on the team can count.
+3. A workshop manager or admin presses **Check the differences**, unticks any they don't want to accept, and presses **Finish**. Only the ticked levels change, each by the difference found, so anything booked out since it was counted still counts. Items nobody counted stay as they are.
+
+Each change shows in the item's **Recent changes** as "Stock take 1", "Stock take 2" and so on. A manager can also **Cancel** a stock take, which changes nothing.
+
 ## Raising a purchase order
 
 1. Click **+ Raise PO**, or **Raise PO** on a build's page.

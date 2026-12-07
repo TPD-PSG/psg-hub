@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { staffInSpace } from "@/lib/spaceAccess";
 import { PO_INCLUDE, poApprovalLimit, poTotal } from "@/lib/purchaseOrders";
 import { isWorkshopManager } from "@/lib/workshopCalendar";
+import { ensureCodes } from "@/lib/stockCodes";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const s = await staffInSpace((await params).slug);
   if ("error" in s) return s.error;
   const { space, user } = s;
+  await ensureCodes(space.id); // QR codes for every item (8 Dec 2026)
   const [items, pos, jobs, suppliers, limit, canImport] = await Promise.all([
     prisma.stockItem.findMany({
       where: { entityId: space.id, archived: false },

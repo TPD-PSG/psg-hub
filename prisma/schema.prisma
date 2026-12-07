@@ -125,6 +125,9 @@ model User {
   posRaised               PurchaseOrder[]          @relation("PORaisedBy")
   posApproved             PurchaseOrder[]          @relation("POApprovedBy")
   stockMoves              StockMove[]              @relation("StockMoveUser")
+  stockTakesStarted       StockTake[]              @relation("StockTakeStarted")
+  stockTakesFinished      StockTake[]              @relation("StockTakeFinished")
+  stockTakeCounts         StockTakeLine[]          @relation("StockTakeCounted")
   spacePosts              SpacePost[]              @relation("SpacePostAuthor")
   spacePhotos             SpacePhoto[]             @relation("SpacePhotoUploader")
   buildVotes              BuildVote[]              @relation("BuildVotes")
@@ -885,6 +888,7 @@ model Entity {
   quoteTemplates      QuoteTemplate[]
   jobs                Job[]
   stockItems          StockItem[]
+  stockTakes          StockTake[]
   purchaseOrders      PurchaseOrder[]
   spacePosts          SpacePost[]
   spacePhotos         SpacePhoto[]
@@ -2963,12 +2967,15 @@ model StockItem {
   location     String?
   section      String? // grouping on the stock list: Timber, Sheet materials, Paint… (null = Other)
   flexCode     String? // the item's barcode in Flex, from Import from Flex: matches it on a later import
+  code         String? // the item's own code, on its QR label (8 Dec 2026): Flex's number if it came from Flex, else the next number
   archived     Boolean             @default(false)
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
   moves        StockMove[]
   poLines      PurchaseOrderLine[]
+  takeLines    StockTakeLine[]
 
+  @@unique([entityId, code])
   @@index([entityId])
   @@index([entityId, flexCode])
 }
@@ -5999,4 +6006,45 @@ model CrewSelfBillAgreement {
   vatNumber      String?
 
   @@index([crewId, signedAt])
+}
+
+// Stock take for a workshop's materials (8 Dec 2026, Toby): count everything or one section, side by
+// side with what the Hub expects; a workshop manager approves the differences before levels change.
+model StockTake {
+  id           Int             @id @default(autoincrement())
+  entityId     Int
+  entity       Entity          @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  number       Int // 1, 2, 3… per company
+  section      String? // null = everything; "Other" = items with no section
+  status       String          @default("counting") // counting | done | cancelled
+  note         String?
+  startedById  Int?
+  startedBy    User?           @relation("StockTakeStarted", fields: [startedById], references: [id], onDelete: SetNull)
+  startedAt    DateTime        @default(now())
+  finishedById Int?
+  finishedBy   User?           @relation("StockTakeFinished", fields: [finishedById], references: [id], onDelete: SetNull)
+  finishedAt   DateTime?
+  applied      Int? // how many items had their level changed
+  value        Float? // £ value of the changes applied (+ found, - missing)
+  lines        StockTakeLine[]
+
+  @@index([entityId, status])
+}
+
+model StockTakeLine {
+  id          Int       @id @default(autoincrement())
+  takeId      Int
+  take        StockTake @relation(fields: [takeId], references: [id], onDelete: Cascade)
+  itemId      Int
+  item        StockItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  expected    Float? // the Hub's level when it was counted
+  counted     Float?
+  countedById Int?
+  countedBy   User?     @relation("StockTakeCounted", fields: [countedById], references: [id], onDelete: SetNull)
+  countedAt   DateTime?
+  note        String?
+  applied     Boolean   @default(false)
+
+  @@unique([takeId, itemId])
+  @@index([itemId])
 }

@@ -15,7 +15,7 @@ import { caps, card, h2, muted, link, btnSolid, btnLine, input, label as lbl, pa
 
 type Opt = { id: number; name: string };
 type Item = {
-  id: number; name: string; unit: string; quantity: number; reorderLevel: number | null; unitCost: number | null; location: string | null; section: string | null; low: boolean;
+  id: number; name: string; unit: string; quantity: number; reorderLevel: number | null; unitCost: number | null; location: string | null; section: string | null; low: boolean; code?: string | null;
   supplier: Opt | null; supplierId: number | null;
   moves: { id: number; change: number; kind: string; note: string | null; createdAt: string; job: { id: number; title: string } | null; user: { name: string } | null }[];
 };
@@ -146,6 +146,9 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
           <div className="flex gap-3 flex-wrap">
             <button type="button" onClick={() => setPoForm({ supplierId: "", supplierName: "", jobId: "", notes: "", lines: [blankLine()] })} style={btnSolid}>+ Raise PO</button>
             <button type="button" onClick={() => newItem(section === "all" || section === NO_SECTION ? "" : section)} style={btnLine}>+ Stock item</button>
+            <Link href={`${base}/materials/scan`} style={{ ...btnLine, textDecoration: "none" }}>Scan out to a build</Link>
+            <Link href={`${base}/materials/stock-take`} style={{ ...btnLine, textDecoration: "none" }}>Stock take</Link>
+            <Link href={`${base}/materials/labels`} style={{ ...btnLine, textDecoration: "none" }}>QR labels</Link>
             {initial.canImport && <Link href={`${base}/materials/import`} style={{ ...btnLine, textDecoration: "none" }}>Import from Flex</Link>}
           </div>
         </div>
@@ -248,13 +251,16 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
                 <div key={g.section} className="flex flex-col">
                   <div className="flex items-baseline justify-between gap-2 pb-1.5" style={{ borderBottom: "2px solid var(--tws-char)" }}>
                     <h3 style={{ ...caps, margin: 0 }}>{g.section} <span style={muted}>· {g.items.length}</span></h3>
+                    <span className="flex gap-3">
+                    <Link href={`${base}/materials/labels?section=${encodeURIComponent(g.section)}`} className="text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }}>QR labels</Link>
                     <button type="button" onClick={() => newItem(g.section === NO_SECTION ? "" : g.section)} className="text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }}>+ Add to {g.section}</button>
+                    </span>
                   </div>
               <ul className="flex flex-col">
                 {g.items.map(i => (
                   <li key={i.id} className="py-2.5 flex flex-col gap-1.5" style={{ borderTop: "1px solid var(--tws-line-soft)" }}>
                     <div className="flex justify-between gap-3 text-sm">
-                      <span className="min-w-0"><strong>{i.name}</strong> <span style={muted}>{[i.location, i.supplier?.name, i.unitCost != null ? `${gbp(i.unitCost)} each` : null].filter(Boolean).join(" · ")}</span></span>
+                      <span className="min-w-0"><strong>{i.name}</strong> <span style={muted}>{[i.code ? `#${i.code}` : null, i.location, i.supplier?.name, i.unitCost != null ? `${gbp(i.unitCost)} each` : null].filter(Boolean).join(" · ")}</span></span>
                       <span className="shrink-0 text-right">
                         <span className="tabular-nums font-bold">{qty(i.quantity)} {i.unit}</span>{" "}
                         {i.low ? <strong style={{ color: "var(--tws-bad-ink)" }}>Low · reorder</strong> : i.reorderLevel != null ? <span style={muted}>OK</span> : null}

@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-private-details",
+  "shippedAt": "2026-12-07T14:00:00Z",
+  "area": "productions",
+  "title": "Crew: locked private details, and bank numbers encrypted",
+  "summary": "Each crew profile has a locked Private details card for date of birth, NI number, passport, medical, diet and next of kin. Directors and the Finance people an admin names on the Crew page see everything; the PM of a show or crew job they're on sees medical and diet only. Nothing opens until you press Show, every look is logged with your name, and you can see who has looked. Bank details stay in one place, on the supplier record Finance pays them through: set one up from the profile. Supplier sort codes and account numbers are now stored encrypted, and every look at the full numbers or Wise file that includes them is logged.",
+  "link": "/crew"
+ },
+ {
   "key": "invoice-details-under-row",
   "shippedAt": "2026-12-07T14:00:00Z",
   "area": "finance",

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
 import { financePeople } from "@/lib/purchaseApproval";
 import { maskAccount, showSortCode } from "@/lib/wiseCsv";
+import { isSealed, seal, unseal } from "@/lib/privateSeal";
 
 /** Changed this recently: check it with the supplier (by phone, from a number we already had) before paying. */
 export const RECENT_DAYS = 14;
@@ -17,18 +18,33 @@ const view = (b: { accountName: string; sortCode: string; accountNumber: string;
   recent: Date.now() - b.changedAt.getTime() < RECENT_DAYS * 86400e3,
 });
 
+// Stage 1b of replacing TeamTrack (7 Dec 2026): the sort code and account number are stored encrypted.
+// Rows saved before that are read as they are and encrypted the first time they're read.
+const sealNo = (v: string) => seal(v, "supplier-bank");
+const openNo = (v: string) => unseal(v, "supplier-bank") ?? "";
+
 /** Bank details for some suppliers, account numbers masked unless `full`. */
 export async function banksFor(supplierIds: number[], full = false) {
   if (!supplierIds.length) return new Map<number, BankView>();
   const rows = await prisma.supplierBank.findMany({ where: { supplierId: { in: supplierIds } }, include: { updatedBy: { select: { name: true } } } });
-  return new Map(rows.map(r => [r.supplierId, view(r, full)]));
+  const plain = rows.filter(r => !isSealed(r.sortCode) || !isSealed(r.accountNumber));
+  for (const r of plain) {
+    await prisma.supplierBank.update({ where: { id: r.id }, data: { sortCode: sealNo(openNo(r.sortCode)), accountNumber: sealNo(openNo(r.accountNumber)), updatedAt: r.updatedAt } }).catch(() => {});
+  }
+  return new Map(rows.map(r => [r.supplierId, view({ ...r, sortCode: openNo(r.sortCode), accountNumber: openNo(r.accountNumber) }, full)]));
+}
+
+/** Logs that someone saw full bank details (Finance's form) or put them in a Wise file. */
+export async function logBankLook(supplierIds: number[], userId: number, what: "viewed" | "exported", after: string | null = null) {
+  if (!supplierIds.length) return;
+  await prisma.supplierBankChange.createMany({ data: supplierIds.map(supplierId => ({ supplierId, byId: userId || null, what, after })) });
 }
 
 /** Saves (or removes) a supplier's bank details, logs it and tells the rest of Finance. */
 export async function saveBank(supplierId: number, userId: number, bank: { accountName: string; sortCode: string; accountNumber: string; receiverType: string } | null) {
   const [sup, before, me] = await Promise.all([
     prisma.supplier.findUnique({ where: { id: supplierId }, select: { name: true } }),
-    prisma.supplierBank.findUnique({ where: { supplierId } }),
+    prisma.supplierBank.findUnique({ where: { supplierId } }).then(b => b && { ...b, sortCode: openNo(b.sortCode), accountNumber: openNo(b.accountNumber) }),
     prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
   ]);
   if (!sup) return { error: "That supplier isn't there", status: 404 };
@@ -45,8 +61,9 @@ export async function saveBank(supplierId: number, userId: number, bank: { accou
   if (same) return { ok: true, changed: false };
   const moved = !before || before.sortCode !== bank.sortCode || before.accountNumber !== bank.accountNumber;
   const now = `${showSortCode(bank.sortCode)} ${maskAccount(bank.accountNumber)}`;
+  const sealed = { sortCode: sealNo(bank.sortCode), accountNumber: sealNo(bank.accountNumber) };
   await prisma.$transaction([
-    prisma.supplierBank.upsert({ where: { supplierId }, create: { supplierId, ...bank, updatedById: userId, changedAt: new Date() }, update: { ...bank, updatedById: userId, ...(moved ? { changedAt: new Date() } : {}) } }),
+    prisma.supplierBank.upsert({ where: { supplierId }, create: { supplierId, ...bank, ...sealed, updatedById: userId, changedAt: new Date() }, update: { ...bank, ...sealed, updatedById: userId, ...(moved ? { changedAt: new Date() } : {}) } }),
     prisma.supplierBankChange.create({ data: { supplierId, byId: userId, what: before ? (moved ? "changed" : "renamed") : "added", before: before ? `${showSortCode(before.sortCode)} ${maskAccount(before.accountNumber)} (${before.accountName})` : null, after: `${now} (${bank.accountName})` } }),
   ]);
   if (moved) {
@@ -64,6 +81,12 @@ async function tell(supplierId: number, byId: number, title: string, body: strin
 
 /** The log of changes to one supplier's bank details, newest first. */
 export async function bankHistory(supplierId: number) {
-  const rows = await prisma.supplierBankChange.findMany({ where: { supplierId }, orderBy: { at: "desc" }, take: 20, include: { by: { select: { name: true } } } });
+  const rows = await prisma.supplierBankChange.findMany({ where: { supplierId, what: { notIn: ["viewed", "exported"] } }, orderBy: { at: "desc" }, take: 20, include: { by: { select: { name: true } } } });
   return rows.map(r => ({ at: r.at, what: r.what, before: r.before, after: r.after, by: r.by?.name ?? null }));
+}
+
+/** Who has looked at the full numbers or put them in a Wise file (stage 1b), newest first. */
+export async function bankLooks(supplierId: number) {
+  const rows = await prisma.supplierBankChange.findMany({ where: { supplierId, what: { in: ["viewed", "exported"] } }, orderBy: { at: "desc" }, take: 20, include: { by: { select: { name: true } } } });
+  return rows.map(r => ({ at: r.at, what: r.what, detail: r.after, by: r.by?.name ?? null }));
 }

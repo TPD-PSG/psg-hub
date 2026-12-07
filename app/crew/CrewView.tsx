@@ -8,6 +8,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
 import CrewPayRates from "@/components/CrewPayRates";
 import CrewPayDays from "@/components/CrewPayDays";
+import CrewPrivateViewers from "@/components/CrewPrivateViewers";
 import { WORKER_TYPES, WORKS_FOR, readSkills, type DirectoryType, type WorksFor } from "@/lib/crewCore";
 
 export type CrewMember = {
@@ -158,6 +159,7 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
       {/* Standard pay by position: PSG staff only (it hides itself for anyone else) */}
       <CrewPayRates />
       <CrewPayDays />
+      <CrewPrivateViewers />
 
       {/* Insurance alerts */}
       {(expiredCount > 0 || expiringSoonCount > 0) && (

@@ -1,10 +1,10 @@
-// A supplier's bank details (6 Dec 2026), Finance only. GET: the details (in full, for checking)
-// and the log of changes. PUT { accountName, sortCode, accountNumber, receiverType }: save them.
+// A supplier's bank details (6 Dec 2026), Finance only. GET: the details (in full, for checking; each
+// look is logged) and the log of changes. PUT { accountName, sortCode, accountNumber, receiverType }: save them.
 // DELETE: remove them. Every change is logged and the rest of Finance is told.
 import { NextRequest, NextResponse } from "next/server";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { checkBank } from "@/lib/wiseCsv";
-import { bankHistory, banksFor, saveBank } from "@/lib/supplierBank";
+import { bankHistory, bankLooks, banksFor, logBankLook, saveBank } from "@/lib/supplierBank";
 
 type Ctx = { params: Promise<{ id: string }> };
 const idOf = async (params: Ctx["params"]) => { const n = Number((await params).id); return Number.isInteger(n) && n > 0 ? n : 0; };
@@ -14,7 +14,9 @@ export async function GET(_: NextRequest, { params }: Ctx) {
   if ("error" in who) return who.error;
   const id = await idOf(params);
   const bank = (await banksFor([id], true)).get(id) ?? null;
-  return NextResponse.json({ bank, history: await bankHistory(id) }, { headers: { "Cache-Control": "no-store" } });
+  const looks = await bankLooks(id); // who looked before you
+  if (bank) await logBankLook([id], who.userId, "viewed"); // every look at the full numbers is logged (stage 1b)
+  return NextResponse.json({ bank, history: await bankHistory(id), looks }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PUT(req: NextRequest, { params }: Ctx) {

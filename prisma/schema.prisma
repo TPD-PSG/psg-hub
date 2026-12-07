@@ -11,6 +11,8 @@ model User {
   crewEntry               Crew?                @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
   crewQualificationsAdded CrewQualification[]  @relation("CrewQualificationAddedBy")
   crewUnavailableAdded    CrewUnavailable[]    @relation("CrewUnavailableAddedBy")
+  crewPrivateUpdated      CrewPrivate[]        @relation("CrewPrivateBy")
+  crewPrivateLooks        CrewPrivateLog[]     @relation("CrewPrivateLogBy")
   invoicesVoided          CompanyInvoice[]     @relation("InvoiceVoidedBy")
   invoiceHistory          InvoiceHistory[]     @relation("InvoiceHistoryBy")
   tendersLed              Tender[]             @relation("TenderLead")
@@ -491,6 +493,11 @@ model Crew {
   skills             String              @default("[]")
   qualifications     CrewQualification[]
   unavailable        CrewUnavailable[]
+  // Stage 1b: the supplier record Finance pays them through (bank details live there, encrypted)
+  supplierId         Int?                @unique
+  supplier           Supplier?           @relation("CrewSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
+  privateDetails     CrewPrivate?
+  privateLog         CrewPrivateLog[]
 
   productions   ProductionCrew[]
   hotelBookings HotelBooking[]
@@ -523,6 +530,33 @@ model CrewQualification {
 
   @@index([crewId])
   @@index([expiresAt])
+}
+
+// Replacing TeamTrack, stage 1b (7 Dec 2026): date of birth, NI, passport, medical, diet and next of kin,
+// as one encrypted JSON value (lib/privateSeal.ts). Only the passport expiry is readable, for reminders.
+// Directors and the Finance people named in Admin see it all; a job's PM sees medical and diet.
+model CrewPrivate {
+  crewId         Int       @id
+  crew           Crew      @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  sealed         String
+  passportExpiry DateTime?
+  updatedById    Int?
+  updatedBy      User?     @relation("CrewPrivateBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt      DateTime  @updatedAt
+}
+
+// Stage 1b: every look at (and change to) someone's private details. Changes name the fields, never the values.
+model CrewPrivateLog {
+  id     Int      @id @default(autoincrement())
+  crewId Int
+  crew   Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  userId Int?
+  user   User?    @relation("CrewPrivateLogBy", fields: [userId], references: [id], onDelete: SetNull)
+  action String // viewed | viewed_medical | changed
+  detail String?
+  at     DateTime @default(now())
+
+  @@index([crewId, at])
 }
 
 // Stage 1a: dates a freelancer or crew member has said they can't work (holiday, another job).
@@ -1746,6 +1780,7 @@ model Supplier {
   // Bank details (6 Dec 2026): Finance only, kept off this record
   bank             SupplierBank?
   bankChanges      SupplierBankChange[]
+  crewMember       Crew?                @relation("CrewSupplier") // a freelancer or crew member paid through this record
   // Sage 50 account code (6 Dec 2026), up to 8 letters or numbers
   accountRef       String?
   // Supplier places (6 Dec 2026): their workshops, warehouses or yards in the venue directory
@@ -4956,7 +4991,7 @@ model SupplierBankChange {
   id         Int      @id @default(autoincrement())
   supplierId Int
   supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  what       String // added | changed | renamed | removed
+  what       String // added | changed | renamed | removed | viewed | exported (stage 1b: looks are logged too)
   before     String? // sort code and last 4 digits only
   after      String?
   byId       Int?

@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { loadRun } from "@/lib/paymentRuns";
-import { banksFor } from "@/lib/supplierBank";
+import { banksFor, logBankLook } from "@/lib/supplierBank";
 import { buildWiseCsv, normSortCode, wiseReference, type ReceiverType } from "@/lib/wiseCsv";
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +23,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       amount: g.total, sortCode: normSortCode(b.sortCode)!, accountNumber: b.accountNumber,
     };
   }));
+  await logBankLook([...banks.keys()], who.userId, "exported", `Wise file for run ${run.number}`);
   const name = `Wise payment run ${run.number} ${new Date(run.payOn).toISOString().slice(0, 10)}.csv`;
   return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
 }

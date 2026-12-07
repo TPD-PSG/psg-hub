@@ -16,6 +16,7 @@ const btn = "px-3 py-1.5 rounded text-xs font-medium border disabled:opacity-50"
 export default function SupplierBankForm({ supplierId, party, onSaved, onClose }: { supplierId: number; party: string; onSaved: () => void; onClose: () => void }) {
   const [bank, setBank] = useState<Bank | null>(null);
   const [history, setHistory] = useState<Change[]>([]);
+  const [looks, setLooks] = useState<{ at: string; what: string; detail: string | null; by: string | null }[]>([]);
   const [form, setForm] = useState({ accountName: party, sortCode: "", accountNumber: "", receiverType: "BUSINESS" });
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,7 +27,7 @@ export default function SupplierBankForm({ supplierId, party, onSaved, onClose }
     let live = true;
     fetch(`/api/finance/suppliers/${supplierId}/bank`, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(d => {
       if (!live || !d) return;
-      setBank(d.bank); setHistory(d.history ?? []); setLoaded(true);
+      setBank(d.bank); setHistory(d.history ?? []); setLooks(d.looks ?? []); setLoaded(true);
       if (d.bank) setForm({ accountName: d.bank.accountName, sortCode: d.bank.sortCode, accountNumber: d.bank.accountNumber, receiverType: d.bank.receiverType });
     }).catch(() => {});
     return () => { live = false; };
@@ -70,6 +71,7 @@ export default function SupplierBankForm({ supplierId, party, onSaved, onClose }
       {showLog && (
         <ul className="text-xs space-y-0.5" style={muted}>
           {history.map((h, i) => <li key={i}>{fmtDate(h.at)} · {h.by ?? "Someone"} {h.what} {h.before ? `${h.before} → ` : ""}{h.after ?? ""}</li>)}
+          {looks.length > 0 && <li className="pt-1">Looked at: {looks.map(l => `${fmtDate(l.at)} ${l.by ?? "Someone"}${l.what === "exported" ? ` (${l.detail ?? "Wise file"})` : ""}`).join(" · ")}</li>}
         </ul>
       )}
     </div>

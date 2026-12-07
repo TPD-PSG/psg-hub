@@ -1,5 +1,13 @@
 [
  {
+  "key": "crewing-home",
+  "shippedAt": "2026-12-08T00:00:00Z",
+  "area": "productions",
+  "title": "Crewing lives in the Rentals & Crew space",
+  "summary": "The PSG Rentals & Crew space is now crewing's home. Its Crew page opens on To do: places still to fill on crew bookings, people told who haven't answered, info packs to send (confirmed people on jobs in the next two weeks), clashes this week, sign-ups and crew expenses waiting, and who's working this week. The space's menu has a Crewing section (Crew home, Crew bookings, Crew grid, Crew directory, Sign-ups, Pay rates and IR35, Crew expenses), and Crew › Crew home in the main Hub menu takes you there.",
+  "link": "/crew/home"
+ },
+ {
   "key": "crew-info-pack",
   "shippedAt": "2026-12-07T23:30:00Z",
   "area": "productions",

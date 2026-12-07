@@ -30,8 +30,6 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
     { href: `${base}/stock`, label: "Stock" },
     { href: `${base}/repairs`, label: "Repairs" },
     { href: `${base}/packages`, label: "Packages" },
-    { href: `${base}/crew`, label: "Crew" },
-    { href: "/crew-expenses", label: "Crew expenses" },
     { href: `${base}/reports`, label: "Reports" },
     { href: `${base}/rates`, label: "Rate card" },
     { href: `${base}/safety`, label: "Safety" },
@@ -62,6 +60,14 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
     { href: `${base}/noticeboard`, label: "Noticeboard" },
     { href: `${base}/fun`, label: "Fun Corner" },
   ];
+  // Crewing (7 Dec 2026): the Rentals & Crew space is crewing's home. Its Crew page has the to-dos;
+  // the rest are the Hub's crewing pages (same addresses as from the main Hub menu).
+  const crewing = staff && space.kind === "rentals" ? [
+    { href: `${base}/crew`, label: "Crew home" },
+    { href: "/crew/bookings", label: "Crew bookings" }, { href: "/crew/bookings/grid", label: "Crew grid" },
+    { href: "/crew", label: "Crew directory" }, { href: "/crew?signups=1", label: "Sign-ups" },
+    { href: "/crew/rates", label: "Pay rates and IR35" }, { href: "/crew-expenses", label: "Crew expenses" },
+  ] : [];
   const shared = [
     { href: "/tasks", label: "My tasks" }, { href: "/calendar", label: "Calendar" },
     { href: "/help", label: "Guides" }, { href: "/helpdesk", label: "Help desk" },
@@ -83,6 +89,20 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
           );
         })}
       </div>
+      {crewing.length > 0 && (
+        <div className="flex flex-col">
+          <span className="px-6 pb-2" style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-accent)" }}>CREWING</span>
+          {crewing.map(i => {
+            const on = i.href === `${base}/crew` && active(i.href);
+            return (
+              <Link key={i.href} href={i.href} onClick={() => setMenu(false)} aria-current={on ? "page" : undefined}
+                className="px-6 py-2.5 text-sm no-underline" style={on
+                  ? { color: "var(--tws-bar-ink, #fff)", fontWeight: 700, background: "var(--tws-char-hi)", borderLeft: "4px solid var(--tws-accent)", paddingLeft: 20 }
+                  : { color: "var(--tws-nav-ink)" }}>{i.label}</Link>
+            );
+          })}
+        </div>
+      )}
       <div className="flex flex-col">
         <span className="px-6 pb-2" style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-accent)" }}>SHARED WITH PSG</span>
         {shared.map(i => <Link key={i.href} href={i.href} className="px-6 py-2.5 text-sm" style={{ color: "var(--tws-nav-ink)" }}>{i.label}</Link>)}

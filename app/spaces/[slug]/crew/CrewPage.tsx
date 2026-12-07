@@ -2,7 +2,8 @@
 
 // Crew: the diary of crew jobs on this space's hires (who's booked, places still open), who's free
 // on a chosen day (anyone not booked on a hire or production that day), the crew directory, and the
-// space's crew rates (each role's usual pay and client charge).
+// space's crew rates (each role's usual pay and client charge). Since 7 Dec 2026 it opens on To do: the
+// crewing home (crew bookings to-dos, clashes, who's working this week) with links to the crewing pages.
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { SpaceTheme } from "@/lib/spaces";
@@ -10,6 +11,7 @@ import { card, h2, muted, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip } from "@/components/rentals/shared";
 import { day, HIRE_TONE, HIRE_LABEL } from "@/components/rentals/format";
 import CrewRates, { type CrewRateRow } from "./CrewRates";
+import CrewToDo from "./CrewToDo";
 
 type Person = { id: number; name: string; discipline: string; phone: string | null; email: string | null; company: string | null; insuranceExpiry: string | null; busy: string[] };
 export type CrewData = {
@@ -22,7 +24,7 @@ export type CrewData = {
 export default function CrewPage({ initial, tab }: { initial: CrewData; tab?: string }) {
   const [data, setData] = useState(initial);
   const { space } = data;
-  const [view, setView] = useState<"diary" | "free" | "all" | "rates">(tab === "rates" ? "rates" : "diary");
+  const [view, setView] = useState<"todo" | "diary" | "free" | "all" | "rates">(tab === "rates" || tab === "diary" || tab === "free" || tab === "all" ? tab : "todo");
   const [q, setQ] = useState("");
   const [disc, setDisc] = useState("all");
   const disciplines = useMemo(() => [...new Set(data.crew.map(c => c.discipline).filter(Boolean))].sort(), [data.crew]);
@@ -34,11 +36,11 @@ export default function CrewPage({ initial, tab }: { initial: CrewData; tab?: st
 
   return (
     <>
-      <RentalsHeader space={space} title="Crew" line={`${data.diary.length} crew job${data.diary.length === 1 ? "" : "s"} coming up · ${open} place${open === 1 ? "" : "s"} still to fill`} />
+      <RentalsHeader space={space} title="Crew" line={view === "todo" ? "Crewing: what needs doing on crew bookings, and who's working this week" : `${data.diary.length} hire crew job${data.diary.length === 1 ? "" : "s"} coming up · ${open} place${open === 1 ? "" : "s"} still to fill on hires`} />
       <div className="px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-6">
-        <div className="flex gap-1.5 flex-wrap"><Chip on={view === "diary"} onClick={() => setView("diary")}>Diary</Chip><Chip on={view === "free"} onClick={() => setView("free")}>Who&apos;s free</Chip><Chip on={view === "all"} onClick={() => setView("all")}>Directory</Chip><Chip on={view === "rates"} onClick={() => setView("rates")}>Rates</Chip></div>
+        <div className="flex gap-1.5 flex-wrap"><Chip on={view === "todo"} onClick={() => setView("todo")}>To do</Chip><Chip on={view === "diary"} onClick={() => setView("diary")}>Diary</Chip><Chip on={view === "free"} onClick={() => setView("free")}>Who&apos;s free</Chip><Chip on={view === "all"} onClick={() => setView("all")}>Directory</Chip><Chip on={view === "rates"} onClick={() => setView("rates")}>Rates</Chip></div>
 
-        {view === "rates" ? <CrewRates slug={space.slug} initial={data.rates} /> : view === "diary" ? (
+        {view === "todo" ? <CrewToDo slug={space.slug} /> : view === "rates" ? <CrewRates slug={space.slug} initial={data.rates} /> : view === "diary" ? (
           <section style={card} className="flex flex-col gap-2 min-w-0" aria-label="Crew diary">
             <h2 style={h2}>Crew diary</h2>
             <p className="text-xs" style={muted}>Crew jobs on this space&apos;s hires for the next three months. Ask people and book them from the hire.</p>

@@ -135,6 +135,8 @@ export const QUAL_KINDS = {
   electrical: "Electrical (e.g. 18th Edition, PAT)",
   rigging: "Rigging",
   fire: "Fire marshal",
+  van_mot: "Van MOT", // stage 1d: own-van crew
+  van_tax: "Van tax",
   other: "Other",
 } as const;
 export type QualKind = keyof typeof QUAL_KINDS;

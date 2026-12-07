@@ -7,6 +7,9 @@ import { digestLine, mondayOf } from "@/lib/showDigestCore";
 import { allLeads, incidentPath, localStaff } from "@/lib/incidents";
 import { checkState, KIND_LABEL as CHECK_LABEL } from "@/lib/equipmentCore";
 import { REMIND_DAYS } from "@/lib/complianceCore";
+import { crewReminders, type Expiring } from "@/lib/crewRemindCore";
+import { QUAL_KINDS, isQualKind } from "@/lib/crewCore";
+import { canAccess, parsePerms } from "@/lib/permissions";
 import { ukDay, daysUntilUk } from "@/lib/dateRules";
 import { incidentRef } from "@/lib/incidentsCore";
 import { deliver } from "@/lib/notifyPrefs";
@@ -31,7 +34,7 @@ import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
 // notification settings. Others (RIDDOR, kit checks, compliance, refreshers, tenders) show in the Hub.
-const DAILY_KINDS: [string, NotifyKind][] = [["task-", "task_due"], ["signoff-", "signoff_needed"], ["kd-", "key_date"], ["todo-", "invoice_due"], ["meeting-actions-", "meeting_actions"], ["closed-", "show_closed"], ["incident-action-", "incident_action"], ["digest-", "weekly_digest"]];
+const DAILY_KINDS: [string, NotifyKind][] = [["task-", "task_due"], ["signoff-", "signoff_needed"], ["kd-", "key_date"], ["todo-", "invoice_due"], ["meeting-actions-", "meeting_actions"], ["closed-", "show_closed"], ["incident-action-", "incident_action"], ["digest-", "weekly_digest"], ["crew-expiry-", "crew_expiry"]];
 
 export const dynamic = "force-dynamic";
 
@@ -369,6 +372,26 @@ async function runDaily(req: NextRequest): Promise<Response> {
         }
       }
     }
+  });
+
+  // ── 4j. Replacing TeamTrack, stage 1d: crew tickets, insurance and passports 60, 30 and 0 days
+  //        before they run out (a Monday nudge while overdue, for three months), to admins and anyone with the Crew area
+  await section("crew expiries", async () => {
+    const soon = new Date(now.getTime() + 61 * 86_400_000);
+    const stale = new Date(now.getTime() - 90 * 86_400_000); // nudges stop three months after it ran out
+    const [quals, insured, passports, staff] = await Promise.all([
+      prisma.crewQualification.findMany({ where: { expiresAt: { not: null, lte: soon } }, select: { id: true, kind: true, title: true, expiresAt: true, crew: { select: { id: true, name: true } } } }),
+      prisma.crew.findMany({ where: { insuranceExpiry: { not: null, gte: stale, lte: soon } }, select: { id: true, name: true, insuranceExpiry: true } }),
+      prisma.crewPrivate.findMany({ where: { passportExpiry: { not: null, lte: soon } }, select: { crewId: true, passportExpiry: true, crew: { select: { name: true } } } }),
+      prisma.user.findMany({ where: { deactivatedAt: null, role: { in: ["admin", "member"] } }, select: { id: true, role: true, permissions: true } }),
+    ]);
+    const items: Expiring[] = [
+      ...quals.map(q => ({ crewId: q.crew.id, crewName: q.crew.name, what: q.title || (isQualKind(q.kind) ? QUAL_KINDS[q.kind] : "ticket"), expiresAt: q.expiresAt!, ref: `q${q.id}` })),
+      ...insured.map(c => ({ crewId: c.id, crewName: c.name, what: "insurance", expiresAt: c.insuranceExpiry!, ref: `ins${c.id}` })),
+      ...passports.map(p => ({ crewId: p.crewId, crewName: p.crew.name, what: "passport", expiresAt: p.passportExpiry!, ref: `pp${p.crewId}` })),
+    ];
+    const ids = staff.filter(u => u.role === "admin" || canAccess(parsePerms(u.permissions), "crew", u.role)).map(u => u.id);
+    for (const r of crewReminders(items, now, isMondayUk)) for (const userId of ids) sendOnce({ userId, title: r.title, body: r.body, link: r.link }, `${r.key}-${userId}`);
   });
 
   // ── 4c. Mondays: last week's show-report digest for each show's PSG team ──

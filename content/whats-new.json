@@ -8,6 +8,14 @@
   "link": "/finance?tab=expenses"
  },
  {
+  "key": "staff-hours-sickness-crew-expiry",
+  "shippedAt": "2026-12-07T17:00:00Z",
+  "area": "productions",
+  "title": "Working hours, Sickness leave, and crew expiry reminders",
+  "summary": "A new Working hours page (Calendar and schedule › Working hours) shows each person's hours this week, last week and over the last 17 weeks, from clock-on and clock-off times, against the 48-hour average week. Admins see everyone and record signed opt-outs and notice (an opt-out ends three months after notice); everyone else sees their own. Sickness is now a leave type, and doesn't use up holiday. Anyone with the Crew area is reminded 60 days, 30 days and on the day before a crew member's ticket, insurance or passport runs out (van MOT and tax can now be added as tickets too).",
+  "link": "/staff-hours"
+ },
+ {
   "key": "crew-signups",
   "shippedAt": "2026-12-07T16:00:00Z",
   "area": "productions",

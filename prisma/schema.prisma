@@ -14,6 +14,8 @@ model User {
   crewPrivateUpdated      CrewPrivate[]        @relation("CrewPrivateBy")
   crewPrivateLooks        CrewPrivateLog[]     @relation("CrewPrivateLogBy")
   crewSignupsDecided      CrewSignup[]         @relation("CrewSignupDecidedBy")
+  workingTimeOptOuts      WorkingTimeOptOut[]  @relation("WorkingTimeOptOutUser")
+  optOutsRecorded         WorkingTimeOptOut[]  @relation("WorkingTimeOptOutBy")
   invoicesVoided          CompanyInvoice[]     @relation("InvoiceVoidedBy")
   invoiceHistory          InvoiceHistory[]     @relation("InvoiceHistoryBy")
   tendersLed              Tender[]             @relation("TenderLead")
@@ -5568,4 +5570,22 @@ model MarketingAward {
   updatedAt     DateTime       @updatedAt
 
   @@index([deadline])
+}
+
+// Replacing TeamTrack, stage 1d (7 Dec 2026): a staff member's signed opt-out of the 48-hour average week.
+// Notice ends it three months later (endsAt). The signed copy stays in HR's files; this records the dates.
+model WorkingTimeOptOut {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  user         User      @relation("WorkingTimeOptOutUser", fields: [userId], references: [id], onDelete: Cascade)
+  signedAt     DateTime
+  noticeAt     DateTime?
+  endsAt       DateTime?
+  note         String?
+  recordedById Int?
+  recordedBy   User?     @relation("WorkingTimeOptOutBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId])
 }

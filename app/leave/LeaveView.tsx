@@ -173,7 +173,7 @@ export default function LeaveView({ initial }: { initial: Mine }) {
 
       {tab === "mine" && <>
         <Tiles s={mine.summary} year={mine.year} />
-        <p className="text-sm m-0" style={muted}>Holiday year {mine.year.label} · {mine.approver ? <>approved by <strong className="text-white">{mine.approver}</strong></> : "nobody else approves your leave, so it's approved as you put it in"}. Time off in lieu, unpaid and other leave don&apos;t use up your holiday.</p>
+        <p className="text-sm m-0" style={muted}>Holiday year {mine.year.label} · {mine.approver ? <>approved by <strong className="text-white">{mine.approver}</strong></> : "nobody else approves your leave, so it's approved as you put it in"}. Time off in lieu, sickness, unpaid and other leave don&apos;t use up your holiday.</p>
         {asking ? <LeaveForm today={mine.today} onDone={r => asked(r, false)} onCancel={() => setAsking(false)} />
           : <button type="button" onClick={() => setAsking(true)} className="text-sm font-semibold px-3 py-2 rounded" style={{ backgroundColor: "var(--psg-blue)", color: "#fff" }}>+ Ask for leave</button>}
         <section className="space-y-2">

@@ -1,9 +1,9 @@
 // Holidays and leave (resource planning, Dec 2026): the rules, shared by the server, the pages and the
 // tests (no server imports). A day off counts when it's a working day: Monday to Friday and not a bank
 // holiday (England and Wales). Half days come off either end. Only holidays count against the
-// allowance; time off in lieu, unpaid and other leave show on the planner but don't use it up.
+// allowance; time off in lieu, sickness (stage 1d of replacing TeamTrack), unpaid and other leave show on the planner but don't use it up.
 
-export const LEAVE_KIND = { holiday: "Holiday", toil: "Time off in lieu", unpaid: "Unpaid leave", other: "Other leave" } as const;
+export const LEAVE_KIND = { holiday: "Holiday", toil: "Time off in lieu", sickness: "Sickness", unpaid: "Unpaid leave", other: "Other leave" } as const;
 export type LeaveKind = keyof typeof LEAVE_KIND;
 export const LEAVE_STATUS = { pending: "Waiting", approved: "Approved", declined: "Declined", cancelled: "Cancelled" } as const;
 export type LeaveStatus = keyof typeof LEAVE_STATUS;
@@ -57,7 +57,7 @@ export type LeaveIn = { kind: LeaveKind; startDate: string; endDate: string; sta
 /** Check leave from the form: the dates, the halves, and that it takes at least half a working day. */
 export function leaveFields(b: Record<string, unknown>): { data: LeaveIn } | { error: string } {
   const kind = b.kind ?? "holiday";
-  if (typeof kind !== "string" || !(kind in LEAVE_KIND)) return { error: "It's a holiday, time off in lieu, unpaid or other leave" };
+  if (typeof kind !== "string" || !Object.prototype.hasOwnProperty.call(LEAVE_KIND, kind)) return { error: "It's a holiday, time off in lieu, sickness, unpaid or other leave" };
   if (!isDay(b.startDate)) return { error: "Give the first day off" };
   const startDate = b.startDate.slice(0, 10);
   const endDate = isDay(b.endDate) ? b.endDate.slice(0, 10) : startDate;

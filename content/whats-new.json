@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-info-pack",
+  "shippedAt": "2026-12-07T23:30:00Z",
+  "area": "productions",
+  "title": "Crew info pack",
+  "summary": "Each crew booking now has an A4 crew info pack with the full-colour PSG logo: the job, its number and dates, where to go, the crew chief and PM with their phones, what to wear and notes, then the schedule (each day, each role's call and finish, splits and overnight shifts, who's on it), the crew list, hotels we've booked and kit to bring. Download it from the booking's Send step, or tick people and Send info pack: confirmed people get it by email with their link and move to Sheet sent, and it's logged. Booked people can also download it from their own link. It shows no rates, emails or crew phone numbers.",
+  "link": "/crew/bookings"
+ },
+ {
   "key": "crew-grid",
   "shippedAt": "2026-12-07T23:00:00Z",
   "area": "productions",

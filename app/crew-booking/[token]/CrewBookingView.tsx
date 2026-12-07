@@ -4,6 +4,7 @@
 // and times, where, what to wear, the crew chief and hotel, and Accept / Can't do it. Made for a
 // phone, with no login and no Hub menus. No rates or costs.
 import { useState } from "react";
+import { inPack } from "@/lib/crewInfoPackCore";
 
 export type BookingView = {
   name: string; status: string; answer: string | null; reply: string | null; past: boolean; canAnswer: boolean; message: string;
@@ -23,6 +24,7 @@ export default function CrewBookingView({ token, initial }: { token: string; ini
   const [saying, setSaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [making, setMaking] = useState(false);
 
   if (!v) return (
     <main style={{ ...page, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -39,6 +41,17 @@ export default function CrewBookingView({ token, initial }: { token: string; ini
       if (r.ok) { setV(j); setSaying(false); } else setErr(j.error ?? "That didn't send. Try again.");
     } catch { setErr("Couldn't reach the Hub. Check your connection and try again."); }
     finally { setBusy(false); }
+  }
+
+  async function downloadPack() {
+    setMaking(true); setErr(null);
+    try {
+      const r = await fetch(`/api/crew-booking/${token}/pack`);
+      const pack = await r.json().catch(() => ({}));
+      if (!r.ok) setErr(pack.error ?? "Couldn't get the info pack. Try again.");
+      else await (await import("@/lib/crewInfoPackPdf")).downloadInfoPack(pack);
+    } catch { setErr("Couldn't make the info pack. Try again."); }
+    finally { setMaking(false); }
   }
 
   const j = v.job;
@@ -75,6 +88,9 @@ export default function CrewBookingView({ token, initial }: { token: string; ini
           {j.hotel && <div><p style={label}>Hotel</p><p style={{ margin: 0 }}>{j.hotel}{j.hotelNote ? `: ${j.hotelNote}` : ""}</p></div>}
           {j.notes && <div><p style={label}>Notes</p><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{j.notes}</p></div>}
           {(j.pm || j.phone) && <p style={{ margin: 0, color: "#5f626a", fontSize: 14 }}>{j.pm ? `Your PM is ${j.pm}. ` : ""}{j.phone ? <>Questions? Call <a href={`tel:${j.phone.replace(/\s+/g, "")}`} style={{ color: "#0d1266" }}>{j.phone}</a>.</> : null}</p>}
+          {inPack(v.status) && !v.message.toLowerCase().includes("cancelled") && (
+            <button disabled={making} onClick={downloadPack} style={{ minHeight: 48, borderRadius: 8, border: "2px solid #0d1266", background: "#fff", color: "#0d1266", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>{making ? "Making it…" : "Download the crew info pack (PDF)"}</button>
+          )}
           {v.reply && !saying && <p style={{ margin: 0, color: "#5f626a", fontSize: 14 }}>Your note: {v.reply}</p>}
           {err && <p role="alert" style={{ margin: 0, color: "#b91c1c" }}>{err}</p>}
           {v.canAnswer && !saying && (

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fmtDate } from "@/lib/format";
 import { alertDialog } from "@/components/Dialogs";
 import { cellKey, type PlanContent } from "@/lib/crewPlanCore";
+import { inPack, type InfoPack } from "@/lib/crewInfoPackCore";
 import { HOTEL, PICK_STATUS, PICK_STATUS_HELP, SETTABLE, roleDays, type Hotel, type PickStatus } from "@/lib/crewPickCore";
 
 type Pick = {
@@ -104,6 +105,8 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
+  const [packTicked, setPackTicked] = useState<number[]>([]);
+  const [packBusy, setPackBusy] = useState<"" | "download" | "send">("");
   const load = useCallback(() => { fetch(`/api/crew/plans/${planId}/people`).then(r => (r.ok ? r.json() : null)).then(d => d && setData(d)).catch(() => {}); }, [planId]);
   useEffect(load, [load]);
 
@@ -138,9 +141,38 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
     setNote(`Sent to ${r.data.sent.length} as ${as === "pencil" ? "a pencil" : "confirmed"}.${r.data.skipped.length ? ` Not sent to ${r.data.skipped.join(", ")} (already further on).` : ""}${none ? ` ${none} couldn't be reached by email or the Hub: use Copy link to send it yourself.` : ""}`);
   }
 
+  async function getPack(): Promise<InfoPack | null> {
+    const r = await call(`/api/crew/plans/${planId}/pack`, "GET");
+    if (!r.ok) { setError(r.data.error ?? "Couldn't get the info pack"); return null; }
+    return r.data as InfoPack;
+  }
+  async function downloadPack() {
+    setPackBusy("download"); setError(""); setNote("");
+    try {
+      const pack = await getPack();
+      if (pack) await (await import("@/lib/crewInfoPackPdf")).downloadInfoPack(pack);
+    } catch { setError("Couldn't make the info pack"); }
+    setPackBusy("");
+  }
+  async function sendPack() {
+    setPackBusy("send"); setError(""); setNote("");
+    try {
+      const pack = await getPack();
+      if (!pack) return;
+      const pdf = (await (await import("@/lib/crewInfoPackPdf")).makeInfoPackPDF(pack)).output("datauristring");
+      const r = await call(`/api/crew/plans/${planId}/pack`, "POST", { pickIds: packTicked, pdf });
+      if (!r.ok) return setError(r.data.error ?? "That didn't send");
+      keep(r.data); setPackTicked([]);
+      const none = (r.data.sent as { channel: string }[]).filter(s => s.channel === "none").length;
+      setNote(`Info pack sent to ${r.data.sent.length}.${r.data.skipped.length ? ` Not sent to ${r.data.skipped.join(", ")} (not booked yet).` : ""}${none ? ` ${none} couldn't be reached by email or the Hub: download the pack and send it with their link yourself.` : ""}`);
+    } catch { setError("Couldn't make the info pack"); }
+    finally { setPackBusy(""); }
+  }
+
   const roles = content.roles.filter(r => roleDays(content, r.id).length || data.picks.some(k => k.roleId === r.id));
   const sendable = data.picks.filter(k => ["quote", "pencil", "confirmed"].includes(k.status));
   const open = data.places.filter(p => p.open > 0);
+  const packable = data.picks.filter(k => inPack(k.status));
 
   return (
     <>
@@ -244,6 +276,36 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
               </div>
             )}
           </>
+        )}
+        {!cancelled && (
+          <div className="space-y-2 border-t pt-3" style={{ borderColor: "var(--psg-card-border)" }}>
+            <h3 className="text-sm text-white font-semibold m-0">Crew info pack</h3>
+            <p className="text-xs m-0" style={muted}>One A4 PDF for the whole job: where, who to ask, the schedule, who&apos;s on it, hotels and kit. No rates, emails or crew phone numbers (only the crew chief&apos;s and the PM&apos;s). Sending it moves people from Confirmed to Sheet sent; it&apos;s also on their link once they&apos;re booked.</p>
+            {packable.length > 0 && (
+              <ul className="m-0 p-0 list-none space-y-1">
+                {packable.map(k => (
+                  <li key={k.id}>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" disabled={!edit} checked={packTicked.includes(k.id)} onChange={e => setPackTicked(t => (e.target.checked ? [...t, k.id] : t.filter(x => x !== k.id)))} />
+                      <span className="text-white">{k.name}</span>
+                      <span className="text-xs" style={muted}>{content.roles.find(r => r.id === k.roleId)?.role} · {PICK_STATUS[k.status]}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap gap-2 items-center">
+              <button disabled={!!packBusy || dirty} onClick={downloadPack} className="px-3 py-2 rounded text-sm border text-white disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)" }}>{packBusy === "download" ? "Making it…" : "Download info pack"}</button>
+              {edit && packable.length > 0 && (
+                <>
+                  <button onClick={() => setPackTicked(packable.map(k => k.id))} className="text-xs" style={muted}>Tick all</button>
+                  <button disabled={!!packBusy || !packTicked.length || dirty} onClick={sendPack} className="px-3 py-2 rounded text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{packBusy === "send" ? "Sending…" : "Send info pack"}</button>
+                </>
+              )}
+            </div>
+            {packable.length === 0 && <p className="text-xs m-0" style={muted}>Once people are confirmed you can send it to them.</p>}
+            {dirty && <p className="text-xs m-0" style={muted}>Save your changes first, so the pack has the latest.</p>}
+          </div>
         )}
         <div>
           <h3 className="text-sm text-white font-semibold m-0 mb-1">Sent log</h3>

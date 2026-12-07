@@ -44,12 +44,14 @@ export default function ScanOut({ space, jobs, items, startJob }: { space: Space
     finally { setBusy(false); }
   }
   const job = jobs.find(j => String(j.id) === jobId);
+  const fromJob = jobs.find(j => String(j.id) === startJob); // came from the build's page (8 Dec 2026)
 
   return (
     <>
       <header style={pageHeader} className="px-4 sm:px-10 pt-5 pb-6 flex flex-col gap-3">
         <div className="text-[13px]" style={muted}><Link href={base} style={{ color: "var(--tws-accent-ink)" }}>{space.name}</Link> › <Link href={`${base}/materials`} style={{ color: "var(--tws-accent-ink)" }}>Materials &amp; kit</Link> › Scan out</div>
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Scan out to a build</h1>
+        {fromJob && <Link href={`${base}/jobs/${fromJob.id}`} className="text-sm" style={link}>← Back to {fromJob.number} {fromJob.title}</Link>}
         <p className="text-sm max-w-3xl" style={{ ...muted, margin: 0 }}>Pick the build, then scan each item&apos;s QR label. Scanning the same label again adds one more. Set how many, then book them all out: the stock comes off the shelf and goes on the build&apos;s costs. Print labels from <Link href={`${base}/materials/labels`} style={link}>QR labels</Link>.</p>
       </header>
       <div className="px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-5 max-w-4xl">

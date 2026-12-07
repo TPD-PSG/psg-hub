@@ -51,7 +51,7 @@ Every stock item has a code, shown as **#01140** next to its name. Items from Fl
 
 ## Scanning out to a build
 
-1. Click **Scan out to a build**.
+1. Click **Scan out to a build**, or **Scan out** in **Materials & purchase orders** on a build's page (the build is picked for you).
 2. Pick the **Build**, and **Out to the build** (or **Back in from it** to return things).
 3. Scan each item's QR label with a handheld scanner, or press **Use camera** to scan with your phone. You can also type a code or part of a name. Scanning the same label again adds one more.
 4. Check the quantities and press **Book out**. Stock comes off the shelf and goes on the build's costs. If anything is more than is in stock, nothing is booked out.

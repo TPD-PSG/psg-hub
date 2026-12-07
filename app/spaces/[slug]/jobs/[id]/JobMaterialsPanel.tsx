@@ -64,7 +64,10 @@ export default function JobMaterialsPanel({ space, base, jobId, parts, setParts,
   return (
     <section style={card} className="flex flex-col gap-3.5 min-w-0" aria-label="Materials and purchase orders">
       <div className="flex justify-between items-baseline gap-3 flex-wrap"><h2 style={h2}>Materials &amp; purchase orders</h2>
-        <Link href={`${base}/materials?new=1&job=${jobId}`} className="text-[13px]" style={link}>+ Raise PO</Link></div>
+        <span className="flex gap-4">
+          <Link href={`${base}/materials/scan?job=${jobId}`} className="text-[13px]" style={link}>Scan out</Link>
+          <Link href={`${base}/materials?new=1&job=${jobId}`} className="text-[13px]" style={link}>+ Raise PO</Link>
+        </span></div>
       {toOrder.length > 0 && !orderOpen && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5" style={{ background: "var(--tws-ground)" }}>
           <span className="text-[13px]">{toOrder.length} estimated material{toOrder.length === 1 ? "" : "s"} on the parts not ordered yet ({gbp(materialsCost(toOrder))})</span>

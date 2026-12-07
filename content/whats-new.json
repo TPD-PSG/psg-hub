@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-scan-out-from-build",
+  "shippedAt": "2026-12-09T05:00:00Z",
+  "area": "tws",
+  "title": "Scan out from a build's page",
+  "summary": "A build's Materials & purchase orders card now has Scan out. It opens scanning with that build already picked, so you can scan items' QR labels and book them straight out to it, then go back to the build."
+ },
+ {
   "key": "tws-stock-take-qr",
   "shippedAt": "2026-12-09T04:00:00Z",
   "area": "tws",

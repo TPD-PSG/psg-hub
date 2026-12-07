@@ -38,11 +38,11 @@ export default function ScanBox<T extends Findable>({ items, onItem, label = "Sc
         <div className="flex-1 min-w-[14rem]"><label htmlFor="scan-box" style={lbl}>{label}</label>
           <input id="scan-box" ref={box} autoFocus autoComplete="off" inputMode="search" value={text} onChange={e => setText(e.target.value)} style={{ ...input, fontSize: 16 }} placeholder="e.g. 01140 or 18mm ply" /></div>
         <button type="submit" style={btnLine}>Find</button>
-        <button type="button" onClick={() => setCamera(c => !c)} style={btnLine}>{camera ? "Close camera" : "Use camera"}</button>
+        {!camera && <button type="button" onClick={() => setCamera(true)} style={btnLine}>Use camera</button>}
       </form>
       {msg && <p role="alert" className="text-sm m-0" style={{ color: "var(--tws-bad-ink)" }}>{msg}</p>}
       {choices.length > 0 && <div className="flex gap-2 flex-wrap">{choices.map(c => <button key={c.id} type="button" onClick={() => { onItem(c); setText(""); setMsg(null); setChoices([]); }} className="text-xs font-semibold px-2 py-1" style={{ border: "1px solid var(--tws-line)", background: "var(--tws-card)", color: "var(--tws-ink)" }}>{c.name}{c.code ? ` #${c.code}` : ""}</button>)}</div>}
-      {camera && <CameraScanner onCode={go} onClose={() => setCamera(false)} />}
+      {camera && <CameraScanner kind="qr" onCode={go} onClose={() => setCamera(false)} />}
     </div>
   );
 }

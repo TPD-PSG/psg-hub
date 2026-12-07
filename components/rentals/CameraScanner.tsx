@@ -10,7 +10,8 @@ type Detector = { detect(src: HTMLVideoElement): Promise<{ rawValue: string }[]>
 type DetectorCtor = { new (o: { formats: string[] }): Detector; getSupportedFormats?: () => Promise<string[]> };
 const WANT = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar", "qr_code", "data_matrix"];
 
-export default function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
+// kind "qr" (TWS stock labels, 8 Dec 2026): a square guide and QR wording instead of the barcode strip
+export default function CameraScanner({ onCode, onClose, kind = "barcode" }: { onCode: (code: string) => void; onClose: () => void; kind?: "barcode" | "qr" }) {
   const video = useRef<HTMLVideoElement>(null);
   const last = useRef<{ code: string; at: number } | null>(null);
   const cb = useRef(onCode);
@@ -31,7 +32,7 @@ export default function CameraScanner({ onCode, onClose }: { onCode: (code: stri
       cb.current(code);
     };
     (async () => {
-      if (!navigator.mediaDevices?.getUserMedia) { setError("This browser can't use the camera. Use a handheld scanner or type the barcode."); return; }
+      if (!navigator.mediaDevices?.getUserMedia) { setError("This browser can't use the camera. Use a handheld scanner or type the code."); return; }
       const Ctor = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
       try {
         if (Ctor) {
@@ -59,7 +60,7 @@ export default function CameraScanner({ onCode, onClose }: { onCode: (code: stri
         }
       } catch (e) {
         const name = (e as { name?: string })?.name;
-        setError(name === "NotAllowedError" ? "The camera was blocked. Allow camera access for the Hub in your browser's settings, or use a handheld scanner." : name === "NotFoundError" ? "No camera found on this device." : "The camera couldn't start. Use a handheld scanner or type the barcode.");
+        setError(name === "NotAllowedError" ? "The camera was blocked. Allow camera access for the Hub in your browser's settings, or use a handheld scanner." : name === "NotFoundError" ? "No camera found on this device." : "The camera couldn't start. Use a handheld scanner or type the code.");
       }
     })();
     return () => {
@@ -76,12 +77,14 @@ export default function CameraScanner({ onCode, onClose }: { onCode: (code: stri
         <div className="relative w-full max-w-md overflow-hidden" style={{ background: "#000", aspectRatio: "4 / 3" }}>
           <video ref={video} playsInline muted className="w-full h-full object-cover" />
           {/* Aim box */}
-          <div aria-hidden="true" className="absolute left-[10%] right-[10%] top-[35%] bottom-[35%]" style={{ border: "3px solid var(--tws-accent)", boxShadow: "0 0 0 2000px rgba(0,0,0,0.25)" }} />
+          {kind === "qr"
+            ? <div aria-hidden="true" className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[70%] aspect-square" style={{ border: "3px solid var(--tws-accent)", boxShadow: "0 0 0 2000px rgba(0,0,0,0.25)" }} />
+            : <div aria-hidden="true" className="absolute left-[10%] right-[10%] top-[35%] bottom-[35%]" style={{ border: "3px solid var(--tws-accent)", boxShadow: "0 0 0 2000px rgba(0,0,0,0.25)" }} />}
         </div>
       )}
       <div className="flex items-center gap-3 text-xs" style={{ color: "var(--tws-muted)" }}>
         <button type="button" onClick={onClose} className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Close camera</button>
-        {!error && <span>Hold the barcode inside the box{engine ? ` · reader: ${engine}` : ""}</span>}
+        {!error && <span>{kind === "qr" ? "Hold the QR code inside the square" : `Hold the barcode inside the box${engine ? ` · reader: ${engine}` : ""}`}</span>}
       </div>
     </div>
   );

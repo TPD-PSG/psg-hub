@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-qr-camera-square",
+  "shippedAt": "2026-12-09T06:00:00Z",
+  "area": "tws",
+  "title": "The camera shows a square for QR labels",
+  "summary": "When you scan stock with your phone's camera (Scan out and Stock take), the guide is now a square for the QR label, not a wide barcode strip, and there's just one Close camera button."
+ },
+ {
   "key": "tws-scan-out-from-build",
   "shippedAt": "2026-12-09T05:00:00Z",
   "area": "tws",

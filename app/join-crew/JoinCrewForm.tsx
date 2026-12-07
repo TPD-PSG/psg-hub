@@ -1,0 +1,75 @@
+"use client";
+
+// Replacing TeamTrack, stage 1c: the public "join our crew" form. Only what we need to decide; private
+// details come later, through a private link, once someone is approved.
+import { useState } from "react";
+import { WORKS_FOR, type WorksFor } from "@/lib/crewCore";
+import { SIGNUP_TYPES, type SignupType } from "@/lib/crewSignupCore";
+import { page, card, label, input, hint, button, errorBox, okBox } from "./publicStyle";
+
+const MAIN = ["Stage Manager", "Production Manager", "Carpenter", "Rigger", "Electrician", "Audio Technician", "Video Technician", "Stagehand", "Driver", "Wardrobe", "Props", "Scenic Artist", "Welder / Fabricator"];
+
+export default function JoinCrewForm() {
+  const [f, setF] = useState({ name: "", email: "", phone: "", discipline: "", skills: "", workerType: "unsure" as SignupType, worksFor: "psg" as WorksFor, company: "", basedIn: "", message: "", agree: false, website: "" });
+  const [startedAt] = useState(() => Date.now());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setF(x => ({ ...x, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch("/api/crew-signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, startedAt }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) setError(d.error ?? "That didn't send. Try again.");
+      else setDone(d.message ?? "Nearly there: check your email.");
+    } catch {
+      setError("That didn't send. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main style={page}>
+      <div style={card}>
+        <img src="/psg-logo.png" alt="Production Solutions Group" style={{ maxHeight: 48, maxWidth: "60%", objectFit: "contain" }} />
+        <h1 style={{ fontSize: 24, lineHeight: 1.2, margin: 0 }}>Join our freelancer and crew list</h1>
+        {done ? <div role="status" style={okBox}>{done}</div> : (
+          <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <p style={hint}>Tell us who you are and what you do. We&apos;ll check your email, then someone from the team will look at your details. We don&apos;t ask for anything private here.</p>
+            <label style={label}>Your name<input required style={input} value={f.name} onChange={set("name")} maxLength={80} autoComplete="name" /></label>
+            <label style={label}>Email<input required type="email" style={input} value={f.email} onChange={set("email")} maxLength={200} autoComplete="email" /></label>
+            <label style={label}>Mobile<input type="tel" style={input} value={f.phone} onChange={set("phone")} maxLength={30} autoComplete="tel" /></label>
+            <label style={label}>What do you mainly do?
+              <input required list="join-crew-main" style={input} value={f.discipline} onChange={set("discipline")} maxLength={40} placeholder="e.g. Rigger" />
+              <datalist id="join-crew-main">{MAIN.map(m => <option key={m} value={m} />)}</datalist>
+            </label>
+            <label style={label}>Anything else you do<input style={input} value={f.skills} onChange={set("skills")} maxLength={300} placeholder="Separate with commas, e.g. Driver, Follow spot" /></label>
+            <label style={label}>How would you like to work?
+              <select style={input} value={f.workerType} onChange={set("workerType")}>{(Object.keys(SIGNUP_TYPES) as SignupType[]).map(k => <option key={k} value={k}>{SIGNUP_TYPES[k]}</option>)}</select>
+            </label>
+            <label style={label}>Who for?
+              <select style={input} value={f.worksFor} onChange={set("worksFor")}>{(Object.keys(WORKS_FOR) as WorksFor[]).map(k => <option key={k} value={k}>{k === "psg" ? "PSG (shows, events and hires)" : k === "tws" ? "TWS (the workshop)" : "Both"}</option>)}</select>
+            </label>
+            <label style={label}>Your company, if you work through one<input style={input} value={f.company} onChange={set("company")} maxLength={80} /></label>
+            <label style={label}>Where are you based?<input style={input} value={f.basedIn} onChange={set("basedIn")} maxLength={60} placeholder="Town or city" /></label>
+            <label style={label}>Anything else we should know<textarea rows={3} style={input} value={f.message} onChange={set("message")} maxLength={1000} placeholder="Experience, tickets you hold, when you're usually free" /></label>
+            {/* People never see this; bots fill it in */}
+            <input tabIndex={-1} aria-hidden="true" autoComplete="off" value={f.website} onChange={set("website")} style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }} />
+            <label style={{ ...label, flexDirection: "row", alignItems: "flex-start", fontWeight: 400 }}>
+              <input type="checkbox" checked={f.agree} onChange={set("agree")} style={{ marginTop: 3 }} />
+              <span>Production Solutions Group can keep these details to offer me work. I can ask for them to be deleted at any time.</span>
+            </label>
+            {error && <div role="alert" style={errorBox}>{error}</div>}
+            <button disabled={busy} style={{ ...button, opacity: busy ? 0.6 : 1 }}>{busy ? "Sending…" : "Send"}</button>
+          </form>
+        )}
+      </div>
+    </main>
+  );
+}

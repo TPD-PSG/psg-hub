@@ -5,7 +5,7 @@
 import { canAccess, parsePerms } from "./permissions.ts";
 
 export type NavLink = { label: string; href: string; keywords?: string[] };
-export type NavEntry = NavLink & { key: string; icon: string; count?: "tasks" | "productions" | "deals" | "finance"; subs?: NavLink[]; match?: string[] };
+export type NavEntry = NavLink & { key: string; icon: string; count?: "tasks" | "productions" | "deals" | "finance" | "crew"; subs?: NavLink[]; match?: string[] };
 export type NavGroup = { label: string | null; items: NavEntry[] };
 type Viewer = { role: string; permissions?: string | null };
 
@@ -23,6 +23,10 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
       subs: [{ label: "Productions", href: "/productions", keywords: ["new production", "archived"] }, { label: "Venues", href: "/venues" }, { label: "Hotels", href: "/hotels" }, { label: "Haulage", href: "/haulage", keywords: ["trucks", "movements"] }],
       show: (v, can) => can("productions") || can("venues"),
       subShow: { "/productions": (v, can) => can("productions"), "/venues": (v, can) => can("venues"), "/hotels": (v, can) => can("productions"), "/haulage": (v, can) => staff(v) && can("productions") } },
+    // Crew (replacing TeamTrack, 7 Dec 2026): the freelancer and crew directory, with sign-ups waiting as the count
+    { key: "crew", label: "Crew", href: "/crew", icon: "HardHat", count: "crew", match: ["/crew"],
+      subs: [{ label: "Crew directory", href: "/crew", keywords: ["freelancers", "crew", "people", "qualifications", "tickets"] }, { label: "Sign-ups", href: "/crew?signups=1", keywords: ["join", "join crew", "applications", "new crew"] }],
+      show: (v, can) => staff(v) && (can("crew") || can("productions")) },
     // Resource planner and Holidays (resource planning, Dec 2026): every PSG staff login
     { key: "calendar", label: "Calendar and schedule", href: "/calendar", icon: "CalendarDays", match: ["/calendar", "/schedule", "/planner", "/leave", "/meeting-polls"],
       subs: [{ label: "Calendar", href: "/calendar" }, { label: "Schedule", href: "/schedule" }, { label: "Resource planner", href: "/planner", keywords: ["who's free", "clashes", "staff", "crew", "resources"] }, { label: "Holidays and leave", href: "/leave", keywords: ["holiday", "annual leave", "time off", "toil"] }, { label: "Meeting polls", href: "/meeting-polls", keywords: ["poll", "find a time", "doodle", "vote", "when can everyone meet"] }],

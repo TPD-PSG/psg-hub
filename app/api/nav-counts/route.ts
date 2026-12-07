@@ -1,10 +1,11 @@
-// The new look's sidebar counts: my open tasks, live productions, open deals, expenses waiting.
+// The new look's sidebar counts: my open tasks, live productions, open deals, expenses waiting, crew sign-ups.
 // Each only for people who can use that area.
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { companyLimit } from "@/lib/companyScope";
+import { waitingCount } from "@/lib/crewSignup";
 
 export const dynamic = "force-dynamic";
 
@@ -24,5 +25,7 @@ export async function GET() {
     can("bd") ? prisma.opportunity.count({ where: { stage: { notIn: ["won", "lost"] }, ...(limit ? { entityId: { in: limit } } : {}) } }) : null,
     can("finance") ? prisma.productionExpense.count({ where: { status: "pending", ...(limit ? { productionLink: { entityId: { in: limit } } } : {}) } }) : null,
   ]);
-  return NextResponse.json({ tasks, productions, deals, finance });
+  // Crew sign-ups waiting for a decision (replacing TeamTrack, stage 1c): for the people who decide
+  const crew = role === "admin" || (role === "member" && can("crew")) ? await waitingCount() : null;
+  return NextResponse.json({ tasks, productions, deals, finance, crew });
 }

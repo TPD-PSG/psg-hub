@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-signups",
+  "shippedAt": "2026-12-07T16:00:00Z",
+  "area": "productions",
+  "title": "Crew: a public link to join, and Crew in the menu",
+  "summary": "Crew now has its own place in the menu, with a count of sign-ups waiting. Share the join link (shown on the Crew page under Sign-ups) with anyone who wants to work with us: they fill in who they are and what they do, then confirm their email. Anyone with the Crew area then approves them as a freelancer or crew, or declines (what they sent is deleted). Approved people get an email with a private link, good for 14 days, to add their own private details, stored encrypted. Nothing private is asked for on the public form, and unconfirmed sign-ups are deleted after a week.",
+  "link": "/crew?signups=1"
+ },
+ {
   "key": "crew-private-details",
   "shippedAt": "2026-12-07T14:00:00Z",
   "area": "productions",

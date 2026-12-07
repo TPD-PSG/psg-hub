@@ -15,7 +15,7 @@ export const isDirectoryType = (v: unknown): v is DirectoryType => DIRECTORY_TYP
 /** Which company someone works for. TWS and PSG each see only their own rates, bookings and invoices. */
 export const WORKS_FOR = { psg: "PSG", tws: "TWS", both: "PSG and TWS" } as const;
 export type WorksFor = keyof typeof WORKS_FOR;
-export const isWorksFor = (v: unknown): v is WorksFor => typeof v === "string" && v in WORKS_FOR;
+export const isWorksFor = (v: unknown): v is WorksFor => typeof v === "string" && Object.prototype.hasOwnProperty.call(WORKS_FOR, v);
 
 /**
  * The type fields to save from a crew directory form. workerType wins; an older screen's isFreelance tick

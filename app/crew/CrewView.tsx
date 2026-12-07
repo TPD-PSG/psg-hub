@@ -9,6 +9,7 @@ import { fmtDate } from "@/lib/format";
 import CrewPayRates from "@/components/CrewPayRates";
 import CrewPayDays from "@/components/CrewPayDays";
 import CrewPrivateViewers from "@/components/CrewPrivateViewers";
+import CrewSignups from "@/components/CrewSignups";
 import { WORKER_TYPES, WORKS_FOR, readSkills, type DirectoryType, type WorksFor } from "@/lib/crewCore";
 
 export type CrewMember = {
@@ -67,7 +68,7 @@ function isExpired(expiry: string | null) {
 }
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
-export default function CrewView({ initial, initialSearch = "" }: { initial: CrewMember[] | null; initialSearch?: string }) {
+export default function CrewView({ initial, initialSearch = "", openSignups = false }: { initial: CrewMember[] | null; initialSearch?: string; openSignups?: boolean }) {
   const [crew, setCrew] = useState<CrewMember[]>(initial ?? []);
   const [search, setSearch] = useState(initialSearch);
   const [filterDiscipline, setFilterDiscipline] = useState("All");
@@ -155,6 +156,9 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
           </button>
         </div>
       </div>
+
+      {/* People who signed up through the public link (stage 1c) */}
+      <CrewSignups open={openSignups} onAdded={reload} />
 
       {/* Standard pay by position: PSG staff only (it hides itself for anyone else) */}
       <CrewPayRates />

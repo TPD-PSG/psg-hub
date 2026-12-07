@@ -13,6 +13,7 @@ model User {
   crewUnavailableAdded    CrewUnavailable[]    @relation("CrewUnavailableAddedBy")
   crewPrivateUpdated      CrewPrivate[]        @relation("CrewPrivateBy")
   crewPrivateLooks        CrewPrivateLog[]     @relation("CrewPrivateLogBy")
+  crewSignupsDecided      CrewSignup[]         @relation("CrewSignupDecidedBy")
   invoicesVoided          CompanyInvoice[]     @relation("InvoiceVoidedBy")
   invoiceHistory          InvoiceHistory[]     @relation("InvoiceHistoryBy")
   tendersLed              Tender[]             @relation("TenderLead")
@@ -498,6 +499,10 @@ model Crew {
   supplier           Supplier?           @relation("CrewSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
   privateDetails     CrewPrivate?
   privateLog         CrewPrivateLog[]
+  // Stage 1c: the private link emailed on approval of a sign-up, to add their private details once
+  detailsToken       String?             @unique
+  detailsUntil       DateTime?
+  signup             CrewSignup?
 
   productions   ProductionCrew[]
   hotelBookings HotelBooking[]
@@ -557,6 +562,36 @@ model CrewPrivateLog {
   at     DateTime @default(now())
 
   @@index([crewId, at])
+}
+
+// Replacing TeamTrack, stage 1c (7 Dec 2026): someone asking to join through the public /join-crew link.
+// Waits for the email confirm link, then for anyone with the Crew area to approve (a Crew record is made)
+// or decline (the row is deleted). Unconfirmed ones are deleted after a week. No private details here.
+model CrewSignup {
+  id          Int       @id @default(autoincrement())
+  name        String
+  email       String
+  phone       String?
+  discipline  String
+  skills      String    @default("[]")
+  workerType  String    @default("unsure") // freelancer | crew | unsure (what they'd like)
+  worksFor    String    @default("psg")
+  company     String?
+  basedIn     String?
+  message     String?
+  token       String    @unique // the confirm link
+  confirmedAt DateTime?
+  status      String    @default("pending") // pending | approved
+  ip          String? // for the rate limit and abuse, nothing else
+  decidedById Int?
+  decidedBy   User?     @relation("CrewSignupDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt   DateTime?
+  crewId      Int?      @unique
+  crew        Crew?     @relation(fields: [crewId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+
+  @@index([status, confirmedAt])
+  @@index([email])
 }
 
 // Stage 1a: dates a freelancer or crew member has said they can't work (holiday, another job).

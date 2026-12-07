@@ -17,12 +17,21 @@ function optNum(v: unknown, min: number, max: number, dp = 2): number | null | u
   return Math.round(n * f) / f;
 }
 
+export type PositionType = "crew" | "freelancer";
+export const POSITION_TYPE: Record<PositionType, string> = { crew: "Crew (by the hour)", freelancer: "Freelancer (by the day)" };
+export const isPositionType = (v: unknown): v is PositionType => v === "crew" || v === "freelancer";
+
 export type CardRate = {
-  position: string; dayRate: number; halfDayRate: number | null; hourRate: number | null;
+  position: string; workerType: PositionType; dayRate: number; halfDayRate: number | null; hourRate: number | null;
   overtimeAfter: number | null; overtimeRate: number | null; minHours: number | null; notes: string | null;
 };
 
-/** The rate card as saved: every position once, a day rate of £0 to £10,000, the rest optional. */
+/**
+ * The rate card as saved: every position once. Toby, 7 Dec 2026: crew and freelancer positions are
+ * different job titles. A crew position is paid by the hour (an hourly rate of £0 to £1,000, and an
+ * optional minimum call); a freelancer position by the day (a day rate covering 12 hours, and an
+ * optional half day for 6 hours or less: blank = half the day rate). No overtime either way.
+ */
 export function cleanRateCard(raw: unknown): { data: CardRate[] } | { error: string } {
   if (!Array.isArray(raw)) return { error: "Send the list of rates" };
   if (raw.length > 300) return { error: "Up to 300 rates" };
@@ -30,24 +39,26 @@ export function cleanRateCard(raw: unknown): { data: CardRate[] } | { error: str
   const seen = new Set<string>();
   for (const r of raw as Record<string, unknown>[]) {
     const position = typeof r?.position === "string" ? r.position.trim().replace(/\s+/g, " ").slice(0, 80) : "";
-    const rest = ["dayRate", "halfDayRate", "hourRate", "overtimeAfter", "overtimeRate", "minHours"].map(k => money(r?.[k]));
+    const rest = ["dayRate", "halfDayRate", "hourRate", "minHours"].map(k => money(r?.[k]));
     if (!position && rest.every(blank)) continue; // a blank line
     if (!position) return { error: "Give every rate a position" };
-    const day = optNum(r.dayRate, 0, 10000);
-    if (day == null) return { error: `${position}: the day rate must be a number from 0 to 10,000` };
-    const half = optNum(r.halfDayRate, 0, 10000), hour = optNum(r.hourRate, 0, 1000);
-    if (half === null) return { error: `${position}: the half-day rate must be a number from 0 to 10,000` };
-    if (hour === null) return { error: `${position}: the hourly rate must be a number from 0 to 1,000` };
-    const otAfter = optNum(r.overtimeAfter, 1, 24, 1), otRate = optNum(r.overtimeRate, 0, 1000), min = optNum(r.minHours, 0.5, 24, 1);
-    if (otAfter === null) return { error: `${position}: overtime starts after 1 to 24 hours` };
-    if (otRate === null) return { error: `${position}: the overtime rate must be a number from 0 to 1,000 an hour` };
-    if ((otAfter === undefined) !== (otRate === undefined)) return { error: `${position}: give overtime both when it starts and its hourly rate, or neither` };
-    if (min === null) return { error: `${position}: the minimum call is 0.5 to 24 hours` };
+    const workerType: PositionType = r.workerType === undefined || r.workerType === "" ? "freelancer" : isPositionType(r.workerType) ? r.workerType : ("bad" as PositionType);
+    if (!isPositionType(workerType)) return { error: `${position}: pick crew or freelancer` };
     const key = positionKey(position);
     if (seen.has(key)) return { error: `${position} is on the list twice` };
     seen.add(key);
     const notes = typeof r.notes === "string" && r.notes.trim() ? r.notes.trim().slice(0, 300) : null;
-    out.push({ position, dayRate: day, halfDayRate: half ?? null, hourRate: hour ?? null, overtimeAfter: otAfter ?? null, overtimeRate: otRate ?? null, minHours: min ?? null, notes });
+    if (workerType === "crew") {
+      const hour = optNum(r.hourRate, 0, 1000), min = optNum(r.minHours, 0.5, 24, 1);
+      if (hour == null) return { error: `${position}: crew are paid by the hour: the hourly rate must be a number from 0 to 1,000` };
+      if (min === null) return { error: `${position}: the minimum call is 0.5 to 24 hours` };
+      out.push({ position, workerType, dayRate: 0, halfDayRate: null, hourRate: hour, overtimeAfter: null, overtimeRate: null, minHours: min ?? null, notes });
+    } else {
+      const day = optNum(r.dayRate, 0, 10000), half = optNum(r.halfDayRate, 0, 10000);
+      if (day == null) return { error: `${position}: freelancers are paid by the day: the day rate must be a number from 0 to 10,000` };
+      if (half === null) return { error: `${position}: the half-day rate must be a number from 0 to 10,000` };
+      out.push({ position, workerType, dayRate: day, halfDayRate: half ?? null, hourRate: null, overtimeAfter: null, overtimeRate: null, minHours: null, notes });
+    }
   }
   return { data: out };
 }
@@ -64,11 +75,14 @@ export function cleanPersonRates(raw: unknown): { data: PersonRate[] } | { error
     const position = typeof r?.position === "string" ? r.position.trim().replace(/\s+/g, " ").slice(0, 80) : "";
     if (!position && ["dayRate", "halfDayRate", "hourRate"].every(k => blank(money(r?.[k])))) continue;
     const label = position || "Any role";
-    const day = optNum(r.dayRate, 0, 10000);
-    if (day == null) return { error: `${label}: the day rate must be a number from 0 to 10,000` };
+    const dayIn = optNum(r.dayRate, 0, 10000);
     const half = optNum(r.halfDayRate, 0, 10000), hour = optNum(r.hourRate, 0, 1000);
+    if (dayIn === null) return { error: `${label}: the day rate must be a number from 0 to 10,000` };
     if (half === null) return { error: `${label}: the half-day rate must be a number from 0 to 10,000` };
     if (hour === null) return { error: `${label}: the hourly rate must be a number from 0 to 1,000` };
+    // Crew have an hourly rate, freelancers a day rate (7 Dec 2026): one or the other is enough
+    if (dayIn === undefined && hour === undefined) return { error: `${label}: give a day rate (freelancers) or an hourly rate (crew)` };
+    const day = dayIn ?? 0;
     const key = positionKey(position);
     if (seen.has(key)) return { error: `${label} is on their list twice` };
     seen.add(key);
@@ -79,7 +93,7 @@ export function cleanPersonRates(raw: unknown): { data: PersonRate[] } | { error
 }
 
 export type Resolved = {
-  source: "person" | "role"; dayRate: number; halfDayRate: number; halfDayIsHalf: boolean; hourRate: number | null;
+  source: "person" | "role"; workerType: PositionType | null; dayRate: number; halfDayRate: number; halfDayIsHalf: boolean; hourRate: number | null;
   overtimeAfter: number | null; overtimeRate: number | null; minHours: number | null;
 };
 
@@ -88,7 +102,8 @@ export type Resolved = {
  * rate, else the role's rate on the card. A blank half day is half the day rate. Overtime and the
  * minimum call always come from the role. Null when nothing applies.
  */
-export function rateFor(position: string | null | undefined, person: PersonRate[], card: CardRate[]): Resolved | null {
+export type CardLike = Omit<CardRate, "workerType"> & { workerType?: string };
+export function rateFor(position: string | null | undefined, person: PersonRate[], card: CardLike[]): Resolved | null {
   const k = positionKey(position);
   const role = k ? card.find(c => positionKey(c.position) === k) ?? null : null;
   const own = (k ? person.find(p => p.position && positionKey(p.position) === k) : undefined) ?? person.find(p => !p.position) ?? null;
@@ -96,7 +111,7 @@ export function rateFor(position: string | null | undefined, person: PersonRate[
   if (!base) return null;
   const half = base.halfDayRate ?? Math.round(base.dayRate * 50) / 100;
   return {
-    source: own ? "person" : "role", dayRate: base.dayRate, halfDayRate: half, halfDayIsHalf: base.halfDayRate == null,
+    source: own ? "person" : "role", workerType: isPositionType(role?.workerType) ? role.workerType : null, dayRate: base.dayRate, halfDayRate: half, halfDayIsHalf: base.halfDayRate == null,
     hourRate: base.hourRate ?? role?.hourRate ?? null,
     overtimeAfter: role?.overtimeAfter ?? null, overtimeRate: role?.overtimeRate ?? null, minHours: role?.minHours ?? null,
   };

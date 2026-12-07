@@ -37,7 +37,7 @@ export default () => run("crew-app-earnings", async ({ db, users, login, anon, r
     const c = await db.crew.create({ data: { name: "ZZ Earn Ann", discipline: "LX", worksFor: "psg", workerType: "crew", email } });
     const other = await db.crew.create({ data: { name: "ZZ Earn Bob", discipline: "LX", worksFor: "psg", workerType: "crew" } });
     made.crew.push(c.id, other.id);
-    await db.crewPersonRate.create({ data: { crewId: c.id, position: "ZZ Earn LX", key: "zz earn lx", dayRate: 210 } });
+    await db.crewPersonRate.create({ data: { crewId: c.id, position: "ZZ Earn LX", key: "zz earn lx", dayRate: 0, hourRate: 21 } });
 
     const inv = await json(await a(`/api/crew/${c.id}/app-invite`, { method: "POST" }));
     const token = inv.link?.split("/").pop();
@@ -72,7 +72,7 @@ export default () => run("crew-app-earnings", async ({ db, users, login, anon, r
     const months = [...new Set([d1, d0].map(x => x.slice(0, 7)))];
     let total = 0, days = 0, first = null;
     for (const m of months) { const x = await json(await me(`/api/crew-app/earnings?month=${m}`)); total += x.booked ?? 0; days += x.dayCount ?? 0; first ??= x; }
-    ok(total === 420 && days === 2, "booked: two days at their own rate (£210), not the pencil");
+    ok(total === 420 && days === 2, "booked: two 10-hour days at their own hourly rate (£21), not the pencil");
     ok(first?.crew === true && first.jobs.every(j => j.job === "ZZ Earn job") && Array.isArray(first.months) && first.next?.payDay, "crew: by job, and the next pay day");
     ok(!JSON.stringify(first).includes("ZZ Earn Bob"), "only their own figures");
 

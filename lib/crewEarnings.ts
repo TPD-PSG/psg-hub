@@ -2,7 +2,9 @@
 // bookings (booked onwards, not pencils or cancelled jobs), their own rates and the PSG rate card.
 // Only ever their own figures.
 import { prisma } from "@/lib/prisma";
-import { readPlan } from "@/lib/crewPlanCore";
+import { cellKey, readPlan, shiftHours } from "@/lib/crewPlanCore";
+import { crewPay, freelancePay } from "@/lib/crewPayRules";
+import { overnightUplift } from "@/lib/crewPay";
 import { datesOf, readIds } from "@/lib/crewPickCore";
 import { rateFor } from "@/lib/crewPayCardCore";
 import { claimForCrew } from "@/lib/crewExpensesCore";
@@ -11,9 +13,11 @@ import { earnings, monthTabs, readMonth, type EarnShift } from "@/lib/crewEarnin
 
 const BOOKED = ["confirmed", "sheet_sent", "times_confirmed"];
 
-/** Their booked shifts, each with their day rate for its role. */
+/** Their booked shifts, each with what each day comes to (crew by the hour, freelancers by the day). */
 export async function bookedShifts(crewId: number): Promise<EarnShift[]> {
-  const [picks, person, card] = await Promise.all([
+  const [me, uplift, picks, person, card] = await Promise.all([
+    prisma.crew.findUnique({ where: { id: crewId }, select: { workerType: true } }),
+    overnightUplift(),
     prisma.crewPlanPick.findMany({ where: { crewId, status: { in: BOOKED }, plan: { isTemplate: false, status: { not: "cancelled" } } }, select: { id: true, roleId: true, dayIds: true, status: true, plan: { select: { name: true, content: true } } } }),
     prisma.crewPersonRate.findMany({ where: { crewId }, select: { position: true, dayRate: true, halfDayRate: true, hourRate: true, notes: true } }),
     prisma.crewPayRate.findMany({ select: { position: true, dayRate: true, halfDayRate: true, hourRate: true, overtimeAfter: true, overtimeRate: true, minHours: true, notes: true } }),
@@ -21,7 +25,15 @@ export async function bookedShifts(crewId: number): Promise<EarnShift[]> {
   return picks.map(k => {
     const content = readPlan(k.plan.content);
     const role = content.roles.find(r => r.id === k.roleId)?.role ?? "Crew";
-    return { pickId: k.id, job: k.plan.name, role, status: k.status, dates: datesOf(content, readIds(k.dayIds)), dayRate: rateFor(role, person, card)?.dayRate ?? null };
+    const r = rateFor(role, person, card);
+    const ids = readIds(k.dayIds), amounts: Record<string, number | null> = {};
+    for (const d of content.days.filter(x => ids.includes(x.id) && x.date)) {
+      const cell = content.cells[cellKey(k.roleId, d.id)];
+      amounts[d.date!] = !r || !cell ? null
+        : me?.workerType === "crew" ? crewPay(cell, { hourRate: r.hourRate, minHours: r.minHours }, uplift)?.amount ?? null
+        : r.dayRate > 0 ? freelancePay(shiftHours(cell), r).amount : null;
+    }
+    return { pickId: k.id, job: k.plan.name, role, status: k.status, dates: datesOf(content, ids), dayRate: r ? (me?.workerType === "crew" ? r.hourRate : r.dayRate) : null, amounts };
   });
 }
 

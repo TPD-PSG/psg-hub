@@ -155,7 +155,7 @@ function PersonRows({ p, open, onToggle }: { p: Person; open: boolean; onToggle:
             : p.canBill ? <span className="text-xs px-2 py-0.5 rounded bg-yellow-900/50 text-yellow-300">Ready (some days held)</span>
             : <span className="text-xs px-2 py-0.5 rounded bg-red-900/40 text-red-300">Held</span>}
           {p.problems.map(x => <span key={x} className="block text-xs text-red-300 mt-0.5">{x}</span>)}
-          {noRate.length > 0 && <span className="block text-xs text-yellow-300 mt-0.5">{noRate.length} day{noRate.length === 1 ? "" : "s"} with no rate for the role</span>}
+          {noRate.length > 0 && <span className="block text-xs text-yellow-300 mt-0.5">{noRate.length} day{noRate.length === 1 ? "" : "s"} with no hourly rate</span>}
         </td>
       </tr>
       {open && (
@@ -164,7 +164,7 @@ function PersonRows({ p, open, onToggle }: { p: Person; open: boolean; onToggle:
             <div key={String(b.entityId)} className="mt-1 rounded border p-3 text-xs space-y-1" style={{ borderColor: "var(--psg-card-border)" }}>
               <p className="text-white font-semibold m-0">{b.company}: {fmtMoney(b.total)}{b.vat > 0 ? ` (incl. VAT ${fmtMoney(b.vat)})` : ""}</p>
               {b.lines.map((l, i) => <p key={i} className="m-0 flex justify-between gap-3" style={muted}><span>{l.description}</span><span className="text-white shrink-0">{fmtMoney(l.quantity * l.unitPrice)}</span></p>)}
-              {b.noRate.map((n, i) => <p key={`n${i}`} className="m-0 text-yellow-300">{fmtDate(n.date)} · {n.job} · {n.role}: no rate, held back (add one under Rates and IR35)</p>)}
+              {b.noRate.map((n, i) => <p key={`n${i}`} className="m-0 text-yellow-300">{fmtDate(n.date)} · {n.job} · {n.role}: no hourly rate, held back (add one under Rates and IR35)</p>)}
             </div>
           ))}
         </td></tr>

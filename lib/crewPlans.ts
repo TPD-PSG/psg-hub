@@ -7,6 +7,7 @@ import { myCompanyLimit, inScope } from "@/lib/companyScope";
 import { rateFor } from "@/lib/crewPayCardCore";
 import { positionKey } from "@/lib/crewBooking";
 import { rateCard } from "@/lib/crewPayCard";
+import { overnightUplift } from "@/lib/crewPay";
 import { parseContent as parseCoster } from "@/lib/staffingCosterServer";
 import { fromCoster, fromCrewLines, planChecks, planSummary, readPlan, type PlanContent, type RoleRate } from "@/lib/crewPlanCore";
 
@@ -34,7 +35,7 @@ export async function rateMap(): Promise<Record<string, RoleRate>> {
   const out: Record<string, RoleRate> = {};
   for (const c of card) {
     const r = rateFor(c.position, [], card);
-    if (r) out[positionKey(c.position)] = { dayRate: r.dayRate, halfDayRate: r.halfDayRate, overtimeAfter: r.overtimeAfter, overtimeRate: r.overtimeRate };
+    if (r) out[positionKey(c.position)] = { dayRate: r.dayRate, halfDayRate: r.halfDayRate, overtimeAfter: r.overtimeAfter, overtimeRate: r.overtimeRate, hourRate: r.hourRate, minHours: r.minHours, position: c.position, workerType: c.workerType };
   }
   return out;
 }
@@ -47,7 +48,7 @@ export async function roleRates() {
 
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 
-export function planView(p: PlanRow, rates: (role: string) => RoleRate | null) {
+export function planView(p: PlanRow, rates: (role: string) => RoleRate | null, uplift = 0) {
   const content = readPlan(p.content);
   const dates = content.days.map(d => d.date).filter(Boolean) as string[];
   return {
@@ -57,7 +58,7 @@ export function planView(p: PlanRow, rates: (role: string) => RoleRate | null) {
     job: p.job ? { id: p.job.id, number: p.job.number, title: p.job.title } : null,
     venue: p.venue, venueText: p.venueText, entity: p.entity, pm: p.pm,
     notes: p.notes, wear: p.wear, quoted: p.quoted, startedFrom: p.startedFrom,
-    content, summary: planSummary(content, rates, p.quoted), checks: planChecks(content),
+    content, summary: planSummary(content, rates, p.quoted, uplift), checks: planChecks(content),
     firstDay: dates[0] ?? null, lastDay: dates[dates.length - 1] ?? null,
     updatedAt: p.updatedAt.toISOString(), updatedBy: p.updatedBy?.name ?? null,
   };
@@ -66,9 +67,9 @@ export function planView(p: PlanRow, rates: (role: string) => RoleRate | null) {
 /** Bookings the signed-in person can see (company limits), newest first; and the templates. */
 export async function listPlans() {
   const limit = await myCompanyLimit();
-  const [rows, rates] = await Promise.all([prisma.crewPlan.findMany({ include: PLAN_INCLUDE, orderBy: { updatedAt: "desc" }, take: 500 }), roleRates()]);
+  const [rows, rates, uplift] = await Promise.all([prisma.crewPlan.findMany({ include: PLAN_INCLUDE, orderBy: { updatedAt: "desc" }, take: 500 }), roleRates(), overnightUplift()]);
   const seen = rows.filter(p => p.isTemplate || inScope(limit, planEntity(p)));
-  const views = seen.map(p => planView(p, rates));
+  const views = seen.map(p => planView(p, rates, uplift));
   const strip = (v: ReturnType<typeof planView>) => { const o: Partial<typeof v> = { ...v }; delete o.content; delete o.checks; return { ...o, warnings: v.checks.length }; };
   return { plans: views.filter(v => !v.isTemplate).map(strip), templates: views.filter(v => v.isTemplate).map(v => ({ id: v.id, name: v.name, days: v.content.days.length, roles: v.content.roles.length })) };
 }

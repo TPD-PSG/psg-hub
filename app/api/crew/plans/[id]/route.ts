@@ -8,6 +8,7 @@ import { cleanPlan, isPlanStatus, readPlan } from "@/lib/crewPlanCore";
 import { FILLS } from "@/lib/crewPickCore";
 import { loadPlan, planEntity, planInScope, planView, rateMap, roleRates } from "@/lib/crewPlans";
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
+import { overnightUplift } from "@/lib/crewPay";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -23,7 +24,8 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   if ("error" in u) return u.error;
   const p = await find(ctx);
   if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ plan: planView(p, await roleRates()), rates: await rateMap(), canEdit: u.canEdit });
+  const uplift = await overnightUplift();
+  return NextResponse.json({ plan: planView(p, await roleRates(), uplift), rates: await rateMap(), uplift, canEdit: u.canEdit });
 }
 
 const optId = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
@@ -90,7 +92,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if (!p.isTemplate) await syncFreelancerPosQuietly(p.id); // days, times or the paying company may have changed
   const saved = (await loadPlan(p.id))!;
   if (!inScope(limit, planEntity(saved)) && !saved.isTemplate) return NextResponse.json({ error: "Saved, but it now belongs to a company you can't see" }, { status: 200 });
-  return NextResponse.json({ plan: planView(saved, await roleRates()) });
+  return NextResponse.json({ plan: planView(saved, await roleRates(), await overnightUplift()) });
 }
 
 export async function DELETE(_req: NextRequest, ctx: Ctx) {

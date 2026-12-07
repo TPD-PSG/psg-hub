@@ -5,6 +5,8 @@
 // warn (never block) on less than 11 hours' rest and days over 14 hours. No database here, so the
 // tests use it directly.
 
+import { crewPay, freelancePay } from "./crewPayRules.ts";
+
 export const PLAN_STATUS = { quote: "Quote", pencil: "Pencil", confirmed: "Confirmed", cancelled: "Cancelled" } as const;
 export type PlanStatus = keyof typeof PLAN_STATUS;
 export const isPlanStatus = (v: unknown): v is PlanStatus => typeof v === "string" && Object.prototype.hasOwnProperty.call(PLAN_STATUS, v);
@@ -136,7 +138,18 @@ export function planChecks(p: PlanContent): Warning[] {
   return out;
 }
 
-export type RoleRate = { dayRate: number; halfDayRate: number; overtimeAfter: number | null; overtimeRate: number | null };
+export type RoleRate = { dayRate: number; halfDayRate: number; overtimeAfter: number | null; overtimeRate: number | null; hourRate?: number | null; minHours?: number | null; position?: string; workerType?: string };
+
+/**
+ * What a shift costs one person of this type (Toby, 7 Dec 2026): crew by the hour (every hour, the
+ * minimum call, the overnight uplift); freelancers by the day (half day to 6 hours, a day to 12, a
+ * day and a half over 12); staff as before. Null when there's no rate for that way of paying.
+ */
+export function costFor(type: RoleType, c: Cell, rate: RoleRate, uplift = 0): number | null {
+  if (type === "crew") return crewPay(c, { hourRate: rate.hourRate ?? null, minHours: rate.minHours ?? null }, uplift)?.amount ?? null;
+  if (type === "freelancer") return freelancePay(shiftHours(c), rate).amount;
+  return shiftCost(c, rate);
+}
 
 /** What a shift costs one person at the rate card: half day if short, overtime past the role's limit. */
 export function shiftCost(c: Cell, rate: RoleRate): number {
@@ -158,7 +171,7 @@ export type Summary = {
  * day of theirs (they go home after the last). Cost: every shift at the rate card; roles with no rate
  * are listed as unpriced.
  */
-export function planSummary(p: PlanContent, rateFor: (role: string) => RoleRate | null, quoted: number | null = null): Summary {
+export function planSummary(p: PlanContent, rateFor: (role: string) => RoleRate | null, quoted: number | null = null, uplift = 0): Summary {
   let shifts = 0, peak = 0, peakDay: string | null = null, cost = 0, roomNights = 0;
   const people: Record<RoleType, number> = { freelancer: 0, crew: 0, staff: 0 };
   const unpriced = new Set<string>();
@@ -176,7 +189,8 @@ export function planSummary(p: PlanContent, rateFor: (role: string) => RoleRate 
       if (!c) return;
       shifts += c.count;
       most = Math.max(most, c.count);
-      if (rate) cost += c.count * shiftCost(c, rate); else unpriced.add(r.role);
+      const each = rate ? costFor(r.type, c, rate, uplift) : null;
+      if (each != null) cost += c.count * each; else unpriced.add(r.role);
       if (r.type === "freelancer") {
         perDayFree.set(d.id, (perDayFree.get(d.id) ?? 0) + c.count);
         const nd = p.days[i + 1], next = nd ? p.cells[cellKey(r.id, nd.id)] : null;

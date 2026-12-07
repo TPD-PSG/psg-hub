@@ -668,7 +668,9 @@ model CrewPayRate {
   id            Int      @id @default(autoincrement())
   position      String
   key           String   @unique // the position, trimmed and lower case
-  dayRate       Float
+  // crew (paid by the hour: hourRate, minHours) | freelancer (paid by the day: dayRate, halfDayRate). 7 Dec 2026
+  workerType    String   @default("freelancer")
+  dayRate       Float // 0 for a crew position
   // Replacing TeamTrack, stage 4a: half day (blank = half the day rate), hourly, overtime and minimum call
   halfDayRate   Float?
   hourRate      Float?

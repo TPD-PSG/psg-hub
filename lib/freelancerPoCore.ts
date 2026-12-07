@@ -1,9 +1,10 @@
 // Replacing TeamTrack, stage 4b part 4 (7 Dec 2026): freelancer POs, the sums. One PO per freelancer
-// per job: a line for each day they're confirmed on, at their rate for the role and the booked times
-// (half day at 5 hours or less, overtime past the role's limit, as the coster works it out). Days
+// per job: a line for each day they're confirmed on, at their day rate for the role and the booked
+// times (Toby, 7 Dec 2026: a half day at 6 hours or less, a day up to 12, a day and a half over 12). Days
 // with no rate go on at £0 and are listed, so the office can set one. When their invoice comes in, it
 // is checked against the PO. No database here.
-import { cellKey, shiftCost, type PlanContent, type RoleRate } from "./crewPlanCore.ts";
+import { cellKey, shiftHours, type PlanContent } from "./crewPlanCore.ts";
+import { freelancePay, FREELANCE_KIND, type DayRate } from "./crewPayRules.ts";
 
 export type PoPick = { roleId: string; dayIds: string[] };
 export type PoLine = { description: string; quantity: number; unit: string | null; unitCost: number; stockItemId: null; sortOrder: number };
@@ -12,7 +13,7 @@ const dayWords = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateStrin
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The PO's lines for one freelancer's places on a job (date order). */
-export function freelancerPoLines(content: PlanContent, picks: PoPick[], rateOf: (role: string) => RoleRate | null) {
+export function freelancerPoLines(content: PlanContent, picks: PoPick[], rateOf: (role: string) => DayRate | null) {
   const rows: { date: string; role: string; line: Omit<PoLine, "sortOrder"> }[] = [];
   const noRate: { date: string; role: string }[] = [];
   for (const k of picks) {
@@ -24,7 +25,8 @@ export function freelancerPoLines(content: PlanContent, picks: PoPick[], rateOf:
       if (!cell || !cell.count) continue;
       const times = cell.call && cell.end ? ` · ${cell.call}–${cell.end}${cell.split ? `, ${cell.split.call}–${cell.split.end}` : ""}` : "";
       if (!rate) noRate.push({ date: d.date!, role: role.role });
-      rows.push({ date: d.date!, role: role.role, line: { description: `${dayWords(d.date!)} · ${role.role}${times}${rate ? "" : " (rate to be agreed)"}`, quantity: 1, unit: "day", unitCost: rate ? r2(shiftCost(cell, rate)) : 0, stockItemId: null } });
+      const pay = rate ? freelancePay(shiftHours(cell), rate) : null;
+      rows.push({ date: d.date!, role: role.role, line: { description: `${dayWords(d.date!)} · ${role.role}${times}${pay ? ` · ${FREELANCE_KIND[pay.kind]}` : " (rate to be agreed)"}`, quantity: 1, unit: "day", unitCost: pay ? pay.amount : 0, stockItemId: null } });
     }
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.role.localeCompare(b.role));

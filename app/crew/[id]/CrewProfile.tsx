@@ -247,7 +247,7 @@ export default function CrewProfile({ id, initial }: { id: number; initial: Prof
       {/* Private details (stage 1b): locked, logged */}
       <CrewAppPanel crewId={p.id} canEdit={p.canEdit} />
       <CrewPrivatePanel crewId={p.id} name={p.name} />
-      <CrewRatesPanel key={`${p.id}-${p.workerType}`} crewId={p.id} roles={[p.discipline, ...p.skills]} />
+      <CrewRatesPanel key={`${p.id}-${p.workerType}`} crewId={p.id} roles={[p.discipline, ...p.skills]} workerType={p.workerType} />
 
       {/* Past work */}
       <Section title="Work with us">

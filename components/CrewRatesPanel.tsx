@@ -22,9 +22,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 type Edit = { key: string; position: string; dayRate: string; halfDayRate: string; hourRate: string; notes: string };
 let seq = 0;
-const toEdit = (r?: Own): Edit => ({ key: `o${seq++}`, position: r?.position ?? "", dayRate: r ? String(r.dayRate) : "", halfDayRate: r?.halfDayRate == null ? "" : String(r.halfDayRate), hourRate: r?.hourRate == null ? "" : String(r.hourRate), notes: r?.notes ?? "" });
+const toEdit = (r?: Own): Edit => ({ key: `o${seq++}`, position: r?.position ?? "", dayRate: r && r.dayRate ? String(r.dayRate) : "", halfDayRate: r?.halfDayRate == null ? "" : String(r.halfDayRate), hourRate: r?.hourRate == null ? "" : String(r.hourRate), notes: r?.notes ?? "" });
 
-function OwnRates({ crewId, roles, initial, canEdit }: { crewId: number; roles: string[]; initial: Own[]; canEdit: boolean }) {
+function OwnRates({ crewId, roles, initial, canEdit, hourly }: { crewId: number; roles: string[]; initial: Own[]; canEdit: boolean; hourly: boolean }) {
   const [rates, setRates] = useState<Own[]>(initial);
   const [rows, setRows] = useState<Edit[] | null>(null);
   const [error, setError] = useState("");
@@ -52,7 +52,7 @@ function OwnRates({ crewId, roles, initial, canEdit }: { crewId: number; roles: 
       {!rows && (rates.length === 0
         ? <p className="text-sm m-0" style={muted}>Paid at the role&apos;s rate on the <Link href="/crew/rates" className="text-blue-400 hover:text-blue-300">rate card</Link>.</p>
         : <ul className="text-sm m-0 p-0 list-none space-y-1">{rates.map(r => (
-          <li key={r.id}><span className="text-white">{r.position ?? "Any role"}</span> <span style={muted}>· {gbp(r.dayRate)} a day · {r.halfDayRate == null ? "half day at half" : `${gbp(r.halfDayRate)} half day`}{r.hourRate != null ? ` · ${gbp(r.hourRate)} an hour` : ""}{r.notes ? ` · ${r.notes}` : ""}{r.setBy ? ` · set by ${r.setBy}` : ""}</span></li>
+          <li key={r.id}><span className="text-white">{r.position ?? "Any role"}</span> <span style={muted}>· {hourly ? (r.hourRate != null ? `${gbp(r.hourRate)} an hour` : "no hourly rate") : `${gbp(r.dayRate)} a day · ${r.halfDayRate == null ? "half day at half" : `${gbp(r.halfDayRate)} half day`}`}{r.notes ? ` · ${r.notes}` : ""}{r.setBy ? ` · set by ${r.setBy}` : ""}</span></li>
         ))}</ul>)}
       {rows && (
         <div className="space-y-2">
@@ -61,9 +61,14 @@ function OwnRates({ crewId, roles, initial, canEdit }: { crewId: number; roles: 
               <label className="block text-xs col-span-2 sm:col-span-1 min-w-0" style={muted}>Role (blank = any)
                 <input value={r.position} list={`own-roles-${crewId}`} maxLength={80} onChange={e => set(r.key, { position: e.target.value })} className={inp} style={field} />
               </label>
-              <label className="block text-xs min-w-0" style={muted}>Day £<input inputMode="decimal" value={r.dayRate} onChange={e => set(r.key, { dayRate: e.target.value })} className={inp} style={field} /></label>
-              <label className="block text-xs min-w-0" style={muted}>Half day £<input inputMode="decimal" value={r.halfDayRate} placeholder="half" onChange={e => set(r.key, { halfDayRate: e.target.value })} className={inp} style={field} /></label>
-              <label className="block text-xs min-w-0" style={muted}>Hour £<input inputMode="decimal" value={r.hourRate} onChange={e => set(r.key, { hourRate: e.target.value })} className={inp} style={field} /></label>
+              {hourly ? (<>
+                <label className="block text-xs min-w-0" style={muted}>Hour £<input inputMode="decimal" value={r.hourRate} onChange={e => set(r.key, { hourRate: e.target.value })} className={inp} style={field} /></label>
+                <span /><span />
+              </>) : (<>
+                <label className="block text-xs min-w-0" style={muted}>Day £ (to 12 hrs)<input inputMode="decimal" value={r.dayRate} onChange={e => set(r.key, { dayRate: e.target.value })} className={inp} style={field} /></label>
+                <label className="block text-xs min-w-0" style={muted}>Half day £ (6 hrs or less)<input inputMode="decimal" value={r.halfDayRate} placeholder="half" onChange={e => set(r.key, { halfDayRate: e.target.value })} className={inp} style={field} /></label>
+                <span />
+              </>)}
               <button onClick={() => setRows(rs => rs!.filter(x => x.key !== r.key))} className="text-xs text-red-400 hover:text-red-300 pb-2 text-left">Remove</button>
               <input aria-label="Notes" value={r.notes} maxLength={300} placeholder="Notes, e.g. agreed for the tour" onChange={e => set(r.key, { notes: e.target.value })} className={`${inp} col-span-2 sm:col-span-5`} style={field} />
             </div>
@@ -155,7 +160,8 @@ function Ir35Panel({ crewId }: { crewId: number }) {
   );
 }
 
-export default function CrewRatesPanel({ crewId, roles }: { crewId: number; roles: string[] }) {
+/** Crew are paid by the hour, freelancers by the day (7 Dec 2026): their own rates follow. */
+export default function CrewRatesPanel({ crewId, roles, workerType }: { crewId: number; roles: string[]; workerType?: string }) {
   const [own, setOwn] = useState<{ rates: Own[]; canEdit: boolean } | null>(null);
   useEffect(() => {
     fetch(`/api/crew-pay-rates/people/${crewId}`).then(r => (r.ok ? r.json() : null)).then(d => { if (d) setOwn(d); }).catch(() => {});
@@ -167,7 +173,7 @@ export default function CrewRatesPanel({ crewId, roles }: { crewId: number; role
         <h2 className="font-semibold text-white m-0">Rates and IR35</h2>
         <span className="text-xs" style={muted}>PSG staff only</span>
       </div>
-      <OwnRates crewId={crewId} roles={roles} initial={own.rates} canEdit={own.canEdit} />
+      <OwnRates crewId={crewId} roles={roles} initial={own.rates} canEdit={own.canEdit} hourly={workerType === "crew"} />
       <Ir35Panel crewId={crewId} />
     </section>
   );

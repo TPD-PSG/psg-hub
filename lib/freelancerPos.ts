@@ -68,7 +68,7 @@ export async function syncFreelancerPos(planId: number) {
     if (!person) continue;
     const want = freelancerPoLines(content, picks.filter(k => k.crewId === crewId).map(k => ({ roleId: k.roleId, dayIds: readIds(k.dayIds) })), role => {
       const r = rateFor(role, person.personRates, card);
-      return r ? { dayRate: r.dayRate, halfDayRate: r.halfDayRate, overtimeAfter: r.overtimeAfter, overtimeRate: r.overtimeRate } : null;
+      return r && r.dayRate > 0 ? { dayRate: r.dayRate, halfDayRate: r.halfDayRate } : null;
     });
     if (!want.lines.length) continue;
     const po = existing.find(p => p.crewId === crewId);

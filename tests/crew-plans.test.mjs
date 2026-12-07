@@ -41,7 +41,7 @@ export default () => run("crew-plans", async ({ db, users, login, results }) => 
   const s = planSummary(c.data, role => (role === "Stage Crew" ? rate : null), 2000);
   ok(s.shifts === 9 && s.peak === 6 && s.peakDay === "Get-in 2099-03-02", "shifts and the busiest day");
   ok(s.people.freelancer === 4 && s.people.crew === 2 && s.rooms === 4 && s.roomNights === 3, "people of each type at their most; rooms and room nights for freelancers only");
-  ok(s.cost === 4 * 350 + 3 * 200 && s.unpriced.includes("LX") && s.quoted === 2000, "the cost at the rate card, unpriced roles named, against the quote");
+  ok(s.cost === 4 * 300 + 3 * 200 && s.unpriced.includes("LX") && s.quoted === 2000, "the cost at the rate card (freelancers: a 15-hour day is a day and a half), unpriced roles named, against the quote");
 
   const tpl = asTemplate(c.data);
   ok(tpl.days.every(d => d.date === null) && tpl.days[0].label === "Get-in", "a template drops the dates, keeps the rest");

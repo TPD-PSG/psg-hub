@@ -53,10 +53,10 @@ export default function EarningsPage() {
         ))}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        {tile(`Booked in ${monthName(d.month)}`, money(d.booked), `${d.dayCount} day${d.dayCount === 1 ? "" : "s"} at your day rate`)}
+        {tile(`Booked in ${monthName(d.month)}`, money(d.booked), `${d.dayCount} day${d.dayCount === 1 ? "" : "s"} at your ${d.crew ? "hourly" : "day"} rate`)}
         {tile("Expenses and mileage", money(d.expenses), d.expenseCount ? `${d.expenseCount} sent` : d.crew ? "paid with your pay" : "add to your invoice")}
       </div>
-      {d.noRate > 0 && <p style={{ margin: 0, fontSize: 14, color: "#78350f" }}>{d.noRate === 1 ? "One job has" : `${d.noRate} jobs have`} no day rate set for you yet. The office will confirm it.</p>}
+      {d.noRate > 0 && <p style={{ margin: 0, fontSize: 14, color: "#78350f" }}>{d.noRate === 1 ? "One job has" : `${d.noRate} jobs have`} no {d.crew ? "hourly" : "day"} rate set for you yet. The office will confirm it.</p>}
 
       {d.crew && d.next && (
         <section aria-label="Next pay day" style={{ ...crewUi.card, background: "#ecfdf5", borderColor: "#a7f3d0", display: "flex", flexDirection: "column", gap: 4 }}>
@@ -82,7 +82,7 @@ export default function EarningsPage() {
                 </div>
                 <span style={{ fontSize: 14, color: "#3f434a" }}>{span(j.days)} · {j.days.length} day{j.days.length === 1 ? "" : "s"} · {j.role}</span>
                 <span style={{ fontSize: 13, ...crewUi.muted }}>
-                  {j.dayRate != null ? `${money(j.dayRate)} a day` : ""}
+                  {j.dayRate != null ? `${money(j.dayRate)} ${d.crew ? "an hour" : "a day"}` : ""}
                   {d.crew && j.payDays.length ? `${j.dayRate != null ? " · " : ""}pay day ${j.payDays.map(day).join(" and ")}` : ""}
                   {!d.crew && j.done ? `${j.dayRate != null ? " · " : ""}finished: send us your invoice` : ""}
                 </span>
@@ -92,8 +92,8 @@ export default function EarningsPage() {
         )}
       </section>
       <p style={{ margin: 0, fontSize: 13, textAlign: "center", ...crewUi.muted }}>
-        {d.crew ? "These are booked days at your day rate. Overtime and confirmed times are added when we make your self-billed invoice. You don't need to send us an invoice."
-          : "These are booked days at your day rate. Invoice us once the job's done, with any expenses added."}
+        {d.crew ? "These are your booked hours at your hourly rate, with the overnight extra for hours between 23:00 and 08:00. Your self-billed invoice uses the times you actually worked, once they're confirmed. You don't need to send us an invoice."
+          : "These are booked days at your day rate: a day covers up to 12 hours, 6 hours or less is a half day, and over 12 adds a half day. Invoice us against your purchase order once the job's done."}
       </p>
     </div>
   );

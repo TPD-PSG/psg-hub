@@ -12,20 +12,22 @@ export default () => run("crew-rate-card", async ({ db, users, login, results })
   const send = (who, url, method, body) => who(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
   // ── Rules ───────────────────────────────────────────────────────────────
-  let c = cleanRateCard([{ position: " Production  Carpenter ", dayRate: "£300", hourRate: "32.5", overtimeAfter: 10, overtimeRate: "45", minHours: "" }, { position: "", dayRate: "" }, { position: "Stage Crew", dayRate: 180, minHours: 4, halfDayRate: 100 }]);
-  ok(!c.error && c.data.length === 2 && c.data[0].position === "Production Carpenter" && c.data[0].hourRate === 32.5 && c.data[0].overtimeAfter === 10 && c.data[0].halfDayRate === null && c.data[1].minHours === 4, "the card is tidied; blanks are left blank");
-  ok(cleanRateCard([{ position: "Rigger", dayRate: 300, overtimeAfter: 10 }]).error && cleanRateCard([{ position: "Rigger", dayRate: 300, overtimeRate: 40 }]).error, "overtime needs both when it starts and its rate");
-  ok(cleanRateCard([{ position: "Rigger", dayRate: 300, minHours: 30 }]).error && cleanRateCard([{ position: "Rigger", dayRate: 300, hourRate: -1 }]).error && cleanRateCard([{ position: "Rigger" }]).error, "silly hours, negative rates and a missing day rate are refused");
-  ok(rulesLine(c.data[0]) === "Overtime after 10 hrs at £45/hr" && rulesLine(c.data[1]) === "minimum 4 paid hours", "the rules read as a line");
-  const p = cleanPersonRates([{ position: "", dayRate: 350 }, { position: "Stage Crew", dayRate: 200, hourRate: 25 }]);
-  ok(!p.error && p.data[0].position === null && p.data.length === 2, "someone's own rates: one for any role, and per role");
-  ok(cleanPersonRates([{ dayRate: 1 }, { position: " ", dayRate: 2 }]).error && cleanPersonRates([{ position: "Rigger", dayRate: 1 }, { position: "rigger", dayRate: 2 }]).error, "each once");
+  // Crew positions are paid by the hour, freelancer positions by the day (7 Dec 2026)
+  let c = cleanRateCard([{ position: " Production  Carpenter ", dayRate: "£300", hourRate: "32.5", overtimeAfter: 10, overtimeRate: "45" }, { position: "", dayRate: "" }, { position: "Stage Crew", workerType: "crew", hourRate: 18, minHours: 4, dayRate: 999 }]);
+  ok(!c.error && c.data.length === 2 && c.data[0].position === "Production Carpenter" && c.data[0].workerType === "freelancer" && c.data[0].dayRate === 300 && c.data[0].hourRate === null && c.data[0].overtimeAfter === null && c.data[0].halfDayRate === null, "a freelancer position: day and half day only (no hourly, no overtime)");
+  ok(c.data[1].workerType === "crew" && c.data[1].hourRate === 18 && c.data[1].minHours === 4 && c.data[1].dayRate === 0, "a crew position: hourly and the minimum call only");
+  ok(cleanRateCard([{ position: "Rigger", workerType: "crew", dayRate: 300 }]).error && cleanRateCard([{ position: "Rigger", workerType: "staff", dayRate: 300 }]).error, "crew need an hourly rate; only crew or freelancer");
+  ok(cleanRateCard([{ position: "Rigger", workerType: "crew", hourRate: 20, minHours: 30 }]).error && cleanRateCard([{ position: "Rigger", workerType: "crew", hourRate: -1 }]).error && cleanRateCard([{ position: "Rigger" }]).error, "silly hours, negative rates and a missing day rate are refused");
+  ok(rulesLine(c.data[1]) === "minimum 4 paid hours" && rulesLine(c.data[0]) === "", "the rules read as a line");
+  const p = cleanPersonRates([{ position: "", dayRate: 350 }, { position: "Stage Crew", hourRate: 25 }]);
+  ok(!p.error && p.data[0].position === null && p.data.length === 2 && p.data[1].dayRate === 0, "someone's own rates: one for any role, and per role (crew: just an hourly rate)");
+  ok(cleanPersonRates([{ dayRate: 1 }, { position: " ", dayRate: 2 }]).error && cleanPersonRates([{ position: "Rigger", dayRate: 1 }, { position: "rigger", dayRate: 2 }]).error && cleanPersonRates([{ position: "Rigger", notes: "x" }]).error, "each once, and with a rate");
   let r = rateFor("stage crew", p.data, c.data);
-  ok(r.source === "person" && r.dayRate === 200 && r.hourRate === 25 && r.halfDayRate === 100 && r.halfDayIsHalf && r.minHours === 4, "their own rate for the role comes first; the role's minimum call still applies");
+  ok(r.source === "person" && r.workerType === "crew" && r.hourRate === 25 && r.minHours === 4, "their own rate for the role comes first; the role's minimum call still applies");
   r = rateFor("Production Carpenter", p.data, c.data);
-  ok(r.source === "person" && r.dayRate === 350 && r.hourRate === 32.5 && r.overtimeAfter === 10, "then their own any-role rate, with the role's hourly and overtime");
+  ok(r.source === "person" && r.dayRate === 350 && r.workerType === "freelancer", "then their own any-role rate");
   r = rateFor("Stage Crew", [], c.data);
-  ok(r.source === "role" && r.dayRate === 180 && r.halfDayRate === 100 && !r.halfDayIsHalf, "then the card");
+  ok(r.source === "role" && r.hourRate === 18 && r.workerType === "crew", "then the card");
   ok(rateFor("Lighting Designer", [], c.data) === null && rateFor("", [], []) === null, "nothing applies: no rate");
 
   const t = new Date("2026-12-07T09:00:00Z");
@@ -47,10 +49,15 @@ export default () => run("crew-rate-card", async ({ db, users, login, results })
     const a = await login(admin.email), m = await login(member.email), f = await login(free.email), cl = await login(client.email);
     ok((await f("/api/crew-pay-rates?all=1")).status === 403 && (await cl("/api/crew-pay-rates/ir35/export")).status === 403, "freelancers and clients see no rates or IR35");
 
-    r = await send(a, "/api/crew-pay-rates", "PUT", { rates: [{ position: "ZZ Card Carpenter", dayRate: 300, hourRate: 32, overtimeAfter: 10, overtimeRate: 45 }, { position: "ZZ Card Crew", dayRate: 180, minHours: 4 }] });
+    r = await send(a, "/api/crew-pay-rates", "PUT", { rates: [{ position: "ZZ Card Carpenter", workerType: "freelancer", dayRate: 300, halfDayRate: 170 }, { position: "ZZ Card Crew", workerType: "crew", hourRate: 18, minHours: 4 }] });
     let d = await json(r);
-    ok(r.status === 200 && d.rates[0].overtimeRate === 45 && d.rates[1].minHours === 4 && d.rates[1].halfDayRate === null, "an admin saves the fuller card");
-    ok((await send(a, "/api/crew-pay-rates", "PUT", { rates: [{ position: "ZZ Card Carpenter", dayRate: 300, overtimeAfter: 10 }] })).status === 400, "overtime without its rate is refused");
+    ok(r.status === 200 && d.rates[0].workerType === "freelancer" && d.rates[0].halfDayRate === 170 && d.rates[1].workerType === "crew" && d.rates[1].hourRate === 18 && d.rates[1].minHours === 4, "an admin saves crew and freelancer positions");
+    ok((await send(a, "/api/crew-pay-rates", "PUT", { rates: [{ position: "ZZ Card Crew", workerType: "crew" }] })).status === 400, "a crew position without an hourly rate is refused");
+    const upBefore = await db.setting.findUnique({ where: { key: "crewOvernightUplift" } });
+    ok((await send(m, "/api/crew-pay-rates", "PUT", { uplift: 3 })).status === 403 && (await send(a, "/api/crew-pay-rates", "PUT", { uplift: -2 })).status === 400, "the uplift: staff who can't edit rates can't; it can't be negative");
+    const up = await json(await send(a, "/api/crew-pay-rates", "PUT", { uplift: "2.5" }));
+    ok(up.uplift === 2.5 && (await json(await a("/api/crew-pay-rates?all=1"))).uplift === 2.5, "an admin sets the overnight uplift");
+    if (upBefore) await db.setting.update({ where: { key: "crewOvernightUplift" }, data: { value: upBefore.value } }); else await db.setting.deleteMany({ where: { key: "crewOvernightUplift" } });
     ok((await send(m, "/api/crew-pay-rates", "PUT", { rates: [] })).status === 403, "staff who can't edit production settings can't change it");
 
     const fr = await db.crew.create({ data: { name: "ZZ Card Freelancer", discipline: "Carpenter", workerType: "freelancer", isFreelance: true, email: "crew-rate-card@example.test" } });

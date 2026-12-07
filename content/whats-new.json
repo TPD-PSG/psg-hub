@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-pay-rules",
+  "shippedAt": "2026-12-08T09:00:00Z",
+  "area": "productions",
+  "title": "Crew paid by the hour, freelancers by the day",
+  "summary": "Positions on the rate card are now either crew or freelancer, with a filter to show one or the other. Crew positions have an hourly rate and an optional minimum call: crew are paid every hour they work, topped up to the minimum, with no overtime, plus an overnight uplift for each hour between 23:00 and 08:00. Freelancer positions have a day rate covering up to 12 hours and a half-day rate for 6 hours or less; a day over 12 hours adds another half day. Job costs, crew self-bills, freelancer POs and the crew app's earnings all use these rules. Existing positions start as freelancer, and the overnight uplift is £0 until you set it on the Rates page.",
+  "link": "/crew/rates"
+ },
+ {
   "key": "freelancer-pos",
   "shippedAt": "2026-12-08T08:00:00Z",
   "area": "productions",

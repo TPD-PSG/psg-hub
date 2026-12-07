@@ -16,7 +16,7 @@ export async function ratesUser(): Promise<{ userId: number; canEdit: boolean } 
 }
 export const NO_EDIT = "Only admins, or staff who can edit production settings, can change rates";
 
-const CARD_SELECT = { id: true, position: true, dayRate: true, halfDayRate: true, hourRate: true, overtimeAfter: true, overtimeRate: true, minHours: true, notes: true } as const;
+const CARD_SELECT = { id: true, position: true, workerType: true, dayRate: true, halfDayRate: true, hourRate: true, overtimeAfter: true, overtimeRate: true, minHours: true, notes: true } as const;
 export const rateCard = () => prisma.crewPayRate.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: CARD_SELECT });
 
 /** Replace the rate card (positions left off are removed). */
@@ -25,7 +25,7 @@ export async function saveRateCard(rows: CardRate[]) {
   await prisma.$transaction([
     prisma.crewPayRate.deleteMany({ where: { key: { notIn: keys } } }),
     ...rows.map((x, i) => {
-      const data = { position: x.position, dayRate: x.dayRate, halfDayRate: x.halfDayRate, hourRate: x.hourRate, overtimeAfter: x.overtimeAfter, overtimeRate: x.overtimeRate, minHours: x.minHours, notes: x.notes, sortOrder: i };
+      const data = { position: x.position, workerType: x.workerType, dayRate: x.dayRate, halfDayRate: x.halfDayRate, hourRate: x.hourRate, overtimeAfter: x.overtimeAfter, overtimeRate: x.overtimeRate, minHours: x.minHours, notes: x.notes, sortOrder: i };
       return prisma.crewPayRate.upsert({ where: { key: keys[i] }, create: { ...data, key: keys[i] }, update: data });
     }),
   ]);

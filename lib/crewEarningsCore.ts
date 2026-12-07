@@ -8,6 +8,8 @@ import { payDayForShift, nextPayDays, type PayDay, type PayRules } from "./crewC
 export type EarnShift = {
   pickId: number; job: string; role: string; status: string; dates: string[];
   dayRate: number | null; // null when no rate is set for them in this role
+  // What each booked day comes to (crew by the hour, freelancers by the day: 7 Dec 2026); falls back to dayRate
+  amounts?: Record<string, number | null>;
 };
 export type EarnClaim = { date: string | null; sentAt: string; amount: number; status: string };
 
@@ -30,7 +32,8 @@ export function earnings(shifts: EarnShift[], claims: EarnClaim[], month: string
   const crew = type === "crew";
   const jobs = shifts.map(s => {
     const days = s.dates.filter(d => monthOf(d) === month).sort();
-    const amount = s.dayRate != null ? round2(days.length * s.dayRate) : null;
+    const each = (d: string) => (s.amounts ? s.amounts[d] ?? null : s.dayRate);
+    const amount = days.length && days.every(d => each(d) != null) ? round2(days.reduce((a, d) => a + each(d)!, 0)) : null;
     const payDays = crew ? [...new Map(days.map(d => payDayForShift(d, rules)).filter((p): p is PayDay => !!p).map(p => [p.payDay, p])).values()] : [];
     return { pickId: s.pickId, job: s.job, role: s.role, status: s.status, days, dayRate: s.dayRate, amount, payDays: payDays.map(p => p.payDay), done: days.length > 0 && days[days.length - 1] < today };
   }).filter(j => j.days.length > 0).sort((a, b) => a.days[0].localeCompare(b.days[0]) || a.job.localeCompare(b.job));
@@ -47,7 +50,7 @@ export function earnings(shifts: EarnShift[], claims: EarnClaim[], month: string
     const p = nextPayDays(today, 1, rules)[0];
     if (p) {
       let amount = 0, days = 0;
-      for (const s of shifts) for (const d of s.dates) if (d >= p.shiftsFrom && d <= p.shiftsTo) { days++; amount += s.dayRate ?? 0; }
+      for (const s of shifts) for (const d of s.dates) if (d >= p.shiftsFrom && d <= p.shiftsTo) { days++; amount += (s.amounts ? s.amounts[d] : s.dayRate) ?? 0; }
       next = { payDay: p.payDay, moved: p.moved, shiftsFrom: p.shiftsFrom, shiftsTo: p.shiftsTo, amount: round2(amount), days };
     }
   }

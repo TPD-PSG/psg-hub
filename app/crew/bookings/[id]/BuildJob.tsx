@@ -28,7 +28,7 @@ type Plan = {
   venue: { id: number; name: string; city: string | null } | null; venueText: string | null; entity: { id: number; name: string; shortName: string | null } | null; pm: { id: number; name: string | null } | null;
   notes: string | null; wear: string | null; quoted: number | null; startedFrom: string | null; content: PlanContent; updatedAt: string; updatedBy: string | null;
 };
-export type PlanData = { plan: Plan; rates: Record<string, RoleRate>; canEdit: boolean };
+export type PlanData = { plan: Plan; rates: Record<string, RoleRate>; uplift?: number; canEdit: boolean };
 type Options = {
   productions: { id: number; name: string }[]; hires: { id: number; label: string }[]; jobs: { id: number; number: string; title: string }[];
   venues: { id: number; name: string; city: string | null }[]; entities: { id: number; name: string; shortName: string | null }[]; pms: { id: number; name: string | null }[];
@@ -89,7 +89,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
 
   const rateFor = (role: string) => initial.rates[positionKey(role)] ?? null;
   const quoted = d.quoted.trim() === "" ? null : Number(d.quoted);
-  const summary = useMemo(() => planSummary(content, role => initial.rates[positionKey(role)] ?? null, Number.isFinite(quoted) ? quoted : null), [content, initial.rates, quoted]);
+  const summary = useMemo(() => planSummary(content, role => initial.rates[positionKey(role)] ?? null, Number.isFinite(quoted) ? quoted : null, initial.uplift ?? 0), [content, initial.rates, initial.uplift, quoted]);
   const checks = useMemo(() => planChecks(content), [content]);
   const warnAt = new Set(checks.map(c => cellKey(c.roleId, c.dayId)));
 
@@ -293,7 +293,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
                       <td className="align-top pr-1">
                         {edit && !chief ? (
                           <div className="space-y-1">
-                            <input aria-label="Role" value={r.role} maxLength={80} placeholder="e.g. Production Carpenter" onChange={e => change({ ...content, roles: content.roles.map(x => (x.id === r.id ? { ...x, role: e.target.value } : x)) })} className="w-full rounded px-2 py-1 text-sm text-white font-semibold border" style={field} />
+                            <input aria-label="Role" value={r.role} maxLength={80} list={`plan-positions-${r.type}`} placeholder={r.type === "crew" ? "e.g. Stage Crew" : "e.g. Production Carpenter"} onChange={e => { const v = e.target.value, hit = initial.rates[positionKey(v)]; const t = hit?.workerType === "crew" || hit?.workerType === "freelancer" ? (hit.workerType as RoleType) : null; change({ ...content, roles: content.roles.map(x => (x.id === r.id ? { ...x, role: v, ...(t && x.type !== "staff" ? { type: t } : {}) } : x)) }); }} className="w-full rounded px-2 py-1 text-sm text-white font-semibold border" style={field} />
                             <div className="flex items-center gap-2">
                               <select aria-label={`Type for ${r.role || "this role"}`} value={r.type} onChange={e => change({ ...content, roles: content.roles.map(x => (x.id === r.id ? { ...x, type: e.target.value as RoleType } : x)) })} className="rounded px-1 py-0.5 text-xs text-white border" style={field}>
                                 {Object.entries(ROLE_TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -311,7 +311,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
                             ) : <div className="text-xs" style={muted}>{ROLE_TYPES[r.type]}</div>}
                           </div>
                         )}
-                        <div className="text-[11px] mt-0.5" style={muted}>{rate ? `${gbp(rate.dayRate)} a day` : r.role ? "Not on the rate card" : ""}</div>
+                        <div className="text-[11px] mt-0.5" style={muted}>{!rate ? (r.role ? "Not on the rate card" : "") : r.type === "crew" ? (rate.hourRate != null ? `${gbp(rate.hourRate)} an hour${rate.workerType === "freelancer" ? " (a freelancer position)" : ""}` : "No hourly rate: a freelancer position") : r.type === "freelancer" ? `${gbp(rate.dayRate)} a day${rate.workerType === "crew" ? " (a crew position)" : ""}` : `${gbp(rate.dayRate)} a day`}</div>
                       </td>
                       {content.days.map(day => {
                         const k = cellKey(r.id, day.id), c = content.cells[k];
@@ -339,6 +339,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
                 })}
               </tbody>
             </table>
+            {(["crew", "freelancer"] as const).map(t => <datalist key={t} id={`plan-positions-${t}`}>{Object.values(initial.rates).filter(x => x.workerType === t && x.position).map(x => <option key={x.position} value={x.position} />)}</datalist>)}
             <datalist id="plan-day-labels">{DAY_LABELS.map(l => <option key={l} value={l} />)}</datalist>
           </div>
           {edit && (

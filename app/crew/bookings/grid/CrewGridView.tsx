@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PICK_STATUS } from "@/lib/crewPickCore";
-import { byDay, cellClass, clashOn, clashes, filterPeople, sortPeople, STATUS_CELL, KIND_CELL, type GridEntry, type GridPerson } from "@/lib/crewGridCore";
+import { byDay, cellClass, clashOn, clashes, filterPeople, isBankHoliday, sortPeople, STATUS_CELL, KIND_CELL, type GridEntry, type GridPerson } from "@/lib/crewGridCore";
 import { useCrewHref } from "@/components/CrewBase";
 
 type Data = { days: string[]; people: GridPerson[]; canEdit: boolean };
@@ -24,6 +24,8 @@ const wd = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-
 const dm = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", timeZone: "UTC" });
 const long = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const isWeekend = (iso: string) => [0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay());
+/** Shading for a day: bank holidays greyer than weekends (stage 5e). */
+const dayShade = (iso: string) => (isBankHoliday(iso) ? "rgba(148,163,184,0.16)" : isWeekend(iso) ? "rgba(255,255,255,0.03)" : undefined);
 const words = (e: GridEntry) => `${e.label}${e.sub ? ` (${e.sub})` : ""}${e.kind === "booking" ? `: ${PICK_STATUS[e.status as keyof typeof PICK_STATUS] ?? e.status}` : e.pending ? " (waiting)" : ""}`;
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -101,7 +103,8 @@ export default function CrewGridView() {
         {STATUSES.map(s => <span key={s} className="flex items-center gap-1"><span className={`inline-block w-3 h-3 rounded-sm ${STATUS_CELL[s]}`} />{PICK_STATUS[s]}</span>)}
         <span className="flex items-center gap-1"><span className={`inline-block w-3 h-3 rounded-sm ${KIND_CELL.work}`} />Other work</span>
         <span className="flex items-center gap-1"><span className={`inline-block w-3 h-3 rounded-sm ${KIND_CELL.leave}`} />Leave</span>
-        <span className="flex items-center gap-1"><span className={`inline-block w-3 h-3 rounded-sm ${KIND_CELL.off}`} />Can&apos;t work</span>
+        <span className="flex items-center gap-1"><span className={`inline-block w-3 h-3 rounded-sm ${KIND_CELL.off}`} />Not available</span>
+        <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: "rgba(148,163,184,0.35)" }} />BH: bank holiday</span>
         <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm ring-2 ring-red-500" />Clash</span>
       </div>
 
@@ -114,8 +117,9 @@ export default function CrewGridView() {
               <tr>
                 <th scope="col" className="sticky left-0 z-10 text-left px-3 py-2 font-semibold text-white min-w-[12rem]" style={{ backgroundColor: "var(--psg-card-bg)" }}>{rows.length} {rows.length === 1 ? "person" : "people"}</th>
                 {days.map(d => (
-                  <th key={d} scope="col" className={`px-0.5 py-1 font-normal text-center min-w-[2.25rem] ${d === t ? "text-white" : ""}`} style={{ ...(d === t ? {} : muted), backgroundColor: isWeekend(d) ? "rgba(255,255,255,0.03)" : undefined }} title={long(d)}>
+                  <th key={d} scope="col" className={`px-0.5 py-1 font-normal text-center min-w-[2.25rem] ${d === t ? "text-white" : ""}`} style={{ ...(d === t ? {} : muted), backgroundColor: dayShade(d) }} title={isBankHoliday(d) ? `${long(d)}: bank holiday` : long(d)}>
                     <div>{wd(d)}</div><div className={d === t ? "font-bold" : ""}>{dm(d)}</div>
+                    {isBankHoliday(d) && <div className="text-[9px] leading-none mt-0.5" aria-label="Bank holiday">BH</div>}
                   </th>
                 ))}
               </tr>
@@ -136,12 +140,12 @@ export default function CrewGridView() {
                       const tip = es.length ? `${long(d)}: ${es.map(words).join("; ")}${clash ? ". Clash" : ""}` : undefined;
                       const inner = first ? (
                         <span className={`flex flex-col justify-center items-center h-8 rounded-sm text-[10px] leading-none overflow-hidden ${cellClass(first)} ${clash ? "ring-2 ring-red-500" : ""}`}>
-                          {first.kind === "booking" ? SHORT[first.status ?? ""] ?? "Quote" : first.kind === "off" ? "Off" : first.kind === "leave" ? "Leave" : "Busy"}
+                          {first.kind === "booking" ? SHORT[first.status ?? ""] ?? "Quote" : first.kind === "off" ? "N/A" : first.kind === "leave" ? "Leave" : "Busy"}
                           {es.length > 1 && <span className="mt-0.5">+{es.length - 1}</span>}
                         </span>
                       ) : null;
                       return (
-                        <td key={d} className="px-0.5 py-1 align-middle" style={{ backgroundColor: isWeekend(d) ? "rgba(255,255,255,0.03)" : undefined }} title={tip}>
+                        <td key={d} className="px-0.5 py-1 align-middle" style={{ backgroundColor: dayShade(d) }} title={tip ?? (isBankHoliday(d) ? `${long(d)}: bank holiday` : undefined)}>
                           {first?.href ? <Link href={h(first.href)} aria-label={tip}>{inner}</Link> : inner ? <span aria-label={tip} role="img">{inner}</span> : null}
                         </td>
                       );

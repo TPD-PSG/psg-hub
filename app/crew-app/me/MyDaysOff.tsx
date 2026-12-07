@@ -1,6 +1,6 @@
 "use client";
 
-// Crew app (stage 3d, 7 Dec 2026): Me › Days you can't work. What's still to come, and a form to add
+// Crew app (stage 3d, 7 Dec 2026; called "Not available" from stage 5e): Me › Not available. What's still to come, and a form to add
 // some. If they're already booked or pencilled on any of those days, they're told, and so is the PM.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -43,8 +43,8 @@ export default function MyDaysOff() {
   }
 
   return (
-    <section aria-label="Days you can't work" style={{ ...crewUi.card, display: "flex", flexDirection: "column", gap: 10 }}>
-      <p style={crewUi.label}>Days you can&apos;t work</p>
+    <section aria-label="Not available" style={{ ...crewUi.card, display: "flex", flexDirection: "column", gap: 10 }}>
+      <p style={crewUi.label}>Not available</p>
       {!list ? <p style={{ margin: 0, ...crewUi.muted }}>{err ?? "Loading…"}</p> : (
         <>
           {list.length === 0 ? <p style={{ margin: 0, ...crewUi.muted }}>None coming up. Add any days you can&apos;t work, so we don&apos;t offer them to you.</p> : (

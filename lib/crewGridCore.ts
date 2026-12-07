@@ -2,6 +2,12 @@
 // crew or staff), days across, each day coloured by their crew booking status, with their other work
 // (shows, hires, crew jobs), leave and can't-work days. A clash is two different jobs on one day, or
 // work on a day they're off. Shared by the server, the page and the tests (no server imports).
+// Stage 5e: bank holidays (England and Wales) are shaded on the grid; days crew mark themselves
+// "Not available" in the crew app show as Not available (no approval, Toby 7 Dec 2026).
+import { BANK_HOLIDAYS } from "./leave.ts";
+
+/** A bank holiday in England and Wales (shaded on the grid). */
+export const isBankHoliday = (iso: string) => BANK_HOLIDAYS.has(iso);
 
 export type GridKind = "booking" | "work" | "leave" | "off";
 export type GridEntry = {

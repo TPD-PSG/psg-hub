@@ -61,7 +61,7 @@ export async function crewGrid(fromRaw: string, weeks: number) {
   };
   other(cAll, cSeen, "c");
   other(sAll, sSeen, "s");
-  for (const o of off) add(`c${o.crewId}`, { kind: "off", label: "Can't work", group: `off${o.crewId}`, days: span(day(o.startDate), day(o.endDate)).filter(d => d >= from && d <= to) });
+  for (const o of off) add(`c${o.crewId}`, { kind: "off", label: "Not available", group: `off${o.crewId}`, days: span(day(o.startDate), day(o.endDate)).filter(d => d >= from && d <= to) });
 
   return { days, people: [...people.values()] };
 }

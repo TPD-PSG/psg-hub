@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-grid-bank-holidays",
+  "shippedAt": "2026-12-08T17:00:00Z",
+  "area": "productions",
+  "title": "Bank holidays and \"Not available\" on the crew grid",
+  "summary": "The crew grid now shades bank holidays (England and Wales) and marks them BH. Days crew can't work now show as \"Not available\" (N/A in a cell). Crew add these themselves in the crew app under Me › Not available, with no approval needed. The PM is told if they're already booked on one of those days."
+ },
+ {
   "key": "crew-ratings-and-kit",
   "shippedAt": "2026-12-08T16:00:00Z",
   "area": "productions",

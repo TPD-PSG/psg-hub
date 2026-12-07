@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { gridDays, span, byDay, clashOn, clashes, filterPeople, sortPeople, cellClass } from "../lib/crewGridCore.ts";
+import { gridDays, span, byDay, clashOn, clashes, filterPeople, sortPeople, cellClass, isBankHoliday } from "../lib/crewGridCore.ts";
 
 // Replacing TeamTrack, stage 2c (7 Dec 2026): the crew grid. People × days by crew booking status,
 // with other work, leave and can't-work days; clashes; filters; another company's work as Busy.
@@ -10,6 +10,7 @@ export default () => run("crew-grid", async ({ db, users, login, results }) => {
   const json = r => r.json().catch(() => ({}));
 
   // ── Rules ───────────────────────────────────────────────────────────────
+  ok(isBankHoliday("2026-12-25") && isBankHoliday("2026-12-28") && !isBankHoliday("2026-12-24"), "bank holidays are shaded (stage 5e)");
   const days = gridDays("2099-05-06", 2);
   ok(days.length === 14 && days[0] === "2099-05-04" && gridDays("2099-05-06", 99).length === 56, "whole weeks from the Monday, up to 8");
   ok(span("2099-05-04", "2099-05-06").join() === "2099-05-04,2099-05-05,2099-05-06", "every day between");
@@ -55,7 +56,7 @@ export default () => run("crew-grid", async ({ db, users, login, results }) => {
     const row = n => d.people.find(p => p.name === n);
     ok(d.days?.length === 7 && d.days[0] === "2099-05-04", "a week from Monday");
     ok(row("ZZ Grid Ann").entries.some(e => e.kind === "booking" && e.status === "confirmed" && e.label === "ZZ Grid job one" && e.sub === "Rigger" && e.days.join() === "2099-05-04,2099-05-05"), "Ann's booking, by status, on its days");
-    ok(row("ZZ Grid Bob").type === "crew" && row("ZZ Grid Bob").entries.some(e => e.kind === "off" && e.days.join() === "2099-05-05"), "Bob is typed crew and can't work the 5th");
+    ok(row("ZZ Grid Bob").type === "crew" && row("ZZ Grid Bob").entries.some(e => e.kind === "off" && e.label === "Not available" && e.days.join() === "2099-05-05"), "Bob is typed crew and not available on the 5th");
     ok(clashes(d.people.filter(p => p.name.startsWith("ZZ Grid")), d.days).length === 2, "Ann's two jobs and Bob's booked day off are clashes");
 
     // A member limited to another company sees the secret job as Busy

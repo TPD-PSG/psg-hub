@@ -17,11 +17,13 @@ type Props = ReturnType<typeof useExpenseDocs> & {
   confirmDelete: number | null;
   setConfirmDelete: Dispatch<SetStateAction<number | null>>;
   delExp: (id: number) => void;
+  /** Open under the clicked row in the table (7 Dec 2026), not as a panel down the side. */
+  inline?: boolean;
 };
 
-export default function ExpenseDetailPanel({ handles, selectedExp, setSelectedExp, setExpStatus, expDocs, setExpDocs, expDocUploading, setExpDocUploading, openEditExp, confirmDelete, setConfirmDelete, delExp }: Props) {
+export default function ExpenseDetailPanel({ handles, selectedExp, setSelectedExp, setExpStatus, expDocs, setExpDocs, expDocUploading, setExpDocUploading, openEditExp, confirmDelete, setConfirmDelete, delExp, inline }: Props) {
   return (
-    <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+    <div className={inline ? "border rounded-lg flex flex-col max-w-3xl my-1" : "fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50"} style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
         <div>
           <h2 className="font-semibold text-white">{selectedExp.description}</h2>

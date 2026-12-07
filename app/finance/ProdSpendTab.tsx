@@ -2,11 +2,15 @@
 import { exportProductionSpendPDF, exportProductionSpendXLSX } from "@/lib/exports";
 import ExportMenu from "@/components/ExportMenu";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
+import { Fragment, useCallback } from "react";
 import type { useProdSpend } from "./financeHooks";
+import { HaulageDetailPanel, PsgExpenseDetailPanel } from "./ProdSpendDetailPanels";
 
 type Props = ReturnType<typeof useProdSpend>;
 
-export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeableMovements, setRechargeableMovements, productionExpenses, setProductionExpenses, prodSpendFilter, setProdSpendFilter, setSelectedPsgExpense, setSelectedHaulage }: Props) {
+export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeableMovements, setRechargeableMovements, productionExpenses, setProductionExpenses, prodSpendFilter, setProdSpendFilter, selectedPsgExpense, setSelectedPsgExpense, selectedHaulage, setSelectedHaulage }: Props) {
+  // bring the opened row into view; stable, so it only runs when a row opens
+  const scrollTo = useCallback((el: HTMLTableRowElement | null) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }), []);
   const allProductions = Array.from(new Map<number, string>([
     ...psgExpenses.map(e => [e.budgetLine.production.id, e.budgetLine.production.name] as [number, string]),
     ...rechargeableMovements.map(m => [m.production.id, m.production.name] as [number, string]),
@@ -101,8 +105,9 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                 </tr>
               </thead>
               <tbody>
-                {filteredExpenses.map(e => (
-                  <tr key={e.id} onClick={() => { setSelectedPsgExpense(e); setSelectedHaulage(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer" style={{ borderColor: "var(--psg-card-border)" }}>
+                {filteredExpenses.map(e => { const open = selectedPsgExpense?.id === e.id; return (
+                  <Fragment key={e.id}>
+                  <tr ref={open ? scrollTo : undefined} aria-expanded={open} onClick={() => { setSelectedPsgExpense(open ? null : e); setSelectedHaulage(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer" style={{ borderColor: "var(--psg-card-border)", ...(open ? { backgroundColor: "rgba(91,141,239,0.08)" } : {}) }}>
                     <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{e.budgetLine.production.name}</td>
                     <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{e.budgetLine.department}</td>
                     <td className="px-4 py-3 font-medium text-white">{e.description}</td>
@@ -131,7 +136,9 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                       />
                     </td>
                   </tr>
-                ))}
+                  {open && <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={9} className="px-4 pb-4 pt-1"><PsgExpenseDetailPanel inline selectedPsgExpense={e} setSelectedPsgExpense={setSelectedPsgExpense} /></td></tr>}
+                  </Fragment>
+                ); })}
                 {filteredExpenses.length === 0 && (
                   <tr><td colSpan={9} className="px-4 py-8 text-center text-sm" style={{ color: "var(--psg-muted)" }}>No PSG expenses found</td></tr>
                 )}
@@ -162,8 +169,9 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                 </tr>
               </thead>
               <tbody>
-                {filteredMovements.map(m => (
-                  <tr key={m.id} onClick={() => { setSelectedHaulage(m); setSelectedPsgExpense(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer" style={{ borderColor: "var(--psg-card-border)" }}>
+                {filteredMovements.map(m => { const open = selectedHaulage?.id === m.id; return (
+                  <Fragment key={m.id}>
+                  <tr ref={open ? scrollTo : undefined} aria-expanded={open} onClick={() => { setSelectedHaulage(open ? null : m); setSelectedPsgExpense(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer" style={{ borderColor: "var(--psg-card-border)", ...(open ? { backgroundColor: "rgba(91,141,239,0.08)" } : {}) }}>
                     <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{m.production.name}</td>
                     <td className="px-4 py-3 font-medium text-white">{m.haulageCompany}</td>
                     <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{m.fromLocation} → {m.toLocation}</td>
@@ -185,7 +193,9 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                       />
                     </td>
                   </tr>
-                ))}
+                  {open && <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={8} className="px-4 pb-4 pt-1"><HaulageDetailPanel inline selectedHaulage={m} setSelectedHaulage={setSelectedHaulage} /></td></tr>}
+                  </Fragment>
+                ); })}
                 {filteredMovements.length === 0 && (
                   <tr><td colSpan={8} className="px-4 py-8 text-center text-sm" style={{ color: "var(--psg-muted)" }}>No rechargeable haulage movements found</td></tr>
                 )}

@@ -1,7 +1,7 @@
 "use client";
 // Money owed (5 Dec 2026): unpaid sales invoices and invoiced PM fees, aged, per company or the whole
 // group. Open one to see its chases, note a call, draft a reminder to check and send, or mark it paid.
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { BUCKETS, type BucketKey } from "@/lib/moneyOwed";
 
@@ -25,6 +25,8 @@ export default function MoneyOwedTab({ onChanged }: { onChanged?: () => void }) 
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  // bring the opened row into view; stable, so it only runs when a row opens
+  const scrollTo = useCallback((el: HTMLTableRowElement | null) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }), []);
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/finance/money-owed${entity === "all" ? "" : `?entity=${entity}`}`).catch(() => null);
@@ -75,7 +77,8 @@ export default function MoneyOwedTab({ onChanged }: { onChanged?: () => void }) 
             </tr></thead>
             <tbody>
               {rows.map(r => (
-                <tr key={r.key} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", backgroundColor: open === r.key ? "rgba(91,141,239,0.08)" : undefined }} onClick={() => setOpen(open === r.key ? null : r.key)}>
+                <Fragment key={r.key}>
+                <tr ref={open === r.key ? scrollTo : undefined} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", backgroundColor: open === r.key ? "rgba(91,141,239,0.08)" : undefined }} onClick={() => setOpen(open === r.key ? null : r.key)}>
                   <td className="px-3 py-2"><button type="button" className="text-white font-medium text-left underline-offset-2 hover:underline" aria-expanded={open === r.key}>{r.party}</button>
                     {entity === "all" && <span className="block text-xs" style={muted}>{r.entity?.name ?? "No company set"}</span>}</td>
                   <td className="px-3 py-2"><span className="text-white">{r.reference ?? (r.kind === "fee" ? "PM fee" : "No number")}</span><span className="block text-xs truncate max-w-[16rem]" style={muted}>{r.kind === "fee" ? `${r.production} · ${r.description.replace(/^PM fee: /, "")}` : r.description}</span></td>
@@ -84,15 +87,17 @@ export default function MoneyOwedTab({ onChanged }: { onChanged?: () => void }) 
                   <td className="px-3 py-2 text-right text-white whitespace-nowrap">{fmtMoney(r.gross)}</td>
                   <td className="px-3 py-2 text-xs" style={muted}>{r.lastChase ? <>{fmtDate(r.lastChase.at)}{r.lastChase.kind === "email" ? " · emailed" : ""}<span className="block truncate max-w-[14rem]">{r.lastChase.text}</span></> : "Not yet"}</td>
                 </tr>
+                {/* its details open just below it (7 Dec 2026) */}
+                {open === r.key && (
+                  <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={5} className="px-3 pb-3 pt-1"><OwedPanel key={r.key} row={r} onClose={() => setOpen(null)} onChanged={() => { void load(); onChanged?.(); }} /></td></tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
         </div>
       )}
 
-      {open && data?.rows.find(r => r.key === open) && (
-        <OwedPanel key={open} row={data.rows.find(r => r.key === open)!} onClose={() => setOpen(null)} onChanged={() => { void load(); onChanged?.(); }} />
-      )}
     </div>
   );
 }

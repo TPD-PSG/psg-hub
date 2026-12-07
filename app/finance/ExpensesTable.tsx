@@ -1,5 +1,5 @@
 // Finance expenses table.
-import type { Dispatch, SetStateAction } from "react";
+import { Fragment, useEffect, useRef, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import UserAvatar from "@/components/UserAvatar";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 import type { Expense, Invoice } from "./financeTypes";
@@ -15,10 +15,15 @@ type Props = {
   confirmDelete: number | null;
   setConfirmDelete: Dispatch<SetStateAction<number | null>>;
   delExp: (id: number) => void;
+  /** The open expense: its details show under its row (7 Dec 2026). */
+  selectedId?: number | null;
+  detail?: ReactNode;
 };
 
-export default function ExpensesTable({ visibleExp, setSelectedInv, setSelectedExp, openEditExp, confirmDelete, setConfirmDelete, delExp }: Props) {
+export default function ExpensesTable({ visibleExp, setSelectedInv, setSelectedExp, openEditExp, confirmDelete, setConfirmDelete, delExp, selectedId, detail }: Props) {
   const viewOnly = useFinanceViewOnly();
+  const openRow = useRef<HTMLTableRowElement>(null);
+  useEffect(() => { if (selectedId != null) openRow.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [selectedId]);
   return (
     <div className="rounded-lg border overflow-hidden" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <table className="w-full text-sm">
@@ -36,8 +41,9 @@ export default function ExpensesTable({ visibleExp, setSelectedInv, setSelectedE
           </tr>
         </thead>
         <tbody>
-          {visibleExp.map(exp => (
-            <tr key={exp.id} onClick={() => { setSelectedExp(exp); setSelectedInv(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)" }}>
+          {visibleExp.map(exp => { const open = exp.id === selectedId; return (
+            <Fragment key={exp.id}>
+            <tr ref={open ? openRow : undefined} aria-expanded={open} onClick={() => { setSelectedExp(open ? null : exp); setSelectedInv(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)", ...(open ? { backgroundColor: "rgba(91,141,239,0.08)" } : {}) }}>
               <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{fmtDate(exp.date)}</td>
               <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{exp.productionLink?.name ?? exp.production ?? "—"}</td>
               <td className="px-4 py-3 text-xs capitalize" style={{ color: "var(--psg-muted)" }}>{exp.category}</td>
@@ -64,7 +70,11 @@ export default function ExpensesTable({ visibleExp, setSelectedInv, setSelectedE
                 </div>}
               </td>
             </tr>
-          ))}
+            {open && detail && (
+              <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={9} className="px-4 pb-4 pt-1">{detail}</td></tr>
+            )}
+            </Fragment>
+          ); })}
           {visibleExp.length === 0 && (
             <tr><td colSpan={9} className="px-4 py-10 text-center text-sm" style={{ color: "var(--psg-muted)" }}>No expenses yet — add one to get started</td></tr>
           )}

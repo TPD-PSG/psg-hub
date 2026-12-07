@@ -295,7 +295,9 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
 
       {/* Expenses Table */}
       {tab === "expenses" && (
-        <ExpensesTable visibleExp={visibleExp} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditExp={openEditExp} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delExp={delExp} />
+        <ExpensesTable visibleExp={visibleExp} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditExp={openEditExp} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delExp={delExp}
+          selectedId={selectedExp?.id ?? null}
+          detail={selectedExp && <ExpenseDetailPanel key={selectedExp.id} inline {...expDocState} handles={handlesExpenses} selectedExp={selectedExp} setSelectedExp={setSelectedExp} setExpStatus={setExpStatus} openEditExp={openEditExp} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delExp={delExp} />} />
       )}
 
       {/* Production Expenses Tab */}
@@ -320,8 +322,8 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
         <InvoiceDetailPanel selectedInv={selectedInv} setSelectedInv={setSelectedInv} invStatuses={invStatuses} setInvStatus={setInvStatus} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} onChanged={reloadAll} />
       )}
 
-      {/* Expense detail panel */}
-      {selectedExp && (
+      {/* Expense details: under its row in the Expenses table (above); a side panel anywhere else */}
+      {selectedExp && tab !== "expenses" && (
         <ExpenseDetailPanel {...expDocState} handles={handlesExpenses} selectedExp={selectedExp} setSelectedExp={setSelectedExp} setExpStatus={setExpStatus} openEditExp={openEditExp} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delExp={delExp} />
       )}
 
@@ -331,12 +333,13 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       )}
 
       {/* PSG Expense detail panel */}
-      {prodSpend.selectedPsgExpense && (
+      {/* Production expenses details now open under their row (ProdSpendTab) */}
+      {tab !== "prod-spend" && prodSpend.selectedPsgExpense && (
         <PsgExpenseDetailPanel selectedPsgExpense={prodSpend.selectedPsgExpense} setSelectedPsgExpense={setSelectedPsgExpense} />
       )}
 
       {/* Rechargeable Haulage detail panel */}
-      {prodSpend.selectedHaulage && (
+      {tab !== "prod-spend" && prodSpend.selectedHaulage && (
         <HaulageDetailPanel selectedHaulage={prodSpend.selectedHaulage} setSelectedHaulage={setSelectedHaulage} />
       )}
 

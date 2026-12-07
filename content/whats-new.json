@@ -1,5 +1,13 @@
 [
  {
+  "key": "expense-details-under-row",
+  "shippedAt": "2026-12-07T15:00:00Z",
+  "area": "finance",
+  "title": "Expenses and the other Finance lists open under the one you click",
+  "summary": "Like invoices, clicking an expense, an emailed-in invoice, a Money owed line, or a PSG expense or haulage move in Production expenses now opens its details just below it in the list, not at the bottom of the page or in a side panel. Click it again, or close, to shut it.",
+  "link": "/finance?tab=expenses"
+ },
+ {
   "key": "crew-signups",
   "shippedAt": "2026-12-07T16:00:00Z",
   "area": "productions",

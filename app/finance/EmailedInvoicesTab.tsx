@@ -2,7 +2,7 @@
 // Emailed invoices (5 Dec 2026): invoices sent to finance@, project.invoices@ and workshop.invoices@
 // wait here. Open one, check what was read against the PDF, choose where it goes (overheads, a
 // workshop PO, a job's costs or a show budget) and file it, or set it aside. Finance only.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtMoney } from "@/lib/format";
 import InvoiceMatcher from "@/components/InvoiceMatcher";
@@ -44,6 +44,8 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [only, setOnly] = useState<MailboxKey | "all">("all");
   const [openId, setOpenId] = useState<number | null>(null);
+  // bring the opened row into view; stable, so it only runs when a row opens
+  const scrollTo = useCallback((el: HTMLTableRowElement | null) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }), []);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -130,7 +132,8 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
             </thead>
             <tbody>
               {shown.map(i => (
-                <tr key={i.id} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", backgroundColor: openId === i.id ? "rgba(91,141,239,0.1)" : undefined }}
+                <Fragment key={i.id}>
+                <tr ref={openId === i.id ? scrollTo : undefined} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", backgroundColor: openId === i.id ? "rgba(91,141,239,0.1)" : undefined }}
                   onClick={() => setOpenId(openId === i.id ? null : i.id)}>
                   {view === "waiting" && <td className="pl-3 py-2" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Tick ${i.supplier ?? i.fromName ?? "invoice"} ${i.invoiceNumber ?? ""}`} checked={ticked.has(i.id)} onChange={() => tick(i.id)} /></td>}
                   <td className="px-3 py-2 whitespace-nowrap" style={muted}>{day(view === "waiting" ? i.receivedAt : i.doneAt)}</td>
@@ -140,13 +143,17 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
                   <td className="px-3 py-2 text-right tabular-nums text-white">{money(i.gross)}</td>
                   <td className="px-3 py-2 text-xs" style={muted}>{view === "waiting" ? BOX_SHORT[i.mailbox] : i.status === "set_aside" ? `Set aside: ${i.setAsideReason}` : i.filedNote}{view === "done" && i.doneBy ? ` · ${i.doneBy}` : ""}</td>
                 </tr>
+                {/* its details open just below it (7 Dec 2026) */}
+                {openId === i.id && (
+                  <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={view === "waiting" ? 6 : 5} className="px-3 pb-3 pt-1"><InvoicePanel key={i.id} id={i.id} onClose={() => setOpenId(null)} onDone={done} /></td></tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
         </div>
       )}
 
-      {openId != null && <InvoicePanel key={openId} id={openId} onClose={() => setOpenId(null)} onDone={done} />}
     </div>
   );
 }

@@ -1,11 +1,11 @@
-// Finance production-spend side panels: PSG budget expense detail and rechargeable haulage detail.
+// Finance production-spend detail panels (open under the clicked row since 7 Dec 2026; inline=false is the old side panel): PSG budget expense detail and rechargeable haulage detail.
 import type { Dispatch, SetStateAction } from "react";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 import type { PSGExpense, RechargeableMovement } from "./financeTypes";
 
-export function PsgExpenseDetailPanel({ selectedPsgExpense, setSelectedPsgExpense }: { selectedPsgExpense: PSGExpense; setSelectedPsgExpense: Dispatch<SetStateAction<PSGExpense | null>> }) {
+export function PsgExpenseDetailPanel({ selectedPsgExpense, setSelectedPsgExpense, inline }: { selectedPsgExpense: PSGExpense; setSelectedPsgExpense: Dispatch<SetStateAction<PSGExpense | null>>; inline?: boolean }) {
   return (
-    <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+    <div className={inline ? "border rounded-lg flex flex-col max-w-3xl my-1" : "fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50"} style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
         <div>
           <h2 className="font-semibold text-white">{selectedPsgExpense.description}</h2>
@@ -69,9 +69,9 @@ export function PsgExpenseDetailPanel({ selectedPsgExpense, setSelectedPsgExpens
   );
 }
 
-export function HaulageDetailPanel({ selectedHaulage, setSelectedHaulage }: { selectedHaulage: RechargeableMovement; setSelectedHaulage: Dispatch<SetStateAction<RechargeableMovement | null>> }) {
+export function HaulageDetailPanel({ selectedHaulage, setSelectedHaulage, inline }: { selectedHaulage: RechargeableMovement; setSelectedHaulage: Dispatch<SetStateAction<RechargeableMovement | null>>; inline?: boolean }) {
   return (
-    <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+    <div className={inline ? "border rounded-lg flex flex-col max-w-3xl my-1" : "fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50"} style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
         <div>
           <h2 className="font-semibold text-white">{selectedHaulage.haulageCompany}</h2>

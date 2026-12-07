@@ -1,5 +1,12 @@
 [
  {
+  "key": "teamtrack-switch-over",
+  "shippedAt": "2026-12-09T02:00:00Z",
+  "area": "quotes_crew",
+  "title": "Switch off TeamTrack: checklist and side-by-side pay run",
+  "summary": "Crew now has a Switch off TeamTrack page. It has a checklist of everything to do before TeamTrack goes (people and skills brought in, rates checked, self-billing signed, bank details, crew app logins, bookings and times in the Hub), with counts from the Hub to help, and who ticked each item and when. Below it, the next crew pay day's pay run is listed person by person, each day worked and the pay, so you can check each person against TeamTrack's pay run and tick Matches, or Different with a note of what's different. Only admins and Finance see the pay."
+ },
+ {
   "key": "crew-app-guides",
   "shippedAt": "2026-12-09T01:00:00Z",
   "area": "quotes_crew",

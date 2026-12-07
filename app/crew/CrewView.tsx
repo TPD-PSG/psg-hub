@@ -174,6 +174,10 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
         <span className="font-semibold text-white">Rates and IR35</span>
         <span style={{ color: "var(--psg-muted)" }}>Rate card by role, own rates, freelancers&apos; IR35 →</span>
       </Link>
+      <Link href={h("/crew/switch-over")} className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm hover:opacity-90" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+        <span className="font-semibold text-white">Switch off TeamTrack</span>
+        <span style={{ color: "var(--psg-muted)" }}>Checklist and one pay run side by side →</span>
+      </Link>
       <Link href={h("/crew/skills")} className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm hover:opacity-90" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
         <span className="font-semibold text-white">Skills list</span>
         <span style={{ color: "var(--psg-muted)" }}>The skills everyone is rated on, in groups →</span>

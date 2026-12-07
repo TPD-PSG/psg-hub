@@ -19,6 +19,18 @@ Click **+ Stock item** to add something the workshop keeps. Fill in:
 
 Click **Add to stock**. The section buttons above the list show one section at a time.
 
+### Bringing stock in from Flex
+
+Workshop managers and admins see **Import from Flex** at the top of Materials & kit. Export the inventory from Flex as a CSV, then choose it. You see a dry run first: what's new, what's already here, anything to check and anything left out. Nothing changes until you press **Import**.
+
+- Each Flex item becomes a stock item, in a section named after its Flex group (such as Sheet Wood, Steel or Screws).
+- Flex's cost becomes **£ each**, and what Flex says you own becomes the stock level, logged as opening stock.
+- Items already here are matched on their name. They keep their stock level; only a missing section or cost is filled in.
+- Virtual and discontinued Flex items are left out.
+- Each item keeps its Flex barcode, so importing the same file again changes nothing.
+
+Set reorder levels, suppliers and where things are kept afterwards.
+
 ## Reorder levels
 
 When an item falls to its **Reorder at** level, it shows **Low · reorder** and appears in the yellow **Below reorder level** bar and on the space home page. Click **Order more** on an item, or its name in the yellow bar, to start a PO already filled in for it.

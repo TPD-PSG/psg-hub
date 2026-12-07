@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-flex-stock-import",
+  "shippedAt": "2026-12-09T02:00:00Z",
+  "area": "tws",
+  "title": "Bring workshop materials in from Flex",
+  "summary": "Materials & kit has Import from Flex for workshop managers and admins. Choose Flex's inventory export (CSV) and you see a dry run first: what's new, what's already here and what to check. Each Flex item comes in with its Flex group as the section, its cost as £ each and what Flex says you own as the stock level. Items already in the Hub keep their stock and only have gaps filled, virtual and discontinued items are left out, and importing the same file again changes nothing."
+ },
+ {
   "key": "teamtrack-switch-over",
   "shippedAt": "2026-12-09T02:00:00Z",
   "area": "quotes_crew",

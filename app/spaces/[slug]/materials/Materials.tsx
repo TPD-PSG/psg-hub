@@ -27,7 +27,7 @@ export type PO = {
   emailedInvoices?: { id: number; invoiceNumber: string | null; net: number | null; gross: number | null }[];
 };
 export type MaterialsData = {
-  space: SpaceTheme; limit: number; canApprove: boolean; isAdmin: boolean; me: number;
+  space: SpaceTheme; limit: number; canApprove: boolean; isAdmin: boolean; me: number; canImport?: boolean;
   items: Item[]; pos: PO[]; jobs: { id: number; number: string; title: string }[]; suppliers: Opt[];
 };
 
@@ -146,6 +146,7 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
           <div className="flex gap-3 flex-wrap">
             <button type="button" onClick={() => setPoForm({ supplierId: "", supplierName: "", jobId: "", notes: "", lines: [blankLine()] })} style={btnSolid}>+ Raise PO</button>
             <button type="button" onClick={() => newItem(section === "all" || section === NO_SECTION ? "" : section)} style={btnLine}>+ Stock item</button>
+            {initial.canImport && <Link href={`${base}/materials/import`} style={{ ...btnLine, textDecoration: "none" }}>Import from Flex</Link>}
           </div>
         </div>
       </header>

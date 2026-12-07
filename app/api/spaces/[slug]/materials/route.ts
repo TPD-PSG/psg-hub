@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffInSpace } from "@/lib/spaceAccess";
 import { PO_INCLUDE, poApprovalLimit, poTotal } from "@/lib/purchaseOrders";
+import { isWorkshopManager } from "@/lib/workshopCalendar";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const s = await staffInSpace((await params).slug);
   if ("error" in s) return s.error;
   const { space, user } = s;
-  const [items, pos, jobs, suppliers, limit] = await Promise.all([
+  const [items, pos, jobs, suppliers, limit, canImport] = await Promise.all([
     prisma.stockItem.findMany({
       where: { entityId: space.id, archived: false },
       include: { supplier: { select: { id: true, name: true } }, moves: { orderBy: { createdAt: "desc" }, take: 5, include: { job: { select: { id: true, title: true } }, user: { select: { name: true } } } } },
@@ -20,9 +21,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     prisma.job.findMany({ where: { entityId: space.id, status: "active" }, select: { id: true, number: true, title: true }, orderBy: { createdAt: "desc" } }),
     prisma.supplier.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     poApprovalLimit(),
+    isWorkshopManager(user.userId, user.role, space.id), // Import from Flex (8 Dec 2026)
   ]);
   return NextResponse.json({
-    space, limit, canApprove: user.canApprove, isAdmin: user.role === "admin", me: user.userId,
+    space, limit, canImport, canApprove: user.canApprove, isAdmin: user.role === "admin", me: user.userId,
     items: items.map(i => ({ ...i, low: i.reorderLevel != null && i.quantity <= i.reorderLevel })),
     pos: pos.map(p => ({ ...p, total: poTotal(p.lines) })),
     jobs, suppliers,

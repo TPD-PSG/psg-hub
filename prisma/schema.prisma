@@ -2962,6 +2962,7 @@ model StockItem {
   supplier     Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   location     String?
   section      String? // grouping on the stock list: Timber, Sheet materials, Paint… (null = Other)
+  flexCode     String? // the item's barcode in Flex, from Import from Flex: matches it on a later import
   archived     Boolean             @default(false)
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
@@ -2969,6 +2970,7 @@ model StockItem {
   poLines      PurchaseOrderLine[]
 
   @@index([entityId])
+  @@index([entityId, flexCode])
 }
 
 // Every change to a stock level: deliveries (from POs), booked out to a job, returns, counts

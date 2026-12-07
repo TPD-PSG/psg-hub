@@ -8,80 +8,81 @@ datasource db {
 }
 
 model User {
-  crewEntry               Crew?                @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
-  crewTimesConfirmed      CrewPickTime[]       @relation("CrewPickTimeBy")
-  crewQualificationsAdded CrewQualification[]  @relation("CrewQualificationAddedBy")
-  crewUnavailableAdded    CrewUnavailable[]    @relation("CrewUnavailableAddedBy")
-  crewPrivateUpdated      CrewPrivate[]        @relation("CrewPrivateBy")
-  crewPrivateLooks        CrewPrivateLog[]     @relation("CrewPrivateLogBy")
-  crewSignupsDecided      CrewSignup[]         @relation("CrewSignupDecidedBy")
-  crewIr35Recorded        Crew[]               @relation("CrewIr35By")
-  crewPlansPm             CrewPlan[]           @relation("CrewPlanPm")
-  crewPlansMade           CrewPlan[]           @relation("CrewPlanBy")
-  crewPlansUpdated        CrewPlan[]           @relation("CrewPlanUpdatedBy")
-  crewPlanPicksStaff      CrewPlanPick[]       @relation("CrewPlanPickStaff")
-  crewPlanPicksMade       CrewPlanPick[]       @relation("CrewPlanPickBy")
-  crewPlanMessagesSent    CrewPlanMessage[]    @relation("CrewPlanMessageBy")
-  crewPersonRatesSet      CrewPersonRate[]     @relation("CrewPersonRateBy")
-  workingTimeOptOuts      WorkingTimeOptOut[]  @relation("WorkingTimeOptOutUser")
-  optOutsRecorded         WorkingTimeOptOut[]  @relation("WorkingTimeOptOutBy")
-  invoicesVoided          CompanyInvoice[]     @relation("InvoiceVoidedBy")
-  invoiceHistory          InvoiceHistory[]     @relation("InvoiceHistoryBy")
-  tendersLed              Tender[]             @relation("TenderLead")
-  tendersAdded            Tender[]             @relation("TenderCreatedBy")
-  tendersDecided          Tender[]             @relation("TenderDecidedBy")
+  crewEntry               Crew?                   @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
+  crewTimesConfirmed      CrewPickTime[]          @relation("CrewPickTimeBy")
+  crewSelfBillsSigned     CrewSelfBillAgreement[] @relation("CrewSelfBillSignedBy")
+  crewQualificationsAdded CrewQualification[]     @relation("CrewQualificationAddedBy")
+  crewUnavailableAdded    CrewUnavailable[]       @relation("CrewUnavailableAddedBy")
+  crewPrivateUpdated      CrewPrivate[]           @relation("CrewPrivateBy")
+  crewPrivateLooks        CrewPrivateLog[]        @relation("CrewPrivateLogBy")
+  crewSignupsDecided      CrewSignup[]            @relation("CrewSignupDecidedBy")
+  crewIr35Recorded        Crew[]                  @relation("CrewIr35By")
+  crewPlansPm             CrewPlan[]              @relation("CrewPlanPm")
+  crewPlansMade           CrewPlan[]              @relation("CrewPlanBy")
+  crewPlansUpdated        CrewPlan[]              @relation("CrewPlanUpdatedBy")
+  crewPlanPicksStaff      CrewPlanPick[]          @relation("CrewPlanPickStaff")
+  crewPlanPicksMade       CrewPlanPick[]          @relation("CrewPlanPickBy")
+  crewPlanMessagesSent    CrewPlanMessage[]       @relation("CrewPlanMessageBy")
+  crewPersonRatesSet      CrewPersonRate[]        @relation("CrewPersonRateBy")
+  workingTimeOptOuts      WorkingTimeOptOut[]     @relation("WorkingTimeOptOutUser")
+  optOutsRecorded         WorkingTimeOptOut[]     @relation("WorkingTimeOptOutBy")
+  invoicesVoided          CompanyInvoice[]        @relation("InvoiceVoidedBy")
+  invoiceHistory          InvoiceHistory[]        @relation("InvoiceHistoryBy")
+  tendersLed              Tender[]                @relation("TenderLead")
+  tendersAdded            Tender[]                @relation("TenderCreatedBy")
+  tendersDecided          Tender[]                @relation("TenderDecidedBy")
   tenderMemberships       TenderMember[]
   tenderTime              TenderTime[]
-  libraryAnswers          LibraryAnswer[]      @relation("LibraryAnswerOwner")
+  libraryAnswers          LibraryAnswer[]         @relation("LibraryAnswerOwner")
   buyerDocuments          BuyerDocument[]
-  bidQuestionsOwned       BidQuestion[]        @relation("BidQuestionOwner")
-  bidQuestionsReview      BidQuestion[]        @relation("BidQuestionReviewer")
-  bidQuestionsOked        BidQuestion[]        @relation("BidQuestionApprover")
+  bidQuestionsOwned       BidQuestion[]           @relation("BidQuestionOwner")
+  bidQuestionsReview      BidQuestion[]           @relation("BidQuestionReviewer")
+  bidQuestionsOked        BidQuestion[]           @relation("BidQuestionApprover")
   bidAnswerVersions       BidAnswerVersion[]
   bidFormFields           BidFormField[]
-  proposalVersions        ProposalVersion[]    @relation("ProposalVersionBy")
+  proposalVersions        ProposalVersion[]       @relation("ProposalVersionBy")
   bidCvs                  BidCv[]
-  rentalChecksDone        RentalCheckRecord[]  @relation("RentalCheckBy")
-  rentalRepairsOpened     RentalRepair[]       @relation("RentalRepairBy")
-  rentalRepairsClosed     RentalRepair[]       @relation("RentalRepairClosedBy")
-  rentalCountsStarted     RentalCount[]        @relation("RentalCountBy")
-  rentalCountsClosed      RentalCount[]        @relation("RentalCountClosedBy")
+  rentalChecksDone        RentalCheckRecord[]     @relation("RentalCheckBy")
+  rentalRepairsOpened     RentalRepair[]          @relation("RentalRepairBy")
+  rentalRepairsClosed     RentalRepair[]          @relation("RentalRepairClosedBy")
+  rentalCountsStarted     RentalCount[]           @relation("RentalCountBy")
+  rentalCountsClosed      RentalCount[]           @relation("RentalCountClosedBy")
   rentalCountScans        RentalCountScan[]
-  costersMade             StaffingCoster[]     @relation("CosterBy")
-  costersToApprove        StaffingCoster[]     @relation("CosterApprover")
-  financeFlagsRaised      FinanceFlag[]        @relation("FinanceFlagBy")
-  financeFlagsDone        FinanceFlag[]        @relation("FinanceFlagDoneBy")
-  crewJobs                CrewJob[]            @relation("CrewJobBy")
-  crewBookings            CrewOffer[]          @relation("CrewOfferBookedBy")
-  rentalOuts              RentalHireUnit[]     @relation("RentalUnitOut")
-  rentalBacks             RentalHireUnit[]     @relation("RentalUnitBack")
-  rentalHires             RentalHire[]         @relation("RentalHireBy")
+  costersMade             StaffingCoster[]        @relation("CosterBy")
+  costersToApprove        StaffingCoster[]        @relation("CosterApprover")
+  financeFlagsRaised      FinanceFlag[]           @relation("FinanceFlagBy")
+  financeFlagsDone        FinanceFlag[]           @relation("FinanceFlagDoneBy")
+  crewJobs                CrewJob[]               @relation("CrewJobBy")
+  crewBookings            CrewOffer[]             @relation("CrewOfferBookedBy")
+  rentalOuts              RentalHireUnit[]        @relation("RentalUnitOut")
+  rentalBacks             RentalHireUnit[]        @relation("RentalUnitBack")
+  rentalHires             RentalHire[]            @relation("RentalHireBy")
   rentalQuoteVersions     RentalQuoteVersion[]
   rentalPhotos            RentalPhoto[]
-  buildLessons            BuildLesson[]        @relation("BuildLessonAuthor")
+  buildLessons            BuildLesson[]           @relation("BuildLessonAuthor")
   homeRole                String? // new look home: director | pm | office (admins set it in Users; none = director for admins, else pm)
-  workshopManager         Boolean              @default(false) // approves reschedule requests on its workshop's calendar
-  stageRequests           StageRequest[]       @relation("StageRequestBy")
-  stageDecisions          StageRequest[]       @relation("StageRequestDecidedBy")
-  partStages              PartStage[]          @relation("PartStageUser")
-  id                      Int                  @id @default(autoincrement())
+  workshopManager         Boolean                 @default(false) // approves reschedule requests on its workshop's calendar
+  stageRequests           StageRequest[]          @relation("StageRequestBy")
+  stageDecisions          StageRequest[]          @relation("StageRequestDecidedBy")
+  partStages              PartStage[]             @relation("PartStageUser")
+  id                      Int                     @id @default(autoincrement())
   name                    String
-  email                   String               @unique
+  email                   String                  @unique
   passwordHash            String
-  role                    String               @default("member") // admin | member | client | freelancer
+  role                    String                  @default("member") // admin | member | client | freelancer
   preferences             String? // JSON: { widgets: string[] }
   permissions             String? // JSON: { modules: string[], allProductions: boolean }
   avatarUrl               String?
   color                   String? // hex colour for schedule grid badge
   costDayRate             Float? // internal cost per day, for job costing (admins set it)
   homeEntityId            Int? // the company this person works for; its space (if any) is their home page
-  homeEntity              Entity?              @relation("UserHomeEntity", fields: [homeEntityId], references: [id], onDelete: SetNull)
-  clockEntries            ClockEntry[]         @relation("ClockEntryUser")
+  homeEntity              Entity?                 @relation("UserHomeEntity", fields: [homeEntityId], references: [id], onDelete: SetNull)
+  clockEntries            ClockEntry[]            @relation("ClockEntryUser")
   deactivatedAt           DateTime? // can't sign in any more; their history (days logged, inductions…) is kept
   clientId                Int? // client accounts: the client company whose builds they see and sign off
-  client                  Client?              @relation("ClientUsers", fields: [clientId], references: [id], onDelete: SetNull)
-  createdAt               DateTime             @default(now())
-  updatedAt               DateTime             @updatedAt
+  client                  Client?                 @relation("ClientUsers", fields: [clientId], references: [id], onDelete: SetNull)
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
 
   tasksAssigned           Task[]                   @relation("TaskAssignee")
   tasksSignoff            Task[]                   @relation("TaskSignoff")
@@ -480,48 +481,49 @@ model HotelBooking {
 }
 
 model Crew {
-  id                 Int                 @id @default(autoincrement())
+  id                 Int                     @id @default(autoincrement())
   name               String
   discipline         String
   phone              String?
   email              String?
   company            String?
-  isFreelance        Boolean             @default(true)
+  isFreelance        Boolean                 @default(true)
   insuranceProvider  String?
   insurancePolicyNo  String?
   insuranceExpiry    DateTime?
   insuranceCoverType String?
   notes              String?
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
   // Replacing TeamTrack, stage 0 (7 Dec 2026): one record for freelancers and crew.
   // workerType: freelancer (invoices PSG against a PO, hotels booked) | crew (self-billed, no hotel).
   // isFreelance is kept in step (freelancer = true) for older screens and exports.
-  workerType         String              @default("freelancer")
-  worksFor           String              @default("psg") // psg | tws | both
-  userId             Int?                @unique // their Hub login, when they have one (crew app, stage 3)
-  user               User?               @relation("CrewLogin", fields: [userId], references: [id], onDelete: SetNull)
+  workerType         String                  @default("freelancer")
+  worksFor           String                  @default("psg") // psg | tws | both
+  userId             Int?                    @unique // their Hub login, when they have one (crew app, stage 3)
+  user               User?                   @relation("CrewLogin", fields: [userId], references: [id], onDelete: SetNull)
   staffProfiles      StaffProfile[] // TWS staff profiles linked to this person (TWS stage)
   // Stage 1a (People): other jobs they can do as well as their main department, a JSON list of names
-  skills             String              @default("[]")
+  skills             String                  @default("[]")
   qualifications     CrewQualification[]
   unavailable        CrewUnavailable[]
   planPicks          CrewPlanPick[] // Replacing TeamTrack, stage 2b: picked on crew bookings
   // Stage 1b: the supplier record Finance pays them through (bank details live there, encrypted)
-  supplierId         Int?                @unique
-  supplier           Supplier?           @relation("CrewSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierId         Int?                    @unique
+  supplier           Supplier?               @relation("CrewSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
   // Stage 4a: their own rates (override the role's) and IR35 status (freelancers), reviewed every 12 months
   personRates        CrewPersonRate[]
+  selfBill           CrewSelfBillAgreement[]
   ir35Status         String? // outside | inside; null = not assessed
   ir35ReviewedAt     DateTime?
-  ir35Factors        String              @default("{}") // JSON: each factor yes | no
+  ir35Factors        String                  @default("{}") // JSON: each factor yes | no
   ir35Notes          String?
   ir35ById           Int?
-  ir35By             User?               @relation("CrewIr35By", fields: [ir35ById], references: [id], onDelete: SetNull)
+  ir35By             User?                   @relation("CrewIr35By", fields: [ir35ById], references: [id], onDelete: SetNull)
   privateDetails     CrewPrivate?
   privateLog         CrewPrivateLog[]
   // Stage 1c: the private link emailed on approval of a sign-up, to add their private details once
-  detailsToken       String?             @unique
+  detailsToken       String?                 @unique
   detailsUntil       DateTime?
   signup             CrewSignup?
 
@@ -1541,6 +1543,8 @@ model CompanyInvoice {
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
   payments            InvoicePayment[]
   paymentRunItems     PaymentRunItem[]
+  selfBillTimes       CrewPickTime[]       @relation("CrewPickTimeSelfBill")
+  selfBillExpenses    CrewExpense[]        @relation("CrewExpenseSelfBill")
   paidAmount          Float                @default(0)
   // Purchase approval (6 Dec 2026): the budget owner says "we got this" before Finance pays it.
   // approval: waiting | approved | queried (purchase invoices only). Who approves: approverId, or
@@ -5018,6 +5022,9 @@ model CrewExpense {
   rechargedAt    DateTime?
   crewInvoiceId  Int?
   crewInvoice    EmailedInvoice? @relation(fields: [crewInvoiceId], references: [id], onDelete: SetNull)
+  // Paid on a crew self-bill (stage 4b part 3)
+  selfBillId     Int?
+  selfBill       CompanyInvoice? @relation("CrewExpenseSelfBill", fields: [selfBillId], references: [id], onDelete: SetNull)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
@@ -5765,6 +5772,10 @@ model CrewPickTime {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
+  // The self-bill that paid this day (stage 4b part 3)
+  selfBillId Int?
+  selfBill   CompanyInvoice? @relation("CrewPickTimeSelfBill", fields: [selfBillId], references: [id], onDelete: SetNull)
+
   @@unique([pickId, date])
   @@index([status])
 }
@@ -5785,4 +5796,22 @@ model CrewPlanMessage {
   sentAt  DateTime      @default(now())
 
   @@index([planId, sentAt])
+}
+
+// Replacing TeamTrack, stage 4b part 2 (7 Dec 2026): a crew member's signature of the self-billing
+// agreement: the exact wording they signed, and whether they were VAT-registered. Every signature kept.
+model CrewSelfBillAgreement {
+  id             Int      @id @default(autoincrement())
+  crewId         Int
+  crew           Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  userId         Int?
+  user           User?    @relation("CrewSelfBillSignedBy", fields: [userId], references: [id], onDelete: SetNull)
+  wording        String
+  wordingVersion String
+  signedName     String
+  signedAt       DateTime @default(now())
+  vatRegistered  Boolean  @default(false)
+  vatNumber      String?
+
+  @@index([crewId, signedAt])
 }

@@ -9,6 +9,7 @@ import { fmtDate } from "@/lib/format";
 import { alertDialog } from "@/components/Dialogs";
 import { rulesLine } from "@/lib/crewPayCardCore";
 import { useCrewHref } from "@/components/CrewBase";
+import SelfBilling from "./SelfBilling";
 
 type CardRow = { id?: number; position: string; dayRate: number; halfDayRate: number | null; hourRate: number | null; overtimeAfter: number | null; overtimeRate: number | null; minHours: number | null; notes: string | null };
 type Ir35Row = { id: number; name: string; discipline: string; status: string | null; reviewedAt: string | null; reviewDue: string | null; state: "needs" | "due" | "current"; stateLabel: string };
@@ -177,6 +178,7 @@ export default function RatesView({ initial }: { initial: RatesData | null }) {
           )}
         </section>
       </div>
+      <SelfBilling />
     </main>
   );
 }

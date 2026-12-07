@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-self-billing",
+  "shippedAt": "2026-12-08T07:00:00Z",
+  "area": "productions",
+  "title": "Crew self-billing: the agreement, and self-bills for each pay day",
+  "summary": "Crew (not freelancers) now sign a self-billing agreement in the crew app. The wording lives under Crew › Rates and IR35, where admins and Finance can change it. It's renewed every 12 months, and changing the wording asks everyone to sign again. In Finance › Crew self-bills, pick a pay day to see each person's confirmed days and approved expenses, plus anything holding them back: no agreement, no rate or no bank details. Then make the self-bills in one go. Each one is an approved purchase invoice from that person, numbered SB-, so it goes on the next payment run and Wise file as usual. Crew see their self-bills under Earnings in the app, and can download each one as a PDF.",
+  "link": "/finance?tab=selfbills"
+ },
+ {
   "key": "productions-sort-sections",
   "shippedAt": "2026-12-08T03:00:00Z",
   "area": "productions",

@@ -74,7 +74,7 @@ export type Production = { id: number; name: string };
 
 export type FinanceInitial = { invoices: Invoice[]; expenses: Expense[]; productions: Production[]; todos: unknown[] } | null;
 
-export type FinanceTab = "sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match" | "emailed" | "owed" | "cashflow" | "payruns" | "sage" | "debtors" | "creditors";
+export type FinanceTab = "sales" | "purchase" | "expenses" | "todo" | "rentals" | "prod-spend" | "match" | "emailed" | "owed" | "cashflow" | "payruns" | "selfbills" | "sage" | "debtors" | "creditors";
 
 // Production Expenses (budget spend)
 export type PSGExpense = {

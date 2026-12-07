@@ -24,6 +24,9 @@ const CLIENT_MODULES = new Set(["productions", "venues"]);
 // Modules a freelancer can access regardless of stored permissions
 const FREELANCER_MODULES = new Set(["productions", "venues", "tasks", "suppliers", "fun", "ask"]);
 
+/** A crew app login's stored permissions: nothing (the crew app checks the person itself). */
+export const CREW_PERMS = JSON.stringify({ modules: [], allProductions: false, entityIds: [] });
+
 export function parsePerms(raw: string | null | undefined): UserPerms {
   if (!raw) return { modules: ["bd", "productions", "crew", "venues", "tasks", "property", "finance", "sales", "marketing", "roadmap", "suppliers", "fun", "ask"], allProductions: true };
   try { return JSON.parse(raw); } catch { return { modules: [], allProductions: false }; }
@@ -44,6 +47,7 @@ export function canAccess(perms: UserPerms | null, module: string, role: string)
   if (role === "admin") return true;
   if (role === "client") return CLIENT_MODULES.has(module);
   if (role === "freelancer") return FREELANCER_MODULES.has(module);
+  if (role === "crew") return false; // crew app logins (stage 3a): only the crew app, never a Hub module
   if (!perms) return false;
   return perms.modules.includes(module);
 }

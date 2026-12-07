@@ -2276,6 +2276,7 @@ model UserInvite {
   productionIds String?
   homeEntityId  Int? // their company (its space becomes their home), set when they accept
   clientId      Int? // client logins: the client company whose builds they sign off
+  crewId        Int? // crew app logins (stage 3a, 7 Dec 2026): the crew directory person this login is for
   expiresAt     DateTime
   usedAt        DateTime?
   createdAt     DateTime  @default(now())

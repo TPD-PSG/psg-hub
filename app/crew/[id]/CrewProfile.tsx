@@ -10,6 +10,7 @@ import { QUAL_KINDS, WORKER_TYPES, WORKS_FOR, type QualKind, type QualState } fr
 import { DISCIPLINES } from "../CrewView";
 import CrewPrivatePanel from "@/components/CrewPrivatePanel";
 import CrewRatesPanel from "@/components/CrewRatesPanel";
+import CrewAppPanel from "@/components/CrewAppPanel";
 
 type Qual = { id: number; kind: string; title: string; number: string | null; issuedAt: string | null; expiresAt: string | null; state: QualState; file: { name: string; mime: string | null } | null; addedBy: string | null };
 export type Profile = {
@@ -242,6 +243,7 @@ export default function CrewProfile({ id, initial }: { id: number; initial: Prof
       </Section>
 
       {/* Private details (stage 1b): locked, logged */}
+      <CrewAppPanel crewId={p.id} canEdit={p.canEdit} />
       <CrewPrivatePanel crewId={p.id} name={p.name} />
       <CrewRatesPanel key={`${p.id}-${p.workerType}`} crewId={p.id} roles={[p.discipline, ...p.skills]} />
 

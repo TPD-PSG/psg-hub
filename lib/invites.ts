@@ -13,12 +13,14 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt
  * The invite email. With a workshop (a staff member added to a company space's Staff), it says who
  * added them and what their login is for; otherwise it's the Hub's general invite.
  */
-export async function sendInviteEmail(name: string, email: string, token: string, opts: { workshop?: string } = {}) {
+export async function sendInviteEmail(name: string, email: string, token: string, opts: { workshop?: string; crew?: boolean } = {}) {
   const baseUrl = process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
   const inviteUrl = `${baseUrl}/invite/${token}`;
   const w = opts.workshop;
-  const subject = w ? `${w} has added you to its team on PSG Hub` : "You've been invited to PSG Hub";
-  const intro = w
+  const subject = opts.crew ? "Your PSG crew app login" : w ? `${w} has added you to its team on PSG Hub` : "You've been invited to PSG Hub";
+  const intro = opts.crew
+    ? "Production Solutions Group has set you up on the PSG crew app. With your login you'll see your shifts and offers in one place, accept work, and find where to go and who to report to. Click the button below to set your password and get started."
+    : w
     ? `${esc(w)} has added you to its team on PSG Hub. With your login you'll see the builds you're booked on and their pieces, the workshop's noticeboard and safety information, all in one place. Click the button below to set your password and get started.`
     : "You've been invited to join PSG Hub. Click the button below to set your password and get started.";
   await sendEmail({
@@ -36,7 +38,7 @@ export async function sendInviteEmail(name: string, email: string, token: string
               ${intro}
             </p>
             <a href="${inviteUrl}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 28px;border-radius:6px;font-size:14px;font-weight:600">
-              ${w ? "Set up your login" : "Accept Invitation"}
+              ${w || opts.crew ? "Set up your login" : "Accept Invitation"}
             </a>
             <p style="margin:24px 0 0;font-size:12px;color:rgba(255,255,255,0.4)">
               This link expires in ${INVITE_DAYS} days. If you weren't expecting this invitation, you can ignore this email.

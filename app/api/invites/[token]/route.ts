@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { safeJson } from "@/lib/parse";
 import { currentTerms } from "@/lib/terms";
+import { CREW_PERMS } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -60,13 +61,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
         email: invite.email,
         role: invite.role,
         passwordHash,
-        permissions: invite.permissions ?? null,
+        // A crew app login never gets Hub modules, whatever the invite says (stage 3a)
+        permissions: invite.role === "crew" ? CREW_PERMS : invite.permissions ?? null,
         // Their company and (for client logins) client company, if still there
         homeEntityId: invite.homeEntityId && (await tx.entity.count({ where: { id: invite.homeEntityId } })) ? invite.homeEntityId : null,
         clientId: invite.clientId && (await tx.client.count({ where: { id: invite.clientId } })) ? invite.clientId : null,
       },
     });
     await tx.userInvite.update({ where: { token }, data: { usedAt: new Date() } });
+    // Crew app login: link it to their crew directory record (if nobody else has it)
+    if (invite.role === "crew" && invite.crewId) await tx.crew.updateMany({ where: { id: invite.crewId, userId: null }, data: { userId: user.id } });
     if (terms) await tx.termsAcceptance.create({ data: { userId: user.id, version: terms.version, via: "signup" } });
     for (const p of productions) {
       await tx.productionTeam.upsert({

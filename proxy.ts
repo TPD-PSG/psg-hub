@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import { parsePerms, canAccess, FINANCE_VIEW_ONLY_MESSAGE } from "@/lib/permissions";
+import { crewMayOpen } from "@/lib/crewAppCore";
 
 // Which module each API area belongs to. `read` lists modules that may also GET it
 // (e.g. a production's budget picks a client from BD). "staff" = admin or member only.
@@ -125,6 +126,14 @@ export const proxy = auth((req) => {
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Crew app logins (stage 3a, 7 Dec 2026) open only the crew app, their notifications and the terms:
+  // every other page goes to the crew app, every other API is refused. (Their offer, booking and
+  // details links are public above and check their own tokens.)
+  if ((req.auth?.user as { role?: string } | undefined)?.role === "crew" && !crewMayOpen(pathname)) {
+    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Your account doesn't have access to this area" }, { status: 403 });
+    return NextResponse.redirect(new URL("/crew-app", req.url));
   }
 
   if (pathname.startsWith("/api/") && moduleDenied(pathname, req.method, (req.auth?.user ?? {}) as { role?: string; permissions?: string | null })) {

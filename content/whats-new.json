@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-app-logins",
+  "shippedAt": "2026-12-08T01:00:00Z",
+  "area": "productions",
+  "title": "The crew app: logins and shifts",
+  "summary": "Crew and freelancers can now have their own crew app login. On someone's crew profile, press Invite to the crew app: they get an email to set a password (or a link to copy). Their login opens the crew app and nothing else in the Hub. In the app, Shifts lists their crew bookings still to come, with Accept (or I can hold the dates) and I can't do it on anything waiting for an answer, and each one opens where to go, who to report to and the info pack. Me shows their details. It installs on a phone like the Hub. Private links keep working for anyone without the app.",
+  "link": "/crew"
+ },
+ {
   "key": "crewing-home",
   "shippedAt": "2026-12-08T00:00:00Z",
   "area": "productions",

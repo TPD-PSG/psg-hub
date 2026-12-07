@@ -2,7 +2,7 @@
 
 // Pages that work by a link or a QR code, without the Hub around them, never wait for the terms
 // (audit 1 Dec): the on-site incident form, crew offers, designer links, invites and the terms page.
-const OPEN_PAGES = ["/report-incident/", "/crew-offer/", "/join-crew", "/crew-details/", "/coster/", "/designer-link/", "/invite/", "/toolbox-talk", "/terms", "/login"];
+const OPEN_PAGES = ["/report-incident/", "/crew-offer/", "/crew-booking/", "/join-crew", "/crew-details/", "/coster/", "/designer-link/", "/invite/", "/toolbox-talk", "/terms", "/login"];
 
 // Shown instead of the Hub to someone who hasn't agreed to the current terms and conditions (new
 // terms, or an account from before there were any). Tick to say they've read them, then agree to

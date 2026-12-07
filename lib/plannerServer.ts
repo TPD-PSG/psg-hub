@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { parseRun } from "@/lib/crewRun";
 import { LEAVE_KIND, type LeaveKind } from "@/lib/leave";
 import { clashesWith, clashSentence, type PlanItem } from "@/lib/planner";
+import { readPlan } from "@/lib/crewPlanCore";
+import { BUSY, datesOf, readIds } from "@/lib/crewPickCore";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const at = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -17,6 +19,27 @@ const inRange = (days: string[] | null, from: string, to: string) => !days || da
 /** Which companies' work this viewer may see (null = all). */
 type Scope = number[] | null;
 const prodScope = (limit: Scope) => (limit ? { production: { entityId: { in: limit } } } : {});
+
+/**
+ * Crew bookings (Replacing TeamTrack, stage 2b): people pencilled or booked on a crew booking, on its
+ * days. Bookings of companies the viewer can't see still count for clashes elsewhere (limit null).
+ */
+async function planPickItems(key: "crewId" | "userId", ids: number[] | null, from: string, to: string, limit: Scope) {
+  const picks = await prisma.crewPlanPick.findMany({
+    where: { status: { in: BUSY }, [key]: ids ? { in: ids } : { not: null }, plan: { isTemplate: false, status: { not: "cancelled" }, ...(limit ? { OR: [{ entityId: null }, { entityId: { in: limit } }] } : {}) } },
+    select: { id: true, crewId: true, userId: true, roleId: true, dayIds: true, status: true, plan: { select: { id: true, name: true, content: true } } },
+  });
+  const out: { who: number; item: PlanItem }[] = [];
+  for (const k of picks) {
+    const content = readPlan(k.plan.content);
+    const days = datesOf(content, readIds(k.dayIds)).sort().filter(d => d >= from && d <= to);
+    if (!days.length) continue;
+    const role = content.roles.find(r => r.id === k.roleId)?.role ?? null;
+    out.push({ who: (key === "crewId" ? k.crewId : k.userId)!, item: { id: `cpk${k.id}`, kind: "crew", label: k.plan.name, sub: [role, k.status === "pencil" ? "pencil" : null].filter(Boolean).join(" · ") || null,
+      href: `/crew/bookings/${k.plan.id}`, from: days[0], to: days[days.length - 1], days, group: `cp${k.plan.id}`, pending: k.status === "pencil" } });
+  }
+  return out;
+}
 
 /** Staff: show assignments and leave (leave of anyone; its note stays private). */
 export async function staffItems(userIds: number[] | null, from: string, to: string, limit: Scope, opts: { exceptAssignment?: number } = {}) {
@@ -29,6 +52,7 @@ export async function staffItems(userIds: number[] | null, from: string, to: str
   ]);
   const out = new Map<number, PlanItem[]>();
   const add = (k: number, it: PlanItem) => { const l = out.get(k) ?? []; l.push(it); out.set(k, l); };
+  for (const it of await planPickItems("userId", userIds, from, to, limit)) add(it.who, it.item);
   for (const a of assign) add(a.userId, { id: `sa${a.id}`, kind: "show", label: a.production.name, sub: [a.activityType, a.tourStop?.venue.name].filter(Boolean).join(" · ") || null,
     href: `/productions/${a.production.id}?section=schedule`, from: iso(a.startDate), to: iso(a.endDate), group: `p${a.production.id}`, color: a.production.color });
   for (const l of leave) add(l.userId, { id: `lv${l.id}`, kind: "leave", label: LEAVE_KIND[l.kind as LeaveKind] ?? "Leave", sub: [l.startHalf ? "from midday" : null, l.endHalf ? "to midday" : null].filter(Boolean).join(", ") || null,
@@ -48,6 +72,7 @@ export async function crewItems(crewIds: number[] | null, from: string, to: stri
   ]);
   const out = new Map<number, PlanItem[]>();
   const add = (k: number, it: PlanItem) => { if (!inRange(it.days ?? null, from, to) || it.to < from) return; const l = out.get(k) ?? []; l.push(it); out.set(k, l); };
+  for (const it of await planPickItems("crewId", crewIds, from, to, limit)) add(it.who, it.item);
   for (const p of pcs) {
     const days = runDates(p.runDays);
     add(p.crewId, { id: `pc${p.id}`, kind: "show", label: p.production.name, sub: p.role, href: `/productions/${p.production.id}?section=crew`,

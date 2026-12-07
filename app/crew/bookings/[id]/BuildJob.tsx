@@ -4,7 +4,8 @@
 // venue, company, PM, status; the job number comes from what it's linked to). Step 2, the crew plan:
 // roles down the side, days across (it scrolls sideways), each cell a headcount with call and finish
 // times; click a cell for night or split shifts, notes and kit. The summary on the right updates as you
-// go, with warnings (never blocks) for short rest and long days. Picking people and sending come next.
+// go, with warnings (never blocks) for short rest and long days. Steps 3 and 4, picking people and
+// sending (stage 2b), are in PickPeople.tsx.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,6 +17,7 @@ import {
   type Cell, type PlanContent, type PlanStatus, type RoleRate, type RoleType,
 } from "@/lib/crewPlanCore";
 import { STATUS_CHIP } from "../BookingsView";
+import PickPeople from "./PickPeople";
 
 type Ref = { id: number; name: string } | null;
 type Plan = {
@@ -52,8 +54,8 @@ function Steps({ template }: { template: boolean }) {
   return (
     <ol className="flex flex-wrap gap-x-5 gap-y-2 m-0 p-0 list-none text-sm" aria-label="Steps">
       {steps.map((s, i) => (
-        <li key={s} className="flex items-center gap-2" style={i < 2 ? { color: "white" } : muted} title={i >= 2 ? "Coming in the next part" : undefined}>
-          <span className="w-6 h-6 rounded-full border flex items-center justify-center text-xs" style={{ borderColor: i < 2 ? "#93c5fd" : "var(--psg-card-border)" }}>{i + 1}</span>{s}{i >= 2 && <span className="text-xs">(next part)</span>}
+        <li key={s} className="flex items-center gap-2 text-white">
+          <span className="w-6 h-6 rounded-full border flex items-center justify-center text-xs" style={{ borderColor: "#93c5fd" }}>{i + 1}</span>{i >= 2 ? <a href="#people" className="hover:underline">{s}</a> : s}
         </li>
       ))}
     </ol>
@@ -194,7 +196,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
           <label className="block text-xs flex-1 min-w-[12rem]" style={muted}>Template name<input autoFocus value={tplName} maxLength={120} onChange={e => setTplName(e.target.value)} placeholder="e.g. Tour get-in and get-out" className={inp} style={field} /></label>
           <button onClick={makeTemplate} className="px-3 py-2 rounded text-sm text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Save template</button>
           <button onClick={() => setTplOpen(false)} className="text-sm" style={muted}>Cancel</button>
-          <p className="w-full text-xs m-0" style={muted}>Keeps the roles, day labels, times, notes and kit; not the dates, links or (later) the people.</p>
+          <p className="w-full text-xs m-0" style={muted}>Keeps the roles, day labels, times, notes and kit; not the dates, links or people.</p>
         </div>
       )}
       {error && <p role="alert" className="text-sm text-red-300 m-0">{error}</p>}
@@ -244,7 +246,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
                 </select>
               </label>
               <p className="text-xs m-0" style={muted}>Job number: <span className="text-white">{plan.number ?? "comes from the show's job, hire or build once linked"}</span></p>
-              <p className="text-xs m-0" style={muted}>Crew chief: picked with the people (next part). The Crew Chief role is always on the plan.</p>
+              <p className="text-xs m-0" style={muted}>Crew chief: picked in step 3 below. The Crew Chief role is always on the plan.</p>
               <label className="block text-xs" style={muted}>Quoted for crew (£)<input value={d.quoted} disabled={!edit} inputMode="decimal" onChange={e => setDet({ quoted: e.target.value })} placeholder="To compare with the rate card" className={inp} style={field} /></label>
             </>
           )}
@@ -414,6 +416,11 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
           <p className="text-xs m-0" style={muted}>Costs use the rate card; someone&apos;s own rate applies once they&apos;re picked. Shifts of {HALF_DAY_HOURS} hours or less cost a half day.</p>
         </section>
       </div>
+      {!tpl && (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
+          <PickPeople key={plan.updatedAt} planId={plan.id} content={plan.content} dirty={dirty} cancelled={plan.status === "cancelled"} />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,33 @@
+// Replacing TeamTrack, stage 2b: send a crew booking to the people picked, as a pencil (hold the dates)
+// or confirmed. Each gets an email with their private link (and a notification on their Hub login);
+// every message goes in the sent log. The proxy lets only the Crew area send.
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { crewUser } from "@/lib/crewPeople";
+import { readPlan } from "@/lib/crewPlanCore";
+import { canSend } from "@/lib/crewPickCore";
+import { PICK_INCLUDE, findPlan, peopleView, tellPick } from "@/lib/crewPicks";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const u = await crewUser();
+  if ("error" in u) return u.error;
+  const p = await findPlan(ctx);
+  if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  if (b.as !== "pencil" && b.as !== "confirmed") return NextResponse.json({ error: "Send as a pencil or confirmed" }, { status: 400 });
+  const as = b.as;
+  const ids = Array.isArray(b.pickIds) ? b.pickIds.map(Number).filter(n => Number.isInteger(n)) : [];
+  if (!ids.length) return NextResponse.json({ error: "Tick who to send to" }, { status: 400 });
+  if (p.status === "cancelled") return NextResponse.json({ error: "This booking is cancelled" }, { status: 409 });
+  const picks = await prisma.crewPlanPick.findMany({ where: { id: { in: ids }, planId: p.id }, include: PICK_INCLUDE });
+  const skipped: string[] = [];
+  const sent: { id: number; channel: string }[] = [];
+  for (const k of picks) {
+    if (!canSend(k.status, as)) { skipped.push(k.crew?.name ?? k.user?.name ?? "Someone"); continue; }
+    const fresh = await prisma.crewPlanPick.update({ where: { id: k.id }, data: { status: as, toldAt: new Date(), ...(k.status !== as ? { answer: null, answeredAt: null } : {}) }, include: PICK_INCLUDE });
+    sent.push({ id: k.id, channel: await tellPick(as, fresh, p, u.userId || null) });
+  }
+  return NextResponse.json({ sent, skipped, ...(await peopleView(p.id, readPlan(p.content))) });
+}

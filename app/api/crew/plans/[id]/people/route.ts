@@ -1,0 +1,54 @@
+// Replacing TeamTrack, stage 2b: the people on a crew booking. GET the picks, open places, the crew
+// chief and the sent log; POST picks someone for a role (warns first if they can't work or are busy
+// elsewhere: send confirmClash to pick anyway). The proxy lets only the Crew area write here.
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { crewUser } from "@/lib/crewPeople";
+import { readPlan } from "@/lib/crewPlanCore";
+import { FILLS, cleanDays, hotelDefault } from "@/lib/crewPickCore";
+import { findPlan, newPickToken, peopleView, pickWarning } from "@/lib/crewPicks";
+
+export const dynamic = "force-dynamic";
+type Ctx = { params: Promise<{ id: string }> };
+
+export async function GET(_req: NextRequest, ctx: Ctx) {
+  const u = await crewUser();
+  if ("error" in u) return u.error;
+  const p = await findPlan(ctx);
+  if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({ ...(await peopleView(p.id, readPlan(p.content))), canEdit: u.canEdit });
+}
+
+export async function POST(req: NextRequest, ctx: Ctx) {
+  const u = await crewUser();
+  if ("error" in u) return u.error;
+  const p = await findPlan(ctx);
+  if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const content = readPlan(p.content);
+  const role = content.roles.find(r => r.id === b.roleId);
+  if (!role) return NextResponse.json({ error: "Pick a role on the plan (save the plan first if it's new)" }, { status: 400 });
+  const crewId = Number(b.crewId), userId = Number(b.userId);
+  let who: { crewId?: number; userId?: number }, type: string;
+  if (Number.isInteger(crewId) && crewId > 0) {
+    const c = await prisma.crew.findUnique({ where: { id: crewId }, select: { workerType: true } });
+    if (!c) return NextResponse.json({ error: "That person isn't in the crew directory" }, { status: 400 });
+    who = { crewId }; type = c.workerType === "crew" ? "crew" : "freelancer";
+  } else if (Number.isInteger(userId) && userId > 0) {
+    const s = await prisma.user.findFirst({ where: { id: userId, role: { in: ["admin", "member"] }, deactivatedAt: null }, select: { id: true } });
+    if (!s) return NextResponse.json({ error: "Only PSG staff can be picked from the staff list" }, { status: 400 });
+    who = { userId }; type = "staff";
+  } else return NextResponse.json({ error: "Pick someone" }, { status: 400 });
+  const days = cleanDays(content, role.id, b.dayIds);
+  if ("error" in days) return NextResponse.json({ error: days.error }, { status: 400 });
+  const already = await prisma.crewPlanPick.findFirst({ where: { planId: p.id, roleId: role.id, ...who, status: { in: FILLS } }, select: { id: true } });
+  if (already) return NextResponse.json({ error: "They're already picked for this role" }, { status: 409 });
+  if (b.confirmClash !== true) {
+    const warn = await pickWarning(who, content, days.data, p.id);
+    if (warn) return NextResponse.json({ clash: true, clashes: warn, error: `They ${warn.join("; ")}. Pick anyway?` }, { status: 409 });
+  }
+  const made = await prisma.crewPlanPick.create({
+    data: { planId: p.id, roleId: role.id, ...who, dayIds: JSON.stringify(days.data), status: "quote", hotel: hotelDefault(type), token: newPickToken(), createdById: u.userId || null },
+  });
+  return NextResponse.json({ id: made.id, ...(await peopleView(p.id, content)) }, { status: 201 });
+}

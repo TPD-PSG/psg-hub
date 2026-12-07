@@ -4,7 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { crewUser } from "@/lib/crewPeople";
 import { myCompanyLimit, inScope } from "@/lib/companyScope";
-import { cleanPlan, isPlanStatus } from "@/lib/crewPlanCore";
+import { cleanPlan, isPlanStatus, readPlan } from "@/lib/crewPlanCore";
+import { FILLS } from "@/lib/crewPickCore";
 import { loadPlan, planEntity, planInScope, planView, rateMap, roleRates } from "@/lib/crewPlans";
 
 export const dynamic = "force-dynamic";
@@ -73,6 +74,15 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   if ("content" in b) {
     const c = cleanPlan(b.content, { template: p.isTemplate });
     if ("error" in c) return NextResponse.json({ error: c.error }, { status: 400 });
+    // People picked for a role keep it on the plan: let them go first (stage 2b)
+    if (!p.isTemplate) {
+      const held = await prisma.crewPlanPick.findMany({ where: { planId: p.id, status: { in: FILLS } }, select: { roleId: true } });
+      const gone = [...new Set(held.map(h => h.roleId))].filter(id => !c.data.roles.some(r => r.id === id));
+      if (gone.length) {
+        const names = readPlan(p.content).roles.filter(r => gone.includes(r.id)).map(r => r.role);
+        return NextResponse.json({ error: `People are picked for ${names.join(", ") || "a role you took off"}: release or remove them first` }, { status: 409 });
+      }
+    }
     data.content = JSON.stringify(c.data);
   }
   await prisma.crewPlan.update({ where: { id: p.id }, data });

@@ -18,6 +18,9 @@ model User {
   crewPlansPm             CrewPlan[]           @relation("CrewPlanPm")
   crewPlansMade           CrewPlan[]           @relation("CrewPlanBy")
   crewPlansUpdated        CrewPlan[]           @relation("CrewPlanUpdatedBy")
+  crewPlanPicksStaff      CrewPlanPick[]       @relation("CrewPlanPickStaff")
+  crewPlanPicksMade       CrewPlanPick[]       @relation("CrewPlanPickBy")
+  crewPlanMessagesSent    CrewPlanMessage[]    @relation("CrewPlanMessageBy")
   crewPersonRatesSet      CrewPersonRate[]     @relation("CrewPersonRateBy")
   workingTimeOptOuts      WorkingTimeOptOut[]  @relation("WorkingTimeOptOutUser")
   optOutsRecorded         WorkingTimeOptOut[]  @relation("WorkingTimeOptOutBy")
@@ -502,6 +505,7 @@ model Crew {
   skills             String              @default("[]")
   qualifications     CrewQualification[]
   unavailable        CrewUnavailable[]
+  planPicks          CrewPlanPick[] // Replacing TeamTrack, stage 2b: picked on crew bookings
   // Stage 1b: the supplier record Finance pays them through (bank details live there, encrypted)
   supplierId         Int?                @unique
   supplier           Supplier?           @relation("CrewSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
@@ -5668,7 +5672,62 @@ model CrewPlan {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
+  picks    CrewPlanPick[]
+  messages CrewPlanMessage[]
+
   @@index([productionId])
   @@index([hireId])
   @@index([isTemplate, updatedAt])
+}
+
+// Replacing TeamTrack, stage 2b (7 Dec 2026): a person picked for a role on a crew booking: someone
+// from the crew directory (crewId) or a member of staff (userId). dayIds: the plan's days they work
+// (JSON list). status: quote (not told) | pencil | confirmed | sheet_sent | times_confirmed | declined |
+// released. hotel defaults by worker type: freelancer booked, crew none, staff own arrangements.
+// token: their private link /crew-booking/<token>, where they accept or say they can't do it.
+model CrewPlanPick {
+  id          Int               @id @default(autoincrement())
+  planId      Int
+  plan        CrewPlan          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  roleId      String
+  crewId      Int?
+  crew        Crew?             @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  userId      Int?
+  user        User?             @relation("CrewPlanPickStaff", fields: [userId], references: [id], onDelete: Cascade)
+  dayIds      String            @default("[]")
+  status      String            @default("quote")
+  hotel       String            @default("none") // booked | none | own
+  hotelNote   String?
+  token       String            @unique
+  toldAt      DateTime? // last sent to them
+  answer      String? // accepted | declined
+  answeredAt  DateTime?
+  reply       String?
+  createdById Int?
+  createdBy   User?             @relation("CrewPlanPickBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  messages    CrewPlanMessage[]
+
+  @@index([planId])
+  @@index([crewId])
+  @@index([userId])
+}
+
+// Stage 2b: every message about a crew booking, for its sent log: who it went to, how, and what.
+model CrewPlanMessage {
+  id      Int           @id @default(autoincrement())
+  planId  Int
+  plan    CrewPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  pickId  Int?
+  pick    CrewPlanPick? @relation(fields: [pickId], references: [id], onDelete: SetNull)
+  kind    String // pencil | confirmed | changed | released | accepted | declined
+  channel String // email | hub | email+hub | none (no way to reach them: tell them yourself)
+  toText  String? // the name and address it went to
+  subject String
+  byId    Int?
+  by      User?         @relation("CrewPlanMessageBy", fields: [byId], references: [id], onDelete: SetNull)
+  sentAt  DateTime      @default(now())
+
+  @@index([planId, sentAt])
 }

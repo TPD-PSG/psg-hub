@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-bookings-pick-and-send",
+  "shippedAt": "2026-12-07T22:00:00Z",
+  "area": "productions",
+  "title": "Crew bookings: pick people and send",
+  "summary": "Each crew booking now has steps 3 and 4. Pick people for each role from the crew directory (or staff for a staff role): the list shows who does the role, whose tickets and insurance are in date, who can't work, and who's already on other work those days. Picking someone busy warns you first but never stops you. Set each person's days, status (Quote, Pencil, Confirmed, Sheet sent, Times confirmed) and hotel, which starts as booked for freelancers, none for crew and own arrangements for staff. The Crew Chief shows at the top. Send as a pencil or confirmed: each person gets an email with their own link (and a notification if they have a Hub login) showing their days, times, where, what to wear, the crew chief and hotel, where they accept or say they can't. If they can't, the place opens again and the PM is told. Every message is in the booking's sent log, and people on bookings now show as busy in clash warnings and the planner.",
+  "link": "/crew/bookings"
+ },
+ {
   "key": "crew-bookings-build-a-job",
   "shippedAt": "2026-12-07T20:00:00Z",
   "area": "productions",

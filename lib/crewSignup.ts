@@ -9,6 +9,7 @@ import { notify } from "@/lib/clientPortal";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { confirmOpen, DETAILS_DAYS, SIGNUP_TYPES, type SignupInput, type SignupType } from "@/lib/crewSignupCore";
 import type { DirectoryType } from "@/lib/crewCore";
+import { levelName, readGrades } from "@/lib/skillsCore";
 
 const ORIGIN = () => (process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group").replace(/\/$/, "");
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -24,10 +25,10 @@ async function mail(to: string, subject: string, paras: string[], button?: { hre
 }
 
 /** Saves a sign-up and emails the confirm link. Someone already waiting with that email is updated, not doubled. */
-export async function submitSignup(s: SignupInput, ip: string | null) {
+export async function submitSignup(s: SignupInput, ip: string | null, selfGrades: Record<number, number> = {}) {
   await clearUnconfirmed().catch(() => {});
   const had = await prisma.crewSignup.findFirst({ where: { email: s.email, status: "pending" }, orderBy: { createdAt: "desc" } });
-  const data = { ...s, skills: JSON.stringify(s.skills), ip, token: newToken(), confirmedAt: had?.confirmedAt ?? null, createdAt: new Date() };
+  const data = { ...s, skills: JSON.stringify(s.skills), selfGrades: JSON.stringify(selfGrades), ip, token: newToken(), confirmedAt: had?.confirmedAt ?? null, createdAt: new Date() };
   const row = had ? await prisma.crewSignup.update({ where: { id: had.id }, data }) : await prisma.crewSignup.create({ data });
   await mail(s.email, "Confirm your details for PSG crew", [
     `Hi ${s.name.split(/\s+/)[0]},`,
@@ -50,7 +51,7 @@ export async function confirmSignup(token: string): Promise<"confirmed" | "alrea
 }
 
 export const SIGNUP_SELECT = {
-  id: true, name: true, email: true, phone: true, discipline: true, skills: true, workerType: true, worksFor: true, company: true, basedIn: true,
+  id: true, name: true, email: true, phone: true, discipline: true, skills: true, selfGrades: true, workerType: true, worksFor: true, company: true, basedIn: true,
   message: true, confirmedAt: true, createdAt: true,
 } as const;
 
@@ -58,12 +59,18 @@ export const SIGNUP_SELECT = {
 export async function waitingSignups() {
   const rows = await prisma.crewSignup.findMany({ where: { status: "pending", confirmedAt: { not: null } }, select: SIGNUP_SELECT, orderBy: { confirmedAt: "asc" } });
   const emails = [...new Set(rows.map(r => r.email))];
+  // Their own grades, by skill name (best first), for whoever decides
+  const names = new Map((await prisma.skill.findMany({ select: { id: true, name: true } })).map(k => [k.id, k.name]));
   const known = emails.length ? await prisma.crew.findMany({ where: { email: { in: emails } }, select: { id: true, name: true, email: true } }) : [];
   return rows.map(r => {
     let skills: string[] = [];
     try { skills = JSON.parse(r.skills); } catch { /* none */ }
     const dup = known.find(k => (k.email ?? "").toLowerCase() === r.email);
-    return { ...r, skills, typeLabel: SIGNUP_TYPES[r.workerType as SignupType] ?? r.workerType, already: dup ? { id: dup.id, name: dup.name } : null };
+    const grades = Object.entries(readGrades(r.selfGrades)).filter(([id]) => names.has(Number(id)))
+      .map(([id, lv]) => ({ skill: names.get(Number(id))!, level: levelName(lv), n: lv })).sort((a, b) => b.n - a.n || a.skill.localeCompare(b.skill))
+      .map(({ skill, level }) => ({ skill, level }));
+    const { selfGrades: _g, ...rest } = r; void _g;
+    return { ...rest, skills, grades, typeLabel: SIGNUP_TYPES[r.workerType as SignupType] ?? r.workerType, already: dup ? { id: dup.id, name: dup.name } : null };
   });
 }
 export const waitingCount = () => prisma.crewSignup.count({ where: { status: "pending", confirmedAt: { not: null } } });
@@ -76,7 +83,7 @@ export async function approveSignup(id: number, userId: number, workerType: Dire
   const crew = await prisma.crew.create({
     data: {
       name: row.name, discipline: row.discipline, email: row.email, phone: row.phone, company: row.company,
-      workerType, isFreelance: workerType === "freelancer", worksFor: row.worksFor, skills: row.skills,
+      workerType, isFreelance: workerType === "freelancer", worksFor: row.worksFor, skills: row.skills, selfGrades: row.selfGrades,
       notes: [row.basedIn ? `Based in ${row.basedIn}.` : null, row.message ? `When they signed up: ${row.message}` : null].filter(Boolean).join("\n") || null,
       detailsToken, detailsUntil: new Date(Date.now() + DETAILS_DAYS * 86_400_000),
     },

@@ -10,6 +10,7 @@ import CrewPayDays from "@/components/CrewPayDays";
 import CrewPrivateViewers from "@/components/CrewPrivateViewers";
 import CrewSignups from "@/components/CrewSignups";
 import { WORKER_TYPES, WORKS_FOR, readSkills, type DirectoryType, type WorksFor } from "@/lib/crewCore";
+import { LEVELS } from "@/lib/skillsCore";
 import { useCrewHref } from "@/components/CrewBase";
 
 export type CrewMember = {
@@ -74,6 +75,12 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
   const [search, setSearch] = useState(initialSearch);
   const [filterDiscipline, setFilterDiscipline] = useState("All");
   const [filterType, setFilterType] = useState("all");
+  // Skill ratings (7 Dec 2026): find people rated at a level or above for a skill
+  const [skillGroups, setSkillGroups] = useState<{ id: number; name: string; skills: { id: number; name: string }[] }[]>([]);
+  const [levels, setLevels] = useState<Record<number, Record<number, number>>>({});
+  const [filterSkill, setFilterSkill] = useState(0);
+  const [minLevel, setMinLevel] = useState(1);
+  useEffect(() => { fetch("/api/crew/skills?levels=1").then(r => r.json()).then(d => { if (d.groups) { setSkillGroups(d.groups); setLevels(d.levels ?? {}); } }).catch(() => {}); }, []);
   const [showForm, setShowForm] = useState(false);
   const [editMember, setEditMember] = useState<CrewMember | null>(null);
   const [form, setForm] = useState<typeof BLANK & { id?: number }>(BLANK);
@@ -130,7 +137,8 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
     const matchSearch = !search || m.name.toLowerCase().includes(q) || m.discipline.toLowerCase().includes(q) || (m.company ?? "").toLowerCase().includes(q) || readSkills(m.skills).some(s => s.toLowerCase().includes(q));
     const matchDiscipline = filterDiscipline === "All" || m.discipline === filterDiscipline;
     const matchType = filterType === "all" || typeOf(m) === filterType || (filterType === "tws" && (m.worksFor === "tws" || m.worksFor === "both"));
-    return matchSearch && matchDiscipline && matchType;
+    const matchSkill = !filterSkill || (levels[m.id]?.[filterSkill] ?? 0) >= minLevel;
+    return matchSearch && matchDiscipline && matchType && matchSkill;
   });
 
   const expiredCount = crew.filter((m) => isExpired(m.insuranceExpiry)).length;
@@ -165,6 +173,10 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
       <Link href={h("/crew/rates")} className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm hover:opacity-90" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
         <span className="font-semibold text-white">Rates and IR35</span>
         <span style={{ color: "var(--psg-muted)" }}>Rate card by role, own rates, freelancers&apos; IR35 →</span>
+      </Link>
+      <Link href={h("/crew/skills")} className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm hover:opacity-90" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+        <span className="font-semibold text-white">Skills list</span>
+        <span style={{ color: "var(--psg-muted)" }}>The skills everyone is rated on, in groups →</span>
       </Link>
       <Link href={h("/crew/import")} className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm hover:opacity-90" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
         <span className="font-semibold text-white">Import from TeamTrack</span>
@@ -207,6 +219,19 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
           <option value="crew">Crew only</option>
           <option value="tws">TWS people</option>
         </select>
+        {skillGroups.length > 0 && (
+          <>
+            <select aria-label="Skill" className={inp + " w-auto"} style={inpStyle} value={filterSkill} onChange={(e) => setFilterSkill(Number(e.target.value))}>
+              <option value={0}>Any skill</option>
+              {skillGroups.map(g => <optgroup key={g.id} label={g.name}>{g.skills.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</optgroup>)}
+            </select>
+            {filterSkill > 0 && (
+              <select aria-label="At least" className={inp + " w-auto"} style={inpStyle} value={minLevel} onChange={(e) => setMinLevel(Number(e.target.value))}>
+                {LEVELS.slice(1).map((l, i) => <option key={l} value={i + 1}>{l} or above</option>)}
+              </select>
+            )}
+          </>
+        )}
       </div>
 
       {/* Crew table */}

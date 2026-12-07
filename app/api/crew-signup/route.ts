@@ -5,10 +5,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { looksLikeBot } from "@/lib/marketingLeadCore";
 import { readSignup, SIGNUPS_PER_HOUR } from "@/lib/crewSignupCore";
 import { submitSignup } from "@/lib/crewSignup";
+import { cleanGrades } from "@/lib/skillsCore";
+import { activeSkillIds, skillList } from "@/lib/skills";
 
 export const dynamic = "force-dynamic";
 const sent = new Map<string, number[]>();
 const DONE = { ok: true, message: "Nearly there: check your email and tap the link to confirm it's you." };
+
+/** The skill list, so people can grade themselves (names only; 7 Dec 2026). */
+export async function GET() {
+  return NextResponse.json({ groups: (await skillList()).map(g => ({ name: g.name, skills: g.skills.map(k => ({ id: k.id, name: k.name })) })).filter(g => g.skills.length) });
+}
 
 export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({}));
@@ -20,7 +27,9 @@ export async function POST(req: NextRequest) {
   if (recent.length >= SIGNUPS_PER_HOUR) return NextResponse.json({ error: "Thanks, we've had a few from you already. Try again in an hour." }, { status: 429 });
   const r = readSignup(b);
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: 400 });
+  const grades = cleanGrades(b.grades, await activeSkillIds());
+  if ("error" in grades) return NextResponse.json({ error: grades.error }, { status: 400 });
   sent.set(ip, [...recent, now]);
-  await submitSignup(r.signup, ip === "unknown" ? null : ip);
+  await submitSignup(r.signup, ip === "unknown" ? null : ip, grades);
   return NextResponse.json(DONE, { status: 201 });
 }

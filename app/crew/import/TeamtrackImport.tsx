@@ -11,8 +11,8 @@ type Row = {
   line: number; teamtrackId: number; name: string; email: string | null; phone: string | null; workerType: "crew" | "freelancer"; discipline: string;
   jobs: number; lastUsed: string | null; problems: string[]; action: "new" | "update" | "same"; matchedOn: string | null; changes: string[];
 };
-type Summary = { rows: number; new: number; update: number; same: number; skipped: number; toCheck: number; crew: number; freelancers: number };
-type Report = { summary: Summary; rows: Row[]; skipped: { line: number; why: string }[] };
+type Summary = { skills?: number; skillsToAdd?: number; ratings?: number; rows: number; new: number; update: number; same: number; skipped: number; toCheck: number; crew: number; freelancers: number };
+type Report = { summary: Summary; rows: Row[]; skipped: { line: number; why: string }[]; skills?: { name: string; skillId: number | null; addAs: string | null }[] };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
@@ -54,7 +54,7 @@ export default function TeamtrackImport() {
       <div>
         <Link href="/crew" className="text-sm" style={muted}>← Crew</Link>
         <h1 className="text-2xl font-bold text-white mt-1">Import from TeamTrack</h1>
-        <p className="text-sm mt-1" style={muted}>Choose TeamTrack&apos;s freelancer export (CSV). You&apos;ll see a dry run first: who&apos;s new, who&apos;s already here and anything to check. &quot;Crew&quot; come in as crew; Production Carp and Production Electrics as freelancers. Nothing already in the Hub is overwritten. Rates come from the rate card, and tickets are added in the crew app.</p>
+        <p className="text-sm mt-1" style={muted}>Choose TeamTrack&apos;s freelancer export (CSV). You&apos;ll see a dry run first: who&apos;s new, who&apos;s already here and anything to check. &quot;Crew&quot; come in as crew; Production Carp and Production Electrics as freelancers. Nothing already in the Hub is overwritten. If the export has skills, their ratings and skill notes come too (gaps only), and skills the Hub hasn&apos;t got go in a &quot;From TeamTrack&quot; group on the <Link href="/crew/skills" className="underline">skills list</Link> to sort later. Rates come from the rate card, and tickets are added in the crew app.</p>
       </div>
 
       <label className="block rounded-lg border p-4 text-sm cursor-pointer" style={card}>
@@ -78,6 +78,12 @@ export default function TeamtrackImport() {
               <div key={k as string} className="rounded-lg border p-3" style={card}><div className="text-xs" style={muted}>{k}</div><div className="text-2xl font-bold text-white">{v}</div><div className="text-xs" style={muted}>{line}</div></div>
             ))}
           </div>
+          {!!s.skills && (
+            <div className="rounded-lg border p-3 text-sm" style={card}>
+              <p className="text-white m-0"><strong>{s.skills} skills</strong> and <strong>{s.ratings} ratings</strong> in the file. {s.skillsToAdd ? `${s.skillsToAdd} skills will be added to "From TeamTrack" for you to sort into groups:` : "Every skill is already on the Hub's list."}</p>
+              {!!s.skillsToAdd && <p className="m-0 mt-1" style={muted}>{report.skills?.filter(k => !k.skillId).map(k => k.addAs ?? k.name).join(", ")}</p>}
+            </div>
+          )}
           {report.skipped.length > 0 && <p className="text-sm" style={{ color: "#fca5a5" }}>Skipped: {report.skipped.map(x => `line ${x.line} (${x.why})`).join("; ")}</p>}
           <div className="flex gap-2 flex-wrap items-center">
             {(["all", "check", "new", "update"] as const).map(k => (

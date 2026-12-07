@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-skill-ratings",
+  "shippedAt": "2026-12-08T23:00:00Z",
+  "area": "quotes_crew",
+  "title": "Skill ratings for crew, like TeamTrack",
+  "summary": "Each crew profile now has a skills grid: every skill on the Hub's one skills list, rated No, Basic, Good, Very Good or Expert, in groups with a count (like 5/7), plus notes for skills. Only people who can change crew change ratings, and every change is logged. New sign-ups grade themselves on the join form; their grades show as a ring on their profile until you accept them. Crew › Skills list is where you add, rename, move and archive skills. The directory can find people by skill and level, and Import from TeamTrack now brings in TeamTrack's skills export: ratings, skill notes and any skills the Hub hasn't got (in a \"From TeamTrack\" group to sort)."
+ },
+ {
   "key": "teamtrack-people-import",
   "shippedAt": "2026-12-08T22:00:00Z",
   "area": "quotes_crew",

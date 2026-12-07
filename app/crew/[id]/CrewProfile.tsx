@@ -12,6 +12,7 @@ import CrewPrivatePanel from "@/components/CrewPrivatePanel";
 import CrewRatesPanel from "@/components/CrewRatesPanel";
 import CrewAppPanel from "@/components/CrewAppPanel";
 import CrewRatings from "./CrewRatings";
+import CrewSkills from "./CrewSkills";
 import { useCrewHref } from "@/components/CrewBase";
 
 type Qual = { id: number; kind: string; title: string; number: string | null; issuedAt: string | null; expiresAt: string | null; state: QualState; file: { name: string; mime: string | null } | null; addedBy: string | null };
@@ -158,6 +159,9 @@ export default function CrewProfile({ id, initial }: { id: number; initial: Prof
           </form>
         )}
       </Section>
+
+      {/* Skill ratings, like TeamTrack (7 Dec 2026) */}
+      <CrewSkills crewId={p.id} />
 
       {/* Qualifications */}
       <Section title="Qualifications and insurance" action={p.canEdit && !addQual ? <button onClick={() => setAddQual(true)} className="text-sm text-blue-400 hover:text-blue-300">+ Add qualification</button> : undefined}>

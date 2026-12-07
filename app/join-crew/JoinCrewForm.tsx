@@ -2,7 +2,8 @@
 
 // Replacing TeamTrack, stage 1c: the public "join our crew" form. Only what we need to decide; private
 // details come later, through a private link, once someone is approved.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { LEVELS } from "@/lib/skillsCore";
 import { WORKS_FOR, type WorksFor } from "@/lib/crewCore";
 import { SIGNUP_TYPES, type SignupType } from "@/lib/crewSignupCore";
 import { page, card, label, input, hint, button, errorBox, okBox } from "./publicStyle";
@@ -12,6 +13,10 @@ const MAIN = ["Stage Manager", "Production Manager", "Carpenter", "Rigger", "Ele
 export default function JoinCrewForm() {
   const [f, setF] = useState({ name: "", email: "", phone: "", discipline: "", skills: "", workerType: "unsure" as SignupType, worksFor: "psg" as WorksFor, company: "", basedIn: "", message: "", agree: false, website: "" });
   const [startedAt] = useState(() => Date.now());
+  // Grade yourself (7 Dec 2026): the same skill list the team rates people on
+  const [groups, setGroups] = useState<{ name: string; skills: { id: number; name: string }[] }[]>([]);
+  const [grades, setGrades] = useState<Record<number, number>>({});
+  useEffect(() => { fetch("/api/crew-signup").then(r => r.json()).then(d => Array.isArray(d.groups) && setGroups(d.groups)).catch(() => {}); }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -23,7 +28,7 @@ export default function JoinCrewForm() {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/crew-signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, startedAt }) });
+      const r = await fetch("/api/crew-signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, startedAt, grades }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) setError(d.error ?? "That didn't send. Try again.");
       else setDone(d.message ?? "Nearly there: check your email.");
@@ -50,6 +55,31 @@ export default function JoinCrewForm() {
               <datalist id="join-crew-main">{MAIN.map(m => <option key={m} value={m} />)}</datalist>
             </label>
             <label style={label}>Anything else you do<input style={input} value={f.skills} onChange={set("skills")} maxLength={300} placeholder="Separate with commas, e.g. Driver, Follow spot" /></label>
+            {groups.length > 0 && (
+              <fieldset style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+                <legend style={{ ...label, marginBottom: 4 }}>Grade yourself</legend>
+                <p style={hint}>Be honest: we check before booking you. Leave anything you don&apos;t do as No.</p>
+                {groups.map((g, i) => {
+                  const rated = g.skills.filter(k => grades[k.id]).length;
+                  return (
+                    <details key={g.name} open={i === 0} style={{ border: "1px solid #d6d8dc", borderRadius: 6, padding: "8px 10px" }}>
+                      <summary style={{ cursor: "pointer", fontWeight: 600 }}>{g.name}{rated ? ` (${rated}/${g.skills.length})` : ""}</summary>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+                        {g.skills.map(k => (
+                          <label key={k.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", fontSize: 15 }}>
+                            <span style={{ minWidth: 0 }}>{k.name}</span>
+                            <select aria-label={`${k.name}: your grade`} style={{ ...input, width: "auto", minWidth: 130 }} value={grades[k.id] ?? 0}
+                              onChange={e => { const v = Number(e.target.value); setGrades(x => { const y = { ...x }; if (v) y[k.id] = v; else delete y[k.id]; return y; }); }}>
+                              {LEVELS.map((l, n) => <option key={l} value={n}>{l}</option>)}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                    </details>
+                  );
+                })}
+              </fieldset>
+            )}
             <label style={label}>How would you like to work?
               <select style={input} value={f.workerType} onChange={set("workerType")}>{(Object.keys(SIGNUP_TYPES) as SignupType[]).map(k => <option key={k} value={k}>{SIGNUP_TYPES[k]}</option>)}</select>
             </label>

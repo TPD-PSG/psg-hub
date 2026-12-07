@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  crewSkillLevelsSet      CrewSkillLevel[]        @relation("CrewSkillLevelBy")
+  crewSkillLogs           CrewSkillLog[]          @relation("CrewSkillLogBy")
   buildWeeksConfirmed     BuildStaffWeek[]        @relation("BuildWeekConfirmedBy")
   crewEntry               Crew?                   @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
   crewTimesConfirmed      CrewPickTime[]          @relation("CrewPickTimeBy")
@@ -504,6 +506,11 @@ model Crew {
   worksFor           String                  @default("psg") // psg | tws | both
   // Stage 6: their TeamTrack ID, when imported from a TeamTrack export (so a second import doesn't double up)
   teamtrackId        Int?                    @unique
+  // Skill ratings (7 Dec 2026, like TeamTrack): a level for each skill on the one platform-wide list
+  skillLevels        CrewSkillLevel[]
+  skillLog           CrewSkillLog[]
+  skillNotes         String?
+  selfGrades         String                  @default("{}") // their own grades from sign-up, JSON { skillId: level }; shown, never used for booking
   userId             Int?                    @unique // their Hub login, when they have one (crew app, stage 3)
   user               User?                   @relation("CrewLogin", fields: [userId], references: [id], onDelete: SetNull)
   staffProfiles      StaffProfile[] // TWS staff profiles linked to this person (TWS stage)
@@ -538,6 +545,56 @@ model Crew {
   offers        CrewOffer[]
   hireCosts     RentalHireCost[] // travel and stay on hires, for this person
   expenses      CrewExpense[]
+}
+
+// Crew skill ratings (7 Dec 2026, like TeamTrack): one skill list for the whole platform, in groups
+// (e.g. Crew: Crew Chief, General Crew, Lighting Crew…). Each person is rated per skill:
+// 0 No, 1 Basic, 2 Good, 3 Very Good, 4 Expert; not rated counts as No. Only the Crew area changes them.
+model SkillGroup {
+  id       Int     @id @default(autoincrement())
+  name     String  @unique
+  position Int     @default(0)
+  skills   Skill[]
+}
+
+model Skill {
+  id          Int              @id @default(autoincrement())
+  groupId     Int
+  group       SkillGroup       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name        String
+  position    Int              @default(0)
+  archived    Boolean          @default(false) // hidden from new ratings and shifts; past ratings kept
+  teamtrackId Int?             @unique // its TeamTrack skill number, so imports match the right column
+  levels      CrewSkillLevel[]
+
+  @@unique([groupId, name])
+}
+
+model CrewSkillLevel {
+  crewId      Int
+  crew        Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  skillId     Int
+  skill       Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  level       Int // 0 No | 1 Basic | 2 Good | 3 Very Good | 4 Expert
+  updatedById Int?
+  updatedBy   User?    @relation("CrewSkillLevelBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt
+
+  @@id([crewId, skillId])
+  @@index([skillId, level])
+}
+
+// Every change to someone's ratings or skill notes: who, when, from and to
+model CrewSkillLog {
+  id     Int      @id @default(autoincrement())
+  crewId Int
+  crew   Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  byId   Int?
+  by     User?    @relation("CrewSkillLogBy", fields: [byId], references: [id], onDelete: SetNull)
+  detail String // e.g. "Lighting Crew: Basic → Good", "Skill notes changed"
+  at     DateTime @default(now())
+
+  @@index([crewId, at])
 }
 
 // Replacing TeamTrack, stage 1a (7 Dec 2026): a person's tickets and certificates (first aid, IPAF,
@@ -602,6 +659,7 @@ model CrewSignup {
   phone       String?
   discipline  String
   skills      String    @default("[]")
+  selfGrades  String    @default("{}") // their own grade per skill, JSON { skillId: level }
   workerType  String    @default("unsure") // freelancer | crew | unsure (what they'd like)
   worksFor    String    @default("psg")
   company     String?

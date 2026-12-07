@@ -9,7 +9,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import { WORKS_FOR, type DirectoryType, type WorksFor } from "@/lib/crewCore";
 
 type Signup = {
-  id: number; name: string; email: string; phone: string | null; discipline: string; skills: string[]; workerType: string; typeLabel: string;
+  id: number; name: string; email: string; phone: string | null; discipline: string; skills: string[]; grades?: { skill: string; level: string }[]; workerType: string; typeLabel: string;
   worksFor: string; company: string | null; basedIn: string | null; message: string | null; confirmedAt: string; already: { id: number; name: string } | null;
 };
 const muted = { color: "var(--psg-muted)" };
@@ -72,6 +72,7 @@ export default function CrewSignups({ open: startOpen = false, onAdded }: { open
                       <p className="text-xs" style={muted}>Wants: {s.typeLabel} · {WORKS_FOR[s.worksFor as WorksFor] ?? s.worksFor} · confirmed {fmtDate(s.confirmedAt)}</p>
                     </div>
                   </div>
+                  {!!s.grades?.length && <p className="text-sm" style={muted}>Their own grades: {s.grades.map(g => `${g.skill} ${g.level}`).join(" · ")}</p>}
                   {s.message && <p className="text-sm whitespace-pre-wrap" style={muted}>&ldquo;{s.message}&rdquo;</p>}
                   {s.already && <p className="text-xs text-yellow-300">Already in the directory as <Link href={`/crew/${s.already.id}`} className="underline">{s.already.name}</Link>.</p>}
                   {canDecide && (

@@ -4,7 +4,7 @@
 import { NextResponse } from "next/server";
 import { crewUser } from "@/lib/crewPeople";
 import { readTeamtrack } from "@/lib/teamtrackImportCore";
-import { planImport, applyImport, summary } from "@/lib/teamtrackImport";
+import { planImport, planSkills, applyImport, summary } from "@/lib/teamtrackImport";
 
 export const dynamic = "force-dynamic";
 const MAX = 2 * 1024 * 1024;
@@ -18,8 +18,10 @@ export async function POST(req: Request) {
   if (b.csv.length > MAX) return NextResponse.json({ error: "That file is too big for a TeamTrack export (2 MB at most)" }, { status: 400 });
   const read = readTeamtrack(b.csv);
   if ("error" in read) return NextResponse.json({ error: read.error }, { status: 400 });
-  const plan = await planImport(read.rows);
-  if (b.apply !== true) return NextResponse.json({ dryRun: true, summary: summary(plan, read.skipped), rows: plan, skipped: read.skipped });
-  const done = await applyImport(plan);
-  return NextResponse.json({ dryRun: false, ...done, summary: summary(await planImport(read.rows), read.skipped) });
+  const skills = await planSkills(read.skillCols);
+  const plan = await planImport(read.rows, skills);
+  if (b.apply !== true) return NextResponse.json({ dryRun: true, summary: summary(plan, read.skipped, skills), rows: plan, skipped: read.skipped, skills });
+  const done = await applyImport(plan, skills, u.userId);
+  const after = await planSkills(read.skillCols);
+  return NextResponse.json({ dryRun: false, ...done, summary: summary(await planImport(read.rows, after), read.skipped, after) });
 }

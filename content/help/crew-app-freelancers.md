@@ -171,6 +171,12 @@ You get a message headed **Workshop offer**. Workshop offers come **week by week
 
 Tap **Where, who to report to, pay** to see the job: your days, who you report to (with their number), where the workshop is, what to bring (your own hand and power tools, steel toe boots and workwear), any notes and who else is on. The working day is shown on the job, Monday to Friday, with an unpaid lunch. Bank holidays are off.
 
+### Packaging and labels
+
+On a build's **Packaged** stage you fill in each piece's packaging and print its label. Labels carry the show's logo at the top: the build's **project logo**, which the office uploads. The pieces' QR storage labels have it too.
+
+If the logo is missing or wrong, tell the build's project manager or the workshop manager before you print. You can't change it yourself.
+
 ### Getting paid for workshop work
 
 It works like PSG work, but the invoice goes to TWS, and the app makes it for you from your confirmed days.

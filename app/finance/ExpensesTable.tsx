@@ -46,7 +46,7 @@ export default function ExpensesTable({ visibleExp, setSelectedInv, setSelectedE
             <tr ref={open ? openRow : undefined} aria-expanded={open} onClick={() => { setSelectedExp(open ? null : exp); setSelectedInv(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)", ...(open ? { backgroundColor: "rgba(91,141,239,0.08)" } : {}) }}>
               <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{fmtDate(exp.date)}</td>
               <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>{exp.productionLink?.name ?? exp.production ?? "—"}</td>
-              <td className="px-4 py-3 text-xs capitalize" style={{ color: "var(--psg-muted)" }}>{exp.category}</td>
+              <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}><span className="capitalize">{exp.category}</span>{exp.nominalCode && <span className="block font-mono" title="Nominal code">{exp.nominalCode}</span>}</td>
               <td className="px-4 py-3 font-medium text-white">{exp.description}</td>
               <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>
                 {exp.submittedByUser ? (

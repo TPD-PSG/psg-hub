@@ -91,7 +91,7 @@ export async function settle(invoiceId: number) {
 }
 
 /** Saves an invoice's lines and sets its net and VAT from them. No lines: leaves the figures as typed. */
-export async function saveLines(invoiceId: number, lines: { description: string; quantity: number; unitPrice: number; vatRate: number }[]) {
+export async function saveLines(invoiceId: number, lines: { description: string; quantity: number; unitPrice: number; vatRate: number; nominalCode?: string | null }[]) {
   await prisma.companyInvoiceLine.deleteMany({ where: { invoiceId } });
   if (!lines.length) return null;
   await prisma.companyInvoiceLine.createMany({ data: lines.map((l, i) => ({ invoiceId, ...l, sortOrder: i })) });

@@ -1,5 +1,6 @@
 import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
 import { NextRequest, NextResponse } from "next/server";
+import { checkInvoiceCodes } from "@/lib/nominalCodes";
 import { missing } from "@/lib/required";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
@@ -36,6 +37,10 @@ export async function POST(req: NextRequest) {
   // Lines (6 Dec 2026): when there are any, net and VAT come from them
   const lines = cleanLines(body.lines);
   if ("error" in lines) return NextResponse.json({ error: lines.error }, { status: 400 });
+  // Sage nominal codes (7 Dec 2026). A purchase invoice with none takes its supplier's.
+  const codes = await checkInvoiceCodes(body, lines);
+  if ("error" in codes) return NextResponse.json({ error: codes.error }, { status: 400 });
+  const nominalCode = codes.code ?? (body.type === "purchase" && who.supplierId ? (await prisma.supplier.findUnique({ where: { id: who.supplierId }, select: { defaultNominal: true } }))?.defaultNominal ?? null : null);
   const issueDate = toDate(body.issueDate) ?? null;
   const created = await prisma.companyInvoice.create({
     data: {
@@ -46,6 +51,7 @@ export async function POST(req: NextRequest) {
       clientId: who.clientId,
       supplierId: who.supplierId,
       production: body.production || null,
+      nominalCode,
       netAmount: (money(body.netAmount) ?? 0),
       vatAmount: (money(body.vatAmount) ?? 0),
       issueDate,

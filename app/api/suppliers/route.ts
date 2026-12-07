@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkNominal } from "@/lib/nominalCodes";
 import { missing } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -19,6 +20,8 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const bad = missing(body, { name: "Add the supplier's name" });
   if (bad) return bad;
+  const nominal = await checkNominal(body.defaultNominal);
+  if ("error" in nominal) return NextResponse.json({ error: nominal.error }, { status: 400 });
   const supplier = await prisma.supplier.create({
     data: {
       name: body.name,
@@ -30,6 +33,7 @@ export async function POST(req: NextRequest) {
       address: body.address ?? null,
       notes: body.notes ?? null,
       paymentTermsDays: body.paymentTermsDays === undefined ? undefined : termsOf(body.paymentTermsDays) ?? null,
+      defaultNominal: nominal.code, // Sage code their invoices start with (7 Dec 2026)
     },
   });
   return NextResponse.json(supplier);

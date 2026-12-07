@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { money, toDate } from "@/lib/parse";
 import { financeLevel } from "@/lib/permissions";
+import { categoryNominals, checkNominal } from "@/lib/nominalCodes";
 
 // Admins and Finance (not view only) handle everyone's claims: approve, mark paid, edit, delete (6 Dec 2026)
 const handles = (u: { role?: string; permissions?: string | null }) => financeLevel(u.role, u.permissions) === "full";
@@ -17,30 +18,55 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const userId = Number((session.user as { id?: string }).id);
   const { id } = await params;
 
+  const existing = await prisma.productionExpense.findUnique({ where: { id: Number(id) } });
+  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
   // Everyone else can only edit their own pending claims, and can't approve or pay them
-  if (!handler) {
-    const existing = await prisma.productionExpense.findUnique({ where: { id: Number(id) } });
-    if (!existing || existing.submittedByUserId !== userId || existing.status !== "pending") {
-      return NextResponse.json({ error: "Only Finance can change someone else's claim, or one that's been approved" }, { status: 403 });
-    }
+  if (!handler && (existing.submittedByUserId !== userId || existing.status !== "pending")) {
+    return NextResponse.json({ error: "Only Finance can change someone else's claim, or one that's been approved" }, { status: 403 });
   }
 
   const body = await req.json().catch(() => ({}));
   const blank = blanked(body, { description: "The description can't be blank" });
   if (blank) return blank;
+
+  // Nominal code (7 Dec 2026): blank = the category's default. A category change moves a code that was
+  // the old category's default to the new one's; a code someone picked stays.
+  const defaults = await categoryNominals();
+  const category: string = body.category ?? existing.category;
+  let nominalCode: string | null | undefined;
+  if (body.nominalCode !== undefined) {
+    const c = await checkNominal(body.nominalCode, existing.nominalCode);
+    if ("error" in c) return NextResponse.json({ error: c.error }, { status: 400 });
+    nominalCode = c.code ?? defaults[category] ?? null;
+  } else if (category !== existing.category && (!existing.nominalCode || existing.nominalCode === defaults[existing.category])) {
+    nominalCode = defaults[category] ?? null;
+  }
+  // Once it's gone to Sage, its code, amounts and paid state are fixed there
+  if (existing.sageExportId) {
+    const moved = (nominalCode !== undefined && nominalCode !== existing.nominalCode)
+      || (body.netAmount !== undefined && (money(body.netAmount) ?? 0) !== existing.netAmount)
+      || (body.vatAmount !== undefined && (money(body.vatAmount) ?? 0) !== existing.vatAmount)
+      || (handler && body.status !== undefined && body.status !== existing.status);
+    if (moved) return NextResponse.json({ error: "It's gone to Sage, so its code, amounts and status can't change here: put that Sage export back first" }, { status: 409 });
+  }
+  const status: string | undefined = handler ? body.status ?? undefined : undefined;
+  // Marked paid now: it goes to Sage as a bank payment. Taken off paid: it doesn't.
+  const paidAt = status === "paid" && existing.status !== "paid" ? new Date() : status && status !== "paid" ? null : undefined;
   const expense = await prisma.productionExpense.update({
     where: { id: Number(id) },
     data: {
       production: body.production ?? undefined,
       productionId: body.productionId !== undefined ? (body.productionId ? Number(body.productionId) : null) : undefined,
       category: body.category ?? undefined,
+      nominalCode,
+      paidAt,
       description: body.description ?? undefined,
       supplier: body.supplier ?? undefined,
       netAmount: body.netAmount !== undefined ? (money(body.netAmount) ?? 0) : undefined,
       vatAmount: body.vatAmount !== undefined ? (money(body.vatAmount) ?? 0) : undefined,
       date: body.date ? toDate(body.date) : body.date === "" ? null : undefined,
       paymentMethod: body.paymentMethod ?? undefined,
-      status: handler ? body.status ?? undefined : undefined,
+      status,
       reference: body.reference ?? undefined,
       notes: body.notes ?? undefined,
       invoicedToClient: body.invoicedToClient !== undefined ? Boolean(body.invoicedToClient) : undefined,

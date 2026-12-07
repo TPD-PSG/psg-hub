@@ -3,6 +3,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { BLANK_INV, PURCHASE_STATUSES, SALES_STATUSES, inp, inpStyle, type InvoiceLine } from "./financeTypes";
 import { VAT_RATES, lineNet, lineTotals } from "@/lib/salesInvoiceCore";
 import { fmtMoney } from "@/lib/format";
+import NominalSelect from "@/components/NominalSelect";
 
 type Props = {
   invForm: typeof BLANK_INV & { id?: number };
@@ -29,7 +30,7 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
     if (!invForm.id || invForm.type !== "sales") return;
     let live = true;
     fetch(`/api/invoices/${invForm.id}`).then(r => (r.ok ? r.json() : null)).then(d => {
-      if (live && d?.lines) setInvForm(f => ({ ...f, lines: d.lines.map((l: InvoiceLine) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate })) }));
+      if (live && d?.lines) setInvForm(f => ({ ...f, lines: d.lines.map((l: InvoiceLine) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate, nominalCode: l.nominalCode ?? null })) }));
     }).catch(() => {});
     return () => { live = false; };
   }, [invForm.id, invForm.type, setInvForm]);
@@ -122,6 +123,11 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
               <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Production</label>
               <input className={inp} style={inpStyle} value={invForm.production ?? ""} onChange={e => setInvForm(f => ({ ...f, production: e.target.value }))} placeholder="e.g. Curious Incident UK Tour" />
             </div>
+            <div>
+              <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Nominal code{invForm.type === "sales" && lines.length > 0 ? " (lines without their own)" : ""}</label>
+              <NominalSelect value={invForm.nominalCode} onChange={v => setInvForm(f => ({ ...f, nominalCode: v }))} side={invForm.type === "sales" ? "income" : "cost"}
+                blankLabel={invForm.type === "sales" ? "Sage's sales default" : "The supplier's code, else Sage's purchase default"} className={inp} style={inpStyle} />
+            </div>
             {invForm.type === "sales" && lines.length > 0 ? (
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Lines</label>
@@ -136,6 +142,9 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
                       </select>
                       <span className="text-right text-sm text-white">{fmtMoney(lineNet({ quantity: num(l.quantity), unitPrice: num(l.unitPrice) }))}</span>
                       <button type="button" aria-label="Remove line" onClick={() => setInvForm(f => ({ ...f, lines: (f.lines ?? []).filter((_, j) => j !== i) }))} className="text-red-400 hover:text-red-300">×</button>
+                      <div className="col-span-6 -mt-1">
+                        <NominalSelect ariaLabel="Line nominal code" value={l.nominalCode} onChange={v => setLine(i, { nominalCode: v })} side="income" blankLabel="Nominal code: as the invoice" className={inp + " text-xs"} style={inpStyle} />
+                      </div>
                     </div>
                   ))}
                 </div>

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { categoryNominals, checkNominal } from "@/lib/nominalCodes";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -33,13 +34,19 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const bad = missing(body, { description: "Say what the expense was for" });
   if (bad) return bad;
+  // Nominal code (7 Dec 2026): the one picked, else the category's default
+  const category = body.category || "misc";
+  const code = await checkNominal(body.nominalCode);
+  if ("error" in code) return NextResponse.json({ error: code.error }, { status: 400 });
+  const nominalCode = code.code ?? (await categoryNominals())[category] ?? null;
 
   const expense = await prisma.productionExpense.create({
     data: {
       production: body.production || null,
       productionId: body.productionId ? Number(body.productionId) : null,
       submittedByUserId: userId,
-      category: body.category || "misc",
+      category,
+      nominalCode,
       description: body.description,
       supplier: body.supplier || null,
       netAmount: (money(body.netAmount) ?? 0),

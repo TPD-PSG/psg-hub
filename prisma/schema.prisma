@@ -1557,6 +1557,8 @@ model CompanyInvoice {
   // Sage 50 export batch it went in (6 Dec 2026); null = not yet in Sage
   sageExportId        Int?
   sageExport          SageExport?          @relation(fields: [sageExportId], references: [id], onDelete: SetNull)
+  // Sage nominal code for the whole invoice (7 Dec 2026); a line's own code wins. Purchase: none = the supplier's
+  nominalCode         String?
   purchaseOrderId     Int?
   jobId               Int?
   productionId        Int?
@@ -1594,6 +1596,8 @@ model CompanyInvoiceLine {
   unitPrice   Float          @default(0)
   vatRate     Float          @default(20)
   sortOrder   Int            @default(0)
+  // Sage nominal code for this line (7 Dec 2026); none = the invoice's code, then Sage settings
+  nominalCode String?
 
   @@index([invoiceId])
 }
@@ -1637,10 +1641,10 @@ model StatementSent {
 
 // A Sage 50 import file made in the Hub (6 Dec 2026). Kept so it can be downloaded again or put back
 model SageExport {
-  id          Int              @id @default(autoincrement())
-  createdAt   DateTime         @default(now())
+  id          Int                 @id @default(autoincrement())
+  createdAt   DateTime            @default(now())
   byId        Int?
-  by          User?            @relation("SageExportBy", fields: [byId], references: [id], onDelete: SetNull)
+  by          User?               @relation("SageExportBy", fields: [byId], references: [id], onDelete: SetNull)
   rows        Int
   invoices    Int
   payments    Int
@@ -1648,9 +1652,20 @@ model SageExport {
   csv         String
   undoneAt    DateTime?
   undoneById  Int?
-  undoneBy    User?            @relation("SageExportUndoneBy", fields: [undoneById], references: [id], onDelete: SetNull)
+  undoneBy    User?               @relation("SageExportUndoneBy", fields: [undoneById], references: [id], onDelete: SetNull)
   invoiceRows CompanyInvoice[]
   paymentRows InvoicePayment[]
+  // Expenses in it, as bank payments (7 Dec 2026)
+  expenses    Int                 @default(0)
+  expenseRows ProductionExpense[]
+}
+
+/// The Sage 50 nominal list (chart of accounts), 7 Dec 2026: what expenses and invoice lines are coded to.
+model NominalCode {
+  code      String   @id
+  name      String
+  active    Boolean  @default(true)
+  updatedAt DateTime @updatedAt
 }
 
 model MoneyChase {
@@ -1720,6 +1735,12 @@ model ProductionExpense {
   createdAt         DateTime                    @default(now())
   updatedAt         DateTime                    @updatedAt
   documents         ProductionExpenseDocument[]
+  // Sage nominal codes (7 Dec 2026): defaults from the category; Finance can change it
+  nominalCode       String?
+  // When it was marked paid: only expenses paid from 7 Dec 2026 go to Sage (as bank payments)
+  paidAt            DateTime?
+  sageExportId      Int?
+  sageExport        SageExport?                 @relation(fields: [sageExportId], references: [id], onDelete: SetNull)
 }
 
 model ProductionExpenseDocument {
@@ -1848,6 +1869,8 @@ model Supplier {
   accountRef       String?
   // Supplier places (6 Dec 2026): their workshops, warehouses or yards in the venue directory
   venues           Venue[]
+  // The Sage nominal code their invoices go to unless changed (7 Dec 2026)
+  defaultNominal   String?
 }
 
 model InvoiceTodo {

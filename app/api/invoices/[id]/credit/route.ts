@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } else {
     if (credited > 0) return NextResponse.json({ error: "Part of it has been credited already: put in the amount to credit" }, { status: 400 });
     lines = inv.lines.length
-      ? inv.lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate }))
+      ? inv.lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate, nominalCode: l.nominalCode }))
       : [{ description: inv.description, quantity: 1, unitPrice: inv.netAmount, vatRate: inv.netAmount > 0 ? Math.round((inv.vatAmount / inv.netAmount) * 100) : 0 }];
     if (!inv.lines.length && ![20, 5, 0].includes(lines[0].vatRate)) lines[0].vatRate = 20;
   }
@@ -48,6 +48,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       type: "sales", kind: "credit", status: "draft", creditForId: inv.id, party: inv.party, clientId: inv.clientId, entityId: inv.entityId,
       production: inv.production, reference: inv.reference, description: reason ?? `Credit note for invoice ${inv.number}`,
       netAmount: 0, vatAmount: 0, notes: reason,
+      nominalCode: inv.nominalCode, // credits go back to the same code (7 Dec 2026)
     },
   });
   const saved = await saveLines(cn.id, lines);

@@ -1,5 +1,13 @@
 [
  {
+  "key": "nominal-codes",
+  "shippedAt": "2026-12-07T18:00:00Z",
+  "area": "finance",
+  "title": "Nominal codes on expenses and invoices, and expenses in the Sage file",
+  "summary": "Expenses, purchase invoices and sales invoice lines now carry a nominal code from our Sage 50 list. A new expense starts with its category's code (travel 7400, hotels 7402 and so on), which you can change when claiming; Finance checks it when approving. Suppliers can have a default code that their invoices start with. The Sage file now posts each line to its own code, and expenses marked paid from today go in it as bank payments; one without a code waits until it's coded. Finance can change the list and the category codes in Finance › Sage 50 export › Sage codes and nominal list.",
+  "link": "/finance?tab=sage"
+ },
+ {
   "key": "crew-bookings-pick-and-send",
   "shippedAt": "2026-12-07T22:00:00Z",
   "area": "productions",

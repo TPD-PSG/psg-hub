@@ -3,7 +3,7 @@
 // only what hasn't gone before and marks it; a batch can be put back if Sage's import fails.
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
-import { SAGE_DEFAULTS, goodAccountRef, invoiceRows, paymentRow, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
+import { SAGE_DEFAULTS, expenseRow, goodAccountRef, invoiceRows, paymentRow, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
 
 const KEYS: Record<keyof SageSettings, string> = {
   salesNominal: "sage.salesNominal", purchaseNominal: "sage.purchaseNominal", bankNominal: "sage.bankNominal",
@@ -18,13 +18,13 @@ export async function saveSageSettings(s: SageSettings) {
   await prisma.$transaction(Object.entries(KEYS).map(([k, key]) => prisma.setting.upsert({ where: { key }, create: { key, value: s[k as keyof SageSettings] }, update: { value: s[k as keyof SageSettings] } })));
 }
 
-export type Held = { kind: "invoice" | "payment"; id: number; type: "sales" | "purchase"; party: string; partyId: number | null; reference: string; amount: number; why: string };
+export type Held = { kind: "invoice" | "payment" | "expense"; id: number; type: "sales" | "purchase"; party: string; partyId: number | null; reference: string; amount: number; why: string };
 
 const INV_SELECT = {
   id: true, type: true, kind: true, party: true, number: true, reference: true, description: true, issueDate: true, createdAt: true, netAmount: true, vatAmount: true,
   clientId: true, supplierId: true, sageExportId: true,
-  client: { select: { accountRef: true } }, supplier: { select: { accountRef: true } },
-  lines: { select: { quantity: true, unitPrice: true, vatRate: true } },
+  client: { select: { accountRef: true } }, supplier: { select: { accountRef: true, defaultNominal: true } },
+  lines: { select: { quantity: true, unitPrice: true, vatRate: true, nominalCode: true } }, nominalCode: true,
 } as const;
 
 /** Everything not yet in Sage: the rows that can go, and what's held back and why. */
@@ -66,7 +66,8 @@ export async function pending() {
     if (why) { held.push({ kind: "invoice", id: i.id, type: i.type as "sales" | "purchase", party: i.party, partyId: i.type === "sales" ? i.clientId : i.supplierId, reference: refOf(i), amount: gross, why }); continue; }
     rows.push(...invoiceRows({
       type: i.type as "sales" | "purchase", kind: i.kind, account: accountOf(i)!, date: i.issueDate ?? i.createdAt, reference: refOf(i),
-      details: i.description || i.party, net: i.netAmount, vat: i.vatAmount, lines: i.type === "sales" ? i.lines : undefined,
+      details: i.description || i.party, net: i.netAmount, vat: i.vatAmount, lines: i.type === "sales" || i.lines.some(l => l.nominalCode) ? i.lines : undefined,
+      nominal: i.nominalCode || (i.type === "purchase" ? i.supplier?.defaultNominal : null),
     }, s).map(r => ({ ...r, extra: i.type === "purchase" ? `HUB${i.id}` : "" })));
     invIds.push(i.id); going.add(i.id);
   }
@@ -82,7 +83,21 @@ export async function pending() {
     rows.push(paymentRow({ type: i.type as "sales" | "purchase", account: accountOf(i)!, date: p.paidOn, reference: refOf(i), amount: p.amount, method: p.method }, s));
     payIds.push(p.id);
   }
-  return { settings: s, rows, held, invIds, payIds };
+  // Paid expenses (7 Dec 2026): a bank payment each, to its nominal code. Only ones marked paid since then
+  // (paidAt set): older ones are in Sage already. One with no code waits until Finance codes it.
+  const expIds: number[] = [];
+  const exps = await prisma.productionExpense.findMany({
+    where: { status: "paid", paidAt: { not: null }, sageExportId: null },
+    select: { id: true, description: true, supplier: true, netAmount: true, vatAmount: true, date: true, paidAt: true, nominalCode: true },
+    orderBy: { id: "asc" }, take: 5000,
+  });
+  for (const e of exps) {
+    const gross = Math.round((e.netAmount + e.vatAmount) * 100) / 100;
+    if (!e.nominalCode) { held.push({ kind: "expense", id: e.id, type: "purchase", party: e.supplier || e.description, partyId: null, reference: `EXP${e.id}`, amount: gross, why: "it has no nominal code" }); continue; }
+    rows.push(expenseRow({ id: e.id, date: e.date ?? e.paidAt!, details: e.supplier ? `${e.supplier}: ${e.description}` : e.description, net: e.netAmount, vat: e.vatAmount, nominal: e.nominalCode }, s));
+    expIds.push(e.id);
+  }
+  return { settings: s, rows, held, invIds, payIds, expIds };
 }
 
 /** Counts and totals by Sage type, for the screen and the batch list. */
@@ -103,11 +118,12 @@ export async function makeExport(userId: number) {
   const me = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
   const csv = sageCsv(p.rows, p.settings, me?.name ?? "");
   const made = await prisma.$transaction(async tx => {
-    const exp = await tx.sageExport.create({ data: { byId: userId, rows: p.rows.length, invoices: p.invIds.length, payments: p.payIds.length, summary: JSON.stringify(summary(p.rows)), csv } });
+    const exp = await tx.sageExport.create({ data: { byId: userId, rows: p.rows.length, invoices: p.invIds.length, payments: p.payIds.length, expenses: p.expIds.length, summary: JSON.stringify(summary(p.rows)), csv } });
     // Only what's still unexported, in case two people press it at once
     const a = await tx.companyInvoice.updateMany({ where: { id: { in: p.invIds }, sageExportId: null }, data: { sageExportId: exp.id } });
     const b = await tx.invoicePayment.updateMany({ where: { id: { in: p.payIds }, sageExportId: null }, data: { sageExportId: exp.id } });
-    if (a.count !== p.invIds.length || b.count !== p.payIds.length) throw new Error("Someone else exported at the same time: try again");
+    const c = await tx.productionExpense.updateMany({ where: { id: { in: p.expIds }, sageExportId: null }, data: { sageExportId: exp.id } });
+    if (a.count !== p.invIds.length || b.count !== p.payIds.length || c.count !== p.expIds.length) throw new Error("Someone else exported at the same time: try again");
     return { id: exp.id };
   });
   await logInvoice(p.invIds, "sage", userId, { detail: `Exported to Sage (export ${made.id})` });
@@ -126,6 +142,7 @@ export async function undoExport(id: number, userId: number) {
   await prisma.$transaction([
     prisma.companyInvoice.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
     prisma.invoicePayment.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
+    prisma.productionExpense.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
     prisma.sageExport.update({ where: { id }, data: { undoneAt: new Date(), undoneById: userId } }),
   ]);
   await logInvoice(ids, "sage", userId, { detail: `Sage export ${id} put back: it goes to Sage again next time` });

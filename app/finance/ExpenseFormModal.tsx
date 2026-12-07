@@ -1,5 +1,7 @@
 // Finance new/edit expense form modal.
 import type { Dispatch, SetStateAction } from "react";
+import NominalSelect, { useNominals } from "@/components/NominalSelect";
+import { nominalLabel } from "@/lib/nominalCore";
 import type { Production } from "./financeTypes";
 import { BLANK_EXP, EXPENSE_CATEGORIES, EXPENSE_STATUSES, PAYMENT_METHODS, cap, inp, inpStyle } from "./financeTypes";
 
@@ -13,6 +15,8 @@ type Props = {
 };
 
 export default function ExpenseFormModal({ role, productions, expForm, setExpForm, setShowForm, saveExp }: Props) {
+  const nominals = useNominals();
+  const catDefault = nominals?.categories[expForm.category ?? "misc"];
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
       <div className="rounded-xl shadow-2xl w-full max-w-lg border" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
@@ -40,6 +44,11 @@ export default function ExpenseFormModal({ role, productions, expForm, setExpFor
                   {productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Nominal code <span className="font-normal">(optional: Finance checks it when approving)</span></label>
+              <NominalSelect value={expForm.nominalCode === catDefault ? null : expForm.nominalCode} onChange={v => setExpForm(f => ({ ...f, nominalCode: v }))} side="cost"
+                blankLabel={catDefault ? `The category's code: ${nominalLabel(catDefault, nominals?.codes ?? [])}` : "None"} className={inp} style={inpStyle} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

@@ -1,7 +1,7 @@
 // Sage 50 export (6 Dec 2026): the plain rules, no database, so tests call them directly.
 // Sage 50 Accounts takes an "Audit trail transactions" CSV (File › Import): one row per transaction.
 // Types used: SI sales invoice, SC sales credit, PI purchase invoice, PC purchase credit, SR sales
-// receipt, PP purchase payment. Dates dd/mm/yyyy; amounts in pounds to 2 places, never negative.
+// receipt, PP purchase payment, BP bank payment (a paid expense, 7 Dec 2026). Dates dd/mm/yyyy; amounts in pounds to 2 places, never negative.
 import { toCsv } from "./csv.ts";
 
 export const SAGE_HEADER = ["Type", "Account Reference", "Nominal A/C Ref", "Department Code", "Date", "Reference", "Details", "Net Amount", "Tax Code", "Tax Amount", "Exchange Rate", "Extra Reference", "User Name", "Project Refn", "Cost Code Refn"];
@@ -29,31 +29,50 @@ export const sageDate = (d: Date | string) => {
 /** Standard rate (T1) when there's VAT, zero rate (T0) when there isn't. */
 export const taxCodeFor = (vat: number, s: SageSettings) => (Math.abs(vat) >= 0.005 ? s.standardTax : s.zeroTax);
 
-export type SageRow = { type: "SI" | "SC" | "PI" | "PC" | "SR" | "PP"; account: string; nominal: string; date: Date | string; reference: string; details: string; net: number; taxCode: string; tax: number; extra?: string };
+export type SageRow = { type: "SI" | "SC" | "PI" | "PC" | "SR" | "PP" | "BP"; account: string; nominal: string; date: Date | string; reference: string; details: string; net: number; taxCode: string; tax: number; extra?: string };
 
-/** An invoice or credit note, split by VAT rate when its lines have more than one. */
+/**
+ * An invoice or credit note, split into one row per nominal code and VAT rate when its lines differ.
+ * Nominal code (7 Dec 2026): a line's own code, else the invoice's (for a purchase, the supplier's), else the
+ * Sage settings' sales or purchase code.
+ */
 export function invoiceRows(inv: {
   type: "sales" | "purchase"; kind: string; account: string; date: Date | string; reference: string; details: string; net: number; vat: number;
-  lines?: { quantity: number; unitPrice: number; vatRate: number }[];
+  nominal?: string | null;
+  lines?: { quantity: number; unitPrice: number; vatRate: number; nominalCode?: string | null }[];
 }, s: SageSettings): SageRow[] {
   const credit = inv.kind === "credit";
   const type = inv.type === "sales" ? (credit ? "SC" : "SI") : (credit ? "PC" : "PI");
-  const nominal = inv.type === "sales" ? s.salesNominal : s.purchaseNominal;
-  const base = { type, account: inv.account, nominal, date: inv.date, reference: inv.reference, details: inv.details } as const;
-  const rates = new Map<number, number>();
-  for (const l of inv.lines ?? []) rates.set(l.vatRate, r2((rates.get(l.vatRate) ?? 0) + l.quantity * l.unitPrice));
-  if (rates.size <= 1) return [{ ...base, net: r2(Math.abs(inv.net)), taxCode: taxCodeFor(inv.vat, s), tax: r2(Math.abs(inv.vat)) }];
-  // More than one rate: one row each, the VAT shared so the rows add up to the invoice exactly
+  const nominal = inv.nominal || (inv.type === "sales" ? s.salesNominal : s.purchaseNominal);
+  const base = { type, account: inv.account, date: inv.date, reference: inv.reference, details: inv.details } as const;
+  const groups = new Map<string, { nominal: string; rate: number; net: number }>();
+  for (const l of inv.lines ?? []) {
+    const code = l.nominalCode || nominal, k = `${code}|${l.vatRate}`;
+    const g = groups.get(k) ?? { nominal: code, rate: l.vatRate, net: 0 };
+    g.net = r2(g.net + l.quantity * l.unitPrice);
+    groups.set(k, g);
+  }
+  if (groups.size <= 1) {
+    const only = [...groups.values()][0];
+    return [{ ...base, nominal: only?.nominal ?? nominal, net: r2(Math.abs(inv.net)), taxCode: taxCodeFor(inv.vat, s), tax: r2(Math.abs(inv.vat)) }];
+  }
+  // More than one code or rate: one row each, the VAT shared so the rows add up to the invoice exactly
   const rows: SageRow[] = [];
   let vatLeft = r2(Math.abs(inv.vat));
-  const list = [...rates.entries()].sort((a, b) => b[0] - a[0]);
-  list.forEach(([rate, net], i) => {
-    const tax = i === list.length - 1 ? vatLeft : r2(Math.abs(net) * rate / 100);
+  const list = [...groups.values()].sort((a, b) => b.rate - a.rate || a.nominal.localeCompare(b.nominal));
+  list.forEach((g, i) => {
+    const tax = i === list.length - 1 ? vatLeft : r2(Math.abs(g.net) * g.rate / 100);
     vatLeft = r2(vatLeft - tax);
-    rows.push({ ...base, net: r2(Math.abs(net)), taxCode: rate > 0 ? s.standardTax : s.zeroTax, tax });
+    rows.push({ ...base, nominal: g.nominal, net: r2(Math.abs(g.net)), taxCode: g.rate > 0 ? s.standardTax : s.zeroTax, tax });
   });
   return rows;
 }
+
+/** A paid expense (7 Dec 2026): a bank payment (BP) from the bank to its nominal code, with its VAT. */
+export const expenseRow = (e: { id: number; date: Date | string; details: string; net: number; vat: number; nominal: string }, s: SageSettings): SageRow => ({
+  type: "BP", account: s.bankNominal, nominal: e.nominal, date: e.date, reference: `EXP${e.id}`, details: e.details,
+  net: r2(Math.abs(e.net)), taxCode: taxCodeFor(e.vat, s), tax: r2(Math.abs(e.vat)),
+});
 
 /** A payment in (SR) or out (PP), to or from the bank, outside the scope of VAT. */
 export const paymentRow = (p: { type: "sales" | "purchase"; account: string; date: Date | string; reference: string; amount: number; method?: string | null }, s: SageSettings): SageRow => ({
@@ -64,7 +83,7 @@ export const paymentRow = (p: { type: "sales" | "purchase"; account: string; dat
 
 /** The file Sage imports: invoices and credits first, then payments, so each payment has its invoice. */
 export function sageCsv(rows: SageRow[], s: SageSettings, user = "") {
-  const order = { SI: 0, SC: 1, PI: 2, PC: 3, SR: 4, PP: 5 };
+  const order = { SI: 0, SC: 1, PI: 2, PC: 3, SR: 4, PP: 5, BP: 6 };
   const sorted = [...rows].sort((a, b) => order[a.type] - order[b.type] || new Date(a.date).getTime() - new Date(b.date).getTime());
   return toCsv(SAGE_HEADER, sorted.map(r => [
     r.type, r.account, r.nominal, s.department, sageDate(r.date), r.reference.slice(0, 30), r.details.replace(/\s+/g, " ").slice(0, 60),

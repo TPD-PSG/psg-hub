@@ -13,11 +13,11 @@ export async function GET() {
   const p = await pending();
   const exports = await prisma.sageExport.findMany({
     orderBy: { id: "desc" }, take: 50,
-    select: { id: true, createdAt: true, rows: true, invoices: true, payments: true, summary: true, undoneAt: true, by: { select: { name: true } }, undoneBy: { select: { name: true } } },
+    select: { id: true, createdAt: true, rows: true, invoices: true, payments: true, expenses: true, summary: true, undoneAt: true, by: { select: { name: true } }, undoneBy: { select: { name: true } } },
   });
   return NextResponse.json({
     settings: p.settings,
-    ready: { rows: p.rows.length, invoices: p.invIds.length, payments: p.payIds.length, byType: summary(p.rows) },
+    ready: { rows: p.rows.length, invoices: p.invIds.length, payments: p.payIds.length, expenses: p.expIds.length, byType: summary(p.rows) },
     held: p.held,
     exports: exports.map(e => ({ ...e, summary: JSON.parse(e.summary || "{}"), by: e.by?.name ?? null, undoneBy: e.undoneBy?.name ?? null })),
   });

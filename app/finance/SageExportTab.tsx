@@ -5,14 +5,15 @@ import { useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { saveFile } from "./InvoiceBulkBar";
+import NominalSettings from "./NominalSettings";
 
 type Totals = Record<string, { count: number; net: number; tax: number }>;
-type Held = { kind: "invoice" | "payment"; id: number; type: "sales" | "purchase"; party: string; partyId: number | null; reference: string; amount: number; why: string };
+type Held = { kind: "invoice" | "payment" | "expense"; id: number; type: "sales" | "purchase"; party: string; partyId: number | null; reference: string; amount: number; why: string };
 type Exp = { id: number; createdAt: string; rows: number; invoices: number; payments: number; summary: Totals; undoneAt: string | null; by: string | null; undoneBy: string | null };
 type Settings = { salesNominal: string; purchaseNominal: string; bankNominal: string; department: string; standardTax: string; zeroTax: string; noVatTax: string };
 type Data = { settings: Settings; ready: { rows: number; invoices: number; payments: number; byType: Totals }; held: Held[]; exports: Exp[] };
 
-const TYPES: [string, string][] = [["SI", "Sales invoices"], ["SC", "Sales credit notes"], ["PI", "Purchase invoices"], ["PC", "Purchase credit notes"], ["SR", "Payments received"], ["PP", "Payments made"]];
+const TYPES: [string, string][] = [["SI", "Sales invoices"], ["SC", "Sales credit notes"], ["PI", "Purchase invoices"], ["PC", "Purchase credit notes"], ["SR", "Payments received"], ["PP", "Payments made"], ["BP", "Expenses paid"]];
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
@@ -68,9 +69,10 @@ export default function SageExportTab() {
           Make a file to import into Sage 50 (File › Import › Audit trail transactions), so invoices and payments made in the Hub don&apos;t have to be typed into Sage again.
           Each file has only what hasn&apos;t gone before.
         </p>
-        <button type="button" onClick={() => setShowSettings(v => !v)} className="text-xs border rounded px-2.5 py-1.5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Sage codes</button>
+        <button type="button" onClick={() => setShowSettings(v => !v)} aria-expanded={showSettings} className="text-xs border rounded px-2.5 py-1.5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Sage codes and nominal list</button>
       </div>
       {showSettings && <SettingsForm s={data.settings} onSaved={() => { setShowSettings(false); reload(); }} />}
+      {showSettings && <NominalSettings />}
 
       <section className="rounded-lg border p-4 space-y-3" style={card} aria-label="Ready for Sage">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -106,11 +108,12 @@ export default function SageExportTab() {
           {other.length > 0 && (
             <ul className="text-sm space-y-0.5">
               {other.slice(0, 50).map(h => (
-                <li key={`${h.kind}${h.id}`}><span className="text-white">{h.party} {h.reference}</span> <span style={muted}>· {h.kind === "payment" ? "payment " : ""}{fmtMoney(h.amount)} · {h.why}</span></li>
+                <li key={`${h.kind}${h.id}`}><span className="text-white">{h.party} {h.reference}</span> <span style={muted}>· {h.kind === "payment" ? "payment " : h.kind === "expense" ? "expense " : ""}{fmtMoney(h.amount)} · {h.why}</span></li>
               ))}
               {other.length > 50 && <li style={muted}>…and {other.length - 50} more</li>}
             </ul>
           )}
+          {other.some(h => h.kind === "expense") && <p className="text-xs" style={muted}>Give expenses a nominal code under Spending › Expenses (open one and pick its code).</p>}
           {other.some(h => /not linked/.test(h.why)) && <p className="text-xs" style={muted}>Link names to a client or supplier under Sales or Purchase › Link them.</p>}
         </section>
       )}

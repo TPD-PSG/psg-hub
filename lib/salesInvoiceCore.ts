@@ -9,7 +9,7 @@ export const VAT_RATES = [
 ] as const;
 export const vatLabel = (rate: number) => VAT_RATES.find(v => v.rate === rate)?.label ?? `${rate}%`;
 
-export type LineIn = { description: string; quantity: number; unitPrice: number; vatRate: number };
+export type LineIn = { description: string; quantity: number; unitPrice: number; vatRate: number; nominalCode?: string | null };
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 export const lineNet = (l: { quantity: number; unitPrice: number }) => r2((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0));
@@ -44,7 +44,10 @@ export function cleanLines(raw: unknown): LineIn[] | { error: string } {
     if (!description) return { error: "Each line needs a description" };
     if (!Number.isFinite(quantity) || !Number.isFinite(unitPrice) || Math.abs(quantity) > 1e6 || Math.abs(unitPrice) > 1e8) return { error: `Check the numbers on "${description}"` };
     if (!VAT_RATES.some(v => v.rate === vatRate)) return { error: `Pick a VAT rate for "${description}"` };
-    out.push({ description, quantity, unitPrice, vatRate });
+    // Sage nominal code for the line (7 Dec 2026): checked against the list by the route
+    const code = o.nominalCode === undefined || o.nominalCode === null ? "" : String(o.nominalCode).trim();
+    if (code && !/^\d{4,8}$/.test(code)) return { error: `"${code}" on "${description}" isn't a nominal code` };
+    out.push({ description, quantity, unitPrice, vatRate, nominalCode: code || null });
   }
   return out;
 }

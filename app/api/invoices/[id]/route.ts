@@ -2,6 +2,7 @@
 // PUT/DELETE: Finance staff who aren't view only (issued sales invoices too, since 6 Dec 2026). Only drafts delete; anything else
 // is voided (POST ./void), and a void invoice can't be changed. Every change goes in its history.
 import { NextRequest, NextResponse } from "next/server";
+import { checkInvoiceCodes } from "@/lib/nominalCodes";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -75,6 +76,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   const lines = body.lines === undefined ? null : cleanLines(body.lines);
   if (lines && "error" in lines) return NextResponse.json({ error: lines.error }, { status: 400 });
+  // Sage nominal codes (7 Dec 2026): codes it has already may stay even if hidden since
+  const had = [before.nominalCode, ...(await prisma.companyInvoiceLine.findMany({ where: { invoiceId: before.id }, select: { nominalCode: true } })).map(l => l.nominalCode)];
+  const codes = await checkInvoiceCodes(body, lines, had);
+  if ("error" in codes) return NextResponse.json({ error: codes.error }, { status: 400 });
+  // In Sage already: its codes are fixed there
+  if (before.sageExportId && ((codes.code !== undefined && codes.code !== before.nominalCode) || (lines && JSON.stringify(lines.map(l => l.nominalCode ?? null)) !== JSON.stringify(had.slice(1)))))
+    return NextResponse.json({ error: "It's gone to Sage, so its nominal codes can't change here" }, { status: 409 });
   const issueDate = body.issueDate ? toDate(body.issueDate) : body.issueDate === "" ? null : before.issueDate;
   // Due date cleared but there's an issue date: the issue date plus their terms
   let dueDate: Date | null | undefined = body.dueDate ? toDate(body.dueDate) : undefined;
@@ -96,6 +104,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       clientId: who ? who.clientId : undefined,
       supplierId: who ? who.supplierId : undefined,
       production: body.production ?? undefined,
+      nominalCode: codes.code,
       netAmount: body.netAmount !== undefined ? (money(body.netAmount) ?? 0) : undefined,
       vatAmount: body.vatAmount !== undefined ? (money(body.vatAmount) ?? 0) : undefined,
       issueDate: body.issueDate ? toDate(body.issueDate) : body.issueDate === "" ? null : undefined,

@@ -1,5 +1,7 @@
 // Finance expense detail side panel, including its invoices & receipts uploads.
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
+import NominalSelect, { useNominals } from "@/components/NominalSelect";
+import { nominalLabel } from "@/lib/nominalCore";
 import UserAvatar from "@/components/UserAvatar";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 import type { Expense } from "./financeTypes";
@@ -22,6 +24,16 @@ type Props = ReturnType<typeof useExpenseDocs> & {
 };
 
 export default function ExpenseDetailPanel({ handles, selectedExp, setSelectedExp, setExpStatus, expDocs, setExpDocs, expDocUploading, setExpDocUploading, openEditExp, confirmDelete, setConfirmDelete, delExp, inline }: Props) {
+  const nominals = useNominals();
+  const [codeErr, setCodeErr] = useState<string | null>(null);
+  // Finance codes it while checking it (7 Dec 2026); once it's in Sage the code is fixed
+  async function setCode(code: string | null) {
+    setCodeErr(null);
+    const r = await fetch(`/api/expenses/${selectedExp.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nominalCode: code }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setCodeErr(j.error ?? "Couldn't change the code"); return; }
+    setSelectedExp(e => (e ? { ...e, nominalCode: j.nominalCode } : e));
+  }
   return (
     <div className={inline ? "border rounded-lg flex flex-col max-w-3xl my-1" : "fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50"} style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
@@ -64,6 +76,13 @@ export default function ExpenseDetailPanel({ handles, selectedExp, setSelectedEx
           {selectedExp.submittedByUser && <div><div className="text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Submitted by</div><div className="flex items-center gap-2"><UserAvatar name={selectedExp.submittedByUser.name} avatarUrl={selectedExp.submittedByUser.avatarUrl} size={24} /><span className="text-sm text-white">{selectedExp.submittedByUser.name}</span></div></div>}
           {selectedExp.supplier && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Supplier</div><div className="text-sm text-white">{selectedExp.supplier}</div></div>}
           {selectedExp.date && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Date</div><div className="text-sm text-white">{fmtDate(selectedExp.date)}</div></div>}
+          <div className="col-span-2">
+            <div className="text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Nominal code{selectedExp.sageExportId ? " · in Sage" : ""}</div>
+            {handles && !selectedExp.sageExportId
+              ? <NominalSelect value={selectedExp.nominalCode} onChange={setCode} side="cost" blankLabel="The category's code" className="w-full rounded px-2 py-1.5 text-sm text-white border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }} />
+              : <div className="text-sm text-white">{nominalLabel(selectedExp.nominalCode, nominals?.codes ?? []) || <span style={{ color: "#f59e0b" }}>Not coded yet</span>}</div>}
+            {codeErr && <p role="alert" className="text-xs text-red-400 mt-1">{codeErr}</p>}
+          </div>
           <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Payment method</div><div className="text-sm text-white">{PAYMENT_METHODS.find(p => p.key === selectedExp.paymentMethod)?.label ?? selectedExp.paymentMethod}</div></div>
           {selectedExp.reference && <div><div className="text-xs" style={{ color: "var(--psg-muted)" }}>Reference</div><div className="text-sm font-mono text-white">{selectedExp.reference}</div></div>}
         </div>

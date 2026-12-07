@@ -181,7 +181,7 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       issueDate: inv.issueDate ? inv.issueDate.slice(0, 10) : "",
       dueDate: inv.dueDate ? inv.dueDate.slice(0, 10) : "",
       status: inv.status, notes: inv.notes ?? "", entityId: inv.entityId ?? null,
-      clientId: inv.clientId ?? null, supplierId: inv.supplierId ?? null,
+      clientId: inv.clientId ?? null, supplierId: inv.supplierId ?? null, nominalCode: inv.nominalCode ?? null,
     });
     setShowForm(true);
   }
@@ -194,7 +194,7 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       netAmount: exp.netAmount, vatAmount: exp.vatAmount,
       date: exp.date ? exp.date.slice(0, 10) : "",
       paymentMethod: exp.paymentMethod ?? "to_pay",
-      status: exp.status, reference: exp.reference ?? "", notes: exp.notes ?? "",
+      status: exp.status, reference: exp.reference ?? "", notes: exp.notes ?? "", nominalCode: exp.nominalCode ?? null,
     });
     setShowForm(true);
   }

@@ -28,6 +28,7 @@ export type Invoice = {
   sentAt?: string | null;
   creditFor?: { id: number; number: string | null } | null;
   lines?: InvoiceLine[];
+  nominalCode?: string | null; // Sage nominal code (7 Dec 2026)
   // Budget-owner approval of supplier invoices (6 Dec 2026)
   approval?: string | null; // waiting | approved | queried
   approvalNote?: string | null;
@@ -46,7 +47,7 @@ export type Invoice = {
 /** Only a draft deletes: a sales invoice or credit note with no number that hasn't been sent. Anything else is voided. */
 export const isDraftInvoice = (inv: Pick<Invoice, "type" | "number" | "sentAt" | "status">) =>
   inv.type === "sales" && !inv.number && !inv.sentAt && inv.status === "draft";
-export type InvoiceLine = { description: string; quantity: number | string; unitPrice: number | string; vatRate: number };
+export type InvoiceLine = { description: string; quantity: number | string; unitPrice: number | string; vatRate: number; nominalCode?: string | null };
 
 export type Expense = {
   id: number;
@@ -65,6 +66,8 @@ export type Expense = {
   reference: string | null;
   notes: string | null;
   createdAt: string;
+  nominalCode?: string | null; // Sage nominal code (7 Dec 2026)
+  sageExportId?: number | null;
 };
 
 export type Production = { id: number; name: string };
@@ -161,12 +164,12 @@ export const PAYMENT_METHODS = [
 
 export const BLANK_INV: Partial<Invoice> & { type: string } = {
   type: "sales", reference: "", description: "", party: "", production: "",
-  netAmount: 0, vatAmount: 0, issueDate: "", dueDate: "", status: "draft", notes: "", entityId: null, clientId: null, supplierId: null, lines: [],
+  netAmount: 0, vatAmount: 0, issueDate: "", dueDate: "", status: "draft", notes: "", entityId: null, clientId: null, supplierId: null, lines: [], nominalCode: null,
 };
 export const BLANK_EXP: Partial<Expense> & { productionId: number | null } = {
   production: "", productionId: null, productionLink: null, submittedByUser: null,
   category: "misc", description: "", supplier: "",
-  netAmount: 0, vatAmount: 0, date: "", paymentMethod: "to_pay", status: "pending", reference: "", notes: "",
+  netAmount: 0, vatAmount: 0, date: "", paymentMethod: "to_pay", status: "pending", reference: "", notes: "", nominalCode: null,
 };
 
 export const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";

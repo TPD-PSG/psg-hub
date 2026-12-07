@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { loadProductionsForViewer } from "@/lib/productionList";
 import { parsePerms } from "@/lib/permissions";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
+import { END_BEFORE_START, sentOr, wrongWayRound } from "@/lib/dateOrder";
 
 export async function GET(req: NextRequest) {
   const q = new URL(req.url).searchParams;
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest) {
   const role = (session?.user as { role?: string } | undefined)?.role;
   if (role !== "admin" && role !== "member") return NextResponse.json({ error: "Only PSG staff can create productions" }, { status: 403 });
   const body = await req.json().catch(() => ({}));
+  const backwards = wrongWayRound([[sentOr(body, "startDate"), sentOr(body, "endDate"), END_BEFORE_START]]);
+  if (backwards) return backwards;
   const bad = missing(body, { name: "Give the production a name" });
   if (bad) return bad;
   // Someone limited to certain companies creates productions within them (else they'd lose sight of it)

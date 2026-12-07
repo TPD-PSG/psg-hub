@@ -1,5 +1,13 @@
 [
  {
+  "key": "dates-in-order",
+  "shippedAt": "2026-12-08T02:00:00Z",
+  "area": "productions",
+  "title": "Dates can't run backwards",
+  "summary": "A key date on a production's Schedule (a fit-up, say) can no longer end before it starts, and nor can a production, a tour stop (get-in, shows, get-out), crew on a show or a staff booking. Any already saved the wrong way round are marked in amber on the Schedule: edit them to fix the dates.",
+  "link": "/productions"
+ },
+ {
   "key": "crew-app-me",
   "shippedAt": "2026-12-08T05:00:00Z",
   "area": "productions",

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { requireRecordAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
+import { END_BEFORE_START, sentOr, wrongWayRound } from "@/lib/dateOrder";
 import { cleanBooking } from "@/lib/crewBooking";
 import { productionCrewClash } from "@/lib/plannerServer";
 import { parseRun, runSpan } from "@/lib/crewRun";
@@ -17,6 +18,8 @@ export async function PUT(req: NextRequest, {
   const body = await req.json().catch(() => ({}));
   // How they're booked: via PSG, through another company (named) or direct (5 Dec 2026)
   // (left as it is when the edit doesn't say)
+  const backwards = wrongWayRound([[sentOr(body, "startDate"), sentOr(body, "endDate"), END_BEFORE_START]]);
+  if (backwards) return backwards;
   const booking = "bookedVia" in body ? cleanBooking(body) : {};
   if ("error" in booking) return NextResponse.json({ error: booking.error }, { status: 400 });
   const cur = await prisma.productionCrew.findUnique({ where: { id: Number(id) }, select: { crewId: true, productionId: true, runDays: true, crewOffer: { select: { id: true } } } });

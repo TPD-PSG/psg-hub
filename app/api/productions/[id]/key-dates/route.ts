@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireProductionAccess } from "@/lib/access";
 import { missingDates, toDate } from "@/lib/parse";
 import { prisma } from "@/lib/prisma";
+import { END_BEFORE_START, sentOr, wrongWayRound } from "@/lib/dateOrder";
 
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -22,6 +23,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const body = await req.json().catch(() => ({}));
   const badDate = missingDates(body, ["startDate"]);
   if (badDate) return badDate;
+  const backwards = wrongWayRound([[body.startDate, sentOr(body, "endDate"), END_BEFORE_START]]);
+  if (backwards) return backwards;
   const keyDate = await prisma.productionKeyDate.create({
     data: {
       productionId: Number(id),

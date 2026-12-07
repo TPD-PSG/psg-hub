@@ -61,6 +61,7 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
   const tab: TabKey = (searchParams.get("section") as TabKey) ?? (newLook ? "overview" : "schedule");
   const [allUsers, setAllUsers] = useState<{ id: number; name: string; email: string }[]>([]);
   const [showTeamPicker, setShowTeamPicker] = useState(false);
+  const [prodError, setProdError] = useState("");
   useEffect(() => { fetch("/api/users").then((r) => r.json()).then((d) => { if (Array.isArray(d)) setAllUsers(d); }); }, []);
 
   const [logoUploading, setLogoUploading] = useState(false);
@@ -106,7 +107,9 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
 
   async function saveProd(e: React.FormEvent) {
     e.preventDefault();
-    await sendJson(`/api/productions/${id}`, "PUT", prodForm);
+    setProdError("");
+    const r = await sendJson(`/api/productions/${id}`, "PUT", prodForm);
+    if (!r.ok) { setProdError((await r.json().catch(() => ({}))).error ?? "Couldn't save"); return; } // e.g. closing before it opens
     setEditProd(false);
     reload();
   }
@@ -280,7 +283,8 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
                 </div>
               </div>
             } />
-            <Btns onCancel={() => setEditProd(false)} label="Save Changes" />
+            {prodError && <p role="alert" className="text-sm text-red-400">{prodError}</p>}
+            <Btns onCancel={() => { setEditProd(false); setProdError(""); }} label="Save Changes" />
           </form>
         </Modal>
       )}

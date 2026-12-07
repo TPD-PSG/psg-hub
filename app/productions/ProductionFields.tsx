@@ -91,7 +91,7 @@ export function ProductionFields({ form, set, lists, logo }: {
       </label>
       <div className="grid grid-cols-2 gap-3">
         <F label="Start Date"><input type="date" className={inp} style={inpStyle} value={form.startDate} onChange={e => set({ startDate: e.target.value })} /></F>
-        <F label="End Date"><input type="date" className={inp} style={inpStyle} value={form.endDate} onChange={e => set({ endDate: e.target.value })} /></F>
+        <F label="End Date"><input type="date" min={form.startDate || undefined} className={inp} style={inpStyle} value={form.endDate} onChange={e => set({ endDate: e.target.value })} /></F>
       </div>
       <F label="Calendar Colour">
         <div className="flex items-center gap-2 flex-wrap">

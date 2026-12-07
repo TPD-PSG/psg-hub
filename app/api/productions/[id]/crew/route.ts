@@ -3,6 +3,7 @@ import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { requireProductionAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
+import { END_BEFORE_START, sentOr, wrongWayRound } from "@/lib/dateOrder";
 import { cleanBooking } from "@/lib/crewBooking";
 import { productionCrewClash } from "@/lib/plannerServer";
 
@@ -16,6 +17,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if ("error" in booking) return NextResponse.json({ error: booking.error }, { status: 400 });
   const bad = missing(body, { crewId: "Pick a crew member" });
   if (bad) return bad;
+  const backwards = wrongWayRound([[sentOr(body, "startDate"), sentOr(body, "endDate"), END_BEFORE_START]]);
+  if (backwards) return backwards;
   const clash = await productionCrewClash(body, Number(body.crewId), Number(id)); // warn, then let them carry on (resource planning)
   if (clash) return clash;
   const link = await prisma.productionCrew.create({

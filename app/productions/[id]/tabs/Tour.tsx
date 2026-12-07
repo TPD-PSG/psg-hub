@@ -16,21 +16,23 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
   const BLANK_STOP = { venueId: "", loadInDate: "", startDate: "", endDate: "", performanceStart: "", performanceEnd: "", notes: "" };
   const [stopForm, setStopForm] = useState(BLANK_STOP);
   const [venueSearch, setVenueSearch] = useState("");
+  const [stopError, setStopError] = useState("");
   function closeStopForm() {
     setShowTourForm(false);
     setEditStop(null);
     setStopForm(BLANK_STOP);
     setVenueSearch("");
+    setStopError("");
   }
 
   // Adding or removing a stop also refetches the production so the header's stop count stays right
   async function saveStop(e: React.FormEvent) {
     e.preventDefault();
-    if (editStop) {
-      await sendJson(`/api/tour-stops/${editStop.id}`, "PUT", stopForm);
-    } else {
-      await sendJson(`/api/productions/${id}/tour-stops`, "POST", stopForm);
-    }
+    setStopError("");
+    const r = editStop
+      ? await sendJson(`/api/tour-stops/${editStop.id}`, "PUT", stopForm)
+      : await sendJson(`/api/productions/${id}/tour-stops`, "POST", stopForm);
+    if (!r.ok) { setStopError((await r.json().catch(() => ({}))).error ?? "Couldn't save"); return; } // e.g. dates the wrong way round
     closeStopForm();
     reloadTourStops();
     if (!editStop) reload();
@@ -120,23 +122,24 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
             </div>
             <div>
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Get-out date</label>
-              <input type="date" className={inp} style={inpStyle} value={stopForm.endDate} onChange={e => setStopForm(f => ({ ...f, endDate: e.target.value }))} />
+              <input type="date" className={inp} style={inpStyle} min={stopForm.performanceEnd || stopForm.performanceStart || stopForm.loadInDate || undefined} value={stopForm.endDate} onChange={e => setStopForm(f => ({ ...f, endDate: e.target.value }))} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>First performance</label>
-              <input type="date" className={inp} style={inpStyle} value={stopForm.performanceStart} onChange={e => setStopForm(f => ({ ...f, performanceStart: e.target.value }))} />
+              <input type="date" className={inp} style={inpStyle} min={stopForm.loadInDate || undefined} value={stopForm.performanceStart} onChange={e => setStopForm(f => ({ ...f, performanceStart: e.target.value }))} />
             </div>
             <div>
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Last performance</label>
-              <input type="date" className={inp} style={inpStyle} value={stopForm.performanceEnd} onChange={e => setStopForm(f => ({ ...f, performanceEnd: e.target.value }))} />
+              <input type="date" className={inp} style={inpStyle} min={stopForm.performanceStart || stopForm.loadInDate || undefined} value={stopForm.performanceEnd} onChange={e => setStopForm(f => ({ ...f, performanceEnd: e.target.value }))} />
             </div>
           </div>
           <div>
             <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Notes</label>
             <textarea rows={4} className={inp} style={inpStyle} value={stopForm.notes} onChange={e => setStopForm(f => ({ ...f, notes: e.target.value }))} placeholder="Venue-specific show information, special requirements, contacts…" />
           </div>
+          {stopError && <p role="alert" className="text-sm text-red-400">{stopError}</p>}
           <div className="flex gap-2">
             <button type="submit" className="px-4 py-2 rounded text-sm text-white font-medium" style={{ backgroundColor: "var(--psg-blue)" }} disabled={!stopForm.venueId}>
               {editStop ? "Save Changes" : "Add Stop"}

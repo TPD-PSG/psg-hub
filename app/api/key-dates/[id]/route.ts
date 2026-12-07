@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { requireRecordAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse";
 import { prisma } from "@/lib/prisma";
+import { END_BEFORE_START, sentOr, wrongWayRound } from "@/lib/dateOrder";
 
 
 export async function PUT(req: Request, {
@@ -13,6 +14,9 @@ export async function PUT(req: Request, {
   const rec = await requireRecordAccess("keyDate", id);
   if ("error" in rec) return rec.error;
   const body = await req.json().catch(() => ({}));
+  const had = await prisma.productionKeyDate.findUnique({ where: { id: Number(id) }, select: { startDate: true } });
+  const backwards = wrongWayRound([[sentOr(body, "startDate", had?.startDate), sentOr(body, "endDate"), END_BEFORE_START]]);
+  if (backwards) return backwards;
   const keyDate = await prisma.productionKeyDate.update({
     where: { id: Number(id) },
     data: {

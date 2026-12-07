@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { afterBudgetChange } from "@/lib/budgetAlerts";
 import { requireRecordAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse";
-import { renumberStops } from "@/lib/tourStopNumbers"; // a bad date counts as blank, not a server error (audit round 2)
+import { renumberStops } from "@/lib/tourStopNumbers";
+import { sentOr, wrongWayRound } from "@/lib/dateOrder"; // a bad date counts as blank, not a server error (audit round 2)
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,16 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const body = await req.json().catch(() => ({}));
   const to = body.stopNumber != null ? Number(body.stopNumber) : null;
   if (to !== null && !(Number.isInteger(to) && to > 0)) return NextResponse.json({ error: "Pick a stop number" }, { status: 400 });
+  // Dates in order: get-in, shows, get-out; a date not sent counts as the saved one (8 Dec 2026)
+  const had = await prisma.tourStop.findUnique({ where: { id: Number(id) }, select: { loadInDate: true, startDate: true, performanceStart: true, performanceEnd: true, endDate: true } });
+  const inDay = sentOr(body, "loadInDate", had?.loadInDate) ?? sentOr(body, "startDate", had?.startDate), perfFrom = sentOr(body, "performanceStart", had?.performanceStart), perfTo = sentOr(body, "performanceEnd", had?.performanceEnd), outDay = sentOr(body, "endDate", had?.endDate);
+  const backwards = wrongWayRound([
+    [inDay, perfFrom, "The first show is before the get-in"],
+    [perfFrom, perfTo, "The last show is before the first show"],
+    [inDay, outDay, "The get-out is before the get-in"],
+    [perfTo, outDay, "The get-out is before the last show"],
+  ]);
+  if (backwards) return backwards;
   let stop = await prisma.tourStop.update({
     where: { id: Number(id) },
     data: {

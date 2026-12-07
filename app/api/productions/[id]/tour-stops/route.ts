@@ -3,7 +3,8 @@ import { missing } from "@/lib/required";
 import { requireProductionAccess } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { toDate } from "@/lib/parse";
-import { renumberStops } from "@/lib/tourStopNumbers"; // a bad date counts as blank, not a server error (audit round 2)
+import { renumberStops } from "@/lib/tourStopNumbers";
+import { sentOr, wrongWayRound } from "@/lib/dateOrder"; // a bad date counts as blank, not a server error (audit round 2)
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const body = await req.json().catch(() => ({}));
   const bad = missing(body, { venueId: "Pick a venue" });
   if (bad) return bad;
+
+  // Dates in order: get-in, shows, get-out (8 Dec 2026)
+  const inDay = sentOr(body, "loadInDate") ?? sentOr(body, "startDate"), perfFrom = sentOr(body, "performanceStart"), perfTo = sentOr(body, "performanceEnd"), outDay = sentOr(body, "endDate");
+  const backwards = wrongWayRound([
+    [inDay, perfFrom, "The first show is before the get-in"],
+    [perfFrom, perfTo, "The last show is before the first show"],
+    [inDay, outDay, "The get-out is before the get-in"],
+    [perfTo, outDay, "The get-out is before the last show"],
+  ]);
+  if (backwards) return backwards;
 
   // Added at the end, then numbered by its dates (or put at the number asked for, if it has none)
   const last = await prisma.tourStop.findFirst({

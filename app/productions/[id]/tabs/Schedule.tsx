@@ -44,6 +44,7 @@ export default function ScheduleTab({ prod, reload }: TabProps) {
   const [showKdForm, setShowKdForm] = useState(false);
   const [editKd, setEditKd] = useState<KeyDate | null>(null);
   const [kdForm, setKdForm] = useState(BLANK_KD);
+  const [kdError, setKdError] = useState("");
 
   // Performance schedule
   const [perfSchedule, setPerfSchedule] = useState<PerfSchedule>(null);
@@ -62,11 +63,13 @@ export default function ScheduleTab({ prod, reload }: TabProps) {
 
   async function saveKd(e: React.FormEvent) {
     e.preventDefault();
-    if (editKd) {
-      await sendJson(`/api/key-dates/${editKd.id}`, "PUT", kdForm);
-    } else {
-      await sendJson(`/api/productions/${id}/key-dates`, "POST", kdForm);
-    }
+    setKdError("");
+    // Dates can't run backwards (8 Dec 2026); the server checks too
+    if (kdForm.endDate && kdForm.startDate && kdForm.endDate < kdForm.startDate) { setKdError("The end date is before the start date"); return; }
+    const r = editKd
+      ? await sendJson(`/api/key-dates/${editKd.id}`, "PUT", kdForm)
+      : await sendJson(`/api/productions/${id}/key-dates`, "POST", kdForm);
+    if (!r.ok) { setKdError((await r.json().catch(() => ({}))).error ?? "Couldn't save"); return; }
     setShowKdForm(false);
     setEditKd(null);
     setKdForm(BLANK_KD);
@@ -100,7 +103,7 @@ export default function ScheduleTab({ prod, reload }: TabProps) {
         <div>
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-white">Key Dates</h3>
-            <button onClick={() => { setEditKd(null); setKdForm(BLANK_KD); setShowKdForm(true); }}
+            <button onClick={() => { setEditKd(null); setKdForm(BLANK_KD); setKdError(""); setShowKdForm(true); }}
               className="text-xs px-3 py-1.5 rounded border hover:bg-white/5 transition-colors"
               style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
               + Add Key Date
@@ -128,13 +131,14 @@ export default function ScheduleTab({ prod, reload }: TabProps) {
                 </div>
                 <div>
                   <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>End date <span style={{ color: "var(--psg-muted)" }}>(optional)</span></label>
-                  <input type="date" value={kdForm.endDate} onChange={e => setKdForm(f => ({ ...f, endDate: e.target.value }))} className={inp} style={inpStyle} />
+                  <input type="date" min={kdForm.startDate || undefined} value={kdForm.endDate} onChange={e => setKdForm(f => ({ ...f, endDate: e.target.value }))} className={inp} style={inpStyle} />
                 </div>
               </div>
               <div>
                 <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Notes</label>
                 <input value={kdForm.notes} onChange={e => setKdForm(f => ({ ...f, notes: e.target.value }))} placeholder="Optional notes" className={inp} style={inpStyle} />
               </div>
+              {kdError && <p role="alert" className="text-sm text-red-400">{kdError}</p>}
               <div className="flex gap-2">
                 <button type="submit" className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>
                   {editKd ? "Save" : "Add"}
@@ -160,9 +164,10 @@ export default function ScheduleTab({ prod, reload }: TabProps) {
                     {kd.endDate && kd.endDate.slice(0,10) !== kd.startDate.slice(0,10) && ` → ${fmtDate(kd.endDate)}`}
                     {kd.notes && ` · ${kd.notes}`}
                   </p>
+                  {kd.endDate && kd.endDate.slice(0, 10) < kd.startDate.slice(0, 10) && <p className="text-xs mt-0.5 text-amber-300">The end is before the start: edit to fix the dates</p>}
                 </div>
                 <div className="flex gap-3 shrink-0">
-                  <button onClick={() => { setEditKd(kd); setKdForm({ type: kd.type, label: kd.label ?? "", startDate: kd.startDate.slice(0,10), endDate: kd.endDate?.slice(0,10) ?? "", notes: kd.notes ?? "" }); setShowKdForm(true); }}
+                  <button onClick={() => { setEditKd(kd); setKdForm({ type: kd.type, label: kd.label ?? "", startDate: kd.startDate.slice(0,10), endDate: kd.endDate?.slice(0,10) ?? "", notes: kd.notes ?? "" }); setKdError(""); setShowKdForm(true); }}
                     className="text-xs hover:text-white transition-colors" style={{ color: "var(--psg-muted)" }}>Edit</button>
                   <button onClick={() => deleteKd(kd.id)} className="text-xs text-red-400 hover:text-red-300 transition-colors">Delete</button>
                 </div>

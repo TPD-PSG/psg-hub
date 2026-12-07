@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { removeFile } from "@/lib/storage";
 import { loadProductionForViewer } from "@/lib/productionData";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
+import { END_BEFORE_START, sentOr, wrongWayRound } from "@/lib/dateOrder";
 import { canEditProductions } from "@/lib/permissions";
 import { requireProductionAccess } from "@/lib/access";
 import { companyLimit, entityChangeError } from "@/lib/companyScope";
@@ -43,6 +44,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (denied) return denied;
   const blank = blanked(body, { name: "The name can't be blank" });
   if (blank) return blank;
+  const backwards = wrongWayRound([[sentOr(body, "startDate"), sentOr(body, "endDate"), END_BEFORE_START]]);
+  if (backwards) return backwards;
   // Round 4 audit: the same checks as making a show (members can edit now, not just admins)
   const venueId = body.venueId ? Number(body.venueId) : null;
   if (venueId && !(Number.isInteger(venueId) && await prisma.venue.count({ where: { id: venueId } }))) return NextResponse.json({ error: "That venue isn't in the database" }, { status: 400 });

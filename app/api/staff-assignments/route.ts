@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { requireProductionAccess } from "@/lib/access";
 import { missingDates, toDate } from "@/lib/parse";
+import { END_BEFORE_START, sentOr, wrongWayRound } from "@/lib/dateOrder";
 import { staffClash } from "@/lib/plannerServer";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,8 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const badDate = missingDates(body, ["startDate", "endDate"]);
   if (badDate) return badDate;
+  const backwards = wrongWayRound([[sentOr(body, "startDate"), sentOr(body, "endDate"), END_BEFORE_START]]);
+  if (backwards) return backwards;
   const access = await requireProductionAccess(body.productionId);
   if ("error" in access) return access.error;
   const clash = await staffClash(body); // warn, then let them carry on (resource planning)

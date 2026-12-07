@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-booking-guide",
+  "shippedAt": "2026-12-09T09:00:00Z",
+  "area": "quotes_crew",
+  "title": "Guide: booking crew on a job",
+  "summary": "Guides now has a step-by-step guide to booking crew, for crew bookers, PMs and Finance: building a job and its crew plan, picking and sending people, the info pack, confirming worked times, and paying them (self-bills for crew, POs for freelancers). It has a 5-page PDF to print or send. Find it under Rentals & Crew in Guides."
+ },
+ {
   "key": "tws-booking-staff-guide",
   "shippedAt": "2026-12-09T08:00:00Z",
   "area": "tws",

@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-whos-in-workshop",
+  "shippedAt": "2026-12-08T19:00:00Z",
+  "area": "tws",
+  "title": "Who's in the workshop, and the workshop day",
+  "summary": "Each workshop space has a new Who's in page: staff and freelancers week by week, with booked and pencilled builds and their days, Busy (PSG) when someone who also works for PSG is on PSG work, and Not available. Bank holidays are marked in the week headings and left out of day counts. The standard workshop day (08:00 to 16:30 with 30 minutes for lunch) and the workshop's address show there, and workshop managers can change them. On a build's Staffing, a booking with no days typed in now counts the workshop days between its dates."
+ },
+ {
   "key": "tws-link-psg-freelancer",
   "shippedAt": "2026-12-08T18:00:00Z",
   "area": "tws",

@@ -7,7 +7,7 @@
 // everyone is booked.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { BOOKING, type Booking } from "@/lib/staffing";
+import { BOOKING, bookingDays, type Booking } from "@/lib/staffing";
 import StaffForm, { type StaffProfileRow } from "@/components/staff/StaffForm";
 import InviteLink from "@/components/staff/InviteLink";
 import { card, h2, muted, input, label as lbl } from "@/lib/twsUi";
@@ -89,7 +89,8 @@ export default function StaffingPanel({ jobId, slug, onChange }: { jobId: number
           {Object.entries(BOOKING).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <label className="text-xs flex items-center gap-1" style={muted}>Days
-          <input key={`d${b.id}-${b.days}`} aria-label={`Days for ${b.profile.name}`} inputMode="decimal" defaultValue={b.days ?? ""} style={{ ...input, width: 64, padding: "4px 6px" }}
+          <input key={`d${b.id}-${b.days}`} aria-label={`Days for ${b.profile.name}`} inputMode="decimal" defaultValue={b.days ?? ""} placeholder={b.startDate && b.endDate ? String(bookingDays(b)) : ""}
+            title="Blank uses the workshop days between their dates (Monday to Friday, no bank holidays)" style={{ ...input, width: 64, padding: "4px 6px" }}
             onBlur={e => { const v = e.target.value.trim(); if (v !== (b.days == null ? "" : String(b.days))) patch(b, { days: v }); }} /></label>
         <span className="flex gap-3 text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }}>
           <button type="button" onClick={() => setPieceFor(pieceFor === b.id ? null : b.id)} aria-expanded={pieceFor === b.id}>Pieces ({b.pieces.length})</button>

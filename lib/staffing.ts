@@ -1,5 +1,6 @@
 // Staff profiles and a build's Staffing stage (TWS stage rework step 2, 1 Dec 2026). Pure rules
 // here, so the tests can load them directly.
+import { workshopDays } from "./workshopDayCore.ts";
 
 /** The departments a build is staffed by: a head and staff for each (from the workshop director). */
 export const DEPARTMENTS = [
@@ -106,11 +107,15 @@ export function bookingFields(b: Record<string, unknown>, creating: boolean): { 
 
 export const piecesOf = (s: string | null | undefined): number[] => { try { const v = JSON.parse(s ?? "[]"); return Array.isArray(v) ? v.filter(Number.isInteger) : []; } catch { return []; } };
 
+const ymd = (d: Date | string | null | undefined) => (d ? (typeof d === "string" ? d : d.toISOString()).slice(0, 10) : "");
+/** Days on a booking with no days typed in: the workshop days between its dates (TWS stage part b: Monday to Friday, no bank holidays). */
+export const bookingDays = (b: { startDate?: Date | string | null; endDate?: Date | string | null }) => (b.startDate && b.endDate ? workshopDays(ymd(b.startDate), ymd(b.endDate)).length : 0);
+
 /** Quoted vs assigned days for each department: what's left, or how far over. */
-export function staffingSummary(quoted: Partial<Record<Department, number>>, bookings: { department: string; days: number | null }[]) {
+export function staffingSummary(quoted: Partial<Record<Department, number>>, bookings: { department: string; days: number | null; startDate?: Date | string | null; endDate?: Date | string | null }[]) {
   return DEPARTMENTS.map(d => {
     const q = Math.round((quoted[d.key] ?? 0) * 10) / 10;
-    const a = Math.round(bookings.filter(b => b.department === d.key).reduce((s, b) => s + (b.days ?? 0), 0) * 10) / 10;
+    const a = Math.round(bookings.filter(b => b.department === d.key).reduce((s, b) => s + (b.days ?? bookingDays(b)), 0) * 10) / 10;
     return { department: d.key, label: d.label, quoted: q, assigned: a, remaining: Math.max(0, Math.round((q - a) * 10) / 10), over: Math.max(0, Math.round((a - q) * 10) / 10) };
   });
 }

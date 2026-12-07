@@ -44,6 +44,7 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
     { href: `${base}/calendar`, label: "Workshop calendar" },
     { href: `${base}/staff`, label: "Staff" },
     { href: `${base}/workshop-crew`, label: "Who's in" },
+    { href: `${base}/tws-invoices`, label: "Freelancer invoices" },
     { href: `${base}/samples`, label: "Samples" },
     { href: `${base}/lessons`, label: "Lessons" },
     { href: `${base}/quotes`, label: "Quotes" },

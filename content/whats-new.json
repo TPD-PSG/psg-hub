@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-freelancer-pay",
+  "shippedAt": "2026-12-08T21:00:00Z",
+  "area": "tws",
+  "title": "Paying TWS freelancers: TWS POs, confirmed days and Make invoice",
+  "summary": "Each TWS booking now has its own TWS purchase order, raised from the weeks the freelancer accepts and kept apart from PSG's. On a build's Staffing, a workshop manager sets how each person is paid (day rate × days worked, or week rate per full week), and the build lead or a workshop manager confirms the days worked each week. In the crew app, Earnings has a TWS/PSG switch: freelancers see their TWS weeks and press Make invoice to invoice TWS for confirmed days against their PO. A new Freelancer invoices page in the workshop space checks each invoice against the booking and PO; workshop managers approve them for Finance to pay, and anything with no TWS PO is sent back with a reason."
+ },
+ {
   "key": "tws-offers-week-by-week",
   "shippedAt": "2026-12-08T20:00:00Z",
   "area": "tws",

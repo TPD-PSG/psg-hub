@@ -11,6 +11,7 @@ import { offerWeeks, offerState, weekLabel, type WeekAnswer } from "@/lib/twsOff
 import { workshopDay } from "@/lib/workshopCrew";
 import { workshopHours } from "@/lib/workshopDayCore";
 import { departmentLabel } from "@/lib/staffing";
+import { syncTwsPoQuietly } from "@/lib/twsPay";
 
 const d10 = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 const at = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -34,11 +35,12 @@ async function settle(bookingId: number) {
   const weeks = await prisma.buildStaffWeek.findMany({ where: { bookingId }, select: { monday: true, days: true, status: true } });
   const s = offerState(weeks.map(w => ({ monday: d10(w.monday)!, days: w.days, status: w.status as WeekAnswer })));
   await prisma.buildStaff.update({ where: { id: bookingId }, data: { status: s.status, ...(s.answered ? { days: s.days } : {}) } });
+  await syncTwsPoQuietly(bookingId); // TWS stage part d: the TWS PO follows the accepted weeks
   return s;
 }
 
 /** Send (or re-send after a change of dates) a booking as an offer to the crew app. */
-export async function sendOffer(bookingId: number) {
+export async function sendOffer(bookingId: number, byUserId?: number) {
   const b = await prisma.buildStaff.findUnique({
     where: { id: bookingId },
     select: { id: true, startDate: true, endDate: true, profile: { select: { id: true, name: true, email: true, crewId: true } }, job: { select: { number: true, title: true, status: true } } },
@@ -57,7 +59,7 @@ export async function sendOffer(bookingId: number) {
   }
   const n = await syncWeeks(b.id, d10(b.startDate)!, d10(b.endDate)!);
   if (!n) return { error: "There are no workshop days between those dates (weekends and bank holidays don't count)", status: 400 };
-  await prisma.buildStaff.update({ where: { id: b.id }, data: { offeredAt: new Date() } });
+  await prisma.buildStaff.update({ where: { id: b.id }, data: { offeredAt: new Date(), ...(byUserId ? { offeredById: byUserId } : {}) } });
   const s = await settle(b.id);
   const login = (await prisma.crew.findUnique({ where: { id: crewId! }, select: { userId: true } }))?.userId ?? null;
   if (login && s.waiting) await notify([login], { kind: "crew_booking", title: `Workshop offer: ${b.job.number} ${b.job.title}`, body: `${s.waiting} week${s.waiting === 1 ? "" : "s"} to answer. You can take each week separately.`, link: "/crew-app" }).catch(() => null);

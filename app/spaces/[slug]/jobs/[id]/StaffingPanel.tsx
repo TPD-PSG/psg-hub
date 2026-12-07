@@ -15,7 +15,8 @@ import { card, h2, muted, input, label as lbl } from "@/lib/twsUi";
 
 type Profile = { id: number; name: string; email: string | null; phone: string | null; photoUrl: string | null; experience: string | null; primaryDiscipline: string | null; archived: boolean };
 type BookingRow = { id: number; department: string; head: boolean; status: Booking; days: number | null; startDate: string | null; endDate: string | null; pieces: number[]; notes: string | null; profile: Profile;
-  offeredAt?: string | null; weeks?: { monday: string; days: number; status: "offered" | "accepted" | "declined" }[] };
+  offeredAt?: string | null; payBasis?: "day" | "week"; po?: string | null;
+  weeks?: { monday: string; days: number; status: "offered" | "accepted" | "declined"; workedDays?: number | null; invoiceId?: number | null }[] };
 type Data = {
   departments: { key: string; label: string; head: string; staff: string }[];
   bookings: BookingRow[];
@@ -109,6 +110,33 @@ export default function StaffingPanel({ jobId, slug, onChange }: { jobId: number
         <span className="text-xs flex flex-wrap gap-x-3" style={muted} aria-label={`Offer weeks for ${b.profile.name}`}>Offer: {b.weeks!.map(w => (
           <span key={w.monday} style={{ color: w.status === "declined" ? "var(--tws-bad-ink)" : w.status === "accepted" ? "var(--tws-ink)" : undefined, fontWeight: w.status === "accepted" ? 600 : undefined }}>
             {weekLabel(w.monday.slice(0, 10))} ({w.days}d): {w.status === "offered" ? "waiting" : w.status === "accepted" ? "yes" : "can't, unfilled"}</span>))}</span>
+      )}
+      {b.weeks?.some(w => w.status === "accepted") && (
+        <div className="flex flex-col gap-1 text-xs p-2" style={{ border: "1px solid var(--tws-line)" }} aria-label={`Pay and days worked for ${b.profile.name}`}>
+          <div className="flex flex-wrap gap-3 items-center">
+            <label className="flex items-center gap-1" style={muted}>Paid by
+              <select disabled={busy} value={b.payBasis ?? "day"} onChange={e => call(`/api/build-staff/${b.id}/pay`, "PUT", { basis: e.target.value })} className="text-xs px-1 py-0.5" style={{ border: "1px solid var(--tws-line)" }}>
+                <option value="day">Day rate × days worked</option><option value="week">Week rate per full week</option>
+              </select></label>
+            <span style={muted}>{b.po ? `TWS PO ${b.po}` : "No TWS PO yet (it's raised from the weeks they accept, if they have a rate)"}</span>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 items-center">
+            <span style={muted}>Days worked:</span>
+            {b.weeks.filter(w => w.status === "accepted").map(w => {
+              const m = w.monday.slice(0, 10), started = m <= new Date().toISOString().slice(0, 10);
+              return (
+                <span key={m} className="flex items-center gap-1">{weekLabel(m)}{" "}
+                  {w.invoiceId ? <strong>{w.workedDays}d, invoiced</strong> : !started ? <span style={muted}>not started</span> : (
+                    <input key={`${m}-${w.workedDays}`} aria-label={`Days ${b.profile.name} worked ${weekLabel(m)}`} inputMode="decimal" defaultValue={w.workedDays ?? ""} placeholder={String(w.days)} title="The build lead or a workshop manager confirms the days worked, so they can invoice them"
+                      style={{ ...input, width: 52, padding: "2px 4px", fontSize: 12 }}
+                      onBlur={e => { const v = e.target.value.trim(); if (v !== "" && v !== String(w.workedDays ?? "")) call(`/api/build-staff/${b.id}/weeks`, "PUT", { monday: m, days: v }); }} />
+                  )}
+                  {!w.invoiceId && w.workedDays != null && <span style={{ color: "var(--tws-ink)" }}>confirmed</span>}
+                </span>
+              );
+            })}
+          </div>
+        </div>
       )}
       {b.pieces.length > 0 && pieceFor !== b.id && <span className="text-xs" style={muted}>On: {b.pieces.map(id => data.parts.find(p => p.id === id)?.label).filter(Boolean).join(", ")}</span>}
       {pieceFor === b.id && (

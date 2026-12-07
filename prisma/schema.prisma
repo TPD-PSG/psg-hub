@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  buildWeeksConfirmed     BuildStaffWeek[]        @relation("BuildWeekConfirmedBy")
   crewEntry               Crew?                   @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
   crewTimesConfirmed      CrewPickTime[]          @relation("CrewPickTimeBy")
   crewSafetyOverrides     CrewSafetyOverride[]    @relation("CrewSafetyOverrideBy")
@@ -2738,24 +2739,27 @@ model StaffAvailability {
 // Someone on a build's staffing: a department's head or one of its staff, with how far the booking
 // has got (contacted, pencil, booked), their days, and the pieces they're on.
 model BuildStaff {
-  id         Int              @id @default(autoincrement())
-  jobId      Int
-  job        Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  profileId  Int
-  profile    StaffProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  department String // carpentry | fabrication | scenic | props | crew
-  head       Boolean          @default(false)
-  status     String           @default("contacted") // contacted | pencil | booked
-  days       Float?
-  startDate  DateTime?
-  endDate    DateTime?
-  pieces     String? // JSON list of BuildPart ids
-  notes      String?
+  id          Int              @id @default(autoincrement())
+  jobId       Int
+  job         Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profileId   Int
+  profile     StaffProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  department  String // carpentry | fabrication | scenic | props | crew
+  head        Boolean          @default(false)
+  status      String           @default("contacted") // contacted | pencil | booked
+  days        Float?
+  startDate   DateTime?
+  endDate     DateTime?
+  pieces      String? // JSON list of BuildPart ids
+  notes       String?
   // Replacing TeamTrack, TWS stage part c: an offer sent to the crew app, answered week by week
-  offeredAt  DateTime?
-  weeks      BuildStaffWeek[]
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
+  offeredAt   DateTime?
+  weeks       BuildStaffWeek[]
+  // TWS stage part d: who sent the offer (raises the TWS PO), and how they're paid: day | week
+  offeredById Int?
+  payBasis    String           @default("day")
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   @@unique([jobId, profileId, department])
   @@index([profileId])
@@ -2763,13 +2767,19 @@ model BuildStaff {
 
 // Replacing TeamTrack, TWS stage part c (7 Dec 2026): one week of a workshop offer, answered in the crew app
 model BuildStaffWeek {
-  id         Int        @id @default(autoincrement())
-  bookingId  Int
-  booking    BuildStaff @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  monday     DateTime // midnight UTC
-  days       Int // workshop days that week inside the booking's dates
-  status     String     @default("offered") // offered | accepted | declined
-  answeredAt DateTime?
+  id            Int        @id @default(autoincrement())
+  bookingId     Int
+  booking       BuildStaff @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  monday        DateTime // midnight UTC
+  days          Int // workshop days that week inside the booking's dates
+  status        String     @default("offered") // offered | accepted | declined
+  answeredAt    DateTime?
+  // TWS stage part d: days worked, confirmed weekly by the build lead or a workshop manager, then invoiced
+  workedDays    Float?
+  confirmedById Int?
+  confirmedBy   User?      @relation("BuildWeekConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+  confirmedAt   DateTime?
+  invoiceId     Int? // the freelancer's purchase invoice (CompanyInvoice) these days went on
 
   @@unique([bookingId, monday])
 }
@@ -2953,6 +2963,8 @@ model PurchaseOrder {
   // A freelancer's PO for a crew booking (stage 4b part 4): one per freelancer per booking
   crewPlanId      Int?
   crewId          Int?
+  // A TWS freelancer's PO for a build booking (TWS stage part d): one per booking
+  buildStaffId    Int?                @unique
 
   @@unique([crewPlanId, crewId])
   @@index([jobId])

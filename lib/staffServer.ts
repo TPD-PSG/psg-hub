@@ -86,7 +86,7 @@ export async function quotedDays(jobId: number) {
 
 const BOOKING_SELECT = {
   id: true, department: true, head: true, status: true, days: true, startDate: true, endDate: true, pieces: true, notes: true, updatedAt: true,
-  offeredAt: true, weeks: { select: { monday: true, days: true, status: true }, orderBy: { monday: "asc" as const } },
+  offeredAt: true, payBasis: true, weeks: { select: { monday: true, days: true, status: true, workedDays: true, invoiceId: true }, orderBy: { monday: "asc" as const } },
   profile: { select: { id: true, name: true, email: true, phone: true, photoKey: true, photoData: true, updatedAt: true, experience: true, primaryDiscipline: true, archived: true } },
 } as const;
 
@@ -98,11 +98,13 @@ export async function staffingFor(jobId: number) {
     prisma.buildPart.findMany({ where: { jobId }, select: { id: true, label: true }, orderBy: [{ createdAt: "asc" }] }),
   ]);
   const partIds = new Set(parts.map(p => p.id));
+  // TWS stage part d: each booking's TWS PO
+  const pos = await prisma.purchaseOrder.findMany({ where: { buildStaffId: { in: bookings.map(b => b.id) }, status: { not: "cancelled" } }, select: { number: true, buildStaffId: true } });
   return {
     departments: DEPARTMENTS.map(d => ({ key: d.key, label: d.label, head: d.head, staff: d.staff })),
     bookings: bookings.map(b => {
       const { photoKey, photoData, ...profile } = b.profile;
-      return { ...b, pieces: piecesOf(b.pieces).filter(id => partIds.has(id)), profile: { ...profile, photoUrl: photoKey || photoData ? `/api/staff-profiles/${profile.id}/photo?v=${profile.updatedAt.getTime()}` : null } };
+      return { ...b, po: pos.find(p => p.buildStaffId === b.id)?.number ?? null, pieces: piecesOf(b.pieces).filter(id => partIds.has(id)), profile: { ...profile, photoUrl: photoKey || photoData ? `/api/staff-profiles/${profile.id}/photo?v=${profile.updatedAt.getTime()}` : null } };
     }),
     summary: staffingSummary(quoted, bookings),
     parts,

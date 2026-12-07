@@ -10,6 +10,8 @@ import { crewUi } from "../CrewAppShell";
 import CheckTimes from "../CheckTimes";
 import MySelfBills from "../MySelfBills";
 import MyPos from "../MyPos";
+import TwsEarnings, { type TwsPay } from "../TwsEarnings";
+import { tws } from "../WorkshopJobs";
 
 type Job = { pickId: number; job: string; role: string; status: string; days: string[]; dayRate: number | null; amount: number | null; payDays: string[]; done: boolean };
 type Data = {
@@ -30,6 +32,10 @@ export default function EarningsPage() {
     fetch(`/api/crew-app/earnings${m ? `?month=${m}` : ""}`).then(async r => { const j = await r.json().catch(() => ({})); if (r.ok) setD(j); else setErr(j.error ?? "Couldn't load your earnings"); }).catch(() => setErr("Couldn't reach the Hub. Check your connection."));
   }, []);
   useEffect(() => load(month), [load, month]);
+  // TWS stage part d: TWS work is paid by TWS, so its earnings sit behind a TWS/PSG switch
+  const [co, setCo] = useState<"psg" | "tws">("psg");
+  const [twsPay, setTwsPay] = useState<TwsPay[]>([]);
+  useEffect(() => { fetch("/api/crew-app/tws-pay").then(r => (r.ok ? r.json() : null)).then(j => j && setTwsPay(j.bookings ?? [])).catch(() => null); }, []);
 
   if (err && !d) return <div role="alert" style={{ ...crewUi.card, color: "#b91c1c" }}>{err}</div>;
   if (!d) return <p style={crewUi.muted}>Loading your earnings…</p>;
@@ -45,8 +51,17 @@ export default function EarningsPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div>
         <h1 style={{ fontSize: 24, margin: 0 }}>Earnings</h1>
-        <p style={{ margin: "2px 0 0", ...crewUi.muted }}>{d.crew ? "Crew · paid by self-billed invoice" : "Freelancer · you invoice us"}</p>
+        <p style={{ margin: "2px 0 0", ...crewUi.muted }}>{co === "tws" ? "TWS · you invoice TWS for workshop work" : d.crew ? "Crew · paid by self-billed invoice" : "Freelancer · you invoice us"}</p>
       </div>
+      {twsPay.length > 0 && (
+        <div role="tablist" aria-label="Company" style={{ display: "flex", gap: 8 }}>
+          {(["psg", "tws"] as const).map(k => {
+            const on = co === k, colour = k === "tws" ? tws.steel : crewUi.navy;
+            return <button key={k} role="tab" aria-selected={on} onClick={() => setCo(k)} style={{ flex: 1, minHeight: 44, borderRadius: 8, border: `2px solid ${on ? colour : "#c9cdd4"}`, background: on ? colour : "#fff", color: on ? "#fff" : "#1a1d21", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{k.toUpperCase()}</button>;
+          })}
+        </div>
+      )}
+      {co === "tws" ? <TwsEarnings bookings={twsPay} onChange={setTwsPay} /> : <>
       <div role="tablist" aria-label="Month" style={{ display: "flex", gap: 8 }}>
         {d.months.map(m => (
           <button key={m} role="tab" aria-selected={m === d.month} onClick={() => setMonth(m)} style={{ flex: 1, minHeight: 44, borderRadius: 8, border: `2px solid ${m === d.month ? crewUi.navy : "#c9cdd4"}`, background: m === d.month ? crewUi.navy : "#fff", color: m === d.month ? "#fff" : "#1a1d21", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>{monthName(m)}</button>
@@ -95,6 +110,7 @@ export default function EarningsPage() {
         {d.crew ? "These are your booked hours at your hourly rate, less the unpaid break on longer shifts, with the overnight extra for hours between 23:00 and 08:00. Your self-billed invoice uses the times you actually worked, once they're confirmed. You don't need to send us an invoice."
           : "These are booked days at your day rate: a day covers up to 12 hours, 6 hours or less is a half day, and over 12 adds a half day. Invoice us against your purchase order once the job's done."}
       </p>
+      </>}
     </div>
   );
 }

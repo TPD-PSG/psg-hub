@@ -11,7 +11,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (!b?.job.entityId) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const who = await staffForWorkshop(b.job.entityId);
   if ("error" in who) return who.error;
-  const r = await sendOffer(b.id);
+  const r = await sendOffer(b.id, who.userId);
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status });
   return NextResponse.json({ ...(await staffingFor(b.jobId)), sent: r });
 }

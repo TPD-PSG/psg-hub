@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { bookingFields } from "@/lib/staffing";
 import { staffForWorkshop, staffingFor } from "@/lib/staffServer";
 import { resyncOffer } from "@/lib/twsOffers";
+import { syncTwsPoQuietly } from "@/lib/twsPay";
 
 const load = (id: string) => (/^\d+$/.test(id) ? prisma.buildStaff.findUnique({ where: { id: Number(id) }, select: { id: true, jobId: true, department: true, job: { select: { entityId: true } } } }) : null);
 
@@ -17,6 +18,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (f.data.head) await prisma.buildStaff.updateMany({ where: { jobId: b.jobId, department: b.department, head: true, id: { not: b.id } }, data: { head: false } });
   await prisma.buildStaff.update({ where: { id: b.id }, data: f.data });
   if ("startDate" in f.data || "endDate" in f.data) await resyncOffer(b.id); // a sent offer follows the new dates
+  else if ("status" in f.data) await syncTwsPoQuietly(b.id); // taken off: the TWS PO is cancelled
   return NextResponse.json(await staffingFor(b.jobId));
 }
 

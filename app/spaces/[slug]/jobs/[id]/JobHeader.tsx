@@ -9,6 +9,7 @@ import type { StageRow } from "@/lib/jobStages";
 import { jobTypeLabel } from "@/lib/quotes";
 import type { JobContactRow } from "@/components/BuildDesign";
 import type { Blocker } from "@/components/DrawingRegister";
+import ProjectLogo from "./ProjectLogo";
 import { muted, link, btnSolid, btnLine, pageHeader, stageTone, dayChip } from "@/lib/twsUi";
 
 export default function JobHeader({ space, base, job, setJob, blockers, initialContacts, stages, current, people, recap }: {
@@ -47,10 +48,13 @@ export default function JobHeader({ space, base, job, setJob, blockers, initialC
             {job.status !== "active" && <strong style={{ color: "var(--tws-warn-ink)" }}>{job.status === "complete" ? "Complete" : "Cancelled"}</strong>}
           </div>
         </div>
+        <div className="flex gap-x-6 gap-y-3 flex-wrap items-start">
+        <ProjectLogo jobId={job.id} />
         <div className="flex gap-3 flex-wrap">
           <a href="#log-days" style={btnLine}>Log days</a>
           <Link href={`${base}/materials?new=1&job=${job.id}`} style={btnLine}>Raise PO</Link>
           <Link href={`${base}/planner`} style={btnSolid}>Open in planner</Link>
+        </div>
         </div>
       </div>
       <ol aria-label="Build stages" className="grid gap-1 text-[13px] font-bold grid-cols-2 sm:grid-cols-4 lg:grid-cols-6" style={{ listStyle: "none", margin: 0, padding: 0 }}>

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { packageCompleteBlock, packagedBlock, nextItemNumber, lineText, type PackagingLineIn } from "@/lib/packaging";
 import { pieceMissing } from "@/lib/delivery";
 import { spaceLogoUrl } from "@/lib/entities";
+import { projectLogoUrl } from "@/lib/projectLogo";
 import { ensureWork, type Worker } from "@/lib/pieceServer";
 
 /** Each piece's build and scenic work, set up from its quoted labour, so readiness counts it even
@@ -16,18 +17,19 @@ async function ensurePieceWork(jobId: number) {
   await ensureWork(jobId, "scenic");
 }
 
-export const artworkUrl = (jobId: number, fileId: number) => `/api/build-packages/${jobId}/artwork?v=${fileId}`;
+export { artworkUrl } from "@/lib/projectLogo";
 
 /** The build's label settings: the production name (its own, else the production's, else the build's) and the rest. */
 export async function labelSettings(jobId: number) {
   const job = await prisma.job.findUnique({
     where: { id: jobId },
-    select: { id: true, title: true, labelTitle: true, labelSubtitle: true, forProduction: { select: { name: true } }, entity: { select: { name: true, slug: true, logoMime: true, updatedAt: true } }, files: { where: { kind: "artwork" }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } },
+    select: { id: true, title: true, labelTitle: true, labelSubtitle: true, forProduction: { select: { name: true, logoUrl: true } }, entity: { select: { name: true, slug: true, logoMime: true, updatedAt: true } }, files: { where: { kind: "artwork" }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } },
   });
   if (!job) return null;
   return {
     title: job.labelTitle ?? job.forProduction?.name ?? job.title, subtitle: job.labelSubtitle, ownTitle: job.labelTitle, defaultTitle: job.forProduction?.name ?? job.title,
-    artworkUrl: job.files[0] ? artworkUrl(job.id, job.files[0].id) : null,
+    // The project logo: the build's own, else its production's
+    artworkUrl: projectLogoUrl(job), ownLogo: !!job.files[0],
     logoUrl: job.entity ? spaceLogoUrl(job.entity) : null, workshop: job.entity?.name ?? null,
   };
 }

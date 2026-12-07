@@ -7,6 +7,7 @@ import { quoteTotals } from "@/lib/quotes";
 import { fmtDate } from "@/lib/format";
 import { spaceTokens } from "@/lib/spaceTheme";
 import { isTermsHeading } from "@/lib/rentalTermsText";
+import { projectLogoUrl, type ProjectLogoSource } from "@/lib/projectLogo";
 
 type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
@@ -40,16 +41,17 @@ export type QuoteForPdf = {
   // Sales-quote boxes (a space's layout); each falls back to the linked job where it can
   customerPo?: string | null; paymentTerms?: string | null; dueDate?: string | null; shippingMethod?: string | null; shipTo?: string | null;
   createdBy?: { name: string } | null;
-  job?: { endDate?: string | null; deliveryMethod?: string | null; deliveryNotes?: string | null } | null;
+  job?: ({ endDate?: string | null; deliveryMethod?: string | null; deliveryNotes?: string | null } & Partial<ProjectLogoSource>) | null;
+  projectLogoUrl?: string | null; // a TWS build's project logo (else worked out from job)
   client: { name: string; billingName: string | null; billingAddress: string | null; address: string | null; billingEmail: string | null } | null;
   lines: { section: string | null; description: string; quantity: number; unit: string | null; unitCost: number; unitPrice: number; kind?: string | null; hideLine?: boolean; hidePrice?: boolean; leaveOut?: boolean }[];
 };
 
-export function buildQuotePDF(q0: QuoteForPdf, logo?: LogoAsset, brand: Brand = brandFor(q0.entity)): jsPDF {
+export function buildQuotePDF(q0: QuoteForPdf, logo?: LogoAsset, brand: Brand = brandFor(q0.entity), project?: LogoAsset): jsPDF {
   // Items left out aren't on the client's PDF at all (nor in its totals)
   const q = { ...q0, lines: q0.lines.filter(l => !l.leaveOut) };
   // A company with its own space (TWS) sends a sales quote in its own letterhead layout
-  if (brand.rule) return buildSalesQuotePDF(q, logo, brand);
+  if (brand.rule) return buildSalesQuotePDF(q, logo, brand, project);
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
   const W = 210, M = 14;
   doc.setFillColor(...brand.header);
@@ -172,7 +174,24 @@ export function buildQuotePDF(q0: QuoteForPdf, logo?: LogoAsset, brand: Brand = 
 export async function quotePdfUrl(q: QuoteForPdf) {
   const brand = brandFor(q.entity);
   const logo = await fetchLogoAsset(brand.logoUrl ?? undefined);
-  return URL.createObjectURL(buildQuotePDF(q, logo, brand).output("blob"));
+  return URL.createObjectURL(buildQuotePDF(q, logo, brand, await projectLogoFor(q, brand)).output("blob"));
+}
+
+/** A TWS build's project logo for its paperwork (only in a space's own look; none on PSG's). */
+export async function projectLogoFor(q: Pick<QuoteForPdf, "projectLogoUrl" | "job">, brand: Brand): Promise<LogoAsset> {
+  if (!brand.rule || brand === PSG_SALES_BRAND) return null;
+  const url = q.projectLogoUrl ?? (q.job?.id ? projectLogoUrl(q.job as ProjectLogoSource) : null);
+  return url ? fetchLogoAsset(url) : null;
+}
+
+/** The project logo, fitted into a box (right-aligned to x + w), on white; returns its height. */
+export function drawProjectLogo(doc: jsPDF, logo: LogoAsset, right: number, top: number, maxW: number, maxH: number): number {
+  if (!logo) return 0;
+  const ratio = logo.w / logo.h;
+  let h = maxH, w = h * ratio;
+  if (w > maxW) { w = maxW; h = w / ratio; }
+  doc.addImage(logo.dataUrl, "PNG", right - w, top, w, h, undefined, "FAST");
+  return h;
 }
 
 /** A variation on a build as a PDF, in the builder's look (like its quotes). */
@@ -181,23 +200,23 @@ export async function downloadVariationPDF(v: VariationForPdf) {
     kind: "Variation", number: `${v.jobNumber}-${v.label}`, title: `${v.label}: ${v.title}`, vatRate: v.vatRate, validUntil: null, createdAt: v.createdAt, sentAt: v.sentAt,
     terms: [v.notes, `This variation is to ${v.jobTitle} (${v.jobNumber}). Once approved, it is added to the price of the build.`].filter(Boolean).join("\n\n"),
     extraLines: v.decidedAt ? [`${v.status === "approved" ? "Approved" : "Declined"} ${fmtDate(v.decidedAt)}${v.decidedByName ? ` by ${v.decidedByName}` : ""}`] : [],
-    entity: v.entity, client: v.client,
+    entity: v.entity, client: v.client, projectLogoUrl: v.projectLogoUrl ?? null,
     lines: v.lines.map(l => ({ ...l, unitCost: 0 })),
   };
   const brand = brandFor(q.entity);
   const logo = await fetchLogoAsset(brand.logoUrl ?? undefined);
-  buildQuotePDF(q, logo, brand).save(`${q.number} ${v.title}.pdf`.replace(/[\\/:*?"<>|]/g, "-"));
+  buildQuotePDF(q, logo, brand, await projectLogoFor(q, brand)).save(`${q.number} ${v.title}.pdf`.replace(/[\\/:*?"<>|]/g, "-"));
 }
 export type VariationForPdf = {
   label: string; title: string; notes: string | null; vatRate: number; status: string; createdAt: string; sentAt: string | null; decidedAt: string | null; decidedByName: string | null;
-  jobNumber: string; jobTitle: string; entity: QuoteForPdf["entity"]; client: QuoteForPdf["client"];
+  jobNumber: string; jobTitle: string; entity: QuoteForPdf["entity"]; client: QuoteForPdf["client"]; projectLogoUrl?: string | null;
   lines: { section: string | null; description: string; quantity: number; unit: string | null; unitPrice: number }[];
 };
 
 export async function downloadQuotePDF(q: QuoteForPdf) {
   const brand = brandFor(q.entity);
   const logo = await fetchLogoAsset(brand.logoUrl ?? undefined);
-  buildQuotePDF(q, logo, brand).save(`${q.number} ${q.title}.pdf`.replace(/[\\/:*?"<>|]/g, "-"));
+  buildQuotePDF(q, logo, brand, await projectLogoFor(q, brand)).save(`${q.number} ${q.title}.pdf`.replace(/[\\/:*?"<>|]/g, "-"));
 }
 
 // ── Sales quote layout (TWS, 27 Nov 2026) ─────────────────────────────────────
@@ -256,7 +275,7 @@ function drawTermsPages(doc: jsPDF, text: string, o: { M: number; W: number; ink
   }
 }
 
-export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined, brand: Brand): jsPDF {
+export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined, brand: Brand, project?: LogoAsset): jsPDF {
   const q = { ...q0, lines: q0.lines.filter(l => !l.leaveOut) }; // items left out aren't on the PDF
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
   const W = 210, M = 12, ink: Rgb = [25, 25, 28], soft: Rgb = [95, 98, 105], line: Rgb = [70, 72, 78];
@@ -288,8 +307,22 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
   doc.setFillColor(...(brand.rule ?? brand.header)); doc.rect(M, headBottom, W - 2 * M, 1.2, "F");
 
   doc.setDrawColor(...line); doc.setLineWidth(0.25);
-  // Client / Ship to boxes
+  // Client / Ship to boxes (under the build's project logo, when it has one)
   let y = headBottom + 5;
+  if (project) {
+    // In the letterhead, between the company's address and the document name, when there's room;
+    // else on its own under the rule
+    doc.setFontSize(9.5);
+    const letterRight = x + Math.max(...letter.map((t, i) => { doc.setFont("helvetica", i === 0 ? "bold" : "normal"); return doc.getTextWidth(t); }));
+    const gapLeft = letterRight + 8, gapRight = cx - 42, boxH = headBottom - 12;
+    if (gapRight - gapLeft >= 28) {
+      const ratio = project.w / project.h, h = Math.min(boxH, (gapRight - gapLeft) / ratio), w = h * ratio;
+      drawProjectLogo(doc, project, gapLeft + (gapRight - gapLeft + w) / 2, 10 + (boxH - h) / 2, w, h);
+    } else {
+      const ph = drawProjectLogo(doc, project, W - M, headBottom + 4, 60, 20);
+      y = headBottom + 4 + ph + 5;
+    }
+  }
   const half = (W - 2 * M - 6) / 2;
   const client = q.client ? [q.client.billingName ?? q.client.name, q.client.billingAddress ?? q.client.address, q.client.billingEmail].filter(Boolean).join("\n") : "";
   const shipTo = q.shipTo ?? (q.job?.deliveryMethod === "delivery" ? q.job.deliveryNotes ?? "" : "");

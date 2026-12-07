@@ -121,6 +121,12 @@ The stage can only be marked complete once every sample is approved.
 
 **Other heads of department** on the build can follow the samples from **My work** too: **Samples** shows every sample sent to the designer, round by round, with the designer's answers, the approved image, and the recipe and method. They see it but don't change it, and rounds not sent yet aren't shown.
 
+## The project logo
+
+At the top of every build, **Project logo** shows the show's logo. **Upload** adds it (JPEG, PNG or WebP, under 10 MB); **Change** swaps it and **Remove** takes it off. Until you upload one, the build uses its production's logo, if the production has one.
+
+The project logo goes on the build's client paperwork: its quotes, variations and collection pack. It's also on all its labels: the scenery labels and the pieces' QR storage labels. It isn't on purchase orders.
+
 ## The build's project manager
 
 At the top of every build, **Project manager** picks the PSG staff member who runs it. The PM:
@@ -172,11 +178,11 @@ A piece shows on the **Packaged** stage page once it's complete at every earlier
 
 1. Open a piece and add what it's **packed in**, one line for each: the **type of packaging** (plastic wrap, edge protectors, truck blankets, bubble wrap, foam, strapping, crate, pallet, flight case or other), the **quantity** and the **unit** (each, metres or rolls). For example: plastic wrap, 10 metres; edge protectors, 8 each. **+ Add packaging** adds another line.
 2. Fill in its **storage location**, **weight** and a **weight note** for the label (for example "Not including LED screen"), **loading position**, **trailer**, **item number** and **loading date and time**, then **Save packaging**. Each piece gets the next item number on its own. Once it has a location, it's in **Storage** too.
-3. **Print** its label, at A4 or 100 × 150 mm: one label for each piece. The label is in the TWS layout: the production artwork and the production name (with a second line such as UK TOUR) at the top, the piece in large letters, then the weight in red with its note, the loading position and trailer, and the TWS logo. Set the printer to the same paper size, landscape and no scaling.
+3. **Print** its label, at A4 or 100 × 150 mm: one label for each piece. The label is in the TWS layout: the project logo and the production name (with a second line such as UK TOUR) at the top, the piece in large letters, then the weight in red with its note, the loading position and trailer, and the TWS logo. Set the printer to the same paper size, landscape and no scaling.
 4. Upload a **photo of it packed**.
 5. **Mark complete**. That needs its packaging and storage location, the label printed and the photo uploaded.
 
-Above the pieces, **Labels** shows the production name, second line and artwork. **Change** sets them (PSG staff); **Print all** prints every piece's labels.
+Above the pieces, **Labels** shows the production name, second line and project logo. **Change** sets them (PSG staff); **Print all** prints every piece's labels.
 
 Once a piece is marked complete it goes on the **To be loaded** list below, in item-number order, with what it's packed in, its weight, storage location, trailer, loading position and loading time, and the total weight. Tick each piece as it's loaded.
 

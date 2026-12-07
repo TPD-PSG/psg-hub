@@ -14,7 +14,7 @@ type Line = { material: string; quantity: number; unit: string };
 type Pkg = { id: number; itemNumber: number | null; lines: Line[]; packed: string; locationId: number | null; location: string | null; weightKg: number | null; weightNote: string | null; loadingPosition: string | null; trailer: string | null; loadingAt: string | null; photoUrl: string | null; labelPrintedAt: string | null; completedAt: string | null; loadedAt: string | null };
 type Piece = { id: number; label: string; notReady: string[]; pkg: Pkg | null; completeWhy: string | null };
 type Load = { partId: number; itemNumber: number | null; piece: string; packed: string; weightKg: number | null; location: string | null; trailer: string | null; loadingPosition: string | null; loadingAt: string | null; loadedAt: string | null };
-type Data = { me: { staff: boolean; pm: boolean }; label: { title: string; subtitle: string | null; ownTitle: string | null; defaultTitle: string; artworkUrl: string | null; logoUrl: string | null } | null; locations: { id: number; name: string }[]; pieces: Piece[]; waiting: { id: number; label: string; left: string[] }[]; toLoad: Load[]; totalKg: number; stageBlock: string | null };
+type Data = { me: { staff: boolean; pm: boolean }; label: { title: string; subtitle: string | null; ownTitle: string | null; defaultTitle: string; ownLogo?: boolean; artworkUrl: string | null; logoUrl: string | null } | null; locations: { id: number; name: string }[]; pieces: Piece[]; waiting: { id: number; label: string; left: string[] }[]; toLoad: Load[]; totalKg: number; stageBlock: string | null };
 type FormLine = { material: string; quantity: string; unit: string };
 type Form = { lines: FormLine[]; locationId: string; weightKg: string; weightNote: string; loadingPosition: string; trailer: string; itemNumber: string; loadingAt: string };
 
@@ -70,11 +70,11 @@ export default function PackagedPanel({ jobId, labelsBase, onChange }: { jobId: 
       </div>
       <p className="text-xs m-0" style={muted}>For each piece: its packaging, where it&apos;s stored and its load details, then print its label and upload a photo of it packed.</p>
 
-      {/* Label settings: the production name and second line, the artwork */}
+      {/* Label settings: the production name and second line, the project logo */}
       {data.label && (
         <div className="flex flex-col gap-2 p-3" style={{ background: "var(--tws-tint)" }}>
           <div className="flex justify-between gap-2 flex-wrap items-center">
-            <span className="text-sm"><strong>Labels:</strong> {data.label.title}{data.label.subtitle ? ` · ${data.label.subtitle}` : ""} · {data.label.artworkUrl ? "with artwork" : "no artwork yet"}</span>
+            <span className="text-sm"><strong>Labels:</strong> {data.label.title}{data.label.subtitle ? ` · ${data.label.subtitle}` : ""} · {data.label.artworkUrl ? "with the project logo" : "no project logo yet"}</span>
             <span className="flex gap-2 flex-wrap">
               {data.me.staff && !labelEdit && <button type="button" className="text-xs font-bold px-2.5 py-1" style={{ border: "1px solid var(--tws-line)" }} onClick={() => setLabelEdit({ title: data.label!.ownTitle ?? "", subtitle: data.label!.subtitle ?? "" })}>Change</button>}
               {withPkg.length > 0 && (Object.keys(LABEL_SIZES) as LabelSize[]).map(s => <a key={s} href={labelHref(s)} target="_blank" rel="noreferrer" className="text-xs font-bold px-2.5 py-1" style={{ background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" }}>Print all: {LABEL_SIZES[s]}</a>)}
@@ -84,11 +84,11 @@ export default function PackagedPanel({ jobId, labelsBase, onChange }: { jobId: 
             <div className="grid gap-2 sm:grid-cols-2 items-end">
               <span><label style={lbl} htmlFor="lb-title">Production name</label><input id="lb-title" style={input} maxLength={80} value={labelEdit.title} placeholder={data.label.defaultTitle} onChange={e => setLabelEdit({ ...labelEdit, title: e.target.value })} /></span>
               <span><label style={lbl} htmlFor="lb-sub">Second line</label><input id="lb-sub" style={input} maxLength={60} value={labelEdit.subtitle} placeholder="e.g. UK TOUR" onChange={e => setLabelEdit({ ...labelEdit, subtitle: e.target.value })} /></span>
-              <span><label style={lbl} htmlFor="lb-art">Production artwork (JPEG, PNG or WebP)</label><input id="lb-art" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const f = e.target.files?.[0]; if (f) artwork(f); }} /></span>
+              <span><label style={lbl} htmlFor="lb-art">Project logo (JPEG, PNG or WebP)</label><input id="lb-art" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const f = e.target.files?.[0]; if (f) artwork(f); }} /></span>
               <span className="flex gap-2 flex-wrap">
                 <button type="button" style={btnSolid} disabled={busy} onClick={async () => { if (await call(`/api/build-packages/${jobId}`, "PATCH", { labelTitle: labelEdit.title, labelSubtitle: labelEdit.subtitle })) setLabelEdit(null); }}>Save</button>
                 <button type="button" style={btnLine} onClick={() => setLabelEdit(null)}>Cancel</button>
-                {data.label.artworkUrl && <button type="button" style={btnLine} disabled={busy} onClick={() => call(`/api/build-packages/${jobId}/artwork`, "DELETE")}>Remove artwork</button>}
+                {data.label.ownLogo && <button type="button" style={btnLine} disabled={busy} onClick={() => call(`/api/build-packages/${jobId}/artwork`, "DELETE")}>Remove project logo</button>}
               </span>
             </div>
           )}

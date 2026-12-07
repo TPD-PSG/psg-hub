@@ -27,7 +27,7 @@ function Label({ l, u, artworkUrl, logoUrl, workshop }: { l: LabelInfo; u: numbe
       <div style={{ display: "grid", gridTemplateColumns: "50% 50%" }}>
         <div style={{ ...cell, alignItems: "center", padding: mm(2) }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- the build's artwork, served by the Hub */}
-          {artworkUrl ? <img src={artworkUrl} alt="Production artwork" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span style={{ ...small, color: "#888" }}>ARTWORK</span>}
+          {artworkUrl ? <img src={artworkUrl} alt="Project logo" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span style={{ ...small, color: "#888" }}>ARTWORK</span>}
         </div>
         <div style={{ ...cell, alignItems: "center", textAlign: "center" }}>
           <strong style={{ fontSize: mm(titleSize), lineHeight: 1.05, fontWeight: 900 }}>{l.title}</strong>

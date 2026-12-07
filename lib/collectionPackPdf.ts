@@ -3,7 +3,7 @@
 // sign-off, and the ready-to-collect checks. Certificate files themselves are opened from the Hub.
 import jsPDF from "jspdf";
 import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe } from "@/lib/exports";
-import { brandFor } from "@/lib/quotePdf";
+import { brandFor, drawProjectLogo, projectLogoFor } from "@/lib/quotePdf";
 import { fmtDate } from "@/lib/format";
 
 export type PackData = {
@@ -13,12 +13,14 @@ export type PackData = {
   storedPieces: { id: number; name: string; quantity: number; lengthMm: number | null; widthMm: number | null; heightMm: number | null; weightKg: number | null; outAt: string | null; location: { name: string } | null }[];
   drawings: { number: string | null; title: string; revisions: { rev: string; status: string }[] }[];
   checks: { text: string; done: boolean }[];
+  projectLogoUrl?: string | null; // the build's project logo (its own, else its production's)
   certs: { title: string; standard: string | null; supplier: string | null; issuedAt: string | null; expiresAt: string | null; expired: boolean }[];
 };
 
 export async function downloadCollectionPack(d: PackData) {
   const brand = brandFor(d.entity);
   const logo = await fetchLogoAsset(brand.logoUrl ?? undefined);
+  const project = await projectLogoFor({ projectLogoUrl: d.projectLogoUrl ?? null }, brand);
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
   const W = 210, M = 14;
   // Header in the builder's colours
@@ -37,8 +39,11 @@ export async function downloadCollectionPack(d: PackData) {
   doc.text("Collection pack", W - M, 13, { align: "right" });
 
   let y = 36;
+  // The build's project logo on the right, beside the title and facts
+  const ph = drawProjectLogo(doc, project, W - M, 30, 55, 22);
+  const logoBottom = ph ? 30 + ph + 5 : 0;
   doc.setTextColor(0, 0, 0); doc.setFont("helvetica", "bold"); doc.setFontSize(16);
-  const t = doc.splitTextToSize(d.title, W - 2 * M) as string[];
+  const t = doc.splitTextToSize(d.title, W - 2 * M - (ph ? 62 : 0)) as string[];
   doc.text(t, M, y); y += t.length * 7;
   doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(70, 70, 80);
   const facts = [
@@ -48,7 +53,7 @@ export async function downloadCollectionPack(d: PackData) {
     `Pack printed ${fmtDate(new Date().toISOString())}`,
   ].filter(Boolean) as string[];
   facts.forEach(f => { doc.text(f, M, y); y += 4.8; });
-  y += 3;
+  y = Math.max(y + 3, logoBottom);
 
   const section = (title: string) => {
     if (y > 260) { doc.addPage(); y = 20; }

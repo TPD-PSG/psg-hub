@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-project-logo",
+  "shippedAt": "2026-12-09T07:00:00Z",
+  "area": "tws",
+  "title": "A project logo on each build",
+  "summary": "Each build now has a Project logo at the top of its page. Upload the show's logo and it goes on the build's quotes, variations, collection pack, scenery labels and QR storage labels (not on purchase orders). Without one, the build uses its production's logo."
+ },
+ {
   "key": "tws-qr-camera-square",
   "shippedAt": "2026-12-09T06:00:00Z",
   "area": "tws",

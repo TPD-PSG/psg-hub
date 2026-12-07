@@ -1,5 +1,5 @@
 // Printable QR labels for pieces (27 Nov 2026): ?job=<id> for a build's pieces in store, or
-// ?ids=1,2,3. One label per item (a piece ×6 gives six labels, "1 of 6"…), 8 to an A4 sheet.
+// ?ids=1,2,3. Each carries its build's project logo. One label per item (a piece ×6 gives six labels, "1 of 6"…), 8 to an A4 sheet.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/serverApi";
@@ -45,6 +45,9 @@ export default async function LabelsPage({ params, searchParams }: { params: Pro
                   {p.job?.client && <span className="text-xs">{p.job.client.name}</span>}
                   {sizeText(p) && <span className="text-xs">{sizeText(p)}</span>}
                 </div>
+                {/* The build's project logo */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- our own API */}
+                {p.job?.logoUrl && <img src={p.job.logoUrl} alt="Project logo" className="ml-auto self-start w-20 h-20 shrink-0 object-contain" />}
               </div>
             ))}
           </div>

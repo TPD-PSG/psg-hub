@@ -16,7 +16,7 @@ type Move = { id: number; kind: string; location: string | null; note: string | 
 export type Piece = {
   id: number; name: string; quantity: number; notes: string | null; storedAt: string;
   lengthMm?: number | null; widthMm?: number | null; heightMm?: number | null; weightKg?: number | null; outAt: string | null; outNote: string | null; jobId: number | null;
-  job: { id: number; number: string; title: string; client: { name: string } | null } | null; location: { id: number; name: string } | null; moves: Move[];
+  job: { id: number; number: string; title: string; client: { name: string } | null; logoUrl?: string | null } | null; location: { id: number; name: string } | null; moves: Move[];
 };
 export type StorageData = { locations: Loc[]; pieces: Piece[]; jobs?: { id: number; number: string; title: string }[]; me?: { staff: boolean; admin: boolean } };
 

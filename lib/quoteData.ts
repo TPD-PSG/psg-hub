@@ -5,13 +5,16 @@ import { NextResponse } from "next/server";
 import { nextNumber, nextRefFor, refPrefixOf, type RefKind, JOB_TYPES, QUOTE_STATUSES } from "@/lib/quotes";
 import { refPrefix } from "@/lib/numberStart";
 
+import { PROJECT_LOGO_SELECT } from "@/lib/projectLogo";
+
 export const QUOTE_INCLUDE = {
   lines: { orderBy: { sortOrder: "asc" as const } },
   // Branding for the PDF: a company with its own space (e.g. TWS) gets its own logo and colours
   entity: { select: { id: true, name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true } },
   client: { select: { id: true, name: true, billingName: true, billingAddress: true, billingEmail: true, address: true } },
   opportunity: { select: { id: true, title: true, stage: true } },
-  job: { select: { id: true, number: true, title: true, endDate: true, deliveryMethod: true, deliveryNotes: true } },
+  // The build's project logo goes on its quotes (its own, else its production's)
+  job: { select: { id: true, number: true, title: true, endDate: true, deliveryMethod: true, deliveryNotes: true, files: PROJECT_LOGO_SELECT.files, forProduction: PROJECT_LOGO_SELECT.forProduction } },
   createdBy: { select: { id: true, name: true } },
 };
 

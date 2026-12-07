@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-link-psg-freelancer",
+  "shippedAt": "2026-12-08T18:00:00Z",
+  "area": "tws",
+  "title": "Link TWS staff to the crew directory",
+  "summary": "On a workshop's Staff page, each person now has a Crew directory column. \"Link a PSG freelancer\" finds them in the crew directory by email or name (names and departments only) and links them, so they have one record and one set of tickets and insurance, which TWS can now see. Someone new to PSG can be added to the crew directory as TWS-only. TWS rates stay on the TWS profile, and PSG's rates and jobs are never shown. A new \"Also work for PSG\" tick filters the list."
+ },
+ {
   "key": "crew-grid-bank-holidays",
   "shippedAt": "2026-12-08T17:00:00Z",
   "area": "productions",

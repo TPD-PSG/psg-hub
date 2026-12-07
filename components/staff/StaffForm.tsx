@@ -14,6 +14,7 @@ export type StaffProfileRow = {
   primaryDiscipline: string | null; secondaryDiscipline: string | null; tertiaryDiscipline: string | null; experience: string | null;
   dayRate?: number | null; weekRate?: number | null; monthRate?: number | null; notes: string | null; archived: boolean;
   invitedAt: string | null; login: "login" | "invited" | "none" | "no_email";
+  crewId?: number | null; directory?: "none" | "tws" | "both";
   availability: { id: number; fromDate: string; toDate: string; note: string | null }[];
 };
 type Avail = { from: string; to: string; note: string };

@@ -22,7 +22,7 @@ export async function staffForWorkshop(entityId: number): Promise<StaffUser | { 
   return { ...user, rates: await isWorkshopManager(user.userId, user.role, entityId) };
 }
 
-export const PROFILE_INCLUDE = { availability: { orderBy: { fromDate: "asc" as const }, select: { id: true, fromDate: true, toDate: true, note: true } } };
+export const PROFILE_INCLUDE = { availability: { orderBy: { fromDate: "asc" as const }, select: { id: true, fromDate: true, toDate: true, note: true } }, crew: { select: { worksFor: true } } };
 type ProfileRow = Awaited<ReturnType<typeof prisma.staffProfile.findFirst<{ include: typeof PROFILE_INCLUDE }>>>;
 
 /** Login state for each email: a Hub login, an invite waiting, or nothing. */
@@ -41,9 +41,11 @@ export async function loginsFor(emails: (string | null)[]) {
 
 /** A profile as sent to the page: rates only for managers and admins. */
 export function profileOut(p: NonNullable<ProfileRow>, rates: boolean, login?: { kind: "login" | "invited"; at: Date | null } | undefined) {
-  const { photoKey, photoData, dayRate, weekRate, monthRate, ...rest } = p;
+  const { photoKey, photoData, dayRate, weekRate, monthRate, crew, ...rest } = p;
   return {
     ...rest,
+    // TeamTrack TWS part a: linked to the crew directory, and whether they also work for PSG (nothing more)
+    directory: crew ? (crew.worksFor === "tws" ? "tws" : "both") : "none",
     photoUrl: photoKey || photoData ? `/api/staff-profiles/${p.id}/photo?v=${p.updatedAt.getTime()}` : null,
     ...(rates ? { dayRate, weekRate, monthRate } : {}),
     login: p.email ? (login?.kind === "login" ? "login" : login?.kind === "invited" ? "invited" : "none") : "no_email",

@@ -17,6 +17,7 @@ import { isFileAs, netOf } from "@/lib/invoiceInbox";
 import { sameSupplier } from "@/lib/invoiceMatchCore";
 import { fmtMoney } from "@/lib/format";
 import { dueFrom, resolveParty } from "@/lib/invoiceParties";
+import { checkNominal } from "@/lib/nominalCodes";
 import { askForApproval, ownerOfJob, ownerOfPo, ownerOfShow, type Owner } from "@/lib/purchaseApproval";
 import type { Prisma } from "@prisma/client";
 
@@ -59,13 +60,18 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   // The purchase invoice to pay, linked to the supplier record when the name matches one
   const party = await resolveParty("purchase", inv.supplier);
   const sup = "error" in party ? null : party;
+  // Sage nominal code: the one picked, else the supplier's default (else Sage's purchase default at export)
+  const nc = await checkNominal(b.nominalCode === "" ? null : b.nominalCode);
+  if ("error" in nc) return NextResponse.json({ error: nc.error }, { status: 400 });
+  const supNominal = sup?.supplierId ? (await prisma.supplier.findUnique({ where: { id: sup.supplierId }, select: { defaultNominal: true } }))?.defaultNominal ?? null : null;
+  const nominalCode = nc.code ?? supNominal;
   const nobody: Owner = { approverId: null, approveProductionId: null };
   type Links = Owner & { forWhat: string; purchaseOrderId?: number | null; jobId?: number | null; productionId?: number | null; expenseId?: number | null };
   const bill = async (tx: Prisma.TransactionClient, l: Links) => (await tx.companyInvoice.create({
     data: {
       type: "purchase", reference: inv.invoiceNumber, description: (inv.summary ?? `Invoice from ${inv.supplier}`).slice(0, 300), party: inv.supplier!,
       netAmount: net, vatAmount: vat, issueDate: inv.issueDate, dueDate: inv.dueDate ?? dueFrom(inv.issueDate, sup?.termsDays), status: "received", notes: "From an emailed invoice",
-      supplierId: sup?.supplierId ?? null, approval: "waiting", ...l, forWhat: l.forWhat.slice(0, 200),
+      supplierId: sup?.supplierId ?? null, nominalCode, approval: "waiting", ...l, forWhat: l.forWhat.slice(0, 200),
     },
     select: { id: true },
   })).id;

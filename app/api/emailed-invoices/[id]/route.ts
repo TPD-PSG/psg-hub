@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { toDate } from "@/lib/parse";
+import { resolveParty } from "@/lib/invoiceParties";
 import { INVOICE_SELECT, invoiceOut, poOptions, requireFinanceStaff, findCrew, crewBookings } from "@/lib/emailedInvoices";
 import { normPo, rankPos, netOf, jobNumberIn, suggestFileAs } from "@/lib/invoiceInbox";
 
@@ -26,6 +27,10 @@ export async function GET(_: NextRequest, ctx: Ctx) {
       : extra.crewId ? prisma.crew.findUnique({ where: { id: extra.crewId }, select: { id: true, name: true, email: true, company: true } })
       : findCrew(inv.fromAddress, inv.supplier, inv.fromName),
   ]);
+  // The supplier's default nominal code, if the name matches one supplier
+  const party = inv.supplier ? await resolveParty("purchase", inv.supplier) : null;
+  const supId = party && !("error" in party) ? party.supplierId : null;
+  const supplierNominal = supId ? (await prisma.supplier.findUnique({ where: { id: supId }, select: { defaultNominal: true } }))?.defaultNominal ?? null : null;
   const suggestedPos = rankPos({ poNumber: inv.poNumber, supplier: inv.supplier, net: netOf(inv) }, pos);
   const jobNo = jobNumberIn(inv.poNumber, inv.subject, inv.summary);
   const jobSeen = jobNo ? jobs.find(j => j.number === jobNo) ?? null : null;
@@ -33,6 +38,7 @@ export async function GET(_: NextRequest, ctx: Ctx) {
     invoice: invoiceOut(inv),
     suggestedAs: suggestFileAs(inv.mailbox, { crew: !!matched, job: !!jobSeen, po: suggestedPos[0]?.why === "PO number on the invoice" }),
     suggestedJobId: jobSeen?.id ?? null,
+    supplierNominal,
     crew: matched, bookings: matched ? await crewBookings(matched.id) : [], crewList,
     suggestedPos,
     pos: pos.filter(p => p.status !== "delivered" || p.total - p.invoiced > 0.01).slice(0, 600),

@@ -9,7 +9,7 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
   const a = await login(admin.email), f = await login(free.email), m = await login(member.email);
   const json = r => r.json().catch(() => ({}));
   const send = (who, url, method, body) => who(url, { method, body: JSON.stringify(body) });
-  const made = { inv: [], ci: [], po: null, job: null, entity: null, prod: null, crew: null, hire: null, prod2: null };
+  const made = { inv: [], ci: [], po: null, job: null, entity: null, prod: null, crew: null, hire: null, prod2: null, sup: null };
   try {
     // ── The rules, on their own ──────────────────────────────────────────────
     const R = await import("../lib/invoiceInbox.ts");
@@ -89,6 +89,21 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     const ag = await db.emailedInvoice.findUnique({ where: { id: again.id } });
     if (ag?.companyInvoiceId) made.ci.push(ag.companyInvoiceId);
     ok(r.status === 201, "and can still be filed when confirmed");
+
+    // Nominal codes (7 Dec 2026): picked when filing, else the supplier's default
+    made.sup = await db.supplier.create({ data: { name: "EI Test Nominal Supplies", defaultNominal: "7700" } });
+    const nc1 = await mk({ supplier: "EI Test Nominal Supplies", invoiceNumber: "EI-NC-1", net: 50, vat: 10, gross: 60 });
+    const nc2 = await mk({ supplier: "EI Test Nominal Supplies", invoiceNumber: "EI-NC-2", net: 40, vat: 8, gross: 48 });
+    made.inv.push(nc1.id, nc2.id);
+    d = await json(await a(`/api/emailed-invoices/${nc1.id}`));
+    ok(d.supplierNominal === "7700", "the panel is told the supplier's code");
+    ok((await send(a, `/api/emailed-invoices/${nc1.id}/file-it`, "POST", { as: "overhead", nominalCode: "4321" })).status === 400, "a code not on the nominal list is refused");
+    r = await send(a, `/api/emailed-invoices/${nc1.id}/file-it`, "POST", { as: "overhead", nominalCode: "7400" });
+    let filedNc = await db.emailedInvoice.findUnique({ where: { id: nc1.id }, include: { companyInvoice: true } });
+    ok(r.status === 201 && filedNc.companyInvoice?.nominalCode === "7400", "a code picked when filing goes on the purchase invoice");
+    r = await send(a, `/api/emailed-invoices/${nc2.id}/file-it`, "POST", { as: "overhead", nominalCode: null });
+    filedNc = await db.emailedInvoice.findUnique({ where: { id: nc2.id }, include: { companyInvoice: true } });
+    ok(r.status === 201 && filedNc.companyInvoice?.nominalCode === "7700" && filedNc.companyInvoice?.supplierId === made.sup.id, "with none picked, the supplier's code is used");
 
     // Workshop: against a PO, and onto its job's costs
     made.entity = await db.entity.create({ data: { name: "EI test workshop", slug: "ei-test-shop", hasSpace: true } });
@@ -186,6 +201,7 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     await db.notification.deleteMany({ where: { title: { contains: "EI Test" }, link: { startsWith: "/approve-invoices" } } });
     await db.emailedInvoice.deleteMany({ where: { id: { in: made.inv } } });
     if (made.ci.length) await db.companyInvoice.deleteMany({ where: { id: { in: [...new Set(made.ci)] } } });
+    if (made.sup) await db.supplier.delete({ where: { id: made.sup.id } });
     if (made.job) await db.jobCost.deleteMany({ where: { jobId: made.job.id } });
     if (made.po) { await db.purchaseOrderLine.deleteMany({ where: { poId: made.po.id } }); await db.purchaseOrder.delete({ where: { id: made.po.id } }); }
     if (made.hire) await db.rentalHire.delete({ where: { id: made.hire.id } });

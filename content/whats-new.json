@@ -8,6 +8,14 @@
   "link": "/crew/bookings/grid"
  },
  {
+  "key": "emailed-invoice-nominal-code",
+  "shippedAt": "2026-12-07T23:00:00Z",
+  "area": "finance",
+  "title": "Pick the nominal code when filing an emailed invoice",
+  "summary": "When you file an emailed-in invoice, you can now pick its Sage nominal code. It starts with the supplier's own code if they have one, and the purchase invoice it makes carries the code into the Sage file.",
+  "link": "/finance?tab=emailed"
+ },
+ {
   "key": "nominal-codes",
   "shippedAt": "2026-12-07T18:00:00Z",
   "area": "finance",

@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtMoney } from "@/lib/format";
 import InvoiceMatcher from "@/components/InvoiceMatcher";
+import NominalSelect from "@/components/NominalSelect";
 import { FILE_AS_LABEL, type FileAs, type MailboxKey, type PoPick, type PoOption } from "@/lib/invoiceInbox";
 import { COST_CATEGORIES } from "@/lib/jobCosting";
 import type { Booking } from "@/lib/emailedInvoices";
@@ -19,7 +20,7 @@ type Inv = {
 type Box = { key: MailboxKey; label: string; on: boolean; waiting: number };
 type CrewOpt = { id: number; name: string; email: string | null };
 type Detail = {
-  invoice: Inv; suggestedAs: FileAs; suggestedJobId: number | null; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[];
+  invoice: Inv; suggestedAs: FileAs; suggestedJobId: number | null; supplierNominal?: string | null; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[];
   crew: CrewOpt | null; bookings: Booking[]; crewList: CrewOpt[];
 };
 // Which choices each mailbox offers, most likely first
@@ -168,6 +169,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
   const [poSearch, setPoSearch] = useState("");
   const [matchFile, setMatchFile] = useState<File | null>(null);
   const [category, setCategory] = useState("Materials");
+  const [nominalCode, setNominalCode] = useState<string | null>(null);
   const [crewId, setCrewId] = useState<number | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [bookingKey, setBookingKey] = useState<string | null>(null);
@@ -191,7 +193,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
       if (!live) return;
       if (!ok) { setError(j.error ?? "Couldn't open it"); return; }
       setD(j); setF(toFields(j.invoice)); setAs(j.suggestedAs);
-      setPoId(j.suggestedPos[0]?.id ?? null); setJobId(j.suggestedJobId);
+      setPoId(j.suggestedPos[0]?.id ?? null); setJobId(j.suggestedJobId); setNominalCode(j.supplierNominal ?? null);
       setCrewId(j.crew?.id ?? null); setBookings(j.bookings); setBookingKey(j.bookings.length === 1 ? j.bookings[0].key : null);
       if (j.crew) setCategory("Subcontract");
     }).catch(() => live && setError("Couldn't reach the Hub."));
@@ -228,7 +230,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
     setBusy("filing"); setError("");
     try {
       if (!(await save())) return;
-      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, category, crewId, booking: bookingKey, ...extra, confirmDuplicate }) });
+      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, category, crewId, booking: bookingKey, nominalCode, ...extra, confirmDuplicate }) });
       const j = await res.json().catch(() => ({}));
       if (res.status === 409 && j.duplicate) {
         setBusy("");
@@ -402,6 +404,11 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                     {booking && <p className="text-xs" style={muted}>{booking.kind === "hire" ? "Filing it ticks off their crew pay in Rentals & Crew, with this invoice number as the reference." : `Next, it's matched to ${booking.label}'s budget (usually its crew line).`}</p>}
                   </div>
                 )}
+                <label className="block text-xs space-y-1" style={muted}>
+                  <span>Nominal code (Sage)</span>
+                  <NominalSelect ariaLabel="Nominal code" value={nominalCode} onChange={setNominalCode} side="cost"
+                    blankLabel={d?.supplierNominal ? `The supplier's code: ${d.supplierNominal}` : "Sage's purchase default"} className={inp} style={inpStyle} />
+                </label>
                 {as === "budget" && <p className="text-xs" style={muted}>Reads it against every live show&apos;s budget and suggests the line and spend item.</p>}
 
                 <div className="flex flex-wrap gap-2 items-center">

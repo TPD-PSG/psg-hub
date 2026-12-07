@@ -14,6 +14,8 @@ model User {
   crewPrivateUpdated      CrewPrivate[]        @relation("CrewPrivateBy")
   crewPrivateLooks        CrewPrivateLog[]     @relation("CrewPrivateLogBy")
   crewSignupsDecided      CrewSignup[]         @relation("CrewSignupDecidedBy")
+  crewIr35Recorded        Crew[]               @relation("CrewIr35By")
+  crewPersonRatesSet      CrewPersonRate[]     @relation("CrewPersonRateBy")
   workingTimeOptOuts      WorkingTimeOptOut[]  @relation("WorkingTimeOptOutUser")
   optOutsRecorded         WorkingTimeOptOut[]  @relation("WorkingTimeOptOutBy")
   invoicesVoided          CompanyInvoice[]     @relation("InvoiceVoidedBy")
@@ -499,6 +501,14 @@ model Crew {
   // Stage 1b: the supplier record Finance pays them through (bank details live there, encrypted)
   supplierId         Int?                @unique
   supplier           Supplier?           @relation("CrewSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
+  // Stage 4a: their own rates (override the role's) and IR35 status (freelancers), reviewed every 12 months
+  personRates        CrewPersonRate[]
+  ir35Status         String? // outside | inside; null = not assessed
+  ir35ReviewedAt     DateTime?
+  ir35Factors        String              @default("{}") // JSON: each factor yes | no
+  ir35Notes          String?
+  ir35ById           Int?
+  ir35By             User?               @relation("CrewIr35By", fields: [ir35ById], references: [id], onDelete: SetNull)
   privateDetails     CrewPrivate?
   privateLog         CrewPrivateLog[]
   // Stage 1c: the private link emailed on approval of a sign-up, to add their private details once
@@ -644,14 +654,20 @@ model ProductionCrew {
 // Standard crew pay by position (crew booking, 5 Dec 2026): what PSG pays someone a day, separate
 // from what the producer is charged on a staffing coster. Matched to a position by name, ignoring case.
 model CrewPayRate {
-  id        Int      @id @default(autoincrement())
-  position  String
-  key       String   @unique // the position, trimmed and lower case
-  dayRate   Float
-  notes     String?
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            Int      @id @default(autoincrement())
+  position      String
+  key           String   @unique // the position, trimmed and lower case
+  dayRate       Float
+  // Replacing TeamTrack, stage 4a: half day (blank = half the day rate), hourly, overtime and minimum call
+  halfDayRate   Float?
+  hourRate      Float?
+  overtimeAfter Float? // hours worked before overtime starts
+  overtimeRate  Float? // £ an hour
+  minHours      Float? // minimum paid hours for a call
+  notes         String?
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
 model Client {
@@ -5588,4 +5604,25 @@ model WorkingTimeOptOut {
   updatedAt    DateTime  @updatedAt
 
   @@index([userId])
+}
+
+// Replacing TeamTrack, stage 4a (7 Dec 2026): a person's own rate, overriding the role's on the rate card.
+// position null (key "") = whatever role they're booked as. What PSG pays: PSG staff only.
+model CrewPersonRate {
+  id          Int      @id @default(autoincrement())
+  crewId      Int
+  crew        Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  position    String?
+  key         String   @default("")
+  dayRate     Float
+  halfDayRate Float?
+  hourRate    Float?
+  notes       String?
+  sortOrder   Int      @default(0)
+  setById     Int?
+  setBy       User?    @relation("CrewPersonRateBy", fields: [setById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([crewId, key])
 }

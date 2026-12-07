@@ -1,0 +1,180 @@
+"use client";
+
+// Replacing TeamTrack, stage 4a (7 Dec 2026): the PSG pay rate card (day, half day, hour, overtime and
+// minimum call for each role), who has their own rate, mileage, and each freelancer's IR35 standing.
+// What PSG pays: PSG staff see it; admins and staff who can edit production settings change it.
+import { useState } from "react";
+import Link from "next/link";
+import { fmtDate } from "@/lib/format";
+import { alertDialog } from "@/components/Dialogs";
+import { rulesLine } from "@/lib/crewPayCardCore";
+
+type CardRow = { id?: number; position: string; dayRate: number; halfDayRate: number | null; hourRate: number | null; overtimeAfter: number | null; overtimeRate: number | null; minHours: number | null; notes: string | null };
+type Ir35Row = { id: number; name: string; discipline: string; status: string | null; reviewedAt: string | null; reviewDue: string | null; state: "needs" | "due" | "current"; stateLabel: string };
+export type RatesData = {
+  rates: CardRow[]; canEdit: boolean; mileRate: number;
+  ownRates: { id: number; crewId: number; name: string; position: string | null; dayRate: number; halfDayRate: number | null; hourRate: number | null; notes: string | null }[];
+  ir35: Ir35Row[];
+};
+
+const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
+const muted = { color: "var(--psg-muted)" } as const;
+const field = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" } as const;
+const inp = "w-full min-w-0 rounded px-2 py-1.5 text-sm text-white border";
+const gbp = (n: number | null | undefined) => (n == null ? "—" : `£${n % 1 ? n.toFixed(2) : n}`);
+const IR35_CSV = "/api/crew-pay-rates/ir35/export";
+const PILL: Record<Ir35Row["state"], string> = { current: "bg-green-900/50 text-green-300", due: "bg-yellow-900/50 text-yellow-300", needs: "bg-red-900/50 text-red-300" };
+
+type Edit = { key: string; position: string; dayRate: string; halfDayRate: string; hourRate: string; overtimeAfter: string; overtimeRate: string; minHours: string; notes: string };
+let seq = 0;
+const s = (n: number | null | undefined) => (n == null ? "" : String(n));
+const toEdit = (r?: CardRow): Edit => ({ key: `r${seq++}`, position: r?.position ?? "", dayRate: s(r?.dayRate), halfDayRate: s(r?.halfDayRate), hourRate: s(r?.hourRate), overtimeAfter: s(r?.overtimeAfter), overtimeRate: s(r?.overtimeRate), minHours: s(r?.minHours), notes: r?.notes ?? "" });
+
+function RateCard({ rates, canEdit, onSaved }: { rates: CardRow[]; canEdit: boolean; onSaved: (r: CardRow[]) => void }) {
+  const [rows, setRows] = useState<Edit[] | null>(null); // null = not editing
+  const [busy, setBusy] = useState(false);
+  const set = (key: string, patch: Partial<Edit>) => setRows(rs => rs!.map(r => (r.key === key ? { ...r, ...patch } : r)));
+
+  async function save() {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/crew-pay-rates", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rates: rows!.map(r => ({ ...r, key: undefined })) }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { await alertDialog(d.error ?? "That didn't save"); return; }
+      onSaved(d.rates);
+      setRows(null);
+    } catch { await alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(false); }
+  }
+
+  const num = (r: Edit, k: keyof Edit, label: string, ph: string) => (
+    <label className="block text-xs min-w-0" style={muted}>{label}
+      <input aria-label={`${label} for ${r.position || "this position"}`} value={r[k]} inputMode="decimal" onChange={e => set(r.key, { [k]: e.target.value })} placeholder={ph} className={inp} style={field} />
+    </label>
+  );
+
+  return (
+    <section aria-label="Rate card" className="rounded-lg border p-4 space-y-3" style={card}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-white font-semibold m-0">Rate card: by role</h2>
+        {canEdit && !rows && <button onClick={() => setRows(rates.map(toEdit))} className="text-sm text-blue-400 hover:text-blue-300">Change rates</button>}
+        {rows && (
+          <div className="flex gap-3 items-center">
+            <button onClick={() => setRows(null)} className="text-sm" style={muted}>Cancel</button>
+            <button onClick={save} disabled={busy} className="text-white px-3 py-1.5 rounded text-sm font-semibold disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Saving…" : "Save rates"}</button>
+          </div>
+        )}
+      </div>
+      <p className="text-xs m-0" style={muted}>What PSG pays someone booked via PSG. It fills in their rate when you book them, matched to their role by name; someone&apos;s own rate (on their profile) comes first. A blank half day is half the day rate. Separate from what a staffing coster charges, and never shown to producers, clients or crew.{canEdit ? "" : " Admins, and staff who can edit production settings, change it."}</p>
+
+      {!rows && (rates.length === 0 ? <p className="text-sm m-0" style={muted}>No rates yet.</p> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs" style={muted}><th className="py-1 pr-3 font-semibold">Role</th><th className="pr-3 font-semibold">Day</th><th className="pr-3 font-semibold">Half day</th><th className="pr-3 font-semibold">Hour</th><th className="font-semibold">Rules and notes</th></tr></thead>
+            <tbody>
+              {rates.map(r => (
+                <tr key={r.position} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                  <td className="py-2 pr-3 text-white font-medium">{r.position}</td>
+                  <td className="pr-3 text-white">{gbp(r.dayRate)}</td>
+                  <td className="pr-3">{r.halfDayRate == null ? <span style={muted}>{gbp(Math.round(r.dayRate * 50) / 100)}</span> : <span className="text-white">{gbp(r.halfDayRate)}</span>}</td>
+                  <td className="pr-3 text-white">{gbp(r.hourRate)}</td>
+                  <td className="text-xs" style={muted}>{[rulesLine(r), r.notes].filter(Boolean).join(" · ") || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+
+      {rows && (
+        <div className="space-y-3">
+          {rows.map(r => (
+            <div key={r.key} className="rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
+              <div className="flex gap-2 items-end">
+                <label className="block text-xs flex-1 min-w-0" style={muted}>Role
+                  <input aria-label="Role" value={r.position} maxLength={80} onChange={e => set(r.key, { position: e.target.value })} placeholder="e.g. Production Carpenter" className={inp} style={field} />
+                </label>
+                <button type="button" onClick={() => setRows(rs => rs!.filter(x => x.key !== r.key))} className="text-xs text-red-400 hover:text-red-300 pb-2">Remove</button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {num(r, "dayRate", "Day £", "")}
+                {num(r, "halfDayRate", "Half day £", "half")}
+                {num(r, "hourRate", "Hour £", "")}
+                {num(r, "overtimeAfter", "Overtime after (hrs)", "e.g. 10")}
+                {num(r, "overtimeRate", "Overtime £/hr", "")}
+                {num(r, "minHours", "Minimum paid hrs", "e.g. 4")}
+              </div>
+              <input aria-label={`Notes for ${r.position || "this role"}`} value={r.notes} maxLength={300} onChange={e => set(r.key, { notes: e.target.value })} placeholder="Notes, e.g. 10-hour day" className={inp} style={field} />
+            </div>
+          ))}
+          <button type="button" onClick={() => setRows(rs => [...rs!, toEdit()])} className="text-sm font-semibold" style={{ color: "#93c5fd" }}>+ Role</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function RatesView({ initial }: { initial: RatesData | null }) {
+  const [data, setData] = useState(initial);
+  if (!data) return <main className="p-6"><h1 className="text-2xl font-bold text-white">Rates and IR35</h1><p style={muted}>Only PSG staff can see rates.</p></main>;
+  const todo = data.ir35.filter(x => x.state !== "current").length;
+
+  return (
+    <main className="p-4 sm:p-6 space-y-5 max-w-6xl">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs m-0"><Link href="/crew" className="text-blue-400 hover:text-blue-300">Crew</Link></p>
+          <h1 className="text-2xl font-bold text-white m-0">Rates and IR35</h1>
+          <p className="text-sm m-0" style={muted}>What PSG pays crew and freelancers. Rates fill in bookings; actual shifts will feed crew pay and reports.</p>
+        </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
+        <div className="space-y-5 min-w-0">
+          <RateCard rates={data.rates} canEdit={data.canEdit} onSaved={rates => setData(d => d && { ...d, rates })} />
+
+          <section aria-label="Own rates" className="rounded-lg border p-4 space-y-2" style={card}>
+            <h2 className="text-white font-semibold m-0">Own rates</h2>
+            <p className="text-xs m-0" style={muted}>People paid differently from their role. Set them on each person&apos;s profile; they come before the rate card.</p>
+            {data.ownRates.length === 0 ? <p className="text-sm m-0" style={muted}>Nobody has their own rate.</p> : (
+              <ul className="text-sm space-y-1 m-0 p-0 list-none">
+                {data.ownRates.map(r => (
+                  <li key={r.id} className="flex flex-wrap gap-x-2">
+                    <Link href={`/crew/${r.crewId}#rates`} className="text-white font-medium hover:underline">{r.name}</Link>
+                    <span style={muted}>{r.position ?? "any role"} · {gbp(r.dayRate)} a day{r.hourRate != null ? ` · ${gbp(r.hourRate)} an hour` : ""}{r.notes ? ` · ${r.notes}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section aria-label="Mileage" className="rounded-lg border p-4" style={card}>
+            <h2 className="text-white font-semibold m-0">Mileage</h2>
+            <p className="text-sm m-0 mt-1" style={muted}><span className="text-white">{Math.round(data.mileRate * 100)}p a mile</span>, claimed on crew expenses. Admins change it on the <Link href="/crew-expenses" className="text-blue-400 hover:text-blue-300">Crew expenses</Link> page.</p>
+          </section>
+        </div>
+
+        <section aria-label="IR35" className="rounded-lg border p-4 space-y-3 min-w-0" style={card}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-white font-semibold m-0">IR35 status per freelancer {todo > 0 && <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-yellow-900/60 text-yellow-300">{todo} to do</span>}</h2>
+            <a href={IR35_CSV} download className="text-sm text-blue-400 hover:text-blue-300">Export for the accountant (CSV)</a>
+          </div>
+          <p className="text-xs m-0" style={muted}>Record each freelancer&apos;s status and the factors on their profile. Reviews are due every 12 months; the Crew area is reminded 60 and 30 days before and on the day. Crew are paid by self-billing, so aren&apos;t listed.</p>
+          {data.ir35.length === 0 ? <p className="text-sm m-0" style={muted}>No freelancers in the directory.</p> : (
+            <ul className="divide-y m-0 p-0 list-none" style={{ borderColor: "var(--psg-card-border)" }}>
+              {data.ir35.map(x => (
+                <li key={x.id} className="py-2 flex items-center justify-between gap-3 flex-wrap">
+                  <div className="min-w-0">
+                    <Link href={`/crew/${x.id}#ir35`} className="text-white font-medium hover:underline">{x.name}</Link>
+                    <p className="text-xs m-0" style={muted}>{x.status === "outside" ? "Outside" : x.status === "inside" ? "Inside" : "Not assessed"}{x.reviewedAt ? ` · assessed ${fmtDate(x.reviewedAt)}` : ""}{x.reviewDue ? ` · review by ${fmtDate(x.reviewDue)}` : ""}</p>
+                  </div>
+                  <span className={`text-xs px-2 py-0.5 rounded ${PILL[x.state]}`}>{x.stateLabel}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

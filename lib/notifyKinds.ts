@@ -45,7 +45,7 @@ export const NOTIFY_KINDS = [
   { key: "crew_expense_sent", label: "Crew send an expense for a job you set up", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "crew_signup", label: "Someone signs up to join the crew list", area: "Rentals & crew", audience: "staff", needs: { module: "crew" } },
-  { key: "crew_expiry", label: "A crew member's ticket, insurance or passport is running out", area: "Rentals & crew", audience: "staff", needs: { module: "crew" } },
+  { key: "crew_expiry", label: "A crew member's ticket, insurance or passport is running out, or an IR35 review is due", area: "Rentals & crew", audience: "staff", needs: { module: "crew" } },
   { key: "crew_offer", label: "You're offered crew work", area: "Rentals & crew", audience: "staff" },
   { key: "marketing_batch", label: "The marketing bot's weekly batch is ready to approve", area: "Business", audience: "staff", needs: { module: "marketing" }, email: true, ownEmail: true },
   { key: "marketing_lead", label: "A new marketing lead comes in for a brand you approve", area: "Business", audience: "staff", needs: { module: "marketing" } },

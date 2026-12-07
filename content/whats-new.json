@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-rate-card-ir35",
+  "shippedAt": "2026-12-07T18:00:00Z",
+  "area": "productions",
+  "title": "Crew: Rates and IR35",
+  "summary": "Crew › Rates and IR35 is a new page. The rate card now has a half-day rate (blank means half the day rate), an hourly rate, overtime (after so many hours, at an hourly rate) and a minimum paid call for each role. On a person's profile you can give them their own rate, for one role or for any role, and it comes before the role's rate. Each freelancer's IR35 status is recorded with the date and the factors behind it, reviewed every 12 months (the Crew area is reminded 60 and 30 days before and on the day), and the whole list exports as a CSV for the accountant. PSG staff only; admins and staff who can edit production settings change them.",
+  "link": "/crew/rates"
+ },
+ {
   "key": "expense-details-under-row",
   "shippedAt": "2026-12-07T15:00:00Z",
   "area": "finance",

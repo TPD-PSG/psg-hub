@@ -9,6 +9,7 @@ import { checkState, KIND_LABEL as CHECK_LABEL } from "@/lib/equipmentCore";
 import { REMIND_DAYS } from "@/lib/complianceCore";
 import { crewReminders, type Expiring } from "@/lib/crewRemindCore";
 import { QUAL_KINDS, isQualKind } from "@/lib/crewCore";
+import { ir35ReviewDue } from "@/lib/crewPayCardCore";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { ukDay, daysUntilUk } from "@/lib/dateRules";
 import { incidentRef } from "@/lib/incidentsCore";
@@ -375,7 +376,8 @@ async function runDaily(req: NextRequest): Promise<Response> {
   });
 
   // ── 4j. Replacing TeamTrack, stage 1d: crew tickets, insurance and passports 60, 30 and 0 days
-  //        before they run out (a Monday nudge while overdue, for three months), to admins and anyone with the Crew area
+  //        before they run out (a Monday nudge while overdue, for three months), and freelancers' IR35 reviews
+//        (stage 4a), to admins and anyone with the Crew area
   await section("crew expiries", async () => {
     const soon = new Date(now.getTime() + 61 * 86_400_000);
     const stale = new Date(now.getTime() - 90 * 86_400_000); // nudges stop three months after it ran out
@@ -385,10 +387,14 @@ async function runDaily(req: NextRequest): Promise<Response> {
       prisma.crewPrivate.findMany({ where: { passportExpiry: { not: null, lte: soon } }, select: { crewId: true, passportExpiry: true, crew: { select: { name: true } } } }),
       prisma.user.findMany({ where: { deactivatedAt: null, role: { in: ["admin", "member"] } }, select: { id: true, role: true, permissions: true } }),
     ]);
+    // Stage 4a: freelancers' IR35 reviews, 12 months after the last
+    const ir35 = await prisma.crew.findMany({ where: { workerType: "freelancer", ir35Status: { not: null }, ir35ReviewedAt: { not: null } }, select: { id: true, name: true, ir35ReviewedAt: true } });
     const items: Expiring[] = [
       ...quals.map(q => ({ crewId: q.crew.id, crewName: q.crew.name, what: q.title || (isQualKind(q.kind) ? QUAL_KINDS[q.kind] : "ticket"), expiresAt: q.expiresAt!, ref: `q${q.id}` })),
       ...insured.map(c => ({ crewId: c.id, crewName: c.name, what: "insurance", expiresAt: c.insuranceExpiry!, ref: `ins${c.id}` })),
       ...passports.map(p => ({ crewId: p.crewId, crewName: p.crew.name, what: "passport", expiresAt: p.passportExpiry!, ref: `pp${p.crewId}` })),
+      ...ir35.map(c => ({ crewId: c.id, crewName: c.name, what: "IR35 review", expiresAt: ir35ReviewDue(c.ir35ReviewedAt!), ref: `ir35-${c.id}-${c.ir35ReviewedAt!.toISOString().slice(0, 10)}`, review: true }))
+        .filter(x => x.expiresAt >= stale && x.expiresAt <= soon),
     ];
     const ids = staff.filter(u => u.role === "admin" || canAccess(parsePerms(u.permissions), "crew", u.role)).map(u => u.id);
     for (const r of crewReminders(items, now, isMondayUk)) for (const userId of ids) sendOnce({ userId, title: r.title, body: r.body, link: r.link }, `${r.key}-${userId}`);

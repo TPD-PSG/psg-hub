@@ -9,6 +9,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import { QUAL_KINDS, WORKER_TYPES, WORKS_FOR, type QualKind, type QualState } from "@/lib/crewCore";
 import { DISCIPLINES } from "../CrewView";
 import CrewPrivatePanel from "@/components/CrewPrivatePanel";
+import CrewRatesPanel from "@/components/CrewRatesPanel";
 
 type Qual = { id: number; kind: string; title: string; number: string | null; issuedAt: string | null; expiresAt: string | null; state: QualState; file: { name: string; mime: string | null } | null; addedBy: string | null };
 export type Profile = {
@@ -242,6 +243,7 @@ export default function CrewProfile({ id, initial }: { id: number; initial: Prof
 
       {/* Private details (stage 1b): locked, logged */}
       <CrewPrivatePanel crewId={p.id} name={p.name} />
+      <CrewRatesPanel key={`${p.id}-${p.workerType}`} crewId={p.id} roles={[p.discipline, ...p.skills]} />
 
       {/* Past work */}
       <Section title="Work with us">

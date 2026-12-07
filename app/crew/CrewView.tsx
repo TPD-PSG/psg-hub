@@ -6,7 +6,6 @@ import ExportMenu from "@/components/ExportMenu";
 import { exportCrewPDF, exportCrewXLSX } from "@/lib/exports";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
-import CrewPayRates from "@/components/CrewPayRates";
 import CrewPayDays from "@/components/CrewPayDays";
 import CrewPrivateViewers from "@/components/CrewPrivateViewers";
 import CrewSignups from "@/components/CrewSignups";
@@ -160,8 +159,11 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
       {/* People who signed up through the public link (stage 1c) */}
       <CrewSignups open={openSignups} onAdded={reload} />
 
-      {/* Standard pay by position: PSG staff only (it hides itself for anyone else) */}
-      <CrewPayRates />
+      {/* Pay rates and IR35 have their own page (stage 4a; the Crew page is PSG staff only) */}
+      <Link href="/crew/rates" className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm hover:opacity-90" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+        <span className="font-semibold text-white">Rates and IR35</span>
+        <span style={{ color: "var(--psg-muted)" }}>Rate card by role, own rates, freelancers&apos; IR35 →</span>
+      </Link>
       <CrewPayDays />
       <CrewPrivateViewers />
 

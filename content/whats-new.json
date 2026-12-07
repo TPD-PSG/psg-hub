@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-grid",
+  "shippedAt": "2026-12-07T23:00:00Z",
+  "area": "productions",
+  "title": "Crew grid",
+  "summary": "Crew › Crew grid shows everyone in the crew directory (and staff on crew bookings) day by day, one to eight weeks at a time. Each day is coloured by their crew booking status (Quote, Pencil, Confirmed, Sheet sent, Times confirmed), with other work, leave and days they can't work. Rows are marked freelancer, crew or staff. Clashes (two jobs on one day, or work on a day off) are ringed in red and listed at the top. Filter by worker type, booking status, people with work or clashes only, or search. Work for a company you can't see shows as Busy.",
+  "link": "/crew/bookings/grid"
+ },
+ {
   "key": "nominal-codes",
   "shippedAt": "2026-12-07T18:00:00Z",
   "area": "finance",

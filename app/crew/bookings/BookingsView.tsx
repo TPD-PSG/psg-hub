@@ -104,7 +104,10 @@ export default function BookingsView({ initial }: { initial: BookingsData | null
           <h1 className="text-2xl font-bold text-white m-0">Bookings</h1>
           <p className="text-sm m-0" style={muted}>Plan each job&apos;s crew day by day, then pick people and send.</p>
         </div>
+        <div className="flex flex-wrap gap-2 items-center">
+        <Link href="/crew/bookings/grid" className="px-4 py-2 rounded border text-sm text-white" style={{ borderColor: "var(--psg-card-border)" }}>Crew grid</Link>
         {initial.canEdit && !adding && <button onClick={() => setAdding(true)} className="text-white px-4 py-2 rounded text-sm font-semibold" style={{ backgroundColor: "var(--psg-blue)" }}>+ Build a job</button>}
+        </div>
       </div>
       {adding && <NewBooking data={initial} onClose={() => setAdding(false)} />}
 

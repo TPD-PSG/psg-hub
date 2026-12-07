@@ -8,64 +8,66 @@ datasource db {
 }
 
 model User {
-  crewEntry           Crew?                @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
-  invoicesVoided      CompanyInvoice[]     @relation("InvoiceVoidedBy")
-  invoiceHistory      InvoiceHistory[]     @relation("InvoiceHistoryBy")
-  tendersLed          Tender[]             @relation("TenderLead")
-  tendersAdded        Tender[]             @relation("TenderCreatedBy")
-  tendersDecided      Tender[]             @relation("TenderDecidedBy")
-  tenderMemberships   TenderMember[]
-  tenderTime          TenderTime[]
-  libraryAnswers      LibraryAnswer[]      @relation("LibraryAnswerOwner")
-  buyerDocuments      BuyerDocument[]
-  bidQuestionsOwned   BidQuestion[]        @relation("BidQuestionOwner")
-  bidQuestionsReview  BidQuestion[]        @relation("BidQuestionReviewer")
-  bidQuestionsOked    BidQuestion[]        @relation("BidQuestionApprover")
-  bidAnswerVersions   BidAnswerVersion[]
-  bidFormFields       BidFormField[]
-  proposalVersions    ProposalVersion[]    @relation("ProposalVersionBy")
-  bidCvs              BidCv[]
-  rentalChecksDone    RentalCheckRecord[]  @relation("RentalCheckBy")
-  rentalRepairsOpened RentalRepair[]       @relation("RentalRepairBy")
-  rentalRepairsClosed RentalRepair[]       @relation("RentalRepairClosedBy")
-  rentalCountsStarted RentalCount[]        @relation("RentalCountBy")
-  rentalCountsClosed  RentalCount[]        @relation("RentalCountClosedBy")
-  rentalCountScans    RentalCountScan[]
-  costersMade         StaffingCoster[]     @relation("CosterBy")
-  costersToApprove    StaffingCoster[]     @relation("CosterApprover")
-  financeFlagsRaised  FinanceFlag[]        @relation("FinanceFlagBy")
-  financeFlagsDone    FinanceFlag[]        @relation("FinanceFlagDoneBy")
-  crewJobs            CrewJob[]            @relation("CrewJobBy")
-  crewBookings        CrewOffer[]          @relation("CrewOfferBookedBy")
-  rentalOuts          RentalHireUnit[]     @relation("RentalUnitOut")
-  rentalBacks         RentalHireUnit[]     @relation("RentalUnitBack")
-  rentalHires         RentalHire[]         @relation("RentalHireBy")
-  rentalQuoteVersions RentalQuoteVersion[]
-  rentalPhotos        RentalPhoto[]
-  buildLessons        BuildLesson[]        @relation("BuildLessonAuthor")
-  homeRole            String? // new look home: director | pm | office (admins set it in Users; none = director for admins, else pm)
-  workshopManager     Boolean              @default(false) // approves reschedule requests on its workshop's calendar
-  stageRequests       StageRequest[]       @relation("StageRequestBy")
-  stageDecisions      StageRequest[]       @relation("StageRequestDecidedBy")
-  partStages          PartStage[]          @relation("PartStageUser")
-  id                  Int                  @id @default(autoincrement())
-  name                String
-  email               String               @unique
-  passwordHash        String
-  role                String               @default("member") // admin | member | client | freelancer
-  preferences         String? // JSON: { widgets: string[] }
-  permissions         String? // JSON: { modules: string[], allProductions: boolean }
-  avatarUrl           String?
-  color               String? // hex colour for schedule grid badge
-  costDayRate         Float? // internal cost per day, for job costing (admins set it)
-  homeEntityId        Int? // the company this person works for; its space (if any) is their home page
-  homeEntity          Entity?              @relation("UserHomeEntity", fields: [homeEntityId], references: [id], onDelete: SetNull)
-  clockEntries        ClockEntry[]         @relation("ClockEntryUser")
-  deactivatedAt       DateTime? // can't sign in any more; their history (days logged, inductions…) is kept
-  clientId            Int? // client accounts: the client company whose builds they see and sign off
-  client              Client?              @relation("ClientUsers", fields: [clientId], references: [id], onDelete: SetNull)
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  crewEntry               Crew?                @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
+  crewQualificationsAdded CrewQualification[]  @relation("CrewQualificationAddedBy")
+  crewUnavailableAdded    CrewUnavailable[]    @relation("CrewUnavailableAddedBy")
+  invoicesVoided          CompanyInvoice[]     @relation("InvoiceVoidedBy")
+  invoiceHistory          InvoiceHistory[]     @relation("InvoiceHistoryBy")
+  tendersLed              Tender[]             @relation("TenderLead")
+  tendersAdded            Tender[]             @relation("TenderCreatedBy")
+  tendersDecided          Tender[]             @relation("TenderDecidedBy")
+  tenderMemberships       TenderMember[]
+  tenderTime              TenderTime[]
+  libraryAnswers          LibraryAnswer[]      @relation("LibraryAnswerOwner")
+  buyerDocuments          BuyerDocument[]
+  bidQuestionsOwned       BidQuestion[]        @relation("BidQuestionOwner")
+  bidQuestionsReview      BidQuestion[]        @relation("BidQuestionReviewer")
+  bidQuestionsOked        BidQuestion[]        @relation("BidQuestionApprover")
+  bidAnswerVersions       BidAnswerVersion[]
+  bidFormFields           BidFormField[]
+  proposalVersions        ProposalVersion[]    @relation("ProposalVersionBy")
+  bidCvs                  BidCv[]
+  rentalChecksDone        RentalCheckRecord[]  @relation("RentalCheckBy")
+  rentalRepairsOpened     RentalRepair[]       @relation("RentalRepairBy")
+  rentalRepairsClosed     RentalRepair[]       @relation("RentalRepairClosedBy")
+  rentalCountsStarted     RentalCount[]        @relation("RentalCountBy")
+  rentalCountsClosed      RentalCount[]        @relation("RentalCountClosedBy")
+  rentalCountScans        RentalCountScan[]
+  costersMade             StaffingCoster[]     @relation("CosterBy")
+  costersToApprove        StaffingCoster[]     @relation("CosterApprover")
+  financeFlagsRaised      FinanceFlag[]        @relation("FinanceFlagBy")
+  financeFlagsDone        FinanceFlag[]        @relation("FinanceFlagDoneBy")
+  crewJobs                CrewJob[]            @relation("CrewJobBy")
+  crewBookings            CrewOffer[]          @relation("CrewOfferBookedBy")
+  rentalOuts              RentalHireUnit[]     @relation("RentalUnitOut")
+  rentalBacks             RentalHireUnit[]     @relation("RentalUnitBack")
+  rentalHires             RentalHire[]         @relation("RentalHireBy")
+  rentalQuoteVersions     RentalQuoteVersion[]
+  rentalPhotos            RentalPhoto[]
+  buildLessons            BuildLesson[]        @relation("BuildLessonAuthor")
+  homeRole                String? // new look home: director | pm | office (admins set it in Users; none = director for admins, else pm)
+  workshopManager         Boolean              @default(false) // approves reschedule requests on its workshop's calendar
+  stageRequests           StageRequest[]       @relation("StageRequestBy")
+  stageDecisions          StageRequest[]       @relation("StageRequestDecidedBy")
+  partStages              PartStage[]          @relation("PartStageUser")
+  id                      Int                  @id @default(autoincrement())
+  name                    String
+  email                   String               @unique
+  passwordHash            String
+  role                    String               @default("member") // admin | member | client | freelancer
+  preferences             String? // JSON: { widgets: string[] }
+  permissions             String? // JSON: { modules: string[], allProductions: boolean }
+  avatarUrl               String?
+  color                   String? // hex colour for schedule grid badge
+  costDayRate             Float? // internal cost per day, for job costing (admins set it)
+  homeEntityId            Int? // the company this person works for; its space (if any) is their home page
+  homeEntity              Entity?              @relation("UserHomeEntity", fields: [homeEntityId], references: [id], onDelete: SetNull)
+  clockEntries            ClockEntry[]         @relation("ClockEntryUser")
+  deactivatedAt           DateTime? // can't sign in any more; their history (days logged, inductions…) is kept
+  clientId                Int? // client accounts: the client company whose builds they see and sign off
+  client                  Client?              @relation("ClientUsers", fields: [clientId], references: [id], onDelete: SetNull)
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
 
   tasksAssigned           Task[]                   @relation("TaskAssignee")
   tasksSignoff            Task[]                   @relation("TaskSignoff")
@@ -463,28 +465,32 @@ model HotelBooking {
 }
 
 model Crew {
-  id                 Int            @id @default(autoincrement())
+  id                 Int                 @id @default(autoincrement())
   name               String
   discipline         String
   phone              String?
   email              String?
   company            String?
-  isFreelance        Boolean        @default(true)
+  isFreelance        Boolean             @default(true)
   insuranceProvider  String?
   insurancePolicyNo  String?
   insuranceExpiry    DateTime?
   insuranceCoverType String?
   notes              String?
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
   // Replacing TeamTrack, stage 0 (7 Dec 2026): one record for freelancers and crew.
   // workerType: freelancer (invoices PSG against a PO, hotels booked) | crew (self-billed, no hotel).
   // isFreelance is kept in step (freelancer = true) for older screens and exports.
-  workerType         String         @default("freelancer")
-  worksFor           String         @default("psg") // psg | tws | both
-  userId             Int?           @unique // their Hub login, when they have one (crew app, stage 3)
-  user               User?          @relation("CrewLogin", fields: [userId], references: [id], onDelete: SetNull)
+  workerType         String              @default("freelancer")
+  worksFor           String              @default("psg") // psg | tws | both
+  userId             Int?                @unique // their Hub login, when they have one (crew app, stage 3)
+  user               User?               @relation("CrewLogin", fields: [userId], references: [id], onDelete: SetNull)
   staffProfiles      StaffProfile[] // TWS staff profiles linked to this person (TWS stage)
+  // Stage 1a (People): other jobs they can do as well as their main department, a JSON list of names
+  skills             String              @default("[]")
+  qualifications     CrewQualification[]
+  unavailable        CrewUnavailable[]
 
   productions   ProductionCrew[]
   hotelBookings HotelBooking[]
@@ -492,6 +498,46 @@ model Crew {
   offers        CrewOffer[]
   hireCosts     RentalHireCost[] // travel and stay on hires, for this person
   expenses      CrewExpense[]
+}
+
+// Replacing TeamTrack, stage 1a (7 Dec 2026): a person's tickets and certificates (first aid, IPAF,
+// PASMA, licences…) with an optional scanned copy. Expiry shows amber within 60 days, red once passed.
+// Public liability insurance stays on the Crew record (the staffing coster checks it).
+model CrewQualification {
+  id        Int       @id @default(autoincrement())
+  crewId    Int
+  crew      Crew      @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  kind      String // first_aid | ipaf | pasma | driving | cscs | electrical | rigging | fire | other
+  title     String // as it's called on the card, e.g. "IPAF 3a and 3b"
+  number    String?
+  issuedAt  DateTime?
+  expiresAt DateTime?
+  fileName  String?
+  mime      String?
+  fileKey   String?
+  data      String    @default("")
+  addedById Int?
+  addedBy   User?     @relation("CrewQualificationAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([crewId])
+  @@index([expiresAt])
+}
+
+// Stage 1a: dates a freelancer or crew member has said they can't work (holiday, another job).
+model CrewUnavailable {
+  id        Int      @id @default(autoincrement())
+  crewId    Int
+  crew      Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  startDate DateTime // midnight UTC, first day off
+  endDate   DateTime // midnight UTC, last day off
+  reason    String?
+  addedById Int?
+  addedBy   User?    @relation("CrewUnavailableAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([crewId, startDate])
 }
 
 model ProductionCrew {

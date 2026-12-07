@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-profiles",
+  "shippedAt": "2026-12-07T12:00:00Z",
+  "area": "productions",
+  "title": "Crew: a profile page for each person",
+  "summary": "Click a name in the crew directory to open their profile. Add the other jobs they can do besides their main department (the directory search finds these too), their tickets and certificates (first aid, IPAF, PASMA, licences and more) with the number, dates and a scanned copy, and the days they've said they can't work. Anything running out within 60 days shows amber, and red once it has. The profile also lists the shows and crew jobs they've done with us. Changes need the Crew area; anyone with Productions can look.",
+  "link": "/crew"
+ },
+ {
   "key": "crew-foundation",
   "shippedAt": "2026-12-07T00:00:00Z",
   "area": "productions",

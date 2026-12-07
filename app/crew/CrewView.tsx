@@ -8,7 +8,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
 import CrewPayRates from "@/components/CrewPayRates";
 import CrewPayDays from "@/components/CrewPayDays";
-import { WORKER_TYPES, WORKS_FOR, type DirectoryType, type WorksFor } from "@/lib/crewCore";
+import { WORKER_TYPES, WORKS_FOR, readSkills, type DirectoryType, type WorksFor } from "@/lib/crewCore";
 
 export type CrewMember = {
   id: number;
@@ -20,6 +20,7 @@ export type CrewMember = {
   isFreelance: boolean;
   workerType?: string; // freelancer | crew (replacing TeamTrack, stage 0)
   worksFor?: string; // psg | tws | both
+  skills?: string; // JSON list of other jobs they can do (stage 1a)
   insuranceProvider: string | null;
   insurancePolicyNo: string | null;
   insuranceExpiry: string | null;
@@ -28,7 +29,7 @@ export type CrewMember = {
   productions: { id: number; production: { id: number; name: string } }[];
 };
 
-const DISCIPLINES = [
+export const DISCIPLINES = [
   "Production Manager", "Stage Manager", "Deputy Stage Manager", "Assistant Stage Manager",
   "Set Designer", "Costume Designer", "Lighting Designer", "Sound Designer",
   "Video Designer", "Choreographer", "Musical Director", "Director",
@@ -122,7 +123,8 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
   const disciplines = ["All", ...Array.from(new Set(crew.map((c) => c.discipline))).sort()];
 
   const filtered = crew.filter((m) => {
-    const matchSearch = !search || m.name.toLowerCase().includes(search.toLowerCase()) || m.discipline.toLowerCase().includes(search.toLowerCase()) || (m.company ?? "").toLowerCase().includes(search.toLowerCase());
+    const q = search.toLowerCase();
+    const matchSearch = !search || m.name.toLowerCase().includes(q) || m.discipline.toLowerCase().includes(q) || (m.company ?? "").toLowerCase().includes(q) || readSkills(m.skills).some(s => s.toLowerCase().includes(q));
     const matchDiscipline = filterDiscipline === "All" || m.discipline === filterDiscipline;
     const matchType = filterType === "all" || typeOf(m) === filterType || (filterType === "tws" && (m.worksFor === "tws" || m.worksFor === "both"));
     return matchSearch && matchDiscipline && matchType;
@@ -178,7 +180,7 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
         <input
           className={inp + " max-w-xs"}
           style={inpStyle}
-          placeholder="Search name, discipline, company…"
+          placeholder="Search name, skill, company…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -223,7 +225,7 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
                       <span className={`ml-2 text-xs px-1.5 py-0.5 rounded ${typeOf(m) === "crew" ? "bg-teal-900/50 text-teal-300" : "bg-white/10"}`} style={typeOf(m) === "crew" ? undefined : { color: "var(--psg-muted)" }}>{WORKER_TYPES[typeOf(m)]}</span>
                       {m.worksFor && m.worksFor !== "psg" && <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-amber-900/40 text-amber-300">{m.worksFor === "tws" ? "TWS" : "PSG + TWS"}</span>}
                     </td>
-                    <td className="px-4 py-3" style={{ color: "var(--psg-muted)" }}>{m.discipline}</td>
+                    <td className="px-4 py-3" style={{ color: "var(--psg-muted)" }}>{m.discipline}{readSkills(m.skills).length > 0 && <div className="text-xs">also {readSkills(m.skills).join(", ")}</div>}</td>
                     <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>
                       {m.email && <div>{m.email}</div>}
                       {m.phone && <div>{m.phone}</div>}

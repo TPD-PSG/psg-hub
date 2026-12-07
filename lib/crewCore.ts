@@ -122,3 +122,72 @@ export function nextPayDays(fromIso: string, count = 3, rules: PayRules = DEFAUL
 export function payDayForShift(shiftIso: string, rules: PayRules = DEFAULT_PAY_RULES): PayDay | null {
   return payDaysBetween(shiftIso, iso(ms(shiftIso) + 45 * DAY), rules).find(p => p.shiftsTo >= shiftIso.slice(0, 10)) ?? null;
 }
+
+// ── Stage 1a (People): skills, qualifications and can't-work dates ─────────────────────────────
+
+/** Kinds of ticket or certificate, in the order the add form lists them. */
+export const QUAL_KINDS = {
+  first_aid: "First aid",
+  ipaf: "IPAF (powered access)",
+  pasma: "PASMA (towers)",
+  driving: "Driving licence",
+  cscs: "CSCS card",
+  electrical: "Electrical (e.g. 18th Edition, PAT)",
+  rigging: "Rigging",
+  fire: "Fire marshal",
+  other: "Other",
+} as const;
+export type QualKind = keyof typeof QUAL_KINDS;
+export const isQualKind = (k: unknown): k is QualKind => typeof k === "string" && Object.prototype.hasOwnProperty.call(QUAL_KINDS, k);
+
+/** Warn this many days before something runs out (amber), as the insurance column already does. */
+export const QUAL_WARN_DAYS = 60;
+export type QualState = "none" | "valid" | "expiring" | "expired";
+
+/** A date is good for the whole of its expiry day; amber within 60 days, red from the day after. */
+export function qualState(expiresAt: string | Date | null | undefined, today = new Date()): QualState {
+  if (!expiresAt) return "none";
+  const exp = new Date(expiresAt).toISOString().slice(0, 10);
+  const now = today.toISOString().slice(0, 10);
+  if (exp < now) return "expired";
+  const days = Math.round((Date.parse(`${exp}T00:00:00Z`) - Date.parse(`${now}T00:00:00Z`)) / 86_400_000);
+  return days <= QUAL_WARN_DAYS ? "expiring" : "valid";
+}
+
+/** Other jobs someone can do: trimmed, no repeats (case ignored), at most 12 of up to 40 characters. */
+export function cleanSkills(input: unknown): string[] | null {
+  if (!Array.isArray(input)) return null;
+  const out: string[] = [];
+  for (const raw of input) {
+    if (typeof raw !== "string") continue;
+    const s = raw.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (s && !out.some(o => o.toLowerCase() === s.toLowerCase())) out.push(s);
+    if (out.length === 12) break;
+  }
+  return out;
+}
+export function readSkills(json: string | null | undefined): string[] {
+  try { return cleanSkills(JSON.parse(json ?? "[]")) ?? []; } catch { return []; }
+}
+
+/** A plain YYYY-MM-DD date, or null. */
+export function isoDay(v: unknown): string | null {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const d = new Date(`${v}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? null : v;
+}
+
+/** Checks a can't-work block: both dates real, the end not before the start, no more than a year long. */
+export function readUnavailable(body: { startDate?: unknown; endDate?: unknown; reason?: unknown }):
+  { startDate: string; endDate: string; reason: string | null } | { error: string } {
+  const start = isoDay(body.startDate);
+  const end = isoDay(body.endDate ?? body.startDate);
+  if (!start || !end) return { error: "Pick the first and last day they can't work" };
+  if (end < start) return { error: "The last day can't be before the first" };
+  if (Date.parse(end) - Date.parse(start) > 366 * 86_400_000) return { error: "Add a year or less at a time" };
+  const reason = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim().slice(0, 120) : null;
+  return { startDate: start, endDate: end, reason };
+}
+
+/** Do two day ranges (inclusive, YYYY-MM-DD) share a day? */
+export const daysOverlap = (aFrom: string, aTo: string, bFrom: string, bTo: string) => aFrom <= bTo && bFrom <= aTo;

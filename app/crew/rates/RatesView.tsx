@@ -8,6 +8,7 @@ import Link from "next/link";
 import { fmtDate } from "@/lib/format";
 import { alertDialog } from "@/components/Dialogs";
 import { rulesLine } from "@/lib/crewPayCardCore";
+import { useCrewHref } from "@/components/CrewBase";
 
 type CardRow = { id?: number; position: string; dayRate: number; halfDayRate: number | null; hourRate: number | null; overtimeAfter: number | null; overtimeRate: number | null; minHours: number | null; notes: string | null };
 type Ir35Row = { id: number; name: string; discipline: string; status: string | null; reviewedAt: string | null; reviewDue: string | null; state: "needs" | "due" | "current"; stateLabel: string };
@@ -115,6 +116,7 @@ function RateCard({ rates, canEdit, onSaved }: { rates: CardRow[]; canEdit: bool
 }
 
 export default function RatesView({ initial }: { initial: RatesData | null }) {
+  const h = useCrewHref(); // crewing links stay inside the Rentals & Crew space
   const [data, setData] = useState(initial);
   if (!data) return <main className="p-6"><h1 className="text-2xl font-bold text-white">Rates and IR35</h1><p style={muted}>Only PSG staff can see rates.</p></main>;
   const todo = data.ir35.filter(x => x.state !== "current").length;
@@ -123,7 +125,7 @@ export default function RatesView({ initial }: { initial: RatesData | null }) {
     <main className="p-4 sm:p-6 space-y-5 max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs m-0"><Link href="/crew" className="text-blue-400 hover:text-blue-300">Crew</Link></p>
+          <p className="text-xs m-0"><Link href={h("/crew")} className="text-blue-400 hover:text-blue-300">Crew</Link></p>
           <h1 className="text-2xl font-bold text-white m-0">Rates and IR35</h1>
           <p className="text-sm m-0" style={muted}>What PSG pays crew and freelancers. Rates fill in bookings; actual shifts will feed crew pay and reports.</p>
         </div>
@@ -140,7 +142,7 @@ export default function RatesView({ initial }: { initial: RatesData | null }) {
               <ul className="text-sm space-y-1 m-0 p-0 list-none">
                 {data.ownRates.map(r => (
                   <li key={r.id} className="flex flex-wrap gap-x-2">
-                    <Link href={`/crew/${r.crewId}#rates`} className="text-white font-medium hover:underline">{r.name}</Link>
+                    <Link href={h(`/crew/${r.crewId}#rates`)} className="text-white font-medium hover:underline">{r.name}</Link>
                     <span style={muted}>{r.position ?? "any role"} · {gbp(r.dayRate)} a day{r.hourRate != null ? ` · ${gbp(r.hourRate)} an hour` : ""}{r.notes ? ` · ${r.notes}` : ""}</span>
                   </li>
                 ))}
@@ -150,7 +152,7 @@ export default function RatesView({ initial }: { initial: RatesData | null }) {
 
           <section aria-label="Mileage" className="rounded-lg border p-4" style={card}>
             <h2 className="text-white font-semibold m-0">Mileage</h2>
-            <p className="text-sm m-0 mt-1" style={muted}><span className="text-white">{Math.round(data.mileRate * 100)}p a mile</span>, claimed on crew expenses. Admins change it on the <Link href="/crew-expenses" className="text-blue-400 hover:text-blue-300">Crew expenses</Link> page.</p>
+            <p className="text-sm m-0 mt-1" style={muted}><span className="text-white">{Math.round(data.mileRate * 100)}p a mile</span>, claimed on crew expenses. Admins change it on the <Link href={h("/crew-expenses")} className="text-blue-400 hover:text-blue-300">Crew expenses</Link> page.</p>
           </section>
         </div>
 
@@ -165,7 +167,7 @@ export default function RatesView({ initial }: { initial: RatesData | null }) {
               {data.ir35.map(x => (
                 <li key={x.id} className="py-2 flex items-center justify-between gap-3 flex-wrap">
                   <div className="min-w-0">
-                    <Link href={`/crew/${x.id}#ir35`} className="text-white font-medium hover:underline">{x.name}</Link>
+                    <Link href={h(`/crew/${x.id}#ir35`)} className="text-white font-medium hover:underline">{x.name}</Link>
                     <p className="text-xs m-0" style={muted}>{x.status === "outside" ? "Outside" : x.status === "inside" ? "Inside" : "Not assessed"}{x.reviewedAt ? ` · assessed ${fmtDate(x.reviewedAt)}` : ""}{x.reviewDue ? ` · review by ${fmtDate(x.reviewDue)}` : ""}</p>
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded ${PILL[x.state]}`}>{x.stateLabel}</span>

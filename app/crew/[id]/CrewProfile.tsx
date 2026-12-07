@@ -11,6 +11,7 @@ import { DISCIPLINES } from "../CrewView";
 import CrewPrivatePanel from "@/components/CrewPrivatePanel";
 import CrewRatesPanel from "@/components/CrewRatesPanel";
 import CrewAppPanel from "@/components/CrewAppPanel";
+import { useCrewHref } from "@/components/CrewBase";
 
 type Qual = { id: number; kind: string; title: string; number: string | null; issuedAt: string | null; expiresAt: string | null; state: QualState; file: { name: string; mime: string | null } | null; addedBy: string | null };
 export type Profile = {
@@ -56,6 +57,7 @@ function Section({ title, children, action }: { title: string; children: React.R
 const BLANK_QUAL = { kind: "first_aid" as QualKind, title: "", number: "", issuedAt: "", expiresAt: "" };
 
 export default function CrewProfile({ id, initial }: { id: number; initial: Profile | null }) {
+  const h = useCrewHref(); // crewing links stay inside the Rentals & Crew space
   const [p, setP] = useState<Profile | null>(initial);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
@@ -87,7 +89,7 @@ export default function CrewProfile({ id, initial }: { id: number; initial: Prof
   }
   const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-  if (missing) return <div className="space-y-3"><Link href="/crew" className="text-sm text-blue-400">← Crew</Link><p className="text-white">That person isn&apos;t in the crew directory.</p></div>;
+  if (missing) return <div className="space-y-3"><Link href={h("/crew")} className="text-sm text-blue-400">← Crew</Link><p className="text-white">That person isn&apos;t in the crew directory.</p></div>;
   if (!p) return <p style={muted}>Loading…</p>;
 
   const type = p.workerType === "crew" ? "crew" : "freelancer";
@@ -114,7 +116,7 @@ export default function CrewProfile({ id, initial }: { id: number; initial: Prof
 
   return (
     <div className="space-y-5 max-w-5xl">
-      <Link href="/crew" className="text-sm text-blue-400 hover:text-blue-300">← Crew</Link>
+      <Link href={h("/crew")} className="text-sm text-blue-400 hover:text-blue-300">← Crew</Link>
 
       {/* Who they are */}
       <div className="flex items-start justify-between gap-4 flex-wrap">

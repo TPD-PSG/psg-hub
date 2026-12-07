@@ -1,5 +1,6 @@
 import { run } from "./lib.mjs";
 import { crewToDo, planSpan, upcoming, workingOn } from "../lib/crewHomeCore.ts";
+import { spaceCrewHref } from "../lib/crewAppCore.ts";
 
 // Crewing in the Rentals & Crew space (7 Dec 2026): the crewing home on the space's Crew page. Places
 // to fill (days still to come), told but no answer, info packs to send (confirmed, job within two
@@ -36,6 +37,10 @@ export default () => run("crew-home", async ({ db, users, login, results }) => {
   const w = workingOn(people, ["2099-05-10", "2099-05-11", "2099-05-12"]);
   ok(w.length === 1 && w[0].name === "Ann" && w[0].jobs.length === 1 && w[0].jobs[0].label === "Job 1", "working this week: crew bookings pencilled onwards");
 
+  const sb = "/spaces/rc";
+  ok(spaceCrewHref(sb, "/crew/bookings/5") === "/spaces/rc/crew/bookings/5" && spaceCrewHref(sb, "/crew/12#rates") === "/spaces/rc/crew/people/12#rates" && spaceCrewHref(sb, "/crew?signups=1") === "/spaces/rc/crew/people?signups=1", "crewing links inside the space: bookings, people, sign-ups");
+  ok(spaceCrewHref(sb, "/crew/rates") === "/spaces/rc/crew/pay-rates" && spaceCrewHref(sb, "/crew-expenses?add=3") === "/spaces/rc/crew/expenses?add=3" && spaceCrewHref(sb, "/productions/4") === "/productions/4" && spaceCrewHref(null, "/crew/5") === "/crew/5", "pay rates and expenses; other links and the main Hub unchanged");
+
   // ── On the Hub ──────────────────────────────────────────────────────────
   const made = { plans: [], crew: [], entity: null };
   try {
@@ -58,7 +63,15 @@ export default () => run("crew-home", async ({ db, users, login, results }) => {
     ok(typeof d.signups === "number" && typeof d.expenses === "number" && d.week?.length === 7, "sign-ups, expenses and the week");
     const page = await a(`/spaces/${slug}/crew`);
     const html = await page.text();
-    ok(page.status === 200 && html.includes("CREWING") && html.includes("Crew bookings") && html.includes("Pay rates and IR35"), "the space has a Crewing menu");
+    ok(page.status === 200 && html.includes("CREWING") && html.includes(`/spaces/${slug}/crew/bookings`) && html.includes("Pay rates and IR35"), "the space has a Crewing menu, pointing inside the space");
+    for (const sub of ["/bookings", `/bookings/${p.id}`, "/bookings/grid", "/people", `/people/${c.id}`, "/people?signups=1", "/pay-rates", "/expenses"]) {
+      const x = await a(`/spaces/${slug}/crew${sub}`);
+      ok(x.status === 200 && (await x.text()).includes("CREWING"), `crewing page ${sub} opens inside the space`);
+    }
+    const fx = await f(`/spaces/${slug}/crew/bookings`);
+    ok([302, 303, 307, 308].includes(fx.status) && (fx.headers.get("location") ?? "").endsWith("/my-work"), "freelancers are sent to My work, not the crewing pages");
+    const html2 = await (await a(`/spaces/${slug}/crew/bookings`)).text();
+    ok(html2.includes(`/spaces/${slug}/crew/bookings/${p.id}`) && !html2.includes(`href="/crew/bookings/${p.id}"`), "a booking's link stays inside the space");
     const r = await a("/crew/home");
     ok([302, 303, 307, 308].includes(r.status) && /\/spaces\/[a-z0-9-]+\/crew$|\/crew\/bookings$/.test(r.headers.get("location") ?? ""), "Crew › Crew home goes to the crewing home");
   } finally {

@@ -1,5 +1,13 @@
 [
  {
+  "key": "crewing-stays-in-space",
+  "shippedAt": "2026-12-08T02:00:00Z",
+  "area": "productions",
+  "title": "Crewing pages stay inside the Rentals & Crew space",
+  "summary": "In the PSG Rentals & Crew space, the Crewing menu (Crew bookings, Crew grid, Crew directory, Sign-ups, Pay rates and IR35, Crew expenses) now opens those pages inside the space, and every link on them (a booking, a person, the grid) stays inside it too. They're the same pages as under Crew in the main Hub, with the Hub's colours in a panel.",
+  "link": "/crew/home"
+ },
+ {
   "key": "crew-app-logins",
   "shippedAt": "2026-12-08T01:00:00Z",
   "area": "productions",

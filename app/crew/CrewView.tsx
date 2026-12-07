@@ -10,6 +10,7 @@ import CrewPayDays from "@/components/CrewPayDays";
 import CrewPrivateViewers from "@/components/CrewPrivateViewers";
 import CrewSignups from "@/components/CrewSignups";
 import { WORKER_TYPES, WORKS_FOR, readSkills, type DirectoryType, type WorksFor } from "@/lib/crewCore";
+import { useCrewHref } from "@/components/CrewBase";
 
 export type CrewMember = {
   id: number;
@@ -68,6 +69,7 @@ function isExpired(expiry: string | null) {
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
 export default function CrewView({ initial, initialSearch = "", openSignups = false }: { initial: CrewMember[] | null; initialSearch?: string; openSignups?: boolean }) {
+  const h = useCrewHref(); // crewing links stay inside the Rentals & Crew space
   const [crew, setCrew] = useState<CrewMember[]>(initial ?? []);
   const [search, setSearch] = useState(initialSearch);
   const [filterDiscipline, setFilterDiscipline] = useState("All");
@@ -160,7 +162,7 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
       <CrewSignups open={openSignups} onAdded={reload} />
 
       {/* Pay rates and IR35 have their own page (stage 4a; the Crew page is PSG staff only) */}
-      <Link href="/crew/rates" className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm hover:opacity-90" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+      <Link href={h("/crew/rates")} className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm hover:opacity-90" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
         <span className="font-semibold text-white">Rates and IR35</span>
         <span style={{ color: "var(--psg-muted)" }}>Rate card by role, own rates, freelancers&apos; IR35 →</span>
       </Link>
@@ -229,7 +231,7 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
                 return (
                   <tr key={m.id} className="border-t hover:bg-white/5 transition-colors group" style={{ borderColor: "var(--psg-card-border)" }}>
                     <td className="px-4 py-3">
-                      <Link href={`/crew/${m.id}`} className="font-medium text-white hover:underline">{m.name}</Link>
+                      <Link href={h(`/crew/${m.id}`)} className="font-medium text-white hover:underline">{m.name}</Link>
                       <span className={`ml-2 text-xs px-1.5 py-0.5 rounded ${typeOf(m) === "crew" ? "bg-teal-900/50 text-teal-300" : "bg-white/10"}`} style={typeOf(m) === "crew" ? undefined : { color: "var(--psg-muted)" }}>{WORKER_TYPES[typeOf(m)]}</span>
                       {m.worksFor && m.worksFor !== "psg" && <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-amber-900/40 text-amber-300">{m.worksFor === "tws" ? "TWS" : "PSG + TWS"}</span>}
                     </td>

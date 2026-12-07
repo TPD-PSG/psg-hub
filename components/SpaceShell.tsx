@@ -61,12 +61,12 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
     { href: `${base}/fun`, label: "Fun Corner" },
   ];
   // Crewing (7 Dec 2026): the Rentals & Crew space is crewing's home. Its Crew page has the to-dos;
-  // the rest are the Hub's crewing pages (same addresses as from the main Hub menu).
+  // the rest are the Hub's crewing pages shown inside the space (app/spaces/[slug]/crew/*).
   const crewing = staff && space.kind === "rentals" ? [
     { href: `${base}/crew`, label: "Crew home" },
-    { href: "/crew/bookings", label: "Crew bookings" }, { href: "/crew/bookings/grid", label: "Crew grid" },
-    { href: "/crew", label: "Crew directory" }, { href: "/crew?signups=1", label: "Sign-ups" },
-    { href: "/crew/rates", label: "Pay rates and IR35" }, { href: "/crew-expenses", label: "Crew expenses" },
+    { href: `${base}/crew/bookings`, label: "Crew bookings" }, { href: `${base}/crew/bookings/grid`, label: "Crew grid" },
+    { href: `${base}/crew/people`, label: "Crew directory" }, { href: `${base}/crew/people?signups=1`, label: "Sign-ups" },
+    { href: `${base}/crew/pay-rates`, label: "Pay rates and IR35" }, { href: `${base}/crew/expenses`, label: "Crew expenses" },
   ] : [];
   const shared = [
     { href: "/tasks", label: "My tasks" }, { href: "/calendar", label: "Calendar" },
@@ -93,7 +93,10 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
         <div className="flex flex-col">
           <span className="px-6 pb-2" style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-accent)" }}>CREWING</span>
           {crewing.map(i => {
-            const on = i.href === `${base}/crew` && active(i.href);
+            // The most specific match lights up (the grid, not Bookings; the directory, not Sign-ups)
+            const path = i.href.split("?")[0];
+            const best = crewing.map(x => x.href.split("?")[0]).filter(x => pathname === x || pathname.startsWith(`${x}/`)).sort((a, b) => b.length - a.length)[0];
+            const on = path === best && !i.href.includes("?");
             return (
               <Link key={i.href} href={i.href} onClick={() => setMenu(false)} aria-current={on ? "page" : undefined}
                 className="px-6 py-2.5 text-sm no-underline" style={on

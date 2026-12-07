@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PICK_STATUS } from "@/lib/crewPickCore";
 import { byDay, cellClass, clashOn, clashes, filterPeople, sortPeople, STATUS_CELL, KIND_CELL, type GridEntry, type GridPerson } from "@/lib/crewGridCore";
+import { useCrewHref } from "@/components/CrewBase";
 
 type Data = { days: string[]; people: GridPerson[]; canEdit: boolean };
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
@@ -30,6 +31,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 export default function CrewGridView() {
+  const h = useCrewHref(); // crewing links stay inside the Rentals & Crew space
   const [from, setFrom] = useState(today());
   const [weeks, setWeeks] = useState(2);
   const [data, setData] = useState<Data | null>(null);
@@ -60,7 +62,7 @@ export default function CrewGridView() {
     <div className="p-4 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs m-0"><Link href="/crew/bookings" className="text-blue-400 hover:text-blue-300">Bookings</Link></p>
+          <p className="text-xs m-0"><Link href={h("/crew/bookings")} className="text-blue-400 hover:text-blue-300">Bookings</Link></p>
           <h1 className="text-2xl font-bold text-white m-0">Crew grid</h1>
           <p className="text-sm m-0" style={muted}>Who&apos;s on what, day by day, by booking status.</p>
         </div>
@@ -124,7 +126,7 @@ export default function CrewGridView() {
                 return (
                   <tr key={p.key} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
                     <th scope="row" className="sticky left-0 z-10 text-left px-3 py-1.5 font-normal" style={{ backgroundColor: "var(--psg-card-bg)" }}>
-                      {p.kind === "crew" ? <Link href={`/crew/${p.id}`} className="text-white hover:underline">{p.name}</Link> : <span className="text-white">{p.name}</span>}
+                      {p.kind === "crew" ? <Link href={h(`/crew/${p.id}`)} className="text-white hover:underline">{p.name}</Link> : <span className="text-white">{p.name}</span>}
                       <div className="flex items-center gap-1 mt-0.5"><span className={`px-1 rounded text-[10px] ${TYPE_CHIP[p.type]}`}>{TYPES[p.type as keyof typeof TYPES]}</span>{p.discipline && <span className="truncate max-w-[8rem]" style={muted}>{p.discipline}</span>}</div>
                     </th>
                     {days.map(d => {
@@ -140,7 +142,7 @@ export default function CrewGridView() {
                       ) : null;
                       return (
                         <td key={d} className="px-0.5 py-1 align-middle" style={{ backgroundColor: isWeekend(d) ? "rgba(255,255,255,0.03)" : undefined }} title={tip}>
-                          {first?.href ? <Link href={first.href} aria-label={tip}>{inner}</Link> : inner ? <span aria-label={tip} role="img">{inner}</span> : null}
+                          {first?.href ? <Link href={h(first.href)} aria-label={tip}>{inner}</Link> : inner ? <span aria-label={tip} role="img">{inner}</span> : null}
                         </td>
                       );
                     })}

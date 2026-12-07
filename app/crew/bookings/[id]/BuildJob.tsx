@@ -18,6 +18,7 @@ import {
 } from "@/lib/crewPlanCore";
 import { STATUS_CHIP } from "../BookingsView";
 import PickPeople from "./PickPeople";
+import { useCrewHref } from "@/components/CrewBase";
 
 type Ref = { id: number; name: string } | null;
 type Plan = {
@@ -63,6 +64,7 @@ function Steps({ template }: { template: boolean }) {
 }
 
 export default function BuildJob({ initial }: { initial: PlanData }) {
+  const h = useCrewHref(); // crewing links stay inside the Rentals & Crew space
   const router = useRouter();
   const [plan, setPlan] = useState(initial.plan);
   const [content, setContent] = useState<PlanContent>(initial.plan.content);
@@ -165,7 +167,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
   async function remove() {
     if (!(await confirmDialog(`Delete ${tpl ? "the template" : "the booking"} "${plan.name}"? This can't be undone.`, { danger: true, confirmLabel: "Delete" }))) return;
     const r = await fetch(`/api/crew/plans/${plan.id}`, { method: "DELETE" });
-    if (r.ok) { setDirty(false); router.push("/crew/bookings"); } else setError("That didn't delete.");
+    if (r.ok) { setDirty(false); router.push(h("/crew/bookings")); } else setError("That didn't delete.");
   }
 
   const s = sel ? content.cells[cellKey(sel.roleId, sel.dayId)] : null;
@@ -177,7 +179,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
     <div className="p-4 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs m-0"><Link href="/crew/bookings" className="text-blue-400 hover:text-blue-300">Bookings</Link></p>
+          <p className="text-xs m-0"><Link href={h("/crew/bookings")} className="text-blue-400 hover:text-blue-300">Bookings</Link></p>
           <h1 className="text-2xl font-bold text-white m-0">{tpl ? "Template" : "Build a job"} <span className="text-base font-normal" style={muted}>{plan.name}{plan.number ? ` · ${plan.number}` : ""}</span></h1>
           {!tpl && <span className={`inline-block mt-1 text-xs px-2 py-0.5 rounded ${STATUS_CHIP[plan.status]}`}>{PLAN_STATUS[plan.status]}</span>}
         </div>
@@ -405,7 +407,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
               <div key={k} className="flex justify-between gap-3 py-1.5" style={{ borderColor: "var(--psg-card-border)" }}><dt style={muted}>{k}</dt><dd className="m-0 text-white font-semibold text-right">{v}</dd></div>
             ))}
           </dl>
-          {summary.unpriced.length > 0 && <p className="text-xs m-0 text-yellow-300">Not on the <Link href="/crew/rates" className="underline">rate card</Link>, so not costed: {summary.unpriced.filter(Boolean).join(", ")}</p>}
+          {summary.unpriced.length > 0 && <p className="text-xs m-0 text-yellow-300">Not on the <Link href={h("/crew/rates")} className="underline">rate card</Link>, so not costed: {summary.unpriced.filter(Boolean).join(", ")}</p>}
           {checks.length > 0 && (
             <div className="rounded border p-2 text-xs space-y-1" style={{ borderColor: "rgba(234,179,8,0.6)", backgroundColor: "rgba(234,179,8,0.08)" }} role="status">
               <p className="m-0 font-semibold text-yellow-300">Check</p>

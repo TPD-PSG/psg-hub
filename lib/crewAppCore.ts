@@ -10,3 +10,22 @@ export function crewMayOpen(pathname: string) {
   // Files in public/ only: top level or its asset folders (no page route can match these)
   return /^\/(?:(?:fonts|avatars|production-logos|email|release-notes|teams)\/)?[\w-]+(?:\.[\w-]+)*\.(png|jpg|jpeg|svg|ico|webp|json|webmanifest|txt|woff2?)$/i.test(pathname);
 }
+
+/**
+ * Crewing in the Rentals & Crew space (7 Dec 2026): a crewing page's link as its address inside the
+ * space, so clicking about never drops out of it. base = "/spaces/<slug>"; with no base the link is
+ * left as it is (the main Hub). Links to anything but crewing pages stay as they are.
+ */
+export function spaceCrewHref(base: string | null | undefined, href: string) {
+  if (!base) return href;
+  const m = href.match(/^([^?#]*)(.*)$/)!;
+  const path = m[1], rest = m[2];
+  if (path === "/crew-expenses") return `${base}/crew/expenses${rest}`;
+  if (path === "/crew/home") return `${base}/crew${rest}`;
+  if (path === "/crew/rates") return `${base}/crew/pay-rates${rest}`;
+  if (path === "/crew/bookings" || path.startsWith("/crew/bookings/")) return `${base}${path}${rest}`;
+  if (path === "/crew") return `${base}/crew/people${rest}`;
+  const person = path.match(/^\/crew\/(\d+)$/);
+  if (person) return `${base}/crew/people/${person[1]}${rest}`;
+  return href;
+}

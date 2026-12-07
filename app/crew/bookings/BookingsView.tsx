@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fmtDate } from "@/lib/format";
 import { PLAN_STATUS, type PlanStatus } from "@/lib/crewPlanCore";
+import { useCrewHref } from "@/components/CrewBase";
 
 type Row = {
   id: number; name: string; status: PlanStatus; number: string | null; firstDay: string | null; lastDay: string | null;
@@ -28,6 +29,7 @@ type From = keyof typeof FROM;
 const today = () => new Date().toISOString().slice(0, 10);
 
 function NewBooking({ data, onClose }: { data: BookingsData; onClose: () => void }) {
+  const h = useCrewHref(); // crewing links stay inside the Rentals & Crew space
   const router = useRouter();
   const [from, setFrom] = useState<From>("blank");
   const [name, setName] = useState("");
@@ -49,7 +51,7 @@ function NewBooking({ data, onClose }: { data: BookingsData; onClose: () => void
       const r = await fetch("/api/crew/plans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ from, name, start, sourceId: sourceId ? Number(sourceId) : undefined }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setError(d.error ?? "That didn't work."); return; }
-      router.push(`/crew/bookings/${d.id}`);
+      router.push(h(`/crew/bookings/${d.id}`));
     } catch { setError("Couldn't reach the Hub. Try again."); }
     finally { setBusy(false); }
   }
@@ -90,6 +92,7 @@ function NewBooking({ data, onClose }: { data: BookingsData; onClose: () => void
 }
 
 export default function BookingsView({ initial }: { initial: BookingsData | null }) {
+  const h = useCrewHref(); // crewing links stay inside the Rentals & Crew space
   const [adding, setAdding] = useState(false);
   const [show, setShow] = useState<"current" | "all">("current");
   if (!initial) return <div className="p-6"><h1 className="text-2xl font-bold text-white">Crew bookings</h1><p style={muted}>You don&apos;t have the Crew area.</p></div>;
@@ -100,12 +103,12 @@ export default function BookingsView({ initial }: { initial: BookingsData | null
     <div className="p-4 sm:p-6 space-y-5 max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs m-0"><Link href="/crew" className="text-blue-400 hover:text-blue-300">Crew</Link></p>
+          <p className="text-xs m-0"><Link href={h("/crew")} className="text-blue-400 hover:text-blue-300">Crew</Link></p>
           <h1 className="text-2xl font-bold text-white m-0">Bookings</h1>
           <p className="text-sm m-0" style={muted}>Plan each job&apos;s crew day by day, then pick people and send.</p>
         </div>
         <div className="flex flex-wrap gap-2 items-center">
-        <Link href="/crew/bookings/grid" className="px-4 py-2 rounded border text-sm text-white" style={{ borderColor: "var(--psg-card-border)" }}>Crew grid</Link>
+        <Link href={h("/crew/bookings/grid")} className="px-4 py-2 rounded border text-sm text-white" style={{ borderColor: "var(--psg-card-border)" }}>Crew grid</Link>
         {initial.canEdit && !adding && <button onClick={() => setAdding(true)} className="text-white px-4 py-2 rounded text-sm font-semibold" style={{ backgroundColor: "var(--psg-blue)" }}>+ Build a job</button>}
         </div>
       </div>
@@ -121,7 +124,7 @@ export default function BookingsView({ initial }: { initial: BookingsData | null
         <ul className="space-y-2 m-0 p-0 list-none">
           {rows.map(p => (
             <li key={p.id}>
-              <Link href={`/crew/bookings/${p.id}`} className="block rounded-lg border p-3 hover:opacity-90" style={card}>
+              <Link href={h(`/crew/bookings/${p.id}`)} className="block rounded-lg border p-3 hover:opacity-90" style={card}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-white font-semibold">{p.name} {p.number && <span className="font-normal text-sm" style={muted}>· {p.number}</span>}</span>
                   <span className={`text-xs px-2 py-0.5 rounded ${STATUS_CHIP[p.status]}`}>{PLAN_STATUS[p.status]}</span>
@@ -142,7 +145,7 @@ export default function BookingsView({ initial }: { initial: BookingsData | null
         <section aria-label="Templates" className="rounded-lg border p-4 space-y-2" style={card}>
           <h2 className="text-white font-semibold m-0">Templates</h2>
           <ul className="text-sm m-0 p-0 list-none space-y-1">
-            {initial.templates.map(t => <li key={t.id}><Link href={`/crew/bookings/${t.id}`} className="text-white hover:underline">{t.name}</Link> <span style={muted}>· {t.days} days, {t.roles} roles</span></li>)}
+            {initial.templates.map(t => <li key={t.id}><Link href={h(`/crew/bookings/${t.id}`)} className="text-white hover:underline">{t.name}</Link> <span style={muted}>· {t.days} days, {t.roles} roles</span></li>)}
           </ul>
           <p className="text-xs m-0" style={muted}>Save any booking as a template from its page; start a new booking from one above.</p>
         </section>

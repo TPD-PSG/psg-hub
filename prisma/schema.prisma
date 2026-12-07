@@ -5718,6 +5718,7 @@ model CrewPlan {
   startedFrom  String? // e.g. "the confirmed quote's crew lines"
   notes        String? // for the crew
   wear         String?
+  briefing     String? // stage 5c: this booking's extras to the standard briefing, signed at clock-in
   createdById  Int?
   createdBy    User?       @relation("CrewPlanBy", fields: [createdById], references: [id], onDelete: SetNull)
   updatedById  Int?
@@ -5811,6 +5812,10 @@ model CrewClock {
   outLng        Float?
   outAccuracy   Float?
   outNoLocation Boolean      @default(false)
+  // Stage 5c: the day's briefing, signed before clocking in (the words as they read, their typed name)
+  briefingText  String?
+  briefingName  String?
+  briefingAt    DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 

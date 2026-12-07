@@ -10,6 +10,7 @@ import { FILLS, HOTEL, PICK_STATUS, chiefRole, datesOf, pickMessage, readIds, ty
 import { PICK_INCLUDE, pickLines, pickName } from "@/lib/crewPicks";
 import { inPack } from "@/lib/crewInfoPackCore";
 import { clockView, CLOCK_SELECT } from "@/lib/crewClock";
+import { briefingFor } from "@/lib/crewBriefingCore";
 
 /** Their own pick, with what the job page needs (null if it isn't theirs). */
 export const loadMyPick = (pickId: number, crewId: number) => prisma.crewPlanPick.findFirst({
@@ -28,7 +29,7 @@ export const loadMyPick = (pickId: number, crewId: number) => prisma.crewPlanPic
 });
 type MyPick = NonNullable<Awaited<ReturnType<typeof loadMyPick>>>;
 
-export function jobView(k: MyPick, todayRaw?: string) {
+export function jobView(k: MyPick, todayRaw?: string, standardBriefing = "") {
   const today = todayRaw ?? new Date().toISOString().slice(0, 10);
   const p = k.plan, content = readPlan(p.content);
   const ids = readIds(k.dayIds), dates = datesOf(content, ids).sort();
@@ -52,7 +53,7 @@ export function jobView(k: MyPick, todayRaw?: string) {
     canWithdraw: open && k.answer === "accepted",
     hasPack: inPack(k.status) && !cancelled,
     // Clocking in and out today (stage 5a)
-    clock: clockView(k, content, k.clocks),
+    clock: clockView(k, content, k.clocks, new Date(), briefingFor(standardBriefing, p.briefing)),
     job: {
       role, name: p.name, first: dates[0] ?? null, last, days: pickLines(content, k.roleId, ids),
       where: v ? [v.name, v.address, v.city, v.postcode].filter(Boolean).join(", ") : p.venueText,

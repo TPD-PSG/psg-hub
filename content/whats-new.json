@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-briefing-before-clock-in",
+  "shippedAt": "2026-12-08T15:00:00Z",
+  "area": "productions",
+  "title": "A briefing to sign before clocking in",
+  "summary": "Crew now sign a briefing in the crew app every day before they can clock in. Write the standard briefing under Crew › Rates and IR35 (Briefing before clock-in), and add anything for one job in \"Briefing for this job\" on the booking. When they tap Clock in, the briefing opens; they tick that they've read and understood it, type their name, and signing clocks them in. On Worked times the PM sees who signed, and can open the words they signed. With no briefing written, crew clock in as before."
+ },
+ {
   "key": "crew-safe-working-picks",
   "shippedAt": "2026-12-08T14:00:00Z",
   "area": "productions",

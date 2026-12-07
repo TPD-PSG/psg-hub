@@ -59,7 +59,7 @@ export function planView(p: PlanRow, rates: (role: string) => RoleRate | null, u
     hire: p.hire ? { id: p.hire.id, number: p.hire.number, title: p.hire.title } : null,
     job: p.job ? { id: p.job.id, number: p.job.number, title: p.job.title } : null,
     venue: p.venue, venueText: p.venueText, entity: p.entity, pm: p.pm,
-    notes: p.notes, wear: p.wear, quoted: p.quoted, startedFrom: p.startedFrom,
+    notes: p.notes, wear: p.wear, briefing: p.briefing ?? null, quoted: p.quoted, startedFrom: p.startedFrom,
     content, summary: planSummary(content, rates, p.quoted, uplift, safe), checks: planChecks(content, safe),
     firstDay: dates[0] ?? null, lastDay: dates[dates.length - 1] ?? null,
     updatedAt: p.updatedAt.toISOString(), updatedBy: p.updatedBy?.name ?? null,

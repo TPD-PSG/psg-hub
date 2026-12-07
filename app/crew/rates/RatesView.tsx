@@ -10,6 +10,7 @@ import { alertDialog } from "@/components/Dialogs";
 import { useCrewHref } from "@/components/CrewBase";
 import SelfBilling from "./SelfBilling";
 import SafeWorking, { type SafeRules } from "./SafeWorking";
+import Briefing from "./Briefing";
 
 type ChargeUnit = "hour" | "day" | "job";
 type CardRow = {
@@ -22,7 +23,7 @@ const chargeText = (r: CardRow) => r.chargeRate == null || !r.chargeUnit ? null
   : `${gbp(r.chargeRate)} ${CHARGE_UNIT[r.chargeUnit]}${r.chargeUnit === "day" && r.chargeHalfDayRate != null ? ` (half ${gbp(r.chargeHalfDayRate)})` : ""}${r.chargeHours ? ` · ${r.chargeHours} hr day` : ""}`;
 type Ir35Row = { id: number; name: string; discipline: string; status: string | null; reviewedAt: string | null; reviewDue: string | null; state: "needs" | "due" | "current"; stateLabel: string };
 export type RatesData = {
-  rates: CardRow[]; canEdit: boolean; mileRate: number; uplift: number; safe?: SafeRules;
+  rates: CardRow[]; canEdit: boolean; mileRate: number; uplift: number; safe?: SafeRules; briefing?: string;
   ownRates: { id: number; crewId: number; name: string; position: string | null; dayRate: number; halfDayRate: number | null; hourRate: number | null; notes: string | null }[];
   ir35: Ir35Row[];
 };
@@ -243,6 +244,7 @@ export default function RatesView({ initial }: { initial: RatesData | null }) {
         <div className="space-y-5 min-w-0">
           <RateCard rates={data.rates} canEdit={data.canEdit} uplift={data.uplift ?? 0} onSaved={rates => setData(d => d && { ...d, rates })} onUplift={uplift => setData(d => d && { ...d, uplift })} />
           {data.safe && <SafeWorking safe={data.safe} canEdit={data.canEdit} onSaved={safe => setData(d => d && { ...d, safe })} />}
+          {data.briefing != null && <Briefing text={data.briefing} canEdit={data.canEdit} onSaved={briefing => setData(d => d && { ...d, briefing })} />}
 
           <section aria-label="Own rates" className="rounded-lg border p-4 space-y-2" style={card}>
             <h2 className="text-white font-semibold m-0">Own rates</h2>

@@ -4,6 +4,8 @@
 // link), who to report to with a Call button, the PM, their hotel, who else is on, what to wear,
 // notes and the info pack. Accept / "I can't do it" while waiting; "I can't make it any more" once
 // they've accepted (the place opens again and the PM is told). No rates or costs.
+// Stage 5c: when there's a briefing, Clock in shows it first; they tick, type their name, and signing
+// clocks them in. Every day.
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { crewUi } from "../../CrewAppShell";
@@ -21,7 +23,7 @@ type Job = {
   };
 };
 
-type Clock = { date: string; call: string | null; earliest: string | null; inTime: string | null; outTime: string | null; noLocation: boolean; canIn: boolean; canOut: boolean; wait: string | null };
+type Clock = { date: string; call: string | null; earliest: string | null; inTime: string | null; outTime: string | null; noLocation: boolean; canIn: boolean; canOut: boolean; wait: string | null; briefing?: string | null };
 
 /** Where the phone is: a position, or "no location" if they say no or it takes too long. */
 function where(): Promise<Record<string, unknown>> {
@@ -48,6 +50,7 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
   const [saying, setSaying] = useState(false);
   const [note, setNote] = useState("");
   const [making, setMaking] = useState(false);
+  const [brief, setBrief] = useState<{ agree: boolean; name: string } | null>(null);
 
   const load = useCallback(() => {
     fetch(`/api/crew-app/shifts/${id}`).then(async r => { const j = await r.json().catch(() => ({})); if (r.ok) setD(j); else setErr(j.error ?? "Couldn't load this shift"); })
@@ -69,12 +72,15 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
 
   async function clockAct(action: "in" | "out") {
     if (!d) return;
+    // A briefing to sign first: show it, and signing clocks them in
+    if (action === "in" && d.clock?.briefing && !brief) { setErr(null); return setBrief({ agree: false, name: "" }); }
     setBusy(true); setErr(null);
     try {
-      const r = await fetch("/api/crew-app/clock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pickId: d.id, action, ...(await where()) }) });
+      const signOff = action === "in" && brief ? brief : undefined;
+      const r = await fetch("/api/crew-app/clock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pickId: d.id, action, signOff, ...(await where()) }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) setErr(j.error ?? "That didn't go through. Try again.");
-      else setD({ ...d, clock: j.clock });
+      if (!r.ok) { setErr(j.error ?? "That didn't go through. Try again."); if (j.briefing && d.clock) setD({ ...d, clock: { ...d.clock, briefing: j.briefing } }); }
+      else { setBrief(null); setD({ ...d, clock: j.clock }); }
     } catch { setErr("Couldn't reach the Hub. Check your connection and try again."); }
     finally { setBusy(false); }
   }
@@ -126,7 +132,17 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
             : d.clock.inTime ? <p style={{ margin: 0 }}>Clocked in at <strong>{d.clock.inTime}</strong>.</p>
             : d.clock.wait ? <p style={{ margin: 0, ...crewUi.muted }}>{d.clock.wait}.</p>
             : <p style={{ margin: 0 }}>Clock in when you arrive{d.clock.earliest ? ` (from ${d.clock.earliest})` : ""}. You&apos;re paid from your call.</p>}
-          {d.clock.canIn && <button disabled={busy} onClick={() => clockAct("in")} style={btn("#15803d", "#fff")}>{busy ? "Clocking in…" : "Clock in"}</button>}
+          {d.clock.canIn && brief && d.clock.briefing && (
+            <div aria-label="Briefing" style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 8, border: "1px solid #c9cdd4" }}>
+              <p style={{ margin: 0, fontWeight: 700 }}>Today&apos;s briefing</p>
+              <p style={{ margin: 0, whiteSpace: "pre-wrap", maxHeight: 320, overflowY: "auto" }}>{d.clock.briefing}</p>
+              <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={brief.agree} onChange={e => setBrief({ ...brief, agree: e.target.checked })} style={{ marginTop: 3 }} /><span>I&apos;ve read and understood today&apos;s briefing</span></label>
+              <label style={{ display: "block", fontSize: 14 }}>Your name, to sign
+                <input value={brief.name} onChange={e => setBrief({ ...brief, name: e.target.value })} maxLength={120} autoComplete="name" style={{ width: "100%", boxSizing: "border-box", marginTop: 4, padding: 8, borderRadius: 8, border: "1px solid #c9cdd4", font: "inherit" }} /></label>
+            </div>
+          )}
+          {d.clock.canIn && <button disabled={busy || (!!brief && (!brief.agree || brief.name.trim().length < 2))} onClick={() => clockAct("in")} style={btn("#15803d", "#fff")}>{busy ? "Clocking in…" : brief ? "Sign and clock in" : "Clock in"}</button>}
+          {d.clock.canIn && brief && <button disabled={busy} onClick={() => { setBrief(null); setErr(null); }} style={{ background: "none", border: "none", padding: 0, font: "inherit", textDecoration: "underline", ...crewUi.muted }}>Not now</button>}
           {d.clock.canOut && <button disabled={busy} onClick={() => clockAct("out")} style={btn(crewUi.navy, "#fff")}>{busy ? "Clocking out…" : "Clock out"}</button>}
           {(d.clock.canIn || d.clock.canOut) && <p style={{ margin: 0, fontSize: 13, ...crewUi.muted }}>We ask your phone where you are when you clock in and out. If you say no, you can still clock in; the PM will see it wasn&apos;t shared.</p>}
           {d.clock.noLocation && <p style={{ margin: 0, fontSize: 13, ...crewUi.muted }}>Your location wasn&apos;t shared.</p>}

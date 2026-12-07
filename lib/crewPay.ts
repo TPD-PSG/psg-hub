@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { readPayRules, type PayRules } from "@/lib/crewCore";
 import { readUplift, readSafe, type SafeRules } from "@/lib/crewPayRules";
+import { cleanBriefing } from "@/lib/crewBriefingCore";
 
 export const PAY_KEYS = { cutoffDay: "crewPayCutoffDay", bankHoliday: "crewPayBankHoliday" } as const;
 
@@ -37,4 +38,15 @@ export async function safeRules(): Promise<SafeRules> {
 export async function saveSafeRules(r: SafeRules) {
   const value = JSON.stringify(r);
   await prisma.setting.upsert({ where: { key: SAFE_KEY }, update: { value }, create: { key: SAFE_KEY, value } });
+}
+
+/** The standard briefing crew sign before clocking in, every day (stage 5c). Empty until written. */
+export const BRIEFING_KEY = "crewBriefing";
+export async function standardBriefing(): Promise<string> {
+  const s = await prisma.setting.findUnique({ where: { key: BRIEFING_KEY } });
+  return cleanBriefing(s?.value);
+}
+export async function saveStandardBriefing(text: string) {
+  const value = cleanBriefing(text);
+  await prisma.setting.upsert({ where: { key: BRIEFING_KEY }, update: { value }, create: { key: BRIEFING_KEY, value } });
 }

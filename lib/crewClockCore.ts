@@ -65,7 +65,7 @@ export function readWhere(b: { lat?: unknown; lng?: unknown; accuracy?: unknown;
 /** A map link for a clocked position. */
 export const mapLink = (lat: number | null, lng: number | null) => (lat == null || lng == null ? null : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`);
 
-export type ClockRow = { date: string; inTime: string; outTime: string | null; inNoLocation: boolean; outNoLocation: boolean; inLat: number | null; inLng: number | null; outLat: number | null; outLng: number | null };
+export type ClockRow = { date: string; inTime: string; outTime: string | null; inNoLocation: boolean; outNoLocation: boolean; inLat: number | null; inLng: number | null; outLat: number | null; outLng: number | null; briefingName?: string | null; briefingAt?: Date | null; briefingText?: string | null };
 
 /**
  * The job page's clock for today: the day of theirs it applies to (today, or a night shift from

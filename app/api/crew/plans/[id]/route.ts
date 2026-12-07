@@ -1,5 +1,6 @@
 // Replacing TeamTrack, stage 2a: one crew booking. GET it with its summary and checks; PUT its details
 // and plan; DELETE it. The proxy lets only the Crew area change it (Productions can look).
+import { cleanBriefing } from "@/lib/crewBriefingCore";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { crewUser } from "@/lib/crewPeople";
@@ -8,7 +9,7 @@ import { cleanPlan, isPlanStatus, readPlan } from "@/lib/crewPlanCore";
 import { FILLS } from "@/lib/crewPickCore";
 import { loadPlan, planEntity, planInScope, planView, rateMap, roleRates } from "@/lib/crewPlans";
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
-import { overnightUplift, safeRules } from "@/lib/crewPay";
+import { overnightUplift, safeRules, standardBriefing } from "@/lib/crewPay";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -24,8 +25,8 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   if ("error" in u) return u.error;
   const p = await find(ctx);
   if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const [uplift, safe] = await Promise.all([overnightUplift(), safeRules()]);
-  return NextResponse.json({ plan: planView(p, await roleRates(), uplift, safe), rates: await rateMap(), uplift, safe, canEdit: u.canEdit });
+  const [uplift, safe, briefing] = await Promise.all([overnightUplift(), safeRules(), standardBriefing()]);
+  return NextResponse.json({ plan: planView(p, await roleRates(), uplift, safe), rates: await rateMap(), uplift, safe, standardBriefing: briefing, canEdit: u.canEdit });
 }
 
 const optId = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
@@ -49,6 +50,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
     data.status = b.status;
   }
   for (const k of ["notes", "wear", "venueText"] as const) if (k in b) data[k] = optText(b[k], k === "venueText" ? 200 : 2000) ?? null;
+  if ("briefing" in b) data.briefing = cleanBriefing(b.briefing) || null; // stage 5c: extras to the standard briefing
   if ("quoted" in b) {
     const q = b.quoted === "" || b.quoted == null ? null : Number(b.quoted);
     if (q !== null && (!Number.isFinite(q) || q < 0 || q > 10_000_000)) return NextResponse.json({ error: "The quoted crew total must be a number" }, { status: 400 });

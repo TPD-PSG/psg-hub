@@ -27,14 +27,14 @@ type Plan = {
   id: number; name: string; status: PlanStatus; isTemplate: boolean; number: string | null;
   production: Ref; hire: { id: number; number: string; title: string } | null; job: { id: number; number: string; title: string } | null;
   venue: { id: number; name: string; city: string | null } | null; venueText: string | null; entity: { id: number; name: string; shortName: string | null } | null; pm: { id: number; name: string | null } | null;
-  notes: string | null; wear: string | null; quoted: number | null; startedFrom: string | null; content: PlanContent; updatedAt: string; updatedBy: string | null;
+  notes: string | null; wear: string | null; briefing?: string | null; quoted: number | null; startedFrom: string | null; content: PlanContent; updatedAt: string; updatedBy: string | null;
 };
-export type PlanData = { plan: Plan; rates: Record<string, RoleRate>; uplift?: number; safe?: SafeRules; canEdit: boolean };
+export type PlanData = { plan: Plan; rates: Record<string, RoleRate>; uplift?: number; safe?: SafeRules; standardBriefing?: string; canEdit: boolean };
 type Options = {
   productions: { id: number; name: string }[]; hires: { id: number; label: string }[]; jobs: { id: number; number: string; title: string }[];
   venues: { id: number; name: string; city: string | null }[]; entities: { id: number; name: string; shortName: string | null }[]; pms: { id: number; name: string | null }[];
 };
-type Details = { name: string; status: PlanStatus; link: string; venueId: string; venueText: string; entityId: string; pmId: string; quoted: string; wear: string; notes: string };
+type Details = { name: string; status: PlanStatus; link: string; venueId: string; venueText: string; entityId: string; pmId: string; quoted: string; wear: string; notes: string; briefing: string };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
@@ -48,7 +48,7 @@ function detailsOf(p: Plan): Details {
   return {
     name: p.name, status: p.status, link: p.production ? `p:${p.production.id}` : p.hire ? `h:${p.hire.id}` : p.job ? `j:${p.job.id}` : "",
     venueId: p.venue ? String(p.venue.id) : "", venueText: p.venueText ?? "", entityId: p.entity ? String(p.entity.id) : "", pmId: p.pm ? String(p.pm.id) : "",
-    quoted: p.quoted == null ? "" : String(p.quoted), wear: p.wear ?? "", notes: p.notes ?? "",
+    quoted: p.quoted == null ? "" : String(p.quoted), wear: p.wear ?? "", notes: p.notes ?? "", briefing: p.briefing ?? "",
   };
 }
 
@@ -142,7 +142,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
   async function save() {
     setBusy(true); setError(""); setSaved("");
     const [kind, lid] = d.link.split(":");
-    const body: Record<string, unknown> = { name: d.name, notes: d.notes, wear: d.wear, content };
+    const body: Record<string, unknown> = { name: d.name, notes: d.notes, wear: d.wear, briefing: d.briefing, content };
     if (!tpl) Object.assign(body, {
       status: d.status, venueId: d.venueId || null, venueText: d.venueText, entityId: d.entityId || null, pmId: d.pmId || null, quoted: d.quoted,
       productionId: kind === "p" ? lid : null, hireId: kind === "h" ? lid : null, jobId: kind === "j" ? lid : null,
@@ -257,6 +257,9 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
           )}
           <label className="block text-xs" style={muted}>What to wear<input value={d.wear} disabled={!edit} maxLength={2000} onChange={e => setDet({ wear: e.target.value })} placeholder="e.g. Blacks, steel toe caps" className={inp} style={field} /></label>
           <label className="block text-xs" style={muted}>Notes for the crew<textarea value={d.notes} disabled={!edit} rows={3} maxLength={2000} onChange={e => setDet({ notes: e.target.value })} className={inp} style={field} /></label>
+          <label className="block text-xs" style={muted}>Briefing for this job<textarea value={d.briefing} disabled={!edit} rows={3} maxLength={4000} onChange={e => setDet({ briefing: e.target.value })} placeholder="e.g. Hard hats on stage during the fit-up; report to the stage door" className={inp} style={field} />
+            <span className="block mt-0.5">Crew sign this every day before they can clock in, after the standard briefing{initial.standardBriefing ? "" : " (none written yet: add it under Crew › Rates and IR35)"}.</span></label>
+          {initial.standardBriefing && <details className="text-xs" style={muted}><summary className="cursor-pointer">The standard briefing</summary><p className="whitespace-pre-wrap m-0 mt-1 text-white">{initial.standardBriefing}</p></details>}
           {edit && <button onClick={remove} className="text-xs text-red-400 hover:text-red-300">Delete {tpl ? "template" : "booking"}</button>}
           {plan.updatedBy && <p className="text-xs m-0" style={muted}>Last saved by {plan.updatedBy}, {fmtDate(plan.updatedAt)}</p>}
         </section>

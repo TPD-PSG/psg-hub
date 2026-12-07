@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { crewAppUser } from "@/lib/crewApp";
 import { jobView, loadMyPick } from "@/lib/crewAppJob";
+import { standardBriefing } from "@/lib/crewPay";
 
 export const dynamic = "force-dynamic";
 
@@ -12,5 +13,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const id = Number((await params).id);
   const k = Number.isInteger(id) && id > 0 ? await loadMyPick(id, u.crew.id) : null;
   if (!k || k.status === "quote") return NextResponse.json({ error: "That shift isn't on your list" }, { status: 404 });
-  return NextResponse.json(jobView(k));
+  return NextResponse.json(jobView(k, undefined, await standardBriefing()));
 }

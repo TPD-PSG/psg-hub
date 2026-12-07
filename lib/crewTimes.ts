@@ -8,6 +8,7 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { readIds } from "@/lib/crewPickCore";
 import { pickName, PICK_INCLUDE } from "@/lib/crewPicks";
 import { bookedTimes, pickDays, timesText, type TimeRow, type Worked } from "@/lib/crewTimesCore";
+import { CLOCK_SELECT, clockForPm } from "@/lib/crewClock";
 
 /** Places whose times can be checked: booked (not a pencil), on a live booking. */
 export const TIMED = ["confirmed", "sheet_sent", "times_confirmed"];
@@ -70,13 +71,15 @@ export async function checkTimes(crewId: number, pickId: number, date: string, a
 
 /** The PM's times table for a booking: everyone booked, each worked day and where it is. */
 export async function planTimes(planId: number, now = today()) {
-  const plan = await prisma.crewPlan.findUnique({ where: { id: planId }, select: { content: true, picks: { where: { status: { in: TIMED } }, include: { ...PICK_INCLUDE, times: { select: TIME_SELECT } } } } });
+  const plan = await prisma.crewPlan.findUnique({ where: { id: planId }, select: { content: true, picks: { where: { status: { in: TIMED } }, include: { ...PICK_INCLUDE, times: { select: TIME_SELECT }, clocks: { select: CLOCK_SELECT } } } } });
   if (!plan) return null;
   const content = readPlan(plan.content);
   const order = (id: string) => content.roles.findIndex(r => r.id === id);
   const people = plan.picks.sort((a, b) => order(a.roleId) - order(b.roleId) || pickName(a).localeCompare(pickName(b))).map(k => {
     const s = pickDays(content, k.roleId, readIds(k.dayIds), k.times as TimeRow[], now);
-    return { pickId: k.id, name: pickName(k), role: content.roles.find(r => r.id === k.roleId)?.role ?? "Crew", status: k.status, ...s, days: s.days.filter(d => d.state !== "coming") };
+    // Clocked days show with their clock (a day clocked in today shows before it's "worked")
+    const days = s.days.filter(d => d.state !== "coming" || k.clocks.some(c => c.date === d.date)).map(d => ({ ...d, clock: clockForPm(k.clocks.find(c => c.date === d.date)) }));
+    return { pickId: k.id, name: pickName(k), role: content.roles.find(r => r.id === k.roleId)?.role ?? "Crew", status: k.status, ...s, days };
   });
   return { people, waiting: people.reduce((a, p) => a + p.waiting, 0), toCheck: people.reduce((a, p) => a + p.toCheck, 0) };
 }

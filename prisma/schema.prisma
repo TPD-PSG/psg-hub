@@ -5762,10 +5762,38 @@ model CrewPlanPick {
   messages    CrewPlanMessage[]
   expenses    CrewExpense[]
   times       CrewPickTime[]
+  clocks      CrewClock[]
 
   @@index([planId])
   @@index([crewId])
   @@index([userId])
+}
+
+// Replacing TeamTrack, stage 5a (7 Dec 2026): clocking in and out in the crew app, one record per
+// person per day worked. Times are UK local (HH:MM) as well as the moment. Where they were is kept if
+// the phone gave it; refusing location still clocks them in, flagged. Clocking out fills their worked
+// times (paid from the booked call, so an early arrival doesn't add time), for the PM to confirm.
+model CrewClock {
+  id            Int          @id @default(autoincrement())
+  pickId        Int
+  pick          CrewPlanPick @relation(fields: [pickId], references: [id], onDelete: Cascade)
+  date          String // the shift's day, YYYY-MM-DD
+  inAt          DateTime
+  inTime        String // HH:MM, UK time
+  inLat         Float?
+  inLng         Float?
+  inAccuracy    Float? // metres
+  inNoLocation  Boolean      @default(false)
+  outAt         DateTime?
+  outTime       String?
+  outLat        Float?
+  outLng        Float?
+  outAccuracy   Float?
+  outNoLocation Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([pickId, date])
 }
 
 // Replacing TeamTrack, stage 4b part 1 (7 Dec 2026): what someone worked on one day of their place.

@@ -9,12 +9,14 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { FILLS, HOTEL, PICK_STATUS, chiefRole, datesOf, pickMessage, readIds, type Hotel, type PickStatus } from "@/lib/crewPickCore";
 import { PICK_INCLUDE, pickLines, pickName } from "@/lib/crewPicks";
 import { inPack } from "@/lib/crewInfoPackCore";
+import { clockView, CLOCK_SELECT } from "@/lib/crewClock";
 
 /** Their own pick, with what the job page needs (null if it isn't theirs). */
 export const loadMyPick = (pickId: number, crewId: number) => prisma.crewPlanPick.findFirst({
   where: { id: pickId, crewId, plan: { isTemplate: false } },
   include: {
     ...PICK_INCLUDE,
+    clocks: { select: CLOCK_SELECT },
     plan: {
       include: {
         venue: { select: { name: true, address: true, city: true, postcode: true } },
@@ -49,6 +51,8 @@ export function jobView(k: MyPick, todayRaw?: string) {
     canAnswer: open && k.answer !== "accepted",
     canWithdraw: open && k.answer === "accepted",
     hasPack: inPack(k.status) && !cancelled,
+    // Clocking in and out today (stage 5a)
+    clock: clockView(k, content, k.clocks),
     job: {
       role, name: p.name, first: dates[0] ?? null, last, days: pickLines(content, k.roleId, ids),
       where: v ? [v.name, v.address, v.city, v.postcode].filter(Boolean).join(", ") : p.venueText,

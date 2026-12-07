@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-clock-in",
+  "shippedAt": "2026-12-08T12:00:00Z",
+  "area": "productions",
+  "title": "Crew clock in and out in the app",
+  "summary": "On the day of a shift, the crew app's job page has Clock in and Clock out. They can clock in from 30 minutes before their call and are paid from the call, so arriving early doesn't add time. The phone is asked where they are each time; if they say no, they can still clock in, and the PM sees that location wasn't shared. Clocking out fills in their worked times (to the nearest 5 minutes) for the PM to confirm as usual; a split shift is left for them to check, as the clock can't see the break. Night shifts can be clocked out after midnight. On a booking's Worked times, the PM sees each day's clock times, with a map link to where they clocked in and out.",
+  "link": "/crew/bookings"
+ },
+ {
   "key": "crew-charges-in-quotes",
   "shippedAt": "2026-12-08T11:00:00Z",
   "area": "productions",

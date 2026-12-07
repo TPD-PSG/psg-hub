@@ -11,6 +11,7 @@ import { crewUi } from "../../CrewAppShell";
 type Job = {
   id: number; token: string; status: string; statusLabel: string; answer: string | null; reply: string | null;
   past: boolean; cancelled: boolean; message: string; canAnswer: boolean; canWithdraw: boolean; hasPack: boolean;
+  clock: Clock | null;
   job: {
     role: string; name: string; first: string | null; last: string | null; days: string[]; where: string | null;
     wear: string | null; notes: string | null; hotel: string | null; hotelNote: string | null;
@@ -19,6 +20,20 @@ type Job = {
     others: { name: string; role: string }[];
   };
 };
+
+type Clock = { date: string; call: string | null; earliest: string | null; inTime: string | null; outTime: string | null; noLocation: boolean; canIn: boolean; canOut: boolean; wait: string | null };
+
+/** Where the phone is: a position, or "no location" if they say no or it takes too long. */
+function where(): Promise<Record<string, unknown>> {
+  return new Promise(resolve => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return resolve({ noLocation: true });
+    navigator.geolocation.getCurrentPosition(
+      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+      () => resolve({ noLocation: true }),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  });
+}
 
 const f = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const when = (a: string | null, b: string | null) => (!a ? "Dates to follow" : !b || a === b ? f(a) : `${f(a)} to ${f(b)}`);
@@ -48,6 +63,18 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
       const j = await r.json().catch(() => ({}));
       if (!r.ok) setErr(j.error ?? "That didn't send. Try again.");
       else { setSaying(false); setNote(""); load(); }
+    } catch { setErr("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setBusy(false); }
+  }
+
+  async function clockAct(action: "in" | "out") {
+    if (!d) return;
+    setBusy(true); setErr(null);
+    try {
+      const r = await fetch("/api/crew-app/clock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pickId: d.id, action, ...(await where()) }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setErr(j.error ?? "That didn't go through. Try again.");
+      else setD({ ...d, clock: j.clock });
     } catch { setErr("Couldn't reach the Hub. Check your connection and try again."); }
     finally { setBusy(false); }
   }
@@ -91,6 +118,20 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
       </div>
       <p style={{ ...crewUi.card, margin: 0, background: d.cancelled ? "#fee2e2" : "#eef2ff", borderColor: d.cancelled ? "#fecaca" : "#c7d2fe" }}>{d.message}</p>
       {err && <p role="alert" style={{ margin: 0, color: "#b91c1c" }}>{err}</p>}
+
+      {d.clock && (
+        <section aria-label="Clock in" style={{ ...crewUi.card, display: "flex", flexDirection: "column", gap: 8, borderColor: d.clock.canOut ? "#86efac" : undefined }}>
+          <p style={crewUi.label}>{d.clock.date === new Date().toISOString().slice(0, 10) ? "Today" : f(d.clock.date)}{d.clock.call ? ` · call ${d.clock.call}` : ""}</p>
+          {d.clock.outTime ? <p style={{ margin: 0 }}>Clocked in at <strong>{d.clock.inTime}</strong> and out at <strong>{d.clock.outTime}</strong>. Your times have gone to the PM to confirm.</p>
+            : d.clock.inTime ? <p style={{ margin: 0 }}>Clocked in at <strong>{d.clock.inTime}</strong>.</p>
+            : d.clock.wait ? <p style={{ margin: 0, ...crewUi.muted }}>{d.clock.wait}.</p>
+            : <p style={{ margin: 0 }}>Clock in when you arrive{d.clock.earliest ? ` (from ${d.clock.earliest})` : ""}. You&apos;re paid from your call.</p>}
+          {d.clock.canIn && <button disabled={busy} onClick={() => clockAct("in")} style={btn("#15803d", "#fff")}>{busy ? "Clocking in…" : "Clock in"}</button>}
+          {d.clock.canOut && <button disabled={busy} onClick={() => clockAct("out")} style={btn(crewUi.navy, "#fff")}>{busy ? "Clocking out…" : "Clock out"}</button>}
+          {(d.clock.canIn || d.clock.canOut) && <p style={{ margin: 0, fontSize: 13, ...crewUi.muted }}>We ask your phone where you are when you clock in and out. If you say no, you can still clock in; the PM will see it wasn&apos;t shared.</p>}
+          {d.clock.noLocation && <p style={{ margin: 0, fontSize: 13, ...crewUi.muted }}>Your location wasn&apos;t shared.</p>}
+        </section>
+      )}
 
       {(d.canAnswer || d.canWithdraw) && !saying && (
         <div style={{ display: "flex", gap: 10 }}>

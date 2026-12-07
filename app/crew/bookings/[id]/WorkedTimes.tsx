@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 type W = { call: string; end: string; split: { call: string; end: string } | null };
-type Day = { date: string; label: string; booked: W | null; worked: W | null; hours: number | null; state: string; note: string | null; changed: boolean };
+type Clock = { inTime: string; outTime: string | null; noLocation: boolean; inMap: string | null; outMap: string | null };
+type Day = { date: string; label: string; booked: W | null; worked: W | null; hours: number | null; state: string; note: string | null; changed: boolean; clock?: Clock | null };
 type Person = { pickId: number; name: string; role: string; status: string; days: Day[]; allConfirmed: boolean; toCheck: number; waiting: number };
 type Data = { people: Person[]; waiting: number; toCheck: number };
 
@@ -68,6 +69,13 @@ export default function WorkedTimes({ planId }: { planId: number }) {
                   <span>{x.worked ? t(x.worked) : x.booked ? <span style={muted}>booked {t(x.booked)}</span> : <span style={muted}>no times</span>}{x.hours != null && <span className="text-xs" style={muted}> · {Math.round(x.hours * 100) / 100} hrs</span>}</span>
                   {x.changed && x.booked && <span className="text-xs text-yellow-300">booked {t(x.booked)}</span>}
                   {x.note && <span className="text-xs text-yellow-200">“{x.note}”</span>}
+                  {x.clock && (
+                    <span className="text-xs" style={muted}>
+                      clocked {x.clock.inMap ? <a href={x.clock.inMap} target="_blank" rel="noreferrer" className="underline text-sky-300">{x.clock.inTime}</a> : x.clock.inTime}
+                      {x.clock.outTime ? <>–{x.clock.outMap ? <a href={x.clock.outMap} target="_blank" rel="noreferrer" className="underline text-sky-300">{x.clock.outTime}</a> : x.clock.outTime}</> : " (still on)"}
+                      {x.clock.noLocation && <span className="text-yellow-300"> · location not shared</span>}
+                    </span>
+                  )}
                   {edit?.key === k ? (
                     <span className="flex flex-wrap items-center gap-1">
                       <input aria-label="Start" type="time" value={edit.call} onChange={e => setEdit({ ...edit, call: e.target.value })} className={inp} style={field} />
@@ -91,7 +99,7 @@ export default function WorkedTimes({ planId }: { planId: number }) {
           </ul>
         </div>
       ))}
-      <p className="text-xs m-0" style={muted}>People check their times in the crew app after each day. Confirming here counts as your approval for pay. When every day someone worked is confirmed, they move to Times confirmed.</p>
+      <p className="text-xs m-0" style={muted}>People clock in and out in the crew app (from 30 minutes before their call; paid from the call), which fills in their times; or they check their times after each day. Tap a clock time to see where they were. Confirming here counts as your approval for pay. When every day someone worked is confirmed, they move to Times confirmed.</p>
     </section>
   );
 }

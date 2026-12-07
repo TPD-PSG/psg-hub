@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-offers-week-by-week",
+  "shippedAt": "2026-12-08T20:00:00Z",
+  "area": "tws",
+  "title": "Workshop offers in the crew app, week by week",
+  "summary": "On a build's Staffing, Send offer sends someone's booking to their crew app, split into weeks of workshop days (bank holidays left out). They can take each week separately: they keep the weeks they accept, their days go down to match, and the build lead, the build's PM and the workshop managers are told which weeks are unfilled. Anyone with an email can get offers; someone not yet in the crew directory is added as TWS-only. TWS jobs show in TWS colours in the crew app, with the workshop day, who to report to, their TWS rate and who else is on. One login now opens both: a workshop freelancer's Hub login opens the crew app, and PSG crew linked to a TWS profile can open that workshop's My work."
+ },
+ {
   "key": "tws-whos-in-workshop",
   "shippedAt": "2026-12-08T19:00:00Z",
   "area": "tws",

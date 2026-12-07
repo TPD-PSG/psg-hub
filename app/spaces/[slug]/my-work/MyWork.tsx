@@ -36,7 +36,7 @@ type Job = {
   photos: Photo[];
 };
 type StaffBooking = { id: number; department: string; head: boolean; status: string; days: number | null; startDate: string | null; endDate: string | null; job: { id: number; number: string; title: string; endDate: string | null } };
-export type MyWorkPageData = { space: SpaceTheme; me: number; parts: Part[]; jobs: Job[]; bookings?: StaffBooking[] };
+export type MyWorkPageData = { space: SpaceTheme; me: number; parts: Part[]; jobs: Job[]; bookings?: StaffBooking[]; crewApp?: boolean };
 
 const DAY = 86_400_000;
 const STAGES: Record<string, string> = { quote: "Quote", confirmation: "Confirmation", technical_design: "Technical design", build: "Build", finish: "Finish", delivery: "Delivery" };
@@ -147,6 +147,7 @@ export default function MyWork({ initial }: { initial: MyWorkPageData }) {
         <span style={caps}>{space.name}</span>
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>My work</h1>
         <span className="text-sm" style={muted}>The parts you&apos;re planned on, what you need for each, and the build&apos;s snags and photos.</span>
+        {initial.crewApp && <a href="/crew-app" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Your offers, days and earnings are in the crew app</a>}
       </header>
 
       <div className="px-4 sm:px-10 py-6 flex flex-col gap-8 max-w-4xl">

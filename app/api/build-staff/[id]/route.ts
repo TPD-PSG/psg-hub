@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { bookingFields } from "@/lib/staffing";
 import { staffForWorkshop, staffingFor } from "@/lib/staffServer";
+import { resyncOffer } from "@/lib/twsOffers";
 
 const load = (id: string) => (/^\d+$/.test(id) ? prisma.buildStaff.findUnique({ where: { id: Number(id) }, select: { id: true, jobId: true, department: true, job: { select: { entityId: true } } } }) : null);
 
@@ -15,6 +16,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
   if (f.data.head) await prisma.buildStaff.updateMany({ where: { jobId: b.jobId, department: b.department, head: true, id: { not: b.id } }, data: { head: false } });
   await prisma.buildStaff.update({ where: { id: b.id }, data: f.data });
+  if ("startDate" in f.data || "endDate" in f.data) await resyncOffer(b.id); // a sent offer follows the new dates
   return NextResponse.json(await staffingFor(b.jobId));
 }
 

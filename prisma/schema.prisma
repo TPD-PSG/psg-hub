@@ -2738,24 +2738,40 @@ model StaffAvailability {
 // Someone on a build's staffing: a department's head or one of its staff, with how far the booking
 // has got (contacted, pencil, booked), their days, and the pieces they're on.
 model BuildStaff {
-  id         Int          @id @default(autoincrement())
+  id         Int              @id @default(autoincrement())
   jobId      Int
-  job        Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job        Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
   profileId  Int
-  profile    StaffProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profile    StaffProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
   department String // carpentry | fabrication | scenic | props | crew
-  head       Boolean      @default(false)
-  status     String       @default("contacted") // contacted | pencil | booked
+  head       Boolean          @default(false)
+  status     String           @default("contacted") // contacted | pencil | booked
   days       Float?
   startDate  DateTime?
   endDate    DateTime?
   pieces     String? // JSON list of BuildPart ids
   notes      String?
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  // Replacing TeamTrack, TWS stage part c: an offer sent to the crew app, answered week by week
+  offeredAt  DateTime?
+  weeks      BuildStaffWeek[]
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
 
   @@unique([jobId, profileId, department])
   @@index([profileId])
+}
+
+// Replacing TeamTrack, TWS stage part c (7 Dec 2026): one week of a workshop offer, answered in the crew app
+model BuildStaffWeek {
+  id         Int        @id @default(autoincrement())
+  bookingId  Int
+  booking    BuildStaff @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  monday     DateTime // midnight UTC
+  days       Int // workshop days that week inside the booking's dates
+  status     String     @default("offered") // offered | accepted | declined
+  answeredAt DateTime?
+
+  @@unique([bookingId, monday])
 }
 
 // A build's place in each stage it has started (TWS stage rework, 1 Dec 2026). Several can be open

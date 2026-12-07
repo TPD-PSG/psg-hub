@@ -72,10 +72,13 @@ export async function myWork(v: SpaceMember) {
     select: { id: true, department: true, head: true, status: true, days: true, startDate: true, endDate: true, job: { select: { id: true, number: true, title: true, endDate: true } } },
     orderBy: { createdAt: "desc" },
   }) : [];
+  // One login (TWS stage part c): their crew app, if this login is linked to the crew directory
+  const crewApp = (await prisma.crew.count({ where: { userId: v.userId } })) > 0;
   return {
     parts: parts.map(p => ({ ...p, startDate: p.startDate?.toISOString() ?? null, machines: p.machines.map(m => m.machine) })),
     jobs: jobIds.map(id => byId.get(id)!).filter(Boolean),
     bookings,
+    crewApp,
   };
 }
 export type MyWorkData = Awaited<ReturnType<typeof myWork>> & { space: SpaceMember["space"]; me: { id: number; name: string | null } };

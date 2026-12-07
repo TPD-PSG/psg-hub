@@ -86,6 +86,7 @@ export async function quotedDays(jobId: number) {
 
 const BOOKING_SELECT = {
   id: true, department: true, head: true, status: true, days: true, startDate: true, endDate: true, pieces: true, notes: true, updatedAt: true,
+  offeredAt: true, weeks: { select: { monday: true, days: true, status: true }, orderBy: { monday: "asc" as const } },
   profile: { select: { id: true, name: true, email: true, phone: true, photoKey: true, photoData: true, updatedAt: true, experience: true, primaryDiscipline: true, archived: true } },
 } as const;
 

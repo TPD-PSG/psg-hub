@@ -33,7 +33,7 @@ export async function workshopCrewGrid(entityId: number, from: string, weeks: nu
       availability: { where: { fromDate: { lte: at(end) }, toDate: { gte: at(start) } }, select: { fromDate: true, toDate: true } },
       bookings: {
         where: { status: { in: ["booked", "pencil"] }, startDate: { not: null, lte: at(end) }, endDate: { not: null, gte: at(start) } },
-        select: { jobId: true, status: true, startDate: true, endDate: true, job: { select: { number: true, title: true, status: true } } },
+        select: { jobId: true, status: true, startDate: true, endDate: true, job: { select: { number: true, title: true, status: true } }, weeks: { select: { monday: true, status: true } } },
       },
     },
     orderBy: { name: "asc" },
@@ -51,8 +51,12 @@ export async function workshopCrewGrid(entityId: number, from: string, weeks: nu
         if (b.job.status === "cancelled") continue;
         const f = d10(b.startDate)!, t = d10(b.endDate)!;
         if (!inWeek(f, t, w)) continue;
+        // An offer answered week by week (TWS stage part c): declined weeks drop off, waiting weeks are pencils
+        const ans = b.weeks.length ? b.weeks.find(x => d10(x.monday) === w.monday)?.status : null;
+        if (ans === "declined" || (b.weeks.length && !ans)) continue;
         const days = workshopDays(f > w.monday ? f : w.monday, t < w.sunday ? t : w.sunday).length;
-        out.push({ kind: b.status === "booked" ? "booked" : "pencil", label: `${b.job.number} ${b.job.title}`, days, jobId: b.jobId });
+        const kind = ans ? (ans === "accepted" ? "booked" : "pencil") : b.status === "booked" ? "booked" : "pencil";
+        out.push({ kind, label: `${b.job.number} ${b.job.title}`, days, jobId: b.jobId });
       }
       if (p.crewId) {
         const busy = (psg.get(p.crewId) ?? []).filter((it: { from: string; to: string; days?: string[] | null }) =>

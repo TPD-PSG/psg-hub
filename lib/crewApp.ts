@@ -37,7 +37,8 @@ export async function inviteCrew(crewId: number) {
   if (!EMAIL.test(email)) return { error: "Add their email first", status: 400 };
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true, role: true, crewEntry: { select: { id: true } } } });
   if (existing) {
-    if (existing.role !== "crew") return { error: "That email already has a Hub login (staff or client). Crew app logins need their own email.", status: 409 };
+    // A workshop freelancer's login (TWS) opens the crew app too: one person, one login
+    if (existing.role !== "crew" && existing.role !== "freelancer") return { error: "That email already has a Hub login (staff or client). Crew app logins need their own email.", status: 409 };
     if (existing.crewEntry) return { error: "That crew app login belongs to someone else in the crew directory", status: 409 };
     await prisma.crew.update({ where: { id: c.id }, data: { userId: existing.id } });
     return { linked: true, link: null, emailed: false };
@@ -57,8 +58,15 @@ export async function crewAppUser(): Promise<{ userId: number; crew: { id: numbe
   const session = await auth();
   const u = session?.user as { id?: string; role?: string } | undefined;
   if (!u?.id) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (u.role !== "crew") return { error: NextResponse.json({ error: "The crew app is for crew logins" }, { status: 403 }) };
-  const crew = await prisma.crew.findUnique({ where: { userId: Number(u.id) }, select: { id: true, name: true, workerType: true } });
+  // TWS stage part c: one login. A workshop freelancer's Hub login opens the crew app too, once linked.
+  if (u.role !== "crew" && u.role !== "freelancer") return { error: NextResponse.json({ error: "The crew app is for crew logins" }, { status: 403 }) };
+  let crew = await prisma.crew.findUnique({ where: { userId: Number(u.id) }, select: { id: true, name: true, workerType: true } });
+  // A workshop login made after their profile was linked: connect it the first time they open the app
+  if (!crew && u.role === "freelancer") {
+    const me = await prisma.user.findUnique({ where: { id: Number(u.id) }, select: { email: true } });
+    const prof = me?.email ? await prisma.staffProfile.findFirst({ where: { email: me.email, crewId: { not: null }, crew: { userId: null } }, select: { crewId: true } }) : null;
+    if (prof?.crewId) crew = await prisma.crew.update({ where: { id: prof.crewId }, data: { userId: Number(u.id) }, select: { id: true, name: true, workerType: true } });
+  }
   if (!crew) return { error: NextResponse.json({ error: "Your login isn't linked to the crew directory yet. Ask the office." }, { status: 404 }) };
   return { userId: Number(u.id), crew };
 }

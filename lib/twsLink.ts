@@ -23,6 +23,24 @@ export async function linkCandidates(profile: { name: string; email: string | nu
     .sort((a, b) => Number(b.sameEmail) - Number(a.sameEmail) || a.name.localeCompare(b.name));
 }
 
+/**
+ * One person, one login (TWS stage part c, Toby's answer: the Hub login opens both). Once a profile is
+ * linked: a workshop freelancer's login on the profile's email becomes their crew app login too; a
+ * crew app login is let into this workshop's My work (its home company, if it has none yet).
+ */
+export async function connectLogin(profileId: number) {
+  const p = await prisma.staffProfile.findUnique({ where: { id: profileId }, select: { entityId: true, email: true, crewId: true } });
+  if (!p?.crewId) return;
+  const c = await prisma.crew.findUnique({ where: { id: p.crewId }, select: { id: true, userId: true } });
+  if (!c) return;
+  if (!c.userId && p.email) {
+    const u = await prisma.user.findUnique({ where: { email: p.email.toLowerCase() }, select: { id: true, role: true, crewEntry: { select: { id: true } } } });
+    if (u && (u.role === "freelancer" || u.role === "crew") && !u.crewEntry) await prisma.crew.update({ where: { id: c.id }, data: { userId: u.id } });
+    return;
+  }
+  if (c.userId) await prisma.user.updateMany({ where: { id: c.userId, role: "crew", homeEntityId: null }, data: { homeEntityId: p.entityId } });
+}
+
 /** Link a profile to a crew record; they now work for both if they were PSG-only. */
 export async function linkProfile(profileId: number, crewId: number) {
   const p = await prisma.staffProfile.findUnique({ where: { id: profileId }, select: { id: true, entityId: true, crewId: true } });
@@ -32,6 +50,7 @@ export async function linkProfile(profileId: number, crewId: number) {
   if (await prisma.staffProfile.count({ where: { entityId: p.entityId, crewId: c.id, id: { not: p.id } } })) return { error: "Another profile here is already linked to them", status: 409 };
   await prisma.staffProfile.update({ where: { id: p.id }, data: { crewId: c.id } });
   if (c.worksFor === "psg") await prisma.crew.update({ where: { id: c.id }, data: { worksFor: "both" } });
+  await connectLogin(p.id);
   return { ok: true as const };
 }
 
@@ -46,6 +65,7 @@ export async function addToDirectory(profileId: number) {
     select: { id: true },
   });
   await prisma.staffProfile.update({ where: { id: p.id }, data: { crewId: c.id } });
+  await connectLogin(p.id);
   return { ok: true as const, crewId: c.id };
 }
 

@@ -8,12 +8,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { BOOKING, bookingDays, type Booking } from "@/lib/staffing";
+import { weekLabel } from "@/lib/twsOfferCore";
 import StaffForm, { type StaffProfileRow } from "@/components/staff/StaffForm";
 import InviteLink from "@/components/staff/InviteLink";
 import { card, h2, muted, input, label as lbl } from "@/lib/twsUi";
 
 type Profile = { id: number; name: string; email: string | null; phone: string | null; photoUrl: string | null; experience: string | null; primaryDiscipline: string | null; archived: boolean };
-type BookingRow = { id: number; department: string; head: boolean; status: Booking; days: number | null; startDate: string | null; endDate: string | null; pieces: number[]; notes: string | null; profile: Profile };
+type BookingRow = { id: number; department: string; head: boolean; status: Booking; days: number | null; startDate: string | null; endDate: string | null; pieces: number[]; notes: string | null; profile: Profile;
+  offeredAt?: string | null; weeks?: { monday: string; days: number; status: "offered" | "accepted" | "declined" }[] };
 type Data = {
   departments: { key: string; label: string; head: string; staff: string }[];
   bookings: BookingRow[];
@@ -59,6 +61,10 @@ export default function StaffingPanel({ jobId, slug, onChange }: { jobId: number
     if (!people) { const r = await fetch(`/api/spaces/${slug}/staff`); if (r.ok) setPeople(await r.json()); }
   }
   const add = async (profileId: number) => { if (adding && (await call(`/api/jobs/${jobId}/staffing`, "POST", { profileId, department: adding.department, head: adding.head }))) setAdding(null); };
+  const sendOffer = async (b: BookingRow) => {
+    if (!(await confirmDialog(`Send ${b.profile.name} this booking as an offer in the crew app? They can accept each week separately.${b.profile.email ? "" : " They need an email first."}`, { confirmLabel: "Send offer" }))) return;
+    if (await call(`/api/build-staff/${b.id}/offer`, "POST")) await alertDialog(`Offer sent. ${b.profile.name} sees it in the crew app (they sign in with their Hub login; if they haven't got one yet, invite them from Staff).`);
+  };
   const patch = (b: BookingRow, body: Record<string, unknown>) => call(`/api/build-staff/${b.id}`, "PATCH", body);
   const remove = async (b: BookingRow) => { if (await confirmDialog(`Take ${b.profile.name} off this build's ${data?.departments.find(d => d.key === b.department)?.label ?? ""}?`, { confirmLabel: "Take off" })) await call(`/api/build-staff/${b.id}`, "DELETE"); };
 
@@ -95,9 +101,15 @@ export default function StaffingPanel({ jobId, slug, onChange }: { jobId: number
         <span className="flex gap-3 text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }}>
           <button type="button" onClick={() => setPieceFor(pieceFor === b.id ? null : b.id)} aria-expanded={pieceFor === b.id}>Pieces ({b.pieces.length})</button>
           {!b.head && <button type="button" disabled={busy} onClick={() => patch(b, { head: true })}>Make head</button>}
+          <button type="button" disabled={busy} onClick={() => sendOffer(b)} title="To their crew app, to accept week by week">{b.offeredAt ? "Send offer again" : "Send offer"}</button>
           <button type="button" disabled={busy} onClick={() => remove(b)}>Take off</button>
         </span>
       </div>
+      {(b.weeks?.length ?? 0) > 0 && (
+        <span className="text-xs flex flex-wrap gap-x-3" style={muted} aria-label={`Offer weeks for ${b.profile.name}`}>Offer: {b.weeks!.map(w => (
+          <span key={w.monday} style={{ color: w.status === "declined" ? "var(--tws-bad-ink)" : w.status === "accepted" ? "var(--tws-ink)" : undefined, fontWeight: w.status === "accepted" ? 600 : undefined }}>
+            {weekLabel(w.monday.slice(0, 10))} ({w.days}d): {w.status === "offered" ? "waiting" : w.status === "accepted" ? "yes" : "can't, unfilled"}</span>))}</span>
+      )}
       {b.pieces.length > 0 && pieceFor !== b.id && <span className="text-xs" style={muted}>On: {b.pieces.map(id => data.parts.find(p => p.id === id)?.label).filter(Boolean).join(", ")}</span>}
       {pieceFor === b.id && (
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-sm p-2" style={{ border: "1px solid var(--tws-line)", margin: 0 }}>

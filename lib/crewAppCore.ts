@@ -5,6 +5,9 @@
 /** What a crew app login may open: the crew app, notifications, the terms, and static files. */
 export function crewMayOpen(pathname: string) {
   if (pathname === "/crew-app" || pathname.startsWith("/crew-app/") || pathname.startsWith("/api/crew-app/")) return true;
+  // TWS stage part c: one login. Crew linked to a TWS staff profile open their workshop My work (the
+  // space still checks it's theirs).
+  if (/^\/(?:api\/)?spaces\/[a-z0-9-]{2,30}\/my-work(?:\/|$)/.test(pathname)) return true;
   if (pathname === "/api/notifications" || pathname.startsWith("/api/notifications/")) return true;
   if (pathname === "/api/terms/accept") return true;
   // Files in public/ only: top level or its asset folders (no page route can match these)

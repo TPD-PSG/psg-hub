@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { crewUi } from "./CrewAppShell";
 import CheckTimes from "./CheckTimes";
+import WorkshopJobs from "./WorkshopJobs";
 
 type Shift = {
   id: number; token: string; status: string; statusLabel: string; answer: string | null; job: string; role: string; chief: boolean;
@@ -89,6 +90,7 @@ export default function Shifts() {
       <h1 style={{ fontSize: 24, margin: 0 }}>Hi {d.name.split(/\s+/)[0]}</h1>
       {err && <p role="alert" style={{ margin: 0, color: "#b91c1c" }}>{err}</p>}
       <CheckTimes />
+      <WorkshopJobs />
       {waiting.length > 0 && (
         <section aria-label="Waiting for your answer" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <p style={crewUi.label}>Waiting for your answer</p>

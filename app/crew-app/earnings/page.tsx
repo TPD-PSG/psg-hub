@@ -9,6 +9,7 @@ import Link from "next/link";
 import { crewUi } from "../CrewAppShell";
 import CheckTimes from "../CheckTimes";
 import MySelfBills from "../MySelfBills";
+import MyPos from "../MyPos";
 
 type Job = { pickId: number; job: string; role: string; status: string; days: string[]; dayRate: number | null; amount: number | null; payDays: string[]; done: boolean };
 type Data = {
@@ -67,7 +68,7 @@ export default function EarningsPage() {
 
       <CheckTimes showSent />
 
-      {d.crew && <MySelfBills />}
+      {d.crew ? <MySelfBills /> : <MyPos />}
 
       <section aria-label="By job" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <p style={crewUi.label}>By job</p>

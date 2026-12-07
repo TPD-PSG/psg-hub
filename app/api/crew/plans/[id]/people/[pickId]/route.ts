@@ -7,6 +7,7 @@ import { crewUser } from "@/lib/crewPeople";
 import { readPlan } from "@/lib/crewPlanCore";
 import { cleanDays, isHotel, isPickStatus, SETTABLE } from "@/lib/crewPickCore";
 import { findPlan, loadPick, peopleView, tellPick } from "@/lib/crewPicks";
+import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string; pickId: string }> };
@@ -46,6 +47,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   const toldBefore = !!k.toldAt && k.status !== "released" && k.status !== "declined";
   if (toldBefore && data.status === "released") await tellPick("released", after, p, u.userId || null);
   else if (toldBefore && b.tell === true && (data.dayIds && data.dayIds !== k.dayIds || data.hotel && data.hotel !== k.hotel)) await tellPick("changed", after, p, u.userId || null);
+  await syncFreelancerPosQuietly(p.id); // freelancer POs follow their days (stage 4b part 4)
   return NextResponse.json(await peopleView(p.id, content));
 }
 
@@ -56,5 +58,6 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
   if (!f) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (f.k.toldAt) return NextResponse.json({ error: "They've been told: release them instead, so they hear about it" }, { status: 409 });
   await prisma.crewPlanPick.delete({ where: { id: f.k.id } });
+  await syncFreelancerPosQuietly(f.p.id);
   return NextResponse.json(await peopleView(f.p.id, readPlan(f.p.content)));
 }

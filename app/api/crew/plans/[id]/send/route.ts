@@ -7,6 +7,7 @@ import { crewUser } from "@/lib/crewPeople";
 import { readPlan } from "@/lib/crewPlanCore";
 import { canSend } from "@/lib/crewPickCore";
 import { PICK_INCLUDE, findPlan, peopleView, tellPick } from "@/lib/crewPicks";
+import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 
 export const dynamic = "force-dynamic";
 
@@ -29,5 +30,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const fresh = await prisma.crewPlanPick.update({ where: { id: k.id }, data: { status: as, toldAt: new Date(), ...(k.status !== as ? { answer: null, answeredAt: null } : {}) }, include: PICK_INCLUDE });
     sent.push({ id: k.id, channel: await tellPick(as, fresh, p, u.userId || null) });
   }
+  await syncFreelancerPosQuietly(p.id); // confirmed freelancers get their PO (stage 4b part 4)
   return NextResponse.json({ sent, skipped, ...(await peopleView(p.id, readPlan(p.content))) });
 }

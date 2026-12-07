@@ -7,6 +7,7 @@ import { myCompanyLimit, inScope } from "@/lib/companyScope";
 import { cleanPlan, isPlanStatus, readPlan } from "@/lib/crewPlanCore";
 import { FILLS } from "@/lib/crewPickCore";
 import { loadPlan, planEntity, planInScope, planView, rateMap, roleRates } from "@/lib/crewPlans";
+import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -86,6 +87,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
     data.content = JSON.stringify(c.data);
   }
   await prisma.crewPlan.update({ where: { id: p.id }, data });
+  if (!p.isTemplate) await syncFreelancerPosQuietly(p.id); // days, times or the paying company may have changed
   const saved = (await loadPlan(p.id))!;
   if (!inScope(limit, planEntity(saved)) && !saved.isTemplate) return NextResponse.json({ error: "Saved, but it now belongs to a company you can't see" }, { status: 200 });
   return NextResponse.json({ plan: planView(saved, await roleRates()) });

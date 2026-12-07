@@ -2921,9 +2921,14 @@ model PurchaseOrder {
   stockMoves      StockMove[]
   partMaterials   BuildPartMaterial[]
   emailedInvoices EmailedInvoice[] // supplier invoices filed against it (5 Dec 2026)
+  // A freelancer's PO for a crew booking (stage 4b part 4): one per freelancer per booking
+  crewPlanId      Int?
+  crewId          Int?
 
+  @@unique([crewPlanId, crewId])
   @@index([jobId])
   @@index([entityId, status])
+  @@index([crewId])
 }
 
 model PurchaseOrderLine {

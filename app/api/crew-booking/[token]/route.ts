@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { readPlan } from "@/lib/crewPlanCore";
 import { FILLS, HOTEL, chiefRole, datesOf, pickMessage, readIds, type Hotel } from "@/lib/crewPickCore";
 import { PICK_INCLUDE, pickLines, pickName, tellPm } from "@/lib/crewPicks";
+import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 
 const load = (token: string) => (/^[A-Za-z0-9_-]{20,64}$/.test(token) ? prisma.crewPlanPick.findUnique({
   where: { token },
@@ -52,5 +53,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (b.answer === "accepted" && k.answer === "accepted") return NextResponse.json(v);
   await prisma.crewPlanPick.update({ where: { id: k.id }, data: { answer: b.answer, answeredAt: new Date(), reply, ...(b.answer === "declined" ? { status: "declined" } : {}) } });
   await tellPm(k.plan, k, b.answer, reply, v.job.role);
+  await syncFreelancerPosQuietly(k.planId); // declining cancels a freelancer's PO
   return NextResponse.json(await view((await load(k.token))!));
 }

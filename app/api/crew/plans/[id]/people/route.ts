@@ -7,6 +7,7 @@ import { crewUser } from "@/lib/crewPeople";
 import { readPlan } from "@/lib/crewPlanCore";
 import { FILLS, cleanDays, hotelDefault } from "@/lib/crewPickCore";
 import { findPlan, newPickToken, peopleView, pickWarning } from "@/lib/crewPicks";
+import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -50,5 +51,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const made = await prisma.crewPlanPick.create({
     data: { planId: p.id, roleId: role.id, ...who, dayIds: JSON.stringify(days.data), status: "quote", hotel: hotelDefault(type), token: newPickToken(), createdById: u.userId || null },
   });
+  await syncFreelancerPosQuietly(p.id);
   return NextResponse.json({ id: made.id, ...(await peopleView(p.id, content)) }, { status: 201 });
 }

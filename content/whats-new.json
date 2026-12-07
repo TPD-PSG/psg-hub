@@ -1,5 +1,13 @@
 [
  {
+  "key": "freelancer-pos",
+  "shippedAt": "2026-12-08T08:00:00Z",
+  "area": "productions",
+  "title": "Freelancer POs, and freelancers send their invoices in the app",
+  "summary": "When a freelancer is confirmed on a crew booking, the Hub raises their purchase order: one per freelancer per job, in the PM's name, with a line for each day at their rate. If their days change, the PO changes too, and if they're released or the booking is cancelled, it's cancelled. Freelancers see their POs under Earnings in the crew app and send their invoice against one, with the PDF or a photo. It becomes a purchase invoice for the PM to approve, checked against what's left on the PO, and anything over is flagged. If someone's days change after they've invoiced, the PO stays as it was and the PM is told.",
+  "link": "/crew/bookings"
+ },
+ {
   "key": "crew-self-billing",
   "shippedAt": "2026-12-08T07:00:00Z",
   "area": "productions",

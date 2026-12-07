@@ -9,6 +9,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { crewUi } from "../../CrewAppShell";
+import RateMyCrew from "./RateMyCrew";
 
 type Job = {
   id: number; token: string; status: string; statusLabel: string; answer: string | null; reply: string | null;
@@ -16,7 +17,7 @@ type Job = {
   clock: Clock | null;
   job: {
     role: string; name: string; first: string | null; last: string | null; days: string[]; where: string | null;
-    wear: string | null; notes: string | null; hotel: string | null; hotelNote: string | null;
+    wear: string | null; notes: string | null; kit?: { all: string | null; days: string[] }; hotel: string | null; hotelNote: string | null;
     chief: { name: string; phone: string | null } | null; youAreChief: boolean;
     pm: { name: string; phone: string | null } | null; company: string; phone: string | null;
     others: { name: string; role: string }[];
@@ -179,10 +180,15 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
       </div>)}
       {(j.hotel || j.hotelNote) && section("Hotel", <p style={{ margin: 0 }}>{j.hotel}{j.hotelNote ? <><br /><span style={crewUi.muted}>{j.hotelNote}</span></> : null}</p>)}
       {j.wear && section("What to wear", <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{j.wear}</p>)}
+      {(j.kit?.all || (j.kit?.days.length ?? 0) > 0) && section("Kit to bring", <>
+        {j.kit!.all && <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{j.kit!.all}</p>}
+        {j.kit!.days.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }}>{j.kit!.days.map(x => <li key={x}>{x}</li>)}</ul>}
+      </>)}
       {j.notes && section("Notes", <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{j.notes}</p>)}
       {j.others.length > 0 && section(`Who else is on (${j.others.length})`, <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
         {j.others.map((o, i) => <li key={i}><span style={{ fontWeight: 600 }}>{o.name}</span> <span style={crewUi.muted}>· {o.role}</span></li>)}
       </ul>)}
+      {j.youAreChief && !d.cancelled && <RateMyCrew pickId={d.id} />}
       {d.hasPack && <button disabled={making} onClick={pack} style={btn("#fff", crewUi.navy, `2px solid ${crewUi.navy}`)}>{making ? "Making it…" : "Download the crew info pack (PDF)"}</button>}
       {d.hasPack && <Link href={`/crew-app/expenses?pick=${d.id}`} style={btn("#fff", crewUi.navy, `2px solid ${crewUi.navy}`)}>Add an expense</Link>}
     </div>

@@ -5,7 +5,7 @@
 // booking link's own POST, so the place opens again and the PM is told the same way.
 // Only their own shifts; no rates, costs, emails or other people's phone numbers.
 import { prisma } from "@/lib/prisma";
-import { readPlan } from "@/lib/crewPlanCore";
+import { cellKey, readPlan } from "@/lib/crewPlanCore";
 import { FILLS, HOTEL, PICK_STATUS, chiefRole, datesOf, pickMessage, readIds, type Hotel, type PickStatus } from "@/lib/crewPickCore";
 import { PICK_INCLUDE, pickLines, pickName } from "@/lib/crewPicks";
 import { inPack } from "@/lib/crewInfoPackCore";
@@ -46,6 +46,10 @@ export function jobView(k: MyPick, todayRaw?: string, standardBriefing = "") {
     .sort((a, b) => order(a.roleId) - order(b.roleId) || pickName(a).localeCompare(pickName(b)))
     .map(x => ({ name: pickName(x), role: roleOf(x.roleId) }));
   const v = p.venue;
+  // Kit to bring (stage 5d): the role's kit for every shift, then anything extra on one day
+  const roleKit = content.roles.find(r => r.id === k.roleId)?.kit?.trim() || null;
+  const dayKit = content.days.filter(d => ids.includes(d.id)).map(d => ({ d, kit: content.cells[cellKey(k.roleId, d.id)]?.kit?.trim() })).filter(x => x.kit && x.kit !== roleKit)
+    .map(x => `${x.d.date ? new Date(`${x.d.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : x.d.label || "One day"}: ${x.kit}`);
   return {
     id: k.id, token: k.token, status: k.status, statusLabel: PICK_STATUS[k.status as PickStatus] ?? k.status, answer: k.answer, reply: k.reply,
     past, cancelled, message: cancelled ? "This job has been cancelled. Sorry for the change." : pickMessage(k.status, k.answer, past),
@@ -57,7 +61,7 @@ export function jobView(k: MyPick, todayRaw?: string, standardBriefing = "") {
     job: {
       role, name: p.name, first: dates[0] ?? null, last, days: pickLines(content, k.roleId, ids),
       where: v ? [v.name, v.address, v.city, v.postcode].filter(Boolean).join(", ") : p.venueText,
-      wear: p.wear, notes: p.notes, hotel: HOTEL[k.hotel as Hotel] ?? null, hotelNote: k.hotelNote,
+      wear: p.wear, notes: p.notes, kit: { all: roleKit, days: dayKit }, hotel: HOTEL[k.hotel as Hotel] ?? null, hotelNote: k.hotelNote,
       chief: chiefPick ? { name: pickName(chiefPick), phone: chiefPick.crew?.phone ?? null } : null,
       youAreChief: chief?.id === k.roleId,
       pm: p.pm ? { name: p.pm.name ?? "The PM", phone: p.pm.mobile ?? null } : null,

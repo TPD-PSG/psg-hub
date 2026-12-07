@@ -11,6 +11,7 @@ import { fmtDate } from "@/lib/format";
 import { alertDialog } from "@/components/Dialogs";
 import { cellKey, type PlanContent } from "@/lib/crewPlanCore";
 import { inPack, type InfoPack } from "@/lib/crewInfoPackCore";
+import { ratingBadge } from "@/lib/crewRatingCore";
 import { HOTEL, PICK_STATUS, PICK_STATUS_HELP, SETTABLE, roleDays, type Hotel, type PickStatus } from "@/lib/crewPickCore";
 
 type Pick = {
@@ -24,7 +25,7 @@ type People = {
   overrides?: { id: number; name: string; role: string; warnings: string[]; reason: string | null; by: string | null; at: string }[];
   canEdit: boolean;
 };
-type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean };
+type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean; rating?: { avg: number | null; count: number } | null };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
@@ -88,6 +89,7 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
               <span className="text-white text-sm font-semibold">{c.name}</span> <span className="text-xs" style={muted}>{TYPE[c.type] ?? c.type}{c.discipline ? ` · ${c.discipline}` : ""}</span>
               <div className="flex flex-wrap gap-1 mt-1 text-[11px]">
                 {c.free ? <span className="px-1.5 rounded bg-green-900/50 text-green-300">Free</span> : null}
+                {c.rating?.avg != null && <span className="px-1.5 rounded bg-white/10 text-yellow-300" title="Average rating">{ratingBadge(c.rating.avg, c.rating.count)}</span>}
                 {!c.doesRole && <span className="px-1.5 rounded bg-white/10 text-gray-300">Not their usual role</span>}
                 {c.expired.map(x => <span key={x} className="px-1.5 rounded bg-red-900/40 text-red-300">Out of date: {x}</span>)}
                 {c.cantWork.length > 0 && <span className="px-1.5 rounded bg-red-900/40 text-red-300">Can&apos;t work {c.cantWork.map(day).join(", ")}</span>}

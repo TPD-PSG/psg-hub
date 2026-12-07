@@ -509,6 +509,7 @@ model Crew {
   qualifications     CrewQualification[]
   unavailable        CrewUnavailable[]
   planPicks          CrewPlanPick[] // Replacing TeamTrack, stage 2b: picked on crew bookings
+  ratings            CrewRating[] // stage 5d
   // Stage 1b: the supplier record Finance pays them through (bank details live there, encrypted)
   supplierId         Int?                    @unique
   supplier           Supplier?               @relation("CrewSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
@@ -5729,6 +5730,7 @@ model CrewPlan {
   picks           CrewPlanPick[]
   messages        CrewPlanMessage[]
   safetyOverrides CrewSafetyOverride[]
+  ratings         CrewRating[]
 
   @@index([productionId])
   @@index([hireId])
@@ -5766,10 +5768,33 @@ model CrewPlanPick {
   expenses    CrewExpense[]
   times       CrewPickTime[]
   clocks      CrewClock[]
+  ratings     CrewRating[]
 
   @@index([planId])
   @@index([crewId])
   @@index([userId])
+}
+
+// Replacing TeamTrack, stage 5d (7 Dec 2026): a rating of someone on a crew job, 1 to 5 with a note.
+// Given by the PM (byKey "u<userId>") or the job's crew chief in the crew app ("c<crewId>"); one per
+// rater per place, so rating again changes it. Only people with the Crew permission see ratings.
+model CrewRating {
+  id        Int          @id @default(autoincrement())
+  planId    Int
+  plan      CrewPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  pickId    Int
+  pick      CrewPlanPick @relation(fields: [pickId], references: [id], onDelete: Cascade)
+  crewId    Int
+  crew      Crew         @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  score     Int
+  note      String?
+  byKey     String
+  byName    String
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([pickId, byKey])
+  @@index([crewId])
 }
 
 // Replacing TeamTrack, stage 5b (7 Dec 2026): someone picked anyway despite a safe-working warning

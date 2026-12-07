@@ -10,6 +10,7 @@ import { notify } from "@/lib/clientPortal";
 import { crewItems, staffItems } from "@/lib/plannerServer";
 import { loadPlan, planInScope } from "@/lib/crewPlans";
 import { readSkills } from "@/lib/crewCore";
+import { ratingSummaries } from "@/lib/crewRatings";
 import { cellKey, readPlan, type PlanContent } from "@/lib/crewPlanCore";
 import { BUSY, FILLS, blockedDates, datesOf, doesRole, outOfDate, places, readIds, roleDays, type PickStatus } from "@/lib/crewPickCore";
 
@@ -75,6 +76,7 @@ async function busyDates(who: { crewId?: number; userId?: number }, dates: strin
 export type Candidate = {
   kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null;
   doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean;
+  rating?: { avg: number | null; count: number } | null; // stage 5d: their average rating
 };
 
 /** Who could fill a role: the crew directory (and staff for a staff role), best first. */
@@ -96,6 +98,7 @@ export async function candidates(plan: { id: number; content: string }, roleId: 
     firstDay && lastDay ? crewItems(null, firstDay, lastDay, null) : Promise.resolve(new Map()),
     firstDay && lastDay && role.type === "staff" ? staffItems(null, firstDay, lastDay, null) : Promise.resolve(new Map()),
   ]);
+  const ratings = await ratingSummaries(crew.map(c => c.id));
   const busyOn = (items: { group: string; kind: string; label: string; pending?: boolean; days?: string[] | null; from: string; to: string }[] | undefined) => {
     const out: { date: string; label: string }[] = [];
     for (const it of items ?? []) {
@@ -109,7 +112,7 @@ export async function candidates(plan: { id: number; content: string }, roleId: 
       const expired = outOfDate(lastDay, c.qualifications, c.insuranceExpiry, c.workerType === "freelancer");
       const cantWork = blockedDates(dates, c.unavailable), busy = busyOn(crewBusy.get(c.id));
       const does = doesRole(role.role, c.discipline, readSkills(c.skills));
-      return { kind: "crew" as const, id: c.id, name: c.name, type: c.workerType, discipline: c.discipline, doesRole: does, expired, cantWork, busy, picked: picked.some(p => p.crewId === c.id), free: !cantWork.length && !busy.length };
+      return { kind: "crew" as const, id: c.id, name: c.name, type: c.workerType, discipline: c.discipline, doesRole: does, expired, cantWork, busy, picked: picked.some(p => p.crewId === c.id), free: !cantWork.length && !busy.length, rating: ratings.get(c.id) ?? null };
     }),
     ...staff.map(u => {
       const busy = busyOn(staffBusy.get(u.id));

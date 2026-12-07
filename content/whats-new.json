@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-ratings-and-kit",
+  "shippedAt": "2026-12-08T16:00:00Z",
+  "area": "productions",
+  "title": "Rate crew after a job, and kit to bring in the crew app",
+  "summary": "Crew bookings have a new Rate the crew section: rate each person 1 to 5 (Poor to Excellent) with an optional note. Rating again changes your rating. The crew chief can rate their crew from the job page in the crew app, and sees only the ratings they gave. Ratings show on each person's directory profile and as an average in the picker. Only people with the Crew permission see them. The crew app's job page now also lists the kit to bring: the role's kit, plus anything extra for one day."
+ },
+ {
   "key": "crew-briefing-before-clock-in",
   "shippedAt": "2026-12-08T15:00:00Z",
   "area": "productions",

@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-dialogs-space-look",
+  "shippedAt": "2026-12-09T03:00:00Z",
+  "area": "tws",
+  "title": "Pop-up questions match the workshop's look",
+  "summary": "Questions like \"Import from Flex: add 343 new stock items?\" or \"Delete this?\" now appear in the workshop's own colours and font inside the TWS space, instead of PSG navy."
+ },
+ {
   "key": "tws-flex-stock-import",
   "shippedAt": "2026-12-09T02:00:00Z",
   "area": "tws",

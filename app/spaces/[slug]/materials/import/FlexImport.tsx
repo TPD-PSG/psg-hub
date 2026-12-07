@@ -45,7 +45,8 @@ export default function FlexImport({ space, canImport }: { space: SpaceTheme; ca
   async function importNow() {
     const s = report?.summary;
     if (!s) return;
-    if (await confirmDialog(`Add ${s.new} stock item${s.new === 1 ? "" : "s"} and fill gaps on ${s.update}?`)) await run(true);
+    const what = [s.new ? `add ${s.new} new stock item${s.new === 1 ? "" : "s"}` : "", s.update ? `fill in missing details on ${s.update} already here` : ""].filter(Boolean).join(" and ");
+    if (await confirmDialog(`Import from Flex: ${what}?`, { confirmLabel: "Import" })) await run(true);
   }
 
   const s = report?.summary;

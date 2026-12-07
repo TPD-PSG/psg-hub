@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-bookings-build-a-job",
+  "shippedAt": "2026-12-07T20:00:00Z",
+  "area": "productions",
+  "title": "Crew: Bookings – build a job",
+  "summary": "Crew › Bookings is a new page for planning a job's crew. Give the job its details (show, hire or build, venue, company, PM, status Quote, Pencil, Confirmed or Cancelled, what to wear) and lay out the crew as roles down the side and days across the top: how many people, call and finish, night and split shifts, notes and kit. A Crew Chief is always on the plan. The summary shows shifts, the busiest day, freelancers, crew and staff, hotel rooms and nights for freelancers, and the cost at the rate card against what was quoted. It warns, without stopping you, when someone gets under 11 hours' rest or a day runs over 14 hours. Start blank, from a template, from a copy of a past booking, from a show's signed-off staffing coster or from a confirmed hire's crew lines. Picking people and sending comes next.",
+  "link": "/crew/bookings"
+ },
+ {
   "key": "crew-rate-card-ir35",
   "shippedAt": "2026-12-07T18:00:00Z",
   "area": "productions",

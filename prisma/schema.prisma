@@ -15,6 +15,9 @@ model User {
   crewPrivateLooks        CrewPrivateLog[]     @relation("CrewPrivateLogBy")
   crewSignupsDecided      CrewSignup[]         @relation("CrewSignupDecidedBy")
   crewIr35Recorded        Crew[]               @relation("CrewIr35By")
+  crewPlansPm             CrewPlan[]           @relation("CrewPlanPm")
+  crewPlansMade           CrewPlan[]           @relation("CrewPlanBy")
+  crewPlansUpdated        CrewPlan[]           @relation("CrewPlanUpdatedBy")
   crewPersonRatesSet      CrewPersonRate[]     @relation("CrewPersonRateBy")
   workingTimeOptOuts      WorkingTimeOptOut[]  @relation("WorkingTimeOptOutUser")
   optOutsRecorded         WorkingTimeOptOut[]  @relation("WorkingTimeOptOutBy")
@@ -180,6 +183,7 @@ model User {
 }
 
 model Production {
+  crewPlans               CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id                      Int                      @id @default(autoincrement())
   // Marketing sign-off (6 Dec 2026): the producer owns the design, so its photos stay "awaiting
   // client" for marketing until this is ticked
@@ -755,6 +759,7 @@ model Opportunity {
 
 // A company in the group (deals, productions and revenue targets belong to one). Admins manage them.
 model Entity {
+  crewPlans           CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id                  Int                  @id @default(autoincrement())
   companyProfile      CompanyProfile?
   tendersBidAs        Tender[]             @relation("TenderBidEntity")
@@ -878,6 +883,7 @@ model BDTask {
 }
 
 model Venue {
+  crewPlans       CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id              Int                 @id @default(autoincrement())
   name            String
   type            String // theatre | arena | outdoor | club | conference | other
@@ -2328,6 +2334,7 @@ model QuoteTemplate {
 // A piece of work we're doing: a PM job (linked to its production), a Workshop build, a Night
 // Run move… Costs and staff time are logged against it; its price comes from the accepted quote.
 model Job {
+  crewPlans       CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id              Int               @id @default(autoincrement())
   caseStudies     CaseStudy[]
   number          String            @unique // J-2026-001
@@ -3714,6 +3721,7 @@ model RentalPackageItem {
 // A hire: quote → confirmed → out → returned (or cancelled). Confirmed and out hires hold their
 // kit from outDate to returnDate; quotes show as pencilled and hold nothing.
 model RentalHire {
+  crewPlans       CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id              Int                  @id @default(autoincrement())
   entityId        Int
   entity          Entity               @relation(fields: [entityId], references: [id], onDelete: Cascade)
@@ -5625,4 +5633,42 @@ model CrewPersonRate {
   updatedAt   DateTime @updatedAt
 
   @@unique([crewId, key])
+}
+
+// Replacing TeamTrack, stage 2a (7 Dec 2026): a crew booking. Its job details and the crew plan (content:
+// JSON { days, roles, cells }, lib/crewPlanCore.ts). The job number comes from the hire, the build or the
+// show's job. isTemplate: a saved template (no dates or links).
+model CrewPlan {
+  id           Int         @id @default(autoincrement())
+  name         String
+  status       String      @default("quote") // quote | pencil | confirmed | cancelled
+  isTemplate   Boolean     @default(false)
+  productionId Int?
+  production   Production? @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  hireId       Int?
+  hire         RentalHire? @relation(fields: [hireId], references: [id], onDelete: SetNull)
+  jobId        Int?
+  job          Job?        @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  venueId      Int?
+  venue        Venue?      @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  venueText    String?
+  entityId     Int?
+  entity       Entity?     @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  pmId         Int?
+  pm           User?       @relation("CrewPlanPm", fields: [pmId], references: [id], onDelete: SetNull)
+  content      String      @default("{}")
+  quoted       Float? // what the crew was quoted at, to compare with the rate card
+  startedFrom  String? // e.g. "the confirmed quote's crew lines"
+  notes        String? // for the crew
+  wear         String?
+  createdById  Int?
+  createdBy    User?       @relation("CrewPlanBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById  Int?
+  updatedBy    User?       @relation("CrewPlanUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([productionId])
+  @@index([hireId])
+  @@index([isTemplate, updatedAt])
 }

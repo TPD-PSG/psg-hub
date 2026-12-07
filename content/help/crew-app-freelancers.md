@@ -1,0 +1,185 @@
+---
+title: Crew app: guide for freelancers
+summary: The step-by-step guide to send freelancers (paid a day rate, invoicing against POs): login, offers, clocking in, times, POs, sending invoices, expenses and TWS workshop work
+section: Rentals & Crew
+order: 3
+paths: /crew, /crew-app
+---
+This is the guide to send freelancers: people paid a day rate and invoicing against a PO for each job. It's written for them, in the words and buttons they see in the crew app. For the other kind of worker, see [Crew app: guide for crew](/help/crew-app-crew).
+
+**[Download it as a PDF to send](/guides/psg-crew-app-guide-for-freelancers.pdf)** (6 pages, A4).
+
+## Getting into the app
+
+1. The office sends you an email: **Your PSG crew app login**. Press **Set up your login**. The link works for 7 days.
+2. Choose a password (8 characters or more), type it again, tick the terms if asked, and press **Activate account**.
+3. From then on, sign in at **hub.production-solutions.group** with your email and password. You go straight to the crew app.
+4. On your phone, add it to your home screen (Share › Add to Home Screen on iPhone; the menu › Add to home screen on Android). It opens like an app, called **PSG crew**.
+
+**Forgotten your password?** Ask the office to reset it for you.
+
+New to PSG? You may also get a one-off link to fill in your private details (date of birth, NI number, passport, medical, diet and next of kin). It works once and lasts 14 days. Bank details aren't taken there: Finance sets those up with you separately.
+
+## Finding your way round
+
+Four tabs run along the bottom of the app:
+
+- **Shifts**: Offers to answer, your jobs, and days to check.
+- **Earnings**: What you're booked for and your purchase orders, to invoice against.
+- **Expenses**: Claim travel, mileage and other costs.
+- **Me**: Your details, tickets and days you can't work.
+
+## Getting offered work
+
+When the office picks you for a job you get an email. The subject tells you what it is:
+
+- **Pencilled:** They'd like to hold you for those dates. Not confirmed yet. The button: **Say if you can hold the dates**.
+- **You're booked:** You're confirmed for the job. The button: **Accept the booking**.
+- **Changes:** Something about the job has changed. The button: **See what's changed**.
+- **Change of plan:** The job has been cancelled or you're no longer needed. The button: **See the details**.
+
+The button opens the job (you don't need to sign in for this page). It shows your job and role, your days and times (or "times to follow"), where it is, who to report to, what to wear, the hotel and any notes, plus the PM's name and number.
+
+- Press **Accept** (or **I can hold the dates** for a pencil) to say yes.
+- Press **I can't do it**, add a note if you like, then **Tell them I can't do it** to say no. The PM is told straight away.
+
+Offers also wait for you in the app, at the top of **Shifts** under **Waiting for your answer**.
+
+## Your shifts
+
+**Shifts** lists your jobs, each with its status:
+
+- Pencil: Held for you, not confirmed.
+- Confirmed: You're booked.
+- Sheet sent: The crew sheet with final details has gone out.
+- Times confirmed: The PM has confirmed all your worked times.
+- Cancelled: The job's off for you.
+
+Tap a job to see everything about it: **Your days and calls**, **Where** (with **Open in Maps**), **Who to report to** (the crew chief, the production manager and the office, each with a Call button), the hotel, what to wear, kit to bring, notes, and who else is on.
+
+Once you're booked, the job also has **Download the crew info pack (PDF)** and **Add an expense**.
+
+**Can't make it any more?** Open the job and press **I can't make it any more**. Tell them what's happened if you can. Please also ring the PM if it's close to the day.
+
+## On the day: clocking in and out
+
+On a day you're booked, the job shows a clock card.
+
+1. **Clock in** from 30 minutes before your call, on the day itself. If there are no times booked, you can clock in any time that day.
+2. If there's a briefing, **Today's briefing** opens first. Read it, tick **I've read and understood today's briefing**, type your name and press **Sign and clock in**. You'll sign the briefing every day you work. You can't clock in without signing it.
+3. Your phone asks to share your location. Please allow it. If you don't, you still clock in, but the PM sees that your location wasn't shared.
+4. **Clock out** when you finish. Your times go to the PM.
+
+**Good to know:**
+- Clocking in early doesn't add anything: you're paid by the day.
+- Times are rounded to the nearest 5 minutes.
+- Night shifts that run past midnight are fine.
+
+## Checking your times
+
+If you didn't clock in and out, **Shifts** shows **Check your times** for each day you've worked in the last 8 weeks. For each day:
+
+- **Times are right** sends your *booked* times. Only press it if those are what you actually worked.
+- **Query** (or **Put my times** if no times were booked) lets you put when you started and finished, a second start and finish for a split shift, and what was different. Then press **Send to the PM**.
+
+Each day then shows **Sent: waiting for the PM**, **Queried: waiting for the PM** or **Confirmed for pay**.
+
+**Get your times right first time:** Once times are sent (including by clocking out) you can't change them in the app. If they're wrong, call the office.
+
+## How you're paid
+
+As a freelancer you're paid a **day rate**, and **you invoice us** against a purchase order (PO) for each job.
+
+- 6 hours or less: A half day.
+- Over 6 and up to 12 hours: A full day.
+- Over 12 hours: A day and a half.
+
+Days are counted from the booked times. A day with no times booked counts as a full day. If your rate has no half-day rate, a half day is half your day rate.
+
+## Your purchase orders
+
+When you're confirmed on a job, a PO is raised for you automatically: one per job, with a line for each day. If your days change, the PO is updated, and if you're taken off the job it's cancelled.
+
+Find your POs in **Earnings** under **Your purchase orders**. Each shows its number, the job, the total and how much is left to invoice. Tap **The days on it** to see the lines.
+
+## Sending your invoice
+
+When a job's finished, Earnings shows **finished: send us your invoice**. On its PO, press **Send your invoice** and fill in:
+
+- Your invoice number and the invoice date.
+- The amount before VAT, and the VAT if you charge it.
+- Your invoice as a PDF or photo (needed, 10 MB at most).
+
+Press **Send against** (followed by the PO number). The invoice goes to the PM to approve, and then shows **Sent**, **Approved**, **Queried: the office will be in touch** or **Paid**.
+
+**Before you send:**
+- Put the PO number on your invoice.
+- Each invoice number can only be used once.
+- If your invoice is more than what's left on the PO it still goes, but the office will check it with you.
+
+## Expenses
+
+You can claim expenses on jobs you're booked on (not pencils). Go to **Expenses**, or **Add an expense** on the job.
+
+1. Choose **Which job** and **Which day** (or **Not one day**).
+2. Pick the kind. For **Train** or **Other**: say where from and to (or what it was for), put the amount, and add a photo or PDF of the receipt. **A receipt is needed** (8 MB at most).
+3. For **Mileage**: put where from, where to and the miles one way. **There and back** is ticked for you. The rate per mile is shown and no receipt is needed.
+4. Press **Send it**. The PM is told.
+
+Under **Sent** each claim shows **Waiting to be checked**, **Approved**, **Queried** or **Not approved**, with the office's note if there is one. You can **Take it back** while it's waiting or queried, but not once it's been decided.
+
+If you're not sure how an approved expense will be paid, check with the office before you invoice.
+
+## Me: your details, tickets and days off
+
+**Me** shows your name, login, phone, work and how you're paid. You can't change these yourself: if something's wrong, tell the office.
+
+### Your tickets
+
+Keep your cards up to date so the office can book you for the right work. Under **Your tickets** press **Add a ticket**:
+
+- Pick the kind (first aid, IPAF, PASMA, driving licence, CSCS, electrical, rigging, fire marshal, van MOT, van tax or other).
+- Put its name as it is on the card, the card number if it has one, and the dates it was issued and runs out.
+- Add a photo or PDF of the card. **This is needed**, even though the form doesn't say so (10 MB at most).
+- Press **Add it**.
+
+A ticket turns amber when it runs out within 60 days, and red once it has run out. You can remove tickets you added yourself.
+
+### Days you can't work
+
+Under **Not available**, put the date (and an end date if it's more than one day), why if you'd like to, and press **Add these days**. The office sees them when picking crew.
+
+**Already booked on those days?** Adding days off doesn't cancel a job. You'll be told, and so will the PM, but if you can't do the job you need to say so on the job itself.
+
+Days the office has added for you show **added by the office** and only the office can remove them. **Sign out** is at the bottom of Me.
+
+## If you're crew chief
+
+As crew chief you'll see **Rate your crew** on the job. Rate each person from 1 (poor) to 5 (excellent), add a note if it helps, and press **Save rating**. Only the office sees ratings: the crew don't.
+
+## Workshop work for TWS
+
+If you also work in the TWS workshop, your TWS work is in the same app with the same login. It's shown in TWS colours (dark grey and timber) and marked **TWS**, so you can tell it apart from PSG work.
+
+### Answering a workshop offer
+
+You get a message headed **Workshop offer**. Workshop offers come **week by week**, and you can take each week separately.
+
+1. In **Shifts**, find the job under **Workshop (TWS)**. Each week shows its dates and how many days.
+2. For each week press **I can** or **I can't**.
+3. Press **Send my answer**. Weeks then show **You're on** or **You can't**.
+
+Tap **Where, who to report to, pay** to see the job: your days, who you report to (with their number), where the workshop is, what to bring (your own hand and power tools, steel toe boots and workwear), any notes and who else is on. The working day is shown on the job, Monday to Friday, with an unpaid lunch. Bank holidays are off.
+
+### Getting paid for workshop work
+
+It works like PSG work, but the invoice goes to TWS, and the app makes it for you from your confirmed days.
+
+- When you've accepted weeks, TWS raises a **TWS purchase order** for you and you're told its number. If your weeks change, the PO changes too.
+- Your rate is a day rate, or a week rate for each full week (part weeks are paid at the day rate).
+- Each week, the build lead or workshop manager confirms the days you actually worked.
+- In **Earnings**, switch from **PSG** to **TWS**. Confirmed days not yet invoiced show under **Ready to invoice**.
+- Press **Make invoice**, put your invoice number, tick **I'm VAT registered** if you are, and press **Send**. It goes to TWS against your PO; the workshop approves it and Finance pays it.
+
+**Invoice TWS, not PSG:** Workshop work is always invoiced to TWS, from the TWS side of Earnings. If an invoice is sent back you'll get a message: check it and send a new one. If there's no TWS PO yet, ask the workshop.
+

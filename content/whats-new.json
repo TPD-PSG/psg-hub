@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-app-guides",
+  "shippedAt": "2026-12-09T01:00:00Z",
+  "area": "quotes_crew",
+  "title": "Guides to send crew and freelancers",
+  "summary": "Guides now has two step-by-step guides to the crew app, written for the people who use it: one for PSG crew (paid by the hour and self-billed) and one for freelancers (paid a day rate and invoicing against POs). They cover logging in, answering offers, clocking in with the day's briefing, checking times, getting paid, expenses, tickets, days off and TWS workshop work. Each has a PDF to download and send. Find them under Rentals & Crew in Guides."
+ },
+ {
   "key": "crew-shift-skill-levels",
   "shippedAt": "2026-12-09T00:00:00Z",
   "area": "quotes_crew",

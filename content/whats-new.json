@@ -1,5 +1,13 @@
 [
  {
+  "key": "productions-sort-sections",
+  "shippedAt": "2026-12-08T03:00:00Z",
+  "area": "productions",
+  "title": "Sort productions, with confirmed and pencilled shows apart",
+  "summary": "The Productions page now splits shows into Confirmed and Pencilled, and a Sort by menu puts each list in name order or by start date, soonest or latest first. Shows with no dates yet go at the bottom. Your choice is remembered on that computer.",
+  "link": "/productions"
+ },
+ {
   "key": "crew-worked-times",
   "shippedAt": "2026-12-08T06:00:00Z",
   "area": "productions",

@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSession } from "next-auth/react";
@@ -31,12 +31,24 @@ function StatTile({ value, label, sub }: { value: string | number; label: string
   );
 }
 
+// Sort and sections (Toby, 8 Dec 2026): a sort choice, remembered on this computer, and confirmed
+// shows apart from pencilled ones. Undated shows go last whichever way the dates are sorted.
+import { SORTS, sortProductions, type SortKey } from "@/lib/productionSort";
+const SORT_KEY = "psg.productions.sort";
+
 // Productions arrive with the page (loaded on the server by page.tsx), so there's no empty flash
 export default function ProductionsView({ initialProductions }: { initialProductions: Production[] }) {
   const { data: session } = useSession();
   const [productions] = useState<Production[]>(initialProductions);
   // ?mine=1 (the new look's "My productions") opens on the productions I'm on
   const [tab, setTab] = useState<"all" | "mine">(useSearchParams()?.get("mine") === "1" ? "mine" : "all");
+
+  const [sortBy, setSortBy] = useState<SortKey>("date-asc");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after mount (keeps server and client render the same)
+    try { const v = localStorage.getItem(SORT_KEY); if (v && SORTS.some(o => o.key === v)) setSortBy(v as SortKey); } catch { /* storage off: keep the default */ }
+  }, []);
+  const pickSort = (v: SortKey) => { setSortBy(v); try { localStorage.setItem(SORT_KEY, v); } catch { /* storage off */ } };
 
   const userId = (session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.id ? Number((session!.user as { id?: string }).id) : null;
 
@@ -55,6 +67,10 @@ export default function ProductionsView({ initialProductions }: { initialProduct
   });
 
   const displayed = tab === "mine" ? mine : productions.filter(p => p.status !== "closed");
+  const sections = [
+    { key: "confirmed", title: "Confirmed", list: sortProductions(displayed.filter(p => p.internalStatus === "confirmed"), sortBy) },
+    { key: "pencil", title: "Pencilled", list: sortProductions(displayed.filter(p => p.internalStatus !== "confirmed"), sortBy) },
+  ].filter(x => x.list.length > 0);
 
   const tabBtn = (t: "all" | "mine", label: string, count: number) => (
     <button
@@ -94,18 +110,35 @@ export default function ProductionsView({ initialProductions }: { initialProduct
 
       {/* Tabs + list */}
       <div>
-        <div className="flex gap-2 mb-4">
-          {tabBtn("all", "All Active", active.length)}
-          {tabBtn("mine", "My Productions", mine.length)}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="flex gap-2">
+            {tabBtn("all", "All Active", active.length)}
+            {tabBtn("mine", "My Productions", mine.length)}
+          </div>
+          <label className="flex items-center gap-2 text-sm" style={{ color: "var(--psg-muted)" }}>
+            Sort by
+            <select value={sortBy} onChange={e => pickSort(e.target.value as SortKey)} className="rounded-lg px-3 py-2 text-sm text-white border"
+              style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+              {SORTS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </select>
+          </label>
         </div>
 
-        <div className="rounded-lg border divide-y" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
-          {displayed.length === 0 && (
+        {displayed.length === 0 && (
+          <div className="rounded-lg border" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
             <p className="p-8 text-center" style={{ color: "var(--psg-muted)" }}>
               {tab === "mine" ? "You're not on any active productions. Productions you're on the team for show here." : "No productions yet. Add the first with New production."}
             </p>
-          )}
-          {displayed.map((p) => (
+          </div>
+        )}
+        <div className="space-y-5">
+        {sections.map(sec => (
+        <section key={sec.key} aria-label={`${sec.title} productions`}>
+          <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: sec.key === "confirmed" ? "#4ade80" : "#fbbf24" }}>
+            {sec.title} <span className="font-normal" style={{ color: "var(--psg-muted)" }}>{sec.list.length}</span>
+          </h2>
+        <div className="rounded-lg border divide-y" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+          {sec.list.map((p) => (
             <Link
               key={p.id}
               href={`/productions/${p.id}`}
@@ -166,6 +199,9 @@ export default function ProductionsView({ initialProductions }: { initialProduct
               </div>
             </Link>
           ))}
+        </div>
+        </section>
+        ))}
         </div>
 
         {/* Link to archived */}

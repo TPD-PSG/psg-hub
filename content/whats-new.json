@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-booking-staff-guide",
+  "shippedAt": "2026-12-09T08:00:00Z",
+  "area": "tws",
+  "title": "Guide: booking staff on a build",
+  "summary": "Guides now has a step-by-step guide to booking staff in TWS, for workshop managers, build leads and PMs: the Staff list, the Staffing stage, sending week-by-week offers, Who's in, the TWS PO, confirming days worked and approving freelancer invoices. It has a 5-page PDF in TWS colours to print or send. Find it under The Workshop Stoke in Guides."
+ },
+ {
   "key": "tws-project-logo",
   "shippedAt": "2026-12-09T07:00:00Z",
   "area": "tws",

@@ -92,7 +92,7 @@ export default function EarningsPage() {
         )}
       </section>
       <p style={{ margin: 0, fontSize: 13, textAlign: "center", ...crewUi.muted }}>
-        {d.crew ? "These are your booked hours at your hourly rate, with the overnight extra for hours between 23:00 and 08:00. Your self-billed invoice uses the times you actually worked, once they're confirmed. You don't need to send us an invoice."
+        {d.crew ? "These are your booked hours at your hourly rate, less the unpaid break on longer shifts, with the overnight extra for hours between 23:00 and 08:00. Your self-billed invoice uses the times you actually worked, once they're confirmed. You don't need to send us an invoice."
           : "These are booked days at your day rate: a day covers up to 12 hours, 6 hours or less is a half day, and over 12 adds a half day. Invoice us against your purchase order once the job's done."}
       </p>
     </div>

@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { hoursOf, overnightHours, crewPay, freelancePay, readUplift, dayCharge, chargeAsDayRate, payAsDayRate } from "../lib/crewPayRules.ts";
+import { hoursOf, overnightHours, crewPay, freelancePay, readUplift, breakHours, readSafe, cleanSafe, DEFAULT_SAFE, dayCharge, chargeAsDayRate, payAsDayRate } from "../lib/crewPayRules.ts";
 
 // Pay rules (Toby, 7 Dec 2026): crew by the hour (every hour worked, topped up to the role's minimum
 // call, no overtime, a fixed uplift an hour between 23:00 and 08:00); freelancers by the day (a day
@@ -14,11 +14,17 @@ export default () => run("crew-pay-rules", async ({ results }) => {
 
   const rate = { hourRate: 15, minHours: 4 };
   const day = crewPay(t("08:00", "18:30"), rate, 3);
-  ok(day.paidHours === 10.5 && day.amount === 157.5 && day.uplift === 0, "crew: every hour at the hourly rate, no overtime");
+  ok(day.breakHours === 1 && day.paidHours === 9.5 && day.amount === 142.5 && day.uplift === 0, "crew: every hour less the unpaid hour's break, at the hourly rate, no overtime");
   const short = crewPay(t("09:00", "11:00"), rate, 3);
   ok(short.hours === 2 && short.paidHours === 4 && short.amount === 60, "topped up to the minimum call");
   const night = crewPay(t("22:00", "06:00"), { hourRate: 15, minHours: null }, 3);
-  ok(night.paidHours === 8 && night.overnight === 7 && night.uplift === 21 && night.amount === 141, "overnight: £3 an hour extra for 23:00 to 06:00");
+  ok(night.paidHours === 7 && night.overnight === 7 && night.uplift === 21 && night.amount === 126, "overnight: £3 an hour extra for 23:00 to 06:00 (the break comes off the basic)");
+  // Safe working (7 Dec 2026): an unpaid hour's break on shifts over 5 hours; a split's gap is its break
+  ok(breakHours(t("08:00", "13:00")) === 0 && breakHours(t("08:00", "13:15")) === 1 && breakHours(t("08:00", "12:00", ["13:00", "18:00"])) === 0, "the break: none at 5 hours, an hour over 5, none on a split");
+  ok(crewPay(t("08:00", "14:00"), { hourRate: 15, minHours: 6 }, 0).paidHours === 6, "…then topped up to the minimum call");
+  ok(crewPay(t("08:00", "18:00"), { hourRate: 10, minHours: null }, 0, { ...DEFAULT_SAFE, breakMinutes: 30 }).amount === 95 && crewPay(t("08:00", "18:00"), { hourRate: 10, minHours: null }, 0, { ...DEFAULT_SAFE, breakMinutes: 0 }).amount === 100, "the break as set (30 minutes, or none)");
+  ok(JSON.stringify(readSafe(null)) === JSON.stringify(DEFAULT_SAFE) && readSafe('{"maxDay":12,"breakMinutes":"x"}').maxDay === 12 && readSafe('{"breakMinutes":"x"}').breakMinutes === 60 && readSafe("nope").minRest === 11, "settings: 14-hour day, 11 hours' rest, an hour's break after 5 unless set");
+  ok(cleanSafe({ maxDay: 14, minRest: 11, breakAfter: 5, breakMinutes: 60 }).data?.breakMinutes === 60 && cleanSafe({ maxDay: 30, minRest: 11, breakAfter: 5, breakMinutes: 60 }).error && cleanSafe({ maxDay: 14, minRest: "", breakAfter: 5, breakMinutes: 60 }).error, "settings out of range are refused");
   ok(crewPay(t("08:00", "18:00"), { hourRate: null, minHours: null }, 3) === null, "no hourly rate: nothing worked out");
 
   const fr = { dayRate: 300, halfDayRate: 160 };

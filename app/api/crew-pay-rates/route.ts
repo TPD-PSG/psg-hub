@@ -8,8 +8,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { cleanRateCard } from "@/lib/crewPayCardCore";
 import { NO_EDIT, rateCard, ratesOverview, ratesUser, saveRateCard } from "@/lib/crewPayCard";
 import { expenseRates } from "@/lib/crewExpenses";
-import { overnightUplift, saveOvernightUplift } from "@/lib/crewPay";
-import { readUplift } from "@/lib/crewPayRules";
+import { overnightUplift, saveOvernightUplift, safeRules, saveSafeRules } from "@/lib/crewPay";
+import { readUplift, cleanSafe } from "@/lib/crewPayRules";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +17,8 @@ export async function GET(req: NextRequest) {
   const u = await ratesUser();
   if ("error" in u) return u.error;
   if (req.nextUrl.searchParams.get("all") !== "1") return NextResponse.json({ rates: await rateCard(), canEdit: u.canEdit });
-  const [rates, overview, { mileRate }, uplift] = await Promise.all([rateCard(), ratesOverview(), expenseRates(), overnightUplift()]);
-  return NextResponse.json({ rates, canEdit: u.canEdit, mileRate, uplift, ...overview });
+  const [rates, overview, { mileRate }, uplift, safe] = await Promise.all([rateCard(), ratesOverview(), expenseRates(), overnightUplift(), safeRules()]);
+  return NextResponse.json({ rates, canEdit: u.canEdit, mileRate, uplift, safe, ...overview });
 }
 
 export async function PUT(req: Request) {
@@ -26,6 +26,13 @@ export async function PUT(req: Request) {
   if ("error" in u) return u.error;
   if (!u.canEdit) return NextResponse.json({ error: NO_EDIT }, { status: 403 });
   const body = await req.json().catch(() => ({}));
+  // Safe-working settings on their own (stage 5b): longest day, rest, the unpaid break
+  if ("safe" in (body as object) && !("rates" in (body as object))) {
+    const s = cleanSafe(((body as { safe?: unknown }).safe ?? {}) as Record<string, unknown>);
+    if ("error" in s) return NextResponse.json({ error: s.error }, { status: 400 });
+    await saveSafeRules(s.data);
+    return NextResponse.json({ safe: s.data });
+  }
   // The crew overnight uplift (£ an hour, 23:00 to 08:00) on its own
   if ("uplift" in (body as object) && !("rates" in (body as object))) {
     const n = readUplift((body as { uplift?: unknown }).uplift);

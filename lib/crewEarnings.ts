@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { cellKey, readPlan, shiftHours } from "@/lib/crewPlanCore";
 import { crewPay, freelancePay } from "@/lib/crewPayRules";
-import { overnightUplift } from "@/lib/crewPay";
+import { overnightUplift, safeRules } from "@/lib/crewPay";
 import { datesOf, readIds } from "@/lib/crewPickCore";
 import { rateFor } from "@/lib/crewPayCardCore";
 import { claimForCrew } from "@/lib/crewExpensesCore";
@@ -15,12 +15,13 @@ const BOOKED = ["confirmed", "sheet_sent", "times_confirmed"];
 
 /** Their booked shifts, each with what each day comes to (crew by the hour, freelancers by the day). */
 export async function bookedShifts(crewId: number): Promise<EarnShift[]> {
-  const [me, uplift, picks, person, card] = await Promise.all([
+  const [me, uplift, picks, person, card, safe] = await Promise.all([
     prisma.crew.findUnique({ where: { id: crewId }, select: { workerType: true } }),
     overnightUplift(),
     prisma.crewPlanPick.findMany({ where: { crewId, status: { in: BOOKED }, plan: { isTemplate: false, status: { not: "cancelled" } } }, select: { id: true, roleId: true, dayIds: true, status: true, plan: { select: { name: true, content: true } } } }),
     prisma.crewPersonRate.findMany({ where: { crewId }, select: { position: true, dayRate: true, halfDayRate: true, hourRate: true, notes: true } }),
     prisma.crewPayRate.findMany({ select: { position: true, dayRate: true, halfDayRate: true, hourRate: true, overtimeAfter: true, overtimeRate: true, minHours: true, notes: true } }),
+    safeRules(),
   ]);
   return picks.map(k => {
     const content = readPlan(k.plan.content);
@@ -30,7 +31,7 @@ export async function bookedShifts(crewId: number): Promise<EarnShift[]> {
     for (const d of content.days.filter(x => ids.includes(x.id) && x.date)) {
       const cell = content.cells[cellKey(k.roleId, d.id)];
       amounts[d.date!] = !r || !cell ? null
-        : me?.workerType === "crew" ? crewPay(cell, { hourRate: r.hourRate, minHours: r.minHours }, uplift)?.amount ?? null
+        : me?.workerType === "crew" ? crewPay(cell, { hourRate: r.hourRate, minHours: r.minHours }, uplift, safe)?.amount ?? null
         : r.dayRate > 0 ? freelancePay(shiftHours(cell), r).amount : null;
     }
     return { pickId: k.id, job: k.plan.name, role, status: k.status, dates: datesOf(content, ids), dayRate: r ? (me?.workerType === "crew" ? r.hourRate : r.dayRate) : null, amounts };

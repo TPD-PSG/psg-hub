@@ -6,8 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { myCompanyLimit, inScope } from "@/lib/companyScope";
 import { rateFor } from "@/lib/crewPayCardCore";
 import { positionKey } from "@/lib/crewBooking";
+import { DEFAULT_SAFE, type SafeRules } from "@/lib/crewPayRules";
 import { rateCard } from "@/lib/crewPayCard";
-import { overnightUplift } from "@/lib/crewPay";
+import { overnightUplift, safeRules } from "@/lib/crewPay";
 import { parseContent as parseCoster } from "@/lib/staffingCosterServer";
 import { fromCoster, fromCrewLines, planChecks, planSummary, readPlan, type PlanContent, type RoleRate } from "@/lib/crewPlanCore";
 
@@ -49,7 +50,7 @@ export async function roleRates() {
 
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 
-export function planView(p: PlanRow, rates: (role: string) => RoleRate | null, uplift = 0) {
+export function planView(p: PlanRow, rates: (role: string) => RoleRate | null, uplift = 0, safe: SafeRules = DEFAULT_SAFE) {
   const content = readPlan(p.content);
   const dates = content.days.map(d => d.date).filter(Boolean) as string[];
   return {
@@ -59,7 +60,7 @@ export function planView(p: PlanRow, rates: (role: string) => RoleRate | null, u
     job: p.job ? { id: p.job.id, number: p.job.number, title: p.job.title } : null,
     venue: p.venue, venueText: p.venueText, entity: p.entity, pm: p.pm,
     notes: p.notes, wear: p.wear, quoted: p.quoted, startedFrom: p.startedFrom,
-    content, summary: planSummary(content, rates, p.quoted, uplift), checks: planChecks(content),
+    content, summary: planSummary(content, rates, p.quoted, uplift, safe), checks: planChecks(content, safe),
     firstDay: dates[0] ?? null, lastDay: dates[dates.length - 1] ?? null,
     updatedAt: p.updatedAt.toISOString(), updatedBy: p.updatedBy?.name ?? null,
   };
@@ -68,9 +69,9 @@ export function planView(p: PlanRow, rates: (role: string) => RoleRate | null, u
 /** Bookings the signed-in person can see (company limits), newest first; and the templates. */
 export async function listPlans() {
   const limit = await myCompanyLimit();
-  const [rows, rates, uplift] = await Promise.all([prisma.crewPlan.findMany({ include: PLAN_INCLUDE, orderBy: { updatedAt: "desc" }, take: 500 }), roleRates(), overnightUplift()]);
+  const [rows, rates, uplift, safe] = await Promise.all([prisma.crewPlan.findMany({ include: PLAN_INCLUDE, orderBy: { updatedAt: "desc" }, take: 500 }), roleRates(), overnightUplift(), safeRules()]);
   const seen = rows.filter(p => p.isTemplate || inScope(limit, planEntity(p)));
-  const views = seen.map(p => planView(p, rates, uplift));
+  const views = seen.map(p => planView(p, rates, uplift, safe));
   const strip = (v: ReturnType<typeof planView>) => { const o: Partial<typeof v> = { ...v }; delete o.content; delete o.checks; return { ...o, warnings: v.checks.length }; };
   return { plans: views.filter(v => !v.isTemplate).map(strip), templates: views.filter(v => v.isTemplate).map(v => ({ id: v.id, name: v.name, days: v.content.days.length, roles: v.content.roles.length })) };
 }

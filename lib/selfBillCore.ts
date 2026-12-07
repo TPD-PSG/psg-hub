@@ -4,7 +4,7 @@
 // to the role's minimum call, plus the overnight uplift for hours 23:00 to 08:00), plus their approved
 // expenses not yet paid. VAT at 20% on the
 // work only when they're VAT-registered (expenses are paid back as they were). No database here.
-import { crewPay, type HourlyRate } from "./crewPayRules.ts";
+import { crewPay, DEFAULT_SAFE, type HourlyRate, type SafeRules } from "./crewPayRules.ts";
 import { type Worked } from "./crewTimesCore.ts";
 
 export type BillDay = { timeId: number; pickId: number; date: string; job: string; role: string; worked: Worked; rate: HourlyRate | null };
@@ -15,15 +15,17 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const dayWords = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 /** One person's self-bill: a line a day, then expenses. Days with no hourly rate are held back (and listed). */
-export function selfBill(days: BillDay[], expenses: BillExpense[], vatRegistered: boolean, uplift = 0) {
+export function selfBill(days: BillDay[], expenses: BillExpense[], vatRegistered: boolean, uplift = 0, safe: SafeRules = DEFAULT_SAFE) {
   const vatRate = vatRegistered ? 20 : 0;
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date) || a.job.localeCompare(b.job));
-  const paid = sorted.map(d => ({ d, pay: d.rate ? crewPay(d.worked, d.rate, uplift) : null }));
+  const paid = sorted.map(d => ({ d, pay: d.rate ? crewPay(d.worked, d.rate, uplift, safe) : null }));
   const noRate = paid.filter(x => !x.pay).map(x => x.d);
   const lines: BillLine[] = paid.flatMap(({ d, pay }) => {
     if (!pay) return [];
     const w = d.worked;
-    const hrs = pay.paidHours > pay.hours ? `${pay.hours} hrs, paid the ${pay.paidHours}-hour minimum` : `${pay.hours} hrs`;
+    // e.g. "10 hrs less a 1-hr unpaid break"; "3 hrs, paid the 4-hour minimum"
+    const worked = pay.breakHours ? `${pay.hours} hrs less a ${pay.breakHours}-hr unpaid break` : `${pay.hours} hrs`;
+    const hrs = pay.paidHours > pay.hours - pay.breakHours ? `${worked}, paid the ${pay.paidHours}-hour minimum` : worked;
     const night = pay.uplift ? `, ${pay.overnight} overnight hrs +£${pay.uplift.toFixed(2)}` : "";
     return [{
       description: `${dayWords(d.date)} · ${d.job} · ${d.role} · ${w.call}–${w.end}${w.split ? `, ${w.split.call}–${w.split.end}` : ""} (${hrs} at £${d.rate!.hourRate}/hr${night})`,

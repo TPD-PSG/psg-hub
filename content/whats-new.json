@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-safe-working-settings",
+  "shippedAt": "2026-12-08T13:00:00Z",
+  "area": "productions",
+  "title": "Safe working settings, and the unpaid break",
+  "summary": "Rates and IR35 has a new Safe working section: the longest day (14 hours), the rest between shifts (11 hours), and the break (an unpaid hour on shifts over 5 hours). Bookings warn when a day is too long or the rest too short, using these settings; warnings never stop a booking. The unpaid break now comes off hourly crew's paid hours, in booking costs, self-bills and the crew app's earnings, before the minimum call is applied; a split shift's gap counts as its break. Self-bills say so on each line, e.g. \"10 hrs less a 1-hr unpaid break\". Freelancer day rates aren't affected.",
+  "link": "/crew/rates"
+ },
+ {
   "key": "crew-clock-in",
   "shippedAt": "2026-12-08T12:00:00Z",
   "area": "productions",

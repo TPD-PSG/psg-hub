@@ -5,7 +5,7 @@
 // warn (never block) on less than 11 hours' rest and days over 14 hours. No database here, so the
 // tests use it directly.
 
-import { crewPay, freelancePay, dayCharge, type ClientCharge } from "./crewPayRules.ts";
+import { crewPay, freelancePay, dayCharge, DEFAULT_SAFE, type ClientCharge, type SafeRules } from "./crewPayRules.ts";
 
 export const PLAN_STATUS = { quote: "Quote", pencil: "Pencil", confirmed: "Confirmed", cancelled: "Cancelled" } as const;
 export type PlanStatus = keyof typeof PLAN_STATUS;
@@ -19,8 +19,9 @@ const isRoleType = (v: unknown): v is RoleType => typeof v === "string" && Objec
 export const CREW_CHIEF = "Crew Chief";
 export const DAY_LABELS = ["Travel", "Get-in", "Fit-up", "Tech", "Show", "Get-out", "Prep", "Build"];
 /** Toby's safe-working rules (7 Dec 2026): warn under 11 hours' rest, or over a 14-hour day. */
-export const MIN_REST_HOURS = 11;
-export const MAX_DAY_HOURS = 14;
+// Defaults; the settings (Rates and IR35 › Safe working) can change them
+export const MIN_REST_HOURS = DEFAULT_SAFE.minRest;
+export const MAX_DAY_HOURS = DEFAULT_SAFE.maxDay;
 /** A shift this short or shorter is paid at the half-day rate. */
 export const HALF_DAY_HOURS = 5;
 export const MAX_PLAN_DAYS = 60, MAX_PLAN_ROLES = 60, MAX_HEADCOUNT = 50;
@@ -118,8 +119,9 @@ function endsAt(c: Cell): number | null {
 
 export type Warning = { kind: "rest" | "long"; roleId: string; dayId: string; text: string };
 
-/** Under 11 hours between a role's shift and its next day's call, or a day over 14 hours. Warnings only. */
-export function planChecks(p: PlanContent): Warning[] {
+/** Under the rest between a role's shift and its next day's call, or a day over the longest (11 and 14 hours unless set). Warnings only. */
+export function planChecks(p: PlanContent, safe: SafeRules = DEFAULT_SAFE): Warning[] {
+  const MAX_DAY_HOURS = safe.maxDay, MIN_REST_HOURS = safe.minRest;
   const out: Warning[] = [];
   for (const r of p.roles) {
     for (let i = 0; i < p.days.length; i++) {
@@ -145,8 +147,8 @@ export type RoleRate = { dayRate: number; halfDayRate: number; overtimeAfter: nu
  * minimum call, the overnight uplift); freelancers by the day (half day to 6 hours, a day to 12, a
  * day and a half over 12); staff as before. Null when there's no rate for that way of paying.
  */
-export function costFor(type: RoleType, c: Cell, rate: RoleRate, uplift = 0): number | null {
-  if (type === "crew") return crewPay(c, { hourRate: rate.hourRate ?? null, minHours: rate.minHours ?? null }, uplift)?.amount ?? null;
+export function costFor(type: RoleType, c: Cell, rate: RoleRate, uplift = 0, safe: SafeRules = DEFAULT_SAFE): number | null {
+  if (type === "crew") return crewPay(c, { hourRate: rate.hourRate ?? null, minHours: rate.minHours ?? null }, uplift, safe)?.amount ?? null;
   if (type === "freelancer") return freelancePay(shiftHours(c), rate).amount;
   return shiftCost(c, rate);
 }
@@ -173,7 +175,7 @@ export type Summary = {
  * day of theirs (they go home after the last). Cost: every shift at the rate card; roles with no rate
  * are listed as unpriced.
  */
-export function planSummary(p: PlanContent, rateFor: (role: string) => RoleRate | null, quoted: number | null = null, uplift = 0): Summary {
+export function planSummary(p: PlanContent, rateFor: (role: string) => RoleRate | null, quoted: number | null = null, uplift = 0, safe: SafeRules = DEFAULT_SAFE): Summary {
   let shifts = 0, peak = 0, peakDay: string | null = null, cost = 0, roomNights = 0, charge = 0;
   const uncharged = new Set<string>();
   const people: Record<RoleType, number> = { freelancer: 0, crew: 0, staff: 0 };
@@ -192,7 +194,7 @@ export function planSummary(p: PlanContent, rateFor: (role: string) => RoleRate 
       if (!c) return;
       shifts += c.count;
       most = Math.max(most, c.count);
-      const each = rate ? costFor(r.type, c, rate, uplift) : null;
+      const each = rate ? costFor(r.type, c, rate, uplift, safe) : null;
       if (each != null) cost += c.count * each; else unpriced.add(r.role);
       const ch = rate?.charge;
       if (ch?.chargeUnit !== "job") { const x = ch ? dayCharge(ch, shiftHours(c)) : null; if (x != null) charge += c.count * x; else if (c.count) uncharged.add(r.role); }

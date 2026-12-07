@@ -2,7 +2,7 @@
 // The maths is in lib/crewCore.ts.
 import { prisma } from "@/lib/prisma";
 import { readPayRules, type PayRules } from "@/lib/crewCore";
-import { readUplift } from "@/lib/crewPayRules";
+import { readUplift, readSafe, type SafeRules } from "@/lib/crewPayRules";
 
 export const PAY_KEYS = { cutoffDay: "crewPayCutoffDay", bankHoliday: "crewPayBankHoliday" } as const;
 
@@ -26,4 +26,15 @@ export async function overnightUplift(): Promise<number> {
 }
 export async function saveOvernightUplift(n: number) {
   await prisma.setting.upsert({ where: { key: UPLIFT_KEY }, update: { value: String(n) }, create: { key: UPLIFT_KEY, value: String(n) } });
+}
+
+/** Safe-working settings: longest day, rest between shifts, and the unpaid break (7 Dec 2026). */
+export const SAFE_KEY = "crewSafeWorking";
+export async function safeRules(): Promise<SafeRules> {
+  const s = await prisma.setting.findUnique({ where: { key: SAFE_KEY } });
+  return readSafe(s?.value);
+}
+export async function saveSafeRules(r: SafeRules) {
+  const value = JSON.stringify(r);
+  await prisma.setting.upsert({ where: { key: SAFE_KEY }, update: { value }, create: { key: SAFE_KEY, value } });
 }

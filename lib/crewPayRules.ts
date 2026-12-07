@@ -8,6 +8,39 @@ export const FREELANCE_DAY_HOURS = 12;
 export const FREELANCE_HALF_HOURS = 6;
 export const OVERNIGHT_FROM = 23 * 60, OVERNIGHT_TO = 8 * 60; // 23:00 to 08:00
 
+/**
+ * Safe working (Toby, 7 Dec 2026), kept as settings: the longest day before a warning (14 hours), the
+ * rest between shifts (11 hours), and an unpaid break of an hour on any shift over 5 hours. The break
+ * comes off hourly crew's paid hours (a split shift's gap is its break, so nothing more comes off).
+ */
+export type SafeRules = { maxDay: number; minRest: number; breakAfter: number; breakMinutes: number };
+export const DEFAULT_SAFE: SafeRules = { maxDay: 14, minRest: 11, breakAfter: 5, breakMinutes: 60 };
+
+/** Read the saved safe-working settings (anything missing or silly falls back to the default). */
+export function readSafe(v: unknown): SafeRules {
+  let o: Record<string, unknown> = {};
+  try { o = typeof v === "string" ? JSON.parse(v) : v && typeof v === "object" ? v as Record<string, unknown> : {}; } catch { o = {}; }
+  const n = (k: keyof SafeRules, min: number, max: number) => { const x = Number(o[k]); return o[k] !== "" && o[k] != null && Number.isFinite(x) && x >= min && x <= max ? Math.round(x * 4) / 4 : DEFAULT_SAFE[k]; };
+  return { maxDay: n("maxDay", 6, 20), minRest: n("minRest", 6, 16), breakAfter: n("breakAfter", 3, 12), breakMinutes: Math.round(n("breakMinutes", 0, 120)) };
+}
+
+/** Check safe-working settings from the form: an error for anything out of range. */
+export function cleanSafe(b: Record<string, unknown>): { data: SafeRules } | { error: string } {
+  const bad = (k: string, min: number, max: number) => { const x = Number(b[k]); return b[k] === "" || b[k] == null || !Number.isFinite(x) || x < min || x > max; };
+  if (bad("maxDay", 6, 20)) return { error: "The longest day is 6 to 20 hours" };
+  if (bad("minRest", 6, 16)) return { error: "Rest between shifts is 6 to 16 hours" };
+  if (bad("breakAfter", 3, 12)) return { error: "A break is due after 3 to 12 hours" };
+  if (bad("breakMinutes", 0, 120)) return { error: "The unpaid break is 0 to 120 minutes" };
+  return { data: readSafe(b) };
+}
+
+/** The unpaid break that comes off a shift, in hours: over the limit with no split, else none. */
+export function breakHours(t: Times, safe: SafeRules = DEFAULT_SAFE): number {
+  const h = hoursOf(t);
+  if (h == null || t.split || !safe.breakMinutes) return 0;
+  return h > safe.breakAfter ? safe.breakMinutes / 60 : 0;
+}
+
 export type Times = { call: string | null; end: string | null; split?: { call: string | null; end: string | null } | null };
 export type HourlyRate = { hourRate: number | null; minHours: number | null };
 export type DayRate = { dayRate: number; halfDayRate: number };
@@ -39,14 +72,19 @@ export function overnightHours(t: Times): number {
   return r2(m / 60);
 }
 
-/** Crew: hours × hourly rate (topped up to the minimum call), plus the overnight uplift. Null with no hourly rate. */
-export function crewPay(t: Times, rate: HourlyRate, upliftPerHour: number) {
+/**
+ * Crew: hours less the unpaid break, × hourly rate (topped up to the minimum call), plus the overnight
+ * uplift. Null with no hourly rate.
+ */
+export function crewPay(t: Times, rate: HourlyRate, upliftPerHour: number, safe: SafeRules = DEFAULT_SAFE) {
   const hours = hoursOf(t);
   if (hours == null || rate.hourRate == null) return null;
-  const paidHours = rate.minHours != null && hours < rate.minHours ? rate.minHours : hours;
+  const brk = breakHours(t, safe);
+  const worked = r2(hours - brk);
+  const paidHours = rate.minHours != null && worked < rate.minHours ? rate.minHours : worked;
   const night = overnightHours(t);
   const uplift = r2(night * (upliftPerHour || 0));
-  return { hours, paidHours, overnight: night, basic: r2(paidHours * rate.hourRate), uplift, amount: r2(paidHours * rate.hourRate + uplift) };
+  return { hours, breakHours: brk, paidHours, overnight: night, basic: r2(paidHours * rate.hourRate), uplift, amount: r2(paidHours * rate.hourRate + uplift) };
 }
 
 /** Freelancers: a half day at 6 hours or less, a day up to 12, a day and a half over 12. */

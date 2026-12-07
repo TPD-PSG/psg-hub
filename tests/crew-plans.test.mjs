@@ -34,6 +34,7 @@ export default () => run("crew-plans", async ({ db, users, login, results }) => 
   const checks = planChecks(c.data);
   ok(checks.some(w => w.kind === "long" && w.text.includes("15 hours")) && checks.some(w => w.kind === "rest" && w.text.includes("9 hours' rest for 3 people")), "a 15-hour day and 9 hours' rest are flagged");
   ok(planChecks(cleanPlan({ ...plan, cells: { "r1:d1": cell(2, "08:00", "18:00"), "r1:d2": cell(2, "08:00", "18:00") } }).data).length === 0, "14 hours' rest and a 10-hour day are fine");
+  ok(planChecks(cleanPlan({ ...plan, cells: { "r1:d1": cell(2, "08:00", "18:00"), "r1:d2": cell(2, "08:00", "18:00") } }).data, { maxDay: 9, minRest: 15, breakAfter: 5, breakMinutes: 60 }).map(w => w.kind).sort().join() === "long,long,rest", "the safe-working settings change the limits (a 9-hour day, 15 hours' rest)");
   ok(planChecks(cleanPlan({ ...plan, days: [{ id: "d1", date: "2099-03-02" }, { id: "d2", date: "2099-03-05" }] }).data).every(w => w.kind !== "rest"), "no rest check across a gap of days");
   const night = cleanPlan({ ...plan, cells: { "r2:d1": cell(1, "22:00", "06:00"), "r2:d2": cell(1, "14:00", "22:00") } }).data;
   ok(planChecks(night).some(w => w.kind === "rest" && w.text.includes("8 hours")), "a night shift's rest counts from its finish next morning");

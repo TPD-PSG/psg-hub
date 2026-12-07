@@ -9,6 +9,7 @@ import { fmtDate } from "@/lib/format";
 import { alertDialog } from "@/components/Dialogs";
 import { useCrewHref } from "@/components/CrewBase";
 import SelfBilling from "./SelfBilling";
+import SafeWorking, { type SafeRules } from "./SafeWorking";
 
 type ChargeUnit = "hour" | "day" | "job";
 type CardRow = {
@@ -21,7 +22,7 @@ const chargeText = (r: CardRow) => r.chargeRate == null || !r.chargeUnit ? null
   : `${gbp(r.chargeRate)} ${CHARGE_UNIT[r.chargeUnit]}${r.chargeUnit === "day" && r.chargeHalfDayRate != null ? ` (half ${gbp(r.chargeHalfDayRate)})` : ""}${r.chargeHours ? ` · ${r.chargeHours} hr day` : ""}`;
 type Ir35Row = { id: number; name: string; discipline: string; status: string | null; reviewedAt: string | null; reviewDue: string | null; state: "needs" | "due" | "current"; stateLabel: string };
 export type RatesData = {
-  rates: CardRow[]; canEdit: boolean; mileRate: number; uplift: number;
+  rates: CardRow[]; canEdit: boolean; mileRate: number; uplift: number; safe?: SafeRules;
   ownRates: { id: number; crewId: number; name: string; position: string | null; dayRate: number; halfDayRate: number | null; hourRate: number | null; notes: string | null }[];
   ir35: Ir35Row[];
 };
@@ -99,7 +100,7 @@ function RateCard({ rates, canEdit, uplift, onSaved, onUplift }: { rates: CardRo
           </div>
         )}
       </div>
-      <p className="text-xs m-0" style={muted}>What PSG pays someone booked via PSG, matched to their role by name; someone&apos;s own rate (on their profile) comes first. <strong className="text-white font-semibold">Crew</strong> are paid by the hour: every hour worked, topped up to the minimum call, with the overnight uplift on hours between 23:00 and 08:00. <strong className="text-white font-semibold">Freelancers</strong> are paid by the day: a day covers up to 12 hours, 6 hours or less is a half day (blank = half the day rate), and over 12 hours adds a half day. The pay is never shown to producers, clients or crew. Each position can also have a <strong className="text-white font-semibold">client charge</strong>, set on its own terms, which hire quotes, crew jobs, the staffing coster and the client rate card use.{canEdit ? "" : " Admins, and staff who can edit production settings, change it."}</p>
+      <p className="text-xs m-0" style={muted}>What PSG pays someone booked via PSG, matched to their role by name; someone&apos;s own rate (on their profile) comes first. <strong className="text-white font-semibold">Crew</strong> are paid by the hour: every hour worked (less the unpaid break, under Safe working), topped up to the minimum call, with the overnight uplift on hours between 23:00 and 08:00. <strong className="text-white font-semibold">Freelancers</strong> are paid by the day: a day covers up to 12 hours, 6 hours or less is a half day (blank = half the day rate), and over 12 hours adds a half day. The pay is never shown to producers, clients or crew. Each position can also have a <strong className="text-white font-semibold">client charge</strong>, set on its own terms, which hire quotes, crew jobs, the staffing coster and the client rate card use.{canEdit ? "" : " Admins, and staff who can edit production settings, change it."}</p>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Show" className="flex gap-1">
@@ -241,6 +242,7 @@ export default function RatesView({ initial }: { initial: RatesData | null }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
         <div className="space-y-5 min-w-0">
           <RateCard rates={data.rates} canEdit={data.canEdit} uplift={data.uplift ?? 0} onSaved={rates => setData(d => d && { ...d, rates })} onUplift={uplift => setData(d => d && { ...d, uplift })} />
+          {data.safe && <SafeWorking safe={data.safe} canEdit={data.canEdit} onSaved={safe => setData(d => d && { ...d, safe })} />}
 
           <section aria-label="Own rates" className="rounded-lg border p-4 space-y-2" style={card}>
             <h2 className="text-white font-semibold m-0">Own rates</h2>

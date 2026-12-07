@@ -72,7 +72,7 @@ export default () => run("crew-app-earnings", async ({ db, users, login, anon, r
     const months = [...new Set([d1, d0].map(x => x.slice(0, 7)))];
     let total = 0, days = 0, first = null;
     for (const m of months) { const x = await json(await me(`/api/crew-app/earnings?month=${m}`)); total += x.booked ?? 0; days += x.dayCount ?? 0; first ??= x; }
-    ok(total === 420 && days === 2, "booked: two 10-hour days at their own hourly rate (£21), not the pencil");
+    ok(total === 378 && days === 2, "booked: two 10-hour days (less the unpaid hour's break) at their own hourly rate (£21), not the pencil");
     ok(first?.crew === true && first.jobs.every(j => j.job === "ZZ Earn job") && Array.isArray(first.months) && first.next?.payDay, "crew: by job, and the next pay day");
     ok(!JSON.stringify(first).includes("ZZ Earn Bob"), "only their own figures");
 

@@ -76,6 +76,14 @@ export default () => run("crew-rate-card", async ({ db, users, login, results })
     const up = await json(await send(a, "/api/crew-pay-rates", "PUT", { uplift: "2.5" }));
     ok(up.uplift === 2.5 && (await json(await a("/api/crew-pay-rates?all=1"))).uplift === 2.5, "an admin sets the overnight uplift");
     if (upBefore) await db.setting.update({ where: { key: "crewOvernightUplift" }, data: { value: upBefore.value } }); else await db.setting.deleteMany({ where: { key: "crewOvernightUplift" } });
+    // Safe working (stage 5b): the settings, then put back
+    const safeBefore = await db.setting.findUnique({ where: { key: "crewSafeWorking" } });
+    let sw = await json(await a("/api/crew-pay-rates?all=1"));
+    ok(sw.safe?.maxDay === (safeBefore ? sw.safe.maxDay : 14) && typeof sw.safe.breakMinutes === "number", "the page has the safe-working settings (14 hours, 11, an hour's break after 5 unless set)");
+    ok((await send(m, "/api/crew-pay-rates", "PUT", { safe: { maxDay: 13, minRest: 11, breakAfter: 5, breakMinutes: 60 } })).status === 403 && (await send(a, "/api/crew-pay-rates", "PUT", { safe: { maxDay: 30, minRest: 11, breakAfter: 5, breakMinutes: 60 } })).status === 400, "only those who change rates; nothing silly");
+    sw = await json(await send(a, "/api/crew-pay-rates", "PUT", { safe: { maxDay: "13", minRest: 12, breakAfter: 6, breakMinutes: 30 } }));
+    ok(sw.safe?.maxDay === 13 && sw.safe.minRest === 12 && sw.safe.breakMinutes === 30 && (await json(await a("/api/crew-pay-rates?all=1"))).safe.breakAfter === 6, "an admin changes them");
+    if (safeBefore) await db.setting.update({ where: { key: "crewSafeWorking" }, data: { value: safeBefore.value } }); else await db.setting.deleteMany({ where: { key: "crewSafeWorking" } });
     ok((await send(m, "/api/crew-pay-rates", "PUT", { rates: [] })).status === 403, "staff who can't edit production settings can't change it");
 
     const fr = await db.crew.create({ data: { name: "ZZ Card Freelancer", discipline: "Carpenter", workerType: "freelancer", isFreelance: true, email: "crew-rate-card@example.test" } });

@@ -9,7 +9,7 @@ import { notify } from "@/lib/clientPortal";
 import { readPlan } from "@/lib/crewPlanCore";
 import { rateFor } from "@/lib/crewPayCardCore";
 import { payDaysBetween, type PayDay } from "@/lib/crewCore";
-import { overnightUplift, payRules } from "@/lib/crewPay";
+import { overnightUplift, safeRules, payRules } from "@/lib/crewPay";
 import { wording } from "@/lib/crewSelfBill";
 import { agreementState, STATE_LABEL } from "@/lib/crewSelfBillCore";
 import { selfBill, selfBillRef, type BillDay, type BillExpense, type SelfBillDoc } from "@/lib/selfBillCore";
@@ -31,7 +31,7 @@ export async function findPayDay(payDay: string): Promise<PayDay | null> {
 
 /** Everyone's self-bill for a pay day, before anything is made. */
 export async function preview(pd: PayDay, fallbackEntityId: number | null) {
-  const [w, uplift] = await Promise.all([wording(), overnightUplift()]);
+  const [w, uplift, safe] = await Promise.all([wording(), overnightUplift(), safeRules()]);
   const [times, expenses, card, waitingDays, entities] = await Promise.all([
     prisma.crewPickTime.findMany({
       where: { status: "confirmed", selfBillId: null, date: { lte: pd.shiftsTo }, pick: { crew: { workerType: "crew" }, plan: { isTemplate: false } } },
@@ -63,7 +63,7 @@ export async function preview(pd: PayDay, fallbackEntityId: number | null) {
     for (const e of expenses.filter(x => x.crewId === c.id)) {
       at(e.pick ? planEntity(e.pick.plan) : null).exps.push({ id: e.id, date: e.date?.toISOString().slice(0, 10) ?? null, kind: e.kind, description: e.description, amount: e.amount });
     }
-    const bills = [...groups.entries()].map(([entityId, g]) => ({ entityId, company: entityName(entityId), ...selfBill(g.days, g.exps, a?.vatRegistered ?? false, uplift) })).filter(b => b.lines.length || b.noRate.length);
+    const bills = [...groups.entries()].map(([entityId, g]) => ({ entityId, company: entityName(entityId), ...selfBill(g.days, g.exps, a?.vatRegistered ?? false, uplift, safe) })).filter(b => b.lines.length || b.noRate.length);
     const problems = [
       ...(ag.canBill ? [] : [`Self-billing agreement: ${STATE_LABEL[ag.state].toLowerCase()}`]),
       ...(c.supplier?.bank ? [] : ["No bank details yet"]),

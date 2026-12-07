@@ -16,6 +16,7 @@ import {
   addDays, cellKey, isNight, newPlanId, planChecks, planSummary, shiftHours, CREW_CHIEF, DAY_LABELS, HALF_DAY_HOURS, PLAN_STATUS, ROLE_TYPES, MAX_HEADCOUNT,
   type Cell, type PlanContent, type PlanStatus, type RoleRate, type RoleType,
 } from "@/lib/crewPlanCore";
+import type { SafeRules } from "@/lib/crewPayRules";
 import { STATUS_CHIP } from "../BookingsView";
 import PickPeople from "./PickPeople";
 import WorkedTimes from "./WorkedTimes";
@@ -28,7 +29,7 @@ type Plan = {
   venue: { id: number; name: string; city: string | null } | null; venueText: string | null; entity: { id: number; name: string; shortName: string | null } | null; pm: { id: number; name: string | null } | null;
   notes: string | null; wear: string | null; quoted: number | null; startedFrom: string | null; content: PlanContent; updatedAt: string; updatedBy: string | null;
 };
-export type PlanData = { plan: Plan; rates: Record<string, RoleRate>; uplift?: number; canEdit: boolean };
+export type PlanData = { plan: Plan; rates: Record<string, RoleRate>; uplift?: number; safe?: SafeRules; canEdit: boolean };
 type Options = {
   productions: { id: number; name: string }[]; hires: { id: number; label: string }[]; jobs: { id: number; number: string; title: string }[];
   venues: { id: number; name: string; city: string | null }[]; entities: { id: number; name: string; shortName: string | null }[]; pms: { id: number; name: string | null }[];
@@ -89,8 +90,8 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
 
   const rateFor = (role: string) => initial.rates[positionKey(role)] ?? null;
   const quoted = d.quoted.trim() === "" ? null : Number(d.quoted);
-  const summary = useMemo(() => planSummary(content, role => initial.rates[positionKey(role)] ?? null, Number.isFinite(quoted) ? quoted : null, initial.uplift ?? 0), [content, initial.rates, initial.uplift, quoted]);
-  const checks = useMemo(() => planChecks(content), [content]);
+  const summary = useMemo(() => planSummary(content, role => initial.rates[positionKey(role)] ?? null, Number.isFinite(quoted) ? quoted : null, initial.uplift ?? 0, initial.safe), [content, initial.rates, initial.uplift, initial.safe, quoted]);
+  const checks = useMemo(() => planChecks(content, initial.safe), [content, initial.safe]);
   const warnAt = new Set(checks.map(c => cellKey(c.roleId, c.dayId)));
 
   const change = (next: PlanContent) => { setContent(next); setDirty(true); setSaved(""); };

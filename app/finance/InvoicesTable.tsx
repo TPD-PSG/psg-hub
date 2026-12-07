@@ -1,5 +1,5 @@
 // Finance sales/purchase invoices table.
-import type { Dispatch, SetStateAction } from "react";
+import { Fragment, useEffect, useRef, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 import type { Expense, Invoice } from "./financeTypes";
 import { isDraftInvoice, isOverdue } from "./financeTypes";
@@ -19,11 +19,21 @@ type Props = {
   delInv: (id: number) => void;
   filtered?: boolean;
   pick?: Pick;
+  /** The open invoice: its details show under its row (7 Dec 2026). */
+  selectedId?: number | null;
+  /** The open invoice's details. inline = under its row; otherwise (not in this list) as a side panel. */
+  detail?: (inline: boolean) => ReactNode;
 };
 
-export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelectedInv, setSelectedExp, openEditInv, confirmDelete, setConfirmDelete, delInv, filtered, pick }: Props) {
+export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelectedInv, setSelectedExp, openEditInv, confirmDelete, setConfirmDelete, delInv, filtered, pick, selectedId, detail }: Props) {
   const viewOnly = useFinanceViewOnly();
+  const openRow = useRef<HTMLTableRowElement>(null);
+  const inList = selectedId != null && visibleInv.some(i => i.id === selectedId);
+  // bring the clicked invoice's row to the top so its details sit just below it
+  useEffect(() => { if (inList) openRow.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [selectedId, inList]);
+  const cols = pick ? 11 : 10;
   return (
+    <>
     <div className="rounded-lg border overflow-hidden" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <table className="w-full text-sm">
         <thead>
@@ -44,8 +54,10 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
         <tbody>
           {visibleInv.map(inv => {
             const overdue = isOverdue(inv.dueDate, inv.status);
+            const open = inv.id === selectedId;
             return (
-              <tr key={inv.id} onClick={() => { setSelectedInv(inv); setSelectedExp(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)", ...(inv.status === "void" ? { opacity: 0.55 } : {}), ...(pick?.picked.has(inv.id) ? { backgroundColor: "rgba(91,141,239,0.08)" } : {}) }}>
+              <Fragment key={inv.id}>
+              <tr ref={open ? openRow : undefined} aria-expanded={open} onClick={() => { setSelectedInv(open ? null : inv); setSelectedExp(null); }} className="border-t hover:bg-white/5 transition-colors cursor-pointer group" style={{ borderColor: "var(--psg-card-border)", ...(inv.status === "void" ? { opacity: 0.55 } : {}), ...(pick?.picked.has(inv.id) || open ? { backgroundColor: "rgba(91,141,239,0.08)" } : {}) }}>
                 {pick && <td className="pl-4 py-3" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Tick ${inv.party} ${inv.number || inv.reference || ""}`} checked={pick.picked.has(inv.id)} onChange={() => pick.toggle(inv.id)} /></td>}
                 <td className="px-4 py-3 font-mono text-xs" style={{ color: "var(--psg-muted)" }}>
                   <div className={inv.number ? "text-white" : ""}>{inv.number || inv.reference || "—"}</div>
@@ -86,6 +98,10 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
                   </div>
                 </td>
               </tr>
+              {open && detail && (
+                <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={cols} className="px-4 pb-4 pt-1">{detail(true)}</td></tr>
+              )}
+              </Fragment>
             );
           })}
           {visibleInv.length === 0 && (
@@ -94,5 +110,8 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
         </tbody>
       </table>
     </div>
+    {/* a credit note opened from an invoice that isn't in this list still opens, down the side */}
+    {selectedId != null && !inList && detail?.(false)}
+    </>
   );
 }

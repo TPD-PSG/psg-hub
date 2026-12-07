@@ -1,5 +1,13 @@
 [
  {
+  "key": "invoice-details-under-row",
+  "shippedAt": "2026-12-07T14:00:00Z",
+  "area": "finance",
+  "title": "Invoices open under the one you click",
+  "summary": "In Finance, clicking a sales or purchase invoice now opens its details just below it in the list, not in a panel at the side. Click it again, or the ×, to close it.",
+  "link": "/finance"
+ },
+ {
   "key": "crew-profiles",
   "shippedAt": "2026-12-07T12:00:00Z",
   "area": "productions",

@@ -287,7 +287,9 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       {/* Invoice Table */}
       {(tab === "sales" || tab === "purchase") && (
         <InvoiceList key={tab} type={tab} reloadKey={listKey} invStatuses={invStatuses} onChanged={reloadAll}>
-          {(items, filtered, pick) => <InvoicesTable tab={tab} filtered={filtered} pick={pick} visibleInv={items} invStatuses={invStatuses} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} />}
+          {(items, filtered, pick) => <InvoicesTable tab={tab} filtered={filtered} pick={pick} visibleInv={items} invStatuses={invStatuses} setSelectedInv={setSelectedInv} setSelectedExp={setSelectedExp} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv}
+            selectedId={selectedInv?.id ?? null}
+            detail={inline => selectedInv && <InvoiceDetailPanel key={selectedInv.id} inline={inline} selectedInv={selectedInv} setSelectedInv={setSelectedInv} invStatuses={invStatuses} setInvStatus={setInvStatus} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} onChanged={reloadAll} />} />}
         </InvoiceList>
       )}
 
@@ -313,8 +315,8 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       {tab === "creditors" && <AgedTab key="creditors" side="creditors" />}
       {tab === "cashflow" && <CashFlowTab />}
 
-      {/* Invoice detail panel */}
-      {selectedInv && (
+      {/* Invoice details: under its row in the Sales and Purchase tables (above); a side panel anywhere else */}
+      {selectedInv && tab !== "sales" && tab !== "purchase" && (
         <InvoiceDetailPanel selectedInv={selectedInv} setSelectedInv={setSelectedInv} invStatuses={invStatuses} setInvStatus={setInvStatus} openEditInv={openEditInv} confirmDelete={confirmDelete} setConfirmDelete={setConfirmDelete} delInv={delInv} onChanged={reloadAll} />
       )}
 

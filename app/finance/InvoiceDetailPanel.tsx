@@ -21,6 +21,8 @@ type Props = {
   setConfirmDelete: Dispatch<SetStateAction<number | null>>;
   delInv: (id: number) => void;
   onChanged?: () => void;
+  /** Open under the clicked row in the table (7 Dec 2026), not as a panel down the side. */
+  inline?: boolean;
 };
 type Detail = Omit<Invoice, "lines" | "creditFor" | "client"> & {
   number: string | null; kind: string; paidAmount: number; sentAt: string | null; sentTo: string | null;
@@ -43,7 +45,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const label = "text-xs font-medium uppercase tracking-wider mb-2";
 const btn = "border py-2 px-3 rounded text-sm hover:bg-white/5 disabled:opacity-40";
 
-export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invStatuses, setInvStatus, openEditInv, confirmDelete, setConfirmDelete, delInv, onChanged }: Props) {
+export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invStatuses, setInvStatus, openEditInv, confirmDelete, setConfirmDelete, delInv, onChanged, inline }: Props) {
   const [d, setD] = useState<Detail | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [pay, setPay] = useState<{ amount: string; paidOn: string; method: string; note: string } | null>(null);
@@ -155,7 +157,7 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
   })();
 
   return (
-    <div className="fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+    <div className={inline ? "border rounded-lg flex flex-col max-w-3xl my-1" : "fixed inset-y-0 right-0 w-full max-w-md border-l shadow-2xl flex flex-col z-50"} style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
       <div className="flex items-start justify-between px-5 py-4 border-b gap-3" style={{ borderColor: "var(--psg-card-border)" }}>
         <div className="min-w-0">
           <h2 className="font-semibold text-white truncate">{inv.party}</h2>

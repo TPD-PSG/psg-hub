@@ -2,7 +2,7 @@
 
 // Crew app (stage 3a, 7 Dec 2026): Shifts, the crew app's home. Their crew bookings still to come,
 // soonest first: anything waiting for an answer at the top with Accept (or "I can hold the dates")
-// and "I can't do it"; then the rest. Each opens the job's details on their link. No rates or costs.
+// and "I can't do it"; then the rest. Each opens its job page in the app (3b). No rates or costs.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { crewUi } from "./CrewAppShell";
@@ -79,7 +79,7 @@ export default function Shifts() {
           </div>
         </div>
       )}
-      <Link href={`/crew-booking/${s.token}`} style={{ color: crewUi.navy, fontWeight: 600, fontSize: 15 }}>Where, who to report to, info pack →</Link>
+      <Link href={`/crew-app/shift/${s.id}`} style={{ color: crewUi.navy, fontWeight: 600, fontSize: 15 }}>Where, who to report to, info pack →</Link>
     </li>
   );
 

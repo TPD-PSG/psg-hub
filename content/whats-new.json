@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-app-job-page",
+  "shippedAt": "2026-12-08T03:00:00Z",
+  "area": "productions",
+  "title": "The crew app: the job page",
+  "summary": "In the crew app, each shift now opens its own job page: their days and call times, where to go (with Open in Maps), the crew chief to report to and the PM with Call buttons, their hotel, what to wear, notes, and who else is on (names and roles). They can download the crew info pack once booked. After accepting, they can still say I can't make it any more: their place opens again and the PM is told straight away.",
+  "link": "/crew"
+ },
+ {
   "key": "crewing-stays-in-space",
   "shippedAt": "2026-12-08T02:00:00Z",
   "area": "productions",

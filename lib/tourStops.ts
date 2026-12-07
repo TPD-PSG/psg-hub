@@ -6,6 +6,7 @@ type StopDates = {
   loadInDate?: string | Date | null;
   startDate?: string | Date | null;
   endDate?: string | Date | null;
+  performanceStart?: string | Date | null;
   performanceEnd?: string | Date | null;
 };
 
@@ -38,4 +39,43 @@ export function isFinishedStop<T extends StopDates>(stop: T, stops: T[], now: Da
   if (hasLeftVenue(stop, now)) return true;
   if (hasDates(stop)) return false;
   return stops.some(s => s.stopNumber > stop.stopNumber && hasLeftVenue(s, now));
+}
+
+// Stop numbers follow the dates (roadmap, Tom, 7 Dec 2026): a stop added late, or added in the wrong
+// order, takes its place by its first day. A stop with no dates yet keeps the place it was put in.
+
+/** A stop's first day there: get-in, else opening, else first show. null = not dated yet. */
+export function firstDayOf(s: StopDates): number | null {
+  const d = s.loadInDate ?? s.startDate ?? s.performanceStart;
+  const t = d ? new Date(d).getTime() : NaN;
+  return Number.isNaN(t) ? null : t;
+}
+
+/** The tour in its proper order: dated stops by first day, undated stops left in their slots. */
+export function properOrder<T extends StopDates & { id: number }>(stops: T[]): T[] {
+  const now = [...stops].sort((a, b) => a.stopNumber - b.stopNumber || a.id - b.id);
+  const dated = now.filter(s => firstDayOf(s) != null).sort((a, b) => firstDayOf(a)! - firstDayOf(b)! || a.stopNumber - b.stopNumber || a.id - b.id);
+  let i = 0;
+  return now.map(s => (firstDayOf(s) != null ? dated[i++] : s));
+}
+
+/** True when the numbers aren't 1, 2, 3… in proper order (stops added out of order, gaps, repeats). */
+export function needsRenumber<T extends StopDates & { id: number }>(stops: T[]): boolean {
+  return properOrder(stops).some((s, i) => s.stopNumber !== i + 1);
+}
+
+/**
+ * The new numbers, as [id, number] pairs for the stops that change. `move` puts one stop at a
+ * number first (for stops with no dates yet); dated stops then still keep to their dates.
+ */
+export function renumbered<T extends StopDates & { id: number }>(stops: T[], move?: { id: number; to: number }): [number, number][] {
+  let order = properOrder(stops);
+  const mover = move ? order.find(s => s.id === move.id) : undefined;
+  if (mover && Number.isFinite(move!.to)) {
+    order = order.filter(s => s !== mover);
+    order.splice(Math.min(Math.max(Math.round(move!.to) - 1, 0), order.length), 0, mover);
+    order = properOrder(order.map((s, i) => ({ ...s, stopNumber: i + 1 })));
+  }
+  const was = new Map(stops.map(s => [s.id, s.stopNumber]));
+  return order.map((s, i) => [s.id, i + 1] as [number, number]).filter(([id, n]) => was.get(id) !== n);
 }

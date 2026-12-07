@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { exportTourSchedulePDF, exportTourScheduleXLSX, exportVenueStopPDF } from "@/lib/exports";
-import { orderForTourList, isFinishedStop } from "@/lib/tourStops";
+import { orderForTourList, isFinishedStop, firstDayOf, needsRenumber } from "@/lib/tourStops";
 import { confirmDialog } from "@/components/Dialogs";
 import { inp, inpStyle, fmtDate, sendJson, useList, type TabProps, type TourStop, type VenueRef } from "../shared";
 
@@ -36,6 +36,19 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
     if (!editStop) reload();
   }
 
+  // Stop numbers follow the dates; an undated stop can be put at a number (roadmap, Tom, 7 Dec 2026)
+  const [ordering, setOrdering] = useState(false);
+  async function putInDateOrder() {
+    setOrdering(true);
+    await fetch(`/api/productions/${id}/tour-stops/order`, { method: "POST" });
+    setOrdering(false);
+    reloadTourStops();
+  }
+  async function moveStop(stopId: number, to: number) {
+    await sendJson(`/api/tour-stops/${stopId}`, "PUT", { stopNumber: to });
+    reloadTourStops();
+  }
+
   async function deleteStop(stopId: number) {
     if (!await confirmDialog("Remove this tour stop?")) return;
     await fetch(`/api/tour-stops/${stopId}`, { method: "DELETE" });
@@ -48,7 +61,7 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-white">Tour Schedule</h3>
-          <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>{tourStops.length} {tourStops.length === 1 ? "stop" : "stops"}</p>
+          <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>{tourStops.length} {tourStops.length === 1 ? "stop" : "stops"}{tourStops.length > 1 ? " · numbered by their dates" : ""}</p>
         </div>
         <div className="flex items-center gap-2">
           {tourStops.length > 0 && (
@@ -133,6 +146,13 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
         </form>
       )}
 
+      {needsRenumber(tourStops) && (
+        <div role="status" className="rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm" style={{ borderColor: "rgba(251,191,36,0.4)", backgroundColor: "rgba(251,191,36,0.08)" }}>
+          <span className="text-amber-200">These stops aren&apos;t numbered in date order.</span>
+          <button type="button" onClick={() => void putInDateOrder()} disabled={ordering} className="text-xs px-3 py-1.5 rounded text-white font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{ordering ? "Renumbering…" : "Put them in date order"}</button>
+        </div>
+      )}
+
       {tourStops.length === 0 && !showTourForm && (
         <p className="text-sm py-6 text-center" style={{ color: "var(--psg-muted)" }}>No tour stops added yet.</p>
       )}
@@ -190,7 +210,14 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
                     <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>Get out: {fmtDate(stop.endDate)}</p>
                   )}
                 </div>
-                <div className="flex gap-2 shrink-0">
+                <div className="flex flex-wrap justify-end gap-2 shrink-0">
+                  {firstDayOf(stop) == null && tourStops.length > 1 && (
+                    <select aria-label={`Move ${stop.venue.name} to stop`} value="" onChange={e => { if (e.target.value) void moveStop(stop.id, Number(e.target.value)); }}
+                      title="No dates yet: put it at the right stop number" className="text-xs px-2 py-1 rounded border" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)", backgroundColor: "var(--psg-dark-bg)" }}>
+                      <option value="">Move to…</option>
+                      {tourStops.map((_, i) => i + 1).filter(n => n !== stop.stopNumber).map(n => <option key={n} value={n}>Stop {n}</option>)}
+                    </select>
+                  )}
                   <button
                     onClick={() => exportVenueStopPDF(prod.name, stop, prod.logoUrl)}
                     className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors"

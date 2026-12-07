@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { requireProductionAccess } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
-import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
+import { toDate } from "@/lib/parse";
+import { renumberStops } from "@/lib/tourStopNumbers"; // a bad date counts as blank, not a server error (audit round 2)
 
 export const dynamic = "force-dynamic";
 
@@ -28,12 +29,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const bad = missing(body, { venueId: "Pick a venue" });
   if (bad) return bad;
 
-  // Auto-assign next stop number
+  // Added at the end, then numbered by its dates (or put at the number asked for, if it has none)
   const last = await prisma.tourStop.findFirst({
     where: { productionId },
     orderBy: { stopNumber: "desc" },
   });
-  const stopNumber = body.stopNumber ?? (last ? last.stopNumber + 1 : 1);
+  const stopNumber = (last ? last.stopNumber : 0) + 1;
 
   const stop = await prisma.tourStop.create({
     data: {
@@ -47,7 +48,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       performanceEnd: (toDate(body.performanceEnd) ?? null),
       notes: body.notes ?? null,
     },
-    include: { venue: { select: { id: true, name: true, city: true, capacity: true } } },
+    select: { id: true },
   });
-  return NextResponse.json(stop, { status: 201 });
+  const to = Number(body.stopNumber);
+  await renumberStops(productionId, body.stopNumber != null && Number.isFinite(to) ? { id: stop.id, to } : undefined);
+  const saved = await prisma.tourStop.findUniqueOrThrow({ where: { id: stop.id }, include: { venue: { select: { id: true, name: true, city: true, capacity: true } } } });
+  return NextResponse.json(saved, { status: 201 });
 }

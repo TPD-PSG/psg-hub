@@ -8,6 +8,14 @@
   "link": "/crew"
  },
  {
+  "key": "tour-stops-by-date",
+  "shippedAt": "2026-12-08T00:30:00Z",
+  "area": "productions",
+  "title": "Tour stops are numbered by their dates",
+  "summary": "A tour stop added late, or in the wrong order, now takes its place by its get-in date, and changing a stop's dates moves it too. A stop with no dates yet can be put at the right number with Move to…. If a tour's stops were added out of order before this, the Tour tab offers to put them in date order in one click. Thanks to Tom for the idea.",
+  "link": "/productions"
+ },
+ {
   "key": "crewing-stays-in-space",
   "shippedAt": "2026-12-08T02:00:00Z",
   "area": "productions",

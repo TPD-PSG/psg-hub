@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-safe-working-picks",
+  "shippedAt": "2026-12-08T14:00:00Z",
+  "area": "productions",
+  "title": "Safe-working warnings when you pick someone",
+  "summary": "When you pick someone for a crew booking, the Hub now checks their other bookings too: a day over the longest day, less than the rest between shifts before or after another job, and, for PSG crew, more than 48 hours a week on average over 17 weeks. It's a warning, never a block. If you pick them anyway, you're asked why, and the booking's People section keeps a \"Picked anyway\" list: who, the warning, the reason and who picked them. Cancelled bookings don't count."
+ },
+ {
   "key": "crew-safe-working-settings",
   "shippedAt": "2026-12-08T13:00:00Z",
   "area": "productions",

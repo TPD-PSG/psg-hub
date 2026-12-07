@@ -1,6 +1,8 @@
 // Replacing TeamTrack, stage 2b: the people on a crew booking. GET the picks, open places, the crew
 // chief and the sent log; POST picks someone for a role (warns first if they can't work or are busy
 // elsewhere: send confirmClash to pick anyway). The proxy lets only the Crew area write here.
+// Stage 5b: the warning also covers safe working across all their bookings (long days, short rest,
+// the 48-hour average for crew); picking anyway past those is logged with the reason given.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { crewUser } from "@/lib/crewPeople";
@@ -8,6 +10,8 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { FILLS, cleanDays, hotelDefault } from "@/lib/crewPickCore";
 import { findPlan, newPickToken, peopleView, pickWarning } from "@/lib/crewPicks";
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
+import { logOverride, overridesFor, safetyWarnings } from "@/lib/safeWorking";
+import { readOverrideReason } from "@/lib/safeWorkingCore";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -17,7 +21,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   if ("error" in u) return u.error;
   const p = await findPlan(ctx);
   if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ ...(await peopleView(p.id, readPlan(p.content))), canEdit: u.canEdit });
+  return NextResponse.json({ ...(await peopleView(p.id, readPlan(p.content))), overrides: await overridesFor(p.id), canEdit: u.canEdit });
 }
 
 export async function POST(req: NextRequest, ctx: Ctx) {
@@ -44,13 +48,18 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if ("error" in days) return NextResponse.json({ error: days.error }, { status: 400 });
   const already = await prisma.crewPlanPick.findFirst({ where: { planId: p.id, roleId: role.id, ...who, status: { in: FILLS } }, select: { id: true } });
   if (already) return NextResponse.json({ error: "They're already picked for this role" }, { status: 409 });
+  const safety = await safetyWarnings(who, type === "crew", content, role.id, days.data, p.id);
   if (b.confirmClash !== true) {
     const warn = await pickWarning(who, content, days.data, p.id);
-    if (warn) return NextResponse.json({ clash: true, clashes: warn, error: `They ${warn.join("; ")}. Pick anyway?` }, { status: 409 });
+    if (warn || safety.length) {
+      const lines = [...(warn ? [`They ${warn.join("; ")}`] : []), ...(safety.length ? [`Safe working: ${safety.join("; ")}`] : [])];
+      return NextResponse.json({ clash: true, clashes: warn ?? [], safety, error: `${lines.join("; ")}. Pick anyway?` }, { status: 409 });
+    }
   }
+  if (safety.length) await logOverride(p.id, who, role.role, safety, readOverrideReason(b.reason), u.userId || null);
   const made = await prisma.crewPlanPick.create({
     data: { planId: p.id, roleId: role.id, ...who, dayIds: JSON.stringify(days.data), status: "quote", hotel: hotelDefault(type), token: newPickToken(), createdById: u.userId || null },
   });
   await syncFreelancerPosQuietly(p.id);
-  return NextResponse.json({ id: made.id, ...(await peopleView(p.id, content)) }, { status: 201 });
+  return NextResponse.json({ id: made.id, ...(await peopleView(p.id, content)), overrides: await overridesFor(p.id) }, { status: 201 });
 }

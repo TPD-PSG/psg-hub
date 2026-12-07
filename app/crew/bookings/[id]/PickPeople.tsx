@@ -4,6 +4,8 @@
 // role (the picker shows who does the role, in date, can't work or is busy elsewhere: a warning, never
 // a block), set their days, status and hotel, then send as a pencil or confirmed. The sent log shows
 // every message; someone saying they can't do it opens their place again.
+// Stage 5b: the warning also covers safe working across all their bookings; picking anyway past that
+// asks for a reason, and the booking keeps a "Picked anyway" log.
 import { useCallback, useEffect, useState } from "react";
 import { fmtDate } from "@/lib/format";
 import { alertDialog } from "@/components/Dialogs";
@@ -19,6 +21,7 @@ type People = {
   picks: Pick[]; places: { roleId: string; dayId: string; needed: number; filled: number; open: number; over: number }[];
   chief: { name: string; phone: string | null } | null;
   messages: { id: number; kind: string; channel: string; to: string | null; subject: string; sentAt: string; by: string | null; who: string | null }[];
+  overrides?: { id: number; name: string; role: string; warnings: string[]; reason: string | null; by: string | null; at: string }[];
   canEdit: boolean;
 };
 type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean };
@@ -44,17 +47,18 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
   const [list, setList] = useState<{ role: string; days: string[]; people: Candidate[] } | null>(null);
   const [q, setQ] = useState("");
   const [onlyGood, setOnlyGood] = useState(true);
-  const [warn, setWarn] = useState<{ c: Candidate; text: string } | null>(null);
+  const [warn, setWarn] = useState<{ c: Candidate; text: string; safety: boolean } | null>(null);
+  const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     fetch(`/api/crew/plans/${planId}/candidates?roleId=${encodeURIComponent(roleId)}`).then(r => r.json()).then(d => (d.people ? setList(d) : setError(d.error ?? "Couldn't load the list"))).catch(() => setError("Couldn't reach the Hub"));
   }, [planId, roleId]);
   async function pick(c: Candidate, confirmClash = false) {
     setError("");
-    const r = await call(`/api/crew/plans/${planId}/people`, "POST", { roleId, ...(c.kind === "crew" ? { crewId: c.id } : { userId: c.id }), confirmClash });
-    if (r.status === 409 && r.data.clash) return setWarn({ c, text: r.data.error });
+    const r = await call(`/api/crew/plans/${planId}/people`, "POST", { roleId, ...(c.kind === "crew" ? { crewId: c.id } : { userId: c.id }), confirmClash, reason: confirmClash ? reason : undefined });
+    if (r.status === 409 && r.data.clash) { setReason(""); return setWarn({ c, text: r.data.error, safety: Array.isArray(r.data.safety) && r.data.safety.length > 0 }); }
     if (!r.ok) return setError(r.data.error ?? "That didn't work");
-    setWarn(null); onPicked(r.data);
+    setWarn(null); setReason(""); onPicked(r.data);
     setList(l => l && { ...l, people: l.people.map(x => (x.kind === c.kind && x.id === c.id ? { ...x, picked: true } : x)) });
   }
   const shown = (list?.people ?? []).filter(c => (!q || c.name.toLowerCase().includes(q.toLowerCase()) || (c.discipline ?? "").toLowerCase().includes(q.toLowerCase())) && (!onlyGood || q || (c.doesRole && !c.picked)));
@@ -70,7 +74,9 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
       {error && <p role="alert" className="text-sm text-red-300 m-0">{error}</p>}
       {warn && (
         <div role="alert" className="rounded border p-2 text-sm space-y-2" style={{ borderColor: "rgba(234,179,8,0.6)", backgroundColor: "rgba(234,179,8,0.08)" }}>
-          <p className="m-0 text-yellow-100"><strong>{warn.c.name}</strong> {warn.text.replace(/^They /, "")}</p>
+          <p className="m-0 text-yellow-100"><strong>{warn.c.name}</strong>: {warn.text.replace(/^They /, "")}</p>
+          {warn.safety && <label className="block text-xs" style={muted}>Why you&apos;re picking them anyway (kept on the booking)
+            <input value={reason} onChange={e => setReason(e.target.value)} maxLength={300} placeholder="e.g. they asked for the extra day; short day before" className={`${inp} w-full mt-1`} style={field} /></label>}
           <div className="flex gap-3"><button onClick={() => pick(warn.c, true)} className="px-3 py-1 rounded text-sm text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Pick anyway</button><button onClick={() => setWarn(null)} className="text-sm" style={muted}>Don&apos;t</button></div>
         </div>
       )}
@@ -112,7 +118,7 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
 
   if (!data) return <section aria-label="Pick people" className="rounded-lg border p-4" style={card}><p className="text-sm m-0" style={muted}>Loading the people…</p></section>;
   const edit = data.canEdit;
-  const keep = (d: People) => setData(prev => ({ ...d, canEdit: prev?.canEdit ?? d.canEdit }));
+  const keep = (d: People) => setData(prev => ({ ...d, overrides: d.overrides ?? prev?.overrides, canEdit: prev?.canEdit ?? d.canEdit }));
 
   async function update(k: Pick, body: Record<string, unknown>) {
     setError(""); setNote("");
@@ -305,6 +311,17 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
             </div>
             {packable.length === 0 && <p className="text-xs m-0" style={muted}>Once people are confirmed you can send it to them.</p>}
             {dirty && <p className="text-xs m-0" style={muted}>Save your changes first, so the pack has the latest.</p>}
+          </div>
+        )}
+        {(data.overrides?.length ?? 0) > 0 && (
+          <div>
+            <h3 className="text-sm text-white font-semibold m-0 mb-1">Picked anyway</h3>
+            <p className="text-xs m-0 mb-1" style={muted}>People picked despite a safe-working warning, and why.</p>
+            <ul className="m-0 p-0 list-none text-xs space-y-1 max-h-60 overflow-y-auto">
+              {data.overrides!.map(o => (
+                <li key={o.id}><span style={muted}>{new Date(o.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span> <span className="text-white">{o.name}, {o.role}</span> <span className="text-yellow-200">{o.warnings.join("; ")}</span> <span style={muted}>· {o.reason ? `“${o.reason}”` : "no reason given"}{o.by ? ` · by ${o.by}` : ""}</span></li>
+              ))}
+            </ul>
           </div>
         )}
         <div>

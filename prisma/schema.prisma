@@ -10,6 +10,7 @@ datasource db {
 model User {
   crewEntry               Crew?                   @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
   crewTimesConfirmed      CrewPickTime[]          @relation("CrewPickTimeBy")
+  crewSafetyOverrides     CrewSafetyOverride[]    @relation("CrewSafetyOverrideBy")
   crewSelfBillsSigned     CrewSelfBillAgreement[] @relation("CrewSelfBillSignedBy")
   crewQualificationsAdded CrewQualification[]     @relation("CrewQualificationAddedBy")
   crewUnavailableAdded    CrewUnavailable[]       @relation("CrewUnavailableAddedBy")
@@ -5724,8 +5725,9 @@ model CrewPlan {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  picks    CrewPlanPick[]
-  messages CrewPlanMessage[]
+  picks           CrewPlanPick[]
+  messages        CrewPlanMessage[]
+  safetyOverrides CrewSafetyOverride[]
 
   @@index([productionId])
   @@index([hireId])
@@ -5767,6 +5769,25 @@ model CrewPlanPick {
   @@index([planId])
   @@index([crewId])
   @@index([userId])
+}
+
+// Replacing TeamTrack, stage 5b (7 Dec 2026): someone picked anyway despite a safe-working warning
+// (too long a day, too little rest, over the 48-hour average): who, what the warnings said, why, and by whom.
+model CrewSafetyOverride {
+  id        Int      @id @default(autoincrement())
+  planId    Int
+  plan      CrewPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  crewId    Int?
+  userId    Int? // staff picked
+  name      String // who was picked, as it read then
+  role      String
+  warnings  String // JSON list of the warning lines
+  reason    String?
+  byId      Int?
+  by        User?    @relation("CrewSafetyOverrideBy", fields: [byId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([planId])
 }
 
 // Replacing TeamTrack, stage 5a (7 Dec 2026): clocking in and out in the crew app, one record per

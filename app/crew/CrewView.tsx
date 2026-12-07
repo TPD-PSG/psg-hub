@@ -7,6 +7,8 @@ import { exportCrewPDF, exportCrewXLSX } from "@/lib/exports";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
 import CrewPayRates from "@/components/CrewPayRates";
+import CrewPayDays from "@/components/CrewPayDays";
+import { WORKER_TYPES, WORKS_FOR, type DirectoryType, type WorksFor } from "@/lib/crewCore";
 
 export type CrewMember = {
   id: number;
@@ -16,6 +18,8 @@ export type CrewMember = {
   email: string | null;
   company: string | null;
   isFreelance: boolean;
+  workerType?: string; // freelancer | crew (replacing TeamTrack, stage 0)
+  worksFor?: string; // psg | tws | both
   insuranceProvider: string | null;
   insurancePolicyNo: string | null;
   insuranceExpiry: string | null;
@@ -41,11 +45,14 @@ const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--ps
 
 const BLANK = {
   name: "", discipline: "Production Manager", phone: "", email: "",
-  company: "", isFreelance: true,
+  company: "", isFreelance: true, workerType: "freelancer" as DirectoryType, worksFor: "psg" as WorksFor,
   insuranceProvider: "", insurancePolicyNo: "", insuranceExpiry: "", insuranceCoverType: "",
   notes: "",
 };
 
+
+/** Freelancer or crew; older entries without a type fall back to the Freelance tick. */
+const typeOf = (m: CrewMember): DirectoryType => m.workerType === "crew" ? "crew" : m.workerType === "freelancer" ? "freelancer" : m.isFreelance ? "freelancer" : "crew";
 
 function isExpiringSoon(expiry: string | null) {
   if (!expiry) return false;
@@ -62,6 +69,7 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
   const [crew, setCrew] = useState<CrewMember[]>(initial ?? []);
   const [search, setSearch] = useState(initialSearch);
   const [filterDiscipline, setFilterDiscipline] = useState("All");
+  const [filterType, setFilterType] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [editMember, setEditMember] = useState<CrewMember | null>(null);
   const [form, setForm] = useState<typeof BLANK & { id?: number }>(BLANK);
@@ -96,6 +104,8 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
   function openEdit(m: CrewMember) {
     setForm({
       ...m,
+      workerType: (m.workerType === "crew" ? "crew" : m.workerType === "freelancer" ? "freelancer" : m.isFreelance ? "freelancer" : "crew") as DirectoryType,
+      worksFor: (m.worksFor === "tws" || m.worksFor === "both" ? m.worksFor : "psg") as WorksFor,
       phone: m.phone ?? "",
       email: m.email ?? "",
       company: m.company ?? "",
@@ -114,7 +124,8 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
   const filtered = crew.filter((m) => {
     const matchSearch = !search || m.name.toLowerCase().includes(search.toLowerCase()) || m.discipline.toLowerCase().includes(search.toLowerCase()) || (m.company ?? "").toLowerCase().includes(search.toLowerCase());
     const matchDiscipline = filterDiscipline === "All" || m.discipline === filterDiscipline;
-    return matchSearch && matchDiscipline;
+    const matchType = filterType === "all" || typeOf(m) === filterType || (filterType === "tws" && (m.worksFor === "tws" || m.worksFor === "both"));
+    return matchSearch && matchDiscipline && matchType;
   });
 
   const expiredCount = crew.filter((m) => isExpired(m.insuranceExpiry)).length;
@@ -144,6 +155,7 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
 
       {/* Standard pay by position: PSG staff only (it hides itself for anyone else) */}
       <CrewPayRates />
+      <CrewPayDays />
 
       {/* Insurance alerts */}
       {(expiredCount > 0 || expiringSoonCount > 0) && (
@@ -172,6 +184,12 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
         />
         <select className={inp + " w-auto"} style={inpStyle} value={filterDiscipline} onChange={(e) => setFilterDiscipline(e.target.value)}>
           {disciplines.map((d) => <option key={d}>{d}</option>)}
+        </select>
+        <select aria-label="Type" className={inp + " w-auto"} style={inpStyle} value={filterType} onChange={(e) => setFilterType(e.target.value)}>
+          <option value="all">Freelancers and crew</option>
+          <option value="freelancer">Freelancers only</option>
+          <option value="crew">Crew only</option>
+          <option value="tws">TWS people</option>
         </select>
       </div>
 
@@ -202,7 +220,8 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
                   <tr key={m.id} className="border-t hover:bg-white/5 transition-colors group" style={{ borderColor: "var(--psg-card-border)" }}>
                     <td className="px-4 py-3">
                       <Link href={`/crew/${m.id}`} className="font-medium text-white hover:underline">{m.name}</Link>
-                      {m.isFreelance && <span className="ml-2 text-xs px-1.5 py-0.5 rounded bg-white/10" style={{ color: "var(--psg-muted)" }}>Freelance</span>}
+                      <span className={`ml-2 text-xs px-1.5 py-0.5 rounded ${typeOf(m) === "crew" ? "bg-teal-900/50 text-teal-300" : "bg-white/10"}`} style={typeOf(m) === "crew" ? undefined : { color: "var(--psg-muted)" }}>{WORKER_TYPES[typeOf(m)]}</span>
+                      {m.worksFor && m.worksFor !== "psg" && <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-amber-900/40 text-amber-300">{m.worksFor === "tws" ? "TWS" : "PSG + TWS"}</span>}
                     </td>
                     <td className="px-4 py-3" style={{ color: "var(--psg-muted)" }}>{m.discipline}</td>
                     <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>
@@ -264,13 +283,19 @@ export default function CrewView({ initial, initialSearch = "" }: { initial: Cre
                     <input type="email" className={inp} style={inpStyle} value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
                   </F>
                   <F label="Company">
-                    <input className={inp} style={inpStyle} value={form.company} onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))} placeholder="Leave blank if freelance" />
+                    <input className={inp} style={inpStyle} value={form.company} onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))} placeholder="If they work through a company" />
                   </F>
-                  <F label="">
-                    <label className="flex items-center gap-2 mt-6 text-sm text-white cursor-pointer">
-                      <input type="checkbox" checked={form.isFreelance} onChange={(e) => setForm((f) => ({ ...f, isFreelance: e.target.checked }))} />
-                      Freelance
-                    </label>
+                  <F label="Type">
+                    <select aria-label="Type" className={inp} style={inpStyle} value={form.workerType} onChange={(e) => setForm((f) => ({ ...f, workerType: e.target.value as DirectoryType, isFreelance: e.target.value === "freelancer" }))}>
+                      <option value="freelancer">Freelancer</option>
+                      <option value="crew">Crew</option>
+                    </select>
+                    <p className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>{form.workerType === "crew" ? "Self-billed by the Hub on crew pay days. No hotel unless agreed." : "Invoices us against a PO. Hotels booked by PSG."}</p>
+                  </F>
+                  <F label="Works for">
+                    <select aria-label="Works for" className={inp} style={inpStyle} value={form.worksFor} onChange={(e) => setForm((f) => ({ ...f, worksFor: e.target.value as WorksFor }))}>
+                      {(Object.keys(WORKS_FOR) as WorksFor[]).map(k => <option key={k} value={k}>{WORKS_FOR[k]}</option>)}
+                    </select>
                   </F>
                 </div>
               </div>

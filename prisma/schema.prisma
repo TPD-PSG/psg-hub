@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  crewEntry           Crew?                @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
   invoicesVoided      CompanyInvoice[]     @relation("InvoiceVoidedBy")
   invoiceHistory      InvoiceHistory[]     @relation("InvoiceHistoryBy")
   tendersLed          Tender[]             @relation("TenderLead")
@@ -462,20 +463,28 @@ model HotelBooking {
 }
 
 model Crew {
-  id                 Int       @id @default(autoincrement())
+  id                 Int            @id @default(autoincrement())
   name               String
   discipline         String
   phone              String?
   email              String?
   company            String?
-  isFreelance        Boolean   @default(true)
+  isFreelance        Boolean        @default(true)
   insuranceProvider  String?
   insurancePolicyNo  String?
   insuranceExpiry    DateTime?
   insuranceCoverType String?
   notes              String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  // Replacing TeamTrack, stage 0 (7 Dec 2026): one record for freelancers and crew.
+  // workerType: freelancer (invoices PSG against a PO, hotels booked) | crew (self-billed, no hotel).
+  // isFreelance is kept in step (freelancer = true) for older screens and exports.
+  workerType         String         @default("freelancer")
+  worksFor           String         @default("psg") // psg | tws | both
+  userId             Int?           @unique // their Hub login, when they have one (crew app, stage 3)
+  user               User?          @relation("CrewLogin", fields: [userId], references: [id], onDelete: SetNull)
+  staffProfiles      StaffProfile[] // TWS staff profiles linked to this person (TWS stage)
 
   productions   ProductionCrew[]
   hotelBookings HotelBooking[]
@@ -2518,6 +2527,9 @@ model StaffProfile {
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
   deliveryCrew        DeliveryCrew[]
+  // Replacing TeamTrack: the PSG crew directory entry for the same person, when linked (TWS stage)
+  crewId              Int?
+  crew                Crew?               @relation(fields: [crewId], references: [id], onDelete: SetNull)
   availability        StaffAvailability[]
   bookings            BuildStaff[]
 

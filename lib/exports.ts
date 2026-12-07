@@ -237,16 +237,18 @@ export async function exportScheduleXLSX(productionName: string, events: Schedul
 
 // ── Crew ─────────────────────────────────────────────────────────────────────
 
-type CrewRow = { name: string; discipline: string; phone: string | null; email: string | null; company: string | null; isFreelance: boolean; insuranceProvider: string | null; insurancePolicyNo: string | null; insuranceExpiry: string | null; insuranceCoverType: string | null };
+// Freelancer or crew (replacing TeamTrack, stage 0); older rows fall back to the Freelance tick
+const crewType = (c: { isFreelance: boolean; workerType?: string }) => c.workerType === "crew" ? "Crew" : c.workerType === "freelancer" ? "Freelancer" : c.isFreelance ? "Freelancer" : "Crew";
+type CrewRow = { name: string; discipline: string; phone: string | null; email: string | null; company: string | null; isFreelance: boolean; workerType?: string; insuranceProvider: string | null; insurancePolicyNo: string | null; insuranceExpiry: string | null; insuranceCoverType: string | null };
 
 export async function exportCrewPDF(title: string, crew: CrewRow[], productionLogoUrl?: string | null) {
   const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), productionLogoUrl ? fetchLogoAsset(productionLogoUrl) : Promise.resolve(null)]);
   const doc = basePDF(`Crew — ${title}`, `Exported ${fmtDate(new Date().toISOString())}`, logo, prodLogo ?? undefined);
   autoTable(doc, {
     startY: 32,
-    head: [["Name", "Discipline", "Freelance", "Phone", "Email", "Company", "Ins. Provider", "Policy No.", "Expiry", "Cover Type"]],
+    head: [["Name", "Discipline", "Type", "Phone", "Email", "Company", "Ins. Provider", "Policy No.", "Expiry", "Cover Type"]],
     body: crew.map((c) => [
-      c.name, c.discipline, c.isFreelance ? "Yes" : "No",
+      c.name, c.discipline, crewType(c),
       c.phone ?? "", c.email ?? "", c.company ?? "",
       c.insuranceProvider ?? "", c.insurancePolicyNo ?? "",
       c.insuranceExpiry ? fmtDate(c.insuranceExpiry) : "",
@@ -263,9 +265,9 @@ export async function exportCrewPDF(title: string, crew: CrewRow[], productionLo
 export async function exportCrewXLSX(title: string, crew: CrewRow[]) {
   const wb = new ExcelJS.Workbook();
   addSheet(wb, "Crew", [
-    ["Name", "Discipline", "Freelance", "Phone", "Email", "Company", "Insurance Provider", "Policy No.", "Insurance Expiry", "Cover Type"],
+    ["Name", "Discipline", "Type", "Phone", "Email", "Company", "Insurance Provider", "Policy No.", "Insurance Expiry", "Cover Type"],
     ...crew.map((c) => [
-      c.name, c.discipline, c.isFreelance ? "Yes" : "No",
+      c.name, c.discipline, crewType(c),
       c.phone ?? "", c.email ?? "", c.company ?? "",
       c.insuranceProvider ?? "", c.insurancePolicyNo ?? "",
       c.insuranceExpiry ? fmtDate(c.insuranceExpiry) : "",

@@ -11,7 +11,10 @@ const PRODUCTION_AREAS = [
   "/api/hs-documents", "/api/tour-stops", "/api/events",
 ];
 const RULES: Rule[] = [
-  { prefixes: ["/api/crew", "/api/staff-assignments", "/api/budget-reallocation", "/api/haulage"], write: ["productions"], staff: true },
+  // The crew directory and crew pay days: the Crew area (replacing TeamTrack, 7 Dec 2026). Productions can still
+  // read it, to pick people for a show.
+  { prefixes: ["/api/crew"], write: ["crew"], read: ["crew", "productions"], staff: true },
+  { prefixes: ["/api/staff-assignments", "/api/budget-reallocation", "/api/haulage"], write: ["productions"], staff: true },
   { prefixes: PRODUCTION_AREAS, write: ["productions"] },
   { prefixes: ["/api/bd-tasks", "/api/opportunities"], write: ["bd"] },
   // Quotes and jobs: BD work, PSG staff only (the routes check staff too)

@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-foundation",
+  "shippedAt": "2026-12-07T00:00:00Z",
+  "area": "productions",
+  "title": "Crew: freelancer or crew, and crew pay days",
+  "summary": "Everyone in the crew directory is now a Freelancer (invoices us against a PO, hotels booked) or Crew (self-billed by the Hub, no hotel), shown by their name, with who they work for: PSG, TWS or both. Filter the list by type or TWS people. The page also shows the next crew pay days (1st and 3rd Friday, moved to the day before for a bank holiday) and which shifts each one takes. Changing the crew directory now needs the new Crew area in Admin › Users; everyone who had Productions has it. This is the first step of replacing TeamTrack.",
+  "link": "/crew"
+ },
+ {
   "key": "venue-supplier-places",
   "shippedAt": "2026-12-06T00:00:00Z",
   "area": "productions",

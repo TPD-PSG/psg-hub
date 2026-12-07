@@ -29,6 +29,7 @@ const DEFAULT_HIDDEN_BY_ROLE: Record<string, string[]> = {
 const MODULES = [
   { key: "bd", label: "Business Dev" },
   { key: "productions", label: "Productions" },
+  { key: "crew", label: "Crew" }, // booking crew, the crew directory, rates and crew pay (replacing TeamTrack, 7 Dec 2026)
   { key: "venues", label: "Venues" },
   { key: "tasks", label: "Tasks" },
   { key: "property", label: "Property" },

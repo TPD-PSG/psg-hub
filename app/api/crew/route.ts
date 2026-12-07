@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { typeFields } from "@/lib/crewCore";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
 
 export async function GET() {
@@ -23,6 +24,8 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const bad = missing(body, { name: "Add their name", discipline: "Pick their department" });
   if (bad) return bad;
+  const types = typeFields(body, true);
+  if ("error" in types) return NextResponse.json({ error: types.error }, { status: 400 });
   const member = await prisma.crew.create({
     data: {
       name:                body.name,
@@ -30,7 +33,7 @@ export async function POST(req: NextRequest) {
       phone:               body.phone || null,
       email:               body.email || null,
       company:             body.company || null,
-      isFreelance:         body.isFreelance ?? true,
+      ...types,
       insuranceProvider:   body.insuranceProvider || null,
       insurancePolicyNo:   body.insurancePolicyNo || null,
       insuranceExpiry:     (toDate(body.insuranceExpiry) ?? null),

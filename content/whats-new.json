@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-app-me",
+  "shippedAt": "2026-12-08T05:00:00Z",
+  "area": "productions",
+  "title": "The crew app: tickets and days off",
+  "summary": "In the crew app, Me now lists each person's tickets with when each runs out (amber within 60 days, red once it has). They can add a ticket with a photo or PDF of the card, and it shows on their crew profile straight away. They can also add the days they can't work, so they aren't offered work on them. If they're already booked or pencilled on any of those days, they're told and the booking's PM gets a notification. They can remove what they added; anything the office added stays.",
+  "link": "/crew"
+ },
+ {
   "key": "crew-app-earnings-expenses",
   "shippedAt": "2026-12-08T04:00:00Z",
   "area": "productions",

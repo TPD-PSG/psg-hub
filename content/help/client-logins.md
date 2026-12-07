@@ -45,7 +45,7 @@ A variation is extra or changed work priced after the quote. The client sees eac
 - Click **Approve** with the variation number, such as **Approve V1**, or
 - click **Decline**, say why, and click **Decline** again.
 
-**Download as PDF** saves a copy. Once decided, it shows who approved or declined it and when. If the team recorded the answer for them, it says so.
+**Download as PDF** saves a copy, with the build's project logo on it. Once decided, it shows who approved or declined it and when. If the team recorded the answer for them, it says so.
 
 ## Reporting a repair
 

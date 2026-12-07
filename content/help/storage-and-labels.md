@@ -44,7 +44,7 @@ Search by piece, build, client or location. Use **In store**, **Gone out** or **
 
 ## Printing QR labels
 
-Click **Print QR labels** on the Storage page to label the pieces shown, or on a build's storage card to label that build's pieces. There is one label per item, so a piece ×6 gives six labels marked "1 of 6" and so on, 8 to an A4 sheet. Each label has the QR code, piece name, build, client and size. Click **Print labels** to print them.
+Click **Print QR labels** on the Storage page to label the pieces shown, or on a build's storage card to label that build's pieces. There is one label per item, so a piece ×6 gives six labels marked "1 of 6" and so on, 8 to an A4 sheet. Each label has the QR code, piece name, build, client and size, and the build's project logo. Click **Print labels** to print them.
 
 ## Scanning a label
 

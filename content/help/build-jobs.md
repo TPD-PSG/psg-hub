@@ -5,6 +5,10 @@ section: The Workshop Stoke
 order: 2
 paths: /spaces/*/jobs/*
 ---
+## The project logo
+
+At the top of the page, **Project logo** shows the show's logo. **Upload** adds it (JPEG, PNG or WebP, under 10 MB), **Change** swaps it and **Remove** takes it off. Without one, the build uses its production's logo, if the production has one. It goes on the build's quotes, variations and collection pack, and on its scenery and QR labels. It isn't on purchase orders.
+
 ## The stage band
 
 At the top is a row of the build's 11 stages, from Quote to Delivery, showing which are complete, under way or not started. A build can be in several stages at once. Click a stage to open its own page, where you start it, mark it complete or reopen it, and do that stage's work. The build's project manager is chosen here too. See [The Workshop Stoke space](/help/tws-space) for what happens at each stage.
@@ -37,7 +41,7 @@ In **Materials & purchase orders**, click **Order from the estimates** to raise 
 
 ## Collection or delivery
 
-The dark **Collection** or **Delivery** card shows the due-out date. Click **Edit** to change dates, method and haulier notes. Add ready-to-collect checks, or click **+ Add the standard ready-to-collect checks**. **Collection pack (PDF)** makes a load list with weights, FR certificates, drawings and the checks.
+The dark **Collection** or **Delivery** card shows the due-out date. Click **Edit** to change dates, method and haulier notes. Add ready-to-collect checks, or click **+ Add the standard ready-to-collect checks**. **Collection pack (PDF)** makes a load list with weights, FR certificates, drawings and the checks, with the build's project logo at the top.
 
 ## FR certificates
 
@@ -45,7 +49,7 @@ In **FR certificates**, click **+ Add a certificate** and upload it with what it
 
 ## Quote vs actual and variations
 
-Only people who can see money see these. **Quote vs actual** shows price, spend and margin, and **Quote this build** (see [TWS quotes](/help/tws-quotes)). **Variations** price extra work after the quote. Click **+ New variation**, add lines, then **Send to client**. The client approves or declines in My builds, or an admin records their answer. Approved variations add to the price.
+Only people who can see money see these. **Quote vs actual** shows price, spend and margin, and **Quote this build** (see [TWS quotes](/help/tws-quotes)). **Variations** price extra work after the quote. Click **+ New variation**, add lines, then **Send to client**. The client approves or declines in My builds, or an admin records their answer. Approved variations add to the price. A variation's PDF carries the build's project logo.
 
 ## End of build recap and Lessons
 

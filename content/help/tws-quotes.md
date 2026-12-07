@@ -56,6 +56,7 @@ Until the quote is accepted, these parts are pencilled in. When it is accepted, 
 TWS quotes print in TWS branding as a Sales Quote:
 
 - a letterhead with the TWS logo, address and phone, and the number and title on the right
+- the build's project logo in the letterhead, when the quote is linked to a build that has one (see [The project logo](/help/tws-space))
 - **Client** and **Ship To** boxes, then boxes for Sales Person, Customer PO, Terms, Sales Tax, Date, Due Date, Shipping Method and Valid Until
 - lines grouped by section, with a total under each
 - subtotal, VAT and total, then terms, with page numbers at the foot

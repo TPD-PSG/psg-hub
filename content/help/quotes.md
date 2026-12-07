@@ -32,7 +32,7 @@ If you type a material that isn't in stock and the quote is for a company with a
 
 ## The PDF
 
-Under **On the client's PDF**, choose **One price per item** or **Full breakdown**, with optional section subtotals. **Preview** shows it on screen; **PDF for client** downloads it. A quote for a company with its own Hub space uses that company's **Sales Quote** layout. Otherwise it uses the PSG layout.
+Under **On the client's PDF**, choose **One price per item** or **Full breakdown**, with optional section subtotals. **Preview** shows it on screen; **PDF for client** downloads it. A quote for a company with its own Hub space uses that company's **Sales Quote** layout, with the build's project logo when the quote is linked to a build that has one. Otherwise it uses the PSG layout.
 
 ## Statuses
 

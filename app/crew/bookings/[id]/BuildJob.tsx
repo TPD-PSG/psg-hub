@@ -18,6 +18,7 @@ import {
 } from "@/lib/crewPlanCore";
 import { STATUS_CHIP } from "../BookingsView";
 import PickPeople from "./PickPeople";
+import WorkedTimes from "./WorkedTimes";
 import { useCrewHref } from "@/components/CrewBase";
 
 type Ref = { id: number; name: string } | null;
@@ -51,12 +52,12 @@ function detailsOf(p: Plan): Details {
 }
 
 function Steps({ template }: { template: boolean }) {
-  const steps = template ? ["Template details", "Crew plan"] : ["Job details", "Crew plan", "Pick people", "Send"];
+  const steps = template ? ["Template details", "Crew plan"] : ["Job details", "Crew plan", "Pick people", "Send", "Worked times"];
   return (
     <ol className="flex flex-wrap gap-x-5 gap-y-2 m-0 p-0 list-none text-sm" aria-label="Steps">
       {steps.map((s, i) => (
         <li key={s} className="flex items-center gap-2 text-white">
-          <span className="w-6 h-6 rounded-full border flex items-center justify-center text-xs" style={{ borderColor: "#93c5fd" }}>{i + 1}</span>{i >= 2 ? <a href="#people" className="hover:underline">{s}</a> : s}
+          <span className="w-6 h-6 rounded-full border flex items-center justify-center text-xs" style={{ borderColor: "#93c5fd" }}>{i + 1}</span>{i >= 2 ? <a href={s === "Worked times" ? "#times" : "#people"} className="hover:underline">{s}</a> : s}
         </li>
       ))}
     </ol>
@@ -422,6 +423,9 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
         <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
           <PickPeople key={plan.updatedAt} planId={plan.id} content={plan.content} dirty={dirty} cancelled={plan.status === "cancelled"} />
         </div>
+      )}
+      {!tpl && plan.status !== "cancelled" && (
+        <WorkedTimes key={`t${plan.updatedAt}`} planId={plan.id} />
       )}
     </div>
   );

@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { crewUi } from "../CrewAppShell";
+import CheckTimes from "../CheckTimes";
 
 type Job = { pickId: number; job: string; role: string; status: string; days: string[]; dayRate: number | null; amount: number | null; payDays: string[]; done: boolean };
 type Data = {
@@ -62,6 +63,8 @@ export default function EarningsPage() {
           <p style={{ margin: 0, fontSize: 14, color: "#3f434a" }}>We pay crew on the first and third Friday of each month. This run covers shifts from {day(d.next.shiftsFrom)} to {day(d.next.shiftsTo)}, once their times are confirmed.</p>
         </section>
       )}
+
+      <CheckTimes showSent />
 
       <section aria-label="By job" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <p style={crewUi.label}>By job</p>

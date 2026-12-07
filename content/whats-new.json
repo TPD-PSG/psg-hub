@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-worked-times",
+  "shippedAt": "2026-12-08T06:00:00Z",
+  "area": "productions",
+  "title": "Worked times on crew bookings",
+  "summary": "After each day on a crew booking, the people booked check their times in the crew app: Times are right, or Query with what they actually worked and why (the PM gets a notification). On the booking, a new 4 · Worked times section shows each person's days as not sent yet, agreed, queried or confirmed. The PM confirms a day (changing the times if need be) or every agreed day at once; that counts as the approval for pay. When every day someone worked is confirmed, they move to Times confirmed, ready for self-billing.",
+  "link": "/crew/bookings"
+ },
+ {
   "key": "dates-in-order",
   "shippedAt": "2026-12-08T02:00:00Z",
   "area": "productions",

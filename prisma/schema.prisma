@@ -9,6 +9,7 @@ datasource db {
 
 model User {
   crewEntry               Crew?                @relation("CrewLogin") // Replacing TeamTrack: their crew directory entry
+  crewTimesConfirmed      CrewPickTime[]       @relation("CrewPickTimeBy")
   crewQualificationsAdded CrewQualification[]  @relation("CrewQualificationAddedBy")
   crewUnavailableAdded    CrewUnavailable[]    @relation("CrewUnavailableAddedBy")
   crewPrivateUpdated      CrewPrivate[]        @relation("CrewPrivateBy")
@@ -5737,10 +5738,35 @@ model CrewPlanPick {
   updatedAt   DateTime          @updatedAt
   messages    CrewPlanMessage[]
   expenses    CrewExpense[]
+  times       CrewPickTime[]
 
   @@index([planId])
   @@index([crewId])
   @@index([userId])
+}
+
+// Replacing TeamTrack, stage 4b part 1 (7 Dec 2026): what someone worked on one day of their place.
+// They agree the booked times or query them in the crew app; the PM confirms (the approval for pay).
+model CrewPickTime {
+  id            Int          @id @default(autoincrement())
+  pickId        Int
+  pick          CrewPlanPick @relation(fields: [pickId], references: [id], onDelete: Cascade)
+  date          String // YYYY-MM-DD
+  call          String // HH:MM
+  end           String
+  splitCall     String?
+  splitEnd      String?
+  status        String // agreed | queried | confirmed
+  note          String? // why they queried it
+  sentAt        DateTime?
+  confirmedById Int?
+  confirmedBy   User?        @relation("CrewPickTimeBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+  confirmedAt   DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([pickId, date])
+  @@index([status])
 }
 
 // Stage 2b: every message about a crew booking, for its sent log: who it went to, how, and what.

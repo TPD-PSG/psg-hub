@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/quoteData";
-import { indexFolders, lastIndexed, libraryLink, linkVenue, oneDriveConfigured, setLibraryLink, suggestions } from "@/lib/venueOneDrive";
+import { indexFolders, lastIndexed, libraryLink, linkVenue, oneDriveConfigured, setLibraryLink, suggestions, syncAllFrom } from "@/lib/venueOneDrive";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -21,12 +21,18 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const b = await req.json().catch(() => ({})) as { action?: string; pairs?: unknown };
+  const b = await req.json().catch(() => ({})) as { action?: string; pairs?: unknown; after?: unknown };
   const who = await requireStaff();
   if ("error" in who) return who.error;
   if (b.action === "index") {
     if (!oneDriveConfigured()) return NextResponse.json({ error: "The Hub's Microsoft 365 app isn't set up" }, { status: 400 });
     try { return NextResponse.json(await indexFolders()); } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 }); }
+  }
+  if (b.action === "syncAll") {
+    // Sync now for every linked venue, a batch at a time: { after } is the last venue id done
+    if (!oneDriveConfigured()) return NextResponse.json({ error: "The Hub's Microsoft 365 app isn't set up" }, { status: 400 });
+    const after = Number.isInteger(b.after) ? (b.after as number) : 0;
+    return NextResponse.json(await syncAllFrom(after));
   }
   if (b.action === "confirm") {
     // Confirm suggestions: [{ venueId, itemId }], up to 500 at a time

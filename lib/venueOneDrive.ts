@@ -190,8 +190,8 @@ export async function syncVenue(venueId: number): Promise<{ added: number; updat
 }
 
 /**
- * The background run: read the folders again once a day, then bring linked venues up to date (each at
- * most every 6 hours), for up to `budgetMs`. Says how many venues are still waiting.
+ * The background run: read the folders again once a day, then bring linked venues up to date (each when
+ * it's due, every 30 minutes), for up to `budgetMs`. Says how many venues are still waiting.
  */
 export async function runSync(budgetMs = 50_000) {
   const start = Date.now();
@@ -209,4 +209,22 @@ export async function runSync(budgetMs = 50_000) {
     if ("error" in r) failed++; else synced++;
   }
   return { indexed, synced, failed, waiting: due.length - synced - failed };
+}
+
+/**
+ * Sync now for every linked venue (Venues › Sync all now): venues in id order after `afterId`, for up to
+ * `budgetMs`. The page calls again with `lastId` until `remaining` is 0, so each venue is tried once.
+ */
+export async function syncAllFrom(afterId: number, budgetMs = 45_000) {
+  const start = Date.now();
+  const all = await prisma.venue.findMany({ where: { oneDriveItemId: { not: null } }, select: { id: true }, orderBy: { id: "asc" } });
+  const todo = all.filter(v => v.id > afterId);
+  let synced = 0, failed = 0, changed = 0, lastId = afterId;
+  for (const v of todo) {
+    if (Date.now() - start > budgetMs) break;
+    const r = await syncVenue(v.id);
+    if ("error" in r) failed++; else { synced++; changed += r.added + r.updated + r.removed; }
+    lastId = v.id;
+  }
+  return { total: all.length, done: all.length - todo.length + synced + failed, synced, failed, changed, lastId, remaining: todo.filter(v => v.id > lastId).length };
 }

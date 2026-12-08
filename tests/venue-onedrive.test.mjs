@@ -77,6 +77,7 @@ export default () => run("venue-onedrive", async ({ db, users, login, anon, resu
     ok(bad.linked === 0 && bad.errors?.length === 1, "one folder can't be linked to two venues");
     ok((await a(`/api/venues/${v2.id}/onedrive`, { method: "POST", body: JSON.stringify({ action: "link", itemId: `${tag}-2` }) })).status === 200, "a venue is linked from its Documents tab");
     ok((await a(`/api/venues/${v2.id}/onedrive`, { method: "POST", body: JSON.stringify({ action: "sync" }) })).status === 400, "Sync now says the Microsoft 365 app isn't set up");
+    ok((await a("/api/venues/onedrive", { method: "POST", body: JSON.stringify({ action: "syncAll", after: 0 }) })).status === 400 && (await m("/api/venues/onedrive", { method: "POST", body: JSON.stringify({ action: "syncAll" }) })).status === 403, "Sync all now: Microsoft 365 app not set up; staff without Venues can't");
 
     // A copied file can't be removed in the Hub; unlinking takes the copies away and leaves uploads
     const copied = await db.venueDocument.create({ data: { venueId: v2.id, name: "Spec.pdf", mime: "application/pdf", file: Buffer.from("%PDF").toString("base64"), sourceItemId: `${tag}-file`, sourceFolder: "1. Plans", sourceUrl: "https://example.test/file" } });

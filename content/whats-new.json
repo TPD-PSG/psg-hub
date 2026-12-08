@@ -3,8 +3,8 @@
   "key": "venue-onedrive-every-30-minutes",
   "shippedAt": "2026-12-10T01:00:00Z",
   "area": "productions",
-  "title": "Venue documents from OneDrive now refresh every 30 minutes",
-  "summary": "Linked venues' Documents tabs now pick up files added, changed or removed in the OneDrive venue library within about half an hour, instead of every few hours. Sync now on a venue still brings changes over straight away."
+  "title": "Venue documents from OneDrive: every 30 minutes, or Sync all now",
+  "summary": "Linked venues' Documents tabs now pick up files added, changed or removed in the OneDrive venue library within about half an hour, instead of every few hours. Sync all now at the top of Venues brings every linked venue up to date straight away, showing how far it's got; Sync now on a venue still does just that one."
  },
  {
   "key": "venue-onedrive-documents",

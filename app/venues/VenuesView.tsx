@@ -6,6 +6,7 @@ import VenueDirectory from "./VenueDirectory";
 import VenueSuggestions from "./VenueSuggestions";
 import VenueOneDrive from "./VenueOneDrive";
 import VenueOneDriveLinks from "./VenueOneDriveLinks";
+import VenueOneDriveSyncAll from "./VenueOneDriveSyncAll";
 import { CONTACT_ROLES, DOC_KINDS, PERFORMANCE_TYPES, PLACE_TYPES, isPlace } from "@/lib/venueDirectoryCore";
 
 type VenueContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null };
@@ -490,6 +491,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
             </button>
           )}
           <button onClick={() => setShowOneDrive(true)} className="px-3 py-2 rounded text-sm font-medium" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>OneDrive folders</button>
+          <VenueOneDriveSyncAll onDone={() => { if (selected) reloadDocs(); }} />
           <button onClick={() => { setEditVenue(null); setVenueForm(BLANK_VENUE); setShowForm(true); }} className="px-4 py-2 rounded font-medium text-white text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>+ Add Venue</button>
         </div>
       </div>

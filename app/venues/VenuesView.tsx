@@ -7,7 +7,7 @@ import VenueSuggestions from "./VenueSuggestions";
 import VenueOneDrive from "./VenueOneDrive";
 import VenueOneDriveLinks from "./VenueOneDriveLinks";
 import VenueOneDriveSyncAll from "./VenueOneDriveSyncAll";
-import { CONTACT_ROLES, DOC_KINDS, PERFORMANCE_TYPES, PLACE_TYPES, isPlace } from "@/lib/venueDirectoryCore";
+import { CONTACT_ROLES, DOC_KINDS, PERFORMANCE_TYPES, PLACE_TYPES, groupDocs, isPlace } from "@/lib/venueDirectoryCore";
 
 type VenueContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null };
 type TechSpecs = {
@@ -814,9 +814,10 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                 <div className="p-4 space-y-3">
                   <VenueOneDrive venueId={selected.id} onSynced={reloadDocs} />
                   <input ref={docsRef} type="file" className="hidden" onChange={e => { if (e.target.files?.[0]) { uploadDoc(e.target.files[0]); e.target.value = ""; } }} />
-                  {docs.length > 0 && (
-                    <div className="space-y-1">
-                      {docs.map(doc => {
+                  {groupDocs(docs).map(group => (
+                    <div key={group.title} className="space-y-1">
+                      <p className="text-xs font-semibold uppercase tracking-wide pt-1" style={{ color: "var(--psg-muted)" }}>{group.title} <span className="font-normal">({group.docs.length})</span></p>
+                      {group.docs.map(doc => {
                         const icon = doc.mime === "application/pdf" ? "📄"
                           : doc.mime.startsWith("image/") ? "🖼️"
                           : doc.mime.startsWith("video/") ? "🎬"
@@ -866,7 +867,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                         );
                       })}
                     </div>
-                  )}
+                  ))}
                   {docsUploading && docsPct !== null && <UploadProgress pct={docsPct} label="Uploading…" />}
                   <div
                     onDragOver={e => { e.preventDefault(); setDocsDrag(true); }}

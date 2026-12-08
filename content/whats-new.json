@@ -1,5 +1,12 @@
 [
  {
+  "key": "venue-documents-in-sections",
+  "shippedAt": "2026-12-10T04:00:00Z",
+  "area": "productions",
+  "title": "Venue documents in sections",
+  "summary": "A venue's Documents tab now lists the tech spec first, then ground plans and sections, then everything else grouped by type, so the key drawings are always at the top."
+ },
+ {
   "key": "venue-documents-ai-read",
   "shippedAt": "2026-12-10T03:00:00Z",
   "area": "productions",

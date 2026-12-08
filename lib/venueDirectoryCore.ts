@@ -23,6 +23,23 @@ export const DOC_KINDS: [string, string][] = [
 // Supplier places (Toby, 6 Dec 2026): workshops, warehouses and suppliers' yards share the directory so Night Run can
 // collect from and deliver to them. They have get-in, safety and green details but no stage, rigging or dressing rooms,
 // and only Night Run sees them (x-over and Stagecycle get performance venues only).
+/** The Documents tab in sections (Toby, 8 Dec 2026): tech spec first, then ground plans and sections, then the
+ * rest, grouped by type in DOC_KINDS order. Empty sections are left out. */
+export const DOC_GROUPS: { title: string; kinds: string[] | null }[] = [
+  { title: "Tech spec", kinds: ["tech_spec"] },
+  { title: "Ground plans and sections", kinds: ["ground_plan", "section"] },
+  { title: "Other documents", kinds: null },
+];
+export function groupDocs<D extends { kind?: string | null; name: string }>(docs: D[]): { title: string; docs: D[] }[] {
+  const rank = (k: string | null | undefined) => { const i = DOC_KINDS.findIndex(([v]) => v === (k ?? "other")); return i < 0 ? DOC_KINDS.length : i; };
+  const claimed = new Set(DOC_GROUPS.flatMap(g => g.kinds ?? []));
+  return DOC_GROUPS.map(g => ({
+    title: g.title,
+    docs: docs.filter(d => g.kinds ? g.kinds.includes(d.kind ?? "other") : !claimed.has(d.kind ?? "other"))
+      .map((d, i) => ({ d, i })).sort((a, b) => rank(a.d.kind) - rank(b.d.kind) || a.i - b.i).map(x => x.d),
+  })).filter(g => g.docs.length);
+}
+
 export const PERFORMANCE_TYPES = ["theatre", "arena", "outdoor", "club", "conference", "hotel", "other"];
 export const PLACE_TYPES = ["workshop", "warehouse", "supplier"];
 export const ALL_VENUE_TYPES = [...PERFORMANCE_TYPES, ...PLACE_TYPES];

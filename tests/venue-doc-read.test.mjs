@@ -51,5 +51,12 @@ export default async () => {
   ok(readable("Spec.pdf", "application/pdf") === "pdf" && readable("Spec.docx", "x") === "word" && readable("Hanging Plot.xlsx", "x") === "sheet" && readable("dock.jpg", "image/jpeg") === "image", "PDF, Word, spreadsheets and photos are read");
   ok(readable("plan.dwg", "image/vnd.dwg") === null && readable("old.doc", "application/msword") === null && readable("walk.mp4", "video/mp4") === null, "drawings, old Word files and videos aren't");
   ok(summary(12, 2, 0) === "12 cells, 2 contacts" && summary(1, 0, 3) === "1 cell, 3 tech spec lines" && summary(0, 0, 0) === "Nothing new", "what a read did, in words");
+  // The Documents tab in sections (Toby, 8 Dec): tech spec, then ground plans and sections, then the rest by type
+  const { groupDocs } = await import("../lib/venueDirectoryCore.ts");
+  const g = groupDocs([{ name: "Parking.pdf", kind: "parking" }, { name: "GP.pdf", kind: "ground_plan" }, { name: "Spec.pdf", kind: "tech_spec" }, { name: "Notes.pdf" },
+    { name: "Section.pdf", kind: "section" }, { name: "Plot.xlsx", kind: "flying" }, { name: "Old GP.pdf", kind: "ground_plan" }]);
+  ok(g.map(x => x.title).join("|") === "Tech spec|Ground plans and sections|Other documents", "sections in order: tech spec, ground plans and sections, others");
+  ok(g[1].docs.map(d => d.name).join(",") === "GP.pdf,Old GP.pdf,Section.pdf" && g[2].docs.map(d => d.name).join(",") === "Plot.xlsx,Parking.pdf,Notes.pdf", "within a section, by type, then as listed; no type counts as Other");
+  ok(groupDocs([{ name: "a", kind: "lighting" }]).length === 1 && groupDocs([]).length === 0, "empty sections aren't shown");
   return results;
 };

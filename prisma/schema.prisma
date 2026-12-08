@@ -466,6 +466,7 @@ model Hotel {
   hireCosts RentalHireCost[] // rooms booked for hires (Rentals & Crew)
   postcode  String? // crew booking accommodation (8 Dec 2026)
   vanParking Boolean? // can a van park there (null: not known)
+  googlePlaceId String? @unique // added from Google (8 Dec 2026): the same place isn't added twice
   crewAccommodations CrewAccommodation[]
 }
 

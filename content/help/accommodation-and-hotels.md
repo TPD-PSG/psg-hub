@@ -11,9 +11,10 @@ Open **Hotels** from the main menu to see every hotel the Hub knows about. Searc
 
 ### Adding a hotel
 
-1. Click **+ Add Hotel**.
-2. Enter the **Name**, and add the **City**, **Phone**, **Address**, **Email**, **Website** and any **Notes**.
-3. Click **Add Hotel**.
+There are two buttons at the top right, like TeamTrack:
+
+- **The map pin with a +** finds the hotel on Google. Type the hotel and town (for example Premier Inn Wimbledon), press **Search** and pick it. The form opens with its name, address, town, postcode, phone and website filled in: check them, add anything else and click **Add Hotel**. A hotel already added from Google isn't added twice.
+- **The plain +** adds one yourself: enter the **Name**, and add the **City**, **Phone**, **Address**, **Postcode**, **Email**, **Website** and any **Notes**, then click **Add Hotel**.
 
 Use **Edit** to change a hotel. **Delete** removes the hotel and all its bookings on every production, so check first.
 

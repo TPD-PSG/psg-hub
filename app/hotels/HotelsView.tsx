@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
+import GoogleHotelSearch, { AddHotelButtons } from "@/components/GoogleHotelSearch";
+import type { PlaceHotel } from "@/lib/googlePlacesCore";
 
 export type Hotel = {
   id: number;
@@ -25,7 +27,8 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
   const [hotels, setHotels] = useState<Hotel[]>(initial ?? []);
   const [showForm, setShowForm] = useState(false);
   const [editHotel, setEditHotel] = useState<Hotel | null>(null);
-  const [form, setForm] = useState<typeof BLANK & { id?: number }>(BLANK);
+  const [form, setForm] = useState<typeof BLANK & { id?: number; googlePlaceId?: string }>(BLANK);
+  const [finding, setFinding] = useState(false); // the pin +: find it on Google (8 Dec 2026)
   const [search, setSearch] = useState("");
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -55,6 +58,12 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
     reload();
   }
 
+  // Found on Google: the form opens filled in, to check before adding
+  function fromGoogle(h: PlaceHotel) {
+    setForm({ ...BLANK, name: h.name, city: h.city ?? "", address: h.address ?? "", postcode: h.postcode ?? "", phone: h.phone ?? "", website: h.website ?? "", googlePlaceId: h.googlePlaceId });
+    setEditHotel(null); setFinding(false); setShowForm(true);
+  }
+
   function openEdit(h: Hotel) {
     setForm({ ...h, city: h.city ?? "", address: h.address ?? "", postcode: h.postcode ?? "", phone: h.phone ?? "", email: h.email ?? "", website: h.website ?? "", notes: h.notes ?? "" });
     setEditHotel(h);
@@ -72,10 +81,9 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
           <h1 className="text-2xl font-bold text-white">Hotels</h1>
           <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>{hotels.length} in directory</p>
         </div>
-        <button onClick={() => { setForm(BLANK); setEditHotel(null); setShowForm(true); }} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>
-          + Add Hotel
-        </button>
+        <AddHotelButtons active={finding ? "google" : null} onGoogle={() => setFinding(f => !f)} onManual={() => { setFinding(false); setForm(BLANK); setEditHotel(null); setShowForm(true); }} />
       </div>
+      {finding && <GoogleHotelSearch onPick={fromGoogle} onClose={() => setFinding(false)} />}
 
       <input className={inp + " max-w-xs"} style={inpStyle} placeholder="Search name or city…" value={search} onChange={(e) => setSearch(e.target.value)} />
 

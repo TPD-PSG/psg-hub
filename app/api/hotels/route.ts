@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { isPlaceId } from "@/lib/googlePlacesCore";
 
 export async function GET() {
   const session = await auth();
@@ -21,6 +22,10 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const bad = missing(body, { name: "Add the hotel's name" });
   if (bad) return bad;
+  // Found on Google (8 Dec 2026): if it's already in the directory, that one
+  const googlePlaceId = isPlaceId(body.googlePlaceId) ? body.googlePlaceId : null;
+  const known = googlePlaceId ? await prisma.hotel.findUnique({ where: { googlePlaceId } }) : null;
+  if (known) return NextResponse.json({ ...known, existing: true }, { status: 200 });
   const hotel = await prisma.hotel.create({
     data: {
       name:    body.name,
@@ -31,6 +36,7 @@ export async function POST(req: NextRequest) {
       email:   body.email || null,
       website: body.website || null,
       notes:   body.notes || null,
+      googlePlaceId,
     },
   });
   return NextResponse.json(hotel, { status: 201 });

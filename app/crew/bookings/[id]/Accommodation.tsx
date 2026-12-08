@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { PAID_BY, accommodationTotals, nights, stayCost } from "@/lib/crewStayCore";
+import GoogleHotelSearch, { AddHotelButtons } from "@/components/GoogleHotelSearch";
+import type { PlaceHotel } from "@/lib/googlePlacesCore";
 
 type Stay = { id?: number; pickId: number | ""; checkIn: string; checkOut: string; bookingRef: string | null; ratePerNight: number | null };
 type HotelFields = { name: string; phone: string | null; address: string | null; city: string | null; postcode: string | null };
@@ -165,6 +167,7 @@ export default function Accommodation({ planId }: { planId: number }) {
   const [err, setErr] = useState<string | null>(null);
   const [pick, setPick] = useState("");
   const [newName, setNewName] = useState("");
+  const [mode, setMode] = useState<"google" | "manual" | null>(null); // the pin + (Google) or the plain + (by hand)
   const [busy, setBusy] = useState(false);
   const [clip, setClip] = useState<Clip | null>(null);
   const load = useCallback(() => {
@@ -172,15 +175,15 @@ export default function Accommodation({ planId }: { planId: number }) {
   }, [planId]);
   useEffect(load, [load]);
 
-  async function add() {
-    const body = pick === "new" ? { hotel: { name: newName } } : { hotelId: Number(pick) };
+  async function add(body: object) {
     setBusy(true); setErr(null);
     try {
       const r = await fetch(`/api/crew/plans/${planId}/accommodation`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) setErr(j.error ?? "That didn't add"); else { setD(j); setPick(""); setNewName(""); }
+      if (!r.ok) setErr(j.error ?? "That didn't add"); else { setD(j); setPick(""); setNewName(""); setMode(null); }
     } catch { setErr("Couldn't reach the Hub"); } finally { setBusy(false); }
   }
+  const fromGoogle = (h: PlaceHotel) => add({ hotel: h });
 
   if (!d) return err ? <p role="alert" className="text-sm text-red-300">{err}</p> : null;
   const t = accommodationTotals(d.blocks);
@@ -196,16 +199,24 @@ export default function Accommodation({ planId }: { planId: number }) {
       {err && <p role="alert" className="text-sm text-red-300 m-0">{err}</p>}
       {d.blocks.map(b => <HotelBlock key={b.id} b={b} d={d} planId={planId} clip={clip} setClip={setClip} onSaved={setD} edit={d.canEdit} />)}
       {d.canEdit && (
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="block text-xs space-y-1 min-w-[14rem] flex-1 max-w-md" style={muted}>Add a hotel
-            <select value={pick} onChange={e => setPick(e.target.value)} className={inp} style={field}>
-              <option value="">Pick from the Hotels directory</option>
-              <option value="new">+ A new hotel</option>
-              {d.hotels.map(h => <option key={h.id} value={h.id}>{h.name}{h.city || h.postcode ? ` (${[h.city, h.postcode].filter(Boolean).join(", ")})` : ""}</option>)}
-            </select>
-          </label>
-          {pick === "new" && <label className="block text-xs space-y-1 min-w-[12rem] flex-1 max-w-sm" style={muted}>Hotel name<input value={newName} maxLength={120} onChange={e => setNewName(e.target.value)} className={inp} style={field} /></label>}
-          <button type="button" disabled={busy || !pick || (pick === "new" && !newName.trim())} onClick={add} className="rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 px-3 py-1.5 text-sm font-semibold text-white">Add accommodation</button>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block text-xs space-y-1 min-w-[14rem] flex-1 max-w-md" style={muted}>Add a hotel
+              <select value={pick} onChange={e => { setPick(e.target.value); setMode(null); }} className={inp} style={field}>
+                <option value="">Pick from the Hotels directory</option>
+                {d.hotels.map(h => <option key={h.id} value={h.id}>{h.name}{h.city || h.postcode ? ` (${[h.city, h.postcode].filter(Boolean).join(", ")})` : ""}</option>)}
+              </select>
+            </label>
+            <button type="button" disabled={busy || !pick} onClick={() => add({ hotelId: Number(pick) })} className="rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 px-3 py-1.5 text-sm font-semibold text-white">Add accommodation</button>
+            <AddHotelButtons active={mode} disabled={busy} onGoogle={() => { setMode(m => (m === "google" ? null : "google")); setPick(""); }} onManual={() => { setMode(m => (m === "manual" ? null : "manual")); setPick(""); }} />
+          </div>
+          {mode === "google" && <GoogleHotelSearch busy={busy} onPick={fromGoogle} onClose={() => setMode(null)} />}
+          {mode === "manual" && (
+            <form onSubmit={e => { e.preventDefault(); if (newName.trim()) add({ hotel: { name: newName } }); }} className="flex flex-wrap items-end gap-2">
+              <label className="block text-xs space-y-1 min-w-[12rem] flex-1 max-w-sm" style={muted}>New hotel&apos;s name<input autoFocus value={newName} maxLength={120} onChange={e => setNewName(e.target.value)} className={inp} style={field} /></label>
+              <button type="submit" disabled={busy || !newName.trim()} className="rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 px-3 py-1.5 text-sm font-semibold text-white">Add accommodation</button>
+            </form>
+          )}
         </div>
       )}
       <p className="text-xs m-0" style={muted}>Hotels are saved to the Hotels directory, so they&apos;re there next time. Each person sees their own hotel, dates, booking ref, breakfast and van parking in the crew app and in the messages we send; never the rate.</p>

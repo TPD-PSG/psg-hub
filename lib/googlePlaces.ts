@@ -1,0 +1,27 @@
+// Find a hotel on Google (8 Dec 2026, Toby): Google Places (New), with the key in GOOGLE_PLACES_API_KEY.
+// The search asks only for names and addresses (Google's cheaper fields); the phone and website are
+// fetched once, for the one picked. Nothing is sent but what was typed. Hotels and other places to stay
+// in the UK first.
+import { placeHits, placeToHotel, type PlaceHit, type PlaceHotel } from "@/lib/googlePlacesCore";
+
+const BASE = "https://places.googleapis.com/v1";
+const key = () => process.env.GOOGLE_PLACES_API_KEY?.trim() || null;
+export const placesConfigured = () => !!key();
+
+async function call(url: string, init: RequestInit, fields: string) {
+  const r = await fetch(url, { ...init, headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key()!, "X-Goog-FieldMask": fields }, signal: AbortSignal.timeout(10_000) });
+  if (!r.ok) throw new Error(`Google said ${r.status}`);
+  return r.json();
+}
+
+export async function searchHotels(q: string): Promise<PlaceHit[]> {
+  const body = await call(`${BASE}/places:searchText`, { method: "POST", body: JSON.stringify({ textQuery: q, includedType: "lodging", regionCode: "GB", languageCode: "en-GB", pageSize: 8 }) },
+    "places.id,places.displayName,places.formattedAddress");
+  return placeHits(body);
+}
+
+export async function hotelFromGoogle(placeId: string): Promise<PlaceHotel | null> {
+  const body = await call(`${BASE}/places/${encodeURIComponent(placeId)}?languageCode=en-GB&regionCode=GB`, { method: "GET" },
+    "id,displayName,formattedAddress,addressComponents,nationalPhoneNumber,internationalPhoneNumber,websiteUri");
+  return placeToHotel(body);
+}

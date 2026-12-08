@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { crewUser } from "@/lib/crewPeople";
 import { findPlan } from "@/lib/crewPicks";
 import { cleanHotel } from "@/lib/crewStayCore";
+import { isPlaceId } from "@/lib/googlePlacesCore";
 import { accommodationView } from "@/lib/crewStays";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,10 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   } else {
     const f = cleanHotel(b.hotel);
     if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
-    hotel = await prisma.hotel.create({ data: f, select: { id: true, name: true, vanParking: true } });
+    // Found on Google (8 Dec 2026): the directory's copy if it's already there, else saved with its place id
+    const placeId = (b.hotel as { googlePlaceId?: unknown } | null)?.googlePlaceId;
+    const known = isPlaceId(placeId) ? await prisma.hotel.findUnique({ where: { googlePlaceId: placeId }, select: { id: true, name: true, vanParking: true } }) : null;
+    hotel = known ?? await prisma.hotel.create({ data: { ...f, googlePlaceId: isPlaceId(placeId) ? placeId : null }, select: { id: true, name: true, vanParking: true } });
   }
   const last = await prisma.crewAccommodation.findFirst({ where: { planId: p.id }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
   const made = await prisma.crewAccommodation.create({ data: { planId: p.id, hotelId: hotel.id, hotelName: hotel.name, vanParking: hotel.vanParking ?? false, sortOrder: (last?.sortOrder ?? -1) + 1 } });

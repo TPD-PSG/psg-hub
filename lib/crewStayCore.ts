@@ -34,11 +34,13 @@ export function cleanStay(raw: unknown, pickIds: number[]): StayIn | { error: st
 }
 
 /** A hotel's own details as typed (they're saved to the shared Hotels directory). */
-export function cleanHotel(raw: unknown): { name: string; phone: string | null; address: string | null; city: string | null; postcode: string | null } | { error: string } {
+export function cleanHotel(raw: unknown): { name: string; phone: string | null; address: string | null; city: string | null; postcode: string | null; website?: string | null } | { error: string } {
   const r = (raw ?? {}) as Record<string, unknown>;
   const name = text(r.name, 120);
   if (!name) return { error: "Give the hotel's name" };
-  return { name, phone: text(r.phone, 40), address: text(r.address, 400), city: text(r.city, 80), postcode: text(r.postcode, 12)?.toUpperCase() ?? null };
+  const site = text(r.website, 300);
+  return { name, phone: text(r.phone, 40), address: text(r.address, 400), city: text(r.city, 80), postcode: text(r.postcode, 12)?.toUpperCase() ?? null,
+    ...("website" in r ? { website: site && /^https?:\/\//i.test(site) ? site : null } : {}) };
 }
 
 /** What a stay costs (rate a night × nights), or null with no rate. */

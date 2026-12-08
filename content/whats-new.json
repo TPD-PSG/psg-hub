@@ -1,5 +1,12 @@
 [
  {
+  "key": "hotel-from-google",
+  "shippedAt": "2026-12-10T10:00:00Z",
+  "area": "productions",
+  "title": "Add a hotel from Google",
+  "summary": "Next to Add a hotel there are now two buttons, like TeamTrack: the map pin with a + finds the hotel on Google and fills in its address, town, postcode, phone and website; the plain + adds one yourself. It works on crew booking accommodation and the Hotels page, and the same hotel isn't added twice."
+ },
+ {
   "key": "crew-cr-numbers",
   "shippedAt": "2026-12-10T09:00:00Z",
   "area": "quotes_crew",

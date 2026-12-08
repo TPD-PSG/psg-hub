@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-quote-venue-full-address",
+  "shippedAt": "2026-12-09T20:00:00Z",
+  "area": "quotes_crew",
+  "title": "The venue's full address on crew quotes",
+  "summary": "Picking a venue from Venues on a crew job quote now fills in its full address, a part to a line: the street, town and postcode (and the country when it isn't the UK). A venue with no address on file uses its loading address. The box grows to show it all, and it's printed in full under Venue / Site on the quote."
+ },
+ {
   "key": "crew-quote-days-and-doing",
   "shippedAt": "2026-12-09T19:00:00Z",
   "area": "quotes_crew",

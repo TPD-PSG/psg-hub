@@ -46,12 +46,18 @@ type Form = { id?: number; kind: Kind; status: string; title: string; clientId: 
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
 
-// A venue from Venues as the quote's "Venue / site": its name, then its address, adding the town and
-// postcode only when the address doesn't already have them
-function venueText(v: { name: string; city: string | null; address: string | null; postcode: string | null }) {
-  const addr = (v.address ?? "").trim();
-  const extra = [v.city, v.postcode].filter((x): x is string => !!x && !addr.toLowerCase().includes(x.trim().toLowerCase()));
-  return [v.name, [addr, ...extra].filter(Boolean).join(", ")].filter(Boolean).join("\n");
+// A venue from Venues as the quote's "Venue / site" (8 Dec 2026): its name, then its full address a part
+// to a line (street, town, postcode, and the country when it isn't the UK), skipping any part the
+// address already has. No address on file: its loading address from the drop-off details instead.
+type VenueAddr = { name: string; city: string | null; address: string | null; postcode: string | null; country?: string | null; dropOff?: { loadingAddress: string | null; loadingPostcode: string | null } | null };
+function venueText(v: VenueAddr) {
+  const parts = (t: string | null | undefined) => (t ?? "").split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+  const own = parts(v.address).length > 0;
+  const lines = own ? parts(v.address) : parts(v.dropOff?.loadingAddress);
+  const has = (x: string) => lines.some(l => l.toLowerCase().includes(x.toLowerCase()));
+  for (const x of [v.city, own ? v.postcode : v.dropOff?.loadingPostcode ?? v.postcode]) if (x && x.trim() && !has(x.trim())) lines.push(x.trim());
+  if (v.country && v.country !== "GB") lines.push(v.country);
+  return [v.name, ...lines.filter(l => l.toLowerCase() !== v.name.toLowerCase())].join("\n");
 }
 
 export default function Hires({ initial, openId, startNew, startEvent = false, startCrew = false, startPick = false }: { initial: RentalsData; openId: number | null; startNew: boolean; startEvent?: boolean; startCrew?: boolean; startPick?: boolean }) {
@@ -335,9 +341,14 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               <div><label style={lbl} htmlFor="h-back">Comes back</label><input id="h-back" type="date" style={input} required min={form.outDate} {...set("returnDate")} /></div>
               </>)}
               {form.kind === "crew" && <div className="sm:col-span-2 flex flex-col gap-1.5"><label style={lbl} htmlFor="h-to">Venue / site <span className="font-normal">(on the quote)</span></label>
-                {!!venues?.length && <select aria-label="Pick a venue from Venues" style={input} value="" onChange={e => { const v = venues.find(x => String(x.id) === e.target.value); if (v) setForm({ ...form, deliveryTo: venueText(v) }); }}>
+                {!!venues?.length && <select aria-label="Pick a venue from Venues" style={input} value="" onChange={async e => {
+                  const v = venues.find(x => String(x.id) === e.target.value); if (!v) return;
+                  // The full record has the drop-off (loading) address, used when there's no address on file
+                  const full: VenueAddr | null = await fetch(`/api/venues/${v.id}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+                  setForm(f => (f ? { ...f, deliveryTo: venueText(full ?? v) } : f));
+                }}>
                   <option value="">Pick from Venues…</option>{venues.map(v => <option key={v.id} value={v.id}>{v.name}{v.city ? `, ${v.city}` : ""}</option>)}</select>}
-                <textarea id="h-to" style={input} rows={2} maxLength={500} {...set("deliveryTo")} placeholder="Where the crew work, or pick one above" /></div>}
+                <textarea id="h-to" style={input} rows={Math.min(7, Math.max(2, (form.deliveryTo || "").split("\n").length))} maxLength={500} {...set("deliveryTo")} placeholder="Where the crew work, or pick one above" /></div>}
               <div className="sm:col-span-2"><label style={lbl} htmlFor="h-prod">For a PSG production (optional)</label>
                 <select id="h-prod" style={input} {...set("productionId")}><option value="">None: outside hire</option>{productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
             </div>

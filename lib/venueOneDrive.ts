@@ -162,15 +162,17 @@ export async function syncVenue(venueId: number): Promise<{ added: number; updat
       const was = byItem.get(f.id);
       byItem.delete(f.id);
       if ((f.size ?? 0) > MAX_FILE_BYTES) { skipped++; continue; }
+      // A file still "Other" gets another try with the latest types (a type someone picked is kept)
+      const kind = was?.kind === "other" ? guessKind(f.name, f.sub) : undefined;
       if (was && was.sourceModified && modified && was.sourceModified.getTime() >= modified.getTime()) {
-        await prisma.venueDocument.update({ where: { id: was.id }, data: { sourceFolder: f.sub || null, sourceUrl: f.webUrl ?? null } });
+        await prisma.venueDocument.update({ where: { id: was.id }, data: { sourceFolder: f.sub || null, sourceUrl: f.webUrl ?? null, ...(kind ? { kind } : {}) } });
         continue;
       }
       const mime = mimeFor(f.name, f.file?.mimeType);
       const stored = await saveFile("venue-documents", f.name, await download(driveId, f.id), mime);
       const data = { name: f.name.slice(0, 200), mime, file: stored.base64 ?? "", fileKey: stored.key, sourceModified: modified, sourceFolder: f.sub || null, sourceUrl: f.webUrl ?? null };
       if (was) {
-        await prisma.venueDocument.update({ where: { id: was.id }, data });
+        await prisma.venueDocument.update({ where: { id: was.id }, data: { ...data, ...(kind ? { kind } : {}) } });
         await removeFile(was.fileKey).catch(() => {});
         updated++;
       } else {

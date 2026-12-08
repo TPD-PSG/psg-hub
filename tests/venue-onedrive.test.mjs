@@ -28,8 +28,37 @@ export default () => run("venue-onedrive", async ({ db, users, login, anon, resu
   ok(bestFolder({ name: "Nowhere Arts" }, folders) === null, "no match → no suggestion");
 
   ok(guessKind("Richmond Ground Plan.pdf") === "ground_plan" && guessKind("Section.dwg") === "section", "ground plans and sections are recognised");
-  ok(guessKind("DR layout.pdf", "Dressing rooms") === "dressing_rooms" && guessKind("Load in dock.jpg") === "get_in_photo", "dressing rooms and get-in photos are recognised");
-  ok(guessKind("Fire evacuation plan.pdf") === "other" && guessKind("Tech Spec 2025.pdf") === "other", "an evacuation plan isn't a ground plan");
+  ok(guessKind("Load in dock.jpg") === "get_in_photo" && guessKind("Dressing Room list MH.pdf") === "dressing_rooms", "dressing rooms and get-in photos are recognised");
+  ok(guessKind("Fire evacuation plan.pdf") === "safety", "an evacuation plan is a safety file, not a ground plan");
+  // Real file names from the venue library (8 Dec 2026)
+  const real = [
+    ["2360-012 D Grid Plan Loadings.pdf", "1. Plans and Load Information › Load Documents", "load_ratings"],
+    ["1240-17-03-001 Orchestra Pit.pdf", "1. Plans and Load Information › Load Documents", "load_ratings"],
+    ["ATG MIL_KEYNP1-A3 1-100.pdf", "1. Plans and Load Information › Ground Plans and Cross Sections", "ground_plan"],
+    ["ATG Sto_GlopPS6-A3 SECTION.pdf", "1. Plans and Load Information › Plans and Cross Sections", "section"],
+    ["Theatre Royal Brighton Hanging Plot 2025.xlsx", "3. Further Technical Information", "flying"],
+    ["The Ambassadors Theatre Bar Positions August 2023.docx", "3. Further Technical Information", "flying"],
+    ["Fly system SWL notice.pdf", "3. Further Technical Information › 1. Rigging, Suspension and Flying Systems", "flying"],
+    ["Globe Lx plan 2021.pdf", "3. Further Technical Information", "lighting"],
+    ["Cliffs Pavilion House Rig Patch Sheet 2025.pdf", "3. Further Technical Information", "lighting"],
+    ["2025 NVT FOH LX Plan.pdf", "3. Further Technical Information", "lighting"],
+    ["Production Electrics Pack 2023.pdf", "3. Further Technical Information", "lighting"],
+    ["Production Sound Pack 2023.pdf", "3. Further Technical Information", "sound"],
+    ["TRB FOH Plan.pdf", "3. Further Technical Information", "foh_plan"],
+    ["ATG Technical Operations Guidance - Pyrotechnics and Flame Effects (230105).pdf", "2. Technical Operations Safety", "safety"],
+    ["Safe Working Agreement.pdf", "2. Technical Operations Safety", "safety"],
+    ["RMS - Temporary Rigging and Suspension Completion Certificate - v3 - April 2024.docx", "2. Technical Operations Safety", "forms"],
+    ["Front of House Questions.docx", "3. Further Technical Information", "forms"],
+    ["Welcome Letter 2025 - TRB.pdf", "3. Further Technical Information", "welcome_pack"],
+    ["5. Empire staff contacts.pdf", "3. Further Technical Information", "contacts"],
+    ["3. Carparks.pdf", "3. Further Technical Information", "parking"],
+    ["Parking Plan 2022.pdf", "3. Further Technical Information", "parking"],
+    ["Addendum to Technical Casual Rates of Pay (TRG & KTG) 2025.pdf", "3. Further Technical Information › House Agreement & Addendum to Casual Rates of Pay", "crew_rates"],
+    ["Theatre Royal Basic Dimensions.docx", "3. Further Technical Information", "tech_spec"],
+  ];
+  const wrong = real.filter(([n, f, k]) => guessKind(n, f) !== k).map(([n, f, k]) => `${n} → ${guessKind(n, f)} (want ${k})`);
+  ok(wrong.length === 0, `real venue file names get the right type${wrong.length ? `: ${wrong.join("; ")}` : ""}`);
+  ok(guessKind("Richmond Tech Spec 2025 v1.pdf") === "tech_spec" && guessKind("Technical Specification.docx", "3. Further Technical Information") === "tech_spec" && guessKind("Notes.pdf", "3. Further Technical Information") === "other", "tech specs are recognised by name");
   ok(mimeFor("a.PDF", null) === "application/pdf" && mimeFor("a.docx", "application/octet-stream").includes("wordprocessingml") && mimeFor("x.bin") === "application/octet-stream", "file types from the name when OneDrive doesn't say");
   ok(SKIP_FOLDER.test("OLD DO NOT USE") && SKIP_FOLDER.test("Archive 2019") && SKIP_FOLDER.test("_private") && !SKIP_FOLDER.test("Oldham Coliseum"), "old and archive folders are skipped, Oldham isn't");
   ok(shareIdFor("https://x.sharepoint.com/:f:/s/A/B?e=1").startsWith("u!") && !/[=+/]/.test(shareIdFor("https://x.sharepoint.com/:f:/s/A/B?e=1>>")), "sharing links become Graph share ids");

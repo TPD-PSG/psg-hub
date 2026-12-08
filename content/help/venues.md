@@ -52,6 +52,7 @@ A venue can be linked to its folder in the SharePoint venue library. Its files a
 - **Linking a venue:** on the **Documents** tab, the **OneDrive folder** box suggests a folder with the same name. Click **Link this folder**, or **Pick another** to search the library.
 - **Linking many at once:** click **OneDrive folders** at the top of Venues. It lists each venue's suggested folder: **Confirm** one at a time, or **Confirm all same-name matches**. Venues it can't match are linked from their own Documents tab.
 - **Sync all now** at the top of Venues brings every linked venue up to date straight away. **Sync now** on a venue's Documents tab does just that venue. **Open folder** opens it in SharePoint. **Unlink** removes the copied files from the Hub (files you uploaded stay).
+- Each copied file is given a type from its name and subfolder: Tech spec, Ground plan, Section, Load ratings, Hanging plot / flying, Lighting, Sound, Front of house / seating plan, Dressing rooms, Get-in photo, Venue safety rules, Forms to fill in, Welcome pack, Staff contacts, Parking and maps, Crew rates / house agreement, or Other. Change it with the type box beside the file; a type you pick is kept.
 - Files over 25 MB aren't copied: open them in OneDrive. Folders starting "OLD", "Archive" or "_", and "DO NOT USE" folders, are left out.
 
 ## Editing and deleting

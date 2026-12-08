@@ -1,5 +1,12 @@
 [
  {
+  "key": "venue-document-types",
+  "shippedAt": "2026-12-10T02:00:00Z",
+  "area": "productions",
+  "title": "More venue document types",
+  "summary": "Venue documents can now be marked as Tech spec, Load ratings, Hanging plot / flying, Lighting, Sound, Front of house / seating plan, Venue safety rules, Forms to fill in, Welcome pack, Staff contacts, Parking and maps, or Crew rates / house agreement, as well as the types there before. Files from the OneDrive venue library are given the right type from their name and folder, and ones already marked Other are sorted on the next sync."
+ },
+ {
   "key": "venue-onedrive-every-30-minutes",
   "shippedAt": "2026-12-10T01:00:00Z",
   "area": "productions",

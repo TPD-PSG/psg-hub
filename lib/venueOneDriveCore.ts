@@ -91,13 +91,39 @@ export function bestFolder<F extends FolderLite>(v: { name: string; aliases?: st
   return best && !tie ? best : null;
 }
 
-/** What a copied file is, from its name and subfolder: a ground plan, a section, a dressing room plan or other. */
+// File name first (the most specific), then the subfolder it's in. First match wins, so the order matters:
+// "FOH LX Plan" is lighting, "Front of House Questions" a form, "Grid Plan Loadings" load ratings.
+const BY_NAME: [string, RegExp][] = [
+  ["crew_rates", /rates of pay|house agreement|casual rates|crew rates/],
+  ["forms", /certificate|questions|questionnaire|\bform\b|checklist/],
+  ["contacts", /contacts?\b|staff list/],
+  ["tech_spec", /tech(nical)?[\s._-]*spec|basic dimensions|fly ?tower spec/],
+  ["flying", /hanging plot|bar positions?|fly(ing)? system|counterweight|\bflying\b/],
+  ["load_ratings", /loadings?\b|load rating|beams|structural/],
+  ["lighting", /\blx\b|lighting|\brig\b|patch|lantern|electrics/],
+  ["sound", /\bsound\b|audio|\bpa system/],
+  ["safety", /guidance|safety|safe working|method statement|risk assessment|pyro|polic(y|ies)|evacuation|\bfire\b/],
+  ["welcome_pack", /welcome|information pack|venue pack|visiting compan/],
+  ["parking", /parking|car ?parks?|\bmaps?\b/],
+  ["dressing_rooms", /dressing/],
+  ["foh_plan", /\bfoh\b|front of house|seating/],
+  ["section", /\bsections?\b/],
+  ["ground_plan", /ground ?plans?|\bplans?\b|\bgp\b/],
+];
+const BY_FOLDER: [string, RegExp][] = [
+  ["load_ratings", /load documents/],
+  ["flying", /rigging|flying/],
+  ["safety", /technical operations safety|safety/],
+  ["ground_plan", /ground plans|plans and cross sections/],
+];
+
+/** What a copied file is, from its name and the subfolder it's in (one of DOC_KINDS; "other" when unsure). */
 export function guessKind(name: string, folder?: string | null): string {
-  const t = `${folder ?? ""} ${name}`.toLowerCase();
-  if (/dressing/.test(t)) return "dressing_rooms";
-  if (/\bsection\b/.test(t)) return "section";
-  if (/ground ?plan|\bplan\b|\bgp\b/.test(t) && !/load|access|evac|fire/.test(name.toLowerCase())) return "ground_plan";
-  if (/get.?in|load.?in|dock/.test(t) && /\.(jpe?g|png|heic|webp)$/i.test(name)) return "get_in_photo";
+  const n = name.toLowerCase().replace(/\.[a-z0-9]{2,5}$/, "").replace(/[_-]+/g, " ");
+  const f = (folder ?? "").toLowerCase();
+  if (/\.(jpe?g|png|heic|webp)$/i.test(name) && /get.?in|load.?in|dock/.test(`${f} ${n}`)) return "get_in_photo";
+  for (const [kind, re] of BY_NAME) if (re.test(n)) return kind;
+  for (const [kind, re] of BY_FOLDER) if (re.test(f)) return kind;
   return "other";
 }
 

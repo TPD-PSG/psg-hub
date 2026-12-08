@@ -1,6 +1,6 @@
 // Replacing TeamTrack, stage 1c: the confirm link in the sign-up email. Confirms on opening (no login).
 import { confirmSignup } from "@/lib/crewSignup";
-import { page, card, okBox, errorBox } from "../../publicStyle";
+import { page, card, logo, link, okBox, errorBox, brandFonts } from "../../publicStyle";
 
 export const metadata = { title: "Confirm · Production Solutions Group" };
 export const dynamic = "force-dynamic";
@@ -17,11 +17,11 @@ export default async function ConfirmPage({ params }: { params: Promise<{ token:
   const r = /^[A-Za-z0-9_-]{20,64}$/.test(token) ? await confirmSignup(token) : "missing";
   const w = WORDS[r];
   return (
-    <main style={page}>
+    <main style={page} className={brandFonts}>
       <div style={card}>
-        <img src="/psg-logo.png" alt="Production Solutions Group" style={{ maxHeight: 48, maxWidth: "60%", objectFit: "contain" }} />
+        <img src="/psg-logo.png" alt="Production Solutions Group" style={logo} />
         <div role="status" style={w.ok ? okBox : errorBox}>{w.text}</div>
-        {!w.ok && <a href="/join-crew" style={{ color: "#1a1d21", fontWeight: 600 }}>Go to the form</a>}
+        {!w.ok && <a href="/join-crew" style={link}>Go to the form</a>}
       </div>
     </main>
   );

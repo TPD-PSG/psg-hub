@@ -7,7 +7,9 @@ import { useEffect, useState } from "react";
 import { LEVELS } from "@/lib/skillsCore";
 import { WORKS_FOR, type WorksFor } from "@/lib/crewCore";
 import type { SignupType } from "@/lib/crewSignupCore";
-import { page, card, label, input, hint, button, errorBox, okBox } from "./publicStyle";
+import { page, card, logo, kicker, title, label, input, hint, button, link, errorBox, okBox, brandFonts, NAVY, BLUE, LINE, MUTED } from "./publicStyle";
+
+const TINT = "#eef1fb";
 
 const MAIN = ["Stage Manager", "Production Manager", "Carpenter", "Rigger", "Electrician", "Audio Technician", "Video Technician", "Stagehand", "Driver", "Wardrobe", "Props", "Scenic Artist", "Welder / Fabricator"];
 
@@ -31,6 +33,7 @@ export default function JoinCrewForm({ kind }: { kind: "crew" | "freelancer" }) 
   // Grade yourself (7 Dec 2026): the same skill list the team rates people on
   const [groups, setGroups] = useState<{ name: string; skills: { id: number; name: string }[] }[]>([]);
   const [grades, setGrades] = useState<Record<number, number>>({});
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   useEffect(() => { fetch("/api/crew-signup").then(r => r.json()).then(d => Array.isArray(d.groups) && setGroups(d.groups)).catch(() => {}); }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -55,13 +58,14 @@ export default function JoinCrewForm({ kind }: { kind: "crew" | "freelancer" }) 
   }
 
   return (
-    <main style={page}>
+    <main style={page} className={brandFonts}>
       <div style={card}>
-        <img src="/psg-logo.png" alt="Production Solutions Group" style={{ maxHeight: 48, maxWidth: "60%", objectFit: "contain" }} />
-        <h1 style={{ fontSize: 24, lineHeight: 1.2, margin: 0 }}>{words.title}</h1>
+        <img src="/psg-logo.png" alt="Production Solutions Group" style={logo} />
+        <p style={kicker}>{kind === "crew" ? "Crew sign-up" : "Freelancer sign-up"}</p>
+        <h1 style={title}>{words.title}</h1>
         {done ? <div role="status" style={okBox}>{done}</div> : (
           <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <p style={hint}>{words.intro} <a href={words.other.href} style={{ color: "inherit", textDecoration: "underline" }}>{words.other.text}</a>.</p>
+            <p style={hint}>{words.intro} <a href={words.other.href} style={link}>{words.other.text}</a>.</p>
             <p style={hint}>Tell us who you are and what you do. We&apos;ll check your email, then someone from the team will look at your details. We don&apos;t ask for anything private here.</p>
             <label style={label}>Your name<input required style={input} value={f.name} onChange={set("name")} maxLength={80} autoComplete="name" /></label>
             <label style={label}>Email<input required type="email" style={input} value={f.email} onChange={set("email")} maxLength={200} autoComplete="email" /></label>
@@ -72,28 +76,54 @@ export default function JoinCrewForm({ kind }: { kind: "crew" | "freelancer" }) 
             </label>
             <label style={label}>Anything else you do<input style={input} value={f.skills} onChange={set("skills")} maxLength={300} placeholder="Separate with commas, e.g. Driver, Follow spot" /></label>
             {groups.length > 0 && (
-              <fieldset style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+              <fieldset style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
                 <legend style={{ ...label, marginBottom: 4 }}>Grade yourself</legend>
                 <p style={hint}>Be honest: we check before booking you. Leave anything you don&apos;t do as No.</p>
-                {groups.map((g, i) => {
-                  const rated = g.skills.filter(k => grades[k.id]).length;
-                  return (
-                    <details key={g.name} open={i === 0} style={{ border: "1px solid #d6d8dc", borderRadius: 6, padding: "8px 10px" }}>
-                      <summary style={{ cursor: "pointer", fontWeight: 600 }}>{g.name}{rated ? ` (${rated}/${g.skills.length})` : ""}</summary>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-                        {g.skills.map(k => (
-                          <label key={k.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", fontSize: 15 }}>
-                            <span style={{ minWidth: 0 }}>{k.name}</span>
-                            <select aria-label={`${k.name}: your grade`} style={{ ...input, width: "auto", minWidth: 130 }} value={grades[k.id] ?? 0}
-                              onChange={e => { const v = Number(e.target.value); setGrades(x => { const y = { ...x }; if (v) y[k.id] = v; else delete y[k.id]; return y; }); }}>
-                              {LEVELS.map((l, n) => <option key={l} value={n}>{l}</option>)}
-                            </select>
-                          </label>
-                        ))}
-                      </div>
-                    </details>
-                  );
-                })}
+                {/* The same grid as the skill ratings on a crew profile (8 Dec 2026): a row per skill, a dot per level */}
+                <div style={{ overflowX: "auto", border: `1px solid ${LINE}` }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+                    <thead>
+                      <tr style={{ background: NAVY, color: "#fff" }}>
+                        <th scope="col" style={{ textAlign: "left", padding: "8px 10px", fontWeight: 700 }}>Skill</th>
+                        {LEVELS.map(l => <th key={l} scope="col" style={{ width: 38, padding: "8px 2px", fontWeight: 700, fontSize: 11, textAlign: "center", lineHeight: 1.15 }}>{l}</th>)}
+                      </tr>
+                    </thead>
+                    {groups.map((g, i) => {
+                      const rated = g.skills.filter(k => grades[k.id]).length;
+                      const isOpen = openGroups[g.name] ?? i === 0;
+                      return (
+                        <tbody key={g.name}>
+                          <tr style={{ borderTop: `1px solid ${LINE}`, background: TINT }}>
+                            <th colSpan={LEVELS.length + 1} style={{ padding: 0 }}>
+                              <button type="button" aria-expanded={isOpen} onClick={() => setOpenGroups(o => ({ ...o, [g.name]: !isOpen }))}
+                                style={{ all: "unset", boxSizing: "border-box", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", padding: "8px 10px", fontWeight: 700 }}>
+                                <span>{g.name}</span>
+                                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                  <span style={{ fontSize: 12, padding: "2px 8px", background: rated ? NAVY : "#fff", color: rated ? "#fff" : MUTED, border: `1px solid ${rated ? NAVY : LINE}` }}>{rated} / {g.skills.length}</span>
+                                  <span aria-hidden style={{ color: MUTED }}>{isOpen ? "▴" : "▾"}</span>
+                                </span>
+                              </button>
+                            </th>
+                          </tr>
+                          {isOpen && g.skills.map(k => (
+                            <tr key={k.id} style={{ borderTop: `1px solid ${LINE}` }}>
+                              <td style={{ padding: "6px 8px 6px 10px", overflowWrap: "anywhere" }}>{k.name}</td>
+                              {LEVELS.map((l, n) => (
+                                <td key={l} style={{ textAlign: "center", padding: 0 }}>
+                                  <label style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 40, cursor: "pointer" }}>
+                                    <input type="radio" name={`grade-${k.id}`} checked={(grades[k.id] ?? 0) === n} aria-label={`${k.name}: ${l}`}
+                                      onChange={() => setGrades(x => { const y = { ...x }; if (n) y[k.id] = n; else delete y[k.id]; return y; })}
+                                      style={{ width: 20, height: 20, margin: 0, cursor: "pointer", accentColor: n ? BLUE : MUTED }} />
+                                  </label>
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      );
+                    })}
+                  </table>
+                </div>
               </fieldset>
             )}
             <label style={label}>Who for?
@@ -105,7 +135,7 @@ export default function JoinCrewForm({ kind }: { kind: "crew" | "freelancer" }) 
             {/* People never see this; bots fill it in */}
             <input tabIndex={-1} aria-hidden="true" autoComplete="off" value={f.website} onChange={set("website")} style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }} />
             <label style={{ ...label, flexDirection: "row", alignItems: "flex-start", fontWeight: 400 }}>
-              <input type="checkbox" checked={f.agree} onChange={set("agree")} style={{ marginTop: 3 }} />
+              <input type="checkbox" checked={f.agree} onChange={set("agree")} style={{ marginTop: 3, width: 18, height: 18, accentColor: NAVY, flexShrink: 0 }} />
               <span>Production Solutions Group can keep these details to offer me work. I can ask for them to be deleted at any time.</span>
             </label>
             {error && <div role="alert" style={errorBox}>{error}</div>}

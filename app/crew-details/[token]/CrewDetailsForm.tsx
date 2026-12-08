@@ -3,7 +3,7 @@
 // Replacing TeamTrack, stage 1c: an approved freelancer or crew member adds their own private details.
 // Stored encrypted; only directors and named Finance people can see them (a job's PM sees medical and diet).
 import { useEffect, useState } from "react";
-import { page, card, label, input, hint, button, errorBox, okBox } from "@/app/join-crew/publicStyle";
+import { page, card, logo, title, label, input, hint, button, errorBox, okBox, brandFonts } from "@/app/join-crew/publicStyle";
 
 const BLANK = { dateOfBirth: "", niNumber: "", passportNumber: "", passportNationality: "", passportExpiry: "", medical: "", diet: "", kinName: "", kinRelationship: "", kinPhone: "" };
 
@@ -40,15 +40,15 @@ export default function CrewDetailsForm({ token }: { token: string }) {
   }
 
   return (
-    <main style={page}>
+    <main style={page} className={brandFonts}>
       <div style={card}>
-        <img src="/psg-logo.png" alt="Production Solutions Group" style={{ maxHeight: 48, maxWidth: "60%", objectFit: "contain" }} />
+        <img src="/psg-logo.png" alt="Production Solutions Group" style={logo} />
         {state === "loading" && <p style={hint}>Loading…</p>}
         {state === "gone" && <div role="alert" style={errorBox}>This link has run out or has already been used. If you need to change your details, get in touch with whoever books you.</div>}
         {state === "done" && <div role="status" style={okBox}>Thank you, your details are saved.</div>}
         {state === "ready" && (
           <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <h1 style={{ fontSize: 22, lineHeight: 1.2, margin: 0 }}>Hi {first}, your private details</h1>
+            <h1 style={title}>Hi {first}, your private details</h1>
             <p style={hint}>These are stored encrypted. Only a few named people at PSG can see them, and every look is logged. The PM of a job you&apos;re on sees medical and diet only, to keep you safe. Fill in what you can; this link works once.</p>
             <label style={label}>Date of birth<input type="date" style={input} value={f.dateOfBirth} onChange={set("dateOfBirth")} /></label>
             <label style={label}>National Insurance number<input style={input} value={f.niNumber} onChange={set("niNumber")} maxLength={13} placeholder="AB 12 34 56 C" /></label>

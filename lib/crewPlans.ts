@@ -27,8 +27,8 @@ export const loadPlan = (id: number) => prisma.crewPlan.findUnique({ where: { id
 
 /** The company a booking belongs to: its own, else its show's, hire's or build's. */
 export const planEntity = (p: Pick<PlanRow, "entityId" | "production" | "hire" | "job">) => p.entityId ?? p.hire?.entityId ?? p.job?.entityId ?? p.production?.entityId ?? null;
-/** The job number: the hire's, the build's, or the show's job. */
-export const planNumber = (p: Pick<PlanRow, "production" | "hire" | "job">) => p.hire?.number ?? p.job?.number ?? p.production?.job?.number ?? null;
+/** The job number: the hire's (CR- for a crew quote), the build's, or the show's job; else the booking's own CR- number. */
+export const planNumber = (p: Pick<PlanRow, "production" | "hire" | "job" | "number">) => p.hire?.number ?? p.job?.number ?? p.production?.job?.number ?? p.number ?? null;
 
 /** The rate card as role rates, keyed by position (trimmed, lower case), for the page's live summary. */
 export async function rateMap(): Promise<Record<string, RoleRate>> {

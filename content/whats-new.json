@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-cr-numbers",
+  "shippedAt": "2026-12-10T09:00:00Z",
+  "area": "quotes_crew",
+  "title": "CR- job numbers for crew work",
+  "summary": "New crew quotes now get a CR- number (like CR-26-512) so they stand out from kit hires, which stay R-. A crew booking started from a crew quote shows that number, and a booking that isn't linked to a show, hire or build gets its own CR- number. Numbers already given out don't change."
+ },
+ {
   "key": "crew-chief-optional",
   "shippedAt": "2026-12-10T08:00:00Z",
   "area": "productions",

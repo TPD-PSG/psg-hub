@@ -2,6 +2,7 @@
 // and plan; DELETE it. The proxy lets only the Crew area change it (Productions can look).
 import { cleanBriefing } from "@/lib/crewBriefingCore";
 import { NextRequest, NextResponse } from "next/server";
+import { numberUnlinkedPlan } from "@/lib/crewNumbers";
 import { prisma } from "@/lib/prisma";
 import { crewUser } from "@/lib/crewPeople";
 import { myCompanyLimit, inScope } from "@/lib/companyScope";
@@ -98,6 +99,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
     data.content = JSON.stringify(c.data);
   }
   await prisma.crewPlan.update({ where: { id: p.id }, data });
+  if (!p.isTemplate) await numberUnlinkedPlan(p.id); // links taken off (or an older booking): its own CR- number
   if (!p.isTemplate) await syncFreelancerPosQuietly(p.id); // days, times or the paying company may have changed
   const saved = (await loadPlan(p.id))!;
   if (!inScope(limit, planEntity(saved)) && !saved.isTemplate) return NextResponse.json({ error: "Saved, but it now belongs to a company you can't see" }, { status: 200 });

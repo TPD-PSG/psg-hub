@@ -138,12 +138,14 @@ export function shortages(
 }
 
 /** Hire numbers run per year, starting part-way up: R-26-437, R-26-438… (6 Dec 2026; before that
- *  H-2026-437, which keep their numbers). See numberStart. */
-export function nextHireNumber(year: number, existing: string[]) {
-  return nextRef("R", year, 3, existing);
+ *  H-2026-437, which keep their numbers). A crew-only quote is CR-26-… (8 Dec 2026), its run shared
+ *  with crew bookings (lib/crewNumbers). See numberStart. */
+const hirePrefix = (kind?: string | null) => (kind === "crew" ? "CR" : "R");
+export function nextHireNumber(year: number, existing: string[], kind?: string | null) {
+  return nextRef(hirePrefix(kind), year, 3, existing);
 }
 /** What every new hire number that year starts with, to find the ones already used. */
-export const hireNumberPrefix = (year: number) => refPrefix("R", year);
+export const hireNumberPrefix = (year: number, kind?: string | null) => refPrefix(hirePrefix(kind), year);
 
 /** Group products by category: the usual order first, then the team's own, then Other. */
 export function groupByCategory<T extends { category: string | null; name: string }>(items: T[]) {

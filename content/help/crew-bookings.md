@@ -20,7 +20,7 @@ Client charges come from the one crew rate card (**Crew › Rates and IR35**): e
 ## The steps
 
 1. **New booking.** Go to **Crew › Bookings** and press **+ Build a job**. Start from the confirmed hire's crew lines or the show's signed-off staffing coster, or blank, from a template or a copy of a past booking.
-2. **Job details.** Link it to the show, hire or TWS build (the job number comes from that), then add the venue, company, PM, what to wear and the briefing. Set the status: **Quote**, **Pencil**, **Confirmed** or **Cancelled**.
+2. **Job details.** Link it to the show, hire or TWS build (the job number comes from that; a crew quote's number starts **CR-**). A booking that isn't linked to anything gets its own **CR-** number, like CR-26-512. Then add the venue, company, PM, what to wear and the briefing. Set the status: **Quote**, **Pencil**, **Confirmed** or **Cancelled**.
 3. **Crew plan.** Roles down the side, days across, with how many people and their call and finish in each cell. Click a cell for night or split shifts, notes and kit. A role can need a skill at a minimum level. A crew chief is only there if the job needs one: press **+ Crew Chief** to add the role, or **Remove** it. The plan warns (never blocks) over a 14-hour day or under 11 hours' rest.
 4. **Pick people.** Press **+ Pick** on each place to see who does the role, who's free, their rating and skill level. **Pick anyway** with a reason past a warning; only named people can **Book below level**.
 5. **Send.** **Send as pencil (hold the dates)** or **Send as confirmed**. Each person gets their own link to accept or say they can't. Confirming a freelancer raises their PO.

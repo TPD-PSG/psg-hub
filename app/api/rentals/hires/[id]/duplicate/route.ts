@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad, text, parseDay } from "@/lib/rentalAccess";
 import { HIRE_INCLUDE, hireOut } from "@/lib/rentalHires";
 import { nextHireNumber, hireNumberPrefix, quoteValidDays } from "@/lib/rentals";
+import { crewNumbersUsed } from "@/lib/crewNumbers";
 import { syncCostCharge } from "@/lib/hireCostsServer";
 
 const DAY = 86_400_000;
@@ -28,11 +29,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const today = new Date(new Date().toISOString().slice(0, 10));
   const outDate = move(was.outDate), year = outDate.getUTCFullYear();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: hireNumberPrefix(year) } }, select: { number: true } })).map(h => h.number);
+    const existing = was.kind === "crew" ? await crewNumbersUsed(year) : (await prisma.rentalHire.findMany({ where: { number: { startsWith: hireNumberPrefix(year) } }, select: { number: true } })).map(h => h.number);
     let id: number;
     try {
       id = (await prisma.rentalHire.create({ data: {
-        entityId: was.entityId, number: nextHireNumber(year, existing), title, status: "quote", copiedFrom: was.number, createdById: a.user.userId,
+        entityId: was.entityId, number: nextHireNumber(year, existing, was.kind), title, status: "quote", copiedFrom: was.number, createdById: a.user.userId,
         clientId: was.clientId, clientName: was.clientName, clientEmail: was.clientEmail, clientAddress: was.clientAddress, productionId: was.productionId,
         outDate, returnDate: move(was.returnDate), notes: was.notes,
         chargeDays: was.chargeDays, chargeWeeks: was.chargeWeeks, rateBasis: was.rateBasis, discountPct: was.discountPct, vatRate: was.vatRate, paymentTerms: was.paymentTerms,

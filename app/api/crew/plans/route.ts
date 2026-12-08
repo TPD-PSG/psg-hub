@@ -7,6 +7,7 @@ import { crewUser } from "@/lib/crewPeople";
 import { myCompanyLimit, scopedEntityId } from "@/lib/companyScope";
 import { blankPlan, onDates, readPlan, type PlanContent } from "@/lib/crewPlanCore";
 import { listPlans, loadPlan, planInScope, quoteStart } from "@/lib/crewPlans";
+import { numberUnlinkedPlan } from "@/lib/crewNumbers";
 
 export const dynamic = "force-dynamic";
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
@@ -56,6 +57,7 @@ export async function POST(req: NextRequest) {
       pmId: u.userId || null, createdById: u.userId || null, updatedById: u.userId || null,
     },
   });
+  await numberUnlinkedPlan(made.id); // no show, hire or build: its own CR- number (8 Dec 2026)
   return NextResponse.json({ id: made.id }, { status: 201 });
 }
 

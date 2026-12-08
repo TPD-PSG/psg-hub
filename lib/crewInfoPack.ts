@@ -32,7 +32,7 @@ export async function packFor(planId: number): Promise<InfoPack | null> {
   const chiefPick = chief ? p.picks.find(k => k.roleId === chief.id && inPack(k.status)) ?? null : null;
   const v = p.venue;
   return infoPack({
-    name: p.name, number: p.hire?.number ?? p.job?.number ?? p.production?.job?.number ?? null, status: p.status,
+    name: p.name, number: p.hire?.number ?? p.job?.number ?? p.production?.job?.number ?? p.number ?? null, status: p.status,
     company: p.entity?.name ?? "Production Solutions Group", companyPhone: p.entity?.phone ?? null,
     where: v ? [v.name, v.address, v.city, v.postcode].filter(Boolean).join(", ") : p.venueText,
     pm: p.pm ? { name: p.pm.name ?? "The PM", phone: p.pm.mobile ?? null } : null,

@@ -5,8 +5,9 @@
 // what's free over the hire's dates, counting every other confirmed hire. An event quote is a hire
 // split into sections (3 Dec 2026), each with its own kit, charges, dates if it needs them, and margin.
 import { useEffect, useMemo, useState } from "react";
+import { clientAddressText } from "@/lib/clientAddress";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { hireDays, hireTotals, weeksFor } from "@/lib/rentals";
+import { hireDays, hireTotals, quoteValidDays, weeksFor } from "@/lib/rentals";
 import { downloadHirePDF, hirePdfUrl, type HireForPdf } from "@/lib/hirePdf";
 import { fmtDate } from "@/lib/format";
 import { MILE_RATE } from "@/lib/hireCosts";
@@ -40,7 +41,7 @@ const offline = () => { void alertDialog(OFFLINE); return null; };
 const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered", received: "Received", returned: "Sent back" };
 type Charge = ChargeForm;
 type Kind = "hire" | "crew";
-type Form = { id?: number; kind: Kind; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
+type Form = { id?: number; kind: Kind; status: string; title: string; clientId: string; clientName: string; clientEmail: string; clientAddress: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
   chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
   sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
@@ -65,8 +66,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   const { space, products, packages, productions } = data;
   const S = `/api/spaces/${space.slug}/rentals`;
   // A new quote: a kit hire (its kit, and crew if it needs it), an event quote in sections, or a crew-only job (8 Dec 2026)
-  const fresh = (event = false, kind: Kind = "hire"): Form => ({ kind, status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
-    chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
+  const fresh = (event = false, kind: Kind = "hire"): Form => ({ kind, status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", clientAddress: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
+    chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), quoteValidDays(kind)), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
     sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
   const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent, startCrew ? "crew" : "hire") : null);
   // Crew jobs: venues from the Venues directory to pick from (8 Dec 2026), loaded once a crew job is open
@@ -96,7 +97,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   // The form for a hire as saved, or as one of its quote versions was (to go back to it)
   const toForm = (h: Full): Form => {
     const at = (sid: number | null | undefined) => { const i = sid == null ? -1 : h.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
-    return { id: h.id, kind: h.kind === "crew" ? "crew" : "hire", status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
+    return { id: h.id, kind: h.kind === "crew" ? "crew" : "hire", status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", clientAddress: h.clientAddress ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
       lines: h.lines.map(l => ({ productId: l.productId, accessoryOf: l.accessoryOf ?? null, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, rateBasis: l.rateBasis ?? null, note: l.note, section: at(l.sectionId) })),
       chargeDays: str(h.chargeDays), chargeWeeks: str(h.chargeWeeks), rateBasis: h.rateBasis ?? "", discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", flexNumber: h.flexNumber ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
       validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
@@ -151,7 +152,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     if (!spans.length) return { outDate: f.outDate, returnDate: f.returnDate < f.outDate ? f.outDate : f.returnDate };
     return { outDate: spans.map(x => x.from).sort()[0], returnDate: spans.map(x => x.to).sort().at(-1)! };
   };
-  const body = (f: Form) => ({ kind: f.kind, ...crewSpan(f), title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, productionId: f.productionId || null, notes: f.notes,
+  const body = (f: Form) => ({ kind: f.kind, ...crewSpan(f), title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, clientAddress: f.clientAddress, productionId: f.productionId || null, notes: f.notes,
     sections: f.sections.map(x => ({ id: x.id ?? null, name: x.name, outDate: x.ownDates ? x.outDate : null, returnDate: x.ownDates ? x.returnDate : null, chargeDays: x.chargeDays, chargeWeeks: x.chargeWeeks ?? "" })), pdfDetail: f.pdfDetail,
     ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, chargeWeeks: f.chargeWeeks, rateBasis: f.rateBasis || null, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo, flexNumber: f.flexNumber,
     delivery: f.delivery, deliveryTo: f.deliveryTo, validUntil: f.validUntil, terms: f.terms,
@@ -330,10 +331,13 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2"><label style={lbl} htmlFor="h-title">{form.kind === "crew" ? "Name of the job" : "Name of the hire"}</label><input id="h-title" style={input} required maxLength={160} {...set("title")} placeholder={form.kind === "crew" ? "e.g. Wembley crew load in" : form.sections.length ? "e.g. Awards dinner, Birmingham ICC" : "e.g. Lighting for the Lowry gala"} /></div>
               <div><label style={lbl} htmlFor="h-clientco">Client company <span className="font-normal">(their client logins see this hire)</span></label>
-                <select id="h-clientco" style={input} value={form.clientId} onChange={e => { const c = (data.clients ?? []).find(x => String(x.id) === e.target.value); setForm({ ...form, clientId: e.target.value, clientName: c ? c.name : form.clientName, clientEmail: c?.billingEmail && !form.clientEmail ? c.billingEmail : form.clientEmail }); }}>
+                <select id="h-clientco" style={input} value={form.clientId} onChange={e => { const c = (data.clients ?? []).find(x => String(x.id) === e.target.value); setForm({ ...form, clientId: e.target.value, clientName: c ? c.name : form.clientName, clientEmail: c?.billingEmail && !form.clientEmail ? c.billingEmail : form.clientEmail, clientAddress: c ? clientAddressText(c) || form.clientAddress : form.clientAddress }); }}>
                   <option value="">Not one of our clients yet</option>{(data.clients ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
               <div><label style={lbl} htmlFor="h-client">Client name (on the quote)</label><input id="h-client" style={input} maxLength={160} {...set("clientName")} /></div>
               <div><label style={lbl} htmlFor="h-email">Client email</label><input id="h-email" type="email" style={input} maxLength={160} {...set("clientEmail")} /></div>
+              {/* The client's billing address on the quote (8 Dec 2026): from the client company, changed here if need be */}
+              <div className="sm:col-span-2"><label style={lbl} htmlFor="h-caddr">Client billing address <span className="font-normal">(on the quote)</span></label>
+                <textarea id="h-caddr" style={input} rows={Math.min(7, Math.max(2, (form.clientAddress || "").split("\n").length))} maxLength={500} {...set("clientAddress")} placeholder="Fills in from the client company, or type it" /></div>
               {form.kind === "crew" ? (
                 <p className="sm:col-span-2 text-sm self-end" style={muted}>{(() => { const sp = crewSpan(form); return sp.outDate === sp.returnDate ? `On ${day(sp.outDate)}` : `${day(sp.outDate)} – ${day(sp.returnDate)}`; })()}: from its crew days below.</p>
               ) : (<>

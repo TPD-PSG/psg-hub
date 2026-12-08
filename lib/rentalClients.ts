@@ -25,7 +25,7 @@ export async function clientHires(clientId: number) {
   const hires = await prisma.rentalHire.findMany({
     where: { clientId, ...clientCanSee },
     select: {
-      id: true, number: true, title: true, status: true, clientName: true, clientEmail: true, outDate: true, returnDate: true,
+      id: true, number: true, title: true, status: true, clientName: true, clientEmail: true, clientAddress: true, outDate: true, returnDate: true,
       chargeDays: true, chargeWeeks: true, rateBasis: true, discountPct: true, vatRate: true, paymentTerms: true, customerPo: true, delivery: true, deliveryTo: true,
       validUntil: true, terms: true, quoteSentAt: true, createdAt: true, requestedAt: true, acceptedAt: true, acceptedBy: true,
       createdBy: { select: { name: true } }, production: { select: { name: true } },
@@ -59,7 +59,7 @@ export async function clientHires(clientId: number) {
 }
 
 type Snap = {
-  title: string; clientName: string | null; clientEmail: string | null; outDate: string; returnDate: string; chargeDays: number | null; chargeWeeks?: number | null; rateBasis?: string | null; discountPct: number | null; vatRate: number;
+  title: string; clientName: string | null; clientEmail: string | null; clientAddress?: string | null; outDate: string; returnDate: string; chargeDays: number | null; chargeWeeks?: number | null; rateBasis?: string | null; discountPct: number | null; vatRate: number;
   paymentTerms: string | null; customerPo: string | null; delivery: string | null; deliveryTo: string | null; validUntil: string | null; terms: string | null; pdfDetail: string | null;
   production: { name: string } | null; createdBy: { name: string | null } | null;
   sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null; chargeWeeks?: number | null }[];
@@ -71,7 +71,7 @@ function asSent(json: string) {
   const s = JSON.parse(json) as Snap;
   const d = (x: string | null | undefined) => (x ? new Date(x) : null);
   return {
-    title: s.title, clientName: s.clientName, clientEmail: s.clientEmail, outDate: new Date(s.outDate), returnDate: new Date(s.returnDate), chargeDays: s.chargeDays, chargeWeeks: s.chargeWeeks ?? null, rateBasis: s.rateBasis ?? null, discountPct: s.discountPct, vatRate: s.vatRate,
+    title: s.title, clientName: s.clientName, clientEmail: s.clientEmail, clientAddress: s.clientAddress ?? null, outDate: new Date(s.outDate), returnDate: new Date(s.returnDate), chargeDays: s.chargeDays, chargeWeeks: s.chargeWeeks ?? null, rateBasis: s.rateBasis ?? null, discountPct: s.discountPct, vatRate: s.vatRate,
     paymentTerms: s.paymentTerms, customerPo: s.customerPo, delivery: s.delivery, deliveryTo: s.deliveryTo, validUntil: d(s.validUntil), terms: s.terms, pdfDetail: s.pdfDetail,
     production: s.production ? { name: s.production.name } : null, createdBy: s.createdBy ? { name: s.createdBy.name } : null,
     sections: s.sections.map(x => ({ id: x.id, name: x.name, outDate: d(x.outDate), returnDate: d(x.returnDate), chargeDays: x.chargeDays, chargeWeeks: x.chargeWeeks ?? null })),

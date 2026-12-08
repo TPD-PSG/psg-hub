@@ -1,5 +1,19 @@
 [
  {
+  "key": "quote-valid-defaults",
+  "shippedAt": "2026-12-09T22:00:00Z",
+  "area": "quotes_crew",
+  "title": "Quotes valid for 3 days (crew) or 14 days (kit)",
+  "summary": "A new crew job quote is now valid for 3 days, and a new kit or event quote for 14 days, instead of 30. A copy of a quote gets the same fresh dates. You can still change Quote valid until on any quote."
+ },
+ {
+  "key": "hire-client-billing-address",
+  "shippedAt": "2026-12-09T21:00:00Z",
+  "area": "quotes_crew",
+  "title": "The client's billing address on hire and crew quotes",
+  "summary": "Quotes in Rentals & Crew have a Client billing address box. Picking the client company fills it in from their billing address (or their address), a part to a line, and you can change it. It's printed in the Client box on the quote PDF. Quotes a client asks for from their login get it too."
+ },
+ {
   "key": "crew-quote-venue-full-address",
   "shippedAt": "2026-12-09T20:00:00Z",
   "area": "quotes_crew",

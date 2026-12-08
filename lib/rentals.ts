@@ -5,6 +5,10 @@ import { startFor, nextInRun, nextRef, refPrefix } from "./numberStart.ts";
 export const RENTAL_CATEGORIES = ["Lighting", "Sound", "Video", "Rigging", "Power", "Cable", "Staging", "Comms", "Cases", "Consumables"] as const;
 export const NO_CATEGORY = "Other";
 
+/** How long a new quote is valid for (Toby, 8 Dec 2026): crew job quotes 3 days, kit and event quotes 14 days. */
+export const QUOTE_VALID_DAYS = { crew: 3, hire: 14 } as const;
+export const quoteValidDays = (kind: string | null | undefined) => (kind === "crew" ? QUOTE_VALID_DAYS.crew : QUOTE_VALID_DAYS.hire);
+
 export const UNIT_STATUS = {
   available: "Available",
   repair: "In repair",

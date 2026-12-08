@@ -13,7 +13,7 @@ import { displayOrder } from "@/lib/rentalAccessories";
 import { hoursBetween } from "@/lib/crewLines";
 
 export type HireForPdf = {
-  number: string; title: string; status: string; clientName: string | null; clientEmail: string | null;
+  number: string; title: string; status: string; clientName: string | null; clientEmail: string | null; clientAddress?: string | null;
   outDate: string; returnDate: string; chargeDays: number | null; chargeWeeks?: number | null; rateBasis?: string | null; discountPct: number | null; vatRate: number;
   paymentTerms: string | null; customerPo: string | null; delivery: string | null; deliveryTo: string | null;
   validUntil: string | null; terms: string | null; quoteSentAt: string | null; createdAt: string;
@@ -148,7 +148,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
     shippingMethod: h.delivery === "delivery" ? "Delivered by us" : h.delivery === "collection" ? "Client collection" : null,
     shipTo: h.delivery === "delivery" ? h.deliveryTo : h.delivery === "collection" ? `Collect from ${h.entity?.name ?? "our warehouse"}` : null,
     createdBy: h.createdBy,
-    client: h.clientName ? { name: h.clientName, billingName: null, billingAddress: null, address: null, billingEmail: h.clientEmail } : null,
+    client: h.clientName ? { name: h.clientName, billingName: null, billingAddress: h.clientAddress ?? null, address: null, billingEmail: h.clientEmail } : null,
     lines,
   };
 }
@@ -165,7 +165,7 @@ function crewJobToQuote(h: HireForPdf): QuoteForPdf {
     extraLines: [`Crew ${from === to ? `on ${fmtDate(h.outDate)}` : `from ${fmtDate(h.outDate)} to ${fmtDate(h.returnDate)}`}${h.production ? ` · for ${h.production.name}` : ""}. Hourly rates are charged for every hour from start to finish.`],
     entity: h.entity, customerPo: h.customerPo, paymentTerms: h.paymentTerms, dueDate: null, shippingMethod: null, shipTo: h.deliveryTo, shipToLabel: "Venue / Site",
     createdBy: h.createdBy,
-    client: h.clientName ? { name: h.clientName, billingName: null, billingAddress: null, address: null, billingEmail: h.clientEmail } : null,
+    client: h.clientName ? { name: h.clientName, billingName: null, billingAddress: h.clientAddress ?? null, address: null, billingEmail: h.clientEmail } : null,
     lines: crewJobLines(h),
   };
 }

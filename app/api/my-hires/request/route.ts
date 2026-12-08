@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { clientViewer } from "@/lib/clientPortal";
+import { clientAddressText } from "@/lib/clientAddress";
 import { parseDay, text } from "@/lib/rentalAccess";
 import { nextHireNumber, hireNumberPrefix } from "@/lib/rentals";
 import { rentalCompanies, tellRentalStaff, clientHires } from "@/lib/rentalClients";
@@ -34,6 +35,8 @@ export async function POST(req: Request) {
   const email = (await auth())?.user?.email ?? null;
   const year = outDate.getUTCFullYear();
   // Numbered like the team's own hires, trying the next number if one is taken at the same moment (audit 1 Dec)
+  // Their company's billing address goes on the quote (8 Dec 2026)
+  const clientAddress = clientAddressText(await prisma.client.findUnique({ where: { id: v.clientId }, select: { billingAddress: true, address: true } })) || null;
   let hire: { id: number; entityId: number; createdById: number | null; number: string } | null = null;
   for (let attempt = 0; attempt < 3 && !hire; attempt++) {
     const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: hireNumberPrefix(year) } }, select: { number: true } })).map(h => h.number);
@@ -41,7 +44,7 @@ export async function POST(req: Request) {
       hire = await prisma.rentalHire.create({
         data: {
           entityId: company.id, number: nextHireNumber(year, existing), title, status: "quote", requestedAt: new Date(),
-          clientId: v.clientId, clientName: v.clientName, clientEmail: email, outDate, returnDate,
+          clientId: v.clientId, clientName: v.clientName, clientEmail: email, clientAddress, outDate, returnDate,
           delivery: b.delivery || null, deliveryTo: b.delivery === "delivery" ? text(b.deliveryTo, 500) : null,
           // What they wrote goes in our notes (never on the PDF): we decide what's on the quote
           notes: [`Requested by ${v.name} (${v.clientName}) from their client login.`, notes].filter(Boolean).join("\n\n"),

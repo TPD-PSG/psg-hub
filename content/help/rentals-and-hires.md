@@ -55,7 +55,7 @@ A package is a group of products you often send out together, such as "Small PA"
 
 ## Hires
 
-Click **+ New quote** (on the Hires page or the space's home) and choose **Kit hire**, then fill in its name, the client, when the kit **goes out** and when it **comes back**, and (if it's for one of our shows) the production. Add kit with **+ Add a product…** or **+ Add a package…**.
+Click **+ New quote** (on the Hires page or the space's home) and choose **Kit hire**, then fill in its name, the client (picking the client company fills in their billing address for the quote; change it if you need to), when the kit **goes out** and when it **comes back**, and (if it's for one of our shows) the production. Add kit with **+ Add a product…** or **+ Add a package…**.
 
 A hire moves through these steps:
 
@@ -132,7 +132,7 @@ Versions are for quotes. The client's login shows the latest version you sent, s
 
 **Duplicate** on any saved hire makes a new quote from it. Give it a name and the date the kit goes out. The return date, any section's own dates and the crew days all move by the same amount.
 
-The copy has the same client, kit, prices, charges, sections, crew needed, terms, delivery and notes, as last saved. It gets a fresh **Quote valid until** 30 days from today. It shows **Duplicated from H-…** so you can find the original.
+The copy has the same client, kit, prices, charges, sections, crew needed, terms, delivery and notes, as last saved. It gets a fresh **Quote valid until**: 14 days from today (3 days for a crew job). It shows **Duplicated from H-…** so you can find the original.
 
 Crew lines on the quote come across as crew lines (they become crew jobs again when the copy is confirmed). Travel and stay comes across too, on the new dates, every item set back to **To book** with no booking reference. These stay on the original: scans, crew offers and bookings (other crew jobs come across with nobody on them), sub-hires, Finance flags, the client's PO number, when it was sent or accepted, and its quote versions.
 

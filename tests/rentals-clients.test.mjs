@@ -12,7 +12,7 @@ export default () => run("rentals-clients", async ({ db, users, login, results }
   try {
     entity = await db.entity.create({ data: { name: "Rentals clients co", slug: "rentals-cl", hasSpace: true, spaceKind: "rentals", sortOrder: -100 } });
     other = await db.entity.create({ data: { name: "Rentals clients other co", slug: "rentals-cl2", hasSpace: false, spaceKind: "rentals" } });
-    const acme = await db.client.create({ data: { name: "Acme Events (test)", type: "corporate", billingEmail: "accounts@acme.example.test" } });
+    const acme = await db.client.create({ data: { name: "Acme Events (test)", type: "corporate", billingEmail: "accounts@acme.example.test", billingAddress: "1 Test Street, Testtown, TT1 1TT" } });
     const rival = await db.client.create({ data: { name: "Rival Co (test)", type: "corporate" } });
     clientIds.push(acme.id, rival.id);
     await db.user.update({ where: { id: client.id }, data: { clientId: acme.id } });
@@ -29,6 +29,9 @@ export default () => run("rentals-clients", async ({ db, users, login, results }
     let r = await send(m, `${S}/hires`, "POST", { title: "Acme gala", clientId: acme.id, outDate: "2099-08-01", returnDate: "2099-08-03", lines: [{ productId: mega.id, quantity: 2 }], notes: "Internal: they haggle", validUntil: "2099-07-01" });
     const gala = await json(r);
     ok(r.status === 201 && gala.clientId === acme.id && gala.clientName === "Acme Events (test)" && gala.clientEmail === "accounts@acme.example.test", "a hire linked to a client company takes its name and billing email");
+    ok(gala.clientAddress === "1 Test Street\nTesttown\nTT1 1TT", "…and its billing address, a part to a line, for the quote");
+    r = await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { clientAddress: "  Accounts, 2 Other Road\nTesttown  " });
+    ok((await json(r)).clientAddress === "Accounts, 2 Other Road\nTesttown", "the address on the quote can be changed by hand");
     ok((await send(m, `${S}/hires`, "POST", { title: "X", clientId: 999999, outDate: "2099-08-01", returnDate: "2099-08-02" })).status === 400, "only real client companies");
     await db.rentalSubHire.create({ data: { hireId: gala.id, description: "Secret sub-hire", quantity: 1, cost: 123 } });
 
@@ -72,6 +75,7 @@ export default () => run("rentals-clients", async ({ db, users, login, results }
     const reqd = await json(r);
     const made = await db.rentalHire.findFirst({ where: { number: reqd.number }, include: { lines: true } });
     ok(r.status === 201 && made.status === "quote" && made.requestedAt && made.clientId === acme.id && made.lines[0].quantity === 3 && made.lines[0].dayRate === 85 && /hazer/.test(made.notes), `the request arrives as a quote marked requested (${reqd.number}), with the kit at list rates and their note`);
+    ok(made.clientAddress === "1 Test Street\nTesttown\nTT1 1TT", "a requested quote has their company's billing address on it");
     h = reqd.hires.find(x => x.number === reqd.number);
     ok(h && !h.priced && h.totals === null && !h.canAccept, "the client sees it as being priced (no totals until it's sent)");
     ok((await send(f, R, "POST", { title: "x" })).status === 403, "only client logins ask for quotes this way");

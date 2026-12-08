@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     }),
     prisma.production.findMany({ where: { archived: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
-  const clients = await prisma.client.findMany({ select: { id: true, name: true, billingEmail: true }, orderBy: { name: "asc" } });
+  const clients = await prisma.client.findMany({ select: { id: true, name: true, billingEmail: true, billingAddress: true, address: true }, orderBy: { name: "asc" } });
   const owned = await ownedFor(space.id);
   const counts = new Map<number, Record<string, number>>();
   for (const r of unitRows) counts.set(r.productId, { ...(counts.get(r.productId) ?? {}), [r.status]: r._count });

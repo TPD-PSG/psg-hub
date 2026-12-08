@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad, text, parseDay } from "@/lib/rentalAccess";
 import { HIRE_INCLUDE, hireOut } from "@/lib/rentalHires";
-import { nextHireNumber, hireNumberPrefix } from "@/lib/rentals";
+import { nextHireNumber, hireNumberPrefix, quoteValidDays } from "@/lib/rentals";
 import { syncCostCharge } from "@/lib/hireCostsServer";
 
 const DAY = 86_400_000;
@@ -33,11 +33,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     try {
       id = (await prisma.rentalHire.create({ data: {
         entityId: was.entityId, number: nextHireNumber(year, existing), title, status: "quote", copiedFrom: was.number, createdById: a.user.userId,
-        clientId: was.clientId, clientName: was.clientName, clientEmail: was.clientEmail, productionId: was.productionId,
+        clientId: was.clientId, clientName: was.clientName, clientEmail: was.clientEmail, clientAddress: was.clientAddress, productionId: was.productionId,
         outDate, returnDate: move(was.returnDate), notes: was.notes,
         chargeDays: was.chargeDays, chargeWeeks: was.chargeWeeks, rateBasis: was.rateBasis, discountPct: was.discountPct, vatRate: was.vatRate, paymentTerms: was.paymentTerms,
         delivery: was.delivery, deliveryTo: was.deliveryTo, terms: was.terms, pdfDetail: was.pdfDetail, kind: was.kind,
-        validUntil: was.validUntil ? new Date(today.getTime() + 30 * DAY) : null, // a fresh 30 days
+        validUntil: was.validUntil ? new Date(today.getTime() + quoteValidDays(was.kind) * DAY) : null, // fresh: 3 days for a crew job, 14 for kit
       }, select: { id: true } })).id;
     } catch (e) {
       if ((e as { code?: string }).code !== "P2002") throw e; // number taken at the same moment: try the next

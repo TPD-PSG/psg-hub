@@ -3885,6 +3885,7 @@ model RentalHire {
   title           String
   clientName      String?
   clientEmail     String?
+  clientAddress   String? // the client's billing address on the quote (8 Dec 2026): filled from the client company, changed by hand
   clientId        Int? // the client company: its client logins see this hire (stage 5)
   client          Client?              @relation(fields: [clientId], references: [id], onDelete: SetNull)
   requestedAt     DateTime? // asked for by the client from their login

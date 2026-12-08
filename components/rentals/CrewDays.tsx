@@ -8,8 +8,9 @@ import { dayHeading } from "@/lib/hirePdf";
 import { hoursBetween as hoursOf } from "@/lib/crewLines";
 import CrewLineRow, { blankCrewLine, chargeQty, type CrewRatePick } from "./CrewLineRow";
 import type { ChargeForm } from "./SectionsEditor";
+import type { LineCap } from "./CrewCapacity";
 
-export default function CrewDays({ charges, rates, firstDay, onChange }: { charges: ChargeForm[]; rates: CrewRatePick[]; firstDay: string; onChange: (charges: ChargeForm[]) => void }) {
+export default function CrewDays({ charges, rates, firstDay, onChange, capOf }: { charges: ChargeForm[]; rates: CrewRatePick[]; firstDay: string; onChange: (charges: ChargeForm[]) => void; capOf?: (c: ChargeForm) => LineCap | null }) {
   // The days in order, each with its lines (by their place in the charges)
   const days = [...new Set(charges.filter(c => c.crew).map(c => c.crew!.date || firstDay))].sort();
   const linesOn = (d: string) => charges.map((c, i) => ({ c, i })).filter(x => x.c.crew && (x.c.crew.date || firstDay) === d);
@@ -50,7 +51,7 @@ export default function CrewDays({ charges, rates, firstDay, onChange }: { charg
               <button type="button" className="text-xs font-semibold ml-auto" style={{ color: "var(--tws-bad-ink)" }} onClick={() => removeDay(d)}>Remove day</button>
             </div>
             {ls.map(({ c, i }) => (
-              <CrewLineRow key={i} c={c} rates={rates} listId={`crew-roles-d-${i}`} showDate={false} showDays={false} onChange={p => patch(i, p)} onRemove={() => onChange(charges.filter((_, j) => j !== i))} />
+              <CrewLineRow key={i} c={c} rates={rates} listId={`crew-roles-d-${i}`} showDate={false} showDays={false} showTimes={false} cap={capOf?.(c)} onChange={p => patch(i, p)} onRemove={() => onChange(charges.filter((_, j) => j !== i))} />
             ))}
             <div className="flex gap-3 items-center">
               <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}

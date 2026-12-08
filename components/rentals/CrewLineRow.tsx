@@ -7,6 +7,7 @@
 import { input, muted } from "@/lib/twsUi";
 import { crewLineFromRate, hoursBetween } from "@/lib/crewLines";
 import { gbp } from "./format";
+import { CapBox, type LineCap } from "./CrewCapacity";
 
 export type CrewLineForm = { role: string; people: string; days: string; date: string; start: string; end: string; unit: "day" | "hour"; rate: string; pay: string };
 export type CrewRatePick = { id: number; role: string; unit: string; hours: number | null; payRate: number | null; chargeRate: number | null; archived?: boolean };
@@ -32,7 +33,7 @@ export function crewForm(c: { unitPrice: number; unitCost?: number | null; crewR
 /** The API's fields for a form crew line. */
 export const crewBody = (c: CrewLineForm) => ({ crewRole: c.role, crewPeople: c.people || 1, crewDays: c.days || 1, crewDate: c.date || null, crewStart: c.start || null, crewEnd: c.end || null, crewUnit: c.unit === "hour" ? "hour" : null });
 
-export default function CrewLineRow<C extends ChargeLike>({ c, rates, onChange, onRemove, listId, showDate = true, showDays = true }: { c: C; rates: CrewRatePick[]; onChange: (patch: Partial<C>) => void; onRemove: () => void; listId: string; showDate?: boolean; showDays?: boolean }) {
+export default function CrewLineRow<C extends ChargeLike>({ c, rates, onChange, onRemove, listId, showDate = true, showDays = true, showTimes = true, cap }: { c: C; rates: CrewRatePick[]; onChange: (patch: Partial<C>) => void; onRemove: () => void; listId: string; showDate?: boolean; showDays?: boolean; showTimes?: boolean; cap?: LineCap | null }) {
   const crew = c.crew!;
   const hours = hoursBetween(crew.start, crew.end);
   // An hourly line's day price and pay are its rates × its hours
@@ -65,11 +66,9 @@ export default function CrewLineRow<C extends ChargeLike>({ c, rates, onChange, 
         <span className="text-xs" style={muted}>×</span>
         <input aria-label="Crew role" list={listId} style={{ ...input, flex: 1, minWidth: 150 }} placeholder="Role, e.g. Stage crew" value={crew.role} onChange={e => setCrew({ role: e.target.value })} />
         {showDate && <label className="flex items-center gap-1 text-xs" style={muted}>day<input aria-label="Crew day" type="date" style={{ ...small, width: 140 }} value={crew.date} onChange={e => setCrew({ date: e.target.value })} /></label>}
-        <label className="flex items-center gap-1 text-xs" style={muted}>start<input aria-label="Crew start time" type="time" style={{ ...small, width: 96 }} value={crew.start} onChange={e => setCrew({ start: e.target.value })} /></label>
-        <label className="flex items-center gap-1 text-xs" style={muted}>finish<input aria-label="Crew finish time" type="time" style={{ ...small, width: 96 }} value={crew.end} onChange={e => setCrew({ end: e.target.value })} /></label>
-        <span className="text-xs font-semibold w-14" aria-label="Hours a day">{hours ? `${hours} h` : ""}</span>
-      </div>
-      <div className="flex gap-2 items-center flex-wrap pl-12">
+        {showTimes && <><label className="flex items-center gap-1 text-xs" style={muted}>start<input aria-label="Crew start time" type="time" style={{ ...small, width: 96 }} value={crew.start} onChange={e => setCrew({ start: e.target.value })} /></label>
+        <label className="flex items-center gap-1 text-xs" style={muted}>finish<input aria-label="Crew finish time" type="time" style={{ ...small, width: 96 }} value={crew.end} onChange={e => setCrew({ end: e.target.value })} /></label></>}
+        <span className="text-xs font-semibold w-10" aria-label="Hours a day">{hours ? `${hours} h` : ""}</span>
         {showDays && <label className="flex items-center gap-1 text-xs" style={muted}>days<input aria-label="Crew days" style={{ ...input, width: 52 }} inputMode="decimal" value={crew.days} onChange={e => setCrew({ days: e.target.value })} title="Days in a row from its day" /></label>}
         <select aria-label="Crew charged by" style={{ ...small, width: "auto" }} value={crew.unit} onChange={e => setCrew({ unit: e.target.value as "day" | "hour" })}>
           <option value="day">Day rate</option><option value="hour" disabled={!hours}>Hourly rate</option></select>
@@ -81,11 +80,12 @@ export default function CrewLineRow<C extends ChargeLike>({ c, rates, onChange, 
           <label className="flex items-center gap-1 text-xs" style={muted}>£ a day<input aria-label="Crew charge a day" style={{ ...input, width: 76 }} inputMode="decimal" value={c.unitPrice} onChange={e => onChange({ unitPrice: e.target.value } as Partial<C>)} /></label>
           <label className="flex items-center gap-1 text-xs" style={muted}>pay a day<input aria-label="Crew pay a day" style={{ ...input, width: 76 }} inputMode="decimal" placeholder="0" value={c.unitCost} onChange={e => onChange({ unitCost: e.target.value } as Partial<C>)} /></label>
         </>)}
-        <span className="text-xs ml-auto" style={muted} aria-label="Profit">{profit != null && amount ? `profit ${gbp(profit)} (${((profit / amount) * 100).toFixed(1)}%)` : ""}</span>
+        <span className="text-xs" style={muted} aria-label="Profit">{profit != null && amount ? `profit ${gbp(profit)} (${((profit / amount) * 100).toFixed(1)}%)` : ""}</span>
         <span className="text-sm font-bold w-20 text-right">{gbp(amount)}</span>
+        <CapBox cap={cap} />
         <button type="button" onClick={onRemove} className="text-xs font-semibold px-1" style={{ color: "var(--tws-bad-ink)" }}>Remove</button>
       </div>
-      {hourly && !hours && <p className="text-xs pl-12" style={{ color: "var(--tws-warn-ink)" }}>Give a start and finish time to charge by the hour.</p>}
+      {hourly && !hours && <p className="text-xs" style={{ color: "var(--tws-warn-ink)" }}>Give a start and finish time to charge by the hour.</p>}
       <datalist id={listId}>{rates.filter(r => !r.archived).map(r => <option key={r.id} value={r.role} />)}</datalist>
     </div>
   );

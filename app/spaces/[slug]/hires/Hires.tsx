@@ -17,7 +17,7 @@ import LineEditor from "@/components/rentals/LineEditor";
 import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm, type HireWindow } from "@/components/rentals/SectionsEditor";
 import CrewJobs from "@/components/CrewJobs";
 import CrewDays from "@/components/rentals/CrewDays";
-import CrewCapacity from "@/components/rentals/CrewCapacity";
+import { useCrewCapacity, type CapacityIn } from "@/components/rentals/CrewCapacity";
 import HireCosts from "@/components/rentals/HireCosts";
 import CrewLineRow, { blankCrewLine, chargeQty, crewForm, crewBody, type CrewRatePick } from "@/components/rentals/CrewLineRow";
 import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
@@ -143,6 +143,13 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
       : (c.crew
       ? { ...crewBody(c.crew), unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section }
       : { description: c.description, quantity: c.quantity || 1, unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section })) });
+
+  // Staffing: each crew line's box, green when the crew directory has enough free, red with how many short
+  const capLine = (c: Charge): CapacityIn | null => (!form || !c.crew?.role.trim() ? null : {
+    role: c.crew.role.trim(), date: c.crew.date || (c.section != null && form.sections[c.section]?.ownDates ? form.sections[c.section].outDate : "") || crewSpan(form).outDate,
+    days: form.kind === "crew" ? 1 : Number(c.crew.days) || 1, people: Number(c.crew.people) || 1 });
+  const capFind = useCrewCapacity(S, form?.id, form ? form.charges.map(capLine).filter((x): x is CapacityIn => !!x) : []);
+  const capOf = (c: Charge) => capFind(capLine(c));
 
   async function save(status?: string, allowShort = false): Promise<boolean> {
     if (!form) return false;
@@ -275,7 +282,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
         </span>
       </RentalsHeader>
       <div className="px-4 sm:px-10 pt-6 pb-10 grid gap-6 xl:grid-cols-5 items-start">
-        <section style={card} className="xl:col-span-2 flex flex-col gap-3 min-w-0" aria-label="Hires">
+        {/* The quote builder takes the full width while a hire is open (8 Dec 2026); the list comes back with "← All hires" */}
+        <section style={card} className={`xl:col-span-5 flex-col gap-3 min-w-0 ${form ? "hidden" : "flex"}`} aria-label="Hires">
           <div className="flex flex-wrap gap-1.5">{FILTERS.map(([k, l]) => <Chip key={k} on={filter === k} onClick={() => setFilter(k)}>{l}</Chip>)}</div>
           {!products.length && <p className="text-sm" style={muted}>Add kit first, then hire it out. Crew jobs need no kit.</p>}
           {shown.length === 0 && (products.length > 0 || data.hires.length > 0) && <p className="text-sm" style={muted}>{filter === "live" ? "Nothing confirmed or out. Quotes are under Quotes." : "None here."}</p>}
@@ -296,7 +304,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
         </section>
 
         {form ? (
-          <form onSubmit={e => { e.preventDefault(); save(); }} style={{ ...card, borderTop: "6px solid var(--tws-accent)" }} className="xl:col-span-3 flex flex-col gap-4 min-w-0" aria-label={form.id ? (form.kind === "crew" ? "Crew job" : "Hire") : form.kind === "crew" ? "New crew job" : "New hire"}>
+          <form onSubmit={e => { e.preventDefault(); save(); }} style={{ ...card, borderTop: "6px solid var(--tws-accent)" }} className="xl:col-span-5 flex flex-col gap-4 min-w-0" aria-label={form.id ? (form.kind === "crew" ? "Crew job" : "Hire") : form.kind === "crew" ? "New crew job" : "New hire"}>
+            <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setForm(null)}>← All hires</button>
             <div className="flex justify-between items-start gap-3 flex-wrap">
               <h2 style={h2}>{form.id ? (data.hires.find(h => h.id === form.id)?.number ?? "Hire") + " · " + form.title : form.kind === "crew" ? "New crew job quote" : form.sections.length ? "New event quote" : "New hire"}</h2>
               {form.id && <span className="text-[11px] font-bold px-2 py-1" style={HIRE_TONE[form.status]}>{HIRE_LABEL[form.status]}</span>}
@@ -336,7 +345,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               : "Each line costs its day rate for each day charged; with a week rate, every full week costs the week rate. Pick Week rate or Day rate to charge like Flex."} A line can switch between week and day on its own. Type a price in “£ each” to use your own price for the whole hire instead.</p>}
             {form.kind === "crew" ? null : form.sections.length ? (
               <SectionsEditor S={S} hireId={form.id} closed={!!closed} hire={hireWin} products={products} packages={packages} free={free}
-                sections={form.sections} lines={form.lines} charges={form.charges} crewCharges={crewCharges} groups={totals?.groups ?? []} crewRates={crewRates}
+                sections={form.sections} lines={form.lines} charges={form.charges} crewCharges={crewCharges} groups={totals?.groups ?? []} crewRates={crewRates} capOf={capOf}
                 onChange={p => setForm({ ...form, ...p })} />
             ) : (<>
               <fieldset disabled={!!closed} className="contents">
@@ -389,7 +398,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
             {!form.sections.length && <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold">{form.kind === "crew" ? "Crew, day by day" : "Other charges"}</span>
               {form.kind === "crew" && <p className="text-xs" style={muted}>Like Flex: a heading for each day with its start and finish, and each role under it (the hours come from the times). By the hour charges every hour, with no break taken off.</p>}
-              {form.kind === "crew" && <CrewDays charges={form.charges} rates={crewRates} firstDay={form.outDate} onChange={charges => setForm({ ...form, charges })} />}
+              {form.kind === "crew" && <CrewDays charges={form.charges} rates={crewRates} firstDay={form.outDate} capOf={capOf} onChange={charges => setForm({ ...form, charges })} />}
               {form.kind === "crew" && form.charges.some(c => !c.crew) && <span className="text-sm font-semibold mt-2">Travel and other charges</span>}
               {form.charges.map((c, i) => c.travel ? (
                 <div key={i} className="flex gap-2 items-center flex-wrap" role="group" aria-label="Travel">
@@ -402,7 +411,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                   <button type="button" onClick={() => setForm({ ...form, charges: form.charges.filter((_, j) => j !== i) })} className="text-xs font-semibold px-1" style={{ color: "var(--tws-bad-ink)" }}>Remove</button>
                 </div>
               ) : c.crew ? (form.kind === "crew" ? null : (
-                <CrewLineRow key={i} c={c} rates={crewRates} listId={`crew-roles-h-${i}`} onChange={p => patchCharge(i, p)} onRemove={() => setForm({ ...form, charges: form.charges.filter((_, j) => j !== i) })} />
+                <CrewLineRow key={i} c={c} rates={crewRates} cap={capOf(c)} listId={`crew-roles-h-${i}`} onChange={p => patchCharge(i, p)} onRemove={() => setForm({ ...form, charges: form.charges.filter((_, j) => j !== i) })} />
               )) : (
                 <div key={i} className="flex gap-2 items-center flex-wrap">
                   <input aria-label="Charge description" style={{ ...input, flex: 1, minWidth: 160 }} placeholder="e.g. Delivery and collection, Technician day" value={c.description} onChange={e => setCharge(i, "description", e.target.value)} />
@@ -425,9 +434,6 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                 <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setForm({ ...form, charges: [...form.charges, { description: "", quantity: "1", unitPrice: "", unitCost: "", section: null }] })}>{form.kind === "crew" ? "+ Add another charge" : "+ Add a charge (transport, damage…)"}</button>
               </div>
             </div>}
-            {form.charges.some(c => c.crew?.role.trim()) && <CrewCapacity S={S} hireId={form.id} lines={form.charges.filter(c => c.crew?.role.trim()).map(c => ({
-              role: c.crew!.role.trim(), date: c.crew!.date || (c.section != null && form.sections[c.section]?.ownDates ? form.sections[c.section].outDate : "") || crewSpan(form).outDate,
-              days: form.kind === "crew" ? 1 : Number(c.crew!.days) || 1, people: Number(c.crew!.people) || 1 }))} />}
             {form.id && <CrewJobs key={form.id} hireId={form.id} defaultDate={form.outDate} sections={savedSections} onChange={refreshSubs} />}
             {form.id && <HireCosts key={`costs${form.id}`} hireId={form.id} status={form.status} defaultDate={form.outDate} sections={savedSections} onChange={refreshSubs} />}
 
@@ -526,9 +532,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               <button type="button" className="text-sm px-2 ml-auto" style={muted} onClick={() => setForm(null)}>Close</button>
             </div>
           </form>
-        ) : (
-          <section style={card} className="xl:col-span-3"><p className="text-sm" style={muted}>Pick a hire, or start a new one. A new hire is a quote: it shows as pencilled on Availability but holds no kit until you confirm it.</p></section>
-        )}
+        ) : null}
       </div>
       {preview && (
         <div role="dialog" aria-modal="true" aria-label="PDF preview" className="fixed inset-0 z-50 flex flex-col" style={{ background: "rgba(0,0,0,0.6)" }}>

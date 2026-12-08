@@ -12,6 +12,7 @@ import KitPicker from "./KitPicker";
 import { addWithAccessories, setMainQuantity, withItsAccessories, type AccessoriesOf } from "@/lib/rentalAccessories";
 import { gbp, type Product, type Pkg } from "./format";
 import CrewLineRow, { blankCrewLine, type CrewLineForm, type CrewRatePick } from "./CrewLineRow";
+import type { LineCap } from "./CrewCapacity";
 
 export type SecForm = { id?: number; name: string; ownDates: boolean; outDate: string; returnDate: string; chargeDays: string; chargeWeeks?: string };
 // travel: a crew job's mileage (8 Dec 2026): quantity is the miles, priced and costed a mile; its description "Travel" or "Travel: <note>"
@@ -40,10 +41,11 @@ type Props = {
   hire: HireWindow;
   products: Product[]; packages: Pkg[]; free: Map<number, number> | null;
   sections: SecForm[]; lines: SecLine[]; charges: ChargeForm[]; crewCharges: CrewCharge[]; groups: Group[]; crewRates: CrewRatePick[];
+  capOf?: (c: ChargeForm) => LineCap | null; // the crew line's staffing box
   onChange: (p: { sections?: SecForm[]; lines?: SecLine[]; charges?: ChargeForm[] }) => void;
 };
 
-export default function SectionsEditor({ S, hireId, closed, hire, products, packages, free, sections, lines, charges, crewCharges, groups, crewRates, onChange }: Props) {
+export default function SectionsEditor({ S, hireId, closed, hire, products, packages, free, sections, lines, charges, crewCharges, groups, crewRates, capOf, onChange }: Props) {
   // What's free over each section's own dates (sections on the hire's dates use the hire's lookup)
   const [freeBy, setFreeBy] = useState<Record<string, Map<number, number>>>({});
   const keys = useMemo(() => [...new Set(sections.filter(validOwn).map(s => `${s.outDate}|${s.returnDate}`))].sort(), [sections]);
@@ -133,7 +135,7 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
   const chargeRows = (sec: number | null) => (
     <>
       {charges.map((c, k) => (c.section === sec && c.crew ? (
-        <CrewLineRow key={k} c={c} rates={crewRates} listId={`crew-roles-${sec ?? "x"}-${k}`} onChange={p => setCharge(k, p)} onRemove={() => onChange({ charges: charges.filter((_, j) => j !== k) })} />
+        <CrewLineRow key={k} c={c} rates={crewRates} cap={capOf?.(c)} listId={`crew-roles-${sec ?? "x"}-${k}`} onChange={p => setCharge(k, p)} onRemove={() => onChange({ charges: charges.filter((_, j) => j !== k) })} />
       ) : c.section === sec ? (
         <div key={k} className="flex gap-2 items-center flex-wrap">
           <input aria-label="Charge description" style={{ ...input, flex: 1, minWidth: 160 }} placeholder="e.g. Delivery, Rigging labour, Generator fuel" value={c.description} onChange={e => setCharge(k, { description: e.target.value })} />

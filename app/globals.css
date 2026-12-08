@@ -40,6 +40,19 @@ body {
   100% { transform: translateX(400%); }
 }
 
+/* Every file picker in the Hub: the browser's "Choose file" part is drawn as a real button,
+   so it doesn't read as plain text on the dark pages. Space colours first, then the new look, then the old. */
+input[type="file"] { cursor: pointer; max-width: 100%; }
+input[type="file"]::file-selector-button {
+  margin-right: 12px; padding: 7px 14px; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; border-radius: 0;
+  background: var(--tws-char, var(--nl-accent, var(--psg-blue)));
+  color: var(--tws-on-char, var(--nl-accent-ink, #fff));
+  border: 1px solid var(--tws-char, var(--nl-accent, var(--psg-blue)));
+}
+input[type="file"]:hover::file-selector-button { filter: brightness(1.12); }
+input[type="file"]:focus-visible { outline: 2px solid var(--tws-char, var(--nl-accent, var(--psg-blue))); outline-offset: 2px; }
+
 /* Inside a company space, the page behind it (seen when bounce-scrolling) is the space's paper ground */
 body:has(.tws-shell) { background-color: #f5f2ec !important; }
 

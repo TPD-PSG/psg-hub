@@ -1,5 +1,12 @@
 [
  {
+  "key": "file-pickers-visible",
+  "shippedAt": "2026-12-09T12:00:00Z",
+  "area": "hub",
+  "title": "Choose file is a proper button everywhere",
+  "summary": "Wherever you upload a file in the Hub (the TeamTrack and Flex imports, documents, photos and the rest), the Choose file part is now a clear button in the page's own colours, instead of plain text that was hard to spot on the dark pages."
+ },
+ {
   "key": "crew-job-quotes",
   "shippedAt": "2026-12-09T11:00:00Z",
   "area": "quotes_crew",

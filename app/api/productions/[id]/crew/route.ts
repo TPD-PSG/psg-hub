@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       notes:        body.notes || null,
       ...booking,
     },
-    include: { crew: true },
+    include: { crew: { omit: { insuranceData: true, detailsToken: true } } },
   });
   return NextResponse.json(link, { status: 201 });
 }

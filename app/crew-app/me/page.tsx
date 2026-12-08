@@ -1,13 +1,14 @@
 "use client";
 
 // Crew app (stage 3a, 7 Dec 2026): Me. Their name, login, phone and type of work, and signing out.
-// Stage 3d: their tickets and the days they can't work. 8 Dec 2026: their bank details.
+// Stage 3d: their tickets and the days they can't work. 8 Dec 2026: their insurance and bank details.
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { crewUi } from "../CrewAppShell";
 import MyTickets from "./MyTickets";
 import MyDaysOff from "./MyDaysOff";
 import MyBank from "./MyBank";
+import MyInsurance from "./MyInsurance";
 
 type Me = { name: string; email: string | null; phone: string | null; discipline: string | null; type: string };
 const TYPE: Record<string, string> = { freelancer: "Freelancer (you invoice us)", crew: "Crew (we self-bill you)" };
@@ -29,6 +30,7 @@ export default function MePage() {
           <p style={{ margin: 0, fontSize: 14, ...crewUi.muted }}>Something wrong? Tell the office and they&apos;ll change it.</p>
         </div>
       )}
+      {me && <MyInsurance />}
       {me && <MyBank />}
       {me && <MyTickets />}
       {me && <MyDaysOff />}

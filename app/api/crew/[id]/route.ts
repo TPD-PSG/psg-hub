@@ -12,6 +12,7 @@ export async function GET(_: NextRequest, {
   const { id } = await params;
   const member = await prisma.crew.findUnique({
     where: { id: Number(id) },
+    omit: { insuranceData: true, detailsToken: true }, // the certificate copy's file, and the private details link (8 Dec 2026)
     include: { productions: { include: { production: true } } },
   });
   if (!member) return NextResponse.json({ error: "Not found" }, { status: 404 });

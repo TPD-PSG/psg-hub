@@ -17,8 +17,9 @@ export default () => run("crew-own-bank", async ({ db, users, login, anon, resul
     const a = await login(admin.email);
     const until = new Date(Date.now() + 86_400_000);
     const tokA = crypto.randomBytes(24).toString("base64url"), tokB = crypto.randomBytes(24).toString("base64url");
-    const c = await db.crew.create({ data: { name: "ZZ Bank Ann", discipline: "LX", workerType: "crew", isFreelance: false, email, detailsToken: tokA, detailsUntil: until } });
-    const plain = await db.crew.create({ data: { name: "ZZ Bank Bob", discipline: "Sound", workerType: "freelancer", email: `crew-bank-b-${tag}@example.test`, detailsToken: tokB, detailsUntil: until } });
+    const insured = { insuranceProvider: "Example Insurer", insuranceExpiry: new Date(Date.now() + 200 * 86_400_000) }; // so the link doesn't ask for insurance here
+    const c = await db.crew.create({ data: { name: "ZZ Bank Ann", discipline: "LX", workerType: "crew", isFreelance: false, email, detailsToken: tokA, detailsUntil: until, ...insured } });
+    const plain = await db.crew.create({ data: { name: "ZZ Bank Bob", discipline: "Sound", workerType: "freelancer", email: `crew-bank-b-${tag}@example.test`, detailsToken: tokB, detailsUntil: until, ...insured } });
     made.crew.push(c.id, plain.id);
 
     // ── The private details link ──────────────────────────────────────────

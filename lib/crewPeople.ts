@@ -40,6 +40,7 @@ export async function crewProfile(id: number, canEdit: boolean) {
   const limit = await myCompanyLimit();
   const m = await prisma.crew.findUnique({
     where: { id },
+    omit: { insuranceData: true, detailsToken: true },
     include: {
       qualifications: { select: QUAL_SELECT, orderBy: [{ expiresAt: "asc" }, { title: "asc" }] },
       unavailable: { orderBy: { startDate: "asc" }, include: { addedBy: { select: { name: true } } } },
@@ -66,7 +67,7 @@ export async function crewProfile(id: number, canEdit: boolean) {
     id: m.id, name: m.name, discipline: m.discipline, skills: readSkills(m.skills),
     phone: m.phone, email: m.email, company: m.company, workerType: m.workerType, worksFor: m.worksFor, isFreelance: m.isFreelance,
     notes: m.notes,
-    insurance: { provider: m.insuranceProvider, policyNo: m.insurancePolicyNo, coverType: m.insuranceCoverType, expiresAt: day(m.insuranceExpiry), state: qualState(m.insuranceExpiry) },
+    insurance: { provider: m.insuranceProvider, policyNo: m.insurancePolicyNo, coverType: m.insuranceCoverType, expiresAt: day(m.insuranceExpiry), state: qualState(m.insuranceExpiry), copy: m.insuranceFileName ? { name: m.insuranceFileName } : null, byThemselves: m.insuranceByThemselves, addedAt: m.insuranceAddedAt?.toISOString() ?? null },
     qualifications: m.qualifications.map(qualView),
     unavailable: m.unavailable.map(u => ({ id: u.id, startDate: day(u.startDate)!, endDate: day(u.endDate)!, reason: u.reason, addedBy: u.addedBy?.name ?? null, past: day(u.endDate)! < today })),
     productions: m.productions.map(p => ({ id: p.production.id, name: p.production.name, role: p.role, startDate: day(p.startDate), endDate: day(p.endDate) })),

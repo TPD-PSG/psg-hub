@@ -30,11 +30,11 @@ export async function loadProductionForViewer(id: string) {
       },
       crew: {
         orderBy: { createdAt: "asc" },
-        include: { crew: true },
+        include: { crew: { omit: { insuranceData: true, detailsToken: true } } },
       },
       hotelBookings: {
         orderBy: { checkIn: "asc" },
-        include: { hotel: true, crew: true },
+        include: { hotel: true, crew: { omit: { insuranceData: true, detailsToken: true } } },
       },
       haulageMovements: {
         orderBy: { departureAt: "asc" },

@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-own-insurance",
+  "shippedAt": "2026-12-09T16:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew and freelancers add their own insurance",
+  "summary": "Public liability insurance is now needed from everyone we book, crew as well as freelancers. The private details link asks for it (who it's with, policy number, cover and when it runs out) with a photo or PDF of the certificate, unless we already have some in date. In the crew app, Me › Insurance shows theirs and lets them add the new one when it renews; the app reminds them 60 and 30 days before it runs out, and on the day. Whenever they add it, people with the Crew area are told, and the certificate opens from Qualifications and insurance on their profile. Booking now warns about missing or out-of-date insurance for crew too, not just freelancers."
+ },
+ {
   "key": "crew-own-bank-details",
   "shippedAt": "2026-12-09T15:00:00Z",
   "area": "quotes_crew",

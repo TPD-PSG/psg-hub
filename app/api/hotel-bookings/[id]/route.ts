@@ -28,7 +28,7 @@ export async function PUT(req: NextRequest, {
       isPaid:         body.isPaid ?? false,
       notes:          body.notes || null,
     },
-    include: { hotel: true, crew: true },
+    include: { hotel: true, crew: { omit: { insuranceData: true, detailsToken: true } } },
   });
   return NextResponse.json(booking);
 }

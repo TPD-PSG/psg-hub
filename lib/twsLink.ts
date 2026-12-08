@@ -91,7 +91,7 @@ export async function linkedView(crewId: number | null) {
   return {
     crewId: c.id, name: c.name, alsoPsg: c.worksFor === "both" || c.worksFor === "psg", appLogin: !!c.userId,
     tickets: [
-      ...(c.workerType === "freelancer" ? [{ title: "Public liability insurance", expiresAt: c.insuranceExpiry?.toISOString().slice(0, 10) ?? null, state: c.insuranceExpiry ? qualState(c.insuranceExpiry) : "missing" }] : []),
+      { title: "Public liability insurance", expiresAt: c.insuranceExpiry?.toISOString().slice(0, 10) ?? null, state: c.insuranceExpiry ? qualState(c.insuranceExpiry) : "missing" }, // from everyone (8 Dec 2026)
       ...c.qualifications.map(q => ({ title: q.title, expiresAt: q.expiresAt?.toISOString().slice(0, 10) ?? null, state: qualState(q.expiresAt) })),
     ],
   };

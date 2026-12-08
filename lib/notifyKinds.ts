@@ -45,6 +45,7 @@ export const NOTIFY_KINDS = [
   { key: "crew_expense_sent", label: "Crew send an expense for a job you set up", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "crew_signup", label: "Someone signs up to join the crew list", area: "Rentals & crew", audience: "staff", needs: { module: "crew" } },
+  { key: "crew_insurance", label: "Crew add their own insurance", area: "Rentals & crew", audience: "staff", needs: { module: "crew" } },
   { key: "crew_expiry", label: "A crew member's ticket, insurance or passport is running out, or an IR35 review is due", area: "Rentals & crew", audience: "staff", needs: { module: "crew" } },
   { key: "crew_offer", label: "You're offered crew work", area: "Rentals & crew", audience: "staff" },
   { key: "crew_booking", label: "You're pencilled, booked or let go on a crew booking", area: "Rentals & crew", audience: "staff" },

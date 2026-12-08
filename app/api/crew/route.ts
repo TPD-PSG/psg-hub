@@ -12,6 +12,7 @@ export async function GET() {
 
   const crew = await prisma.crew.findMany({
     orderBy: { name: "asc" },
+    omit: { insuranceData: true, detailsToken: true }, // the certificate copy's file, and the private details link (8 Dec 2026)
     include: { productions: { where: productionWhere(await myCompanyLimit()), include: { production: true } } }, // only bookings on shows of companies they can see
   });
   return NextResponse.json(crew);

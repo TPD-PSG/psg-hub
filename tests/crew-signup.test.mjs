@@ -77,7 +77,11 @@ export default () => run("crew-signup", async ({ db, users, login, anon, results
     const D = `/api/crew-details/${crew.detailsToken}`;
     ok((await json(await anon(D))).firstName === "Crew", "the link greets them by first name, without a login");
     ok((await post(D, { niNumber: "nonsense" })).status === 400, "a bad NI number is refused");
-    ok((await post(D, { niNumber: "AB123456C", diet: "Vegan", kinName: "Sam" })).status === 200, "they add their details");
+    // Insurance and its certificate are needed too (8 Dec 2026), so the form goes as multipart
+    const withIns = new FormData();
+    withIns.append("json", JSON.stringify({ niNumber: "AB123456C", diet: "Vegan", kinName: "Sam", insurance: { provider: "Example Insurer", policyNo: "PL-1", coverType: "£5 million", expiresAt: new Date(Date.now() + 200 * 86_400_000).toISOString().slice(0, 10) } }));
+    withIns.append("insuranceFile", new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], "cert.pdf", { type: "application/pdf" }));
+    ok((await anon(D, { method: "POST", body: withIns })).status === 200, "they add their details, with their insurance");
     const row = await db.crewPrivate.findUnique({ where: { crewId: crew.id } });
     ok(row?.sealed.startsWith("s1.") && !row.sealed.includes("AB123456C"), "stored encrypted");
     ok((await db.crewPrivateLog.findFirst({ where: { crewId: crew.id, action: "changed" } }))?.detail?.includes("through their link"), "and logged as added by them");

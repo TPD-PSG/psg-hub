@@ -114,7 +114,7 @@ export async function candidates(plan: { id: number; content: string }, roleId: 
   };
   const people: Candidate[] = [
     ...crew.map(c => {
-      const expired = outOfDate(lastDay, c.qualifications, c.insuranceExpiry, c.workerType === "freelancer");
+      const expired = outOfDate(lastDay, c.qualifications, c.insuranceExpiry, true); // insurance is needed from everyone (8 Dec 2026)
       const cantWork = blockedDates(dates, c.unavailable), busy = busyOn(crewBusy.get(c.id));
       const does = doesRole(role.role, c.discipline, readSkills(c.skills));
       return { kind: "crew" as const, id: c.id, name: c.name, type: c.workerType, discipline: c.discipline, doesRole: does, expired, cantWork, busy, picked: picked.some(p => p.crewId === c.id), free: !cantWork.length && !busy.length, rating: ratings.get(c.id) ?? null,

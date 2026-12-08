@@ -10,7 +10,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const bookings = await prisma.hotelBooking.findMany({
     where: { productionId: Number(id) },
     orderBy: { checkIn: "asc" },
-    include: { hotel: true, crew: true },
+    include: { hotel: true, crew: { omit: { insuranceData: true, detailsToken: true } } },
   });
   return NextResponse.json(bookings);
 }
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       isPaid:         body.isPaid ?? false,
       notes:          body.notes || null,
     },
-    include: { hotel: true, crew: true },
+    include: { hotel: true, crew: { omit: { insuranceData: true, detailsToken: true } } },
   });
   return NextResponse.json(booking, { status: 201 });
 }

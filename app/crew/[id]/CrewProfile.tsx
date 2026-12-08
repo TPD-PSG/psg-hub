@@ -19,7 +19,7 @@ type Qual = { id: number; kind: string; title: string; number: string | null; is
 export type Profile = {
   id: number; name: string; discipline: string; skills: string[];
   phone: string | null; email: string | null; company: string | null; workerType: string; worksFor: string; notes: string | null;
-  insurance: { provider: string | null; policyNo: string | null; coverType: string | null; expiresAt: string | null; state: QualState };
+  insurance: { provider: string | null; policyNo: string | null; coverType: string | null; expiresAt: string | null; state: QualState; copy?: { name: string } | null; byThemselves?: boolean; addedAt?: string | null };
   qualifications: Qual[];
   unavailable: { id: number; startDate: string; endDate: string; reason: string | null; addedBy: string | null; past: boolean }[];
   productions: { id: number; name: string; role: string | null; startDate: string | null; endDate: string | null }[];
@@ -171,11 +171,11 @@ export default function CrewProfile({ id, initial }: { id: number; initial: Prof
             <thead><tr className="text-left" style={muted}><th className="py-2 pr-3 font-medium">What</th><th className="py-2 pr-3 font-medium">Number</th><th className="py-2 pr-3 font-medium">Issued</th><th className="py-2 pr-3 font-medium">Status</th><th className="py-2 pr-3 font-medium">Copy</th><th /></tr></thead>
             <tbody>
               <tr className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
-                <td className="py-2 pr-3 text-white">Public liability insurance{p.insurance.provider ? <div className="text-xs" style={muted}>{p.insurance.provider}{p.insurance.coverType ? ` · ${p.insurance.coverType}` : ""}</div> : null}</td>
+                <td className="py-2 pr-3 text-white">Public liability insurance{p.insurance.provider ? <div className="text-xs" style={muted}>{p.insurance.provider}{p.insurance.coverType ? ` · ${p.insurance.coverType}` : ""}</div> : null}{p.insurance.byThemselves && p.insurance.addedAt ? <div className="text-xs" style={muted}>Added by them {fmtDate(p.insurance.addedAt.slice(0, 10))}</div> : null}</td>
                 <td className="py-2 pr-3" style={muted}>{p.insurance.policyNo || "—"}</td>
                 <td className="py-2 pr-3" style={muted}>—</td>
                 <td className="py-2 pr-3">{p.insurance.expiresAt ? <Chip state={p.insurance.state} date={p.insurance.expiresAt} /> : <span style={muted}>Not recorded</span>}</td>
-                <td className="py-2 pr-3" style={muted}>—</td>
+                <td className="py-2 pr-3">{p.insurance.copy ? <a href={`/api/crew/${p.id}/insurance-file`} target="_blank" rel="noreferrer" className="text-blue-400 hover:text-blue-300">Open</a> : <span style={muted}>—</span>}</td>
                 <td className="py-2 text-xs" style={muted}>Change on the directory</td>
               </tr>
               {p.qualifications.map(q => (

@@ -489,59 +489,66 @@ model HotelBooking {
 }
 
 model Crew {
-  id                 Int                     @id @default(autoincrement())
-  name               String
-  discipline         String
-  phone              String?
-  email              String?
-  company            String?
-  isFreelance        Boolean                 @default(true)
-  insuranceProvider  String?
-  insurancePolicyNo  String?
-  insuranceExpiry    DateTime?
-  insuranceCoverType String?
-  notes              String?
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
+  id                    Int                     @id @default(autoincrement())
+  name                  String
+  discipline            String
+  phone                 String?
+  email                 String?
+  company               String?
+  isFreelance           Boolean                 @default(true)
+  insuranceProvider     String?
+  insurancePolicyNo     String?
+  insuranceExpiry       DateTime?
+  insuranceCoverType    String?
+  // 8 Dec 2026: a copy of the certificate, and whether they added it themselves (details link or crew app)
+  insuranceFileName     String?
+  insuranceMime         String?
+  insuranceFileKey      String?
+  insuranceData         String                  @default("")
+  insuranceAddedAt      DateTime?
+  insuranceByThemselves Boolean                 @default(false)
+  notes                 String?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
   // Replacing TeamTrack, stage 0 (7 Dec 2026): one record for freelancers and crew.
   // workerType: freelancer (invoices PSG against a PO, hotels booked) | crew (self-billed, no hotel).
   // isFreelance is kept in step (freelancer = true) for older screens and exports.
-  workerType         String                  @default("freelancer")
-  worksFor           String                  @default("psg") // psg | tws | both
+  workerType            String                  @default("freelancer")
+  worksFor              String                  @default("psg") // psg | tws | both
   // Stage 6: their TeamTrack ID, when imported from a TeamTrack export (so a second import doesn't double up)
-  teamtrackId        Int?                    @unique
+  teamtrackId           Int?                    @unique
   // Skill ratings (7 Dec 2026, like TeamTrack): a level for each skill on the one platform-wide list
-  skillLevels        CrewSkillLevel[]
-  skillLog           CrewSkillLog[]
-  skillNotes         String?
-  selfGrades         String                  @default("{}") // their own grades from sign-up, JSON { skillId: level }; shown, never used for booking
-  userId             Int?                    @unique // their Hub login, when they have one (crew app, stage 3)
-  user               User?                   @relation("CrewLogin", fields: [userId], references: [id], onDelete: SetNull)
-  staffProfiles      StaffProfile[] // TWS staff profiles linked to this person (TWS stage)
+  skillLevels           CrewSkillLevel[]
+  skillLog              CrewSkillLog[]
+  skillNotes            String?
+  selfGrades            String                  @default("{}") // their own grades from sign-up, JSON { skillId: level }; shown, never used for booking
+  userId                Int?                    @unique // their Hub login, when they have one (crew app, stage 3)
+  user                  User?                   @relation("CrewLogin", fields: [userId], references: [id], onDelete: SetNull)
+  staffProfiles         StaffProfile[] // TWS staff profiles linked to this person (TWS stage)
   // Stage 1a (People): other jobs they can do as well as their main department, a JSON list of names
-  skills             String                  @default("[]")
-  qualifications     CrewQualification[]
-  unavailable        CrewUnavailable[]
-  planPicks          CrewPlanPick[] // Replacing TeamTrack, stage 2b: picked on crew bookings
-  ratings            CrewRating[] // stage 5d
+  skills                String                  @default("[]")
+  qualifications        CrewQualification[]
+  unavailable           CrewUnavailable[]
+  planPicks             CrewPlanPick[] // Replacing TeamTrack, stage 2b: picked on crew bookings
+  ratings               CrewRating[] // stage 5d
   // Stage 1b: the supplier record Finance pays them through (bank details live there, encrypted)
-  supplierId         Int?                    @unique
-  supplier           Supplier?               @relation("CrewSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierId            Int?                    @unique
+  supplier              Supplier?               @relation("CrewSupplier", fields: [supplierId], references: [id], onDelete: SetNull)
   // Stage 4a: their own rates (override the role's) and IR35 status (freelancers), reviewed every 12 months
-  personRates        CrewPersonRate[]
-  selfBill           CrewSelfBillAgreement[]
-  ir35Status         String? // outside | inside; null = not assessed
-  ir35ReviewedAt     DateTime?
-  ir35Factors        String                  @default("{}") // JSON: each factor yes | no
-  ir35Notes          String?
-  ir35ById           Int?
-  ir35By             User?                   @relation("CrewIr35By", fields: [ir35ById], references: [id], onDelete: SetNull)
-  privateDetails     CrewPrivate?
-  privateLog         CrewPrivateLog[]
+  personRates           CrewPersonRate[]
+  selfBill              CrewSelfBillAgreement[]
+  ir35Status            String? // outside | inside; null = not assessed
+  ir35ReviewedAt        DateTime?
+  ir35Factors           String                  @default("{}") // JSON: each factor yes | no
+  ir35Notes             String?
+  ir35ById              Int?
+  ir35By                User?                   @relation("CrewIr35By", fields: [ir35ById], references: [id], onDelete: SetNull)
+  privateDetails        CrewPrivate?
+  privateLog            CrewPrivateLog[]
   // Stage 1c: the private link emailed on approval of a sign-up, to add their private details once
-  detailsToken       String?                 @unique
-  detailsUntil       DateTime?
-  signup             CrewSignup?
+  detailsToken          String?                 @unique
+  detailsUntil          DateTime?
+  signup                CrewSignup?
 
   productions   ProductionCrew[]
   hotelBookings HotelBooking[]

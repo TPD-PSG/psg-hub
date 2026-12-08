@@ -18,7 +18,7 @@ This is the guide to send freelancers: people paid a day rate and invoicing agai
 
 **Forgotten your password?** Ask the office to reset it for you.
 
-New to PSG? You may also get a one-off link to fill in your private details (date of birth, NI number, passport, medical, diet and next of kin) and the bank account we pay you into. It works once and lasts 14 days. If you lose it or it runs out, ask the office to send it again.
+New to PSG? You may also get a one-off link to fill in your private details (date of birth, NI number, passport, medical, diet and next of kin), your public liability insurance with a photo or PDF of the certificate, and the bank account we pay you into. We need your insurance before we can book you. It works once and lasts 14 days. If you lose it or it runs out, ask the office to send it again.
 
 ## Finding your way round
 
@@ -27,7 +27,7 @@ Four tabs run along the bottom of the app:
 - **Shifts**: Offers to answer, your jobs, and days to check.
 - **Earnings**: What you're booked for and your purchase orders, to invoice against.
 - **Expenses**: Claim travel, mileage and other costs.
-- **Me**: Your details, bank details, tickets and days you can't work.
+- **Me**: Your details, insurance, bank details, tickets and days you can't work.
 
 ## Getting offered work
 
@@ -130,9 +130,15 @@ Under **Sent** each claim shows **Waiting to be checked**, **Approved**, **Queri
 
 If you're not sure how an approved expense will be paid, check with the office before you invoice.
 
-## Me: your details, bank, tickets and days off
+## Me: your details, insurance, bank, tickets and days off
 
 **Me** shows your name, login, phone, work and how you're paid. You can't change these yourself: if something's wrong, tell the office.
+
+### Your insurance
+
+**Public liability insurance** shows who your insurance is with, the cover and when it runs out. We need it in date to book you.
+
+When you renew, tap **Add my new insurance**, type the details from the new certificate and add a photo or PDF of it. The office is told and checks it. The app reminds you 60 and 30 days before it runs out, and on the day.
 
 ### Your bank details
 

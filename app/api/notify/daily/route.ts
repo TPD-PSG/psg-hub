@@ -383,7 +383,7 @@ async function runDaily(req: NextRequest): Promise<Response> {
     const stale = new Date(now.getTime() - 90 * 86_400_000); // nudges stop three months after it ran out
     const [quals, insured, passports, staff] = await Promise.all([
       prisma.crewQualification.findMany({ where: { expiresAt: { not: null, lte: soon } }, select: { id: true, kind: true, title: true, expiresAt: true, crew: { select: { id: true, name: true } } } }),
-      prisma.crew.findMany({ where: { insuranceExpiry: { not: null, gte: stale, lte: soon } }, select: { id: true, name: true, insuranceExpiry: true } }),
+      prisma.crew.findMany({ where: { insuranceExpiry: { not: null, gte: stale, lte: soon } }, select: { id: true, name: true, insuranceExpiry: true, userId: true } }),
       prisma.crewPrivate.findMany({ where: { passportExpiry: { not: null, lte: soon } }, select: { crewId: true, passportExpiry: true, crew: { select: { name: true } } } }),
       prisma.user.findMany({ where: { deactivatedAt: null, role: { in: ["admin", "member"] } }, select: { id: true, role: true, permissions: true } }),
     ]);
@@ -398,6 +398,14 @@ async function runDaily(req: NextRequest): Promise<Response> {
     ];
     const ids = staff.filter(u => u.role === "admin" || canAccess(parsePerms(u.permissions), "crew", u.role)).map(u => u.id);
     for (const r of crewReminders(items, now, isMondayUk)) for (const userId of ids) sendOnce({ userId, title: r.title, body: r.body, link: r.link }, `${r.key}-${userId}`);
+    // 8 Dec 2026: and the person themselves, in the crew app, so they add the new one (Me › Insurance)
+    const own = insured.filter(c => c.userId).map(c => ({ crewId: c.id, crewName: c.name, what: "insurance", expiresAt: c.insuranceExpiry!, ref: `ins${c.id}`, userId: c.userId! }));
+    for (const r of crewReminders(own, now, isMondayUk)) {
+      const c = own.find(x => r.key === `crew-expiry-${x.ref}`);
+      if (!c) continue;
+      const when = r.title.slice(`${c.crewName}: insurance `.length);
+      sendOnce({ userId: c.userId, title: `Your insurance ${when}`, body: "Add your new insurance and certificate in the crew app, under Me › Insurance, so we can keep booking you.", link: `/crew-app/me?${r.link.split("?")[1] ?? ""}` }, `own-${r.key}-${c.userId}`);
+    }
   });
 
   // ── 4c. Mondays: last week's show-report digest for each show's PSG team ──

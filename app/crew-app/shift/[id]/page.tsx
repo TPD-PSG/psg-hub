@@ -6,6 +6,8 @@
 // they've accepted (the place opens again and the PM is told). No rates or costs.
 // Stage 5c: when there's a briefing, Clock in shows it first; they tick, type their name, and signing
 // clocks them in. Every day.
+import MyStays from "@/components/MyStays";
+import type { MyStay } from "@/lib/crewStayCore";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { crewUi } from "../../CrewAppShell";
@@ -17,7 +19,7 @@ type Job = {
   clock: Clock | null;
   job: {
     role: string; name: string; first: string | null; last: string | null; days: string[]; where: string | null;
-    wear: string | null; notes: string | null; kit?: { all: string | null; days: string[] }; hotel: string | null; hotelNote: string | null;
+    wear: string | null; notes: string | null; kit?: { all: string | null; days: string[] }; hotel: string | null; hotelNote: string | null; stays?: MyStay[];
     chief: { name: string; phone: string | null } | null; youAreChief: boolean;
     pm: { name: string; phone: string | null } | null; company: string; phone: string | null;
     others: { name: string; role: string }[];
@@ -178,7 +180,7 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
         {j.pm && person("Production manager", j.pm.name, j.pm.phone)}
         {j.phone && person("Office", j.company, j.phone)}
       </div>)}
-      {(j.hotel || j.hotelNote) && section("Hotel", <p style={{ margin: 0 }}>{j.hotel}{j.hotelNote ? <><br /><span style={crewUi.muted}>{j.hotelNote}</span></> : null}</p>)}
+      {j.stays?.length ? section("Hotel", <MyStays stays={j.stays} muted={crewUi.muted} link={{ color: "inherit", textDecoration: "underline" }} />) : (j.hotel || j.hotelNote) && section("Hotel", <p style={{ margin: 0 }}>{j.hotel}{j.hotelNote ? <><br /><span style={crewUi.muted}>{j.hotelNote}</span></> : null}</p>)}
       {j.wear && section("What to wear", <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{j.wear}</p>)}
       {(j.kit?.all || (j.kit?.days.length ?? 0) > 0) && section("Kit to bring", <>
         {j.kit!.all && <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{j.kit!.all}</p>}

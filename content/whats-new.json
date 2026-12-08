@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-booking-accommodation",
+  "shippedAt": "2026-12-10T07:00:00Z",
+  "area": "productions",
+  "title": "Accommodation on crew bookings",
+  "summary": "Crew bookings now have an Accommodation section, like TeamTrack: pick a hotel from the Hotels directory or add a new one, set breakfast, van parking and who pays, and add each person staying with their check-in, check-out and booking ref (a rate a night is optional). Copy and paste a row's dates and ref. Each person sees their own hotel in the crew app and in the messages we send them."
+ },
+ {
   "key": "crew-quote-starts-booking",
   "shippedAt": "2026-12-10T06:00:00Z",
   "area": "quotes_crew",

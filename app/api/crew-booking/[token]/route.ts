@@ -7,10 +7,11 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { FILLS, HOTEL, chiefRole, datesOf, pickMessage, readIds, type Hotel } from "@/lib/crewPickCore";
 import { PICK_INCLUDE, pickLines, pickName, tellPm } from "@/lib/crewPicks";
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
+import { STAYS_INCLUDE, myStayViews } from "@/lib/crewStays";
 
 const load = (token: string) => (/^[A-Za-z0-9_-]{20,64}$/.test(token) ? prisma.crewPlanPick.findUnique({
   where: { token },
-  include: { ...PICK_INCLUDE, plan: { include: { venue: { select: { name: true, city: true, address: true, postcode: true } }, pm: { select: { name: true } }, entity: { select: { name: true, phone: true } } } } },
+  include: { ...PICK_INCLUDE, stays: STAYS_INCLUDE, plan: { include: { venue: { select: { name: true, city: true, address: true, postcode: true } }, pm: { select: { name: true } }, entity: { select: { name: true, phone: true } } } } },
 }) : null);
 type Row = NonNullable<Awaited<ReturnType<typeof load>>>;
 
@@ -29,7 +30,7 @@ async function view(k: Row) {
     job: {
       role: content.roles.find(r => r.id === k.roleId)?.role ?? "Crew", name: k.plan.name, days: pickLines(content, k.roleId, dayIds),
       where: v ? [v.name, v.address, v.city, v.postcode].filter(Boolean).join(", ") : k.plan.venueText,
-      wear: k.plan.wear, notes: k.plan.notes, hotel: HOTEL[k.hotel as Hotel] ?? null, hotelNote: k.hotelNote,
+      wear: k.plan.wear, notes: k.plan.notes, hotel: HOTEL[k.hotel as Hotel] ?? null, hotelNote: k.hotelNote, stays: myStayViews(k.stays),
       chief: chiefPick ? { name: pickName(chiefPick), phone: chiefPick.crew?.phone ?? null } : null, pm: k.plan.pm?.name ?? null,
       company: k.plan.entity?.name ?? "Production Solutions Group", phone: k.plan.entity?.phone ?? null,
     },

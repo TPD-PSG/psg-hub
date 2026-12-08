@@ -8,6 +8,7 @@ export type Hotel = {
   name: string;
   city: string | null;
   address: string | null;
+  postcode?: string | null;
   phone: string | null;
   email: string | null;
   website: string | null;
@@ -17,7 +18,7 @@ export type Hotel = {
 
 const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
-const BLANK = { name: "", city: "", address: "", phone: "", email: "", website: "", notes: "" };
+const BLANK = { name: "", city: "", address: "", postcode: "", phone: "", email: "", website: "", notes: "" };
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
 export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
@@ -55,7 +56,7 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
   }
 
   function openEdit(h: Hotel) {
-    setForm({ ...h, city: h.city ?? "", address: h.address ?? "", phone: h.phone ?? "", email: h.email ?? "", website: h.website ?? "", notes: h.notes ?? "" });
+    setForm({ ...h, city: h.city ?? "", address: h.address ?? "", postcode: h.postcode ?? "", phone: h.phone ?? "", email: h.email ?? "", website: h.website ?? "", notes: h.notes ?? "" });
     setEditHotel(h);
     setShowForm(true);
   }
@@ -97,7 +98,7 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
                 <tr key={h.id} className="border-t hover:bg-white/5 transition-colors group" style={{ borderColor: "var(--psg-card-border)" }}>
                   <td className="px-4 py-3">
                     <p className="font-medium text-white">{h.name}</p>
-                    {h.address && <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>{h.address}</p>}
+                    {(h.address || h.postcode) && <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>{[h.address, h.postcode].filter(Boolean).join(", ")}</p>}
                   </td>
                   <td className="px-4 py-3" style={{ color: "var(--psg-muted)" }}>{h.city || "—"}</td>
                   <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>
@@ -132,7 +133,7 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
                 <F label="City"><input className={inp} style={inpStyle} value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} /></F>
                 <F label="Phone"><input className={inp} style={inpStyle} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} /></F>
               </div>
-              <F label="Address"><input className={inp} style={inpStyle} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} /></F>
+              <div className="grid grid-cols-[2fr_1fr] gap-3"><F label="Address"><input className={inp} style={inpStyle} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} /></F><F label="Postcode"><input className={inp} style={inpStyle} value={form.postcode} onChange={(e) => setForm((f) => ({ ...f, postcode: e.target.value }))} /></F></div>
               <div className="grid grid-cols-2 gap-3">
                 <F label="Email"><input type="email" className={inp} style={inpStyle} value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} /></F>
                 <F label="Website"><input className={inp} style={inpStyle} value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} placeholder="https://…" /></F>

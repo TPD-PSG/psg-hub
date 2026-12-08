@@ -17,6 +17,7 @@ export async function PUT(req: NextRequest, {
       name:    body.name,
       city:    body.city || null,
       address: body.address || null,
+      postcode: typeof body.postcode === "string" && body.postcode.trim() ? body.postcode.trim().toUpperCase().slice(0, 12) : null,
       phone:   body.phone || null,
       email:   body.email || null,
       website: body.website || null,

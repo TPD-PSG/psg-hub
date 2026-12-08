@@ -464,6 +464,9 @@ model Hotel {
 
   bookings  HotelBooking[]
   hireCosts RentalHireCost[] // rooms booked for hires (Rentals & Crew)
+  postcode  String? // crew booking accommodation (8 Dec 2026)
+  vanParking Boolean? // can a van park there (null: not known)
+  crewAccommodations CrewAccommodation[]
 }
 
 model HotelBooking {
@@ -5896,6 +5899,7 @@ model CrewPlan {
   messages        CrewPlanMessage[]
   safetyOverrides CrewSafetyOverride[]
   ratings         CrewRating[]
+  accommodations  CrewAccommodation[]
 
   @@index([productionId])
   @@index([hireId])
@@ -5934,6 +5938,7 @@ model CrewPlanPick {
   times       CrewPickTime[]
   clocks      CrewClock[]
   ratings     CrewRating[]
+  stays       CrewStay[]
 
   @@index([planId])
   @@index([crewId])
@@ -6115,4 +6120,45 @@ model StockTakeLine {
 
   @@unique([takeId, itemId])
   @@index([itemId])
+}
+
+// Crew booking accommodation, like TeamTrack (8 Dec 2026, Toby): hotels on a booking, each from the
+// shared Hotels directory, with breakfast, van parking, notes and who pays; under each, the people
+// staying with their check-in, check-out, booking ref and an optional rate a night. hotelName keeps the
+// name if the directory entry is deleted. Each person sees their own stay in the crew app and messages.
+model CrewAccommodation {
+  id         Int        @id @default(autoincrement())
+  planId     Int
+  plan       CrewPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  hotelId    Int?
+  hotel      Hotel?     @relation(fields: [hotelId], references: [id], onDelete: SetNull)
+  hotelName  String
+  breakfast  Boolean    @default(false)
+  vanParking Boolean    @default(false)
+  notes      String?
+  paidBy     String? // us | client (null: not said)
+  sortOrder  Int        @default(0)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  stays      CrewStay[]
+
+  @@index([planId])
+  @@index([hotelId])
+}
+
+model CrewStay {
+  id              Int               @id @default(autoincrement())
+  accommodationId Int
+  accommodation   CrewAccommodation @relation(fields: [accommodationId], references: [id], onDelete: Cascade)
+  pickId          Int
+  pick            CrewPlanPick      @relation(fields: [pickId], references: [id], onDelete: Cascade)
+  checkIn         DateTime
+  checkOut        DateTime
+  bookingRef      String?
+  ratePerNight    Float?
+  sortOrder       Int               @default(0)
+  createdAt       DateTime          @default(now())
+
+  @@index([accommodationId])
+  @@index([pickId])
 }

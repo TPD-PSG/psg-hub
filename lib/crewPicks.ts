@@ -3,6 +3,7 @@
 // busy elsewhere (warn, never block). Sending emails them a private link (and tells their Hub login),
 // and every message goes in the booking's sent log. When someone says they can't do it, the place
 // opens again and the booking's PM is told.
+import { stayLine } from "@/lib/crewStayCore";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { sendEmail, mailConfigured } from "@/lib/mail";
@@ -178,9 +179,11 @@ export async function tellPick(kind: TellKind, k: PickRow, plan: PlanForMail, by
   const name = pickName(k), email = k.crew?.email ?? k.user?.email ?? null;
   let emailed = false;
   if (email && mailConfigured() && !k.userId) {
+    // Their own hotel stays (accommodation, 8 Dec 2026): hotel, dates, ref, breakfast, van parking, address
+    const stays = kind === "released" ? [] : await (await import("@/lib/crewStays")).myStays(k.id);
     const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px">
       <p>Hi ${esc(name.split(/\s+/)[0])},</p><p>${esc(line)}</p>
-      <table style="border-collapse:collapse;margin:12px 0">${([["Job", role], ["For", plan.name], where ? ["Where", where] : null, plan.wear ? ["Wear", plan.wear] : null] as ([string, string] | null)[]).filter(Boolean).map(r => `<tr><td style="padding:4px 12px 4px 0;color:#5f626a">${esc(r![0])}</td><td style="padding:4px 0;font-weight:bold">${esc(r![1])}</td></tr>`).join("")}</table>
+      <table style="border-collapse:collapse;margin:12px 0">${([["Job", role], ["For", plan.name], where ? ["Where", where] : null, plan.wear ? ["Wear", plan.wear] : null, ...stays.map(x => ["Hotel", [stayLine(x), x.address].filter(Boolean).join(". ")] as [string, string])] as ([string, string] | null)[]).filter(Boolean).map(r => `<tr><td style="padding:4px 12px 4px 0;color:#5f626a">${esc(r![0])}</td><td style="padding:4px 0;font-weight:bold">${esc(r![1])}</td></tr>`).join("")}</table>
       ${kind !== "released" ? `<ul style="margin:0 0 12px;padding-left:18px">${pickLines(content, k.roleId, dayIds).map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       ${kind !== "released" && plan.notes ? `<p style="white-space:pre-wrap">${esc(plan.notes)}</p>` : ""}
       <p><a href="${link}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">${kind === "released" ? "See the details" : kind === "changed" ? "See what's changed" : kind === "pencil" ? "Say if you can hold the dates" : "Accept the booking"}</a></p>

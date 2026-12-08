@@ -11,6 +11,7 @@ import { PICK_INCLUDE, pickLines, pickName } from "@/lib/crewPicks";
 import { inPack } from "@/lib/crewInfoPackCore";
 import { clockView, CLOCK_SELECT } from "@/lib/crewClock";
 import { briefingFor } from "@/lib/crewBriefingCore";
+import { STAYS_INCLUDE, myStayViews } from "@/lib/crewStays";
 
 /** Their own pick, with what the job page needs (null if it isn't theirs). */
 export const loadMyPick = (pickId: number, crewId: number) => prisma.crewPlanPick.findFirst({
@@ -18,6 +19,7 @@ export const loadMyPick = (pickId: number, crewId: number) => prisma.crewPlanPic
   include: {
     ...PICK_INCLUDE,
     clocks: { select: CLOCK_SELECT },
+    stays: STAYS_INCLUDE, // accommodation (8 Dec 2026): their own hotel stays
     plan: {
       include: {
         venue: { select: { name: true, address: true, city: true, postcode: true } },
@@ -61,7 +63,7 @@ export function jobView(k: MyPick, todayRaw?: string, standardBriefing = "") {
     job: {
       role, name: p.name, first: dates[0] ?? null, last, days: pickLines(content, k.roleId, ids),
       where: v ? [v.name, v.address, v.city, v.postcode].filter(Boolean).join(", ") : p.venueText,
-      wear: p.wear, notes: p.notes, kit: { all: roleKit, days: dayKit }, hotel: HOTEL[k.hotel as Hotel] ?? null, hotelNote: k.hotelNote,
+      wear: p.wear, notes: p.notes, kit: { all: roleKit, days: dayKit }, hotel: HOTEL[k.hotel as Hotel] ?? null, hotelNote: k.hotelNote, stays: myStayViews(k.stays),
       chief: chiefPick ? { name: pickName(chiefPick), phone: chiefPick.crew?.phone ?? null } : null,
       youAreChief: chief?.id === k.roleId,
       pm: p.pm ? { name: p.pm.name ?? "The PM", phone: p.pm.mobile ?? null } : null,

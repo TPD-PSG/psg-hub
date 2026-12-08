@@ -20,6 +20,7 @@ import type { SafeRules } from "@/lib/crewPayRules";
 import { STATUS_CHIP } from "../BookingsView";
 import PickPeople from "./PickPeople";
 import RateCrew from "./RateCrew";
+import Accommodation from "./Accommodation";
 import WorkedTimes from "./WorkedTimes";
 import { RoleSkillBadge, RoleSkillFields } from "@/components/RoleSkill";
 import { useCrewHref } from "@/components/CrewBase";
@@ -436,6 +437,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
           <PickPeople key={plan.updatedAt} planId={plan.id} content={plan.content} dirty={dirty} cancelled={plan.status === "cancelled"} />
         </div>
       )}
+      {!tpl && <Accommodation key={`a${plan.updatedAt}`} planId={plan.id} />}
       {!tpl && <RateCrew key={`r${plan.updatedAt}`} planId={plan.id} />}
       {!tpl && plan.status !== "cancelled" && (
         <WorkedTimes key={`t${plan.updatedAt}`} planId={plan.id} />

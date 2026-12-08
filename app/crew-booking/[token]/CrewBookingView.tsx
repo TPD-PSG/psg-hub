@@ -3,13 +3,15 @@
 // Replacing TeamTrack, stage 2b: what someone sees from their crew booking link: the job, their days
 // and times, where, what to wear, the crew chief and hotel, and Accept / Can't do it. Made for a
 // phone, with no login and no Hub menus. No rates or costs.
+import MyStays from "@/components/MyStays";
+import type { MyStay } from "@/lib/crewStayCore";
 import { useState } from "react";
 import { inPack } from "@/lib/crewInfoPackCore";
 
 export type BookingView = {
   name: string; status: string; answer: string | null; reply: string | null; past: boolean; canAnswer: boolean; message: string;
   job: {
-    role: string; name: string; days: string[]; where: string | null; wear: string | null; notes: string | null; hotel: string | null; hotelNote: string | null;
+    role: string; name: string; days: string[]; where: string | null; wear: string | null; notes: string | null; hotel: string | null; hotelNote: string | null; stays?: MyStay[];
     chief: { name: string; phone: string | null } | null; pm: string | null; company: string; phone: string | null;
   };
 };
@@ -85,7 +87,7 @@ export default function CrewBookingView({ token, initial }: { token: string; ini
             </div>
           )}
           {j.wear && <div><p style={label}>What to wear</p><p style={{ margin: 0 }}>{j.wear}</p></div>}
-          {j.hotel && <div><p style={label}>Hotel</p><p style={{ margin: 0 }}>{j.hotel}{j.hotelNote ? `: ${j.hotelNote}` : ""}</p></div>}
+          {j.stays?.length ? <div><p style={label}>Hotel</p><MyStays stays={j.stays} muted={{ color: "#5f626a" }} link={{ color: "#0d1266" }} /></div> : j.hotel && <div><p style={label}>Hotel</p><p style={{ margin: 0 }}>{j.hotel}{j.hotelNote ? `: ${j.hotelNote}` : ""}</p></div>}
           {j.notes && <div><p style={label}>Notes</p><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{j.notes}</p></div>}
           {(j.pm || j.phone) && <p style={{ margin: 0, color: "#5f626a", fontSize: 14 }}>{j.pm ? `Your PM is ${j.pm}. ` : ""}{j.phone ? <>Questions? Call <a href={`tel:${j.phone.replace(/\s+/g, "")}`} style={{ color: "#0d1266" }}>{j.phone}</a>.</> : null}</p>}
           {inPack(v.status) && !v.message.toLowerCase().includes("cancelled") && (

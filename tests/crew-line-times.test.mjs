@@ -51,6 +51,13 @@ export default () => run("crew-line-times", async ({ db, users, login, results }
     r = await send(`/api/rentals/hires/${job.id}`, "PATCH", { status: "confirmed" });
     const g = await json(r);
     ok(r.status === 200 && g.crewMade === 3, "confirming makes each crew line a crew job");
+    // …and starts its booking in Crew › Bookings, at Quote, linked to the hire (8 Dec 2026, Toby)
+    if (g.bookingId) planIds.push(g.bookingId);
+    const booking = g.bookingId ? await db.crewPlan.findUnique({ where: { id: g.bookingId } }) : null;
+    const bc = booking ? JSON.parse(booking.content) : null;
+    ok(booking?.hireId === job.id && booking.status === "quote" && booking.quoted === 2 * 416 + 9 * 357.5 && bc.days.length === 2 && booking.entityId === entity.id, "confirming also starts its crew booking at Quote, with the quote's days and price");
+    r = await send(`/api/rentals/hires/${job.id}`, "PATCH", { status: "confirmed" });
+    ok((await json(r)).bookingId == null && (await db.crewPlan.count({ where: { hireId: job.id } })) === 1, "saving the confirmed job again doesn't make a second booking");
     const jobs = await db.crewJob.findMany({ where: { hireId: job.id }, include: { charge: true }, orderBy: { id: "asc" } });
     const day2 = jobs.find(j => j.places === 6);
     ok(day2 && day2.date.toISOString().startsWith("2099-06-28") && day2.callTime === "09:00" && day2.endTime === "22:00" && day2.hours === 13, "the second day's line is a job on that day, 09:00 to 22:00");

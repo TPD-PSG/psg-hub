@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-quote-starts-booking",
+  "shippedAt": "2026-12-10T06:00:00Z",
+  "area": "quotes_crew",
+  "title": "Confirming a crew quote starts its crew booking",
+  "summary": "When you confirm a crew quote, a booking is now started for it in Crew \u203a Bookings at Quote, with the quote's days, roles and price, so you can pick people and send from there. Nobody's told until you change it."
+ },
+ {
   "key": "venue-cell-source-mark",
   "shippedAt": "2026-12-10T05:00:00Z",
   "area": "productions",

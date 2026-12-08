@@ -5,6 +5,7 @@
 // what's free over the hire's dates, counting every other confirmed hire. An event quote is a hire
 // split into sections (3 Dec 2026), each with its own kit, charges, dates if it needs them, and margin.
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { clientAddressText } from "@/lib/clientAddress";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { hireDays, hireTotals, quoteValidDays, weeksFor } from "@/lib/rentals";
@@ -63,6 +64,7 @@ function venueText(v: VenueAddr) {
 
 export default function Hires({ initial, openId, startNew, startEvent = false, startCrew = false, startPick = false }: { initial: RentalsData; openId: number | null; startNew: boolean; startEvent?: boolean; startCrew?: boolean; startPick?: boolean }) {
   const [data, setData] = useState(initial);
+  const router = useRouter();
   const { space, products, packages, productions } = data;
   const S = `/api/spaces/${space.slug}/rentals`;
   // A new quote: a kit hire (its kit, and crew if it needs it), an event quote in sections, or a crew-only job (8 Dec 2026)
@@ -186,7 +188,11 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     }
     if (!r.ok) { await alertDialog(j.error ?? "That didn't save. Try again."); return false; }
     loaded(j);
-    if (j.crewMade) await alertDialog(`The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade} crew jobs`} to fill. Ask people and book them under Crew, below the charges.`);
+    // Confirmed with crew lines: a booking is started in Crew › Bookings too, at Quote (8 Dec 2026)
+    if (j.bookingId) {
+      const open = await confirmDialog(`The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade || "its"} crew jobs`} to fill, and a booking has been started in Crew › Bookings at Quote (nobody's told yet).`, { confirmLabel: "Open the booking", cancelLabel: "Stay here" });
+      if (open) { router.push(`/spaces/${space.slug}/crew/bookings/${j.bookingId}`); return true; }
+    } else if (j.crewMade) await alertDialog(`The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade} crew jobs`} to fill. Ask people and book them under Crew, below the charges.`);
     await reload();
     return true;
   }

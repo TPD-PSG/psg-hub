@@ -106,6 +106,24 @@ export async function quoteStart(kind: "coster" | "hire", id: number): Promise<{
   return { content: fromCrewLines(lines), quoted, hireId: id, name: `${h.number} ${h.title}`, entityId: h.entityId, venueId: null };
 }
 
+/**
+ * Confirming a crew quote (8 Dec 2026, Toby): its crew lines start a booking in Crew › Bookings on their
+ * own, at Quote (nobody's told), linked to the hire. Only once: a hire that already has a booking keeps
+ * it, and a hire with no crew lines gets none. Returns the new booking's id, or null.
+ */
+export async function bookingFromHire(hireId: number, userId: number | null): Promise<number | null> {
+  if (await prisma.crewPlan.count({ where: { hireId } })) return null;
+  const q = await quoteStart("hire", hireId);
+  if ("error" in q) return null;
+  const made = await prisma.crewPlan.create({
+    data: {
+      name: q.name.slice(0, 120), content: JSON.stringify(q.content), quoted: q.quoted, startedFrom: "the confirmed quote's crew lines (made when it was confirmed)",
+      status: "quote", hireId, entityId: q.entityId, pmId: userId || null, createdById: userId || null, updatedById: userId || null,
+    },
+  });
+  return made.id;
+}
+
 /** What the details form can pick from: shows, confirmed hires, builds, venues, companies and PMs. */
 export async function planOptions() {
   const limit = await myCompanyLimit();

@@ -244,7 +244,7 @@ export function fromCoster(c: { days: { id: string; label: string; date: string 
 }
 
 /** A hire's crew lines: each a role, its people on each of its days from the first. */
-export function fromCrewLines(lines: { role: string; people: number; days: number; first: string }[]): PlanContent {
+export function fromCrewLines(lines: { role: string; people: number; days: number; first: string; call?: string | null; end?: string | null }[]): PlanContent {
   const dates = [...new Set(lines.flatMap(l => Array.from({ length: Math.max(1, Math.ceil(l.days)) }, (_, i) => addDays(l.first, i))))].sort();
   const days = dates.map(date => ({ id: newPlanId(), date, label: "" }));
   const roles: PlanRole[] = [], cells: Record<string, Cell> = {};
@@ -254,7 +254,8 @@ export function fromCrewLines(lines: { role: string; people: number; days: numbe
     for (let i = 0; i < Math.max(1, Math.ceil(l.days)); i++) {
       const d = days.find(x => x.date === addDays(l.first, i))!;
       const k = cellKey(r.id, d.id);
-      cells[k] = { count: Math.min(MAX_HEADCOUNT, (cells[k]?.count ?? 0) + Math.max(1, l.people)), call: null, end: null, split: null, notes: null, kit: null };
+      // The line's start and finish times (8 Dec 2026) are the day's call and finish
+      cells[k] = { count: Math.min(MAX_HEADCOUNT, (cells[k]?.count ?? 0) + Math.max(1, l.people)), call: l.call ?? cells[k]?.call ?? null, end: l.end ?? cells[k]?.end ?? null, split: null, notes: null, kit: null };
     }
   }
   return withChief({ days, roles, cells });

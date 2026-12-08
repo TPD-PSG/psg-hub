@@ -5,5 +5,5 @@ import Hires from "./Hires";
 export default async function HiresPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ hire?: string; new?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
-  return <Hires initial={await rentalsData(slug)} openId={sp.hire && /^\d+$/.test(sp.hire) ? Number(sp.hire) : null} startNew={sp.new === "1" || sp.new === "event"} startEvent={sp.new === "event"} />;
+  return <Hires initial={await rentalsData(slug)} openId={sp.hire && /^\d+$/.test(sp.hire) ? Number(sp.hire) : null} startNew={sp.new === "1" || sp.new === "event" || sp.new === "crew"} startEvent={sp.new === "event"} startCrew={sp.new === "crew"} />;
 }

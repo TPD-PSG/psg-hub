@@ -110,6 +110,11 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
     if (b.validUntil == null || b.validUntil === "") data.validUntil = null;
     else { const d = parseDay(b.validUntil); if (!d) return { error: "Valid until isn't a date" }; data.validUntil = d; }
   }
+  // A kit hire, or a crew-only job (8 Dec 2026): set when it's made, kept after
+  if (creating) {
+    if (b.kind != null && b.kind !== "hire" && b.kind !== "crew") return { error: "A quote is a kit hire or a crew job" };
+    data.kind = b.kind === "crew" ? "crew" : "hire";
+  }
   if ("pdfDetail" in b) {
     if (b.pdfDetail !== "lines" && b.pdfDetail !== "sections") return { error: "The PDF shows every line or one price per section" };
     data.pdfDetail = b.pdfDetail;
@@ -156,7 +161,7 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
       // A crew line (a role, people and days) writes its own description and quantity
       const crew = c?.crewRole != null && c.crewRole !== "" ? crewLineFields(c) : null;
       if (crew && "error" in crew) return { error: crew.error };
-      const description = crew ? crewLineText(crew.role, crew.people, crew.days) : text(c?.description, 200);
+      const description = crew ? crewLineText(crew.role, crew.people, crew.days, crew.hours) : text(c?.description, 200);
       const quantity = crew ? crewQuantity(crew.people, crew.days) : Number(c?.quantity ?? 1), unitPrice = Number(c?.unitPrice ?? 0);
       if (!description) return { error: "Each charge needs a description" };
       if (!isFinite(quantity) || quantity <= 0 || quantity > 10_000) return { error: "A charge's quantity is more than 0" };
@@ -166,7 +171,8 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
       const section = sectionAt(c?.section);
       if (section === "bad") return { error: "A charge's section isn't one of the hire's" };
       charges.push({ description, quantity, unitPrice: Math.round(unitPrice * 100) / 100, unitCost: cost == null ? null : Math.round(cost * 100) / 100, section, sortOrder: i,
-        crewRole: crew?.role ?? null, crewPeople: crew?.people ?? null, crewDays: crew?.days ?? null });
+        crewRole: crew?.role ?? null, crewPeople: crew?.people ?? null, crewDays: crew?.days ?? null, crewStart: crew?.start ?? null, crewEnd: crew?.end ?? null,
+        crewDate: crew?.date ? new Date(`${crew.date}T00:00:00Z`) : null, crewUnit: crew?.unit ?? null });
     }
   }
   let lines: Awaited<ReturnType<typeof lineList>> | null = null;
@@ -202,7 +208,7 @@ export function datedFor(hire: { outDate: Date; returnDate: Date }, secs: Sectio
  * lines and its own charges, each in the section at its place in the list. Crew charges follow
  * their bookings and are left alone.
  */
-export type HireChargeIn = { description: string; quantity: number; unitPrice: number; unitCost: number | null; section: number | null; sortOrder: number; crewRole: string | null; crewPeople: number | null; crewDays: number | null };
+export type HireChargeIn = { description: string; quantity: number; unitPrice: number; unitCost: number | null; section: number | null; sortOrder: number; crewRole: string | null; crewPeople: number | null; crewDays: number | null; crewStart: string | null; crewEnd: string | null; crewDate: Date | null; crewUnit: string | null };
 export async function writeContents(hireId: number, f: { sections: SectionIn[] | null; lines: LineIn[] | null; charges: HireChargeIn[] | null }) {
   const rated = f.lines ? await withRates(f.lines) : [];
   // All or nothing, so a failure part-way can't leave a hire with its kit lines gone (round 4 audit)

@@ -14,6 +14,7 @@ export type HireRow = {
   outDate: string; returnDate: string; notes: string | null; items: number; productionId: number | null; production: { id: number; name: string } | null;
   net?: number; invoice?: { id: number; status: string } | null; clientId?: number | null; requestedAt?: string | null; acceptedAt?: string | null; acceptedBy?: string | null; acceptedVersion?: number | null;
   sections?: number; // an event quote's number of sections
+  kind?: string; // hire (kit, and crew) | crew: a crew-only job (8 Dec 2026)
 };
 export type RentalsData = { space: SpaceTheme; isAdmin: boolean; products: Product[]; packages: Pkg[]; hires: HireRow[]; productions: { id: number; name: string }[]; clients?: { id: number; name: string; billingEmail: string | null }[] };
 

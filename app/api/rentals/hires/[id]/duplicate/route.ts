@@ -36,7 +36,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         clientId: was.clientId, clientName: was.clientName, clientEmail: was.clientEmail, productionId: was.productionId,
         outDate, returnDate: move(was.returnDate), notes: was.notes,
         chargeDays: was.chargeDays, chargeWeeks: was.chargeWeeks, rateBasis: was.rateBasis, discountPct: was.discountPct, vatRate: was.vatRate, paymentTerms: was.paymentTerms,
-        delivery: was.delivery, deliveryTo: was.deliveryTo, terms: was.terms, pdfDetail: was.pdfDetail,
+        delivery: was.delivery, deliveryTo: was.deliveryTo, terms: was.terms, pdfDetail: was.pdfDetail, kind: was.kind,
         validUntil: was.validUntil ? new Date(today.getTime() + 30 * DAY) : null, // a fresh 30 days
       }, select: { id: true } })).id;
     } catch (e) {
@@ -48,7 +48,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const inSec = (sid: number | null) => (sid == null ? null : sec.get(sid) ?? null);
     if (was.lines.length) await prisma.rentalHireLine.createMany({ data: was.lines.map(l => ({ hireId: id, productId: l.productId, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate, unitPrice: l.unitPrice, discountPct: l.discountPct, rateBasis: l.rateBasis, note: l.note, sortOrder: l.sortOrder, accessoryOf: l.accessoryOf, sectionId: inSec(l.sectionId) })) });
     // Crew lines come back as crew lines on the new quote (they become jobs again when it's confirmed)
-    if (was.charges.length) await prisma.rentalHireCharge.createMany({ data: was.charges.map(c => ({ hireId: id, description: c.description, quantity: c.quantity, unitPrice: c.unitPrice, unitCost: c.unitCost, sortOrder: c.sortOrder, sectionId: inSec(c.sectionId), crewRole: c.crewRole, crewPeople: c.crewPeople, crewDays: c.crewDays })) });
+    if (was.charges.length) await prisma.rentalHireCharge.createMany({ data: was.charges.map(c => ({ hireId: id, description: c.description, quantity: c.quantity, unitPrice: c.unitPrice, unitCost: c.unitCost, sortOrder: c.sortOrder, sectionId: inSec(c.sectionId), crewRole: c.crewRole, crewPeople: c.crewPeople, crewDays: c.crewDays,
+      crewStart: c.crewStart, crewEnd: c.crewEnd, crewUnit: c.crewUnit, crewDate: move(c.crewDate) })) });
     // The other crew needed, with no one offered or booked yet (their charges come back as people are booked)
     const jobs = was.crewJobs.filter(j => !j.charge?.crewRole);
     if (jobs.length) await prisma.crewJob.createMany({ data: jobs.map(j => ({

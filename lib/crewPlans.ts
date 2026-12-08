@@ -93,14 +93,14 @@ export async function quoteStart(kind: "coster" | "hire", id: number): Promise<{
   }
   const h = await prisma.rentalHire.findUnique({
     where: { id },
-    select: { status: true, number: true, title: true, entityId: true, outDate: true, sections: { select: { id: true, outDate: true } }, charges: { where: { crewRole: { not: null } }, select: { crewRole: true, crewPeople: true, crewDays: true, sectionId: true, unitPrice: true, quantity: true } } },
+    select: { status: true, number: true, title: true, entityId: true, outDate: true, sections: { select: { id: true, outDate: true } }, charges: { where: { crewRole: { not: null } }, select: { crewRole: true, crewPeople: true, crewDays: true, crewDate: true, crewStart: true, crewEnd: true, sectionId: true, unitPrice: true, quantity: true } } },
   });
   if (!h) return { error: "That hire isn't there" };
   if (!["confirmed", "out"].includes(h.status)) return { error: "Only a confirmed hire's crew lines can start a booking" };
   if (!h.charges.length) return { error: "That hire has no crew lines" };
   const lines = h.charges.map(c => {
     const sec = c.sectionId != null ? h.sections.find(s => s.id === c.sectionId) : null;
-    return { role: c.crewRole!, people: c.crewPeople ?? 1, days: c.crewDays ?? 1, first: day(sec?.outDate ?? h.outDate)! };
+    return { role: c.crewRole!, people: c.crewPeople ?? 1, days: c.crewDays ?? 1, first: day(c.crewDate ?? sec?.outDate ?? h.outDate)!, call: c.crewStart, end: c.crewEnd };
   });
   const quoted = Math.round(h.charges.reduce((s, c) => s + c.unitPrice * c.quantity, 0) * 100) / 100;
   return { content: fromCrewLines(lines), quoted, hireId: id, name: `${h.number} ${h.title}`, entityId: h.entityId, venueId: null };

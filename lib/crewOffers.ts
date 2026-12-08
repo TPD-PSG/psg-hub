@@ -12,7 +12,7 @@ import { notify } from "@/lib/clientPortal";
 import { FLAG_SELECT } from "@/lib/rentalHires";
 import { readFlexNumber } from "@/lib/crewExpensesCore";
 import { parseRun, runLabel, runLines, runPayLabel, runPay, runSpan, runTotal, type RunDay } from "@/lib/crewRun";
-import { crewLineRun, crewLineText, crewQuantity, dayPay } from "@/lib/crewLines";
+import { crewLineRun, crewLineText, crewQuantity, dayPay, hoursBetween } from "@/lib/crewLines";
 
 export const OFFER_STATUS = { offered: "Asked", available: "Available", unavailable: "Can't do it", booked: "Booked", released: "Released" } as const;
 export const PAY_UNIT = { day: "a day", hour: "an hour", job: "for the job" } as const;
@@ -132,14 +132,14 @@ export async function tellCrew(kind: "offer" | "booked" | "released" | "changed"
  * removes it.
  */
 export async function syncHireCharge(jobId: number) {
-  const job = await prisma.crewJob.findUnique({ where: { id: jobId }, select: { id: true, hireId: true, sectionId: true, role: true, date: true, places: true, runDays: true, chargeRate: true, payRate: true, payUnit: true, hours: true, offers: { where: { status: "booked" }, select: { id: true } }, charge: { select: { id: true, crewRole: true } } } });
+  const job = await prisma.crewJob.findUnique({ where: { id: jobId }, select: { id: true, hireId: true, sectionId: true, role: true, date: true, places: true, runDays: true, chargeRate: true, payRate: true, payUnit: true, hours: true, callTime: true, endTime: true, offers: { where: { status: "booked" }, select: { id: true } }, charge: { select: { id: true, crewRole: true } } } });
   if (!job?.hireId) return;
   const unitCost = dayPay(job);
   if (job.charge?.crewRole) {
     const run = parseRun(job.runDays), days = run ? runTotal(run) : 1;
     await prisma.rentalHireCharge.update({ where: { id: job.charge.id }, data: {
-      description: crewLineText(job.role, job.places, days), quantity: crewQuantity(job.places, days), unitPrice: job.chargeRate ?? 0, unitCost,
-      crewRole: job.role, crewPeople: job.places, crewDays: days, sectionId: job.sectionId,
+      description: crewLineText(job.role, job.places, days, hoursBetween(job.callTime, job.endTime)), quantity: crewQuantity(job.places, days), unitPrice: job.chargeRate ?? 0, unitCost,
+      crewRole: job.role, crewPeople: job.places, crewDays: days, crewStart: job.callTime && job.endTime ? job.callTime : null, crewEnd: job.callTime && job.endTime ? job.endTime : null, crewDate: job.date, sectionId: job.sectionId,
     } });
     return;
   }
@@ -163,10 +163,12 @@ export async function crewLinesToJobs(hireId: number, userId: number | null) {
   let made = 0;
   for (const c of hire.charges) {
     const sec = c.sectionId != null ? hire.sections.find(s => s.id === c.sectionId) : null;
-    const first = (sec?.outDate ?? hire.outDate).toISOString().slice(0, 10);
+    const first = (c.crewDate ?? sec?.outDate ?? hire.outDate).toISOString().slice(0, 10);
     const run = crewLineRun(first, c.crewDays ?? 1);
     const job = await prisma.crewJob.create({ data: {
       hireId, role: c.crewRole!, date: new Date(`${first}T00:00:00Z`), places: c.crewPeople ?? 1, payRate: c.unitCost, payUnit: "day",
+      // Its start and finish times (8 Dec 2026) are the job's call and finish; the pay stays a day each, as quoted
+      callTime: c.crewStart, endTime: c.crewEnd, hours: hoursBetween(c.crewStart, c.crewEnd),
       chargeRate: c.unitPrice, sectionId: c.sectionId, runDays: run ? JSON.stringify(run) : null, createdById: userId,
     } });
     // Linked only if no other save got there first; else this job goes again

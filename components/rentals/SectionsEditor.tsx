@@ -14,7 +14,8 @@ import { gbp, type Product, type Pkg } from "./format";
 import CrewLineRow, { blankCrewLine, type CrewLineForm, type CrewRatePick } from "./CrewLineRow";
 
 export type SecForm = { id?: number; name: string; ownDates: boolean; outDate: string; returnDate: string; chargeDays: string; chargeWeeks?: string };
-export type ChargeForm = { description: string; quantity: string; unitPrice: string; unitCost: string; section: number | null; crew?: CrewLineForm };
+// travel: a crew job's mileage (8 Dec 2026): quantity is the miles, priced and costed a mile; its description "Travel" or "Travel: <note>"
+export type ChargeForm = { description: string; quantity: string; unitPrice: string; unitCost: string; section: number | null; crew?: CrewLineForm; travel?: { note: string } };
 export type SecLine = EditLine & { section?: number | null };
 export type Group = { sectionId: number | null; kit: number; discount: number; charges: number; net: number; cost: number; margin: number; marginPct: number | null; weightKg: number };
 export type CrewCharge = { description: string; quantity: number; unitPrice: number; unitCost?: number | null; section: number | null; crewRole?: string | null; note?: string };

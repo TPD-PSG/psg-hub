@@ -3,11 +3,14 @@
 // PSG blue). Kit grouped by category, then other charges; discounts shown as their own lines.
 // An event quote (3 Dec 2026) is grouped by its sections instead, each with its subtotal, or one
 // price per section when the hire says so. Never shows internal notes or what anything costs us.
+// A crew job (8 Dec 2026) is a Crew Quote laid out like Flex: a heading for each day with its total,
+// each role under it with its call time, hours, rate and price an hour (or a day).
 import { buildQuotePDF, PSG_SALES_BRAND, type QuoteForPdf } from "@/lib/quotePdf";
 import { fetchLogoAsset } from "@/lib/exports";
 import { hireTotals, hasOwnDates, chargedFor, plural, type PricedLine, type SectionDates } from "@/lib/rentals";
 import { fmtDate } from "@/lib/format";
 import { displayOrder } from "@/lib/rentalAccessories";
+import { hoursBetween } from "@/lib/crewLines";
 
 export type HireForPdf = {
   number: string; title: string; status: string; clientName: string | null; clientEmail: string | null;
@@ -17,13 +20,67 @@ export type HireForPdf = {
   createdBy: { name: string } | null; production: { name: string } | null;
   entity: QuoteForPdf["entity"];
   lines: (PricedLine & { note: string | null; productId?: number; accessoryOf?: number | null; product: { name: string; category: string | null } })[];
-  charges: { description: string; quantity: number; unitPrice: number; sectionId?: number | null; crewRole?: string | null }[];
+  charges: { description: string; quantity: number; unitPrice: number; sectionId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null;
+    crewDate?: string | null; crewStart?: string | null; crewEnd?: string | null; crewUnit?: string | null }[];
+  kind?: string | null; // hire | crew
   sections?: (SectionDates & { name: string })[] | null; pdfDetail?: string | null;
 };
 
+type PdfCharge = HireForPdf["charges"][number];
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const iso = (d: Date | string) => new Date(d).toISOString().slice(0, 10);
+const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const dmy = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+/** "Sat 27th June", as Flex heads a day */
+export const dayHeading = (d: string) => {
+  const t = new Date(`${d}T00:00:00Z`);
+  return `${t.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })} ${ordinal(t.getUTCDate())} ${t.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })}`;
+};
+/** A crew line's first day: its own, else its section's, else the hire's */
+const crewFirst = (h: HireForPdf, c: PdfCharge) => iso(c.crewDate ?? h.sections?.find(s => s.id === c.sectionId)?.outDate ?? h.outDate);
+/** The hours, the rate's name and the price an hour (or a day) shown for a crew line */
+function crewShown(c: PdfCharge) {
+  const hours = hoursBetween(c.crewStart, c.crewEnd), hourly = c.crewUnit === "hour" && !!hours;
+  return { time: hours, rateLabel: hourly ? "Hourly Rate" : "Day Rate", showPrice: hourly ? r2(c.unitPrice / hours!) : c.unitPrice };
+}
+const callLine = (c: PdfCharge, from: string, to: string) => {
+  const t = c.crewStart && c.crewEnd ? ` ${c.crewStart} - ${c.crewEnd}` : "";
+  return from === to ? `${dmy(from)}${t}` : `${dmy(from)} – ${dmy(to)}${t}`;
+};
+
+/** A crew job's lines: each crew line on each of its days, under that day's heading (a half day last when it ends in one) */
+function crewJobLines(h: HireForPdf): QuoteForPdf["lines"] {
+  const rows: { date: string; order: number; line: QuoteForPdf["lines"][number] }[] = [];
+  h.charges.forEach((c, order) => {
+    if (!c.crewRole) return;
+    const first = crewFirst(h, c), days = c.crewDays ?? 1, people = c.crewPeople ?? 1;
+    for (let i = 0, left = days; left > 0; i++, left -= 1) {
+      const d = addDay(first, i), part = left >= 1 ? 1 : 0.5;
+      rows.push({ date: d, order, line: { section: dayHeading(d), description: `${c.crewRole}${part < 1 ? " (half day)" : ""}\n${callLine(c, d, d)}`, quantity: r2(people * part), unit: "day", unitCost: 0, unitPrice: c.unitPrice, kind: "crew", ...crewShown(c) } });
+    }
+  });
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+  const lines = rows.map(x => x.line);
+  // Travel is by the mile (Toby, 8 Dec 2026): the miles, at a price a mile
+  for (const c of h.charges) if (!c.crewRole) {
+    const travel = /^Travel(:|$)/.test(c.description);
+    lines.push({ section: travel ? "Travel" : "Other charges", description: travel ? c.description.replace(/^Travel:?\s*/, "") || "Mileage" : c.description, quantity: c.quantity, unit: travel ? "mile" : "each", unitCost: 0, unitPrice: c.unitPrice, kind: travel ? "travel" : "charge" });
+  }
+  return lines;
+}
+
 const short = (iso: Date | string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
+/** A crew line on a kit hire: its text, then its days and times when it has its own */
+function crewDescription(h: HireForPdf, c: PdfCharge) {
+  if (!c.crewDate && !c.crewStart) return c.description;
+  const first = crewFirst(h, c), last = addDay(first, Math.max(1, Math.ceil(c.crewDays ?? 1)) - 1);
+  return `${c.description}\n${callLine(c, first, last)}`;
+}
+
 export function hireToQuote(h: HireForPdf): QuoteForPdf {
+  if (h.kind === "crew") return crewJobToQuote(h);
   const t = hireTotals(h);
   const daysLabel = h.rateBasis === "week" ? plural(t.weeks, "week") : plural(t.days, "day");
   const lines: QuoteForPdf["lines"] = [];
@@ -50,7 +107,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
       for (const c of h.charges) {
         if ((c.sectionId != null && label.has(c.sectionId) ? c.sectionId : null) !== sid) continue;
         const crew = /^crew:/i.test(c.description);
-        lines.push({ section: head(sid) ?? (crew ? "Crew" : "Other charges"), description: c.description, quantity: c.quantity, unit: c.crewRole ? "day" : "each", unitCost: 0, unitPrice: c.unitPrice, kind: crew ? "labour" : "charge" });
+        lines.push({ section: head(sid) ?? (crew ? "Crew" : "Other charges"), description: c.crewRole ? crewDescription(h, c) : c.description, quantity: c.quantity, unit: c.crewRole ? "day" : "each", unitCost: 0, unitPrice: c.unitPrice, kind: crew ? "crew" : "charge", ...(c.crewRole && c.crewStart ? crewShown(c) : {}) });
       }
     }
     if (t.hireDiscount) lines.push({ section: null, description: `Discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
@@ -64,7 +121,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
   if (!secs.length && t.hireDiscount) lines.push({ section: null, description: `Hire discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
   if (!secs.length) for (const c of h.charges) {
     // A crew line from the quote: people × days at a day's price each
-    if (c.crewRole) { lines.push({ section: "Crew", description: c.description, quantity: c.quantity, unit: "day", unitCost: 0, unitPrice: c.unitPrice, kind: "labour" }); continue; }
+    if (c.crewRole) { lines.push({ section: "Crew", description: crewDescription(h, c), quantity: c.quantity, unit: "day", unitCost: 0, unitPrice: c.unitPrice, kind: "crew", ...(c.crewStart ? crewShown(c) : {}) }); continue; }
     const transport = /transport|deliver|collect|van|truck/i.test(c.description);
     lines.push({ section: transport ? "Transport" : "Other charges", description: c.description, quantity: c.quantity, unit: "each", unitCost: 0, unitPrice: c.unitPrice, kind: transport ? "transport" : "charge" });
   }
@@ -84,6 +141,23 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
     createdBy: h.createdBy,
     client: h.clientName ? { name: h.clientName, billingName: null, billingAddress: null, address: null, billingEmail: h.clientEmail } : null,
     lines,
+  };
+}
+
+/** A crew-only job as a Crew Quote (or Crew Confirmation): day by day, like Flex */
+function crewJobToQuote(h: HireForPdf): QuoteForPdf {
+  const confirmed = !["quote", "cancelled"].includes(h.status);
+  const from = iso(h.outDate), to = iso(h.returnDate);
+  return {
+    kind: confirmed ? "Crew Confirmation" : "Crew Quote",
+    number: h.number, title: h.title, vatRate: h.vatRate, showSubtotals: true, pdfDetail: "lines",
+    validUntil: confirmed ? null : h.validUntil, terms: h.terms, createdAt: h.createdAt, sentAt: h.quoteSentAt,
+    termsPage: h.status === "cancelled" ? null : h.entity?.rentalTerms ?? null,
+    extraLines: [`Crew ${from === to ? `on ${fmtDate(h.outDate)}` : `from ${fmtDate(h.outDate)} to ${fmtDate(h.returnDate)}`}${h.production ? ` · for ${h.production.name}` : ""}. Hourly rates are charged for every hour from start to finish.`],
+    entity: h.entity, customerPo: h.customerPo, paymentTerms: h.paymentTerms, dueDate: null, shippingMethod: null, shipTo: h.deliveryTo, shipToLabel: "Venue / Site",
+    createdBy: h.createdBy,
+    client: h.clientName ? { name: h.clientName, billingName: null, billingAddress: null, address: null, billingEmail: h.clientEmail } : null,
+    lines: crewJobLines(h),
   };
 }
 

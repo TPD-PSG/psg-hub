@@ -8,27 +8,72 @@ import type { RunDay } from "./crewRun.ts";
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const daysWord = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
-/** "Crew: 2 × Lighting technician, 3 days". Kept the same each time, so quote versions don't see a change. */
-export const crewLineText = (role: string, people: number, days: number) => `Crew: ${people} × ${role}, ${daysWord(days)}`;
+const hoursWord = (n: number) => `${n} ${n === 1 ? "hour" : "hours"}`;
+
+/**
+ * "Crew: 2 × Lighting technician, 3 days", and "…, 3 days of 12 hours" with start and finish times
+ * (8 Dec 2026). A line without times keeps its old text, so quote versions don't see a change.
+ */
+export const crewLineText = (role: string, people: number, days: number, hours?: number | null) =>
+  `Crew: ${people} × ${role}, ${daysWord(days)}${hours ? ` of ${hoursWord(hours)}` : ""}`;
 
 export const crewQuantity = (people: number, days: number) => r2(people * days);
 
-export type CrewLineIn = { role: string; people: number; days: number };
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+/** "8:00" or "08:00" as "08:00"; anything else null. */
+export function readTime(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.trim().replace(/^(\d):/, "0$1:");
+  return TIME.test(t) ? t : null;
+}
 
-/** Check a crew line's role, people and days (from a form or the API). */
-export function crewLineFields(c: { crewRole?: unknown; crewPeople?: unknown; crewDays?: unknown }): CrewLineIn | { error: string } {
+/** Hours from start to finish ("08:00" to "20:00" is 12); a finish at or before the start runs past midnight. */
+export function hoursBetween(start: string | null | undefined, end: string | null | undefined): number | null {
+  const a = readTime(start), b = readTime(end);
+  if (!a || !b) return null;
+  const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  let d = mins(b) - mins(a);
+  if (d <= 0) d += 24 * 60;
+  return r2(d / 60);
+}
+
+export type CrewLineIn = { role: string; people: number; days: number; start: string | null; end: string | null; hours: number | null; date: string | null; unit: "hour" | null };
+
+/** Check a crew line's role, people, days and times (from a form or the API). */
+export function crewLineFields(c: { crewRole?: unknown; crewPeople?: unknown; crewDays?: unknown; crewStart?: unknown; crewEnd?: unknown; crewDate?: unknown; crewUnit?: unknown }): CrewLineIn | { error: string } {
   const role = typeof c.crewRole === "string" ? c.crewRole.trim().replace(/\s+/g, " ").slice(0, 80) : "";
   if (!role) return { error: "Say what the crew role is, e.g. Lighting technician" };
   const people = Number(c.crewPeople ?? 1);
   if (!Number.isInteger(people) || people < 1 || people > 200) return { error: `${role}: say how many people, from 1 to 200` };
   const days = Number(c.crewDays ?? 1);
   if (!isFinite(days) || days <= 0 || days > 60 || Math.round(days * 2) !== days * 2) return { error: `${role}: days are whole or half days, up to 60` };
-  return { role, people, days };
+  const given = (v: unknown) => v != null && String(v).trim() !== "";
+  let start: string | null = null, end: string | null = null;
+  if (given(c.crewStart) || given(c.crewEnd)) {
+    start = readTime(c.crewStart); end = readTime(c.crewEnd);
+    if (!start || !end) return { error: `${role}: give both a start and a finish time (like 08:00), or neither` };
+  }
+  const hours = hoursBetween(start, end);
+  // Its own first day (8 Dec 2026), else its section's or the hire's
+  let date: string | null = null;
+  if (given(c.crewDate)) {
+    const d = String(c.crewDate).trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(`${d}T00:00:00Z`))) return { error: `${role}: the day isn't a date` };
+    date = d;
+  }
+  // Priced by the hour: every hour from start to finish, so it needs its times
+  const unit = c.crewUnit === "hour" ? "hour" : null;
+  if (unit && !hours) return { error: `${role}: give a start and finish time to charge by the hour` };
+  return { role, people, days, start, end, hours, date, unit };
 }
 
-/** A crew rate as a day's charge and pay: an hourly rate × its usual hours; a job rate as it is. */
-export function crewLineFromRate(rate: { role: string; unit: string; hours: number | null; payRate: number | null; chargeRate: number | null }) {
-  const per = (n: number | null) => (n == null ? null : rate.unit === "hour" ? (rate.hours ? r2(n * rate.hours) : null) : n);
+/**
+ * A crew rate as a day's charge and pay: an hourly rate × the line's hours (from its times, every
+ * hour charged, no break taken off) or else the rate's usual hours; a day or job rate as it is.
+ */
+export function crewLineFromRate(rate: { role: string; unit: string; hours: number | null; payRate: number | null; chargeRate: number | null }, lineHours?: number | null) {
+  const h = lineHours || rate.hours;
+  const per = (n: number | null) => (n == null ? null : rate.unit === "hour" ? (h ? r2(n * h) : null) : n);
   return { role: rate.role, unitPrice: per(rate.chargeRate), unitCost: per(rate.payRate) };
 }
 

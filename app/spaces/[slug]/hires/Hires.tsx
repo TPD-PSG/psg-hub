@@ -9,14 +9,17 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { hireDays, hireTotals, weeksFor } from "@/lib/rentals";
 import { downloadHirePDF, hirePdfUrl, type HireForPdf } from "@/lib/hirePdf";
 import { fmtDate } from "@/lib/format";
+import { MILE_RATE } from "@/lib/hireCosts";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip, api } from "@/components/rentals/shared";
 import { gbp, day, todayIso, addDays, HIRE_TONE, HIRE_LABEL, type RentalsData, type HireRow } from "@/components/rentals/format";
 import LineEditor from "@/components/rentals/LineEditor";
 import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm, type HireWindow } from "@/components/rentals/SectionsEditor";
 import CrewJobs from "@/components/CrewJobs";
+import CrewDays from "@/components/rentals/CrewDays";
+import CrewCapacity from "@/components/rentals/CrewCapacity";
 import HireCosts from "@/components/rentals/HireCosts";
-import CrewLineRow, { blankCrewLine, chargeQty, type CrewRatePick } from "@/components/rentals/CrewLineRow";
+import CrewLineRow, { blankCrewLine, chargeQty, crewForm, crewBody, type CrewRatePick } from "@/components/rentals/CrewLineRow";
 import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
 import DamagePhotos, { type PhotoRow } from "@/components/rentals/DamagePhotos";
 
@@ -27,7 +30,7 @@ type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDe
   flexNumber?: string | null; // for crew expenses
   photos: PhotoRow[]; // damage photos from its check-in
   versions: Version[]; quoteChanged: boolean | null; copiedFrom: string | null; acceptedVersion: number | null;
-  subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null; costId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null }[];
+  subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null; costId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null; crewDate?: string | null; crewStart?: string | null; crewEnd?: string | null; crewUnit?: string | null }[];
   costs?: { quantity: number; unitCost: number; sectionId: number | null }[]; // travel and stay, for the margin
   sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null; chargeWeeks?: number | null }[]; pdfDetail: string };
 type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; sectionId?: number | null; product: { id: number; name: string } | null; financeFlag?: Flag | null };
@@ -36,20 +39,23 @@ const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
 const offline = () => { void alertDialog(OFFLINE); return null; };
 const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered", received: "Received", returned: "Sent back" };
 type Charge = ChargeForm;
-type Form = { id?: number; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
+type Kind = "hire" | "crew";
+type Form = { id?: number; kind: Kind; status: string; title: string; clientId: string; clientName: string; clientEmail: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
   chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
   sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
 
-export default function Hires({ initial, openId, startNew, startEvent = false }: { initial: RentalsData; openId: number | null; startNew: boolean; startEvent?: boolean }) {
+export default function Hires({ initial, openId, startNew, startEvent = false, startCrew = false }: { initial: RentalsData; openId: number | null; startNew: boolean; startEvent?: boolean; startCrew?: boolean }) {
   const [data, setData] = useState(initial);
   const { space, products, packages, productions } = data;
   const S = `/api/spaces/${space.slug}/rentals`;
-  const fresh = (event = false): Form => ({ status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
-    chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: [],
+  // A new quote: a kit hire (its kit, and crew if it needs it), an event quote in sections, or a crew-only job (8 Dec 2026)
+  const fresh = (event = false, kind: Kind = "hire"): Form => ({ kind, status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
+    chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
     sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
-  const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent) : null);
+  const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent, startCrew ? "crew" : "hire") : null);
+  const [picking, setPicking] = useState(false); // "+ New quote" asks which kind
   const [shorts, setShorts] = useState<Short[]>([]);
   const [free, setFree] = useState<Map<number, number> | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("live");
@@ -73,12 +79,12 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
   // The form for a hire as saved, or as one of its quote versions was (to go back to it)
   const toForm = (h: Full): Form => {
     const at = (sid: number | null | undefined) => { const i = sid == null ? -1 : h.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
-    return { id: h.id, status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
+    return { id: h.id, kind: h.kind === "crew" ? "crew" : "hire", status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
       lines: h.lines.map(l => ({ productId: l.productId, accessoryOf: l.accessoryOf ?? null, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, rateBasis: l.rateBasis ?? null, note: l.note, section: at(l.sectionId) })),
       chargeDays: str(h.chargeDays), chargeWeeks: str(h.chargeWeeks), rateBasis: h.rateBasis ?? "", discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", flexNumber: h.flexNumber ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
       validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
       charges: h.charges.filter(c => !c.crewJobId && !c.costId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId),
-        ...(c.crewRole ? { crew: { role: c.crewRole, people: str(c.crewPeople ?? 1), days: str(c.crewDays ?? 1) } } : {}) })),
+        ...(c.crewRole ? { crew: crewForm(c) } : h.kind === "crew" && /^Travel(:|$)/.test(c.description) ? { travel: { note: c.description.replace(/^Travel:?\s*/, "") } } : {}) })),
       sections: h.sections.map(x => ({ id: x.id, name: x.name, ownDates: !!(x.outDate && x.returnDate), outDate: x.outDate?.slice(0, 10) ?? "", returnDate: x.returnDate?.slice(0, 10) ?? "", chargeDays: str(x.chargeDays), chargeWeeks: str(x.chargeWeeks) })),
       pdfDetail: h.pdfDetail ?? "lines" };
   };
@@ -121,12 +127,21 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
     subHires: form.id && full?.id === form.id ? full.subHires.map(x => ({ cost: x.cost, sectionId: secAt(x.sectionId) })) : [],
     costs: form.id && full?.id === form.id ? (full.costs ?? []).map(x => ({ quantity: x.quantity, unitCost: x.unitCost, sectionId: secAt(x.sectionId) })) : [],
   }) : null;
-  const body = (f: Form) => ({ title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, productionId: f.productionId || null, outDate: f.outDate, returnDate: f.returnDate, notes: f.notes,
+  // A crew job runs from its first crew day to its last (its lines' own days, else the dates given)
+  const crewSpan = (f: Form) => {
+    if (f.kind !== "crew") return { outDate: f.outDate, returnDate: f.returnDate };
+    const spans = f.charges.filter(c => c.crew?.date).map(c => ({ from: c.crew!.date, to: addDays(c.crew!.date, Math.max(1, Math.ceil(Number(c.crew!.days) || 1)) - 1) }));
+    if (!spans.length) return { outDate: f.outDate, returnDate: f.returnDate < f.outDate ? f.outDate : f.returnDate };
+    return { outDate: spans.map(x => x.from).sort()[0], returnDate: spans.map(x => x.to).sort().at(-1)! };
+  };
+  const body = (f: Form) => ({ kind: f.kind, ...crewSpan(f), title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, productionId: f.productionId || null, notes: f.notes,
     sections: f.sections.map(x => ({ id: x.id ?? null, name: x.name, outDate: x.ownDates ? x.outDate : null, returnDate: x.ownDates ? x.returnDate : null, chargeDays: x.chargeDays, chargeWeeks: x.chargeWeeks ?? "" })), pdfDetail: f.pdfDetail,
     ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, chargeWeeks: f.chargeWeeks, rateBasis: f.rateBasis || null, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo, flexNumber: f.flexNumber,
     delivery: f.delivery, deliveryTo: f.deliveryTo, validUntil: f.validUntil, terms: f.terms,
-    charges: f.charges.filter(c => (c.crew ? c.crew.role.trim() : c.description.trim())).map(c => (c.crew
-      ? { crewRole: c.crew.role, crewPeople: c.crew.people || 1, crewDays: c.crew.days || 1, unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section }
+    charges: f.charges.filter(c => (c.crew ? c.crew.role.trim() : c.travel ? Number(c.quantity) > 0 : c.description.trim())).map(c => c.travel
+      ? { description: c.travel.note.trim() ? `Travel: ${c.travel.note.trim()}` : "Travel", quantity: c.quantity, unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section }
+      : (c.crew
+      ? { ...crewBody(c.crew), unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section }
       : { description: c.description, quantity: c.quantity || 1, unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section })) });
 
   async function save(status?: string, allowShort = false): Promise<boolean> {
@@ -246,14 +261,24 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
   return (
     <>
       <RentalsHeader space={space} title="Hires" line={`${data.hires.filter(h => h.status === "out").length} out · ${data.hires.filter(h => h.status === "confirmed").length} confirmed · ${data.hires.filter(h => h.status === "quote").length} quotes`}>
-        <button type="button" style={btnLine} disabled={!products.length} onClick={() => { setForm(fresh(true)); setFull(null); setShorts([]); }}>+ New event quote</button>
-        <button type="button" style={btnSolid} disabled={!products.length} onClick={() => { setForm(fresh()); setFull(null); setShorts([]); }}>+ New hire</button>
+        <span className="relative">
+          <button type="button" style={btnSolid} aria-expanded={picking} onClick={() => setPicking(!picking)}>+ New quote</button>
+          {picking && (
+            <span role="menu" aria-label="What kind of quote" className="absolute right-0 mt-1 z-20 flex flex-col w-72 text-left" style={{ ...card, padding: 6, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>
+              {([["hire", false, "Kit hire", "Kit from our stock, with crew if it needs it"], ["hire", true, "Event quote", "Kit hire split into sections, each with its own price"], ["crew", false, "Crew job", "Crew only, day by day: no kit"]] as const).map(([k, ev, t, d]) => (
+                <button key={t} type="button" role="menuitem" disabled={k === "hire" && !products.length} className="text-left px-3 py-2 flex flex-col hover:opacity-80 disabled:opacity-50" style={{ borderRadius: 6 }}
+                  onClick={() => { setPicking(false); setForm(fresh(ev, k)); setFull(null); setShorts([]); }}>
+                  <span className="font-semibold text-sm">{t}</span><span className="text-xs" style={muted}>{k === "hire" && !products.length ? "Add kit first" : d}</span>
+                </button>))}
+            </span>
+          )}
+        </span>
       </RentalsHeader>
       <div className="px-4 sm:px-10 pt-6 pb-10 grid gap-6 xl:grid-cols-5 items-start">
         <section style={card} className="xl:col-span-2 flex flex-col gap-3 min-w-0" aria-label="Hires">
           <div className="flex flex-wrap gap-1.5">{FILTERS.map(([k, l]) => <Chip key={k} on={filter === k} onClick={() => setFilter(k)}>{l}</Chip>)}</div>
-          {!products.length && <p className="text-sm" style={muted}>Add kit first, then hire it out.</p>}
-          {products.length > 0 && shown.length === 0 && <p className="text-sm" style={muted}>{filter === "live" ? "Nothing confirmed or out. Quotes are under Quotes." : "None here."}</p>}
+          {!products.length && <p className="text-sm" style={muted}>Add kit first, then hire it out. Crew jobs need no kit.</p>}
+          {shown.length === 0 && (products.length > 0 || data.hires.length > 0) && <p className="text-sm" style={muted}>{filter === "live" ? "Nothing confirmed or out. Quotes are under Quotes." : "None here."}</p>}
           <ul className="flex flex-col">
             {shown.map(h => (
               <li key={h.id}>
@@ -262,7 +287,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                     <span className="font-semibold min-w-0 truncate">{h.number} · {h.title}</span>
                     <span className="text-[11px] font-bold px-2 py-0.5 shrink-0" style={HIRE_TONE[h.status]}>{HIRE_LABEL[h.status]}</span>
                   </span>
-                  <span className="text-xs" style={muted}>{h.sections ? `Event · ${h.sections} section${h.sections === 1 ? "" : "s"} · ` : ""}{day(h.outDate)} – {day(h.returnDate)} · {h.items} item{h.items === 1 ? "" : "s"}{h.clientName ? ` · ${h.clientName}` : ""}{h.production ? ` · ${h.production.name}` : ""}{h.net ? ` · ${gbp(h.net)} + VAT` : ""}{h.invoice ? " · invoiced" : ""}</span>
+                  <span className="text-xs" style={muted}>{h.kind === "crew" ? "Crew job · " : ""}{h.sections ? `Event · ${h.sections} section${h.sections === 1 ? "" : "s"} · ` : ""}{day(h.outDate)} – {day(h.returnDate)} · {h.kind === "crew" ? "" : `${h.items} item${h.items === 1 ? "" : "s"}`}{h.clientName ? ` · ${h.clientName}` : ""}{h.production ? ` · ${h.production.name}` : ""}{h.net ? ` · ${gbp(h.net)} + VAT` : ""}{h.invoice ? " · invoiced" : ""}</span>
                   {(h.status === "quote" && (h.acceptedAt || h.requestedAt)) && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{h.acceptedAt ? `Accepted by ${h.acceptedBy ?? "the client"}${h.acceptedVersion ? ` (v${h.acceptedVersion})` : ""}: confirm it` : "Requested by the client: price it"}</span>}
                 </button>
               </li>
@@ -271,41 +296,45 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
         </section>
 
         {form ? (
-          <form onSubmit={e => { e.preventDefault(); save(); }} style={{ ...card, borderTop: "6px solid var(--tws-accent)" }} className="xl:col-span-3 flex flex-col gap-4 min-w-0" aria-label={form.id ? "Hire" : "New hire"}>
+          <form onSubmit={e => { e.preventDefault(); save(); }} style={{ ...card, borderTop: "6px solid var(--tws-accent)" }} className="xl:col-span-3 flex flex-col gap-4 min-w-0" aria-label={form.id ? (form.kind === "crew" ? "Crew job" : "Hire") : form.kind === "crew" ? "New crew job" : "New hire"}>
             <div className="flex justify-between items-start gap-3 flex-wrap">
-              <h2 style={h2}>{form.id ? (data.hires.find(h => h.id === form.id)?.number ?? "Hire") + " · " + form.title : form.sections.length ? "New event quote" : "New hire"}</h2>
+              <h2 style={h2}>{form.id ? (data.hires.find(h => h.id === form.id)?.number ?? "Hire") + " · " + form.title : form.kind === "crew" ? "New crew job quote" : form.sections.length ? "New event quote" : "New hire"}</h2>
               {form.id && <span className="text-[11px] font-bold px-2 py-1" style={HIRE_TONE[form.status]}>{HIRE_LABEL[form.status]}</span>}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2"><label style={lbl} htmlFor="h-title">Name of the hire</label><input id="h-title" style={input} required maxLength={160} {...set("title")} placeholder={form.sections.length ? "e.g. Awards dinner, Birmingham ICC" : "e.g. Lighting for the Lowry gala"} /></div>
+              <div className="sm:col-span-2"><label style={lbl} htmlFor="h-title">{form.kind === "crew" ? "Name of the job" : "Name of the hire"}</label><input id="h-title" style={input} required maxLength={160} {...set("title")} placeholder={form.kind === "crew" ? "e.g. Wembley crew load in" : form.sections.length ? "e.g. Awards dinner, Birmingham ICC" : "e.g. Lighting for the Lowry gala"} /></div>
               <div><label style={lbl} htmlFor="h-clientco">Client company <span className="font-normal">(their client logins see this hire)</span></label>
                 <select id="h-clientco" style={input} value={form.clientId} onChange={e => { const c = (data.clients ?? []).find(x => String(x.id) === e.target.value); setForm({ ...form, clientId: e.target.value, clientName: c ? c.name : form.clientName, clientEmail: c?.billingEmail && !form.clientEmail ? c.billingEmail : form.clientEmail }); }}>
                   <option value="">Not one of our clients yet</option>{(data.clients ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
               <div><label style={lbl} htmlFor="h-client">Client name (on the quote)</label><input id="h-client" style={input} maxLength={160} {...set("clientName")} /></div>
               <div><label style={lbl} htmlFor="h-email">Client email</label><input id="h-email" type="email" style={input} maxLength={160} {...set("clientEmail")} /></div>
+              {form.kind === "crew" ? (
+                <p className="sm:col-span-2 text-sm self-end" style={muted}>{(() => { const sp = crewSpan(form); return sp.outDate === sp.returnDate ? `On ${day(sp.outDate)}` : `${day(sp.outDate)} – ${day(sp.returnDate)}`; })()}: from its crew days below.</p>
+              ) : (<>
               <div><label style={lbl} htmlFor="h-out">Goes out</label><input id="h-out" type="date" style={input} required {...set("outDate")} /></div>
               <div><label style={lbl} htmlFor="h-back">Comes back</label><input id="h-back" type="date" style={input} required min={form.outDate} {...set("returnDate")} /></div>
+              </>)}
               <div className="sm:col-span-2"><label style={lbl} htmlFor="h-prod">For a PSG production (optional)</label>
                 <select id="h-prod" style={input} {...set("productionId")}><option value="">None: outside hire</option>{productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
             </div>
-            <p className="text-sm" style={muted}>{days ? `${days} day${days === 1 ? "" : "s"} away, counting the day it goes and the day it\u2019s back.` : "The kit can\u2019t come back before it goes out."}</p>
+            {form.kind !== "crew" && <p className="text-sm" style={muted}>{days ? `${days} day${days === 1 ? "" : "s"} away, counting the day it goes and the day it\u2019s back.` : "The kit can\u2019t come back before it goes out."}</p>}
 
             <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-              <div><label style={lbl} htmlFor="h-basis">Charge by</label>
+              {form.kind !== "crew" && <><div><label style={lbl} htmlFor="h-basis">Charge by</label>
                 <select id="h-basis" style={input} {...set("rateBasis")}>
                   {form.rateBasis === "" && <option value="">Weeks, then days</option>}
                   <option value="week">Week rate</option><option value="day">Day rate</option></select></div>
               {form.rateBasis === "week"
                 ? <div><label style={lbl} htmlFor="h-weeks">Weeks charged</label><input id="h-weeks" style={input} inputMode="decimal" placeholder={String(weeksFor(charged))} {...set("chargeWeeks")} /></div>
                 : <div><label style={lbl} htmlFor="h-days">Days charged</label><input id="h-days" style={input} inputMode="decimal" placeholder={String(days || "")} {...set("chargeDays")} /></div>}
-              <div><label style={lbl} htmlFor="h-disc">Hire discount %</label><input id="h-disc" style={input} inputMode="decimal" placeholder="0" {...set("discountPct")} /></div>
+              <div><label style={lbl} htmlFor="h-disc">Hire discount %</label><input id="h-disc" style={input} inputMode="decimal" placeholder="0" {...set("discountPct")} /></div></>}
               <div><label style={lbl} htmlFor="h-vat">VAT %</label><input id="h-vat" style={input} inputMode="decimal" {...set("vatRate")} /></div>
               <div><label style={lbl} htmlFor="h-valid">Quote valid until</label><input id="h-valid" type="date" style={input} {...set("validUntil")} /></div>
             </div>
-            <p className="text-xs" style={muted}>{form.rateBasis === "week" ? "Each line costs its week rate for each week charged (a line with no week rate uses its day rate for each day)."
+            {form.kind !== "crew" && <p className="text-xs" style={muted}>{form.rateBasis === "week" ? "Each line costs its week rate for each week charged (a line with no week rate uses its day rate for each day)."
               : form.rateBasis === "day" ? "Each line costs its day rate for each day charged (a line with no day rate uses its week rate for each week)."
-              : "Each line costs its day rate for each day charged; with a week rate, every full week costs the week rate. Pick Week rate or Day rate to charge like Flex."} A line can switch between week and day on its own. Type a price in “£ each” to use your own price for the whole hire instead.</p>
-            {form.sections.length ? (
+              : "Each line costs its day rate for each day charged; with a week rate, every full week costs the week rate. Pick Week rate or Day rate to charge like Flex."} A line can switch between week and day on its own. Type a price in “£ each” to use your own price for the whole hire instead.</p>}
+            {form.kind === "crew" ? null : form.sections.length ? (
               <SectionsEditor S={S} hireId={form.id} closed={!!closed} hire={hireWin} products={products} packages={packages} free={free}
                 sections={form.sections} lines={form.lines} charges={form.charges} crewCharges={crewCharges} groups={totals?.groups ?? []} crewRates={crewRates}
                 onChange={p => setForm({ ...form, ...p })} />
@@ -323,7 +352,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                 {form.id && <button type="button" className="ml-2 font-semibold underline" onClick={subShort}>Sub-hire what&apos;s short</button>}
               </div>
             )}
-            {form.id && (
+            {form.id && form.kind !== "crew" && (
               <div className="flex flex-col gap-2" aria-label="Sub-hires">
                 <span className="text-sm font-semibold">Sub-hires <span className="font-normal" style={muted}>· kit hired in from elsewhere to cover what we&apos;re short of</span></span>
                 {(full?.subHires ?? []).map(sh => (
@@ -358,10 +387,23 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
               </div>
             )}
             {!form.sections.length && <div className="flex flex-col gap-2">
-              <span className="text-sm font-semibold">Other charges</span>
-              {form.charges.map((c, i) => c.crew ? (
+              <span className="text-sm font-semibold">{form.kind === "crew" ? "Crew, day by day" : "Other charges"}</span>
+              {form.kind === "crew" && <p className="text-xs" style={muted}>Like Flex: a heading for each day with its start and finish, and each role under it (the hours come from the times). By the hour charges every hour, with no break taken off.</p>}
+              {form.kind === "crew" && <CrewDays charges={form.charges} rates={crewRates} firstDay={form.outDate} onChange={charges => setForm({ ...form, charges })} />}
+              {form.kind === "crew" && form.charges.some(c => !c.crew) && <span className="text-sm font-semibold mt-2">Travel and other charges</span>}
+              {form.charges.map((c, i) => c.travel ? (
+                <div key={i} className="flex gap-2 items-center flex-wrap" role="group" aria-label="Travel">
+                  <span className="text-xs font-bold px-1.5 py-0.5" style={{ background: "var(--tws-tint)" }}>Travel</span>
+                  <input aria-label="Travel note" style={{ ...input, flex: 1, minWidth: 160 }} placeholder="e.g. Van, Stoke to Wembley and back" value={c.travel.note} onChange={e => patchCharge(i, { travel: { note: e.target.value } })} />
+                  <label className="flex items-center gap-1 text-xs" style={muted}>miles<input aria-label="Travel miles" style={{ ...input, width: 70 }} inputMode="decimal" value={c.quantity} onChange={e => setCharge(i, "quantity", e.target.value)} /></label>
+                  <label className="flex items-center gap-1 text-xs" style={muted}>£ a mile<input aria-label="Travel charge a mile" style={{ ...input, width: 64 }} inputMode="decimal" value={c.unitPrice} onChange={e => setCharge(i, "unitPrice", e.target.value)} /></label>
+                  <label className="flex items-center gap-1 text-xs" style={muted}>costs us a mile<input aria-label="Travel cost a mile" style={{ ...input, width: 64 }} inputMode="decimal" placeholder="0" value={c.unitCost} onChange={e => setCharge(i, "unitCost", e.target.value)} /></label>
+                  <span className="text-sm font-bold w-20 text-right">{gbp((Number(c.quantity) || 0) * (Number(c.unitPrice) || 0))}</span>
+                  <button type="button" onClick={() => setForm({ ...form, charges: form.charges.filter((_, j) => j !== i) })} className="text-xs font-semibold px-1" style={{ color: "var(--tws-bad-ink)" }}>Remove</button>
+                </div>
+              ) : c.crew ? (form.kind === "crew" ? null : (
                 <CrewLineRow key={i} c={c} rates={crewRates} listId={`crew-roles-h-${i}`} onChange={p => patchCharge(i, p)} onRemove={() => setForm({ ...form, charges: form.charges.filter((_, j) => j !== i) })} />
-              ) : (
+              )) : (
                 <div key={i} className="flex gap-2 items-center flex-wrap">
                   <input aria-label="Charge description" style={{ ...input, flex: 1, minWidth: 160 }} placeholder="e.g. Delivery and collection, Technician day" value={c.description} onChange={e => setCharge(i, "description", e.target.value)} />
                   <input aria-label="Charge quantity" style={{ ...input, width: 64 }} inputMode="decimal" value={c.quantity} onChange={e => setCharge(i, "quantity", e.target.value)} />
@@ -378,16 +420,20 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                 </div>
               ))}
               <div className="flex gap-4 flex-wrap">
-                <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setForm({ ...form, charges: [...form.charges, blankCrewLine(null)] })}>+ Add crew</button>
-                <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setForm({ ...form, charges: [...form.charges, { description: "", quantity: "1", unitPrice: "", unitCost: "", section: null }] })}>+ Add a charge (transport, damage…)</button>
+                {form.kind !== "crew" && <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => { const last = [...form.charges].reverse().find(x => x.crew)?.crew; setForm({ ...form, charges: [...form.charges, blankCrewLine(null, form.kind === "crew" && !last ? todayIso() : "", last)] }); }}>+ Add crew</button>}
+                {form.kind === "crew" && <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setForm({ ...form, charges: [...form.charges, { description: "", quantity: "", unitPrice: String(MILE_RATE), unitCost: String(MILE_RATE), section: null, travel: { note: "" } }] })}>+ Add travel (by the mile)</button>}
+                <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setForm({ ...form, charges: [...form.charges, { description: "", quantity: "1", unitPrice: "", unitCost: "", section: null }] })}>{form.kind === "crew" ? "+ Add another charge" : "+ Add a charge (transport, damage…)"}</button>
               </div>
             </div>}
+            {form.charges.some(c => c.crew?.role.trim()) && <CrewCapacity S={S} hireId={form.id} lines={form.charges.filter(c => c.crew?.role.trim()).map(c => ({
+              role: c.crew!.role.trim(), date: c.crew!.date || (c.section != null && form.sections[c.section]?.ownDates ? form.sections[c.section].outDate : "") || crewSpan(form).outDate,
+              days: form.kind === "crew" ? 1 : Number(c.crew!.days) || 1, people: Number(c.crew!.people) || 1 }))} />}
             {form.id && <CrewJobs key={form.id} hireId={form.id} defaultDate={form.outDate} sections={savedSections} onChange={refreshSubs} />}
             {form.id && <HireCosts key={`costs${form.id}`} hireId={form.id} status={form.status} defaultDate={form.outDate} sections={savedSections} onChange={refreshSubs} />}
 
             {totals && (
               <dl className="self-end w-full max-w-xs text-sm flex flex-col gap-1" aria-label="Totals">
-                {[["Kit", totals.kit + totals.lineDiscounts], totals.lineDiscounts ? ["Line discounts", -totals.lineDiscounts] : null, totals.hireDiscount ? [`Hire discount (${form.discountPct}%)`, -totals.hireDiscount] : null, totals.charges ? ["Other charges", totals.charges] : null, ["Subtotal", totals.net], [`VAT (${form.vatRate || 0}%)`, totals.vat]]
+                {[form.kind === "crew" && !totals.kit ? null : ["Kit", totals.kit + totals.lineDiscounts], totals.lineDiscounts ? ["Line discounts", -totals.lineDiscounts] : null, totals.hireDiscount ? [`Hire discount (${form.discountPct}%)`, -totals.hireDiscount] : null, totals.charges ? [form.kind === "crew" ? "Crew and charges" : "Other charges", totals.charges] : null, ["Subtotal", totals.net], [`VAT (${form.vatRate || 0}%)`, totals.vat]]
                   .filter((r): r is [string, number] => !!r).map(([k, v]) => <div key={k} className="flex justify-between"><dt style={muted}>{k}</dt><dd>{gbp(v)}</dd></div>)}
                 <div className="flex justify-between pt-1 font-extrabold text-base" style={{ borderTop: "2px solid var(--tws-char)" }}><dt>Total</dt><dd>{gbp(totals.gross)}</dd></div>
                 <div className="flex justify-between pt-2" style={muted}><dt>Costs us <span className="text-xs">(charges, crew, sub-hires, travel and stay)</span></dt><dd>{gbp(totals.cost)}</dd></div>
@@ -409,7 +455,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
             )}
 
             <details className="flex flex-col gap-3" open={!!(form.paymentTerms || form.customerPo || form.flexNumber || form.delivery || form.terms || form.pdfDetail !== "lines")}>
-              <summary className="text-sm font-semibold cursor-pointer">On the quote: terms, delivery, PO</summary>
+              <summary className="text-sm font-semibold cursor-pointer">{form.kind === "crew" ? "On the quote: terms, venue, PO" : "On the quote: terms, delivery, PO"}</summary>
               <div className="grid gap-3 sm:grid-cols-2 mt-3">
                 <div><label style={lbl} htmlFor="h-pay">Payment terms</label><input id="h-pay" style={input} list="h-pay-list" maxLength={80} {...set("paymentTerms")} />
                   <datalist id="h-pay-list"><option value="In advance" /><option value="On collection" /><option value="30 days" /><option value="14 days" /><option value="50 / 50" /></datalist></div>
@@ -417,9 +463,10 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
                   <select id="h-pdf" style={input} {...set("pdfDetail")}><option value="lines">Every line, with a subtotal for each section</option><option value="sections">One price for each section (the lines stay here)</option></select></div>}
                 <div><label style={lbl} htmlFor="h-po">Client&apos;s PO number</label><input id="h-po" style={input} maxLength={80} {...set("customerPo")} /></div>
                 <div><label style={lbl} htmlFor="h-flex">Flex job no. (blank = this hire&apos;s Hub number)</label><input id="h-flex" style={input} maxLength={20} placeholder="e.g. 26-3300" {...set("flexNumber")} /></div>
+                {form.kind === "crew" ? <div className="sm:col-span-2"><label style={lbl} htmlFor="h-to">Venue / site</label><textarea id="h-to" style={input} rows={2} maxLength={500} {...set("deliveryTo")} placeholder="Where the crew work" /></div> : <>
                 <div><label style={lbl} htmlFor="h-del">Delivery</label>
                   <select id="h-del" style={input} {...set("delivery")}><option value="">Not set</option><option value="collection">Client collects</option><option value="delivery">We deliver</option></select></div>
-                {form.delivery === "delivery" && <div><label style={lbl} htmlFor="h-to">Deliver to</label><textarea id="h-to" style={input} rows={2} maxLength={500} {...set("deliveryTo")} /></div>}
+                {form.delivery === "delivery" && <div><label style={lbl} htmlFor="h-to">Deliver to</label><textarea id="h-to" style={input} rows={2} maxLength={500} {...set("deliveryTo")} /></div>}</>}
                 <div className="sm:col-span-2"><label style={lbl} htmlFor="h-terms">Terms on the PDF</label><textarea id="h-terms" style={input} rows={3} maxLength={4000} {...set("terms")} placeholder="e.g. Kit is the hirer's responsibility from collection until it's back with us. Damage and losses are charged at replacement cost." /></div>
               </div>
             </details>
@@ -470,10 +517,10 @@ export default function Hires({ initial, openId, startNew, startEvent = false }:
 
             <div className="flex gap-2 flex-wrap items-center">
               {!closed && <button type="submit" disabled={busy} style={btnLine}>{form.id ? "Save" : "Save as quote"}</button>}
-              {form.status === "quote" && <button type="button" disabled={busy || (!form.lines.length && !form.charges.some(c => c.crew))} style={btnSolid} onClick={confirmNew}>Confirm hire</button>}
+              {form.status === "quote" && <button type="button" disabled={busy || (!form.lines.length && !form.charges.some(c => c.crew))} style={btnSolid} onClick={confirmNew}>{form.kind === "crew" ? "Confirm job" : "Confirm hire"}</button>}
               {form.status === "confirmed" && <button type="button" disabled={busy} style={btnSolid} onClick={() => setStatus("out")}>Mark as out</button>}
               {form.status === "out" && <button type="button" disabled={busy} style={btnSolid} onClick={() => setStatus("returned", "Mark everything on this hire as back in?")}>Mark as returned</button>}
-              {form.id && ["confirmed", "out"].includes(form.status) && <button type="button" disabled={busy} className="text-sm font-semibold px-2" style={{ color: "var(--tws-bad-ink)" }} onClick={() => setStatus("cancelled", "Cancel this hire? Its kit is freed up for other hires.")}>Cancel hire</button>}
+              {form.id && ["confirmed", "out"].includes(form.status) && <button type="button" disabled={busy} className="text-sm font-semibold px-2" style={{ color: "var(--tws-bad-ink)" }} onClick={() => setStatus("cancelled", form.kind === "crew" ? "Cancel this crew job?" : "Cancel this hire? Its kit is freed up for other hires.")}>{form.kind === "crew" ? "Cancel job" : "Cancel hire"}</button>}
               {form.id && closed && <button type="button" disabled={busy} style={btnLine} onClick={() => setStatus("quote", "Reopen this hire as a quote? It stops holding kit until it's confirmed again.")}>Reopen as quote</button>}
               {form.id && ["quote", "cancelled"].includes(form.status) && <button type="button" disabled={busy} className="text-sm font-semibold px-2" style={{ color: "var(--tws-bad-ink)" }} onClick={remove}>Delete</button>}
               <button type="button" className="text-sm px-2 ml-auto" style={muted} onClick={() => setForm(null)}>Close</button>

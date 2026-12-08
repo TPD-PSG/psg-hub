@@ -39,12 +39,14 @@ export type QuoteForPdf = {
   termsPage?: string | null; // full T&Cs on their own last page, small print in three columns (rental quotes)
   entity: { name: string; hasSpace?: boolean; slug?: string | null; color?: string | null; logoMime?: string | null; updatedAt?: string | Date; address?: string | null; phone?: string | null; rentalTerms?: string | null } | null;
   // Sales-quote boxes (a space's layout); each falls back to the linked job where it can
-  customerPo?: string | null; paymentTerms?: string | null; dueDate?: string | null; shippingMethod?: string | null; shipTo?: string | null;
+  customerPo?: string | null; paymentTerms?: string | null; dueDate?: string | null; shippingMethod?: string | null; shipTo?: string | null; shipToLabel?: string | null;
   createdBy?: { name: string } | null;
   job?: ({ endDate?: string | null; deliveryMethod?: string | null; deliveryNotes?: string | null } & Partial<ProjectLogoSource>) | null;
   projectLogoUrl?: string | null; // a TWS build's project logo (else worked out from job)
   client: { name: string; billingName: string | null; billingAddress: string | null; address: string | null; billingEmail: string | null } | null;
-  lines: { section: string | null; description: string; quantity: number; unit: string | null; unitCost: number; unitPrice: number; kind?: string | null; hideLine?: boolean; hidePrice?: boolean; leaveOut?: boolean }[];
+  lines: { section: string | null; description: string; quantity: number; unit: string | null; unitCost: number; unitPrice: number; kind?: string | null; hideLine?: boolean; hidePrice?: boolean; leaveOut?: boolean;
+    // Shown only (8 Dec 2026, crew like Flex): hours a day in a Time column, the rate's name, and the price per hour or day; the amount is still quantity × unitPrice
+    time?: number | null; rateLabel?: string | null; showPrice?: number | null }[];
 };
 
 export function buildQuotePDF(q0: QuoteForPdf, logo?: LogoAsset, brand: Brand = brandFor(q0.entity), project?: LogoAsset): jsPDF {
@@ -237,7 +239,7 @@ export function resourceType(section: string | null, unit?: string | null): stri
   return byUnit;
 }
 // kit, discount, transport and charge are used by hire quotes (PSG Rentals & Crew)
-const KIND_LABEL: Record<string, string> = { material: "Material", labour: "Labour", misc: "Misc", kit: "Kit", discount: "Discount", transport: "Transport", charge: "Charge" };
+const KIND_LABEL: Record<string, string> = { material: "Material", labour: "Labour", misc: "Misc", kit: "Kit", discount: "Discount", transport: "Transport", charge: "Charge", crew: "Crew", travel: "Travel" };
 const cap = (u: string | null) => (u ? u.charAt(0).toUpperCase() + u.slice(1) : "Each");
 const money = (n: number) => new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 const SHIPPING: Record<string, string> = { collection: "Client collection", delivery: "Delivered by us" };
@@ -335,7 +337,7 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
     doc.rect(bx, y + 6, half, bodyH);
     doc.setFont("helvetica", "normal"); doc.text(lines, bx + 2, y + 10.2);
   };
-  box(M, "Client", cl); box(M + half + 6, "Ship To", sl);
+  box(M, "Client", cl); box(M + half + 6, q.shipToLabel ?? "Ship To", sl);
   y += 6 + bodyH + 5;
 
   // Two rows of details
@@ -363,6 +365,8 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
   for (const l of q.lines) if (!sections.includes(l.section ?? "")) sections.push(l.section ?? "");
   const R = (c: string, bold = false) => ({ content: c, styles: { halign: "right" as const, fontStyle: bold ? ("bold" as const) : ("normal" as const) } });
   const body: unknown[][] = [];
+  // A Time column when any line has hours (crew), like Flex
+  const timed = q.lines.some(l => l.time), cols = timed ? 7 : 6;
   const sectionTotal = (sec: string) => q.lines.filter(l => (l.section ?? "") === sec).reduce((a, l) => a + l.quantity * l.unitPrice, 0);
   if (q.pdfDetail === "items") {
     // One price per item: each section is one line at its total (the breakdown stays in the Hub)
@@ -370,32 +374,34 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
       const ls = q.lines.filter(l => (l.section ?? "") === sec);
       const items: [string, number][] = sec ? [[sec, sectionTotal(sec)]] : ls.filter(l => !l.hideLine).map(l => [l.description, l.quantity * l.unitPrice]);
       for (const [name, v] of items) {
-        body.push([{ content: name, colSpan: 6, styles: { fontStyle: "bold", textColor: brand.accentInk } }]);
-        body.push([resourceType(sec || null), "1", name, "Each", R(money(v)), R(money(v))]);
-        body.push([{ content: `${name} Total`, colSpan: 5, styles: { halign: "right", fontStyle: "bold" } }, R(`£${money(v)}`, true)]);
+        body.push([{ content: name, colSpan: cols, styles: { fontStyle: "bold", textColor: brand.accentInk } }]);
+        body.push([resourceType(sec || null), "1", name, ...(timed ? [""] : []), "Each", R(money(v)), R(money(v))]);
+        body.push([{ content: `${name} Total`, colSpan: cols - 1, styles: { halign: "right", fontStyle: "bold" } }, R(`£${money(v)}`, true)]);
       }
     }
   } else {
     for (const sec of sections) {
       const ls = q.lines.filter(l => (l.section ?? "") === sec);
-      if (sec) body.push([{ content: sec, colSpan: 6, styles: { fontStyle: "bold", textColor: brand.accentInk } }]);
+      if (sec) body.push([{ content: sec, colSpan: cols, styles: { fontStyle: "bold", textColor: brand.accentInk } }]);
       for (const l of ls) {
         if (l.hideLine) continue; // muted: counted in the item total, not shown
         const unit = l.unit && !TIME_UNITS.test(l.unit) ? cap(l.unit) : l.unit ? cap(l.unit.replace(/s$/, "")) : "Each";
         const type = l.kind ? KIND_LABEL[l.kind] ?? "Misc" : resourceType(l.section, l.unit);
-        body.push([type, qty(l.quantity), l.description, unit, R(l.hidePrice ? "" : money(l.unitPrice)), R(l.hidePrice ? "" : money(l.quantity * l.unitPrice))]);
+        body.push([type, qty(l.quantity), l.description, ...(timed ? [l.time ? qty(l.time) : ""] : []), l.rateLabel ?? unit, R(l.hidePrice ? "" : money(l.showPrice ?? l.unitPrice)), R(l.hidePrice ? "" : money(l.quantity * l.unitPrice))]);
       }
-      if (sec) body.push([{ content: `${sec} Total`, colSpan: 5, styles: { halign: "right", fontStyle: "bold" } }, R(`£${money(sectionTotal(sec))}`, true)]);
+      if (sec) body.push([{ content: `${sec} Total`, colSpan: cols - 1, styles: { halign: "right", fontStyle: "bold" } }, R(`£${money(sectionTotal(sec))}`, true)]);
     }
   }
   autoTable(doc, {
     startY: y,
     theme: "plain",
-    head: [["Type", { content: "Qty", styles: { halign: "center" } }, "Description", "Rate", R("Price", true), R("Amount", true)]] as never,
+    head: [["Type", { content: "Qty", styles: { halign: "center" } }, "Description", ...(timed ? [{ content: "Time", styles: { halign: "center" } }] : []), "Rate", R("Price", true), R("Amount", true)]] as never,
     body: body as never,
     styles: { fontSize: 8.5, cellPadding: { top: 1.4, bottom: 1.4, left: 1.5, right: 1.5 }, textColor: ink },
     headStyles: { fontStyle: "bold", textColor: ink, lineWidth: { bottom: 0.4 }, lineColor: line },
-    columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 12, halign: "center" }, 3: { cellWidth: 18 }, 4: { cellWidth: 24 }, 5: { cellWidth: 26 } },
+    columnStyles: timed
+      ? { 0: { cellWidth: 18 }, 1: { cellWidth: 11, halign: "center" }, 3: { cellWidth: 12, halign: "center" }, 4: { cellWidth: 22 }, 5: { cellWidth: 20 }, 6: { cellWidth: 24 } }
+      : { 0: { cellWidth: 20 }, 1: { cellWidth: 12, halign: "center" }, 3: { cellWidth: 18 }, 4: { cellWidth: 24 }, 5: { cellWidth: 26 } },
     margin: { left: M, right: M, bottom: 18 },
   });
   y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;

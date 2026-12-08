@@ -55,7 +55,7 @@ A package is a group of products you often send out together, such as "Small PA"
 
 ## Hires
 
-Click **+ New hire** and fill in its name, the client, when the kit **goes out** and when it **comes back**, and (if it's for one of our shows) the production. Add kit with **+ Add a product…** or **+ Add a package…**.
+Click **+ New quote** (on the Hires page or the space's home) and choose **Kit hire**, then fill in its name, the client, when the kit **goes out** and when it **comes back**, and (if it's for one of our shows) the production. Add kit with **+ Add a product…** or **+ Add a package…**.
 
 A hire moves through these steps:
 
@@ -92,7 +92,7 @@ Each charge also has a **costs us** box: what it costs PSG each, such as the cre
 
 ## Event quotes: a hire in sections
 
-For a bigger job, split the quote into **sections**. Press **+ New event quote** (on the Hires page or the space's home), or **Split into sections** on any hire. Name each section however suits the job: an area (Main stage, Lobby, External), a department (Lighting, Sound), a day, or anything else.
+For a bigger job, split the quote into **sections**. Press **+ New quote** and choose **Event quote**, or press **Split into sections** on any hire. Name each section however suits the job: an area (Main stage, Lobby, External), a department (Lighting, Sound), a day, or anything else.
 
 - Each section has its own **kit** (products and packages, with what's free) and its own **charges** (crew, transport, fees, expenses), each with what it costs us.
 - A section uses the hire's dates unless you tick **Its own dates**. Its kit is then held only on those days and charged for them; **Days charged** can be set lower. Its dates must sit inside the hire's dates.

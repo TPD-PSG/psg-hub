@@ -1,5 +1,12 @@
 [
  {
+  "key": "rentals-home-one-new-quote",
+  "shippedAt": "2026-12-09T17:00:00Z",
+  "area": "quotes_crew",
+  "title": "One + New quote button on the Rentals home",
+  "summary": "The Rentals home page had separate + New event quote and + New hire buttons. It now has one + New quote button, like the Hires page, which asks whether it's a kit hire, an event quote or a crew job."
+ },
+ {
   "key": "crew-own-insurance",
   "shippedAt": "2026-12-09T16:00:00Z",
   "area": "quotes_crew",

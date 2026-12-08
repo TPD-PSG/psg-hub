@@ -46,7 +46,7 @@ type Form = { id?: number; kind: Kind; status: string; title: string; clientId: 
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
 
-export default function Hires({ initial, openId, startNew, startEvent = false, startCrew = false }: { initial: RentalsData; openId: number | null; startNew: boolean; startEvent?: boolean; startCrew?: boolean }) {
+export default function Hires({ initial, openId, startNew, startEvent = false, startCrew = false, startPick = false }: { initial: RentalsData; openId: number | null; startNew: boolean; startEvent?: boolean; startCrew?: boolean; startPick?: boolean }) {
   const [data, setData] = useState(initial);
   const { space, products, packages, productions } = data;
   const S = `/api/spaces/${space.slug}/rentals`;
@@ -55,7 +55,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
     sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
   const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent, startCrew ? "crew" : "hire") : null);
-  const [picking, setPicking] = useState(false); // "+ New quote" asks which kind
+  const [picking, setPicking] = useState(startPick); // "+ New quote" asks which kind (opened straight away from the home page's button)
   const [shorts, setShorts] = useState<Short[]>([]);
   const [free, setFree] = useState<Map<number, number> | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("live");

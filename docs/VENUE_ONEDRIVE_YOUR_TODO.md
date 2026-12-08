@@ -6,7 +6,11 @@ The Hub copies each venue's files in from the SharePoint venue library (VenuesDa
 Until step 1 is done, the Hub shows "The Hub can't read SharePoint yet" in Venues › OneDrive folders, and
 nothing is copied. Links you confirm before then start copying once it can.
 
-## 1. Let the Hub's Microsoft 365 app read SharePoint (Microsoft Entra, about 5 minutes)
+## 1. ✅ Done 8 Dec: Let the Hub's Microsoft 365 app read SharePoint (Microsoft Entra)
+
+Sites.Read.All (Application) added to the "PSG Hub" app created 16 Nov (client ID starting 658882ae, the
+one the Hub uses for email; the other "PSG Hub" app is the Teams bot) and admin consent granted.
+
 
 1. Go to entra.microsoft.com and sign in as a Global Administrator.
 2. Applications › App registrations › All applications › open the app the Hub already uses for email

@@ -3,14 +3,20 @@
 The map pin + button (crew booking Accommodation and the Hotels page) finds hotels on Google Maps.
 Until step 3 is done it says "Finding hotels on Google isn't switched on yet" and people add hotels by hand.
 
-## 1. A Google Cloud project with billing
+## 1. ✅ Done 8 Dec: A Google Cloud project with billing
+
+Project "My Maps Project", linked to "My Billing Account" (Google free trial: no charge unless upgraded to a paid account).
+
 
 1. Go to console.cloud.google.com and sign in with the PSG Google account you use for Google Ads or Business Profile.
 2. Pick an existing project or make one called **PSG Hub**.
 3. Billing must be switched on for the project (Google gives a free allowance each month; a hotel search
    costs a fraction of a penny and only the one you pick fetches its phone and website).
 
-## 2. Turn on Places API (New) and make a key
+## 2. ✅ Done 8 Dec: Places API (New) on, key made
+
+Key "PSG Hub hotel search" in APIs & Services › Credentials, limited to Places API (New) only. No daily cap set.
+
 
 1. APIs & Services › Library › search **Places API (New)** › **Enable**.
 2. APIs & Services › Credentials › **Create credentials › API key**.

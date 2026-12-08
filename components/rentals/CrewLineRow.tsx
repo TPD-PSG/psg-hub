@@ -60,35 +60,49 @@ export default function CrewLineRow<C extends ChargeLike>({ c, rates, onChange, 
   const small = { ...input, padding: "4px 6px" };
   return (
     <div className="flex flex-col gap-1.5 py-1.5" role="group" aria-label={`Crew line${crew.role ? `: ${crew.role}` : ""}`} style={{ borderBottom: "1px dashed var(--tws-line)" }}>
-      <div className="flex gap-2 items-center flex-wrap">
-        {/* "Crew", with its staffing box under it, left of the people */}
-        <span className="flex flex-col items-center gap-1 shrink-0" style={{ minWidth: 36 }}>
+      {/* Three parts so it reads well at any width: "Crew" + its staffing box on the left, the line's
+          details in the middle (which wrap into two neat groups on narrower screens), and the total over
+          its profit on the right, with the remove button */}
+      <div className="flex gap-2 items-start">
+        <span className="flex flex-col items-center gap-1 shrink-0 pt-1" style={{ minWidth: 36 }}>
           <span className="text-xs font-bold px-1.5 py-0.5" style={{ background: "var(--tws-tint)" }}>Crew</span>
           <CapBox cap={cap} />
         </span>
+        <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        {/* Who and when */}
+        <div className="flex flex-wrap items-center gap-2" style={{ flex: "1 1 340px", minWidth: 0 }}>
+        {/* People × role kept together on one line */}
+        <span className="flex items-center gap-2" style={{ flex: "1 1 220px", minWidth: 0 }}>
         <input aria-label="Crew people" style={{ ...input, width: 52 }} inputMode="numeric" value={crew.people} onChange={e => setCrew({ people: e.target.value })} title="How many people" />
         <span className="text-xs" style={muted}>×</span>
-        <input aria-label="Crew role" list={listId} style={{ ...input, flex: 1, minWidth: 150 }} placeholder="Role, e.g. Stage crew" value={crew.role} onChange={e => setCrew({ role: e.target.value })} />
+        <input aria-label="Crew role" list={listId} style={{ ...input, flex: 1, minWidth: 100, width: "100%" }} placeholder="Role, e.g. Stage crew" value={crew.role} onChange={e => setCrew({ role: e.target.value })} />
+        <span className="text-xs font-semibold shrink-0" style={{ minWidth: 32 }} aria-label="Hours a day">{hours ? `${hours} h` : ""}</span>
+        </span>
         {showDate && <label className="flex items-center gap-1 text-xs" style={muted}>day<input aria-label="Crew day" type="date" style={{ ...small, width: 140 }} value={crew.date} onChange={e => setCrew({ date: e.target.value })} /></label>}
         {showTimes && <><label className="flex items-center gap-1 text-xs" style={muted}>start<input aria-label="Crew start time" type="time" style={{ ...small, width: 96 }} value={crew.start} onChange={e => setCrew({ start: e.target.value })} /></label>
         <label className="flex items-center gap-1 text-xs" style={muted}>finish<input aria-label="Crew finish time" type="time" style={{ ...small, width: 96 }} value={crew.end} onChange={e => setCrew({ end: e.target.value })} /></label></>}
-        <span className="text-xs font-semibold w-10" aria-label="Hours a day">{hours ? `${hours} h` : ""}</span>
         {showDays && <label className="flex items-center gap-1 text-xs" style={muted}>days<input aria-label="Crew days" style={{ ...input, width: 52 }} inputMode="decimal" value={crew.days} onChange={e => setCrew({ days: e.target.value })} title="Days in a row from its day" /></label>}
+        </div>
+        {/* How it's charged */}
+        <div className="flex flex-wrap items-center gap-2" style={{ minWidth: 0 }}>
         <select aria-label="Crew charged by" style={{ ...small, width: "auto" }} value={crew.unit} onChange={e => setCrew({ unit: e.target.value as "day" | "hour" })}>
           <option value="day">Day rate</option><option value="hour" disabled={!hours}>Hourly rate</option></select>
+        {/* The charge (the crew's pay comes from the rate card and isn't shown; it gives the profit) */}
+        <span className="flex flex-wrap items-center gap-2">
         {hourly ? (<>
-          <label className="flex items-center gap-1 text-xs" style={muted}>£ an hour<input aria-label="Crew charge an hour" style={{ ...input, width: 70 }} inputMode="decimal" value={crew.rate} onChange={e => setCrew({ rate: e.target.value })} /></label>
-          <label className="flex items-center gap-1 text-xs" style={muted}>pay an hour<input aria-label="Crew pay an hour" style={{ ...input, width: 70 }} inputMode="decimal" placeholder="0" value={crew.pay} onChange={e => setCrew({ pay: e.target.value })} /></label>
+          <label className="flex items-center gap-1 text-xs whitespace-nowrap" style={muted}>£ an hour<input aria-label="Crew charge an hour" style={{ ...input, width: 62 }} inputMode="decimal" value={crew.rate} onChange={e => setCrew({ rate: e.target.value })} /></label>
         </>) : (<>
-          <label className="flex items-center gap-1 text-xs" style={muted}>£ a day<input aria-label="Crew charge a day" style={{ ...input, width: 76 }} inputMode="decimal" value={c.unitPrice} onChange={e => onChange({ unitPrice: e.target.value } as Partial<C>)} /></label>
-          <label className="flex items-center gap-1 text-xs" style={muted}>pay a day<input aria-label="Crew pay a day" style={{ ...input, width: 76 }} inputMode="decimal" placeholder="0" value={c.unitCost} onChange={e => onChange({ unitCost: e.target.value } as Partial<C>)} /></label>
+          <label className="flex items-center gap-1 text-xs whitespace-nowrap" style={muted}>£ a day<input aria-label="Crew charge a day" style={{ ...input, width: 68 }} inputMode="decimal" value={c.unitPrice} onChange={e => onChange({ unitPrice: e.target.value } as Partial<C>)} /></label>
         </>)}
-        {/* On the right: the line's total in bold, its profit just under it */}
-        <span className="ml-auto flex flex-col items-end shrink-0" style={{ minWidth: 80 }}>
-          <span className="text-sm font-bold">{gbp(amount)}</span>
-          <span className="text-xs whitespace-nowrap" style={muted} aria-label="Profit">{profit != null && amount ? `profit ${gbp(profit)} (${((profit / amount) * 100).toFixed(1)}%)` : ""}</span>
         </span>
-        <button type="button" onClick={onRemove} title="Remove this line" aria-label="Remove this crew line" className="text-sm font-bold px-1 shrink-0" style={{ color: "var(--tws-bad-ink)" }}>✕</button>
+        </div>
+        </div>
+        {/* On the right: the line's total in bold, its profit just under it */}
+        <span className="flex flex-col items-end shrink-0 pt-1 text-right" style={{ minWidth: 80, maxWidth: "clamp(80px, 18%, 170px)" }}>
+          <span className="text-sm font-bold">{gbp(amount)}</span>
+          <span className="text-xs" style={muted} aria-label="Profit" title={cost == null ? "No pay for this role on the rate card, so no profit shown" : `Crew pay from the rate card: ${gbp(Number(c.unitCost) || 0)} a day each`}>{profit != null && amount ? `profit ${gbp(profit)} (${((profit / amount) * 100).toFixed(1)}%)` : ""}</span>
+        </span>
+        <button type="button" onClick={onRemove} title="Remove this line" aria-label="Remove this crew line" className="text-sm font-bold px-1 pt-1 shrink-0" style={{ color: "var(--tws-bad-ink)" }}>✕</button>
       </div>
       {hourly && !hours && <p className="text-xs" style={{ color: "var(--tws-warn-ink)" }}>Give a start and finish time to charge by the hour.</p>}
       <datalist id={listId}>{rates.filter(r => !r.archived).map(r => <option key={r.id} value={r.role} />)}</datalist>

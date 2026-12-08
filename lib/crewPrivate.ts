@@ -61,7 +61,7 @@ export async function savePrivate(crewId: number, userId: number, d: PrivateDeta
   });
 }
 
-export async function logPrivate(crewId: number, userId: number, action: "viewed" | "viewed_medical" | "changed", detail: string | null = null) {
+export async function logPrivate(crewId: number, userId: number, action: "viewed" | "viewed_medical" | "changed" | "link_sent", detail: string | null = null) {
   await prisma.crewPrivateLog.create({ data: { crewId, userId: userId || null, action, detail } });
 }
 

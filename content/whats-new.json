@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-details-link-resend",
+  "shippedAt": "2026-12-09T14:00:00Z",
+  "area": "quotes_crew",
+  "title": "Send the private details link again",
+  "summary": "On a crew profile, the Private details card now has ✉ Send the details link again. It emails them a fresh link to add their date of birth, NI number, passport, medical, diet and next of kin themselves, for when they've lost the first email or it ran out. The new link works for 14 days and any older one stops working. Directors and the Finance people named for private details can send it, and each send shows in who has looked."
+ },
+ {
   "key": "join-forms-crew-freelancers",
   "shippedAt": "2026-12-09T13:00:00Z",
   "area": "quotes_crew",

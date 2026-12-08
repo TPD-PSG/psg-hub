@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { applyPrivate, medicalOnly, PRIVATE_LABELS, privateAccess } from "@/lib/crewPrivateCore";
 import { isTheirPm, loadPrivate, logPrivate, namedViewers, privateLog, savePrivate } from "@/lib/crewPrivate";
 import { banksFor } from "@/lib/supplierBank";
+import { resendDetailsLink } from "@/lib/crewSignup";
 
 export const dynamic = "force-dynamic";
 
@@ -59,4 +60,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   const p = await loadPrivate(w.crew.id);
   return NextResponse.json({ access: "all", details: p.details, updatedAt: p.updatedAt, updatedBy: p.updatedBy, changed: r.changed.length, log: await privateLog(w.crew.id) });
+}
+
+// POST { action: "send_link" } (8 Dec 2026): email them a fresh link to add their private details.
+// Same people as changing them; logged like a look or a change.
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const w = await who((await params).id);
+  if ("error" in w) return w.error;
+  if (w.access !== "all") return NextResponse.json({ error: "Only directors and the Finance people named in Admin can send the details link" }, { status: 403 });
+  const b = await req.json().catch(() => ({}));
+  if (b?.action !== "send_link") return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+  const r = await resendDetailsLink(w.crew.id);
+  if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status });
+  await logPrivate(w.crew.id, w.userId, "link_sent", r.email);
+  return NextResponse.json({ ok: true, emailed: r.emailed, email: r.email, until: r.until });
 }

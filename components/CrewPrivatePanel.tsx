@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { showNi, type PrivateDetails } from "@/lib/crewPrivateCore";
 import SupplierBankForm from "@/app/finance/SupplierBankForm";
+import { confirmDialog } from "@/components/Dialogs";
 
 type Log = { at: string; who: string; action: string; detail: string | null };
 type Full = {
@@ -20,7 +21,7 @@ type Medical = { access: "medical"; details: { medical: string | null; diet: str
 const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
-const ACTION: Record<string, string> = { viewed: "looked at everything", viewed_medical: "looked at medical and diet", changed: "changed" };
+const ACTION: Record<string, string> = { viewed: "looked at everything", viewed_medical: "looked at medical and diet", changed: "changed", link_sent: "emailed the details link to" };
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -39,6 +40,7 @@ export default function CrewPrivatePanel({ crewId, name }: { crewId: number; nam
   const [busy, setBusy] = useState(false);
   const [bankForm, setBankForm] = useState(false);
   const [showLog, setShowLog] = useState(false);
+  const [sent, setSent] = useState("");
 
   useEffect(() => {
     fetch(`/api/crew/${crewId}/private?peek=1`).then(r => r.json()).then(d => setAccess(d.access ?? "none")).catch(() => setAccess("none"));
@@ -86,6 +88,29 @@ export default function CrewPrivatePanel({ crewId, name }: { crewId: number; nam
     }
   }
 
+  // Send them a fresh link to fill in their own details (8 Dec 2026)
+  async function sendLink() {
+    if (!await confirmDialog(`Email ${name} a link to add their private details? It works for 14 days, and any older link stops working.`, { confirmLabel: "Send link" })) return;
+    setBusy(true);
+    setError("");
+    setSent("");
+    try {
+      const r = await fetch(`/api/crew/${crewId}/private`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "send_link" }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(d.error ?? "That didn't send. Try again."); return; }
+      setSent(d.emailed ? `Sent to ${d.email}. The link works until ${fmtDate(d.until.slice(0, 10))}.` : `A new link is ready, but the email couldn't be sent from here. Try again later.`);
+      if (data && data.access === "all") await open();
+    } finally {
+      setBusy(false);
+    }
+  }
+  const sendButton = access === "all" && (
+    <div className="flex items-center gap-3 flex-wrap text-sm">
+      <button onClick={sendLink} disabled={busy} className="text-blue-400 hover:text-blue-300 disabled:opacity-50">✉ Send the details link again</button>
+      {sent && <span role="status" className="text-green-300">{sent}</span>}
+    </div>
+  );
+
   const head = (
     <div className="flex items-center justify-between gap-3 flex-wrap">
       <h2 className="font-semibold text-white">🔒 Private details</h2>
@@ -97,6 +122,7 @@ export default function CrewPrivatePanel({ crewId, name }: { crewId: number; nam
       {head}
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
       {body}
+      {sendButton}
     </section>
   );
 

@@ -6,7 +6,7 @@ import { cleanNi, showNi, applyPrivate, privateAccess, readPrivate, EMPTY_PRIVAT
 // the Finance people named in Admin (the PM of a job sees medical and diet), every look logged; bank details
 // stay on Finance's supplier record, now encrypted too. Own test person, show and supplier, removed at the end;
 // the member's permissions and the named-viewers setting are put back.
-export default () => run("crew-private", async ({ db, users, login, results }) => {
+export default () => run("crew-private", async ({ db, users, login, anon, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [, , member, admin] = users;
   const json = r => r.json().catch(() => ({}));
@@ -42,6 +42,7 @@ export default () => run("crew-private", async ({ db, users, login, results }) =
     let d = await json(await m(P));
     ok(d.access === "none" && !("details" in d), "someone who isn't named or the PM sees nothing");
     ok((await m(P, { method: "PUT", body: JSON.stringify({ diet: "x" }) })).status === 403, "and can't change anything");
+    ok((await m(P, { method: "POST", body: JSON.stringify({ action: "send_link" }) })).status === 403, "or send the details link");
 
     // ── Directors ─────────────────────────────────────────────────────────
     ok((await json(await ad(`${P}?peek=1`))).access === "all" && (await db.crewPrivateLog.count({ where: { crewId: crew.id } })) === 0, "checking what you could see opens nothing and logs nothing");
@@ -53,6 +54,21 @@ export default () => run("crew-private", async ({ db, users, login, results }) =
     ok(row && row.sealed.startsWith("s1.") && !row.sealed.includes("AB123456C") && !row.sealed.includes("Asthma") && row.passportExpiry?.toISOString().slice(0, 10) === "2031-04-01", "they're stored encrypted; only the passport expiry is readable, for reminders");
     d = await json(await ad(P));
     ok(d.access === "all" && d.details.medical === "Asthma, inhaler in bag" && d.log.some(l => l.action === "viewed") && d.log.some(l => l.action === "changed" && l.detail.includes("NI number") && !l.detail.includes("AB")), "opening them is logged, and the change log names fields, not values");
+
+    // ── Sending the details link again (8 Dec 2026) ───────────────────────
+    ok((await ad(P, { method: "POST", body: JSON.stringify({ action: "nope" }) })).status === 400, "an unknown action is refused");
+    r = await ad(P, { method: "POST", body: JSON.stringify({ action: "send_link" }) });
+    d = await json(r);
+    const first = await db.crew.findUnique({ where: { id: crew.id }, select: { detailsToken: true, detailsUntil: true } });
+    const days = (first.detailsUntil.getTime() - Date.now()) / 86_400_000;
+    ok(r.status === 200 && d.email === "crew-private@example.test" && !!first.detailsToken && days > 13.9 && days < 14.1, "a director sends a fresh link that works for 14 days");
+    ok((await anon(`/api/crew-details/${first.detailsToken}`)).status === 200, "and the link opens without a login");
+    await ad(P, { method: "POST", body: JSON.stringify({ action: "send_link" }) });
+    const second = await db.crew.findUnique({ where: { id: crew.id }, select: { detailsToken: true } });
+    ok(second.detailsToken !== first.detailsToken && (await anon(`/api/crew-details/${first.detailsToken}`)).status !== 200, "sending again stops the older link working");
+    ok((await db.crewPrivateLog.count({ where: { crewId: crew.id, action: "link_sent" } })) === 2, "each send is logged");
+    const noMail = await db.crew.create({ data: { name: "Crew Private Test No Email", discipline: "Rigger", workerType: "crew", isFreelance: false } });
+    ok((await ad(`/api/crew/${noMail.id}/private`, { method: "POST", body: JSON.stringify({ action: "send_link" }) })).status === 400, "someone with no email address can't be sent one");
 
     // ── Named Finance people ──────────────────────────────────────────────
     ok((await m("/api/crew/private-viewers", { method: "PUT", body: JSON.stringify({ userIds: [member.id] }) })).status === 403, "only admins choose who's named");

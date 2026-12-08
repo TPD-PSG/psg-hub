@@ -97,6 +97,22 @@ export async function approveSignup(id: number, userId: number, workerType: Dire
   return { crewId: crew.id, emailed } as const;
 }
 
+/** Send someone a fresh link to add their private details (8 Dec 2026): for a lost email or a link
+ *  that ran out. Any older link stops working. */
+export async function resendDetailsLink(crewId: number) {
+  const c = await prisma.crew.findUnique({ where: { id: crewId }, select: { id: true, name: true, email: true } });
+  if (!c) return { error: "Not found", status: 404 } as const;
+  if (!c.email) return { error: `Add an email address for ${c.name} first`, status: 400 } as const;
+  const detailsToken = newToken();
+  const until = new Date(Date.now() + DETAILS_DAYS * 86_400_000);
+  await prisma.crew.update({ where: { id: c.id }, data: { detailsToken, detailsUntil: until } });
+  const emailed = await mail(c.email, "Add your private details for PSG", [
+    `Hi ${c.name.split(/\s+/)[0]},`,
+    `Please add your private details (date of birth, NI number, next of kin, and anything medical or dietary we should know). They're stored encrypted and only a few named people can see them. The link works for ${DETAILS_DAYS} days; any earlier link from us no longer works.`,
+  ], { href: `${ORIGIN()}/crew-details/${detailsToken}`, label: "Add my details" });
+  return { emailed, email: c.email, until: until.toISOString() } as const;
+}
+
 /** Decline: nothing about them is kept (they never became one of our people). */
 export async function declineSignup(id: number) {
   const row = await prisma.crewSignup.findUnique({ where: { id }, select: { status: true } });

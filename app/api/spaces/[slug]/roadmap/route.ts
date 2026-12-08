@@ -1,6 +1,7 @@
 // The shared roadmap seen from a company space: every item (Hub and spaces alike); staff add ideas tagged to the space.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { alertNewIdea } from "@/lib/adminAlerts";
 import { spaceMember } from "@/lib/spaceBoard";
 import { ROADMAP_INCLUDE, roadmapFields } from "@/lib/roadmap";
 
@@ -23,5 +24,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     data: { ...(f.data as { title: string }), status: (f.data.status as string) ?? "idea", createdByUserId: m.userId, entityId: m.space.id },
     include: ROADMAP_INCLUDE,
   });
+  await alertNewIdea(item); // admins hear about anything new on the roadmap (Teams by default)
   return NextResponse.json(item, { status: 201 });
 }

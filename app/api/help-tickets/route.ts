@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { alertNewTicket } from "@/lib/adminAlerts";
 
 export const dynamic = "force-dynamic";
 
@@ -45,5 +46,6 @@ export async function POST(req: NextRequest) {
     },
     include,
   });
+  await alertNewTicket(ticket); // admins hear about it (Teams by default)
   return NextResponse.json(ticket);
 }

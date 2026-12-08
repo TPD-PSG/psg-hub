@@ -68,6 +68,8 @@ export const NOTIFY_KINDS = [
   { key: "show_closed", label: "A show closed: time to follow up with the client", area: "Business", audience: "staff" }, // goes to the deal's owner, so it's theirs whatever their modules
   { key: "leave_request", label: "Someone asks for a holiday or leave you approve (or cancels one)", area: "Holidays", audience: "staff", email: true },
   { key: "leave_decided", label: "Your holiday or leave is approved or declined", area: "Holidays", audience: "staff", email: true },
+  { key: "ticket_new", label: "Someone raises a help desk ticket (admins)", area: "Hub", audience: "staff", teams: true },
+  { key: "idea_new", label: "Someone adds an idea to the roadmap (admins)", area: "Hub", audience: "staff", teams: true },
   { key: "ticket_resolved", label: "A help desk ticket you raised is resolved", area: "Hub", audience: "staff" },
   { key: "idea_done", label: "A roadmap idea you raised is done", area: "Hub", audience: "staff" },
   { key: "whats_new", label: "What's new in the Hub: Monday email of last week's additions", area: "Hub", audience: "staff", hub: false, email: true, ownEmail: true },

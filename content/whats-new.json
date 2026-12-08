@@ -1,5 +1,12 @@
 [
  {
+  "key": "admin-alerts-helpdesk-roadmap",
+  "shippedAt": "2026-12-10T11:00:00Z",
+  "area": "notifications",
+  "title": "Admins hear about new help desk tickets and roadmap ideas",
+  "summary": "When anyone raises a help desk ticket or adds something to the roadmap (from the Hub or a company space), admins now get a notification, sent to Teams as well as the Hub. Each admin can change how they get it in My notifications."
+ },
+ {
   "key": "hotel-from-google",
   "shippedAt": "2026-12-10T10:00:00Z",
   "area": "productions",

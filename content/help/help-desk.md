@@ -37,6 +37,6 @@ Click a ticket to open it and see the full description.
 
 ## Who sees and answers tickets
 
-Staff, freelancers and clients see only the tickets they raised. Admins handle the Help desk. They see every ticket by default, and can switch between **All tickets** and **My tickets**. Admins can see who raised each ticket, change its status and priority, and delete it.
+Staff, freelancers and clients see only the tickets they raised. Admins handle the Help desk. When anyone raises a ticket, the admins get a notification, in Teams as well as the Hub unless they change it in **My notifications → Settings**. They see every ticket by default, and can switch between **All tickets** and **My tickets**. Admins can see who raised each ticket, change its status and priority, and delete it.
 
 The Hub does not send replies through the ticket. An admin will contact you directly, by email, message or phone, and then move the ticket on. Check the ticket's column to see where it has got to.

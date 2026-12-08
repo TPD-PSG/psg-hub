@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { alertNewIdea } from "@/lib/adminAlerts";
 import { ROADMAP_INCLUDE, roadmapTooLong } from "@/lib/roadmap";
 
 export const dynamic = "force-dynamic";
@@ -35,5 +36,6 @@ export async function POST(req: Request) {
     },
     include: ROADMAP_INCLUDE,
   });
+  await alertNewIdea(item); // admins hear about anything new on the roadmap (Teams by default)
   return NextResponse.json(item, { status: 201 });
 }

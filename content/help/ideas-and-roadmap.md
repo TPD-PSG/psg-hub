@@ -45,4 +45,6 @@ Hover over a card to see its buttons. On ideas you added (or any idea, if you ar
 
 You can move, edit and delete the ideas you added. Admins can do this for every item, and can also **Pin** or **Unpin** an item to keep it at the top.
 
+When anyone adds an item, from the Hub or a company space, the admins get a notification, in Teams as well as the Hub unless they change it in **My notifications → Settings**.
+
 There is no voting. To support someone else's idea, tell an admin or add your reasons on the Help desk.

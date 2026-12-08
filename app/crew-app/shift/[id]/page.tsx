@@ -20,7 +20,7 @@ type Job = {
   job: {
     role: string; name: string; first: string | null; last: string | null; days: string[]; where: string | null;
     wear: string | null; notes: string | null; kit?: { all: string | null; days: string[] }; hotel: string | null; hotelNote: string | null; stays?: MyStay[];
-    chief: { name: string; phone: string | null } | null; youAreChief: boolean;
+    chief: { name: string; phone: string | null } | null; youAreChief: boolean; hasChief?: boolean;
     pm: { name: string; phone: string | null } | null; company: string; phone: string | null;
     others: { name: string; role: string }[];
   };
@@ -176,7 +176,7 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
         <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.where)}`} target="_blank" rel="noreferrer" style={{ color: crewUi.navy, fontWeight: 600 }}>Open in Maps →</a>
       </>)}
       {section("Who to report to", <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {j.youAreChief ? <p style={{ margin: 0 }}>You&apos;re the crew chief on this one.</p> : j.chief ? person("Crew chief", j.chief.name, j.chief.phone) : <p style={{ margin: 0, ...crewUi.muted }}>The crew chief will be confirmed.</p>}
+        {j.youAreChief ? <p style={{ margin: 0 }}>You&apos;re the crew chief on this one.</p> : j.chief ? person("Crew chief", j.chief.name, j.chief.phone) : j.hasChief ? <p style={{ margin: 0, ...crewUi.muted }}>The crew chief will be confirmed.</p> : null}
         {j.pm && person("Production manager", j.pm.name, j.pm.phone)}
         {j.phone && person("Office", j.company, j.phone)}
       </div>)}

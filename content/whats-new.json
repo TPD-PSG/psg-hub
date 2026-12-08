@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-chief-optional",
+  "shippedAt": "2026-12-10T08:00:00Z",
+  "area": "productions",
+  "title": "A crew chief only when the job needs one",
+  "summary": "New crew bookings no longer add a Crew Chief role on their own. Press + Crew Chief on Build the job when a job needs one, or Remove it when it doesn't. Crew on a job without a crew chief aren't told one will be confirmed."
+ },
+ {
   "key": "crew-booking-accommodation",
   "shippedAt": "2026-12-10T07:00:00Z",
   "area": "productions",

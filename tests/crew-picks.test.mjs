@@ -47,7 +47,7 @@ export default () => run("crew-picks", async ({ db, users, login, anon, results 
     made.plans.push(id);
     const P = `/api/crew/plans/${id}`;
     let v = (await json(await a(P))).plan;
-    const chief = v.content.roles[0].id, d1 = v.content.days[0].id;
+    const chief = "zzcc1", d1 = v.content.days[0].id;
     const content = { days: [{ id: d1, date: "2099-05-04", label: "In" }, { id: "zzd2", date: "2099-05-05", label: "Out" }], roles: [{ id: chief, role: "Crew Chief", type: "crew" }, { id: "zzr1", role: "Rigger", type: "freelancer" }], cells: { [`${chief}:${d1}`]: cell(1), [`${chief}:zzd2`]: cell(1), [`zzr1:${d1}`]: cell(2), "zzr1:zzd2": cell(2) } };
     ok((await send(a, P, "PUT", { content, wear: "Blacks", notes: "Load in at the dock" })).status === 200, "the plan is saved");
 

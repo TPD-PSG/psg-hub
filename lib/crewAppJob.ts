@@ -65,7 +65,7 @@ export function jobView(k: MyPick, todayRaw?: string, standardBriefing = "") {
       where: v ? [v.name, v.address, v.city, v.postcode].filter(Boolean).join(", ") : p.venueText,
       wear: p.wear, notes: p.notes, kit: { all: roleKit, days: dayKit }, hotel: HOTEL[k.hotel as Hotel] ?? null, hotelNote: k.hotelNote, stays: myStayViews(k.stays),
       chief: chiefPick ? { name: pickName(chiefPick), phone: chiefPick.crew?.phone ?? null } : null,
-      youAreChief: chief?.id === k.roleId,
+      youAreChief: chief?.id === k.roleId, hasChief: !!chief,
       pm: p.pm ? { name: p.pm.name ?? "The PM", phone: p.pm.mobile ?? null } : null,
       company: p.entity?.name ?? "Production Solutions Group", phone: p.entity?.phone ?? null,
       others,

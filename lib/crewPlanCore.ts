@@ -15,7 +15,7 @@ export const ROLE_TYPES = { freelancer: "Freelancer", crew: "Crew", staff: "Staf
 export type RoleType = keyof typeof ROLE_TYPES;
 const isRoleType = (v: unknown): v is RoleType => typeof v === "string" && Object.prototype.hasOwnProperty.call(ROLE_TYPES, v);
 
-/** Every booking has a Crew Chief: the first role, always there. */
+/** The Crew Chief role. Optional (8 Dec 2026, Toby): only on a job that needs one. */
 export const CREW_CHIEF = "Crew Chief";
 export const DAY_LABELS = ["Travel", "Get-in", "Fit-up", "Tech", "Show", "Get-out", "Prep", "Build"];
 /** Toby's safe-working rules (7 Dec 2026): warn under 11 hours' rest, or over a 14-hour day. */
@@ -47,10 +47,10 @@ const time = (v: unknown) => (isTime(v) ? v : null);
 const DAY = 86_400_000;
 export const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
-/** A new plan: a Crew Chief and one day. */
+/** A new plan: one day and no roles yet (a Crew Chief only if the job needs one). */
 export function blankPlan(firstDate: string | null): PlanContent {
   const day = { id: newPlanId(), date: firstDate, label: "Get-in" };
-  return { days: [day], roles: [{ id: newPlanId(), role: CREW_CHIEF, type: "crew", kit: null }], cells: {} };
+  return { days: [day], roles: [], cells: {} };
 }
 
 /** Check and tidy what the editor sends. Cells for unknown roles or days, and empty cells, are dropped. */
@@ -78,7 +78,6 @@ export function cleanPlan(b: unknown, { template = false } = {}): { data: PlanCo
     const minLevel = Number.isInteger(r.minLevel) && (r.minLevel as number) >= 1 && (r.minLevel as number) <= 4 ? (r.minLevel as number) : 1;
     roles.push({ id: r.id, role, type: isRoleType(r.type) ? r.type : "freelancer", kit: text(r.kit, 500), ...(skillId ? { skillId, minLevel } : {}) });
   }
-  if (!roles.some(r => r.role.toLowerCase() === CREW_CHIEF.toLowerCase())) roles.unshift({ id: newPlanId(), role: CREW_CHIEF, type: "crew", kit: null });
   const cells: Record<string, Cell> = {};
   const rawCells = (o.cells && typeof o.cells === "object" ? o.cells : {}) as Record<string, Record<string, unknown>>;
   for (const r of roles) for (const d of days) {
@@ -240,7 +239,7 @@ export function fromCoster(c: { days: { id: string; label: string; date: string 
       cells[k] = { count: (cells[k]?.count ?? 0) + 1, call: null, end: null, split: null, notes: null, kit: null };
     }
   }
-  return withChief({ days: days.map(d => ({ id: d.id, date: d.date, label: d.label })), roles, cells });
+  return { days: days.map(d => ({ id: d.id, date: d.date, label: d.label })), roles, cells };
 }
 
 /** A hire's crew lines: each a role, its people on each of its days from the first. */
@@ -258,10 +257,5 @@ export function fromCrewLines(lines: { role: string; people: number; days: numbe
       cells[k] = { count: Math.min(MAX_HEADCOUNT, (cells[k]?.count ?? 0) + Math.max(1, l.people)), call: l.call ?? cells[k]?.call ?? null, end: l.end ?? cells[k]?.end ?? null, split: null, notes: null, kit: null };
     }
   }
-  return withChief({ days, roles, cells });
-}
-
-function withChief(p: PlanContent): PlanContent {
-  if (p.roles.some(r => r.role.toLowerCase() === CREW_CHIEF.toLowerCase())) return p;
-  return { ...p, roles: [{ id: newPlanId(), role: CREW_CHIEF, type: "crew", kit: null }, ...p.roles] };
+  return { days, roles, cells };
 }

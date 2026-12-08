@@ -120,6 +120,11 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
   function addRole() {
     change({ ...content, roles: [...content.roles, { id: newPlanId(), role: "", type: "freelancer", kit: null }] });
   }
+  /** A crew chief is optional (8 Dec 2026): added at the top only on a job that needs one. */
+  const hasChief = content.roles.some(r => r.role.toLowerCase() === CREW_CHIEF.toLowerCase());
+  function addChief() {
+    if (!hasChief) change({ ...content, roles: [{ id: newPlanId(), role: CREW_CHIEF, type: "crew", kit: null }, ...content.roles] });
+  }
   async function removeDay(id: string) {
     if (content.days.length === 1) return;
     const used = content.roles.some(r => content.cells[cellKey(r.id, id)]);
@@ -254,7 +259,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
                 </select>
               </label>
               <p className="text-xs m-0" style={muted}>Job number: <span className="text-white">{plan.number ?? "comes from the show's job, hire or build once linked"}</span></p>
-              <p className="text-xs m-0" style={muted}>Crew chief: picked in step 3 below. The Crew Chief role is always on the plan.</p>
+              <p className="text-xs m-0" style={muted}>Crew chief: only if the job needs one. Add the Crew Chief role below, then pick them in step 3.</p>
               <label className="block text-xs" style={muted}>Quoted for crew (£)<input value={d.quoted} disabled={!edit} inputMode="decimal" onChange={e => setDet({ quoted: e.target.value })} placeholder="To compare with the rate card" className={inp} style={field} /></label>
             </>
           )}
@@ -313,9 +318,12 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
                           <div>
                             <div className="text-sm text-white font-semibold">{r.role}</div>
                             {edit ? (
-                              <select aria-label={`Type for ${r.role}`} value={r.type} onChange={e => change({ ...content, roles: content.roles.map(x => (x.id === r.id ? { ...x, type: e.target.value as RoleType } : x)) })} className="rounded px-1 py-0.5 text-xs text-white border" style={field}>
-                                {Object.entries(ROLE_TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                              </select>
+                              <div className="flex items-center gap-2">
+                                <select aria-label={`Type for ${r.role}`} value={r.type} onChange={e => change({ ...content, roles: content.roles.map(x => (x.id === r.id ? { ...x, type: e.target.value as RoleType } : x)) })} className="rounded px-1 py-0.5 text-xs text-white border" style={field}>
+                                  {Object.entries(ROLE_TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                                </select>
+                                {chief && <button aria-label={`Remove ${r.role}`} onClick={() => removeRole(r.id)} className="text-xs" style={muted}>Remove</button>}
+                              </div>
                             ) : <div className="text-xs" style={muted}>{ROLE_TYPES[r.type]}</div>}
                           </div>
                         )}
@@ -354,6 +362,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
           {edit && (
             <div className="flex flex-wrap gap-2">
               <button onClick={addRole} className="px-3 py-1.5 rounded border text-sm text-white" style={{ borderColor: "var(--psg-card-border)" }}>+ Add role</button>
+              {!hasChief && <button onClick={addChief} className="px-3 py-1.5 rounded border text-sm text-white" style={{ borderColor: "var(--psg-card-border)" }}>+ Crew Chief</button>}
               <button onClick={addDay} className="px-3 py-1.5 rounded border text-sm text-white" style={{ borderColor: "var(--psg-card-border)" }}>+ Add day</button>
               <button onClick={() => quick("night")} disabled={!sel} title={sel ? "" : "Pick a cell first"} className="px-3 py-1.5 rounded border text-sm text-white disabled:opacity-40" style={{ borderColor: "var(--psg-card-border)" }}>Night shift</button>
               <button onClick={() => quick("split")} disabled={!sel} title={sel ? "" : "Pick a cell first"} className="px-3 py-1.5 rounded border text-sm text-white disabled:opacity-40" style={{ borderColor: "var(--psg-card-border)" }}>Split shift</button>

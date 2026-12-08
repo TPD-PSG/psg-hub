@@ -22,6 +22,7 @@ type Pick = {
 type People = {
   picks: Pick[]; places: { roleId: string; dayId: string; needed: number; filled: number; open: number; over: number }[];
   chief: { name: string; phone: string | null } | null;
+  needsChief?: boolean;
   messages: { id: number; kind: string; channel: string; to: string | null; subject: string; sentAt: string; by: string | null; who: string | null }[];
   overrides?: { id: number; name: string; role: string; warnings: string[]; reason: string | null; by: string | null; at: string }[];
   canEdit: boolean;
@@ -203,8 +204,8 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-white font-semibold m-0">3 · Pick people</h2>
           <p className="text-xs m-0" style={muted}>
-            Crew chief: {data.chief ? <span className="text-white">{data.chief.name}{data.chief.phone ? ` · ${data.chief.phone}` : ""}</span> : <span className="text-yellow-300">not picked yet</span>}
-            {" · "}{open.length ? <span className="text-yellow-300">{open.reduce((s, p) => s + p.open, 0)} places open</span> : "every place filled"}
+            {data.needsChief !== false && <>Crew chief: {data.chief ? <span className="text-white">{data.chief.name}{data.chief.phone ? ` · ${data.chief.phone}` : ""}</span> : <span className="text-yellow-300">not picked yet</span>}{" · "}</>}
+            {open.length ? <span className="text-yellow-300">{open.reduce((s, p) => s + p.open, 0)} places open</span> : "every place filled"}
           </p>
         </div>
         {dirty && <p className="text-xs m-0 text-yellow-300">Save the plan first: people are picked for the saved roles and days.</p>}

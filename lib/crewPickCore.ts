@@ -38,8 +38,12 @@ export const readIds = (raw: string | null | undefined): string[] => {
 export const roleDays = (p: PlanContent, roleId: string) => p.days.filter(d => (p.cells[cellKey(roleId, d.id)]?.count ?? 0) > 0).map(d => d.id);
 /** The dates of some of the plan's days (undated days left out). */
 export const datesOf = (p: PlanContent, dayIds: string[]) => p.days.filter(d => dayIds.includes(d.id) && d.date).map(d => d.date!);
-/** The role that is the Crew Chief. */
-export const chiefRole = (p: PlanContent) => p.roles.find(r => r.role.toLowerCase() === CREW_CHIEF.toLowerCase()) ?? null;
+/** The job's Crew Chief role, if it needs one: the role is on the plan with someone on a day. Null when
+ *  the job has no crew chief (optional since 8 Dec 2026), so nobody is told one "will be confirmed". */
+export const chiefRole = (p: PlanContent) => {
+  const r = p.roles.find(x => x.role.toLowerCase() === CREW_CHIEF.toLowerCase());
+  return r && p.days.some(d => (p.cells[cellKey(r.id, d.id)]?.count ?? 0) > 0) ? r : null;
+};
 
 export type PickLike = { id: number; roleId: string; dayIds: string[]; status: string };
 

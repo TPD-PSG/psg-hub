@@ -13,7 +13,7 @@ import { loadPlan, planInScope } from "@/lib/crewPlans";
 import { readSkills } from "@/lib/crewCore";
 import { ratingSummaries } from "@/lib/crewRatings";
 import { cellKey, readPlan, type PlanContent } from "@/lib/crewPlanCore";
-import { BUSY, FILLS, blockedDates, datesOf, doesRole, outOfDate, places, readIds, roleDays, type PickStatus } from "@/lib/crewPickCore";
+import { BUSY, FILLS, blockedDates, chiefRole, datesOf, doesRole, outOfDate, places, readIds, roleDays, type PickStatus } from "@/lib/crewPickCore";
 
 /** A booking (not a template) the signed-in person can see, from the route's id. */
 export async function findPlan(ctx: { params: Promise<{ id: string }> }) {
@@ -53,10 +53,10 @@ export async function peopleView(planId: number, content: PlanContent) {
     prisma.crewPlanMessage.findMany({ where: { planId }, orderBy: { sentAt: "desc" }, take: 200, include: { by: { select: { name: true } }, pick: { select: { crew: { select: { name: true } }, user: { select: { name: true, email: true } } } } } }),
   ]);
   const views = picks.map(pickView);
-  const chiefId = content.roles.find(r => r.role.toLowerCase() === "crew chief")?.id;
-  const chief = views.find(v => v.roleId === chiefId && FILLS.includes(v.status as PickStatus)) ?? null;
+  const chiefId = chiefRole(content)?.id; // only a job that needs a crew chief has one (8 Dec 2026)
+  const chief = chiefId ? views.find(v => v.roleId === chiefId && FILLS.includes(v.status as PickStatus)) ?? null : null;
   return {
-    picks: views, places: places(content, views), chief: chief ? { name: chief.name, phone: chief.phone } : null,
+    picks: views, places: places(content, views), needsChief: !!chiefId, chief: chief ? { name: chief.name, phone: chief.phone } : null,
     messages: messages.map(m => ({ id: m.id, kind: m.kind, channel: m.channel, to: m.toText, subject: m.subject, sentAt: m.sentAt.toISOString(), by: m.by?.name ?? null, who: m.pick ? pickName(m.pick) : null })),
   };
 }

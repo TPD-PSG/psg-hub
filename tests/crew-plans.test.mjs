@@ -1,4 +1,5 @@
 import { run } from "./lib.mjs";
+import { chiefRole } from "../lib/crewPickCore.ts";
 import { cleanPlan, planChecks, planSummary, shiftHours, shiftCost, isNight, onDates, asTemplate, fromCoster, fromCrewLines, blankPlan, cellKey, readPlan } from "../lib/crewPlanCore.ts";
 
 // Replacing TeamTrack, stage 2a (7 Dec 2026): building a crew booking. The plan (days × roles, people,
@@ -18,7 +19,7 @@ export default () => run("crew-plans", async ({ db, users, login, results }) => 
     cells: { "r1:d1": cell(4, "08:00", "23:00"), "r1:d2": cell(3, "08:00", "18:00"), "r2:d1": cell(2, "22:00", "06:00"), "r2:d2": cell(0, null, null), "r9:d1": cell(5, null, null) },
   };
   let c = cleanPlan(plan);
-  ok(!c.error && c.data.days[0].id === "d1" && c.data.roles[0].role === "Crew Chief" && c.data.roles[1].role === "Stage Crew", "days are put in date order, names tidied and a Crew Chief added");
+  ok(!c.error && c.data.days[0].id === "d1" && c.data.roles[0].role === "Stage Crew" && !c.data.roles.some(r => r.role === "Crew Chief"), "days are put in date order and names tidied; no Crew Chief is added (it's optional)");
   ok(Object.keys(c.data.cells).length === 3 && !c.data.cells["r2:d2"] && !c.data.cells["r9:d1"], "empty cells and cells for unknown roles are dropped");
   ok(cleanPlan({ ...plan, days: [] }).error && cleanPlan({ ...plan, days: [{ id: "d1", date: null, label: "" }] }).error && cleanPlan({ ...plan, days: [{ id: "a", date: "2099-01-01" }, { id: "b", date: "2099-01-01" }] }).error, "a booking needs days, each with its own date");
   ok(!cleanPlan({ ...plan, days: [{ id: "d1", date: null, label: "Get-in" }] }, { template: true }).error, "a template has no dates");
@@ -55,10 +56,12 @@ export default () => run("crew-plans", async ({ db, users, login, results }) => 
   const again = onDates(tpl, "2099-05-10"), copy = onDates(cleanPlan({ ...plan, days: [{ id: "d1", date: "2099-03-02" }, { id: "d2", date: "2099-03-05" }] }).data, "2099-06-01");
   ok(again.days.map(d => d.date).join() === "2099-05-10,2099-05-11" && copy.days.map(d => d.date).join() === "2099-06-01,2099-06-04", "laid on new dates, keeping the gaps");
   const fc = fromCoster({ days: [{ id: "a", label: "In", date: "2099-03-02" }, { id: "b", label: "Spare", date: null }], rows: [{ position: "Carpenter", days: { a: 1, b: 1 } }, { position: "carpenter", days: { a: 1 } }, { position: "Contingency", days: { a: 1 } }, { position: "LX", days: { a: 0 } }] });
-  ok(fc.days.length === 1 && fc.roles.map(r => r.role).join() === "Crew Chief,Carpenter" && fc.cells[cellKey(fc.roles[1].id, fc.days[0].id)].count === 2, "a coster: its dated days, a role per position, contingency left out");
+  ok(fc.days.length === 1 && fc.roles.map(r => r.role).join() === "Carpenter" && fc.cells[cellKey(fc.roles[0].id, fc.days[0].id)].count === 2, "a coster: its dated days, a role per position, contingency left out");
   const fl = fromCrewLines([{ role: "Rigger", people: 2, days: 2, first: "2099-04-01" }, { role: "LX", people: 1, days: 0.5, first: "2099-04-02" }]);
-  ok(fl.days.map(d => d.date).join() === "2099-04-01,2099-04-02" && fl.cells[cellKey(fl.roles[1].id, fl.days[1].id)].count === 2 && fl.cells[cellKey(fl.roles[2].id, fl.days[1].id)].count === 1, "a hire's crew lines: people on each of their days");
-  ok(blankPlan("2099-01-01").roles[0].role === "Crew Chief" && readPlan("nope").days.length === 0, "a blank plan has a Crew Chief; a broken saved plan reads as empty");
+  ok(fl.days.map(d => d.date).join() === "2099-04-01,2099-04-02" && fl.cells[cellKey(fl.roles[0].id, fl.days[1].id)].count === 2 && fl.cells[cellKey(fl.roles[1].id, fl.days[1].id)].count === 1 && fl.roles.length === 2, "a hire's crew lines: people on each of their days (no Crew Chief added)");
+  const cc = { days: [{ id: "x1", date: "2099-04-01", label: "" }], roles: [{ id: "cc", role: "Crew Chief", type: "crew" }], cells: {} };
+  ok(chiefRole(cc) === null && chiefRole({ ...cc, cells: { "cc:x1": cell(1, null, null) } })?.id === "cc", "a job has a crew chief only when the role has someone on a day");
+  ok(blankPlan("2099-01-01").roles.length === 0 && readPlan("nope").days.length === 0, "a blank plan has no roles (no Crew Chief unless the job needs one); a broken saved plan reads as empty");
 
   // ── On the Hub ──────────────────────────────────────────────────────────
   const made = { plans: [], entity: null, prod: null };
@@ -73,8 +76,8 @@ export default () => run("crew-plans", async ({ db, users, login, results }) => 
     made.plans.push(d.id);
     const P = `/api/crew/plans/${d.id}`;
     d = await json(await m(P));
-    ok(d.plan?.status === "quote" && d.plan.content.days[0].date === "2099-03-02" && d.plan.content.roles[0].role === "Crew Chief" && d.canEdit === false, "it opens as a quote with a Crew Chief, and staff can read it");
-    const chief = d.plan.content.roles[0].id, d1 = d.plan.content.days[0].id;
+    ok(d.plan?.status === "quote" && d.plan.content.days[0].date === "2099-03-02" && d.plan.content.roles.length === 0 && d.canEdit === false, "it opens as a quote with no Crew Chief, and staff can read it");
+    const chief = "zzcc1", d1 = d.plan.content.days[0].id;
     const content = { days: [{ id: d1, date: "2099-03-02", label: "Get-in" }, { id: "zzd2", date: "2099-03-03", label: "Fit-up" }], roles: [{ id: chief, role: "Crew Chief", type: "crew" }, { id: "zzr1", role: "ZZ Plan Crew", type: "freelancer" }], cells: { [`${chief}:${d1}`]: cell(1, "08:00", "23:00"), [`zzr1:${d1}`]: cell(4, "08:00", "23:00"), "zzr1:zzd2": cell(3, "08:00", "18:00") } };
     ok((await send(m, P, "PUT", { content })).status === 403, "staff without the Crew area can't change it");
     ok((await send(a, P, "PUT", { status: "booked" })).status === 400 && (await send(a, P, "PUT", { name: " " })).status === 400 && (await send(a, P, "PUT", { content: { ...content, days: [] } })).status === 400, "bad status, name or plan refused");

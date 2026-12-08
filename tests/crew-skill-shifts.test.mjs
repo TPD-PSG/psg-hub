@@ -39,7 +39,7 @@ export default () => run("crew-skill-shifts", async ({ db, users, login, results
     made.plans.push(id);
     const P = `/api/crew/plans/${id}`;
     const v = (await json(await a(P))).plan;
-    const chief = v.content.roles[0].id, d1 = v.content.days[0].id;
+    const chief = "sscc1", d1 = v.content.days[0].id;
     const content = { days: [{ id: d1, date: "2099-06-04", label: "" }], roles: [{ id: chief, role: "Crew Chief", type: "crew" }, { id: "ssr1", role: "LX crew", type: "crew", skillId: lamp.id, minLevel: 2 }], cells: { [`${chief}:${d1}`]: cell(1), [`ssr1:${d1}`]: cell(3) } };
     ok((await send(a, P, "PUT", { content: { ...content, roles: [...content.roles.slice(0, 1), { ...content.roles[1], skillId: 99999999 }] } })).status === 400, "a role's skill has to be on the list");
     ok((await send(a, P, "PUT", { content })).status === 200, "a role needs Lighting Crew, Good or above");

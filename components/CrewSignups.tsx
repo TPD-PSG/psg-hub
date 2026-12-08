@@ -21,16 +21,21 @@ export default function CrewSignups({ open: startOpen = false, onAdded }: { open
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [types, setTypes] = useState<Record<number, DirectoryType>>({});
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
 
   useEffect(() => {
     fetch("/api/crew/signups").then(r => (r.ok ? r.json() : null)).then(d => { if (d) { setList(d.signups); setCanDecide(d.canDecide); } }).catch(() => {});
   }, []);
   if (!list) return null;
 
-  const link = typeof window === "undefined" ? "/join-crew" : `${window.location.origin}/join-crew`;
-  async function copy() {
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the link is shown to copy by hand */ }
+  // Two forms (8 Dec 2026): crew paid by self-bill, and freelancers who invoice
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const links = [
+    { key: "crew", label: "Crew (paid by self-bill)", url: `${origin}/join-crew` },
+    { key: "freelancer", label: "Freelancers (who invoice us)", url: `${origin}/join-freelancers` },
+  ];
+  async function copy(key: string, url: string) {
+    try { await navigator.clipboard.writeText(url); setCopied(key); setTimeout(() => setCopied(""), 2000); } catch { /* the link is shown to copy by hand */ }
   }
   async function decide(s: Signup, action: "approve" | "decline") {
     if (action === "decline" && !await confirmDialog(`Decline ${s.name}? What they sent is deleted.`, { danger: true, confirmLabel: "Decline" })) return;
@@ -51,14 +56,19 @@ export default function CrewSignups({ open: startOpen = false, onAdded }: { open
     <section aria-label="Sign-ups" className="rounded-lg border" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: list.length ? "rgba(234,179,8,0.4)" : "var(--psg-card-border)" }}>
       <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left">
         <span className="font-semibold text-white">{open ? "▾" : "▸"} Sign-ups {list.length > 0 && <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-yellow-900/60 text-yellow-300">{list.length} waiting</span>}</span>
-        <span className="text-xs" style={muted}>From the public join link</span>
+        <span className="text-xs" style={muted}>From the public join links</span>
       </button>
       {open && (
         <div className="px-4 pb-4 space-y-3">
-          <div className="flex items-center gap-2 flex-wrap text-sm">
-            <span style={muted}>Share this link with anyone who wants to work with us:</span>
-            <code className="px-2 py-1 rounded bg-white/5 text-white select-all break-all">{link}</code>
-            <button onClick={copy} className="text-blue-400 hover:text-blue-300">{copied ? "Copied" : "Copy"}</button>
+          <div className="space-y-1.5 text-sm">
+            <p style={muted}>Share the right link with anyone who wants to work with us:</p>
+            {links.map(l => (
+              <div key={l.key} className="flex items-center gap-2 flex-wrap">
+                <span className="text-white min-w-[13rem]">{l.label}</span>
+                <code className="px-2 py-1 rounded bg-white/5 text-white select-all break-all">{l.url}</code>
+                <button onClick={() => copy(l.key, l.url)} className="text-blue-400 hover:text-blue-300">{copied === l.key ? "Copied" : "Copy"}</button>
+              </div>
+            ))}
           </div>
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           {list.length === 0 ? <p className="text-sm" style={muted}>Nobody waiting. Sign-ups show here once they&apos;ve confirmed their email.</p> : (

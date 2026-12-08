@@ -2,16 +2,31 @@
 
 // Replacing TeamTrack, stage 1c: the public "join our crew" form. Only what we need to decide; private
 // details come later, through a private link, once someone is approved.
+// Two forms from 8 Dec 2026: /join-crew (crew, paid by self-bill) and /join-freelancers (freelancers who invoice).
 import { useEffect, useState } from "react";
 import { LEVELS } from "@/lib/skillsCore";
 import { WORKS_FOR, type WorksFor } from "@/lib/crewCore";
-import { SIGNUP_TYPES, type SignupType } from "@/lib/crewSignupCore";
+import type { SignupType } from "@/lib/crewSignupCore";
 import { page, card, label, input, hint, button, errorBox, okBox } from "./publicStyle";
 
 const MAIN = ["Stage Manager", "Production Manager", "Carpenter", "Rigger", "Electrician", "Audio Technician", "Video Technician", "Stagehand", "Driver", "Wardrobe", "Props", "Scenic Artist", "Welder / Fabricator"];
 
-export default function JoinCrewForm() {
-  const [f, setF] = useState({ name: "", email: "", phone: "", discipline: "", skills: "", workerType: "unsure" as SignupType, worksFor: "psg" as WorksFor, company: "", basedIn: "", message: "", agree: false, website: "" });
+const WORDING = {
+  crew: {
+    title: "Join our crew",
+    intro: "For crew we pay by self-billing: we work out your pay from your hours, so you don't send us invoices.",
+    other: { href: "/join-freelancers", text: "Freelancer who invoices us? Use the freelancer form" },
+  },
+  freelancer: {
+    title: "Join our freelancer list",
+    intro: "For freelancers who send us an invoice for their work, on their own or through a company.",
+    other: { href: "/join-crew", text: "Paid by self-bill instead? Use the crew form" },
+  },
+} as const;
+
+export default function JoinCrewForm({ kind }: { kind: "crew" | "freelancer" }) {
+  const words = WORDING[kind];
+  const [f, setF] = useState({ name: "", email: "", phone: "", discipline: "", skills: "", workerType: kind as SignupType, worksFor: "psg" as WorksFor, company: "", basedIn: "", message: "", agree: false, website: "" });
   const [startedAt] = useState(() => Date.now());
   // Grade yourself (7 Dec 2026): the same skill list the team rates people on
   const [groups, setGroups] = useState<{ name: string; skills: { id: number; name: string }[] }[]>([]);
@@ -43,9 +58,10 @@ export default function JoinCrewForm() {
     <main style={page}>
       <div style={card}>
         <img src="/psg-logo.png" alt="Production Solutions Group" style={{ maxHeight: 48, maxWidth: "60%", objectFit: "contain" }} />
-        <h1 style={{ fontSize: 24, lineHeight: 1.2, margin: 0 }}>Join our freelancer and crew list</h1>
+        <h1 style={{ fontSize: 24, lineHeight: 1.2, margin: 0 }}>{words.title}</h1>
         {done ? <div role="status" style={okBox}>{done}</div> : (
           <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <p style={hint}>{words.intro} <a href={words.other.href} style={{ color: "inherit", textDecoration: "underline" }}>{words.other.text}</a>.</p>
             <p style={hint}>Tell us who you are and what you do. We&apos;ll check your email, then someone from the team will look at your details. We don&apos;t ask for anything private here.</p>
             <label style={label}>Your name<input required style={input} value={f.name} onChange={set("name")} maxLength={80} autoComplete="name" /></label>
             <label style={label}>Email<input required type="email" style={input} value={f.email} onChange={set("email")} maxLength={200} autoComplete="email" /></label>
@@ -80,13 +96,10 @@ export default function JoinCrewForm() {
                 })}
               </fieldset>
             )}
-            <label style={label}>How would you like to work?
-              <select style={input} value={f.workerType} onChange={set("workerType")}>{(Object.keys(SIGNUP_TYPES) as SignupType[]).map(k => <option key={k} value={k}>{SIGNUP_TYPES[k]}</option>)}</select>
-            </label>
             <label style={label}>Who for?
               <select style={input} value={f.worksFor} onChange={set("worksFor")}>{(Object.keys(WORKS_FOR) as WorksFor[]).map(k => <option key={k} value={k}>{k === "psg" ? "PSG (shows, events and hires)" : k === "tws" ? "TWS (the workshop)" : "Both"}</option>)}</select>
             </label>
-            <label style={label}>Your company, if you work through one<input style={input} value={f.company} onChange={set("company")} maxLength={80} /></label>
+            {kind === "freelancer" && <label style={label}>Your company, if you invoice through one<input style={input} value={f.company} onChange={set("company")} maxLength={80} /></label>}
             <label style={label}>Where are you based?<input style={input} value={f.basedIn} onChange={set("basedIn")} maxLength={60} placeholder="Town or city" /></label>
             <label style={label}>Anything else we should know<textarea rows={3} style={input} value={f.message} onChange={set("message")} maxLength={1000} placeholder="Experience, tickets you hold, when you're usually free" /></label>
             {/* People never see this; bots fill it in */}

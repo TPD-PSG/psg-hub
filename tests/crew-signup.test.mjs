@@ -51,6 +51,12 @@ export default () => run("crew-signup", async ({ db, users, login, anon, results
     ok((await (await anon("/join-crew/confirm/not-a-real-token-at-all-xx")).text()).includes("isn"), "a made-up link says it isn't working");
     ok((await db.notification.count({ where: { userId: admin.id, kind: "crew_signup", title: { contains: "Crew Signup Test" } } })) >= 1, "people with the Crew area are told");
     ok((await anon("/join-crew")).status === 200, "the join page opens without a login");
+    // Two forms (8 Dec 2026): crew and freelancers, each linking to the other
+    html = await (await anon("/join-crew")).text();
+    ok(html.includes("Join our crew") && html.includes("/join-freelancers") && !html.includes("How would you like to work"), "the crew form is just for crew, and points freelancers to theirs");
+    r = await anon("/join-freelancers");
+    html = await r.text();
+    ok(r.status === 200 && html.includes("Join our freelancer list") && html.includes("/join-crew") && html.includes("invoice through one"), "the freelancer form opens without a login, with the company box");
 
     // ── Deciding ──────────────────────────────────────────────────────────
     let d = await json(await a("/api/crew/signups"));

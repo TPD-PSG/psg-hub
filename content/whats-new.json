@@ -1,5 +1,12 @@
 [
  {
+  "key": "join-forms-crew-freelancers",
+  "shippedAt": "2026-12-09T13:00:00Z",
+  "area": "quotes_crew",
+  "title": "Separate join forms for crew and freelancers",
+  "summary": "There are now two public join links: one for crew we pay by self-billing (/join-crew) and one for freelancers who invoice us (/join-freelancers). Each form says who it's for and links to the other, so nobody has to pick how they work. Only the freelancer form asks for the company they invoice through. Both links are on the Crew page under Sign-ups, each with its own Copy button, and sign-ups from both land in the same list."
+ },
+ {
   "key": "file-pickers-visible",
   "shippedAt": "2026-12-09T12:00:00Z",
   "area": "hub",

@@ -9,7 +9,7 @@ import SupplierBankForm from "./SupplierBankForm";
 
 type RunSummary = { id: number; number: number; status: string; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
 type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: string };
-type Bank = { accountName: string; sortCode: string; masked: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean };
+type Bank = { accountName: string; sortCode: string; masked: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean; needsCheck?: boolean };
 type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
 type Run = { id: number; number: number; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[] };
 
@@ -225,7 +225,8 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
   const draft = run.status === "draft";
   const toSend = run.groups.filter(g => !g.remittance.sentAt).length;
   const missingBank = run.groups.filter(g => !g.bank).length;
-  const recentBank = run.groups.filter(g => g.bank?.recent).map(g => g.party);
+  const recentBank = run.groups.filter(g => g.bank?.recent && !g.bank?.needsCheck).map(g => g.party);
+  const uncheckedBank = run.groups.filter(g => g.bank?.needsCheck).map(g => g.party);
   return (
     <div className="space-y-4">
       <button type="button" onClick={onBack} className="text-sm text-blue-400 hover:text-blue-300">← Payment runs</button>
@@ -248,6 +249,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
 
       {draft && missingBank > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{missingBank} supplier{missingBank === 1 ? " needs" : "s need"} bank details before the Wise file can be made.</p>}
       {recentBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>Bank details changed in the last 14 days for {recentBank.join(", ")}. Ring them on a number you already had to check before paying.</p>}
+      {uncheckedBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{uncheckedBank.join(", ")} typed in their own bank details and nobody has checked them yet. Ring them on a number you already had, then press Change › Mark as checked by phone.</p>}
       {draft && !missingBank && <p className="text-sm" style={muted}>Download the Wise file and upload it in Wise Business › Batch payments. Once Wise has sent the payments, come back and press Mark all paid.</p>}
 
       <ul className="space-y-2">
@@ -258,7 +260,8 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
               {g.bank
                 ? <span style={muted}>Pays to {g.bank.accountName} · {g.bank.sortCode} {g.bank.masked}{g.bank.receiverType === "PERSON" ? " · a person" : ""}</span>
                 : <span style={{ color: "#fbbf24" }}>{g.supplierId ? "No bank details yet" : "Typed name only: link it to a supplier (Purchase › Link them) to add bank details"}</span>}
-              {g.bank?.recent && <span style={{ color: "#fbbf24" }}>· changed {fmtDate(g.bank.changedAt)}{g.bank.updatedBy ? ` by ${g.bank.updatedBy}` : ""}: check by phone before paying</span>}
+              {g.bank?.needsCheck && <span style={{ color: "#fbbf24" }}>· typed in by them, not checked by phone yet</span>}
+              {g.bank?.recent && !g.bank?.needsCheck && <span style={{ color: "#fbbf24" }}>· changed {fmtDate(g.bank.changedAt)}{g.bank.updatedBy ? ` by ${g.bank.updatedBy}` : ""}: check by phone before paying</span>}
               {g.supplierId && bankFor !== g.key && <button type="button" onClick={() => setBankFor(g.key)} className="text-blue-400 hover:text-blue-300">{g.bank ? "Change" : "Add bank details"}</button>}
             </div>
             {g.supplierId && bankFor === g.key && <SupplierBankForm supplierId={g.supplierId} party={g.party} onClose={() => setBankFor(null)} onSaved={() => { setBankFor(null); setReload(x => x + 1); }} />}

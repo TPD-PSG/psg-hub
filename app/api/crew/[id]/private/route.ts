@@ -41,7 +41,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const bank = w.crew.supplierId ? (await banksFor([w.crew.supplierId])).get(w.crew.supplierId) ?? null : null;
   return NextResponse.json({
     access: "all", details: p.details, unreadable: p.unreadable, updatedAt: p.updatedAt, updatedBy: p.updatedBy,
-    supplier: w.crew.supplier, bank: bank && { accountName: bank.accountName, sortCode: bank.sortCode, masked: bank.masked, recent: bank.recent, changedAt: bank.changedAt },
+    supplier: w.crew.supplier, bank: bank && { accountName: bank.accountName, sortCode: bank.sortCode, masked: bank.masked, recent: bank.recent, changedAt: bank.changedAt, byThemselves: bank.byThemselves, needsCheck: bank.needsCheck },
     log: await privateLog(w.crew.id),
   });
 }

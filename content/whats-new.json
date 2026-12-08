@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-own-bank-details",
+  "shippedAt": "2026-12-09T15:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew and freelancers can give us their own bank details",
+  "summary": "Crew we self-bill don't send invoices, so there was nowhere to copy their bank details from. Now crew and freelancers can add their bank account on the private details link when they join, and add or change it later in the crew app (Me › Bank details). It's saved on the supplier record we pay them through (one is set up for them if needed), encrypted like the rest, and Finance is told every time. Details they typed show \"not checked yet\" on their crew profile and in payment runs until someone in Finance rings them on a number we already had and presses Mark as checked by phone. The crew app only ever shows them the last 4 digits. The crew and freelancer guides say how, with a warning that we never email or text asking them to change their bank details."
+ },
+ {
   "key": "crew-details-link-resend",
   "shippedAt": "2026-12-09T14:00:00Z",
   "area": "quotes_crew",

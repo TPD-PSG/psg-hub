@@ -13,7 +13,7 @@ type Log = { at: string; who: string; action: string; detail: string | null };
 type Full = {
   access: "all"; details: PrivateDetails; unreadable?: boolean; updatedAt: string | null; updatedBy: string | null;
   supplier?: { id: number; name: string } | null;
-  bank?: { accountName: string; sortCode: string; masked: string; recent: boolean; changedAt: string } | null;
+  bank?: { accountName: string; sortCode: string; masked: string; recent: boolean; changedAt: string; byThemselves?: boolean; needsCheck?: boolean } | null;
   log: Log[];
 };
 type Medical = { access: "medical"; details: { medical: string | null; diet: string | null } };
@@ -203,7 +203,7 @@ export default function CrewPrivatePanel({ crewId, name }: { crewId: number; nam
         <h3 className="text-xs font-semibold uppercase tracking-widest" style={muted}>Bank</h3>
         {!data.supplier ? (
           <div className="flex items-center gap-3 flex-wrap text-sm">
-            <span style={muted}>Bank details are kept on the supplier record Finance pays them through. None linked yet.</span>
+            <span style={muted}>Bank details are kept on the supplier record Finance pays them through. None linked yet. They can add their own on the private details link or in the crew app, and one is set up for them.</span>
             <button onClick={() => link({ create: true })} disabled={busy} className="text-blue-400 hover:text-blue-300">Set up a supplier record</button>
           </div>
         ) : (
@@ -212,7 +212,10 @@ export default function CrewPrivatePanel({ crewId, name }: { crewId: number; nam
               Paid as {data.supplier.name}
               {data.bank ? <span style={muted}> · {data.bank.accountName} · {data.bank.sortCode} {data.bank.masked}</span> : <span style={muted}> · no bank details yet</span>}
             </p>
-            {data.bank?.recent && <p className="text-xs text-yellow-300">Changed {fmtDate(data.bank.changedAt)}. Check it with them by phone before paying.</p>}
+            {data.bank?.needsCheck
+              ? <p className="text-xs text-yellow-300">{name} typed these in themselves on {fmtDate(data.bank.changedAt)}. Ring them on a number you already had to check, then open Change bank details › Mark as checked by phone.</p>
+              : data.bank?.recent && <p className="text-xs text-yellow-300">Changed {fmtDate(data.bank.changedAt)}. Check it with them by phone before paying.</p>}
+            {!data.bank && <p className="text-xs" style={muted}>They can add their own on the private details link or in the crew app (Me › Bank details).</p>}
             <div className="flex gap-4">
               <button onClick={() => setBankForm(true)} className="text-blue-400 hover:text-blue-300">{data.bank ? "Change bank details" : "Add bank details"}</button>
               <button onClick={() => link({ supplierId: null })} disabled={busy} className="text-xs" style={muted}>Unlink</button>

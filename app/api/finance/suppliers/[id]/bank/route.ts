@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { checkBank } from "@/lib/wiseCsv";
-import { bankHistory, bankLooks, banksFor, logBankLook, saveBank } from "@/lib/supplierBank";
+import { bankHistory, bankLooks, banksFor, logBankLook, markBankChecked, saveBank } from "@/lib/supplierBank";
 
 type Ctx = { params: Promise<{ id: string }> };
 const idOf = async (params: Ctx["params"]) => { const n = Number((await params).id); return Number.isInteger(n) && n > 0 ? n : 0; };
@@ -36,4 +36,15 @@ export async function DELETE(_: NextRequest, { params }: Ctx) {
   const r = await saveBank(await idOf(params), who.userId, null);
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status });
   return NextResponse.json({ changed: r.changed });
+}
+
+// POST { checked: true } (8 Dec 2026): Finance has rung them and checked details they typed themselves.
+export async function POST(req: NextRequest, { params }: Ctx) {
+  const who = await requireFinanceStaff();
+  if ("error" in who) return who.error;
+  const id = await idOf(params);
+  if ((await req.json().catch(() => ({})))?.checked !== true) return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+  const r = await markBankChecked(id, who.userId);
+  if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status });
+  return NextResponse.json({ changed: r.changed, bank: (await banksFor([id], true)).get(id) ?? null });
 }

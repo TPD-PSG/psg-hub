@@ -13,8 +13,9 @@ export const INDEX_DEPTH = 4;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** At most this many files are copied for one venue. */
 export const MAX_FILES = 300;
-/** A venue's files are checked again after this many hours by the background run. */
-export const SYNC_EVERY_HOURS = 6;
+/** A venue's files are checked again after this many hours by the background run (every 30 minutes, Toby
+ * 8 Dec; 25 minutes so a venue synced at the last run is due again at the next). */
+export const SYNC_EVERY_HOURS = 25 / 60;
 
 /** The id Graph uses for a sharing link: "u!" + the link in unpadded base64url. */
 export function shareIdFor(link: string): string {

@@ -27,5 +27,5 @@ variables are needed (it uses the AZURE_* and CRON_SECRET variables already ther
 1. Venues › **OneDrive folders** › **Read folders now**. It lists the venue folders it found.
 2. **Confirm all same-name matches**, then check the rest one at a time.
 3. Venues it couldn't match: open the venue › Documents › **Pick folder**.
-4. The first copy runs straight away for a venue linked from its Documents tab, and within 2 hours for the
+4. The first copy runs straight away for a venue linked from its Documents tab, and within 30 minutes for the
    rest. Admin › Settings shows "Venue documents from OneDrive" with when it last ran.

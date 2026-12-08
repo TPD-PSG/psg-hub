@@ -1,4 +1,4 @@
-// The background run for venue documents from OneDrive (scripts/venue-onedrive.js, every 2 hours): reads the
+// The background run for venue documents from OneDrive (scripts/venue-onedrive.js, every 30 minutes): reads the
 // venue library's folders once a day and copies changed files for linked venues. Cron secret only; does
 // nothing until the Hub's Microsoft 365 app is set up.
 import { NextRequest, NextResponse } from "next/server";

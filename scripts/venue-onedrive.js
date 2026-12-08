@@ -1,4 +1,4 @@
-// Venue documents from OneDrive (8 Dec 2026): start.sh runs this every 2 hours beside the app. It asks the
+// Venue documents from OneDrive (8 Dec 2026): start.sh runs this every 30 minutes beside the app. It asks the
 // running app to read the SharePoint venue library and bring linked venues' documents up to date (OneDrive
 // → Hub only), up to 10 rounds in a row while venues are still waiting. Does nothing without CRON_SECRET;
 // the app does nothing until its Microsoft 365 app is set up.

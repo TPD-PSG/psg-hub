@@ -47,7 +47,7 @@ Drag files onto the **Documents** tab, or click to upload. Any file type works: 
 
 ### Documents from OneDrive
 
-A venue can be linked to its folder in the SharePoint venue library. Its files are then copied onto the **Documents** tab, with the subfolder they came from, and kept up to date every few hours. OneDrive stays the master: to add, change or remove one of these files, do it in OneDrive. They have no ✕ in the Hub, and **OneDrive** opens the file there.
+A venue can be linked to its folder in the SharePoint venue library. Its files are then copied onto the **Documents** tab, with the subfolder they came from, and kept up to date every 30 minutes. OneDrive stays the master: to add, change or remove one of these files, do it in OneDrive. They have no ✕ in the Hub, and **OneDrive** opens the file there.
 
 - **Linking a venue:** on the **Documents** tab, the **OneDrive folder** box suggests a folder with the same name. Click **Link this folder**, or **Pick another** to search the library.
 - **Linking many at once:** click **OneDrive folders** at the top of Venues. It lists each venue's suggested folder: **Confirm** one at a time, or **Confirm all same-name matches**. Venues it can't match are linked from their own Documents tab.

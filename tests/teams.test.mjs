@@ -72,9 +72,10 @@ export default () => run("teams", async ({ db, users, login, anon, results }) =>
     ok(/Microsoft Teams/.test((await (await a("/admin/settings", { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "")), "Hub Settings has the Microsoft Teams section");
 
     // ── Each person's Teams tick ─────────────────────────────────────────────
+    const TEAMS_ON = ["ticket_new", "idea_new"]; // on by default (8 Dec 2026)
     const S = "/api/notifications/settings";
     let s = await json(await mm(S));
-    ok(s.teams === false && s.teamsLinked === false && s.kinds.every(k => k.teams === false), "everyone starts with Teams off, and not connected");
+    ok(s.teams === false && s.teamsLinked === false && s.kinds.every(k => k.teams === TEAMS_ON.includes(k.key)), "everyone starts with Teams off (bar the admins' help desk and roadmap alerts), and not connected");
     s = await json(await mm(S, { method: "PUT", body: JSON.stringify({ kind: "task_assigned", hub: true, email: false, whatsapp: false, teams: true }) }));
     ok(s.kinds.find(k => k.key === "task_assigned").teams === true, "they tick Teams for a notification");
     s = await json(await mm(S, { method: "PUT", body: JSON.stringify({ kind: "task_assigned", hub: true, email: true, whatsapp: false }) }));
@@ -83,7 +84,7 @@ export default () => run("teams", async ({ db, users, login, anon, results }) =>
     const html = (await (await mm("/notifications?tab=settings", { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");
     ok(html.includes("Microsoft Teams") && html.includes(">Teams<"), "My notifications → Settings has the Teams column and box");
     d = await json(await a("/api/admin/notification-defaults"));
-    ok(d.kinds.every(k => k.teams === false), "the Hub's defaults have Teams too, off to start");
+    ok(d.kinds.every(k => k.teams === TEAMS_ON.includes(k.key)), "the Hub's defaults have Teams too, off to start bar the help desk and roadmap alerts");
   } catch (e) {
     ok(false, `threw: ${e instanceof Error ? e.stack : e}`);
   } finally {

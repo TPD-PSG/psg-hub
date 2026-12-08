@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-job-venue",
+  "shippedAt": "2026-12-09T18:00:00Z",
+  "area": "quotes_crew",
+  "title": "Venue on crew job quotes",
+  "summary": "A crew job quote now has Venue / site with the job's other details, instead of tucked away under On the quote. Pick a venue from Venues to fill in its name and address, or type one. It's printed on the Crew Quote PDF."
+ },
+ {
   "key": "rentals-home-one-new-quote",
   "shippedAt": "2026-12-09T17:00:00Z",
   "area": "quotes_crew",

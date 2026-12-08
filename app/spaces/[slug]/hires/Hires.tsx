@@ -46,6 +46,14 @@ type Form = { id?: number; kind: Kind; status: string; title: string; clientId: 
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
 
+// A venue from Venues as the quote's "Venue / site": its name, then its address, adding the town and
+// postcode only when the address doesn't already have them
+function venueText(v: { name: string; city: string | null; address: string | null; postcode: string | null }) {
+  const addr = (v.address ?? "").trim();
+  const extra = [v.city, v.postcode].filter((x): x is string => !!x && !addr.toLowerCase().includes(x.trim().toLowerCase()));
+  return [v.name, [addr, ...extra].filter(Boolean).join(", ")].filter(Boolean).join("\n");
+}
+
 export default function Hires({ initial, openId, startNew, startEvent = false, startCrew = false, startPick = false }: { initial: RentalsData; openId: number | null; startNew: boolean; startEvent?: boolean; startCrew?: boolean; startPick?: boolean }) {
   const [data, setData] = useState(initial);
   const { space, products, packages, productions } = data;
@@ -55,6 +63,9 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), 30), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
     sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
   const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent, startCrew ? "crew" : "hire") : null);
+  // Crew jobs: venues from the Venues directory to pick from (8 Dec 2026), loaded once a crew job is open
+  const [venues, setVenues] = useState<{ id: number; name: string; city: string | null; address: string | null; postcode: string | null }[] | null>(null);
+  useEffect(() => { if (form?.kind === "crew" && !venues) fetch("/api/venues?list=1").then(r => (r.ok ? r.json() : [])).then(v => setVenues(Array.isArray(v) ? v : [])).catch(() => setVenues([])); }, [form?.kind]);
   const [picking, setPicking] = useState(startPick); // "+ New quote" asks which kind (opened straight away from the home page's button)
   const [shorts, setShorts] = useState<Short[]>([]);
   const [free, setFree] = useState<Map<number, number> | null>(null);
@@ -323,6 +334,10 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               <div><label style={lbl} htmlFor="h-out">Goes out</label><input id="h-out" type="date" style={input} required {...set("outDate")} /></div>
               <div><label style={lbl} htmlFor="h-back">Comes back</label><input id="h-back" type="date" style={input} required min={form.outDate} {...set("returnDate")} /></div>
               </>)}
+              {form.kind === "crew" && <div className="sm:col-span-2 flex flex-col gap-1.5"><label style={lbl} htmlFor="h-to">Venue / site <span className="font-normal">(on the quote)</span></label>
+                {!!venues?.length && <select aria-label="Pick a venue from Venues" style={input} value="" onChange={e => { const v = venues.find(x => String(x.id) === e.target.value); if (v) setForm({ ...form, deliveryTo: venueText(v) }); }}>
+                  <option value="">Pick from Venues…</option>{venues.map(v => <option key={v.id} value={v.id}>{v.name}{v.city ? `, ${v.city}` : ""}</option>)}</select>}
+                <textarea id="h-to" style={input} rows={2} maxLength={500} {...set("deliveryTo")} placeholder="Where the crew work, or pick one above" /></div>}
               <div className="sm:col-span-2"><label style={lbl} htmlFor="h-prod">For a PSG production (optional)</label>
                 <select id="h-prod" style={input} {...set("productionId")}><option value="">None: outside hire</option>{productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
             </div>
@@ -461,7 +476,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
             )}
 
             <details className="flex flex-col gap-3" open={!!(form.paymentTerms || form.customerPo || form.flexNumber || form.delivery || form.terms || form.pdfDetail !== "lines")}>
-              <summary className="text-sm font-semibold cursor-pointer">{form.kind === "crew" ? "On the quote: terms, venue, PO" : "On the quote: terms, delivery, PO"}</summary>
+              <summary className="text-sm font-semibold cursor-pointer">{form.kind === "crew" ? "On the quote: terms, PO" : "On the quote: terms, delivery, PO"}</summary>
               <div className="grid gap-3 sm:grid-cols-2 mt-3">
                 <div><label style={lbl} htmlFor="h-pay">Payment terms</label><input id="h-pay" style={input} list="h-pay-list" maxLength={80} {...set("paymentTerms")} />
                   <datalist id="h-pay-list"><option value="In advance" /><option value="On collection" /><option value="30 days" /><option value="14 days" /><option value="50 / 50" /></datalist></div>
@@ -469,7 +484,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                   <select id="h-pdf" style={input} {...set("pdfDetail")}><option value="lines">Every line, with a subtotal for each section</option><option value="sections">One price for each section (the lines stay here)</option></select></div>}
                 <div><label style={lbl} htmlFor="h-po">Client&apos;s PO number</label><input id="h-po" style={input} maxLength={80} {...set("customerPo")} /></div>
                 <div><label style={lbl} htmlFor="h-flex">Flex job no. (blank = this hire&apos;s Hub number)</label><input id="h-flex" style={input} maxLength={20} placeholder="e.g. 26-3300" {...set("flexNumber")} /></div>
-                {form.kind === "crew" ? <div className="sm:col-span-2"><label style={lbl} htmlFor="h-to">Venue / site</label><textarea id="h-to" style={input} rows={2} maxLength={500} {...set("deliveryTo")} placeholder="Where the crew work" /></div> : <>
+                {form.kind === "crew" ? null : <>
                 <div><label style={lbl} htmlFor="h-del">Delivery</label>
                   <select id="h-del" style={input} {...set("delivery")}><option value="">Not set</option><option value="collection">Client collects</option><option value="delivery">We deliver</option></select></div>
                 {form.delivery === "delivery" && <div><label style={lbl} htmlFor="h-to">Deliver to</label><textarea id="h-to" style={input} rows={2} maxLength={500} {...set("deliveryTo")} /></div>}</>}

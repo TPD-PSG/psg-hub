@@ -2,6 +2,7 @@
 // A crew job's crew, day by day (8 Dec 2026), like Flex's subtotals: a heading for each day with its
 // date and times, its crew lines under it, and the day's total. "+ Add day" starts the next day as a
 // copy of the last one (roles, people, times and rates), to change what's different.
+import { useState, type CSSProperties } from "react";
 import { input, muted } from "@/lib/twsUi";
 import { addDays, gbp } from "./format";
 import { dayHeading } from "@/lib/hirePdf";
@@ -45,7 +46,7 @@ export default function CrewDays({ charges, rates, firstDay, onChange, capOf }: 
           <section key={d} className="flex flex-col gap-1" style={{ border: "1px solid var(--tws-line)", padding: 10 }} aria-label={dayHeading(d)}>
             <div className="flex gap-2 items-center flex-wrap" style={{ background: "var(--tws-tint)", margin: -10, marginBottom: 4, padding: "6px 10px" }}>
               <strong className="text-sm min-w-[130px]">{dayHeading(d)}</strong>
-              <label className="flex items-center gap-1 text-xs" style={muted}>date<input aria-label={`${dayHeading(d)} date`} type="date" style={{ ...small, width: 140 }} value={d} onChange={e => e.target.value && setDay(d, { date: e.target.value })} /></label>
+              <label className="flex items-center gap-1 text-xs" style={muted}>date<DayDate label={`${dayHeading(d)} date`} style={{ ...small, width: 140 }} value={d} onSave={v => setDay(d, { date: v })} /></label>
               <label className="flex items-center gap-1 text-xs" style={muted}>start<input aria-label={`${dayHeading(d)} start`} type="time" style={{ ...small, width: 96 }} value={same("start")} onChange={e => setDay(d, { start: e.target.value })} /></label>
               <label className="flex items-center gap-1 text-xs" style={muted}>finish<input aria-label={`${dayHeading(d)} finish`} type="time" style={{ ...small, width: 96 }} value={same("end")} onChange={e => setDay(d, { end: e.target.value })} /></label>
               <button type="button" className="text-xs font-semibold ml-auto" style={{ color: "var(--tws-bad-ink)" }} onClick={() => removeDay(d)}>Remove day</button>
@@ -68,3 +69,13 @@ export default function CrewDays({ charges, rates, firstDay, onChange, capOf }: 
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** A day's date box. It keeps what's picked to itself and saves when you leave it (or press Enter):
+ *  each day is filed under its date, so saving on every change rebuilt the box and closed the
+ *  date picker as soon as you moved a month. */
+function DayDate({ label, style, value, onSave }: { label: string; style: CSSProperties; value: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value);
+  const save = () => { if (v && v !== value) onSave(v); else setV(value); };
+  return <input aria-label={label} type="date" style={style} value={v} onChange={e => setV(e.target.value)} onBlur={save}
+    onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); save(); } }} />;
+}

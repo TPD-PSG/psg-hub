@@ -1015,8 +1015,32 @@ model Venue {
   // Supplier places (6 Dec 2026): the Finance supplier this workshop, warehouse or yard belongs to, if any
   supplierId      Int?
   supplier        Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  // Its folder in the SharePoint venue library (8 Dec 2026, Toby: OneDrive → Hub only): the files in it are
+  // copied into its documents and kept in step. Path is as shown ("UK › 1. REGIONAL THEATRES › Richmond Theatre").
+  oneDriveItemId  String?
+  oneDriveDriveId String?
+  oneDrivePath    String?
+  oneDriveUrl     String?
+  oneDriveSyncedAt DateTime?
+  oneDriveError   String?
+  oneDriveLinkedById Int?
 
   @@index([updatedAt])
+}
+
+// The folders in the SharePoint venue library (8 Dec 2026), read down to the venue folders, so the Hub can
+// suggest each venue's folder by name and staff can pick one. Refreshed by the sync; nothing is written back.
+model VenueFolder {
+  id      Int      @id @default(autoincrement())
+  itemId  String   @unique
+  driveId String
+  name    String
+  path    String // the folders above it and its own name, "UK › 1. REGIONAL THEATRES › Richmond Theatre"
+  depth   Int
+  webUrl  String?
+  seenAt  DateTime @default(now())
+
+  @@index([name])
 }
 
 /// Stage, rigging, backstage, safety and sustainability for the shared venue directory. Sizes in mm, weights in kg.
@@ -1180,6 +1204,14 @@ model VenueDocument {
   fileKey   String? // object key in R2 (files/…); when set the bytes live there and the base64 column is ""
   kind      String   @default("other") // ground_plan | section | dressing_rooms | get_in_photo | other
   createdAt DateTime @default(now())
+  // Copied from the venue's SharePoint folder (8 Dec 2026): that file's id and when it was last changed there,
+  // and the subfolder it's in. Kept in step by the sync; removed when the file goes from the folder.
+  sourceItemId   String?
+  sourceModified DateTime?
+  sourceFolder   String?
+  sourceUrl      String?
+
+  @@index([venueId, sourceItemId])
 }
 
 model TourStop {

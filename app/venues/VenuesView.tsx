@@ -4,6 +4,8 @@ import { useEffect, useState, useRef } from "react";
 import { alertDialog } from "@/components/Dialogs";
 import VenueDirectory from "./VenueDirectory";
 import VenueSuggestions from "./VenueSuggestions";
+import VenueOneDrive from "./VenueOneDrive";
+import VenueOneDriveLinks from "./VenueOneDriveLinks";
 import { CONTACT_ROLES, DOC_KINDS, PERFORMANCE_TYPES, PLACE_TYPES, isPlace } from "@/lib/venueDirectoryCore";
 
 type VenueContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null };
@@ -20,7 +22,7 @@ type TechSpecs = {
   comms?: Record<string, string | null>;
   healthSafety?: Record<string, string | null>;
 };
-type VenueDoc = { id: number; name: string; mime: string; kind?: string; createdAt: string };
+type VenueDoc = { id: number; name: string; mime: string; kind?: string; createdAt: string; sourceItemId?: string | null; sourceFolder?: string | null; sourceUrl?: string | null };
 // Drop-off details: Night Run and the Hub both edit these (shared venue directory, 6 Dec 2026)
 type DropOff = {
   loadingAddress: string | null; loadingPostcode: string | null; what3words: string | null; accessTimes: string | null;
@@ -147,6 +149,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
   // Venue directory part 3: changes suggested from the apps, for PSG staff (null = not staff, so no button)
   const [suggestionCount, setSuggestionCount] = useState<number | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [showOneDrive, setShowOneDrive] = useState(false);
   const [suggestionsVersion, setSuggestionsVersion] = useState(0);
   useEffect(() => {
     let live = true;
@@ -337,8 +340,14 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
   }
 
   async function deleteDoc(docId: number) {
-    await fetch(`/api/venue-documents/${docId}`, { method: "DELETE" });
+    const r = await fetch(`/api/venue-documents/${docId}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { const j = r ? await r.json().catch(() => null) : null; await alertDialog(j?.error ?? "Couldn't remove the file. Try again."); return; }
     setDocs(d => d.filter(x => x.id !== docId));
+  }
+  async function reloadDocs() {
+    if (!selected) return;
+    const r = await fetch(`/api/venues/${selected.id}/documents`).catch(() => null);
+    if (r?.ok) setDocs(await r.json());
   }
 
   function onDocsDrop(e: React.DragEvent) {
@@ -480,6 +489,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
               Suggestions{suggestionCount ? ` (${suggestionCount})` : ""}
             </button>
           )}
+          <button onClick={() => setShowOneDrive(true)} className="px-3 py-2 rounded text-sm font-medium" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>OneDrive folders</button>
           <button onClick={() => { setEditVenue(null); setVenueForm(BLANK_VENUE); setShowForm(true); }} className="px-4 py-2 rounded font-medium text-white text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>+ Add Venue</button>
         </div>
       </div>
@@ -800,6 +810,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
               {/* DOCUMENTS TAB */}
               {detailTab === "docs" && (
                 <div className="p-4 space-y-3">
+                  <VenueOneDrive venueId={selected.id} onSynced={reloadDocs} />
                   <input ref={docsRef} type="file" className="hidden" onChange={e => { if (e.target.files?.[0]) { uploadDoc(e.target.files[0]); e.target.value = ""; } }} />
                   {docs.length > 0 && (
                     <div className="space-y-1">
@@ -820,6 +831,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                               <p className="text-sm text-white truncate">{doc.name}</p>
                               <p className="text-xs" style={{ color: "var(--psg-muted)" }}>
                                 {ext && <span className="mr-2">{ext}</span>}
+                                {doc.sourceItemId && <span className="mr-2" title="Copied from the venue's OneDrive folder">OneDrive{doc.sourceFolder ? ` · ${doc.sourceFolder}` : ""} ·</span>}
                                 {new Date(doc.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                                 <select aria-label="What this file is" value={doc.kind ?? "other"} onChange={e => setDocKind(doc.id, e.target.value)}
                                   className="ml-2 rounded px-1 py-0 text-xs border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
@@ -832,10 +844,16 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                               style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.12)" }}>
                               Download
                             </a>
-                            <button onClick={() => deleteDoc(doc.id)}
-                              className="text-xs px-1.5 py-1 rounded shrink-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-900/20 text-red-400">
-                              ✕
-                            </button>
+                            {doc.sourceUrl && (
+                              <a href={doc.sourceUrl} target="_blank" rel="noreferrer" className="text-xs px-2.5 py-1 rounded font-medium shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                                style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>OneDrive</a>
+                            )}
+                            {!doc.sourceItemId && (
+                              <button onClick={() => deleteDoc(doc.id)} aria-label={`Remove ${doc.name}`}
+                                className="text-xs px-1.5 py-1 rounded shrink-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-900/20 text-red-400">
+                                ✕
+                              </button>
+                            )}
                           </div>
                         );
                       })}
@@ -870,6 +888,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
         ))}
       </div>
 
+      {showOneDrive && <VenueOneDriveLinks onClose={() => setShowOneDrive(false)} onChanged={() => {}} />}
       {showSuggestions && (
         <VenueSuggestions onClose={() => { setShowSuggestions(false); setSuggestionsVersion(v => v + 1); }} onChanged={() => { reload(); setSuggestionsVersion(v => v + 1); }} />
       )}

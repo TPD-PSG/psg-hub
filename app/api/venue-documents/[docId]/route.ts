@@ -27,6 +27,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { docId } = await params;
+  const doc = await prisma.venueDocument.findUnique({ where: { id: Number(docId) }, select: { sourceItemId: true } });
+  if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // A file copied from the venue's OneDrive folder comes back at the next sync: remove it in OneDrive
+  if (doc.sourceItemId) return NextResponse.json({ error: "This file comes from the venue's OneDrive folder. Remove it there and it goes from the Hub at the next sync." }, { status: 409 });
   const removed = await prisma.venueDocument.delete({ where: { id: Number(docId) }, select: { fileKey: true } });
   await removeFile(removed.fileKey);
   return NextResponse.json({ ok: true });

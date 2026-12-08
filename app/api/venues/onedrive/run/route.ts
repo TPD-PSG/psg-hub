@@ -1,0 +1,25 @@
+// The background run for venue documents from OneDrive (scripts/venue-onedrive.js, every 2 hours): reads the
+// venue library's folders once a day and copies changed files for linked venues. Cron secret only; does
+// nothing until the Hub's Microsoft 365 app is set up.
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { recordRun } from "@/lib/job-status";
+import { oneDriveConfigured, runSync } from "@/lib/venueOneDrive";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export async function POST(req: NextRequest) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.get("x-cron-secret") !== secret) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!oneDriveConfigured()) return NextResponse.json({ off: true });
+  try {
+    const r = await runSync();
+    await recordRun(prisma, "venue-onedrive", true, `${r.synced} venues synced${r.failed ? `, ${r.failed} failed` : ""}${r.indexed != null ? `, ${r.indexed} folders read` : ""}`);
+    return NextResponse.json(r);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await recordRun(prisma, "venue-onedrive", false, msg);
+    return NextResponse.json({ error: msg }, { status: 502 });
+  }
+}

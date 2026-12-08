@@ -1,5 +1,12 @@
 [
  {
+  "key": "venue-onedrive-documents",
+  "shippedAt": "2026-12-10T00:00:00Z",
+  "area": "productions",
+  "title": "Venue documents come in from the OneDrive venue library",
+  "summary": "Each venue can be linked to its folder in the SharePoint venue library, and its files (ground plans, tech specs, load-in information and the rest) are copied onto the venue's Documents tab and kept up to date. OneDrive stays the master: add, change or remove a file there and the Hub follows within a few hours, or press Sync now. Venues › OneDrive folders suggests a folder for each venue by name for you to confirm. Files you upload in the Hub stay as they are."
+ },
+ {
   "key": "crew-quote-day-total-label",
   "shippedAt": "2026-12-09T23:00:00Z",
   "area": "quotes_crew",

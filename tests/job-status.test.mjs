@@ -46,7 +46,7 @@ export default () => run("job-status", async ({ db, users, login, anon, results 
     const admin = await login(users[3].email), memberApi = await login(users[2].email);
     const a = await admin("/api/admin/status");
     const body = await a.json();
-    ok(a.status === 200 && body.jobs?.length === 5 && body.jobs.some(j => j.job === "report-import" && j.state === "ok") && body.jobs.some(j => j.job === "invoice-import"), "admin sees all five jobs, the invoice import included");
+    ok(a.status === 200 && body.jobs?.length === 6 && body.jobs.some(j => j.job === "report-import" && j.state === "ok") && body.jobs.some(j => j.job === "invoice-import") && body.jobs.some(j => j.job === "venue-onedrive"), "admin sees all six jobs, the invoice import and venue documents included");
     ok((await memberApi("/api/admin/status")).status === 403, "member can't see status");
     ok((await anon("/api/admin/status")).status !== 200, "signed-out can't see status");
 

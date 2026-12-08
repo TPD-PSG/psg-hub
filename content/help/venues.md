@@ -45,6 +45,15 @@ Click a venue to open it. The tabs are **Info**, **Stage**, **Rigging**, **LX**,
 
 Drag files onto the **Documents** tab, or click to upload. Any file type works: ground plans, section drawings, rigging plots or photos.
 
+### Documents from OneDrive
+
+A venue can be linked to its folder in the SharePoint venue library. Its files are then copied onto the **Documents** tab, with the subfolder they came from, and kept up to date every few hours. OneDrive stays the master: to add, change or remove one of these files, do it in OneDrive. They have no ✕ in the Hub, and **OneDrive** opens the file there.
+
+- **Linking a venue:** on the **Documents** tab, the **OneDrive folder** box suggests a folder with the same name. Click **Link this folder**, or **Pick another** to search the library.
+- **Linking many at once:** click **OneDrive folders** at the top of Venues. It lists each venue's suggested folder: **Confirm** one at a time, or **Confirm all same-name matches**. Venues it can't match are linked from their own Documents tab.
+- **Sync now** copies a venue's changes straight away. **Open folder** opens it in SharePoint. **Unlink** removes the copied files from the Hub (files you uploaded stay).
+- Files over 25 MB aren't copied: open them in OneDrive. Folders starting "OLD", "Archive" or "_", and "DO NOT USE" folders, are left out.
+
 ## Editing and deleting
 
 Use **Edit** to change a venue's details. Click **Delete**, then **Yes, delete** to remove it. If Night Run uses the venue for haulage, you are warned first.

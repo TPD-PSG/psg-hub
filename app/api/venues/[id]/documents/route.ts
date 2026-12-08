@@ -22,8 +22,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const docs = await prisma.venueDocument.findMany({
     where: { venueId: Number(id) },
-    select: { id: true, name: true, mime: true, kind: true, createdAt: true },
-    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, mime: true, kind: true, createdAt: true, sourceItemId: true, sourceFolder: true, sourceUrl: true },
+    orderBy: [{ sourceItemId: "asc" }, { createdAt: "asc" }],
   });
   return NextResponse.json(docs);
 }

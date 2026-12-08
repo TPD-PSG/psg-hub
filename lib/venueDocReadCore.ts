@@ -102,6 +102,16 @@ export function readSources(raw: string | null | undefined): Sources {
 const same = (a: unknown, b: unknown) =>
   a instanceof Date || b instanceof Date ? (a instanceof Date && b instanceof Date && a.getTime() === b.getTime()) : a === b;
 
+/**
+ * A section saved by hand: cells whose value someone changed no longer came from a document, so their
+ * source goes (the faint file mark would otherwise point at the wrong file). Unchanged cells keep theirs.
+ */
+export function keepSources(sources: Sources, table: Table, before: Record<string, unknown>, after: Record<string, unknown>): Sources {
+  const out: Sources = { ...sources };
+  for (const field of Object.keys(after)) if (!same(before[field] ?? null, after[field] ?? null)) delete out[`${table}.${field}`];
+  return out;
+}
+
 export type Doc = { id: number; name: string; modified: Date };
 export type Change = { key: string; table: Table; field: string; value: string | number | boolean | Date };
 

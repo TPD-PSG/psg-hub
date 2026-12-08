@@ -51,6 +51,14 @@ export default async () => {
   ok(readable("Spec.pdf", "application/pdf") === "pdf" && readable("Spec.docx", "x") === "word" && readable("Hanging Plot.xlsx", "x") === "sheet" && readable("dock.jpg", "image/jpeg") === "image", "PDF, Word, spreadsheets and photos are read");
   ok(readable("plan.dwg", "image/vnd.dwg") === null && readable("old.doc", "application/msword") === null && readable("walk.mp4", "video/mp4") === null, "drawings, old Word files and videos aren't");
   ok(summary(12, 2, 0) === "12 cells, 2 contacts" && summary(1, 0, 3) === "1 cell, 3 tech spec lines" && summary(0, 0, 0) === "Nothing new", "what a read did, in words");
+  // Typing over a cell removes its "from this file" mark; untouched cells keep theirs
+  const { keepSources } = await import("../lib/venueDocReadCore.ts");
+  const src = { "detail.stageWidthMm": { docId: 2 }, "detail.gridHeightMm": { docId: 1 }, "dropOff.bays": { docId: 2 } };
+  const kept = keepSources(src, "detail", { stageWidthMm: 10500, gridHeightMm: 18000 }, { stageWidthMm: 10000, gridHeightMm: 18000 });
+  ok(!kept["detail.stageWidthMm"] && kept["detail.gridHeightMm"] && kept["dropOff.bays"], "a typed-over cell loses its source mark; the rest keep theirs");
+  const d1 = new Date("2025-03-01T00:00:00Z");
+  ok(keepSources({ "venue.techSpecDate": { docId: 1 } }, "venue", { techSpecDate: d1 }, { techSpecDate: new Date(d1) })["venue.techSpecDate"], "the same date saved again keeps its mark");
+
   // The Documents tab in sections (Toby, 8 Dec): tech spec, then ground plans and sections, then the rest by type
   const { groupDocs } = await import("../lib/venueDirectoryCore.ts");
   const g = groupDocs([{ name: "Parking.pdf", kind: "parking" }, { name: "GP.pdf", kind: "ground_plan" }, { name: "Spec.pdf", kind: "tech_spec" }, { name: "Notes.pdf" },

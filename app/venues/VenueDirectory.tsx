@@ -16,8 +16,21 @@ type Directory = {
   detail: Record<string, unknown> | null;
   dressingRooms: (Room & { id: number })[];
   toCheck: CheckItem[];
+  sources?: Record<string, { docId: number; name: string; modified: string }>;
   canEdit: boolean;
 };
+
+/** A faint mark after a value the AI read from a venue file: the file's name on hover, click to open it. */
+function FromFile({ src }: { src?: { docId: number; name: string; modified: string } }) {
+  if (!src) return null;
+  const when = new Date(src.modified).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return (
+    <a href={`/api/venue-documents/${src.docId}`} target="_blank" rel="noreferrer" title={`From ${src.name} (${when})`} aria-label={`From ${src.name}`}
+      className="shrink-0 self-start opacity-30 hover:opacity-80 transition-opacity" style={muted}>
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z" /><path d="M9.5 1.5V5H13" /></svg>
+    </a>
+  );
+}
 
 const inp = "w-full rounded px-2 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
@@ -164,6 +177,7 @@ function SectionBlock({ d, sectionKey, onSaved, reload }: { d: Directory; sectio
             <div key={f.key} className="flex gap-2 py-1.5 border-b last:border-0 text-sm" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
               <span className="w-48 shrink-0 text-xs" style={muted}>{f.label}</span>
               <span className="flex-1 whitespace-pre-wrap">{showValue(f, values[f.key])}</span>
+              <FromFile src={d.sources?.[`${section.table}.${f.key}`]} />
             </div>
           ))}
         </div>

@@ -8,11 +8,12 @@ import { touchVenue } from "@/lib/night-run-sync";
 import { DirectoryInputError, parseRooms, parseSection, readChecked, sectionOf } from "@/lib/venueDirectoryCore";
 import { readCheckList } from "@/lib/venueSizesCore";
 import { withoutSection } from "@/lib/venueSizes";
+import { keepSources, readSources } from "@/lib/venueDocReadCore";
 
 export const dynamic = "force-dynamic";
 
 const SELECT = {
-  id: true, aliases: true, operator: true, country: true, techSpecDate: true, checkedAt: true, sizesToCheck: true,
+  id: true, aliases: true, operator: true, country: true, techSpecDate: true, checkedAt: true, sizesToCheck: true, aiFieldSources: true,
   dropOff: true, detail: true,
   dressingRooms: { orderBy: [{ position: "asc" as const }, { id: "asc" as const }] },
 };
@@ -20,8 +21,13 @@ const SELECT = {
 async function load(id: number, canEdit: boolean) {
   const v = await prisma.venue.findUnique({ where: { id }, select: SELECT });
   if (!v) return null;
-  const { sizesToCheck, ...rest } = v;
-  return { ...rest, checkedAt: readChecked(v.checkedAt), toCheck: readCheckList(sizesToCheck), canEdit };
+  const { sizesToCheck, aiFieldSources, ...rest } = v;
+  // Which file each AI-filled cell came from ("dropOff.dockHeightMm" → { docId, name, modified }), for files still there
+  const all = readSources(aiFieldSources);
+  const ids = [...new Set(Object.values(all).map(x => x.docId))];
+  const there = new Set(ids.length ? (await prisma.venueDocument.findMany({ where: { venueId: id, id: { in: ids } }, select: { id: true } })).map(x => x.id) : []);
+  const sources = Object.fromEntries(Object.entries(all).filter(([, x]) => there.has(x.docId)));
+  return { ...rest, checkedAt: readChecked(v.checkedAt), toCheck: readCheckList(sizesToCheck), sources, canEdit };
 }
 
 const roleOf = (session: { user?: unknown } | null) => (session?.user as { role?: string } | undefined)?.role;
@@ -40,7 +46,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isStaffRole(roleOf(session))) return NextResponse.json({ error: "Only PSG staff can change the venue directory" }, { status: 403 });
   const id = Number((await params).id);
-  const venue = Number.isInteger(id) ? await prisma.venue.findUnique({ where: { id }, select: { id: true, checkedAt: true, sizesToCheck: true } }) : null;
+  const venue = Number.isInteger(id) ? await prisma.venue.findUnique({ where: { id }, select: { id: true, checkedAt: true, sizesToCheck: true, aiFieldSources: true, aliases: true, operator: true, country: true, techSpecDate: true, dropOff: true, detail: true } }) : null;
   if (!venue) return NextResponse.json({ error: "Venue not found" }, { status: 404 });
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
@@ -62,8 +68,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       const raw = body.values;
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) return NextResponse.json({ error: "Send the section's values" }, { status: 400 });
       const data = parseSection(key, raw as Record<string, unknown>);
+      // Cells typed over lose their "from this file" mark
+      const before = (section.table === "venue" ? venue : section.table === "dropOff" ? venue.dropOff : venue.detail) as Record<string, unknown> | null;
+      const sources = venue.aiFieldSources ? JSON.stringify(keepSources(readSources(venue.aiFieldSources), section.table, before ?? {}, data)) : undefined;
       if (section.table === "venue") {
-        await prisma.venue.update({ where: { id }, data: { ...data, checkedAt: JSON.stringify(checked) } });
+        await prisma.venue.update({ where: { id }, data: { ...data, checkedAt: JSON.stringify(checked), ...(sources !== undefined ? { aiFieldSources: sources } : {}) } });
       } else {
         if (section.table === "dropOff") {
           await prisma.venueDropOff.upsert({ where: { venueId: id }, create: { venueId: id, ...data }, update: data });
@@ -71,7 +80,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           await prisma.venueDetail.upsert({ where: { venueId: id }, create: { venueId: id, ...data }, update: data });
         }
         // Staff have looked at this section's sizes, so its tech-spec questions go (part 2)
-        await prisma.venue.update({ where: { id }, data: { checkedAt: JSON.stringify(checked), sizesToCheck: withoutSection(venue.sizesToCheck, key) } });
+        await prisma.venue.update({ where: { id }, data: { checkedAt: JSON.stringify(checked), sizesToCheck: withoutSection(venue.sizesToCheck, key), ...(sources !== undefined ? { aiFieldSources: sources } : {}) } });
       }
     }
   } catch (e) {

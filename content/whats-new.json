@@ -1,5 +1,12 @@
 [
  {
+  "key": "venue-cell-source-mark",
+  "shippedAt": "2026-12-10T05:00:00Z",
+  "area": "productions",
+  "title": "See which file a venue detail came from",
+  "summary": "Venue details filled in by AI from OneDrive files now have a faint page mark beside them. Hover to see the file's name and date, or click to open it. Typing over a value removes its mark."
+ },
+ {
   "key": "venue-documents-in-sections",
   "shippedAt": "2026-12-10T04:00:00Z",
   "area": "productions",

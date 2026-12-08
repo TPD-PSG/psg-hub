@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-quote-day-total-label",
+  "shippedAt": "2026-12-09T23:00:00Z",
+  "area": "quotes_crew",
+  "title": "Tidier day totals on crew quotes",
+  "summary": "On a crew quote PDF, each day's total line now just says the day (\"Mon 11th January Total\"). What the crew are doing stays in the day's heading above it."
+ },
+ {
   "key": "quote-valid-defaults",
   "shippedAt": "2026-12-09T22:00:00Z",
   "area": "quotes_crew",

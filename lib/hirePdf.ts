@@ -66,7 +66,7 @@ function crewJobLines(h: HireForPdf): QuoteForPdf["lines"] {
     for (let i = 0, left = days; left > 0; i++, left -= 1) {
       // Days charged for the day: ½ a half day, 1½ a long day (8 Dec 2026), shown as its Time; the day's heading says what they're doing
       const d = addDay(first, i), part = (left >= 1 ? 1 : 0.5) * (c.crewDayUnits ?? 1);
-      rows.push({ date: d, order, line: { section: dayHeading(d) + (c.crewActivity ? ` · ${c.crewActivity}` : ""), description: `${c.crewRole}\n${callLine(c, d, d)}`, quantity: people, unit: "day", unitCost: 0, unitPrice: r2(c.unitPrice * part), kind: "crew", ...crewShown(c, part) } });
+      rows.push({ date: d, order, line: { section: dayHeading(d) + (c.crewActivity ? ` · ${c.crewActivity}` : ""), sectionTotalLabel: dayHeading(d), description: `${c.crewRole}\n${callLine(c, d, d)}`, quantity: people, unit: "day", unitCost: 0, unitPrice: r2(c.unitPrice * part), kind: "crew", ...crewShown(c, part) } });
     }
   });
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);

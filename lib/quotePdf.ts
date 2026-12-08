@@ -46,7 +46,9 @@ export type QuoteForPdf = {
   client: { name: string; billingName: string | null; billingAddress: string | null; address: string | null; billingEmail: string | null } | null;
   lines: { section: string | null; description: string; quantity: number; unit: string | null; unitCost: number; unitPrice: number; kind?: string | null; hideLine?: boolean; hidePrice?: boolean; leaveOut?: boolean;
     // Shown only (8 Dec 2026, crew like Flex): hours a day in a Time column, the rate's name, and the price per hour or day; the amount is still quantity × unitPrice
-    time?: number | null; rateLabel?: string | null; showPrice?: number | null }[];
+    time?: number | null; rateLabel?: string | null; showPrice?: number | null;
+    // The section's name on its total line, when it differs from its heading (a crew day's total leaves out what they're doing)
+    sectionTotalLabel?: string | null }[];
 };
 
 export function buildQuotePDF(q0: QuoteForPdf, logo?: LogoAsset, brand: Brand = brandFor(q0.entity), project?: LogoAsset): jsPDF {
@@ -112,7 +114,7 @@ export function buildQuotePDF(q0: QuoteForPdf, logo?: LogoAsset, brand: Brand = 
     }
     if (q.showSubtotals && sections.length > 1) {
       const sub = ls.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
-      body.push([{ content: `${sec || "Other"} subtotal`, colSpan: 3, styles: { halign: "right", fontStyle: "bold" } }, { content: gbp(sub), styles: { halign: "right", fontStyle: "bold" } }]);
+      body.push([{ content: `${ls.find(l => l.sectionTotalLabel)?.sectionTotalLabel ?? (sec || "Other")} subtotal`, colSpan: 3, styles: { halign: "right", fontStyle: "bold" } }, { content: gbp(sub), styles: { halign: "right", fontStyle: "bold" } }]);
     }
   }
   const t = quoteTotals(q.lines, q.vatRate);
@@ -389,7 +391,7 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
         const type = l.kind ? KIND_LABEL[l.kind] ?? "Misc" : resourceType(l.section, l.unit);
         body.push([type, qty(l.quantity), l.description, ...(timed ? [l.time ? qty(l.time) : ""] : []), l.rateLabel ?? unit, R(l.hidePrice ? "" : money(l.showPrice ?? l.unitPrice)), R(l.hidePrice ? "" : money(l.quantity * l.unitPrice))]);
       }
-      if (sec) body.push([{ content: `${sec} Total`, colSpan: cols - 1, styles: { halign: "right", fontStyle: "bold" } }, R(`£${money(sectionTotal(sec))}`, true)]);
+      if (sec) body.push([{ content: `${ls.find(l => l.sectionTotalLabel)?.sectionTotalLabel ?? sec} Total`, colSpan: cols - 1, styles: { halign: "right", fontStyle: "bold" } }, R(`£${money(sectionTotal(sec))}`, true)]);
     }
   }
   autoTable(doc, {

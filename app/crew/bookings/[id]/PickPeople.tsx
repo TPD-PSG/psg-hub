@@ -27,7 +27,7 @@ type People = {
   overrides?: { id: number; name: string; role: string; warnings: string[]; reason: string | null; by: string | null; at: string }[];
   canEdit: boolean;
 };
-type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean; rating?: { avg: number | null; count: number } | null; skill?: { level: number; ok: boolean } | null };
+type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean; rating?: { avg: number | null; count: number } | null; skill?: { level: number; ok: boolean } | null; avail?: { asked: string[]; free: string[] | null; answeredAt: string | null; note: string | null; sentAt: string } | null };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
@@ -55,6 +55,29 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
   const [skillOk, setSkillOk] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+  // Availability checks (8 Dec 2026): tick people and ask if they're free on the role's days
+  const [asking, setAsking] = useState<Set<number>>(new Set());
+  const [askNote, setAskNote] = useState("");
+  const [askBusy, setAskBusy] = useState(false);
+  const [askDone, setAskDone] = useState("");
+  async function askFree() {
+    setAskBusy(true); setError(""); setAskDone("");
+    const r = await call(`/api/crew/plans/${planId}/availability`, "POST", { roleId, crewIds: [...asking], note: askNote });
+    setAskBusy(false);
+    if (!r.ok) return setError(r.data.error ?? "That didn't send");
+    const asked = (r.data.asked ?? []) as { name: string; channel: string }[];
+    const missed = asked.filter(a => a.channel === "none").map(a => a.name);
+    setAskDone(`Asked ${asked.length} ${asked.length === 1 ? "person" : "people"}${missed.length ? `. Not reached (no email or Hub login): ${missed.join(", ")}` : ""}.`);
+    setAsking(new Set()); setAskNote("");
+    const asks = (r.data.asks ?? {}) as Record<string, Candidate["avail"]>;
+    setList(l => l && { ...l, people: l.people.map(x => (x.kind === "crew" && asks[x.id] ? { ...x, avail: asks[x.id] } : x)) });
+  }
+  const availBadge = (a: NonNullable<Candidate["avail"]>) => {
+    if (a.free == null) return <span className="px-1.5 rounded bg-sky-900/50 text-sky-300" title={`Asked ${fmtDate(a.sentAt)}`}>Asked, no answer yet</span>;
+    if (!a.free.length) return <span className="px-1.5 rounded bg-red-900/40 text-red-300" title={a.note ?? undefined}>Said they can&apos;t do any{a.note ? " ✎" : ""}</span>;
+    const all = a.free.length === a.asked.length;
+    return <span className="px-1.5 rounded bg-green-900/50 text-green-300" title={a.note ?? undefined}>{all ? "Said free all days" : `Said free ${a.free.map(day).join(", ")}`}{a.note ? " ✎" : ""}</span>;
+  };
   useEffect(() => {
     fetch(`/api/crew/plans/${planId}/candidates?roleId=${encodeURIComponent(roleId)}`).then(r => r.json()).then(d => (d.people ? setList(d) : setError(d.error ?? "Couldn't load the list"))).catch(() => setError("Couldn't reach the Hub"));
   }, [planId, roleId]);
@@ -81,7 +104,15 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
         <button onClick={onClose} className="text-xs" style={muted}>Close</button>
       </div>
       {list?.needs && <p className="text-xs m-0 text-amber-300">Needs {list.needs.skill}, {LEVELS[list.needs.min]} or above. People rated lower can&apos;t be booked unless someone named on the Skills list books them anyway, with a reason.</p>}
-      {list && list.days.length > 0 && <p className="text-xs m-0" style={muted}>Checked against {list.days.map(day).join(", ")}. Free and doing the role come first.</p>}
+      {list && list.days.length > 0 && <p className="text-xs m-0" style={muted}>Checked against {list.days.map(day).join(", ")}. Free and doing the role come first. Tick people to ask if they&apos;re free before you pick.</p>}
+      {asking.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded border p-2" style={{ borderColor: "var(--psg-card-border)" }}>
+          <input value={askNote} onChange={e => setAskNote(e.target.value)} maxLength={500} placeholder="Note for them (optional)" aria-label="Note for the people asked" className={`${inp} flex-1 min-w-[10rem]`} style={field} />
+          <button disabled={askBusy} onClick={askFree} className="px-3 py-1 rounded text-sm text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{askBusy ? "Asking…" : `Ask if free (${asking.size})`}</button>
+          <button onClick={() => setAsking(new Set())} className="text-xs" style={muted}>Clear</button>
+        </div>
+      )}
+      {askDone && <p role="status" className="text-xs m-0 text-green-300">{askDone}</p>}
       {error && <p role="alert" className="text-sm text-red-300 m-0">{error}</p>}
       {warn && (
         <div role="alert" className="rounded border p-2 text-sm space-y-2" style={{ borderColor: "rgba(234,179,8,0.6)", backgroundColor: "rgba(234,179,8,0.08)" }}>
@@ -98,10 +129,13 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
       <ul className="m-0 p-0 list-none max-h-80 overflow-y-auto divide-y" style={{ borderColor: "var(--psg-card-border)" }}>
         {shown.slice(0, 150).map(c => (
           <li key={`${c.kind}${c.id}`} className="py-2 flex flex-wrap items-center gap-2 justify-between" style={{ borderColor: "var(--psg-card-border)" }}>
-            <div className="min-w-0">
+            <div className="min-w-0 flex items-start gap-2">
+              {c.kind === "crew" && !c.picked ? <input type="checkbox" className="mt-1" checked={asking.has(c.id)} onChange={() => setAsking(x => { const n = new Set(x); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} aria-label={`Ask ${c.name} if they're free`} title="Tick to ask if they're free" /> : <span className="w-[13px] shrink-0" />}
+              <div className="min-w-0">
               <span className="text-white text-sm font-semibold">{c.name}</span> <span className="text-xs" style={muted}>{TYPE[c.type] ?? c.type}{c.discipline ? ` · ${c.discipline}` : ""}</span>
               <div className="flex flex-wrap gap-1 mt-1 text-[11px]">
-                {c.free ? <span className="px-1.5 rounded bg-green-900/50 text-green-300">Free</span> : null}
+                {c.avail && availBadge(c.avail)}
+                {c.free && !(c.avail?.free && !c.avail.free.length) ? <span className="px-1.5 rounded bg-green-900/50 text-green-300" title="Nothing else on in the Hub for these days">Free</span> : null}
                 {c.rating?.avg != null && <span className="px-1.5 rounded bg-white/10 text-yellow-300" title="Average rating">{ratingBadge(c.rating.avg, c.rating.count)}</span>}
                 {c.skill && list?.needs && (c.skill.ok
                   ? <span className="px-1.5 rounded bg-green-900/50 text-green-300">{list.needs.skill}: {LEVELS[c.skill.level]}</span>
@@ -110,6 +144,7 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
                 {c.expired.map(x => <span key={x} className="px-1.5 rounded bg-red-900/40 text-red-300">Out of date: {x}</span>)}
                 {c.cantWork.length > 0 && <span className="px-1.5 rounded bg-red-900/40 text-red-300">Can&apos;t work {c.cantWork.map(day).join(", ")}</span>}
                 {[...new Set(c.busy.map(b => b.label))].map(l => <span key={l} className="px-1.5 rounded bg-yellow-900/50 text-yellow-300">On {l} ({c.busy.filter(b => b.label === l).map(b => day(b.date)).join(", ")})</span>)}
+              </div>
               </div>
             </div>
             {c.picked ? <span className="text-xs" style={muted}>Picked</span> : <button onClick={() => pick(c)} className="px-3 py-1 rounded text-sm text-white border" style={{ borderColor: "var(--psg-card-border)" }}>Pick</button>}
@@ -347,7 +382,7 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
           {data.messages.length === 0 ? <p className="text-xs m-0" style={muted}>Nothing sent yet.</p> : (
             <ul className="m-0 p-0 list-none text-xs space-y-1 max-h-60 overflow-y-auto">
               {data.messages.map(m => (
-                <li key={m.id}><span style={muted}>{new Date(m.sentAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span> <span className="text-white">{m.subject}</span> <span style={muted}>{m.kind === "accepted" || m.kind === "declined" ? "" : `to ${m.to ?? m.who ?? "them"} ${CHANNEL[m.channel] ?? ""}`}{m.by ? ` · by ${m.by}` : ""}</span></li>
+                <li key={m.id}><span style={muted}>{new Date(m.sentAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span> <span className="text-white">{m.subject}</span> <span style={muted}>{m.kind === "accepted" || m.kind === "declined" || m.kind === "availability_answer" ? "" : `to ${m.to ?? m.who ?? "them"} ${CHANNEL[m.channel] ?? ""}`}{m.by ? ` · by ${m.by}` : ""}</span></li>
               ))}
             </ul>
           )}

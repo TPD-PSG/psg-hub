@@ -13,6 +13,7 @@ import { loadPlan, planInScope } from "@/lib/crewPlans";
 import { readSkills } from "@/lib/crewCore";
 import { ratingSummaries } from "@/lib/crewRatings";
 import { cellKey, readPlan, type PlanContent } from "@/lib/crewPlanCore";
+import { readDayIds, readFree, type AvailView } from "@/lib/crewAvailCore";
 import { BUSY, FILLS, blockedDates, chiefRole, datesOf, doesRole, outOfDate, places, readIds, roleDays, type PickStatus } from "@/lib/crewPickCore";
 
 /** A booking (not a template) the signed-in person can see, from the route's id. */
@@ -79,6 +80,7 @@ export type Candidate = {
   doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean;
   rating?: { avg: number | null; count: number } | null; // stage 5d: their average rating
   skill?: { level: number; ok: boolean } | null; // skill ratings part B: their rating on the role's skill
+  avail?: AvailView | null; // availability checks (8 Dec 2026): asked if they're free, and what they said
 };
 
 /** Who could fill a role: the crew directory (and staff for a staff role), best first. */
@@ -101,6 +103,11 @@ export async function candidates(plan: { id: number; content: string }, roleId: 
     firstDay && lastDay && role.type === "staff" ? staffItems(null, firstDay, lastDay, null) : Promise.resolve(new Map()),
   ]);
   const ratings = await ratingSummaries(crew.map(c => c.id));
+  // Availability checks: who's been asked about this role, and what they said (as dates)
+  const asks = new Map((await prisma.crewAvailAsk.findMany({ where: { planId: plan.id, roleId }, select: { crewId: true, dayIds: true, freeDayIds: true, answeredAt: true, note: true, sentAt: true } })).map(a => {
+    const free = readFree(a.freeDayIds);
+    return [a.crewId, { asked: datesOf(content, readDayIds(a.dayIds)).sort(), free: free == null ? null : datesOf(content, free).sort(), answeredAt: a.answeredAt?.toISOString() ?? null, note: a.note, sentAt: a.sentAt.toISOString() } satisfies AvailView];
+  }));
   // Skill ratings part B: the role's skill and everyone's level on it
   const needSkill = role.skillId ? await prisma.skill.findUnique({ where: { id: role.skillId }, select: { name: true } }) : null;
   const min = role.minLevel ?? 1;
@@ -119,14 +126,15 @@ export async function candidates(plan: { id: number; content: string }, roleId: 
       const cantWork = blockedDates(dates, c.unavailable), busy = busyOn(crewBusy.get(c.id));
       const does = doesRole(role.role, c.discipline, readSkills(c.skills));
       return { kind: "crew" as const, id: c.id, name: c.name, type: c.workerType, discipline: c.discipline, doesRole: does, expired, cantWork, busy, picked: picked.some(p => p.crewId === c.id), free: !cantWork.length && !busy.length, rating: ratings.get(c.id) ?? null,
-        skill: lv ? { level: lv.get(c.id) ?? 0, ok: (lv.get(c.id) ?? 0) >= min } : null };
+        skill: lv ? { level: lv.get(c.id) ?? 0, ok: (lv.get(c.id) ?? 0) >= min } : null, avail: asks.get(c.id) ?? null };
     }),
     ...staff.map(u => {
       const busy = busyOn(staffBusy.get(u.id));
       return { kind: "staff" as const, id: u.id, name: u.name ?? u.email, type: "staff", discipline: "Staff", doesRole: true, expired: [], cantWork: [], busy, picked: picked.some(p => p.userId === u.id), free: !busy.length };
     }),
   ];
-  const score = (c: Candidate) => (c.skill && !c.skill.ok ? 16 : 0) + (c.picked ? 8 : 0) + (c.free ? 0 : 4) + (c.doesRole ? 0 : 2) + (c.expired.length ? 1 : 0);
+  const saidNo = (c: Candidate) => !!c.avail?.free && c.avail.free.length === 0; // answered: can't do any of the days
+  const score = (c: Candidate) => (c.skill && !c.skill.ok ? 16 : 0) + (c.picked ? 8 : 0) + (c.free && !saidNo(c) ? 0 : 4) + (c.doesRole ? 0 : 2) + (c.expired.length ? 1 : 0);
   people.sort((a, b) => score(a) - score(b) || (role.type === a.type ? 0 : 1) - (role.type === b.type ? 0 : 1) || a.name.localeCompare(b.name));
   // Higher-rated first among equals when the role needs a skill
   if (lv) people.sort((a, b) => score(a) - score(b) || (b.skill?.level ?? 0) - (a.skill?.level ?? 0) || (role.type === a.type ? 0 : 1) - (role.type === b.type ? 0 : 1) || a.name.localeCompare(b.name));

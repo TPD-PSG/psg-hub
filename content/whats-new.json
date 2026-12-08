@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-ask-if-free",
+  "shippedAt": "2026-12-10T12:00:00Z",
+  "area": "quotes_crew",
+  "title": "Ask crew if they're free, straight from a booking",
+  "summary": "On Pick people, tick everyone who might do a role and press Ask if free. They get a link showing the days and times and tick the days they can do. Their answers show by their names in the list, and you're told as they come in. Nothing is booked until you pick and send."
+ },
+ {
   "key": "admin-alerts-helpdesk-roadmap",
   "shippedAt": "2026-12-10T11:00:00Z",
   "area": "notifications",

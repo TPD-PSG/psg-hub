@@ -560,6 +560,7 @@ model Crew {
   offers        CrewOffer[]
   hireCosts     RentalHireCost[] // travel and stay on hires, for this person
   expenses      CrewExpense[]
+  availAsks          CrewAvailAsk[] // asked if they're free for a crew booking (8 Dec 2026)
 }
 
 // Crew skill ratings (7 Dec 2026, like TeamTrack): one skill list for the whole platform, in groups
@@ -5902,6 +5903,7 @@ model CrewPlan {
   safetyOverrides CrewSafetyOverride[]
   ratings         CrewRating[]
   accommodations  CrewAccommodation[]
+  availAsks       CrewAvailAsk[]
 
   @@index([productionId])
   @@index([hireId])
@@ -6163,4 +6165,26 @@ model CrewStay {
 
   @@index([accommodationId])
   @@index([pickId])
+}
+
+// Availability checks from a crew booking (8 Dec 2026, Toby): ask people who do a role if they're
+// free on its days, before anyone's picked. They tick the days they can do on their link.
+model CrewAvailAsk {
+  id          Int       @id @default(autoincrement())
+  planId      Int
+  plan        CrewPlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  roleId      String
+  crewId      Int
+  crew        Crew      @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  dayIds      String    @default("[]") // the days asked about
+  freeDayIds  String? // the days they can do (null: no answer yet)
+  note        String?
+  token       String    @unique
+  sentAt      DateTime  @default(now())
+  sentById    Int?
+  answeredAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([planId, roleId, crewId])
+  @@index([crewId])
 }

@@ -83,9 +83,12 @@ export default function CrewLineRow<C extends ChargeLike>({ c, rates, onChange, 
           <label className="flex items-center gap-1 text-xs" style={muted}>£ a day<input aria-label="Crew charge a day" style={{ ...input, width: 76 }} inputMode="decimal" value={c.unitPrice} onChange={e => onChange({ unitPrice: e.target.value } as Partial<C>)} /></label>
           <label className="flex items-center gap-1 text-xs" style={muted}>pay a day<input aria-label="Crew pay a day" style={{ ...input, width: 76 }} inputMode="decimal" placeholder="0" value={c.unitCost} onChange={e => onChange({ unitCost: e.target.value } as Partial<C>)} /></label>
         </>)}
-        <span className="text-xs" style={muted} aria-label="Profit">{profit != null && amount ? `profit ${gbp(profit)} (${((profit / amount) * 100).toFixed(1)}%)` : ""}</span>
-        <span className="ml-auto text-sm font-bold text-right shrink-0" style={{ minWidth: 80 }}>{gbp(amount)}</span>
-        <button type="button" onClick={onRemove} className="text-xs font-semibold px-1" style={{ color: "var(--tws-bad-ink)" }}>Remove</button>
+        {/* On the right: the line's total in bold, its profit just under it */}
+        <span className="ml-auto flex flex-col items-end shrink-0" style={{ minWidth: 80 }}>
+          <span className="text-sm font-bold">{gbp(amount)}</span>
+          <span className="text-xs whitespace-nowrap" style={muted} aria-label="Profit">{profit != null && amount ? `profit ${gbp(profit)} (${((profit / amount) * 100).toFixed(1)}%)` : ""}</span>
+        </span>
+        <button type="button" onClick={onRemove} title="Remove this line" aria-label="Remove this crew line" className="text-sm font-bold px-1 shrink-0" style={{ color: "var(--tws-bad-ink)" }}>✕</button>
       </div>
       {hourly && !hours && <p className="text-xs" style={{ color: "var(--tws-warn-ink)" }}>Give a start and finish time to charge by the hour.</p>}
       <datalist id={listId}>{rates.filter(r => !r.archived).map(r => <option key={r.id} value={r.role} />)}</datalist>

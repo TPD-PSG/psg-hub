@@ -407,8 +407,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                   <label className="flex items-center gap-1 text-xs" style={muted}>miles<input aria-label="Travel miles" style={{ ...input, width: 70 }} inputMode="decimal" value={c.quantity} onChange={e => setCharge(i, "quantity", e.target.value)} /></label>
                   <label className="flex items-center gap-1 text-xs" style={muted}>£ a mile<input aria-label="Travel charge a mile" style={{ ...input, width: 64 }} inputMode="decimal" value={c.unitPrice} onChange={e => setCharge(i, "unitPrice", e.target.value)} /></label>
                   <label className="flex items-center gap-1 text-xs" style={muted}>costs us a mile<input aria-label="Travel cost a mile" style={{ ...input, width: 64 }} inputMode="decimal" placeholder="0" value={c.unitCost} onChange={e => setCharge(i, "unitCost", e.target.value)} /></label>
-                  <span className="text-sm font-bold w-20 text-right">{gbp((Number(c.quantity) || 0) * (Number(c.unitPrice) || 0))}</span>
-                  <button type="button" onClick={() => setForm({ ...form, charges: form.charges.filter((_, j) => j !== i) })} className="text-xs font-semibold px-1" style={{ color: "var(--tws-bad-ink)" }}>Remove</button>
+                  <span className="ml-auto text-sm font-bold w-20 text-right">{gbp((Number(c.quantity) || 0) * (Number(c.unitPrice) || 0))}</span>
+                  <button type="button" onClick={() => setForm({ ...form, charges: form.charges.filter((_, j) => j !== i) })} title="Remove this line" aria-label="Remove travel" className="text-sm font-bold px-1" style={{ color: "var(--tws-bad-ink)" }}>✕</button>
                 </div>
               ) : c.crew ? (form.kind === "crew" ? null : (
                 <CrewLineRow key={i} c={c} rates={crewRates} cap={capOf(c)} listId={`crew-roles-h-${i}`} onChange={p => patchCharge(i, p)} onRemove={() => setForm({ ...form, charges: form.charges.filter((_, j) => j !== i) })} />

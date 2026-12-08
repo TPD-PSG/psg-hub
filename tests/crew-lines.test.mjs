@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { crewLineText, crewLineFields, crewLineFromRate, crewLineRun, crewQuantity } from "../lib/crewLines.ts";
+import { crewLineText, crewLineFields, crewLineFromRate, crewLineRun, crewQuantity, dayUnitsFor } from "../lib/crewLines.ts";
 
 // Crew lines on a quote (5 Dec 2026): a hire's quote prices its crew as a role, people and days.
 // Confirming the hire makes each crew line a crew job to fill; the charge then follows the job's
@@ -15,6 +15,14 @@ export default () => run("crew-lines", async ({ db, users, login, results }) => 
   ok(hr.unitPrice === 300 && hr.unitCost === 200 && crewLineFromRate({ role: "Tech", unit: "day", hours: null, payRate: 180, chargeRate: 250 }).unitPrice === 250, "an hourly rate is turned into a day's charge and pay");
   const run3 = crewLineRun("2099-07-01", 2.5);
   ok(crewLineRun("2099-07-01", 1) === null && run3.length === 3 && run3[2].date === "2099-07-03" && run3[2].days === 0.5 && run3[0].label === "Day 1", "over more than a day, it works a run of days from its first day");
+
+  // Days charged for each day and what they're doing (8 Dec 2026)
+  ok(dayUnitsFor(4) === 0.5 && dayUnitsFor(5) === 0.5 && dayUnitsFor(8) === 1 && dayUnitsFor(10) === 1 && dayUnitsFor(12) === 1.5 && dayUnitsFor(16) === 2 && dayUnitsFor(null) === 1, "days charged come from the hours: up to 5 is ½, up to 10 is 1, up to 15 is 1½");
+  ok(crewQuantity(2, 1, 0.5) === 1 && crewQuantity(3, 2, 1.5) === 9 && crewQuantity(2, 3, null) === 6, "the quantity is people × days × days charged each");
+  const half = crewLineFields({ crewRole: "Rigger", crewPeople: 2, crewDays: 1, crewStart: "08:00", crewEnd: "12:00", crewDayUnits: "0.5", crewActivity: "  Load   in " });
+  ok(half.units === 0.5 && half.activity === "Load in" && crewLineFields({ crewRole: "Rigger", crewDayUnits: 1 }).units === null && crewLineFields({ crewRole: "Rigger", crewUnit: "hour", crewStart: "08:00", crewEnd: "12:00", crewDayUnits: 0.5 }).units === null, "days charged are kept (1 as blank, none by the hour), and what they're doing is tidied");
+  ok("error" in crewLineFields({ crewRole: "Rigger", crewDayUnits: 0.3 }) && "error" in crewLineFields({ crewRole: "Rigger", crewDayUnits: 4 }), "days charged are half days from ½ to 3");
+  ok(crewLineText("Rigger", 2, 1, 4, 0.5, "Load in") === "Crew: 2 × Rigger, 1 day of 4 hours (half a day each) · Load in" && crewLineText("Rigger", 2, 1, 12, 1.5) === "Crew: 2 × Rigger, 1 day of 12 hours (1.5 days each)", "the line says how it's charged and what they're doing");
 
   // ── On a hire ──────────────────────────────────────────────────────────────
   const [free, , member] = users;
@@ -35,35 +43,40 @@ export default () => run("crew-lines", async ({ db, users, login, results }) => 
         { crewRole: "Lighting technician", crewPeople: 2, crewDays: 3, unitPrice: 250, unitCost: 180, section: 0, description: "ignored", quantity: 99 },
         { crewRole: "Stagehand", crewPeople: 3, crewDays: 1, unitPrice: 150, unitCost: 110, section: 1 },
         { description: "Delivery", quantity: 1, unitPrice: 120 },
+        { crewRole: "Follow spot", crewPeople: 2, crewDays: 1, crewDate: "2099-07-02", crewStart: "18:00", crewEnd: "22:00", crewDayUnits: 0.5, crewActivity: "Performance", unitPrice: 200, unitCost: 160 },
       ] });
     const hire = await json(r);
+    const fs = hire.charges?.find(c => c.crewRole === "Follow spot");
+    ok(fs && fs.quantity === 1 && fs.crewDayUnits === 0.5 && fs.crewActivity === "Performance", "a half-day line: 2 people × 1 day × ½, with what they're doing");
     ok(r.status === 201, "a quote with crew lines saves");
     const c0 = hire.charges.find(c => c.crewRole === "Lighting technician");
     ok(c0 && c0.description === "Crew: 2 × Lighting technician, 3 days" && c0.quantity === 6 && c0.crewPeople === 2 && c0.crewDays === 3, "the crew line writes its own description and quantity");
-    ok(hire.totals.charges === 6 * 250 + 3 * 150 + 120 && hire.totals.cost === 6 * 180 + 3 * 110, "the quoted crew is in the quote's total and its cost");
+    ok(hire.totals.charges === 6 * 250 + 3 * 150 + 120 + 200 && hire.totals.cost === 6 * 180 + 3 * 110 + 160, "the quoted crew is in the quote's total and its cost");
     ok((await db.crewJob.count({ where: { hireId: hire.id } })) === 0, "a quote has no crew jobs yet");
     ok((await send(f, `/api/rentals/hires/${hire.id}`, "PATCH", { status: "confirmed" })).status >= 403, "freelancers can't confirm it");
 
     // Confirmed: each crew line becomes a crew job
     r = await send(m, `/api/rentals/hires/${hire.id}`, "PATCH", { status: "confirmed" });
     let g = await json(r);
-    ok(r.status === 200 && g.crewMade === 2, "confirming makes the two crew lines into crew jobs");
+    ok(r.status === 200 && g.crewMade === 3, "confirming makes the crew lines into crew jobs");
     const jobs = await db.crewJob.findMany({ where: { hireId: hire.id }, include: { charge: true }, orderBy: { id: "asc" } });
     const lx = jobs.find(j => j.role === "Lighting technician"), sh = jobs.find(j => j.role === "Stagehand");
     const runLx = JSON.parse(lx.runDays ?? "[]");
     ok(lx.places === 2 && lx.payRate === 180 && lx.payUnit === "day" && lx.chargeRate === 250 && runLx.length === 3 && runLx[0].date === "2099-07-01" && lx.charge?.crewRole === "Lighting technician", "a 3-day line: 2 places, a run from the hire's first day, paid and charged by the day");
     ok(sh.runDays === null && sh.date.toISOString().startsWith("2099-07-03") && sh.places === 3 && sh.sectionId != null && sh.sectionId !== lx.sectionId, "a 1-day line in a section with its own dates is one day, the section's first, in its section");
-    ok(g.charges.filter(c => c.crewRole).every(c => c.crewJobId) && g.totals.charges === 6 * 250 + 3 * 150 + 120, "the quoted charges stay, now linked to their jobs");
+    const fsJob = jobs.find(j => j.role === "Follow spot"), fsRun = JSON.parse(fsJob?.runDays ?? "[]");
+    ok(fsJob && fsRun.length === 1 && fsRun[0].days === 0.5 && fsRun[0].date === "2099-07-02" && fsJob.payRate === 160 && fsJob.notes === "Performance", "the half-day line's job is a half day (paid half), with what they're doing in its notes");
+    ok(g.charges.filter(c => c.crewRole).every(c => c.crewJobId) && g.totals.charges === 6 * 250 + 3 * 150 + 120 + 200, "the quoted charges stay, now linked to their jobs");
 
     // Saving again doesn't make them twice; the form (which leaves linked crew charges out) keeps them
     r = await send(m, `/api/rentals/hires/${hire.id}`, "PATCH", { charges: [{ description: "Delivery", quantity: 1, unitPrice: 120 }] });
     g = await json(r);
-    ok(g.crewMade === 0 && (await db.crewJob.count({ where: { hireId: hire.id } })) === 2 && g.charges.filter(c => c.crewRole).length === 2, "saving again leaves the jobs and their charges alone");
+    ok(g.crewMade === 0 && (await db.crewJob.count({ where: { hireId: hire.id } })) === 3 && g.charges.filter(c => c.crewRole).length === 3, "saving again leaves the jobs and their charges alone");
 
     // A crew line added to a confirmed hire becomes a job when saved
     r = await send(m, `/api/rentals/hires/${hire.id}`, "PATCH", { charges: [{ description: "Delivery", quantity: 1, unitPrice: 120 }, { crewRole: "Sound No.1", crewPeople: 1, crewDays: 2, unitPrice: 300, unitCost: 220 }] });
     g = await json(r);
-    ok(g.crewMade === 1 && (await db.crewJob.count({ where: { hireId: hire.id } })) === 3, "a crew line added once it's confirmed becomes a job straight away");
+    ok(g.crewMade === 1 && (await db.crewJob.count({ where: { hireId: hire.id } })) === 4, "a crew line added once it's confirmed becomes a job straight away");
 
     // Booking doesn't change the quoted charge; changing the job's places does
     const ann = await db.crew.create({ data: { name: "Ann Lines", discipline: "Electrician", email: "ann.lines@example.test" } });
@@ -89,7 +102,7 @@ export default () => run("crew-lines", async ({ db, users, login, results }) => 
     // Duplicating: the crew lines come back as crew lines, not as jobs
     r = await send(m, `/api/rentals/hires/${hire.id}/duplicate`, "POST", { outDate: "2099-08-01" });
     const copy = await json(r);
-    ok(r.status === 201 && copy.charges.filter(c => c.crewRole && !c.crewJobId).length === 2 && (await db.crewJob.count({ where: { hireId: copy.id } })) === 0, "a copy has the crew lines on its quote, and no jobs until it's confirmed");
+    ok(r.status === 201 && copy.charges.filter(c => c.crewRole && !c.crewJobId).length === 3 && copy.charges.some(c => c.crewRole === "Follow spot" && c.crewDayUnits === 0.5 && c.crewActivity === "Performance") && (await db.crewJob.count({ where: { hireId: copy.id } })) === 0, "a copy has the crew lines on its quote, and no jobs until it's confirmed");
   } finally {
     if (entity) { await db.rentalHire.deleteMany({ where: { entityId: entity.id } }); await db.entity.delete({ where: { id: entity.id } }).catch(() => {}); }
     await db.crew.deleteMany({ where: { id: { in: crewIds } } });

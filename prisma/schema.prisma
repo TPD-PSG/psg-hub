@@ -4057,6 +4057,11 @@ model RentalHireCharge {
   // The line's first day (blank: its section's or the hire's first day), and "hour" when it's priced by the hour (8 Dec 2026)
   crewDate    DateTime?
   crewUnit    String?
+  // Days charged for each day worked (8 Dec 2026): 0.5 a half day, 1.5 a long day; worked out from the
+  // hours and changed by hand. Blank = 1. People × days × this = the quantity. And what the crew are
+  // doing that day (Travel, Load in, Rehearsal, Previews, Performance, Load out, or as typed).
+  crewDayUnits Float?
+  crewActivity String?
 
   @@index([hireId])
 }

@@ -164,12 +164,17 @@ export async function crewLinesToJobs(hireId: number, userId: number | null) {
   for (const c of hire.charges) {
     const sec = c.sectionId != null ? hire.sections.find(s => s.id === c.sectionId) : null;
     const first = (c.crewDate ?? sec?.outDate ?? hire.outDate).toISOString().slice(0, 10);
-    const run = crewLineRun(first, c.crewDays ?? 1);
+    // Days charged for each day (0.5 a half day, 1.5 a long day; 8 Dec 2026) make a run, so the pay and
+    // charge are the day rate × those days; what they're doing goes in the job's notes for the crew
+    const units = c.crewDayUnits ?? 1;
+    const base = crewLineRun(first, c.crewDays ?? 1);
+    const run = units === 1 ? base : (base ?? [{ label: "Day 1", date: first, days: 1 }]).map(d => ({ ...d, days: Math.round(d.days * units * 100) / 100 }));
     const job = await prisma.crewJob.create({ data: {
       hireId, role: c.crewRole!, date: new Date(`${first}T00:00:00Z`), places: c.crewPeople ?? 1, payRate: c.unitCost, payUnit: "day",
       // Its start and finish times (8 Dec 2026) are the job's call and finish; the pay stays a day each, as quoted
       callTime: c.crewStart, endTime: c.crewEnd, hours: hoursBetween(c.crewStart, c.crewEnd),
       chargeRate: c.unitPrice, sectionId: c.sectionId, runDays: run ? JSON.stringify(run) : null, createdById: userId,
+      ...(c.crewActivity ? { notes: c.crewActivity } : {}),
     } });
     // Linked only if no other save got there first; else this job goes again
     const linked = await prisma.rentalHireCharge.updateMany({ where: { id: c.id, crewJobId: null }, data: { crewJobId: job.id } });

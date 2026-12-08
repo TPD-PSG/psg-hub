@@ -30,7 +30,7 @@ type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDe
   flexNumber?: string | null; // for crew expenses
   photos: PhotoRow[]; // damage photos from its check-in
   versions: Version[]; quoteChanged: boolean | null; copiedFrom: string | null; acceptedVersion: number | null;
-  subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null; costId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null; crewDate?: string | null; crewStart?: string | null; crewEnd?: string | null; crewUnit?: string | null }[];
+  subHires: SubHire[]; charges: { description: string; quantity: number; unitPrice: number; unitCost?: number | null; sectionId?: number | null; crewJobId?: number | null; costId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null; crewDate?: string | null; crewStart?: string | null; crewEnd?: string | null; crewUnit?: string | null; crewDayUnits?: number | null; crewActivity?: string | null }[];
   costs?: { quantity: number; unitCost: number; sectionId: number | null }[]; // travel and stay, for the margin
   sections: { id: number; name: string; outDate: string | null; returnDate: string | null; chargeDays: number | null; chargeWeeks?: number | null }[]; pdfDetail: string };
 type SubHire = { id: number; description: string; quantity: number; status: string; supplierName: string | null; cost: number | null; sectionId?: number | null; product: { id: number; name: string } | null; financeFlag?: Flag | null };

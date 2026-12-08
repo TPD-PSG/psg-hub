@@ -21,7 +21,7 @@ export type HireForPdf = {
   entity: QuoteForPdf["entity"];
   lines: (PricedLine & { note: string | null; productId?: number; accessoryOf?: number | null; product: { name: string; category: string | null } })[];
   charges: { description: string; quantity: number; unitPrice: number; sectionId?: number | null; crewRole?: string | null; crewPeople?: number | null; crewDays?: number | null;
-    crewDate?: string | null; crewStart?: string | null; crewEnd?: string | null; crewUnit?: string | null }[];
+    crewDate?: string | null; crewStart?: string | null; crewEnd?: string | null; crewUnit?: string | null; crewDayUnits?: number | null; crewActivity?: string | null }[];
   kind?: string | null; // hire | crew
   sections?: (SectionDates & { name: string })[] | null; pdfDetail?: string | null;
 };
@@ -40,9 +40,17 @@ export const dayHeading = (d: string) => {
 /** A crew line's first day: its own, else its section's, else the hire's */
 const crewFirst = (h: HireForPdf, c: PdfCharge) => iso(c.crewDate ?? h.sections?.find(s => s.id === c.sectionId)?.outDate ?? h.outDate);
 /** The hours, the rate's name and the price an hour (or a day) shown for a crew line */
-function crewShown(c: PdfCharge) {
+// Time is the hours for an hourly line; for a line by the day (freelancers) it's the days charged for
+// that day, 1, 0.5 or 1.5 (Toby, 8 Dec 2026), so Qty × Time × Rate reads straight across
+/** A kit hire's crew line on the PDF: by the day, Qty is people × days and Time the days charged for each */
+function crewLineShown(c: PdfCharge) {
+  if (c.crewUnit === "hour") return { quantity: c.quantity, unitPrice: c.unitPrice, ...(c.crewStart ? crewShown(c) : {}) };
+  const u = c.crewDayUnits ?? 1;
+  return u === 1 ? { quantity: c.quantity, unitPrice: c.unitPrice, ...(c.crewStart ? crewShown(c) : {}) } : { quantity: r2(c.quantity / u), unitPrice: r2(c.unitPrice * u), ...crewShown(c, u) };
+}
+function crewShown(c: PdfCharge, part = 1) {
   const hours = hoursBetween(c.crewStart, c.crewEnd), hourly = c.crewUnit === "hour" && !!hours;
-  return { time: hours, rateLabel: hourly ? "Hourly Rate" : "Day Rate", showPrice: hourly ? r2(c.unitPrice / hours!) : c.unitPrice };
+  return hourly ? { time: hours, rateLabel: "Hourly Rate", showPrice: r2(c.unitPrice / hours!) } : { time: part, rateLabel: "Day Rate", showPrice: c.unitPrice };
 }
 const callLine = (c: PdfCharge, from: string, to: string) => {
   const t = c.crewStart && c.crewEnd ? ` ${c.crewStart} - ${c.crewEnd}` : "";
@@ -56,8 +64,9 @@ function crewJobLines(h: HireForPdf): QuoteForPdf["lines"] {
     if (!c.crewRole) return;
     const first = crewFirst(h, c), days = c.crewDays ?? 1, people = c.crewPeople ?? 1;
     for (let i = 0, left = days; left > 0; i++, left -= 1) {
-      const d = addDay(first, i), part = left >= 1 ? 1 : 0.5;
-      rows.push({ date: d, order, line: { section: dayHeading(d), description: `${c.crewRole}${part < 1 ? " (half day)" : ""}\n${callLine(c, d, d)}`, quantity: r2(people * part), unit: "day", unitCost: 0, unitPrice: c.unitPrice, kind: "crew", ...crewShown(c) } });
+      // Days charged for the day: ½ a half day, 1½ a long day (8 Dec 2026), shown as its Time; the day's heading says what they're doing
+      const d = addDay(first, i), part = (left >= 1 ? 1 : 0.5) * (c.crewDayUnits ?? 1);
+      rows.push({ date: d, order, line: { section: dayHeading(d) + (c.crewActivity ? ` · ${c.crewActivity}` : ""), description: `${c.crewRole}\n${callLine(c, d, d)}`, quantity: people, unit: "day", unitCost: 0, unitPrice: r2(c.unitPrice * part), kind: "crew", ...crewShown(c, part) } });
     }
   });
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
@@ -107,7 +116,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
       for (const c of h.charges) {
         if ((c.sectionId != null && label.has(c.sectionId) ? c.sectionId : null) !== sid) continue;
         const crew = /^crew:/i.test(c.description);
-        lines.push({ section: head(sid) ?? (crew ? "Crew" : "Other charges"), description: c.crewRole ? crewDescription(h, c) : c.description, quantity: c.quantity, unit: c.crewRole ? "day" : "each", unitCost: 0, unitPrice: c.unitPrice, kind: crew ? "crew" : "charge", ...(c.crewRole && c.crewStart ? crewShown(c) : {}) });
+        lines.push({ section: head(sid) ?? (crew ? "Crew" : "Other charges"), description: c.crewRole ? crewDescription(h, c) : c.description, unit: c.crewRole ? "day" : "each", unitCost: 0, kind: crew ? "crew" : "charge", ...(c.crewRole ? crewLineShown(c) : { quantity: c.quantity, unitPrice: c.unitPrice }) });
       }
     }
     if (t.hireDiscount) lines.push({ section: null, description: `Discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
@@ -121,7 +130,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
   if (!secs.length && t.hireDiscount) lines.push({ section: null, description: `Hire discount: ${h.discountPct}% off the kit`, quantity: 1, unit: "each", unitCost: 0, unitPrice: -t.hireDiscount, kind: "discount" });
   if (!secs.length) for (const c of h.charges) {
     // A crew line from the quote: people × days at a day's price each
-    if (c.crewRole) { lines.push({ section: "Crew", description: crewDescription(h, c), quantity: c.quantity, unit: "day", unitCost: 0, unitPrice: c.unitPrice, kind: "crew", ...(c.crewStart ? crewShown(c) : {}) }); continue; }
+    if (c.crewRole) { lines.push({ section: "Crew", description: crewDescription(h, c), unit: "day", unitCost: 0, kind: "crew", ...crewLineShown(c) }); continue; }
     const transport = /transport|deliver|collect|van|truck/i.test(c.description);
     lines.push({ section: transport ? "Transport" : "Other charges", description: c.description, quantity: c.quantity, unit: "each", unitCost: 0, unitPrice: c.unitPrice, kind: transport ? "transport" : "charge" });
   }

@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-quote-days-and-doing",
+  "shippedAt": "2026-12-09T19:00:00Z",
+  "area": "quotes_crew",
+  "title": "Half days and what the crew are doing, on crew quotes",
+  "summary": "On a crew job quote, each crew line charged by the day has a × days box: 1 for a day, 0.5 for a half day, 1.5 for a long day. It's worked out from the day's hours (up to 5 hours is 0.5, up to 10 is 1, up to 15 is 1.5) and you can type over it. The quote PDF shows it in the Time column, so Qty × Time × Day Rate reads straight across; hourly lines still show their hours. Each day also has a doing box: Travel, Load in, Rehearsal, Previews, Performance, Load out, or your own. It's in the day's heading on the PDF, and in the crew job's notes once confirmed."
+ },
+ {
   "key": "crew-job-venue",
   "shippedAt": "2026-12-09T18:00:00Z",
   "area": "quotes_crew",

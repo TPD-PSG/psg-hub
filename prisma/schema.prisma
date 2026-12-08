@@ -1024,6 +1024,9 @@ model Venue {
   oneDriveSyncedAt DateTime?
   oneDriveError   String?
   oneDriveLinkedById Int?
+  // AI reads the copied files (8 Dec 2026, Toby: newest document wins, even over typed values): which
+  // document each value came from, JSON { "dropOff.dockHeightMm": { docId, name, modified } }
+  aiFieldSources  String?
 
   @@index([updatedAt])
 }
@@ -1210,6 +1213,11 @@ model VenueDocument {
   sourceModified DateTime?
   sourceFolder   String?
   sourceUrl      String?
+  // Read by AI to fill the venue's cells, once per version of the file (8 Dec 2026)
+  aiReadModified DateTime? // the sourceModified that was read; read again when the file changes
+  aiReadAt       DateTime?
+  aiResult       String? // what it filled, e.g. "12 cells, 2 contacts"
+  aiError        String?
 
   @@index([venueId, sourceItemId])
 }

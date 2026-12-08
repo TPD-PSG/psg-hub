@@ -22,7 +22,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const docs = await prisma.venueDocument.findMany({
     where: { venueId: Number(id) },
-    select: { id: true, name: true, mime: true, kind: true, createdAt: true, sourceItemId: true, sourceFolder: true, sourceUrl: true },
+    select: { id: true, name: true, mime: true, kind: true, createdAt: true, sourceItemId: true, sourceFolder: true, sourceUrl: true, aiReadAt: true, aiResult: true, aiError: true },
     orderBy: [{ sourceItemId: "asc" }, { createdAt: "asc" }],
   });
   return NextResponse.json(docs);

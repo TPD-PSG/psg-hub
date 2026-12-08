@@ -1,5 +1,12 @@
 [
  {
+  "key": "venue-documents-ai-read",
+  "shippedAt": "2026-12-10T03:00:00Z",
+  "area": "productions",
+  "title": "Venue cells filled in from OneDrive files",
+  "summary": "Files copied from the OneDrive venue library are now read by AI when they're new or changed, and the details they state go into the venue: get-in and dock sizes, stage, flying, backstage, safety, address and contacts. The newest file wins, even over typed values, but a file only changes what it actually says. Each file on the Documents tab shows what it filled in."
+ },
+ {
   "key": "venue-document-types",
   "shippedAt": "2026-12-10T02:00:00Z",
   "area": "productions",

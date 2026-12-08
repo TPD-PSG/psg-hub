@@ -20,7 +20,7 @@ export const TECH_SPEC_SECTIONS: Record<string, string[]> = {
 
 // A flat list of {section, field, value} keeps the schema small (a fixed field per spec item is too big
 // for structured outputs); it's regrouped into sections afterwards.
-const TECH_SPEC_ENTRIES = {
+export const TECH_SPEC_ENTRIES = {
   type: "array",
   description: "One entry per technical detail the document gives",
   items: objectSchema({
@@ -30,7 +30,7 @@ const TECH_SPEC_ENTRIES = {
   }),
 };
 const TECH_SPECS_SCHEMA = objectSchema({ techSpecs: TECH_SPEC_ENTRIES });
-type SpecEntry = { section: string; field: string; value: string };
+export type SpecEntry = { section: string; field: string; value: string };
 
 const VENUE_SCHEMA = objectSchema({
   venue: objectSchema({
@@ -77,7 +77,7 @@ export function cleanTechSpecs(entries: SpecEntry[] | null | undefined): TechSpe
   return out;
 }
 
-const SPEC_INSTRUCTIONS = `For the technical specification, add one entry per detail the document gives, with the value as written (keep units, e.g. "10.5m", "16A"). Suggested fields for each section:
+export const SPEC_INSTRUCTIONS = `For the technical specification, add one entry per detail the document gives, with the value as written (keep units, e.g. "10.5m", "16A"). Suggested fields for each section:
 ${Object.entries(TECH_SPEC_SECTIONS).map(([sec, f]) => `- ${sec}: ${f.join(", ")}`).join("\n")}
 Use these names where they fit; use a short clear name for anything else worth recording. Skip anything the document doesn't cover. For venue details it doesn't give, use null.`;
 

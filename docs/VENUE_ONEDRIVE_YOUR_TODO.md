@@ -29,3 +29,16 @@ variables are needed (it uses the AZURE_* and CRON_SECRET variables already ther
 3. Venues it couldn't match: open the venue › Documents › **Pick folder**.
 4. The first copy runs straight away for a venue linked from its Documents tab, and within 30 minutes for the
    rest. Admin › Settings shows "Venue documents from OneDrive" with when it last ran.
+
+## 3. AI reading the files (nothing to set up)
+
+After each copy, AI reads new and changed files into the venues' cells. It uses the Anthropic key the Hub
+already has (ANTHROPIC_API_KEY in Railway). The first time, it works through the whole library a few
+dozen files per run, so it takes several hours to catch up; after that only changed files are read.
+
+- Cost: roughly 2p to 15p a file (a one-page drawing at the low end, a 20-page tech spec at the top), so
+  about £40–£100 once for the whole library (around 1,300 files), then pennies a week. Admin › Settings › System status shows
+  the spend under "venue-onedrive-read".
+- Check a few venues once it has run: each file on the Documents tab says what it filled. If a value is
+  wrong, fix the file in OneDrive (the newest file wins) or type over it; a typed value stays until a
+  newer file states something different.

@@ -23,7 +23,7 @@ type TechSpecs = {
   comms?: Record<string, string | null>;
   healthSafety?: Record<string, string | null>;
 };
-type VenueDoc = { id: number; name: string; mime: string; kind?: string; createdAt: string; sourceItemId?: string | null; sourceFolder?: string | null; sourceUrl?: string | null };
+type VenueDoc = { id: number; name: string; mime: string; kind?: string; createdAt: string; sourceItemId?: string | null; sourceFolder?: string | null; sourceUrl?: string | null; aiReadAt?: string | null; aiResult?: string | null; aiError?: string | null };
 // Drop-off details: Night Run and the Hub both edit these (shared venue directory, 6 Dec 2026)
 type DropOff = {
   loadingAddress: string | null; loadingPostcode: string | null; what3words: string | null; accessTimes: string | null;
@@ -840,6 +840,12 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                                   {DOC_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                                 </select>
                               </p>
+                              {doc.sourceItemId && (doc.aiResult || doc.aiError) && (
+                                <p className="text-xs mt-0.5" style={{ color: doc.aiError ? "#fbbf24" : "var(--psg-muted)" }}
+                                  title={doc.aiReadAt ? `Read ${new Date(doc.aiReadAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : undefined}>
+                                  {doc.aiError ? `AI couldn't read this: ${doc.aiError}` : `AI read: ${doc.aiResult}`}
+                                </p>
+                              )}
                             </div>
                             <a href={`/api/venue-documents/${doc.id}`} target="_blank" rel="noreferrer"
                               className="text-xs px-2.5 py-1 rounded font-medium shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"

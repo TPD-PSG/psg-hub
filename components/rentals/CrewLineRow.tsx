@@ -61,7 +61,11 @@ export default function CrewLineRow<C extends ChargeLike>({ c, rates, onChange, 
   return (
     <div className="flex flex-col gap-1.5 py-1.5" role="group" aria-label={`Crew line${crew.role ? `: ${crew.role}` : ""}`} style={{ borderBottom: "1px dashed var(--tws-line)" }}>
       <div className="flex gap-2 items-center flex-wrap">
-        <span className="text-xs font-bold px-1.5 py-0.5" style={{ background: "var(--tws-tint)" }}>Crew</span>
+        {/* "Crew", with its staffing box under it, left of the people */}
+        <span className="flex flex-col items-center gap-1 shrink-0" style={{ minWidth: 36 }}>
+          <span className="text-xs font-bold px-1.5 py-0.5" style={{ background: "var(--tws-tint)" }}>Crew</span>
+          <CapBox cap={cap} />
+        </span>
         <input aria-label="Crew people" style={{ ...input, width: 52 }} inputMode="numeric" value={crew.people} onChange={e => setCrew({ people: e.target.value })} title="How many people" />
         <span className="text-xs" style={muted}>×</span>
         <input aria-label="Crew role" list={listId} style={{ ...input, flex: 1, minWidth: 150 }} placeholder="Role, e.g. Stage crew" value={crew.role} onChange={e => setCrew({ role: e.target.value })} />
@@ -75,14 +79,12 @@ export default function CrewLineRow<C extends ChargeLike>({ c, rates, onChange, 
         {hourly ? (<>
           <label className="flex items-center gap-1 text-xs" style={muted}>£ an hour<input aria-label="Crew charge an hour" style={{ ...input, width: 70 }} inputMode="decimal" value={crew.rate} onChange={e => setCrew({ rate: e.target.value })} /></label>
           <label className="flex items-center gap-1 text-xs" style={muted}>pay an hour<input aria-label="Crew pay an hour" style={{ ...input, width: 70 }} inputMode="decimal" placeholder="0" value={crew.pay} onChange={e => setCrew({ pay: e.target.value })} /></label>
-          <span className="text-xs" style={muted}>{c.unitPrice ? `${gbp(Number(c.unitPrice))} a day each` : ""}</span>
         </>) : (<>
           <label className="flex items-center gap-1 text-xs" style={muted}>£ a day<input aria-label="Crew charge a day" style={{ ...input, width: 76 }} inputMode="decimal" value={c.unitPrice} onChange={e => onChange({ unitPrice: e.target.value } as Partial<C>)} /></label>
           <label className="flex items-center gap-1 text-xs" style={muted}>pay a day<input aria-label="Crew pay a day" style={{ ...input, width: 76 }} inputMode="decimal" placeholder="0" value={c.unitCost} onChange={e => onChange({ unitCost: e.target.value } as Partial<C>)} /></label>
         </>)}
         <span className="text-xs" style={muted} aria-label="Profit">{profit != null && amount ? `profit ${gbp(profit)} (${((profit / amount) * 100).toFixed(1)}%)` : ""}</span>
-        <span className="text-sm font-bold w-20 text-right">{gbp(amount)}</span>
-        <CapBox cap={cap} />
+        <span className="ml-auto text-sm font-bold text-right shrink-0" style={{ minWidth: 80 }}>{gbp(amount)}</span>
         <button type="button" onClick={onRemove} className="text-xs font-semibold px-1" style={{ color: "var(--tws-bad-ink)" }}>Remove</button>
       </div>
       {hourly && !hours && <p className="text-xs" style={{ color: "var(--tws-warn-ink)" }}>Give a start and finish time to charge by the hour.</p>}

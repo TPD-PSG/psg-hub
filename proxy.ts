@@ -39,6 +39,8 @@ const RULES: Rule[] = [
   { prefixes: ["/api/roadmap"], write: ["roadmap"] },
   { prefixes: ["/api/property"], write: ["property"] },
   { prefixes: ["/api/suppliers"], write: ["suppliers"] },
+  // Storage (9 Dec 2026): the container yard and inside spaces, PSG staff with Storage (the routes let only admins change the map)
+  { prefixes: ["/api/storage"], write: ["storage"], staff: true },
   { prefixes: ["/api/fun"], write: ["fun"] },
   // Ask Me Anything: the policy documents and the paid Q&A (clients don't have this module)
   { prefixes: ["/api/knowledge-docs"], write: ["ask"] },

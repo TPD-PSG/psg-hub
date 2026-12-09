@@ -37,6 +37,7 @@ const MODULES = [
   { key: "sales", label: "Sales" },
   { key: "marketing", label: "Marketing" },
   { key: "suppliers", label: "Suppliers" }, // the Supplier register (9 Dec 2026: was checked but had no tick box)
+  { key: "storage", label: "Storage" }, // the container yard and inside storage (9 Dec 2026)
   { key: "ask", label: "Ask the Hub" },
   { key: "roadmap", label: "Roadmap" },
   { key: "fun", label: "Fun Corner" },

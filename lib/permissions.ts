@@ -28,7 +28,7 @@ const FREELANCER_MODULES = new Set(["productions", "venues", "tasks", "suppliers
 export const CREW_PERMS = JSON.stringify({ modules: [], allProductions: false, entityIds: [] });
 
 export function parsePerms(raw: string | null | undefined): UserPerms {
-  if (!raw) return { modules: ["bd", "productions", "crew", "venues", "tasks", "property", "finance", "sales", "marketing", "roadmap", "suppliers", "fun", "ask"], allProductions: true };
+  if (!raw) return { modules: ["bd", "productions", "crew", "venues", "tasks", "property", "finance", "sales", "marketing", "roadmap", "suppliers", "storage", "fun", "ask"], allProductions: true };
   try { return JSON.parse(raw); } catch { return { modules: [], allProductions: false }; }
 }
 

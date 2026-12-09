@@ -6371,3 +6371,24 @@ model VenueFitNote {
 
   @@index([venueId])
 }
+
+// Storage, stage 1 (9 Dec 2026): PSG's container yard and the inside spaces in Unit 2, on a site map.
+// A container sitting on another has stackedOnId set to the one below (two high at most); the top one
+// is a "high unit". Planned plots are spaces not there yet. Map position is in map units (1000 × 620).
+model StorageSpace {
+  id             Int            @id @default(autoincrement())
+  code           String         @unique // C01, IN-1, P01
+  kind           String         // container20 | container40 | bay | racking | cage
+  x              Int            @default(0)
+  y              Int            @default(0)
+  turned         Boolean        @default(false) // containers drawn end-on (upright on the map)
+  planned        Boolean        @default(false)
+  outOfUse       Boolean        @default(false)
+  outOfUseReason String?
+  notes          String?
+  stackedOnId    Int?           @unique
+  stackedOn      StorageSpace?  @relation("StorageStack", fields: [stackedOnId], references: [id], onDelete: SetNull)
+  onTop          StorageSpace?  @relation("StorageStack")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}

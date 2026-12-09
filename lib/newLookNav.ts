@@ -48,6 +48,9 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
       show: (v, can) => can("finance") },
   ] },
   { label: "Company", items: [
+    // Storage (build plan, 9 Dec 2026): PSG's container yard and inside storage, its own section
+    { key: "storage", label: "Storage", href: "/storage", icon: "Container", match: ["/storage"], keywords: ["containers", "yard", "storage", "site map", "bays", "racking", "cage"],
+      subs: [{ label: "Site map", href: "/storage", keywords: ["yard plan", "containers", "inside spaces"] }], show: (v, can) => staff(v) && can("storage") },
     { key: "operations", label: "Operations", href: "/property", icon: "Wrench", match: ["/property", "/suppliers", "/health-safety", "/compliance"],
       subs: [{ label: "Cockshute Industrial Estate", href: "/property", keywords: ["property", "estate"] }, { label: "Health and safety", href: "/health-safety", keywords: ["incidents", "riddor"] }, { label: "Compliance register", href: "/compliance", keywords: ["insurance", "accreditations"] }, { label: "Supplier register", href: "/suppliers", keywords: ["suppliers"] }],
       show: (v, can) => can("property") || can("suppliers") || staff(v),

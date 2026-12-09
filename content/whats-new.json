@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-site-map",
+  "shippedAt": "2026-12-11T01:00:00Z",
+  "area": "storage",
+  "title": "Storage: the yard and Unit 2 on a site map",
+  "summary": "A new Storage section shows every container in the yard and every bay, racking run and cage inside Unit 2 on a site map. Click a space to see it. Admins can press Arrange the map to drag spaces, the building and the planned area into place, turn a container end-on, stack one container on another (two high, shown with a ×2 badge) and add planned plots for the containers still to come. To give someone Storage, tick it in Admin › Users. Bookings come next."
+ },
+ {
   "key": "phone-app-tws",
   "shippedAt": "2026-12-11T00:30:00Z",
   "area": "tws",

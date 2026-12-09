@@ -112,7 +112,7 @@ export async function appDeviceFromRequest(req: Request): Promise<AppDeviceSessi
   return token ? sessionForAppToken(token) : null;
 }
 
-const MODULES = ["bd", "productions", "crew", "venues", "tasks", "property", "finance", "sales", "marketing", "roadmap", "suppliers", "fun", "ask"];
+const MODULES = ["bd", "productions", "crew", "venues", "tasks", "property", "finance", "sales", "marketing", "roadmap", "suppliers", "storage", "fun", "ask"];
 
 /** What the app needs to know about the signed-in person to build its tabs. */
 export async function appMe(userId: number, thisApp: AppName | null) {

@@ -17,11 +17,16 @@ store accounts are approved (step 1).
   account with access to the Play Console and upload its key to Expo (`npx eas-cli credentials`,
   Android › Google Service Account). Don't put the key file in the repo or in OneDrive.
 
-**Decide (Apple):** the apps are for PSG's own staff, crew and freelancers, with no way to sign up.
-Apple often turns such apps down on the open App Store (guideline 3.2) and asks for **Unlisted app
-distribution** instead: the app is in the store but can't be searched for, and people install it
-from a link. Recommended: ask for unlisted distribution (a form on Apple's developer site, after the
-first version is uploaded). Google Play has no such rule; a normal listing is fine there.
+**Apple: unlisted distribution (Toby, 9 Dec 2026).** The apps are only for PSG's own staff, crew and
+freelancers, with no way to sign up, so both go out as **unlisted apps**: in the App Store but not in
+search, browse or charts, installed from a direct link. Steps:
+1. Upload the first version and send it for review as normal (step 3 onwards).
+2. On Apple's developer site, fill in the **Unlisted App Distribution** request form for each app
+   (say it's for PSG's own staff, crew and freelancers, who sign in with their Hub login).
+3. Once Apple agrees and the app is published, copy each app's App Store link and share it (email,
+   WhatsApp, a QR code in the workshop, or in the Hub). Updates then arrive like any other app.
+
+Google Play: a normal listing (no such rule there).
 
 ## 2. Expo (the build service): once
 

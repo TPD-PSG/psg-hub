@@ -50,11 +50,12 @@ const config: ExpoConfig = {
     ["expo-local-authentication", { faceIDPermission: `${V.name} uses Face ID to unlock without signing in again.` }],
     ["expo-notifications", { color: V.notifyColor }],
     ["expo-image-picker", {
-      cameraPermission: `${V.name} uses the camera to photograph receipts, certificates and tickets.`,
+      cameraPermission: `${V.name} uses the camera to photograph receipts, invoices, certificates and tickets.`,
       photosPermission: `${V.name} lets you choose a photo of a receipt, certificate or ticket.`,
     }],
     ["expo-location", { locationWhenInUsePermission: `${V.name} records where you are when you clock in and out, so the PM can see you were on site. You can still clock in if you say no.` }],
     "expo-document-picker",
+    ["expo-camera", { cameraPermission: `${V.name} uses the camera to scan kit barcodes and photograph invoices.`, recordAudioAndroid: false }],
     ["expo-splash-screen", { image: `./assets/${variant}-splash.png`, imageWidth: 220, resizeMode: "contain", backgroundColor: V.splashBg }],
   ],
   extra: {

@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-office",
+  "shippedAt": "2026-12-10T23:30:00Z",
+  "area": "hub",
+  "title": "PSG Hub phone app: office tools under More",
+  "summary": "Under More in the PSG Hub app: Ask the Hub, Contacts (find anyone your Hub areas allow and call or email them), Meetings (fixed meeting polls with Join on Teams or Zoom, and polls waiting for your vote), Snap a supplier invoice (photograph it and the invoice reader puts it on a show's budget, as Attach invoice does), Scan a hire out or in with the camera, and Marketing sign-off (approve or send back this week's posts, approve press releases and newsletters)."
+ },
+ {
   "key": "home-needs-you-empty",
   "shippedAt": "2026-12-10T23:00:00Z",
   "area": "hub",

@@ -1,5 +1,5 @@
-import { TabHeader, Body, Card, H2, Label, Row, T } from "@/components/ui";
-import { Coming } from "@/components/Coming";
+import { TabHeader, Body, Card, H2, Row, T } from "@/components/ui";
+import { TwsToday } from "@/components/TwsToday";
 import { CrewToday } from "@/components/CrewToday";
 import { StaffToday } from "@/components/StaffToday";
 import { router } from "expo-router";
@@ -22,10 +22,7 @@ export default function Today() {
           <T muted>You&apos;re signed in to {APP === "tws" ? "TWS Hub" : "PSG Hub"} on this phone. Notifications from the Hub come here too.</T>
         </Card>
         {APP === "tws" ? (
-          <>
-            <Label>Coming next</Label>
-            <Coming title="Your day in the workshop" stage="stage 8" items={["Clock in and out", "Your work today and the pieces you're on", "Refreshers and checks due"]} />
-          </>
+          <TwsToday />
         ) : isCrewLogin(me) ? <CrewToday /> : <StaffToday />}
         <Card>
           <Row icon="bell" title="Notifications" sub="Everything the Hub has sent you" onPress={() => router.push("/inbox")} />

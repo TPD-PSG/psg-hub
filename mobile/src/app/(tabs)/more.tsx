@@ -1,9 +1,11 @@
 import { router } from "expo-router";
 import { TabHeader, Body, Card, Divider, Label, Row } from "@/components/ui";
-import { Coming } from "@/components/Coming";
 import { APP } from "@/lib/variant";
+import { useMe } from "@/lib/session";
+import { isStaff } from "@/lib/tws";
 
 export default function More() {
+  const staff = isStaff(useMe());
   return (
     <>
       <TabHeader title="More" />
@@ -24,8 +26,27 @@ export default function More() {
         )}
         {APP === "tws" ? (
           <>
-            <Label>Coming next</Label>
-            <Coming title="The workshop" stage="stage 8" items={["Planner, loading and samples", "Safety checks and incidents", "Clock in, expenses and holiday", "Staffing, days worked and invoices"]} />
+            <Label>The workshop</Label>
+            <Card>
+              <Row icon="clock" title="Clock in" sub="In and out on a build, and who's in now" onPress={() => router.push("/tws/clock")} />
+              <Divider />
+              <Row icon="shield" title="Safety" sub="Your inductions and pre-use machine checks" onPress={() => router.push("/tws/safety")} />
+              <Divider />
+              <Row icon="alert-octagon" title="Report an incident" sub="Accident, near miss or damage" onPress={() => router.push("/tws/incident")} />
+              {staff && (<><Divider /><Row icon="calendar" title="Who's in" sub="The workshop's people, week by week" onPress={() => router.push("/tws/planner")} /></>)}
+            </Card>
+            <Label>Days and pay</Label>
+            <Card>
+              <Row icon="check-square" title="Confirm days" sub="Days worked, for build leads and managers" onPress={() => router.push("/tws/confirm")} />
+              {staff && (<><Divider /><Row icon="file-text" title="Freelancer invoices" sub="Approve or send back" onPress={() => router.push("/tws/invoices")} /></>)}
+              {!staff && (<>
+                <Divider />
+                <Row icon="briefcase" title="Workshop offers" sub="Builds offered to you, week by week" onPress={() => router.push("/tws/offers")} />
+                <Divider />
+                <Row icon="credit-card" title="Pay and invoices" sub="Confirmed days, make an invoice" onPress={() => router.push("/tws/pay")} />
+              </>)}
+              {staff && (<><Divider /><Row icon="sun" title="Holiday" sub="Days left, book time off, your requests" onPress={() => router.push("/holiday")} /></>)}
+            </Card>
           </>
         ) : (
           <>

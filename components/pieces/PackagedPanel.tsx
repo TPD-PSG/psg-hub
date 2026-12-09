@@ -100,7 +100,7 @@ export default function PackagedPanel({ jobId, labelsBase, onChange }: { jobId: 
         {data.pieces.map(p => {
           const isOpen = open === p.id, k = p.pkg, locked = !!k?.completedAt;
           return (
-            <li key={p.id} className="py-3 flex flex-col gap-2" style={{ borderBottom: "1px solid var(--tws-line)" }}>
+            <li key={p.id} id={`part-${p.id}`} className="py-3 flex flex-col gap-2" style={{ borderBottom: "1px solid var(--tws-line)" }}>
               <button type="button" onClick={() => toggle(p)} aria-expanded={isOpen} className="flex flex-wrap justify-between gap-2 text-left">
                 <span className="font-semibold">{k?.itemNumber ? <span style={muted}>#{k.itemNumber} </span> : null}{p.label}{k?.packed ? <span className="font-normal" style={muted}> · {k.packed}</span> : null}</span>
                 <span className="flex gap-1.5 flex-wrap">

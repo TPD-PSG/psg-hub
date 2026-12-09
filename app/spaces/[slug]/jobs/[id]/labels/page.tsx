@@ -5,6 +5,9 @@
 // ?pieces=1,2 for some pieces (else every piece with packaging). One label per piece.
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import QRCode from "qrcode";
+import { partLabelUrl } from "@/lib/twsAppCore";
 import { workerFor } from "@/lib/pieceServer";
 import { packagesView } from "@/lib/packageServer";
 import { labelFor, labelSize, LABEL_SIZES, type LabelInfo } from "@/lib/packaging";
@@ -15,7 +18,7 @@ export const metadata = { title: "Scenery labels" };
 
 const RED = "#d40000", INK = "#000";
 
-function Label({ l, u, artworkUrl, logoUrl, workshop }: { l: LabelInfo; u: number; artworkUrl: string | null; logoUrl: string | null; workshop: string | null }) {
+function Label({ l, u, artworkUrl, logoUrl, workshop, qr }: { l: LabelInfo; u: number; artworkUrl: string | null; logoUrl: string | null; workshop: string | null; qr: string | null }) {
   const mm = (n: number) => `${(n * u).toFixed(2)}mm`;
   const line = `${mm(0.6)} solid ${INK}`;
   const pieceSize = Math.min(34, Math.max(12, 520 / Math.max(l.piece.length, 6)));
@@ -35,8 +38,11 @@ function Label({ l, u, artworkUrl, logoUrl, workshop }: { l: LabelInfo; u: numbe
         </div>
       </div>
       <div style={{ ...cell, alignItems: "center", textAlign: "center", position: "relative" }}>
-        <strong style={{ fontSize: mm(pieceSize), lineHeight: 1.05, fontWeight: 900, overflowWrap: "anywhere" }}>{l.piece}</strong>
+        <strong style={{ fontSize: mm(pieceSize), lineHeight: 1.05, fontWeight: 900, overflowWrap: "anywhere", padding: qr ? `0 ${mm(38)}` : undefined }}>{l.piece}</strong>
         {l.itemNumber && <span style={{ ...small, position: "absolute", right: mm(3), bottom: mm(2) }}>ITEM {l.itemNumber}</span>}
+        {/* Scan it with the TWS Hub app to see the piece and mark it loaded (phone apps stage 8) */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- a QR code drawn on the server */}
+        {qr && <img src={qr} alt="QR code" style={{ position: "absolute", left: mm(3), top: "50%", transform: "translateY(-50%)", width: mm(34), height: mm(34) }} />}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "40% 35% 25%" }}>
         <div style={cell}>
@@ -69,7 +75,12 @@ export default async function SceneryLabelsPage({ params, searchParams }: { para
   const want = sp.pieces ? new Set(sp.pieces.split(",").map(Number).filter(Boolean)) : null;
   const pieces = data.pieces.filter(p => p.pkg && (!want || want.has(p.id)));
   const job = { title: data.label?.title ?? w.job.title, subtitle: data.label?.subtitle ?? null };
-  const labels = pieces.map(p => ({ l: labelFor(job, { label: p.label, weightKg: p.pkg!.weightKg, weightNote: p.pkg!.weightNote, loadingPosition: p.pkg!.loadingPosition, trailer: p.pkg!.trailer, itemNumber: p.pkg!.itemNumber }), key: String(p.id) }));
+  const h = await headers();
+  const base = process.env.NEXTAUTH_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  const labels = await Promise.all(pieces.map(async p => ({
+    l: labelFor(job, { label: p.label, weightKg: p.pkg!.weightKg, weightNote: p.pkg!.weightNote, loadingPosition: p.pkg!.loadingPosition, trailer: p.pkg!.trailer, itemNumber: p.pkg!.itemNumber }), key: String(p.id),
+    qr: await QRCode.toDataURL(partLabelUrl(base, slug, w.job.id, p.id), { margin: 0, width: 300 }).catch(() => null),
+  })));
   // A4 landscape is 297×210mm (287×200 inside a 5mm margin); 100×150mm scales the same layout down
   // (the small size scales by whichever of width or height is tighter: 146×96mm inside its margins)
   const u = size === "a4" ? 1 : Math.min(146 / 287, 96 / 200);
@@ -89,7 +100,7 @@ export default async function SceneryLabelsPage({ params, searchParams }: { para
       </header>
       <div className="tws-scenery-sheet px-4 sm:px-10 py-6 flex flex-col gap-6 print:p-0" style={{ overflowX: "auto" }}>
         {labels.length === 0 ? <p className="text-sm" style={muted}>No pieces with packaging details yet: add them on the Packaged stage.</p>
-          : labels.map(({ l, key }) => <Label key={key} l={l} u={u} artworkUrl={data.label?.artworkUrl ?? null} logoUrl={data.label?.logoUrl ?? null} workshop={data.label?.workshop ?? null} />)}
+          : labels.map(({ l, key, qr }) => <Label key={key} l={l} u={u} qr={qr} artworkUrl={data.label?.artworkUrl ?? null} logoUrl={data.label?.logoUrl ?? null} workshop={data.label?.workshop ?? null} />)}
       </div>
     </>
   );

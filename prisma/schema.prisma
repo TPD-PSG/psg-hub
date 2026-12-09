@@ -3671,12 +3671,32 @@ model Machine {
   outOfUseAt      DateTime? // taken out of use by hand (broken, lost…); a failed check also counts
   outOfUseNote    String?
   checks          EquipmentCheck[]
+  // Operator pre-use checks (phone apps stage 8, 9 Dec 2026): a short list anyone inducted ticks before use
+  useChecks       String             @default("[]") // JSON array of check lines
+  useCheckEvery   String? // "day" | "week" | null (no operator check)
+  useCheckRecords MachineUseCheck[]
   createdAt       DateTime           @default(now())
   trainers        MachineTrainer[]
   inductions      MachineInduction[]
   parts           BuildPartMachine[]
 
   @@index([entityId])
+}
+
+// An operator's pre-use check (phone apps stage 8, 9 Dec 2026). A fail takes the machine out of use
+// until someone records a pass.
+model MachineUseCheck {
+  id        Int      @id @default(autoincrement())
+  machineId Int
+  machine   Machine  @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  userId    Int?
+  name      String
+  passed    Boolean
+  failed    String   @default("[]") // JSON array of the check lines that failed
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([machineId, createdAt])
 }
 
 model MachineTrainer {

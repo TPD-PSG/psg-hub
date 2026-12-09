@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-tws",
+  "shippedAt": "2026-12-11T00:30:00Z",
+  "area": "tws",
+  "title": "TWS Hub phone app: the workshop on your phone",
+  "summary": "The TWS Hub app now has Today, My work (your pieces, with drawings, machines, department checks, problems and snags, and Mark done), Builds (each build's 11 stages and who's on it, samples and loading) and Scan. Everyone on a build clocks themselves in and out on the phone, freelancers too, and Who's in shows everyone; a freelancer's pay is still the days their lead confirms. Scenery labels now carry a QR code: scan it to see the piece's weight and loading position and mark it loaded (reprint older labels to get one). Machines can have a daily or weekly pre-use check that anyone inducted does on the phone: a fail takes the machine out of use and tells workshop staff, and a pass puts it back. Build leads, freelancers included, confirm their own department's days; managers approve freelancer invoices; freelancers answer workshop offers and make their invoices."
+ },
+ {
   "key": "users-suppliers-ask-ticks",
   "shippedAt": "2026-12-11T00:00:00Z",
   "area": "admin",

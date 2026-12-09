@@ -7,7 +7,7 @@ paths: /crew, /crew-app
 ---
 This is the guide to send freelancers: people paid a day rate and invoicing against a PO for each job. It's written for them, in the words and buttons they see in the crew app. For the other kind of worker, see [Crew app: guide for crew](/help/crew-app-crew).
 
-**[Download it as a PDF to send](/guides/psg-crew-app-guide-for-freelancers.pdf)** (6 pages, A4).
+**[Download it as a PDF to send](/guides/psg-crew-app-guide-for-freelancers.pdf)** (7 pages, A4).
 
 ## Getting into the app
 
@@ -30,6 +30,8 @@ Four tabs run along the bottom of the app:
 - **Me**: Your details, insurance, bank details, tickets and days you can't work.
 
 ## Getting offered work
+
+**Asked if you're free?** Before picking anyone, the office may email to ask. The subject starts **Are you free?** with the role and job. The button opens a page (no sign-in) showing the job, where it is and its days. Tick the days you can do (**All** or **None** to save time), add a note if you like, and press **Send**. Nothing's booked yet: if they want you, you'll get a pencil or booking as normal. You can **Change my answer** on the same page until the days have passed. Keeping your **days you can't work** up to date in **Me** helps too: the office sees them when picking.
 
 When the office picks you for a job you get an email. The subject tells you what it is:
 
@@ -98,7 +100,9 @@ Days are counted from the booked times. A day with no times booked counts as a f
 
 ## Your purchase orders
 
-When you're confirmed on a job, a PO is raised for you automatically: one per job, with a line for each day. If your days change, the PO is updated, and if you're taken off the job it's cancelled.
+Each job gets its own PO, with a line for each day. The office raises it, sometimes before confirming you, and our Finance team approves it. You'll see it, and get a message with its number, once it's approved. If your days change, the PO is updated (and approved again), and if you're taken off the job it's cancelled.
+
+**No PO yet?** If you've been confirmed but there's no PO in Earnings, it's still waiting for Finance. Don't invoice until it shows: you can only invoice against an approved PO.
 
 Find your POs in **Earnings** under **Your purchase orders**. Each shows its number, the job, the total and how much is left to invoice. Tap **The days on it** to see the lines.
 

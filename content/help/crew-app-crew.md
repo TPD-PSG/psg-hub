@@ -31,6 +31,8 @@ Four tabs run along the bottom of the app:
 
 ## Getting offered work
 
+**Asked if you're free?** Before picking anyone, the office may email to ask. The subject starts **Are you free?** with the role and job. The button opens a page (no sign-in) showing the job, where it is and its days. Tick the days you can do (**All** or **None** to save time), add a note if you like, and press **Send**. Nothing's booked yet: if they want you, you'll get a pencil or booking as normal. You can **Change my answer** on the same page until the days have passed. Keeping your **days you can't work** up to date in **Me** helps too: the office sees them when picking.
+
 When the office picks you for a job you get an email. The subject tells you what it is:
 
 - **Pencilled:** They'd like to hold you for those dates. Not confirmed yet. The button: **Say if you can hold the dates**.

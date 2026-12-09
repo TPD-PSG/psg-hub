@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-no-clashes-badge",
+  "shippedAt": "2026-12-10T14:00:00Z",
+  "area": "quotes_crew",
+  "title": "\"Free\" on Pick people is now \"No clashes\"",
+  "summary": "When you pick crew, the green badge used to say Free. It only ever meant nothing in the Hub has them busy those days (no other booking, show or crew job, and no days they've blocked out); it can't see work they've taken elsewhere. It now says No clashes. To hear it from them, tick them and press Ask if free."
+ },
+ {
   "key": "finance-purchase-orders",
   "shippedAt": "2026-12-10T13:00:00Z",
   "area": "finance",

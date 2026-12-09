@@ -105,7 +105,7 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
         <button onClick={onClose} className="text-xs" style={muted}>Close</button>
       </div>
       {list?.needs && <p className="text-xs m-0 text-amber-300">Needs {list.needs.skill}, {LEVELS[list.needs.min]} or above. People rated lower can&apos;t be booked unless someone named on the Skills list books them anyway, with a reason.</p>}
-      {list && list.days.length > 0 && <p className="text-xs m-0" style={muted}>Checked against {list.days.map(day).join(", ")}. Free and doing the role come first. Tick people to ask if they&apos;re free before you pick.</p>}
+      {list && list.days.length > 0 && <p className="text-xs m-0" style={muted}>Checked against {list.days.map(day).join(", ")}. People with no clashes who do the role come first. <strong>No clashes</strong> only means nothing in the Hub has them busy: tick people and press <strong>Ask if free</strong> to hear it from them.</p>}
       {asking.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded border p-2" style={{ borderColor: "var(--psg-card-border)" }}>
           <input value={askNote} onChange={e => setAskNote(e.target.value)} maxLength={500} placeholder="Note for them (optional)" aria-label="Note for the people asked" className={`${inp} flex-1 min-w-[10rem]`} style={field} />
@@ -136,7 +136,7 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
               <span className="text-white text-sm font-semibold">{c.name}</span> <span className="text-xs" style={muted}>{TYPE[c.type] ?? c.type}{c.discipline ? ` · ${c.discipline}` : ""}</span>
               <div className="flex flex-wrap gap-1 mt-1 text-[11px]">
                 {c.avail && availBadge(c.avail)}
-                {c.free && !(c.avail?.free && !c.avail.free.length) ? <span className="px-1.5 rounded bg-green-900/50 text-green-300" title="Nothing else on in the Hub for these days">Free</span> : null}
+                {c.free && !(c.avail?.free && !c.avail.free.length) ? <span className="px-1.5 rounded bg-green-900/50 text-green-300" title="Nothing in the Hub clashes on these days: no other booking, show or blocked-out day. It doesn't mean they've said yes; Ask if free to check.">No clashes</span> : null}
                 {c.rating?.avg != null && <span className="px-1.5 rounded bg-white/10 text-yellow-300" title="Average rating">{ratingBadge(c.rating.avg, c.rating.count)}</span>}
                 {c.skill && list?.needs && (c.skill.ok
                   ? <span className="px-1.5 rounded bg-green-900/50 text-green-300">{list.needs.skill}: {LEVELS[c.skill.level]}</span>

@@ -6023,6 +6023,10 @@ model CrewClock {
   briefingText  String?
   briefingName  String?
   briefingAt    DateTime?
+  // Phone apps stage 3 (9 Dec 2026): pressed with no signal and sent later. inAt/outAt are when they
+  // pressed; these are when the Hub got it (null: sent straight away).
+  inSentAt      DateTime?
+  outSentAt     DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 

@@ -49,3 +49,46 @@ export async function myStays(pickId: number): Promise<MyStay[]> {
   return myStayViews(await prisma.crewStay.findMany({ where: { pickId }, ...STAYS_INCLUDE }));
 }
 
+
+/**
+ * Phone apps stage 3, "Your stay" (9 Dec 2026): someone's own hotel stays that haven't ended, across
+ * their bookings. Each with the hotel, dates, ref, breakfast, van parking, office notes, who booked it
+ * (the client, or us) and who else from the crew is at the same hotel on overlapping nights (names and
+ * roles only). No rates or costs. Booking cancelled, or their place declined or released: not shown.
+ */
+export async function myUpcomingStays(crewId: number, todayRaw?: string) {
+  const today = todayRaw ?? new Date().toISOString().slice(0, 10);
+  const rows = await prisma.crewStay.findMany({
+    where: { checkOut: { gte: new Date(`${today}T00:00:00Z`) }, pick: { crewId, status: { notIn: ["declined", "released", "quote"] }, plan: { isTemplate: false, status: { not: "cancelled" } } } },
+    orderBy: { checkIn: "asc" }, take: 60,
+    select: {
+      id: true, pickId: true, checkIn: true, checkOut: true, bookingRef: true,
+      pick: { select: { roleId: true, plan: { select: { name: true, content: true, entity: { select: { name: true } } } } } },
+      accommodation: {
+        select: {
+          hotelName: true, breakfast: true, vanParking: true, notes: true, paidBy: true, hotel: { select: HOTEL_SELECT },
+          stays: { select: { pickId: true, checkIn: true, checkOut: true, pick: { select: { roleId: true, status: true, ...PICK_INCLUDE } } } },
+        },
+      },
+    },
+  });
+  return rows.map(s => {
+    const a = s.accommodation, plan = readPlan(s.pick.plan.content), ci = day(s.checkIn), co = day(s.checkOut);
+    const roleOf = (id: string) => plan.roles.find(r => r.id === id)?.role ?? "Crew";
+    const seen = new Set<number>();
+    const others = a.stays
+      .filter(o => o.pickId !== s.pickId && !["declined", "released"].includes(o.pick.status) && o.checkIn < s.checkOut && o.checkOut > s.checkIn)
+      .filter(o => !seen.has(o.pickId) && !!seen.add(o.pickId))
+      .map(o => ({ name: pickName(o.pick), role: roleOf(o.pick.roleId) }))
+      .sort((x, y) => x.name.localeCompare(y.name));
+    const company = s.pick.plan.entity?.name ?? "Production Solutions Group";
+    return {
+      id: s.id, pickId: s.pickId, job: s.pick.plan.name, role: roleOf(s.pick.roleId),
+      hotel: a.hotel?.name ?? a.hotelName, address: joinAddress(a.hotel), phone: a.hotel?.phone ?? null,
+      checkIn: ci, checkOut: co, nights: nights(ci, co), ref: s.bookingRef,
+      breakfast: a.breakfast, vanParking: a.vanParking, notes: a.notes,
+      bookedBy: a.paidBy === "client" ? "The client" : a.paidBy === "us" ? company : null,
+      others,
+    };
+  });
+}

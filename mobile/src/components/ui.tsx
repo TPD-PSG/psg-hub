@@ -192,6 +192,24 @@ export function DateField({ label, value, onChange, minimum }: { label: string; 
   );
 }
 
+/** A time of day, picked from the phone's own clock. Value is HH:MM or "". */
+export function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const asDate = () => { const d = new Date(); const [h, m] = (value || "09:00").split(":").map(Number); d.setHours(h, m, 0, 0); return d; };
+  return (
+    <View style={{ gap: 6, flex: 1 }}>
+      <Text style={{ color: t.muted, fontSize: 13, fontWeight: "700" }}>{label}</Text>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={`${label}: ${value || "choose a time"}`} style={[s.input, { justifyContent: "center" }]}>
+        <Text style={{ color: value ? t.text : t.muted, fontSize: 16 }}>{value || "Choose"}</Text>
+      </Pressable>
+      {open && (
+        <DateTimePicker value={asDate()} mode="time" is24Hour display={Platform.OS === "ios" ? "spinner" : "default"}
+          onChange={(e, d) => { if (Platform.OS !== "ios") setOpen(false); if (e.type === "set" && d) onChange(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`); }} />
+      )}
+    </View>
+  );
+}
+
 export function Toggle({ label, sub, value, onChange, disabled }: { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <View style={[s.row, { opacity: disabled ? 0.6 : 1 }]}>

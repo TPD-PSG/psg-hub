@@ -1,5 +1,6 @@
 import { TabHeader, Body, Card, H2, Label, Row, T } from "@/components/ui";
 import { Coming } from "@/components/Coming";
+import { CrewToday } from "@/components/CrewToday";
 import { router } from "expo-router";
 import { useMe } from "@/lib/session";
 import { isCrewLogin } from "@/lib/tabs";
@@ -19,12 +20,10 @@ export default function Today() {
           <H2>{hello}</H2>
           <T muted>You&apos;re signed in to {APP === "tws" ? "TWS Hub" : "PSG Hub"} on this phone. Notifications from the Hub come here too.</T>
         </Card>
-        <Label>Coming next</Label>
+        {APP !== "tws" && isCrewLogin(me) ? <CrewToday /> : <Label>Coming next</Label>}
         {APP === "tws" ? (
           <Coming title="Your day in the workshop" stage="stage 8" items={["Clock in and out", "Your work today and the pieces you're on", "Refreshers and checks due"]} />
-        ) : isCrewLogin(me) ? (
-          <Coming title="Your shifts and offers" stage="stage 3" items={["Are you free? Tick the days you can do", "Your next shift and clocking in", "Where you're staying"]} />
-        ) : (
+        ) : isCrewLogin(me) ? null : (
           <Coming title="What needs you today" stage="stage 5" items={["Things to approve, places to fill, times to confirm", "Today's crew and hires"]} />
         )}
         <Card>

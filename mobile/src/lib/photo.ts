@@ -1,11 +1,12 @@
 import { Alert } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 
 export type Photo = { uri: string; name: string; type: string };
 
-/** Take a photo, or choose one from the phone (a receipt, certificate or ticket). */
-export function pickPhoto(): Promise<Photo | null> {
+/** Take a photo, or choose one from the phone (a receipt, certificate or ticket). pdf: also offer a PDF from Files. */
+export function pickPhoto(pdf = false): Promise<Photo | null> {
   return new Promise((resolve) => {
     const go = async (camera: boolean) => {
       const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -18,6 +19,11 @@ export function pickPhoto(): Promise<Photo | null> {
     Alert.alert("Add a photo", undefined, [
       { text: "Take a photo", onPress: () => go(true) },
       { text: "Choose from photos", onPress: () => go(false) },
+      ...(pdf ? [{ text: "Choose a PDF", onPress: async () => {
+        const r = await DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true }).catch(() => null);
+        const a = r && !r.canceled ? r.assets[0] : null;
+        resolve(a ? { uri: a.uri, name: a.name, type: a.mimeType ?? "application/pdf" } : null);
+      } }] : []),
       { text: "Cancel", style: "cancel", onPress: () => resolve(null) },
     ]);
   });

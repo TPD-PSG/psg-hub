@@ -14,7 +14,7 @@ import { standardBriefing } from "@/lib/crewPay";
 
 /** Places that can clock in: booked and sent, not yet signed off for pay. */
 const CLOCKABLE = ["confirmed", "sheet_sent"];
-export const CLOCK_SELECT = { date: true, inTime: true, outTime: true, inNoLocation: true, outNoLocation: true, inLat: true, inLng: true, outLat: true, outLng: true, briefingName: true, briefingAt: true, briefingText: true } as const;
+export const CLOCK_SELECT = { date: true, inTime: true, outTime: true, inNoLocation: true, outNoLocation: true, inLat: true, inLng: true, outLat: true, outLng: true, briefingName: true, briefingAt: true, briefingText: true, inSentAt: true, outSentAt: true } as const;
 
 /** Someone's days on a place, with the booked times (for the clock). */
 const daysOf = (content: PlanContent, roleId: string, dayIds: string[]) =>
@@ -29,7 +29,7 @@ export function clockView(k: { status: string; roleId: string; dayIds: string; p
 }
 
 /** Clock in or out on one of their own places. */
-export async function clock(crewId: number, pickId: number, action: "in" | "out", where: ReturnType<typeof readWhere>, at = new Date(), signOff?: unknown) {
+export async function clock(crewId: number, pickId: number, action: "in" | "out", where: ReturnType<typeof readWhere>, at = new Date(), signOff?: unknown, sentAt: Date | null = null) {
   const k = await prisma.crewPlanPick.findFirst({
     where: { id: pickId, crewId, plan: { isTemplate: false } },
     select: { id: true, status: true, roleId: true, dayIds: true, plan: { select: { status: true, content: true, briefing: true } }, clocks: { select: { id: true, ...CLOCK_SELECT } }, times: { select: { date: true, status: true } } },
@@ -48,11 +48,11 @@ export async function clock(crewId: number, pickId: number, action: "in" | "out"
       if ("error" in s) return { error: s.error, status: 400, briefing };
       signed = { briefingText: briefing, briefingName: s.name, briefingAt: at };
     }
-    await prisma.crewClock.create({ data: { pickId: k.id, date: state.date, inAt: at, inTime: now.time, inLat: where.lat, inLng: where.lng, inAccuracy: where.accuracy, inNoLocation: where.noLocation, ...signed } });
+    await prisma.crewClock.create({ data: { pickId: k.id, date: state.date, inAt: at, inTime: now.time, inLat: where.lat, inLng: where.lng, inAccuracy: where.accuracy, inNoLocation: where.noLocation, inSentAt: sentAt, ...signed } });
   } else {
     if (!state.canOut) return { error: state.inTime ? "You've already clocked out" : "Clock in first", status: 400 };
     const c = k.clocks.find(x => x.date === state.date)!;
-    await prisma.crewClock.update({ where: { id: c.id }, data: { outAt: at, outTime: now.time, outLat: where.lat, outLng: where.lng, outAccuracy: where.accuracy, outNoLocation: where.noLocation } });
+    await prisma.crewClock.update({ where: { id: c.id }, data: { outAt: at, outTime: now.time, outLat: where.lat, outLng: where.lng, outAccuracy: where.accuracy, outNoLocation: where.noLocation, outSentAt: sentAt } });
     // Their worked times from the clock, for the PM to confirm (not over a day the PM has confirmed)
     const day = content.days.find(d => d.id === state.dayId);
     const worked = workedFromClock(day ? bookedTimes(content, k.roleId, day.id) : null, c.inTime, now.time);
@@ -69,6 +69,7 @@ export async function clock(crewId: number, pickId: number, action: "in" | "out"
 /** What the PM sees of a day's clock: in and out, map links, and a flag if location was refused. */
 export const clockForPm = (c: ClockRow | undefined) => (c ? {
   inTime: c.inTime, outTime: c.outTime, noLocation: c.inNoLocation || (!!c.outTime && c.outNoLocation),
+  sentLater: !!c.inSentAt || !!c.outSentAt, // pressed with no signal, sent later from the phone app
   inMap: mapLink(c.inLat, c.inLng), outMap: mapLink(c.outLat, c.outLng),
   briefing: c.briefingName ? { name: c.briefingName, at: c.briefingAt?.toISOString() ?? null, text: c.briefingText ?? "" } : null,
 } : null);

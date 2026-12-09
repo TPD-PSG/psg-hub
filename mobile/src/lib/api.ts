@@ -19,7 +19,7 @@ export const getToken = () => secureGet(TOKEN_KEY);
 export const setToken = (t: string | null) => (t ? secureSet(TOKEN_KEY, t) : secureDelete(TOKEN_KEY));
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public body: Record<string, unknown> = {}) { super(message); }
 }
 /** True when the request never reached the Hub (no signal). */
 export const isOffline = (e: unknown) => e instanceof ApiError && e.status === 0;
@@ -44,7 +44,7 @@ export async function api<T = unknown>(path: string, init: Init = {}): Promise<T
     throw new ApiError(0, "No signal.");
   }
   const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-  if (!res.ok) throw new ApiError(res.status, body.error ?? body.message ?? "Something went wrong.");
+  if (!res.ok) throw new ApiError(res.status, body.error ?? body.message ?? "Something went wrong.", body as Record<string, unknown>);
   return body as T;
 }
 

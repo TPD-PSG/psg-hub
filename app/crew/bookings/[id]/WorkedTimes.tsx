@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 type W = { call: string; end: string; split: { call: string; end: string } | null };
-type Clock = { inTime: string; outTime: string | null; noLocation: boolean; inMap: string | null; outMap: string | null; briefing?: { name: string; at: string | null; text: string } | null };
+type Clock = { inTime: string; outTime: string | null; noLocation: boolean; sentLater?: boolean; inMap: string | null; outMap: string | null; briefing?: { name: string; at: string | null; text: string } | null };
 type Day = { date: string; label: string; booked: W | null; worked: W | null; hours: number | null; state: string; note: string | null; changed: boolean; clock?: Clock | null };
 type Person = { pickId: number; name: string; role: string; status: string; days: Day[]; allConfirmed: boolean; toCheck: number; waiting: number };
 type Data = { people: Person[]; waiting: number; toCheck: number };
@@ -74,6 +74,7 @@ export default function WorkedTimes({ planId }: { planId: number }) {
                       clocked {x.clock.inMap ? <a href={x.clock.inMap} target="_blank" rel="noreferrer" className="underline text-sky-300">{x.clock.inTime}</a> : x.clock.inTime}
                       {x.clock.outTime ? <>–{x.clock.outMap ? <a href={x.clock.outMap} target="_blank" rel="noreferrer" className="underline text-sky-300">{x.clock.outTime}</a> : x.clock.outTime}</> : " (still on)"}
                       {x.clock.noLocation && <span className="text-yellow-300"> · location not shared</span>}
+                      {x.clock.sentLater && <span className="text-yellow-300"> · no signal: sent later from the phone</span>}
                     </span>
                   )}
                   {x.clock?.briefing && (

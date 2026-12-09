@@ -62,10 +62,26 @@ export function readWhere(b: { lat?: unknown; lng?: unknown; accuracy?: unknown;
   return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, accuracy: Number.isFinite(acc) && acc >= 0 && acc <= 100_000 ? Math.round(acc) : null, noLocation: false };
 }
 
+/**
+ * When they pressed Clock in or out (phone apps, 9 Dec 2026): a phone with no signal keeps the time
+ * and sends it later. Nothing given, or within 2 minutes of now: now, sent straight away. Up to 12
+ * hours back is accepted and flagged for the PM; older, or in the future, is refused.
+ */
+export function readPressedAt(raw: unknown, now: Date): { at: Date; sentLater: boolean } | { error: string } {
+  if (raw == null || raw === "") return { at: now, sentLater: false };
+  const t = typeof raw === "string" ? Date.parse(raw) : NaN;
+  if (!Number.isFinite(t)) return { error: "That time didn't come through right" };
+  const diff = now.getTime() - t;
+  if (diff < -2 * 60_000) return { error: "Your phone's clock is ahead of the Hub's. Check its time and try again." };
+  if (diff <= 2 * 60_000) return { at: now, sentLater: false };
+  if (diff > 12 * 3600_000) return { error: "That was saved over 12 hours ago, too long to send. Tell the PM your times instead." };
+  return { at: new Date(t), sentLater: true };
+}
+
 /** A map link for a clocked position. */
 export const mapLink = (lat: number | null, lng: number | null) => (lat == null || lng == null ? null : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`);
 
-export type ClockRow = { date: string; inTime: string; outTime: string | null; inNoLocation: boolean; outNoLocation: boolean; inLat: number | null; inLng: number | null; outLat: number | null; outLng: number | null; briefingName?: string | null; briefingAt?: Date | null; briefingText?: string | null };
+export type ClockRow = { date: string; inTime: string; outTime: string | null; inNoLocation: boolean; outNoLocation: boolean; inLat: number | null; inLng: number | null; outLat: number | null; outLng: number | null; briefingName?: string | null; briefingAt?: Date | null; briefingText?: string | null; inSentAt?: Date | null; outSentAt?: Date | null };
 
 /**
  * The job page's clock for today: the day of theirs it applies to (today, or a night shift from

@@ -40,7 +40,7 @@ function keepFile(f: OutboxFile): OutboxFile {
 }
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-function toBase64(buf: ArrayBuffer) {
+export function toBase64(buf: ArrayBuffer) {
   const b = new Uint8Array(buf);
   let out = "";
   for (let i = 0; i < b.length; i += 3) {

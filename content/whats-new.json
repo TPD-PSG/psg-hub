@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-clock-sent-later",
+  "shippedAt": "2026-12-10T15:30:00Z",
+  "area": "quotes_crew",
+  "title": "See when crew clocked in with no signal",
+  "summary": "Crew can now clock in and out from the PSG Hub phone app even with no signal: the phone keeps the time they pressed and sends it when it's back online, up to 12 hours later. On a crew booking's worked times, those days are marked \"no signal: sent later from the phone\", next to the clocked times, so you know why they arrived late."
+ },
+ {
   "key": "venue-fit-tour-needs",
   "shippedAt": "2026-12-10T15:00:00Z",
   "area": "productions",

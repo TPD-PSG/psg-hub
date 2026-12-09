@@ -53,6 +53,8 @@ const config: ExpoConfig = {
       cameraPermission: `${V.name} uses the camera to photograph receipts, certificates and tickets.`,
       photosPermission: `${V.name} lets you choose a photo of a receipt, certificate or ticket.`,
     }],
+    ["expo-location", { locationWhenInUsePermission: `${V.name} records where you are when you clock in and out, so the PM can see you were on site. You can still clock in if you say no.` }],
+    "expo-document-picker",
     ["expo-splash-screen", { image: `./assets/${variant}-splash.png`, imageWidth: 220, resizeMode: "contain", backgroundColor: V.splashBg }],
   ],
   extra: {

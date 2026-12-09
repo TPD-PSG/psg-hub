@@ -1,5 +1,8 @@
 import { auth } from "@/auth";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import type { Session } from "next-auth";
+import { appTokenFrom } from "@/lib/appAuthCore";
+import { sessionForAppToken } from "@/lib/appAuth";
 import { parsePerms, canAccess, FINANCE_VIEW_ONLY_MESSAGE } from "@/lib/permissions";
 import { crewMayOpen } from "@/lib/crewAppCore";
 
@@ -76,7 +79,8 @@ function financeViewOnlyWrite(pathname: string, method: string, user: { role?: s
 }
 
 // Next 16 "proxy" (formerly middleware): runs before every request, on the Node.js runtime
-export const proxy = auth((req) => {
+type ProxyReq = NextRequest & { auth: Session | null };
+function handle(req: ProxyReq) {
   const isLoggedIn = !!req.auth;
   const { pathname } = req.nextUrl;
 
@@ -123,6 +127,8 @@ export const proxy = auth((req) => {
   }
 
   if (!isLoggedIn) {
+    // The phone apps get a plain answer, never the website's sign-in page
+    if (pathname.startsWith("/api/app/")) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     return NextResponse.redirect(loginUrl);
@@ -144,7 +150,26 @@ export const proxy = auth((req) => {
   }
 
   return NextResponse.next();
-});
+}
+
+const withCookie = auth(req => handle(req as ProxyReq));
+
+/**
+ * PSG Hub / TWS Hub phone apps (9 Dec 2026): a request carrying the phone's own token is checked here
+ * and then goes through exactly the same rules as the website. A wrong or ended token is refused (never
+ * sent to the sign-in page). Sign-in itself (/api/app/v1/auth/…) is open.
+ */
+export async function proxy(req: NextRequest, ctx: unknown) {
+  const { pathname } = req.nextUrl;
+  if (pathname.startsWith("/api/app/v1/auth/")) return NextResponse.next();
+  const token = appTokenFrom(req.headers.get("authorization"));
+  if (token) {
+    const s = await sessionForAppToken(token);
+    if (!s) return NextResponse.json({ error: "Signed out. Sign in again." }, { status: 401 });
+    return handle(Object.assign(req, { auth: s.session }) as ProxyReq);
+  }
+  return (withCookie as unknown as (r: NextRequest, c: unknown) => Promise<Response>)(req, ctx);
+}
 
 export default proxy;
 

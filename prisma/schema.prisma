@@ -193,6 +193,7 @@ model User {
   marketingPressApproved  MarketingPressRelease[]  @relation("MarketingPressApprover")
   marketingAwardsApproved MarketingAward[]         @relation("MarketingAwardApprover")
   venueSuggestionsDecided VenueSuggestion[]        @relation("VenueSuggestionReviewer")
+  appDevices              AppDevice[] // PSG Hub / TWS Hub phone apps (stage 1, 9 Dec 2026)
 }
 
 model Production {
@@ -6193,4 +6194,54 @@ model CrewAvailAsk {
 
   @@unique([planId, roleId, crewId])
   @@index([crewId])
+}
+
+// PSG Hub and TWS Hub phone apps, stage 1 (9 Dec 2026, docs/APP_PLAN.md). Each signed-in phone has its
+// own long-lived token (only its SHA-256 is kept). Signing out, an admin ending it, or the person being
+// deactivated stops it. pushToken = the phone's Expo push token, so notifications reach it.
+model AppDevice {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  app        String    @default("psg") // psg | tws: which app signed in
+  name       String? // e.g. "iPhone 15"
+  platform   String? // ios | android
+  pushToken  String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime  @default(now())
+  revokedAt  DateTime?
+  requests   AppRequest[]
+
+  @@index([userId])
+  @@index([pushToken])
+}
+
+// Sign-in codes emailed to the app (6 digits, 10 minutes, 5 tries). Only a hash is kept.
+model AppSignInCode {
+  id        Int       @id @default(autoincrement())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+}
+
+// Things a phone saved with no signal, sent later through /api/app/v1/sync. The phone gives each one
+// its own key, so a retry never does it twice: the first answer is kept and given back.
+model AppRequest {
+  id        Int       @id @default(autoincrement())
+  deviceId  Int
+  device    AppDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  key       String
+  method    String
+  path      String
+  status    Int       @default(0) // 0 = still running
+  response  String?
+  createdAt DateTime  @default(now())
+
+  @@unique([deviceId, key])
 }

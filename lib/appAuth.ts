@@ -1,0 +1,137 @@
+// PSG Hub and TWS Hub phone apps, stage 1 (9 Dec 2026, docs/APP_PLAN.md): signing a phone in with an
+// emailed code, the phone's own long-lived token, and turning that token into the same session the
+// website uses, so every Hub API works for the app with the same permission checks.
+import type { Session } from "next-auth";
+import { prisma } from "@/lib/prisma";
+import { sendEmail, mailConfigured } from "@/lib/mail";
+import { appsFor, codeHash, newCode, newDeviceToken, sha256, CODE_MINUTES, CODE_TRIES, type AppName } from "@/lib/appAuthCore";
+
+const findUser = async (email: string) => {
+  const e = email.trim().toLowerCase();
+  if (!e || e.length > 200) return null;
+  return (await prisma.user.findUnique({ where: { email: email.trim() } })) ?? (await prisma.user.findUnique({ where: { email: e } }))
+    ?? (await prisma.user.findMany({ where: { email: { contains: e.split("@")[1] ?? e } }, take: 200 })).find(u => u.email.toLowerCase() === e) ?? null;
+};
+
+/** Which apps this person may use (see appsFor). */
+export async function appsForUser(userId: number): Promise<AppName[]> {
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true, email: true, deactivatedAt: true, homeEntity: { select: { hasSpace: true, archived: true, spaceKind: true } }, crewEntry: { select: { worksFor: true } } },
+  });
+  if (!u || u.deactivatedAt) return [];
+  const home = u.homeEntity && u.homeEntity.hasSpace && !u.homeEntity.archived ? (u.homeEntity.spaceKind ?? "workshop") : null;
+  const workshopProfile = u.role === "freelancer" ? !!(await prisma.staffProfile.findFirst({ where: { email: u.email }, select: { id: true } })) : false;
+  return appsFor({ role: u.role, homeKind: home, crewWorksFor: u.crewEntry?.worksFor ?? null, workshopProfile });
+}
+
+/**
+ * Email a sign-in code. Always answers the same way, whether or not the address has a login, so the
+ * app can't be used to find out who's in the Hub. Returns whether a code was made (for tests and logs).
+ */
+export async function sendSignInCode(email: string, app: AppName): Promise<boolean> {
+  const user = await findUser(email);
+  if (!user || user.deactivatedAt) return false;
+  if (!(await appsForUser(user.id)).includes(app)) return false;
+  const addr = user.email.toLowerCase();
+  // Only the newest code works
+  await prisma.appSignInCode.updateMany({ where: { email: addr, usedAt: null }, data: { usedAt: new Date() } });
+  const code = newCode();
+  await prisma.appSignInCode.create({ data: { email: addr, codeHash: codeHash(addr, code), expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000) } });
+  const name = app === "tws" ? "TWS Hub" : "PSG Hub";
+  if (mailConfigured()) {
+    await sendEmail({
+      to: user.email,
+      subject: `${code} is your ${name} sign-in code`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:520px"><p>Your ${name} app sign-in code is:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p><p>It works for ${CODE_MINUTES} minutes. If you didn't ask for it, ignore this email: nobody can sign in without the code.</p></div>`,
+    }).catch(e => console.error("[app] sign-in code email", e instanceof Error ? e.message : e));
+  }
+  return true;
+}
+
+export type VerifyResult = { ok: true; token: string; deviceId: number; userId: number } | { ok: false; error: string; status: number };
+
+/** Check a code and, if right, sign this phone in: a new token, shown once. */
+export async function verifySignInCode(email: string, code: string, device: { app: AppName; name?: string | null; platform?: string | null }): Promise<VerifyResult> {
+  const user = await findUser(email);
+  const addr = (user?.email ?? email).trim().toLowerCase();
+  const row = await prisma.appSignInCode.findFirst({ where: { email: addr, usedAt: null }, orderBy: { id: "desc" } });
+  const wrong: VerifyResult = { ok: false, error: "That code isn't right. Check it, or ask for a new one.", status: 400 };
+  if (!user || user.deactivatedAt || !row) return wrong;
+  if (row.expiresAt < new Date()) return { ok: false, error: "That code has run out. Ask for a new one.", status: 400 };
+  if (row.attempts >= CODE_TRIES) return { ok: false, error: "Too many tries. Ask for a new code.", status: 429 };
+  if (row.codeHash !== codeHash(addr, code)) {
+    await prisma.appSignInCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
+    return wrong;
+  }
+  // Used once only (a second request with the same code finds it used)
+  const used = await prisma.appSignInCode.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
+  if (!used.count) return wrong;
+  if (!(await appsForUser(user.id)).includes(device.app)) return { ok: false, error: "Your login doesn't use this app.", status: 403 };
+  const token = newDeviceToken();
+  const d = await prisma.appDevice.create({
+    data: { userId: user.id, tokenHash: sha256(token), app: device.app, name: device.name?.slice(0, 80) || null, platform: device.platform === "ios" || device.platform === "android" ? device.platform : null },
+  });
+  return { ok: true, token, deviceId: d.id, userId: user.id };
+}
+
+export type AppDeviceSession = { deviceId: number; app: AppName; session: Session };
+
+/** The phone and person behind an app token, as the same session shape the website's sign-in gives. */
+export async function sessionForAppToken(token: string): Promise<AppDeviceSession | null> {
+  const d = await prisma.appDevice.findUnique({
+    where: { tokenHash: sha256(token) },
+    select: { id: true, app: true, revokedAt: true, lastUsedAt: true, user: { select: { id: true, name: true, email: true, role: true, permissions: true, avatarUrl: true, deactivatedAt: true } } },
+  });
+  if (!d || d.revokedAt || d.user.deactivatedAt) return null;
+  // Note when it was last used (at most every 10 minutes, so every request isn't a write)
+  if (Date.now() - d.lastUsedAt.getTime() > 10 * 60_000) await prisma.appDevice.update({ where: { id: d.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
+  const u = d.user;
+  const session = {
+    user: { id: String(u.id), name: u.name, email: u.email, role: u.role, permissions: u.permissions ?? null, avatarUrl: u.avatarUrl ?? null },
+    expires: new Date(Date.now() + 60 * 60_000).toISOString(),
+  } as unknown as Session;
+  return { deviceId: d.id, app: d.app === "tws" ? "tws" : "psg", session };
+}
+
+/** Sign a phone out (its own token) or end one of your phones; admins can end anyone's. */
+export async function endDevice(deviceId: number, by: { userId: number; role: string }) {
+  const d = await prisma.appDevice.findUnique({ where: { id: deviceId }, select: { userId: true, revokedAt: true } });
+  if (!d || (d.userId !== by.userId && by.role !== "admin")) return false;
+  if (!d.revokedAt) await prisma.appDevice.update({ where: { id: deviceId }, data: { revokedAt: new Date(), pushToken: null } });
+  return true;
+}
+
+/** The phone behind this request's app token, if it came from the app. */
+export async function appDeviceFromRequest(req: Request): Promise<AppDeviceSession | null> {
+  const { appTokenFrom } = await import("@/lib/appAuthCore");
+  const token = appTokenFrom(req.headers.get("authorization"));
+  return token ? sessionForAppToken(token) : null;
+}
+
+const MODULES = ["bd", "productions", "crew", "venues", "tasks", "property", "finance", "sales", "marketing", "roadmap", "suppliers", "fun", "ask"];
+
+/** What the app needs to know about the signed-in person to build its tabs. */
+export async function appMe(userId: number, thisApp: AppName | null) {
+  const { parsePerms, canAccess, financeLevel } = await import("@/lib/permissions");
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true, name: true, email: true, role: true, permissions: true, avatarUrl: true, homeRole: true, workshopManager: true,
+      homeEntity: { select: { id: true, name: true, shortName: true, slug: true, hasSpace: true, archived: true, spaceKind: true } },
+      crewEntry: { select: { id: true, name: true, workerType: true, worksFor: true } },
+    },
+  });
+  if (!u) return null;
+  const perms = parsePerms(u.permissions);
+  const h = u.homeEntity;
+  return {
+    id: u.id, name: u.name, email: u.email, role: u.role, avatarUrl: u.avatarUrl,
+    apps: await appsForUser(u.id), thisApp,
+    modules: MODULES.filter(m => canAccess(perms, m, u.role)),
+    finance: financeLevel(u.role, u.permissions),
+    homeRole: u.homeRole, workshopManager: u.workshopManager,
+    homeCompany: h ? { id: h.id, name: h.shortName || h.name, slug: h.hasSpace && !h.archived ? h.slug : null, kind: h.hasSpace && !h.archived ? (h.spaceKind ?? "workshop") : null } : null,
+    crew: u.crewEntry ? { id: u.crewEntry.id, workerType: u.crewEntry.workerType, worksFor: u.crewEntry.worksFor } : null,
+  };
+}

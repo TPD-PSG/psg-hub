@@ -9,6 +9,8 @@ export function crewMayOpen(pathname: string) {
   // space still checks it's theirs).
   if (/^\/(?:api\/)?spaces\/[a-z0-9-]{2,30}\/my-work(?:\/|$)/.test(pathname)) return true;
   if (pathname === "/api/notifications" || pathname.startsWith("/api/notifications/")) return true;
+  // The PSG Hub / TWS Hub phone apps' own routes (9 Dec 2026): they check who's asking themselves
+  if (pathname.startsWith("/api/app/v1/")) return true;
   if (pathname === "/api/terms/accept") return true;
   // Files in public/ only: top level or its asset folders (no page route can match these)
   return /^\/(?:(?:fonts|avatars|production-logos|email|release-notes|teams)\/)?[\w-]+(?:\.[\w-]+)*\.(png|jpg|jpeg|svg|ico|webp|json|webmanifest|txt|woff2?)$/i.test(pathname);

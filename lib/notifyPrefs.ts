@@ -9,6 +9,7 @@ import { sendEmail, mailConfigured } from "@/lib/mail";
 import { whatsappFor } from "@/lib/whatsapp";
 import { teamsFor, postToChannels } from "@/lib/teams";
 import { allowedPairs } from "@/lib/notifyAccess";
+import { sendAppPush } from "@/lib/appPush";
 
 const DEFAULTS_KEY = "notify_defaults";
 
@@ -84,6 +85,10 @@ export async function deliver(items: Delivery[]) {
   // Every one is recorded; one turned off in the Hub is hidden (and read), so the daily reminders
   // still see it was sent and never repeat its email or WhatsApp
   await prisma.notification.createMany({ data: list.map(i => { const off = !pick(i).hub; return { userId: i.userId, title: i.title.slice(0, 200), body: i.body?.slice(0, 1000) ?? null, link: i.link ?? null, kind: i.kind ?? null, hidden: off, read: off }; }) });
+
+  // Phone apps (9 Dec 2026): what shows in the Hub also comes to their phones
+  const push = list.filter(i => pick(i).hub);
+  if (push.length) void sendAppPush(push).catch(e => console.error("[notify] app push", e instanceof Error ? e.message : e));
 
   const email = list.filter(i => pick(i).email && i.kind && !kindDef(i.kind)?.ownEmail);
   const wa = list.filter(i => pick(i).whatsapp && i.kind);

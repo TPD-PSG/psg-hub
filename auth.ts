@@ -4,8 +4,10 @@ import { compare } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 import { headers } from "next/headers";
+import { appTokenFrom } from "@/lib/appAuthCore";
+import { sessionForAppToken } from "@/lib/appAuth";
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+const nextAuth = NextAuth({
   trustHost: true,
   providers: [
     Credentials({
@@ -95,3 +97,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
 });
+
+export const { handlers, signIn, signOut } = nextAuth;
+
+/**
+ * Who's signed in. The website's sign-in cookie, or (PSG Hub / TWS Hub phone apps, 9 Dec 2026) the
+ * phone's own token in an "Authorization: Bearer hubapp_…" header: the same session either way, so
+ * every route's permission checks apply to the app unchanged. auth(handler) (the proxy) is passed
+ * straight through; the proxy reads the app token itself.
+ */
+export const auth = ((...args: unknown[]) => {
+  if (args.length) return (nextAuth.auth as (...a: unknown[]) => unknown)(...args);
+  return (async () => {
+    let header: string | null = null;
+    try { header = (await headers()).get("authorization"); } catch { /* not in a request */ }
+    const token = appTokenFrom(header);
+    if (token) return (await sessionForAppToken(token))?.session ?? null;
+    return nextAuth.auth();
+  })();
+}) as typeof nextAuth.auth;

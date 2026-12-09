@@ -168,7 +168,8 @@ export function ListRow({ href, dot, title, line, chip, end }: { href?: string; 
   return href ? <Link href={href} className="nl-row">{body}</Link> : <div className="nl-row">{body}</div>;
 }
 
-/** "Needs you": the amber strip of things waiting for this person. Renders nothing when empty. */
+/** "Needs you": the amber strip of things waiting for this person. Renders nothing when empty; with only
+ *  hidden or deleted lines left, a quiet grey line to bring them back instead of the banner. */
 export function NeedsYou({ items, onHide, onDelete, hidden = 0, onShowHidden, deleted = 0, onBringBack }: {
   items: { href: string; text: React.ReactNode; when?: string; label?: string }[];
   /** Give this to let people hide a line (it isn't done, just off their Home until it changes) */
@@ -181,6 +182,14 @@ export function NeedsYou({ items, onHide, onDelete, hidden = 0, onShowHidden, de
   if (!items.length && !hidden && !deleted) return null;
   const sideBtn = { color: "var(--nl-warn)", background: "none", border: "none", cursor: "pointer", borderLeft: "1px solid rgba(201,154,58,0.35)" } as const;
   const linkBtn = { background: "none", border: "none", cursor: "pointer", color: "inherit", padding: 0 } as const;
+  // Nothing left in it (9 Dec 2026): no amber banner, just a quiet line to bring hidden ones back
+  if (!items.length) return (
+    <p className="m-0 text-xs flex gap-2 flex-wrap items-center" style={{ color: "var(--nl-text-muted)" }}>
+      {hidden > 0 && <>{hidden} hidden from Needs you{onShowHidden && <button type="button" onClick={onShowHidden} className="nl-focus font-semibold underline" style={linkBtn}>Show them again</button>}</>}
+      {hidden > 0 && deleted > 0 && <span aria-hidden="true">·</span>}
+      {deleted > 0 && <>{deleted} deleted{onBringBack && <button type="button" onClick={onBringBack} className="nl-focus font-semibold underline" style={linkBtn}>Bring back</button>}</>}
+    </p>
+  );
   return (
     <section aria-label="Needs you" style={{ background: "var(--nl-warn-bg)", border: "1px solid var(--nl-warn-border)" }}>
       <h2 className="nl-caps m-0 px-4 pt-3 pb-1" style={{ color: "var(--nl-warn)" }}>Needs you · {items.length}</h2>

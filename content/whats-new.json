@@ -1,5 +1,12 @@
 [
  {
+  "key": "home-needs-you-empty",
+  "shippedAt": "2026-12-10T23:00:00Z",
+  "area": "hub",
+  "title": "No empty Needs you banner on Home",
+  "summary": "When nothing needs you, the amber Needs you banner no longer shows on Home, even if you've hidden or deleted lines from it. A small grey line under the search still lets you show hidden ones again."
+ },
+ {
   "key": "phone-app-pm-shows",
   "shippedAt": "2026-12-10T22:00:00Z",
   "area": "productions",

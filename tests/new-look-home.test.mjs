@@ -43,6 +43,7 @@ export default () => run("new-look-home", async ({ db, users, login, results }) 
     ok((await a("/api/me/needs", { method: "PUT", body: JSON.stringify({ key, version }) })).status === 200, "a person hides the overdue task");
     h = await home(a);
     ok(!h.includes("Task overdue: NLH overdue task") && /1 hidden/.test(h) && h.includes("Show them again"), "it's gone from Needs you, with '1 hidden' and a way to show it again");
+    ok(!h.includes('aria-label="Needs you"') || h.includes("Hide from Needs you:"), "with nothing left in it, the amber banner goes; only the quiet 'hidden' line stays");
     ok((await db.task.findUnique({ where: { id: task.id } })).status !== "done", "hiding doesn't complete the task");
     await db.task.update({ where: { id: task.id }, data: { dueDate: new Date(Date.now() - 1 * 86400e3) } });
     h = await home(a);

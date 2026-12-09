@@ -2,7 +2,7 @@
 // Venue fit check part 1 (9 Dec 2026): what this show needs from a venue, typed in metres and
 // tonnes (kept in mm / kg like the venue sizes). Later parts check every tour venue against it.
 import { useCallback, useEffect, useState } from "react";
-import { NEED_FIELDS, NEED_GROUPS, needsSet } from "@/lib/fitCheckCore";
+import { NEED_FIELDS, NEED_GROUPS, needsSet, type ReadSuggestion } from "@/lib/fitCheckCore";
 import { fromInput, showValue, toInput, unitOf } from "@/lib/venueDirectoryCore";
 import { inp, inpStyle, sendJson } from "../shared";
 
@@ -17,6 +17,11 @@ export default function TourNeeds({ prodId, onSaved }: { prodId: number; onSaved
   const [form, setForm] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  // Part 3: AI reads the show's tech rider or spec and fills the form (nothing saved until Save)
+  const [reading, setReading] = useState(false);
+  const [readFile, setReadFile] = useState("");
+  const [quotes, setQuotes] = useState<Record<string, string>>({});
+  const [readNote, setReadNote] = useState("");
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/productions/${prodId}/fit-needs`);
@@ -27,7 +32,28 @@ export default function TourNeeds({ prodId, onSaved }: { prodId: number; onSaved
 
   function startEdit() {
     setForm({ ...Object.fromEntries(NEED_FIELDS.map(f => [f.key, toInput(f, needs?.[f.key])])), notes: needs?.notes ?? "" });
-    setError(""); setEditing(true); setOpen(true);
+    setError(""); setEditing(true); setOpen(true); setQuotes({}); setReadFile(""); setReadNote("");
+  }
+
+  async function fillFrom(file: File) {
+    setError(""); setReadNote(""); setReading(true);
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await fetch(`/api/productions/${prodId}/fit-needs/read`, { method: "POST", body: fd }).catch(() => null);
+    setReading(false);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r || !r.ok) { setError(j.error ?? "Couldn't read that file"); return; }
+    const found = (j.suggestions ?? []) as ReadSuggestion[];
+    setReadFile(j.file ?? file.name);
+    if (!found.length) { setReadNote("No sizes found in that file. Type them in, or try the show's tech rider."); return; }
+    setForm(f => {
+      const next = { ...f };
+      for (const sug of found) { const fld = NEED_FIELDS.find(x => x.key === sug.key); if (fld) next[sug.key] = toInput(fld, sug.value); }
+      if (j.note && !(next.notes ?? "").trim()) next.notes = j.note;
+      return next;
+    });
+    setQuotes(Object.fromEntries(found.map(sug => [sug.key, sug.quote])));
+    setReadNote(`Filled ${found.length} ${found.length === 1 ? "size" : "sizes"} from ${j.file ?? file.name}. Check each one against the file, then save. Blank boxes weren't in it.`);
   }
 
   async function save(e: React.FormEvent) {
@@ -90,6 +116,15 @@ export default function TourNeeds({ prodId, onSaved }: { prodId: number; onSaved
       {editing && (
         <form onSubmit={save} className="px-4 pb-4 space-y-4">
           <p className="text-xs" style={muted}>Sizes in metres (e.g. 9.5), weights in tonnes. Leave a box blank if it doesn&apos;t matter for this show.</p>
+          <div className="rounded border p-3 space-y-1" style={{ borderColor: "var(--psg-card-border)" }}>
+            <label className="text-xs inline-flex items-center gap-2 cursor-pointer" style={muted}>
+              <span className="px-3 py-1.5 rounded border text-white" style={{ borderColor: "var(--psg-card-border)" }}>{reading ? "Reading…" : "Fill from a document"}</span>
+              <span>The show&apos;s tech rider, spec or ground plan (PDF, Word, spreadsheet or photo). AI fills in only figures the file states.</span>
+              <input type="file" className="sr-only" disabled={reading} accept=".pdf,.docx,.xlsx,.csv,.txt,image/jpeg,image/png,image/webp,image/gif"
+                onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void fillFrom(f); }} />
+            </label>
+            {readNote && <p className="text-xs text-amber-200" role="status">{readNote}</p>}
+          </div>
           {NEED_GROUPS.map(g => (
             <fieldset key={g.title} className="space-y-2">
               <legend className="text-xs font-semibold uppercase tracking-widest" style={muted}>{g.title}</legend>
@@ -104,6 +139,7 @@ export default function TourNeeds({ prodId, onSaved }: { prodId: number; onSaved
                         <input className={inp} style={inpStyle} inputMode="decimal" value={form[f.key] ?? ""} onChange={e => setForm(s => ({ ...s, [f.key]: e.target.value }))} />
                         {unit && <span className="text-xs w-3" style={muted}>{unit}</span>}
                       </span>
+                      {quotes[f.key] && <span className="block mt-1 text-amber-200/80" title={`From ${readFile}`}>From the file: “{quotes[f.key]}”</span>}
                     </label>
                   );
                 })}

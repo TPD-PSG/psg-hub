@@ -139,3 +139,45 @@ export function checkVenue(needs: Record<string, unknown> | null | undefined, si
 export const RESULT_TEXT: Record<Result | "none", string> = {
   pass: "Fits", tight: "Tight", fail: "Doesn't fit", unknown: "Some sizes not known", none: "No needs set",
 };
+
+// ---------- Part 3 (9 Dec 2026): known problem venues, and AI reading a show's document ----------
+
+export const NOTE_MAX = 500;
+/** A problem note as typed, tidied, or why not. */
+export function parseNote(raw: unknown): string {
+  if (typeof raw !== "string" || !raw.trim()) throw new NeedsInputError("Say what the problem is");
+  const t = raw.trim().replace(/\s+\n/g, "\n");
+  if (t.length > NOTE_MAX) throw new NeedsInputError(`Keep it under ${NOTE_MAX} characters`);
+  return t;
+}
+
+/** What the AI gives back for one need: the value in mm / kg / a count, and the words in the
+ *  document it came from (no words, no value: it must never guess). */
+export type ReadValue = { field: string; value: number; quote: string };
+export type ReadSuggestion = { key: string; label: string; value: number; quote: string };
+
+const LIMITS = { mm: 100_000, kg: 100_000, int: 500 } as const;
+
+/** The AI's answer, kept only where it's a need we know, a sensible whole number, and backed by
+ *  words from the document. The first value for a need wins. */
+export function cleanRead(values: unknown): ReadSuggestion[] {
+  if (!Array.isArray(values)) return [];
+  const out: ReadSuggestion[] = [];
+  for (const v of values) {
+    if (!v || typeof v !== "object") continue;
+    const { field, value, quote } = v as Record<string, unknown>;
+    const f = NEED_FIELDS.find(x => x.key === field);
+    if (!f || out.some(o => o.key === f.key)) continue;
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) continue;
+    const n = Math.round(value);
+    const kind = f.kind as "mm" | "kg" | "int";
+    if (n > LIMITS[kind] || (kind === "int" && !Number.isInteger(value))) continue;
+    if (typeof quote !== "string" || quote.trim().length < 2) continue;
+    out.push({ key: f.key, label: f.label, value: n, quote: quote.trim().slice(0, 300) });
+  }
+  return out;
+}
+
+/** What each need means, for the AI (sizes in millimetres, weights in kilograms). */
+export const READ_FIELD_LIST = NEED_FIELDS.map(f =>
+  `- ${f.key}: ${f.label} (${f.kind === "mm" ? "millimetres" : f.kind === "kg" ? "kilograms" : "a count"})`).join("\n");

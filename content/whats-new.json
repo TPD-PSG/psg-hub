@@ -1,5 +1,12 @@
 [
  {
+  "key": "venue-fit-problems-and-reading",
+  "shippedAt": "2026-12-10T17:00:00Z",
+  "area": "productions",
+  "title": "Venue fit check: known problem venues, and fill the needs from a tech rider",
+  "summary": "Open a tour stop's Venue fit and add a known problem at that venue, like a ramp up to the get-in or trucks reversing in off a main road. It's flagged on every tour that goes there, and when you pick the venue for a new stop. When you edit a show's needs, Fill from a document reads its tech rider, spec or ground plan and fills in only the figures the file states, showing the words each came from. Check them, then save."
+ },
+ {
   "key": "venue-fit-check",
   "shippedAt": "2026-12-10T16:00:00Z",
   "area": "productions",

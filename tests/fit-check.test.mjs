@@ -1,8 +1,9 @@
 import { run } from "./lib.mjs";
-import { NEED_FIELDS, NEED_GROUPS, parseNeeds, needsSet, NeedsInputError, checkVenue } from "../lib/fitCheckCore.ts";
+import { NEED_FIELDS, NEED_GROUPS, parseNeeds, needsSet, NeedsInputError, checkVenue, parseNote, cleanRead, NOTE_MAX } from "../lib/fitCheckCore.ts";
 
 // Venue fit check (9 Dec 2026). Part 1: a show's tour needs, kept on the production in mm / kg.
 // Part 2: each tour venue checked against them (fits / tight / doesn't fit / not known).
+// Part 3: known problems at a venue, and AI reading a show's document (rules only: never calls the AI).
 // Uses its own test show, removed at the end.
 export default () => run("fit-check", async ({ db, users, login, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
@@ -43,6 +44,23 @@ export default () => run("fit-check", async ({ db, users, login, results }) => {
   ok(checkVenue({ flyBarLoadKg: 500 }, { detail: { flyBarLimitKg: 520 } }).result === "tight" && checkVenue({ flyBarLoadKg: 500 }, { detail: { flyBarLimitKg: 600 } }).result === "pass", "weights within 5% are tight");
   c = checkVenue({ pieceWidthMm: 2400, pieceHeightMm: 3600, truckLengthMm: 16500, truckWeightKg: 44000 }, { dropOff: { doorWidthMm: 2500, doorHeightMm: 3500, lengthLimitMm: 13600, weightLimitKg: 44000 } });
   ok(line(c, "pieceWidthMm").result === "tight" && line(c, "pieceHeightMm").result === "fail" && line(c, "truckLengthMm").result === "fail" && line(c, "truckWeightKg").result === "tight", "get-in door and truck limits are checked from the dock details");
+  // ── Part 3: problem notes and the AI's answer ────────────────────────────
+  ok(parseNote("  Trucks reverse in off the main road  ") === "Trucks reverse in off the main road", "a problem note is tidied");
+  ok(throws(() => parseNote("")) && throws(() => parseNote("   ")) && throws(() => parseNote(5)) && throws(() => parseNote("x".repeat(NOTE_MAX + 1))), "an empty, non-text or overlong note is refused");
+  const read = cleanRead([
+    { field: "prosWidthMm", value: 9500, quote: "Minimum pros opening 9.5m" },
+    { field: "prosWidthMm", value: 9000, quote: "pros 9m" },
+    { field: "trucks", value: 2, quote: "2 x 13.6m trailers" },
+    { field: "stageDepthMm", value: 10000, quote: "" },
+    { field: "gridHeightMm", value: -5, quote: "grid" },
+    { field: "flyBars", value: 2.5, quote: "two and a half bars" },
+    { field: "budget", value: 100, quote: "£100" },
+    { field: "truckWeightKg", value: 26000.4, quote: "26t gross" },
+    "nonsense",
+  ]);
+  ok(read.length === 3 && read[0].value === 9500 && read.find(r => r.key === "trucks")?.value === 2 && read.find(r => r.key === "truckWeightKg")?.value === 26000, "the AI's answer keeps known needs with sensible numbers, first value wins");
+  ok(!read.some(r => r.key === "stageDepthMm"), "a value with no words from the document behind it is dropped: no guessing");
+  ok(cleanRead(null).length === 0 && cleanRead({}).length === 0, "a broken answer gives nothing");
   ok(line(checkVenue({ trucks: 3 }, { dropOff: { bays: 1 } }), "trucks").result === "tight" && line(checkVenue({ trucks: 2 }, { dropOff: { bays: 2 } }), "trucks").result === "pass", "fewer dock bays than trucks is tight: they unload in turn");
 
   // ── Through the Hub ─────────────────────────────────────────────────────
@@ -88,6 +106,36 @@ export default () => run("fit-check", async ({ db, users, login, results }) => {
       fc = await json(await m(`/api/productions/${prod.id}/fit-check?venueId=${small.id}`));
       ok(fc.venue?.name === "Fit Test Small Theatre" && fc.venue.result === "fail", "the quick check works for a venue before it's added");
       ok((await m(`/api/productions/${prod.id}/fit-check?venueId=abc`)).status === 400 && (await m(`/api/productions/${prod.id}/fit-check?venueId=999999999`)).status === 404, "a bad or missing venue is refused");
+      // Part 3: known problems at a venue, shared by every tour going there
+      const notesUrl = `/api/productions/${prod.id}/fit-notes`;
+      const addNote = (as, body) => as(notesUrl, { method: "POST", body: JSON.stringify(body) });
+      r = await addNote(m, { venueId: small.id, text: "Get-in is up a ramp; tail lift needed" });
+      const noteId = (await json(r)).id;
+      ok(r.status === 201 && noteId, "staff on a show add a known problem at a venue");
+      ok((await addNote(f, { venueId: small.id, text: "x" })).status === 403 && (await addNote(c, { venueId: small.id, text: "x" })).status === 403, "freelancers and clients can't add one");
+      ok((await addNote(m, { venueId: small.id, text: "" })).status === 400 && (await addNote(m, { venueId: 999999999, text: "x" })).status === 404, "an empty note or unknown venue is refused");
+      fc = await json(await f(`/api/productions/${prod.id}/fit-check`));
+      const smallStop = fc.stops.find(x => x.venueId === small.id);
+      ok(smallStop?.notes?.length === 1 && smallStop.notes[0].text.startsWith("Get-in is up a ramp") && smallStop.notes[0].canDelete === false && fc.canEdit === false, "everyone on the show sees it, with who added it; only staff can edit");
+      const tour2 = await db.production.create({ data: { name: "Fit Check Second Tour", type: "tour" } });
+      try {
+        const st = await db.tourStop.create({ data: { productionId: tour2.id, venueId: small.id } });
+        const fc2 = await json(await a(`/api/productions/${tour2.id}/fit-check`));
+        ok(fc2.stops.find(x => x.stopId === st.id)?.notes?.length === 1 && fc2.stops[0].result === "none", "the problem is flagged on every tour going to that venue, even with no needs set");
+        ok((await a(`/api/productions/${tour2.id}/fit-check?venueId=${small.id}`).then(json)).venue.notes.length === 1, "and in the quick check when adding the venue");
+      } finally { await db.production.delete({ where: { id: tour2.id } }); }
+      ok((await m(`${notesUrl}?noteId=${noteId}`, { method: "DELETE" })).status === 200, "whoever added it can remove it");
+      const n2 = (await json(await addNote(a, { venueId: small.id, text: "Admin's note" }))).id;
+      ok((await m(`${notesUrl}?noteId=${n2}`, { method: "DELETE" })).status === 403 && (await a(`${notesUrl}?noteId=${n2}`, { method: "DELETE" })).status === 200, "others can't remove someone else's note; an admin can");
+
+      // Part 3: reading a document (only the refusals: these tests never call the AI)
+      const readUrl = `/api/productions/${prod.id}/fit-needs/read`;
+      const upload = (as, name, type) => { const fd = new FormData(); fd.append("file", new Blob(["x"], { type }), name); return as(readUrl, { method: "POST", body: fd }); };
+      ok((await upload(f, "rider.pdf", "application/pdf")).status === 403, "freelancers can't have a file read");
+      const { readable } = await import("../lib/venueDocReadCore.ts");
+      ok(readable("rider.pdf", "application/pdf") === "pdf" && readable("plan.jpg", "image/jpeg") === "image" && readable("rider.exe", "application/octet-stream") === null, "only documents and photos can be read");
+      ok((await m(readUrl, { method: "POST", body: new FormData() })).status === 400, "no file, nothing read");
+
       const other2 = await db.production.create({ data: { name: "Fit Check Hidden Show", type: "tour" } });
       try { ok([403, 404].includes((await f(`/api/productions/${other2.id}/fit-check`)).status), "people not on a show can't check it"); }
       finally { await db.production.delete({ where: { id: other2.id } }); }

@@ -64,8 +64,8 @@ async function sheetText(buf: Buffer): Promise<string> {
   return out.join("\n");
 }
 
-/** The file as something Claude can read, or why not. */
-async function content(name: string, mime: string, buf: Buffer): Promise<Anthropic.Beta.BetaContentBlockParam | string> {
+/** The file as something Claude can read, or why not (the venue fit check reads show documents with it too). */
+export async function content(name: string, mime: string, buf: Buffer): Promise<Anthropic.Beta.BetaContentBlockParam | string> {
   const type = readable(name, mime);
   if (!type) return "This type of file can't be read";
   if (buf.length > MAX_READ_BYTES[type]) return "Too big to read";

@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { dayOf, FIRM, SOFT, spaceBookingState } from "@/lib/storageBookingCore";
 import { AREAS_KEY, DEFAULT_AREAS, parseAreas, StorageInputError, type MapArea } from "@/lib/storageCore";
 
 /** Staff with Storage may look (the proxy checks the module); only admins change the map. */
@@ -32,7 +33,24 @@ export const SPACE_SELECT = {
 } as const;
 
 export async function allSpaces() {
-  return prisma.storageSpace.findMany({ select: SPACE_SELECT, orderBy: { code: "asc" } });
+  const [spaces, links] = await Promise.all([
+    prisma.storageSpace.findMany({ select: SPACE_SELECT, orderBy: { code: "asc" } }),
+    // Stage 2: bookings still on (not cancelled or ended) decide what each space shows today
+    prisma.storageBookingSpace.findMany({
+      where: { booking: { status: { in: [...FIRM, ...SOFT] } } },
+      select: { spaceId: true, booking: { select: { id: true, number: true, status: true, startDate: true, endDate: true, client: { select: { name: true } }, contactName: true } } },
+    }),
+  ]);
+  const today = new Date();
+  return spaces.map(s => {
+    const mine = links.filter(l => l.spaceId === s.id).map(l => l.booking);
+    const state = spaceBookingState(mine, today);
+    if (!state) return { ...s, booking: null };
+    // The booking that decided it: live first, then firm, then the earliest pencil
+    const rank = (b: (typeof mine)[number]) => (b.status === "live" || b.status === "ending" ? 0 : FIRM.includes(b.status) ? 1 : 2);
+    const b = mine.filter(x => !x.endDate || dayOf(x.endDate) >= dayOf(today)).sort((a, z) => rank(a) - rank(z) || +a.startDate - +z.startDate)[0];
+    return { ...s, booking: { id: b.id, number: b.number, who: b.client?.name ?? b.contactName ?? null, state } };
+  });
 }
 
 export function inputError(e: unknown) {

@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-bookings-quotes",
+  "shippedAt": "2026-12-11T02:00:00Z",
+  "area": "storage",
+  "title": "Storage: bookings and quotes",
+  "summary": "Storage now has Bookings and Rates tabs. Book a space from the map (or a client or won deal): start date, minimum term, weekly rate from the rate card, long-term discount, deposit weeks and loading staff, with the deposit and its must-clear-by date worked out. Send the quote and the client accepts it by its link or in their login, with the storage terms. Then confirm, make it live when the items go in, extend, take notice or end it. The map shows spaces as Pencilled, Reserved or Full. Admins set the rates, discount tiers and storage terms in Storage › Rates."
+ },
+ {
   "key": "phone-app-review-login",
   "shippedAt": "2026-12-11T01:30:00Z",
   "area": "admin",

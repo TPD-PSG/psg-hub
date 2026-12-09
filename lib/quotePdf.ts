@@ -241,7 +241,7 @@ export function resourceType(section: string | null, unit?: string | null): stri
   return byUnit;
 }
 // kit, discount, transport and charge are used by hire quotes (PSG Rentals & Crew)
-const KIND_LABEL: Record<string, string> = { material: "Material", labour: "Labour", misc: "Misc", kit: "Kit", discount: "Discount", transport: "Transport", charge: "Charge", crew: "Crew", travel: "Travel" };
+const KIND_LABEL: Record<string, string> = { material: "Material", labour: "Labour", misc: "Misc", kit: "Kit", discount: "Discount", transport: "Transport", charge: "Charge", crew: "Crew", travel: "Travel", storage: "Storage", staff: "Staff" }; // storage and staff: storage quotes (9 Dec 2026)
 const cap = (u: string | null) => (u ? u.charAt(0).toUpperCase() + u.slice(1) : "Each");
 const money = (n: number) => new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 const SHIPPING: Record<string, string> = { collection: "Client collection", delivery: "Delivered by us" };

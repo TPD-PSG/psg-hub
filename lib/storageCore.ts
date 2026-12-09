@@ -19,6 +19,8 @@ export const isContainer = (k: string) => k === "container20" || k === "containe
 export type SpaceRow = {
   id: number; code: string; kind: string; x: number; y: number; turned: boolean; planned: boolean;
   outOfUse: boolean; outOfUseReason: string | null; notes: string | null; stackedOnId: number | null;
+  // Stage 2: the booking that decides what the map shows today (Full, Reserved or Pencilled)
+  booking?: { id: number; number: string; who: string | null; state: string } | null;
 };
 
 /** Width and height on the map (a turned container stands end-on). */
@@ -57,10 +59,10 @@ export function tierOf(s: Pick<SpaceRow, "id" | "kind" | "stackedOnId">, all: Pi
 }
 
 /** Stage 1 status: bookings (stage 2) add Reserved, Part and Full. */
-export function statusOf(s: Pick<SpaceRow, "planned" | "outOfUse">) {
+export function statusOf(s: Pick<SpaceRow, "planned" | "outOfUse"> & { booking?: SpaceRow["booking"] }) {
   if (s.planned) return "Planned";
   if (s.outOfUse) return "Out of use";
-  return "Free";
+  return s.booking?.state ?? "Free";
 }
 
 /**

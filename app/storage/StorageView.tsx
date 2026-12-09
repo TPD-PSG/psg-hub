@@ -5,7 +5,9 @@
 // turn containers end-on and stack one container on another (two high, the top one a "high unit").
 // Bookings (stage 2) and contents (stage 4) fill in the details panel later.
 import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import StorageTabs from "./StorageTabs";
 import {
   footprint, isContainer, KIND_LIST, KINDS, MAP_H, MAP_W, stackProblem, statusOf, tierOf,
   type MapArea, type SpaceRow,
@@ -17,9 +19,12 @@ const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-ca
 const muted = { color: "var(--psg-muted)" };
 const inp: React.CSSProperties = { width: "100%", padding: "7px 9px", border: "1px solid var(--psg-card-border)", borderRadius: 6, fontSize: 13, color: "#fff", backgroundColor: "rgba(255,255,255,0.04)", boxSizing: "border-box" };
 const lbl = "block text-[11px] font-semibold uppercase tracking-wider mb-1";
-// Fill, edge and text for each status (as the mock-up); bookings add Reserved, Part and Full later
+// Fill, edge and text for each status (as the mock-up); contents (stage 4) add Part later
 const TONE: Record<string, { bg: string; edge: string }> = {
   Free: { bg: "#0A1045", edge: "#AEB7E0" },
+  Full: { bg: "#1E5C3F", edge: "#7FE0A8" },
+  Reserved: { bg: "#5B4A12", edge: "#F2C46B" },
+  Pencilled: { bg: "#22307A", edge: "#C9D2F0" },
   "Out of use": { bg: "#3A1420", edge: "#F49AA8" },
   Planned: { bg: "transparent", edge: "#F2C46B" },
 };
@@ -53,7 +58,8 @@ export default function StorageView({ initial }: { initial: StorageData }) {
     const inside = real.filter(s => KINDS[s.kind as keyof typeof KINDS]?.inside);
     return {
       total: real.length, containers: real.length - inside.length, inside: inside.length,
-      free: real.filter(s => !s.outOfUse), outOfUse: real.filter(s => s.outOfUse).length,
+      free: real.filter(s => !s.outOfUse && (!s.booking || s.booking.state === "Pencilled")),
+      full: real.filter(s => s.booking?.state === "Full").length, reserved: real.filter(s => s.booking?.state === "Reserved").length, outOfUse: real.filter(s => s.outOfUse).length,
       planned: spaces.filter(s => s.planned).length, stacks: spaces.filter(s => s.stackedOnId).length,
     };
   }, [spaces]);
@@ -217,10 +223,12 @@ export default function StorageView({ initial }: { initial: StorageData }) {
         )}
       </div>
 
+      <StorageTabs on="/storage" />
+
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Tile label="Spaces" value={counts.total} line={`${counts.containers} ${counts.containers === 1 ? "container" : "containers"} · ${counts.inside} inside`} />
         <Tile label="Free now" value={counts.free.length} line={counts.free.length ? counts.free.slice(0, 5).map(s => s.code).join(", ") + (counts.free.length > 5 ? "…" : "") : "Nothing free"} />
-        <Tile label="Double stacks" value={counts.stacks} line={counts.stacks ? "Top boxes take high-unit items only" : "None stacked"} />
+        <Tile label="Booked" value={counts.full + counts.reserved} line={`${counts.full} full · ${counts.reserved} reserved`} />
         <Tile label="Planned plots" value={counts.planned} line={counts.outOfUse ? `${counts.outOfUse} out of use` : "Room to grow"} />
       </div>
 
@@ -322,9 +330,16 @@ function SpacePanel({ s, spaces, canEdit, busy, onSave, onRemove, onPick }: {
       <span className="self-start text-xs font-bold px-2.5 py-0.5" style={{ background: TONE[st].bg === "transparent" ? "rgba(242,196,107,0.12)" : TONE[st].bg, color: TONE[st].edge, border: `1px solid ${TONE[st].edge}` }}>{st}</span>
       {s.outOfUse && s.outOfUseReason && <span className="text-sm" style={{ color: "#F49AA8" }}>{s.outOfUseReason}</span>}
       <div className="text-sm flex flex-col gap-1.5 border-t pt-2" style={{ borderColor: "#22307A" }}>
-        <div className="flex justify-between gap-2"><span style={muted}>Booking</span><strong className="text-white text-right">{s.planned ? "Not there yet" : "Not booked"}</strong></div>
+        <div className="flex justify-between gap-2"><span style={muted}>Booking</span>
+          {s.booking
+            ? <Link href={`/storage/bookings/${s.booking.id}`} className="font-bold text-right" style={{ color: "#C9D2F0" }}>{s.booking.number}{s.booking.who ? ` · ${s.booking.who}` : ""}</Link>
+            : <strong className="text-white text-right">{s.planned ? "Not there yet" : "Not booked"}</strong>}
+        </div>
         <div className="flex justify-between gap-2"><span style={muted}>Contents</span><strong className="text-white">Empty</strong></div>
       </div>
+      {!s.planned && !s.outOfUse && (!s.booking || s.booking.state === "Pencilled") && (
+        <Link href={`/storage/bookings/new?space=${s.id}`} className="self-start px-3 py-1.5 rounded text-sm font-bold no-underline" style={{ backgroundColor: "#C9D2F0", color: "#000C3B" }}>Book {s.code}</Link>
+      )}
       {(below || above) && (
         <span className="text-xs" style={{ color: "#F2C46B" }}>
           Stacked with <button type="button" className="underline font-bold" onClick={() => onPick((below ?? above)!.id)}>{(below ?? above)!.code}</button> {below ? "(below)" : "(on top)"}.

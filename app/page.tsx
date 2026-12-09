@@ -32,8 +32,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       if (!me?.clientId) redirect("/designer");
       // Client logins land on their builds, or on their hires if they only hire kit from us
       if (me?.clientId) {
-        const [builds, hires] = await Promise.all([prisma.job.count({ where: { clientId: me.clientId } }), prisma.rentalHire.count({ where: { clientId: me.clientId } })]);
-        redirect(!builds && hires ? "/my-hires" : "/my-builds");
+        const [builds, hires, storage] = await Promise.all([prisma.job.count({ where: { clientId: me.clientId } }), prisma.rentalHire.count({ where: { clientId: me.clientId } }), prisma.storageBooking.count({ where: { clientId: me.clientId, status: { notIn: ["pencil", "cancelled"] } } })]);
+        // Storage (9 Dec 2026): a client who only stores with us lands on their storage
+        redirect(!builds && hires ? "/my-hires" : !builds && storage ? "/my-storage" : "/my-builds");
       }
     }
   }

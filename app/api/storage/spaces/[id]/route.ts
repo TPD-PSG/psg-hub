@@ -80,6 +80,9 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const me = await prisma.storageSpace.findUnique({ where: { id }, select: { code: true, onTop: { select: { code: true } } } });
   if (!me) return NextResponse.json({ error: "That space has gone" }, { status: 404 });
   if (me.onTop) return NextResponse.json({ error: `${me.onTop.code} is on top of it: take that off first` }, { status: 400 });
+  // Stage 2: a space that has ever been on a booking stays (the booking's history needs it); mark it out of use instead
+  const used = await prisma.storageBookingSpace.findFirst({ where: { spaceId: id }, select: { booking: { select: { number: true } } } });
+  if (used) return NextResponse.json({ error: `${me.code} is on booking ${used.booking.number}, so it can't be removed. Mark it out of use instead.` }, { status: 409 });
   await prisma.storageSpace.delete({ where: { id } });
   return NextResponse.json({ spaces: await allSpaces() });
 }

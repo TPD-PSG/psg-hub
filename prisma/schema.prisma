@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  storageBookingsMade StorageBooking[] @relation("StorageBookingCreator")
   crewSkillLevelsSet      CrewSkillLevel[]        @relation("CrewSkillLevelBy")
   crewSkillLogs           CrewSkillLog[]          @relation("CrewSkillLogBy")
   buildWeeksConfirmed     BuildStaffWeek[]        @relation("BuildWeekConfirmedBy")
@@ -197,6 +198,7 @@ model User {
 }
 
 model Production {
+  storageBookings StorageBooking[]
   crewPlans               CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id                      Int                      @id @default(autoincrement())
   // Marketing sign-off (6 Dec 2026): the producer owns the design, so its photos stay "awaiting
@@ -779,6 +781,7 @@ model CrewPayRate {
 }
 
 model Client {
+  storageBookings  StorageBooking[]
   id               Int              @id @default(autoincrement())
   name             String
   type             String // promoter | venue | council | broadcaster | corporate | other
@@ -823,6 +826,7 @@ model Contact {
 }
 
 model Opportunity {
+  storageBookings StorageBooking[]
   id          Int       @id @default(autoincrement())
   title       String
   type        String // production | event | scenic | rental | acquisition | fb | other
@@ -6389,6 +6393,65 @@ model StorageSpace {
   stackedOnId    Int?           @unique
   stackedOn      StorageSpace?  @relation("StorageStack", fields: [stackedOnId], references: [id], onDelete: SetNull)
   onTop          StorageSpace?  @relation("StorageStack")
+  bookings       StorageBookingSpace[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
+}
+
+// Storage, stage 2 (9 Dec 2026): a booking of one or more spaces for a client, from a pencil or quote to
+// confirmed, live, ending (notice given) and ended. Weekly rate per space from the rate card (inside
+// spaces priced by hand), a long-term discount, deposit weeks and unloading staff. The client accepts the
+// quote by its link (quoteToken) or in their login.
+model StorageBooking {
+  id            Int                   @id @default(autoincrement())
+  number        String                @unique // ST-26-437
+  status        String                @default("pencil") // pencil | quote | confirmed | live | ending | ended | cancelled
+  clientId      Int?
+  client        Client?               @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  opportunityId Int?
+  opportunity   Opportunity?          @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  productionId  Int?
+  production    Production?           @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  contactName   String?
+  contactEmail  String?
+  forWhat       String? // what's going in, e.g. "set and boxed props"
+  startDate     DateTime
+  minWeeks      Int                   @default(12)
+  discountPct   Float                 @default(0)
+  depositWeeks  Int                   @default(12)
+  noticeWeeks   Int                   @default(2)
+  staffRate     Float                 @default(27.5) // per hour per person
+  unloadStaff   Int                   @default(0)
+  unloadHours   Float                 @default(0)
+  loadOutStaff  Int                   @default(0) // estimate for the quote; charged at actual hours later
+  loadOutHours  Float                 @default(0)
+  notes         String?
+  quoteToken    String?               @unique
+  quoteSentAt   DateTime?
+  acceptedAt    DateTime?
+  acceptedBy    String?
+  confirmedAt   DateTime?
+  liveAt        DateTime?
+  noticeGivenAt DateTime?
+  endDate       DateTime? // set when notice is given (or the booking is ended)
+  createdById   Int?
+  createdBy     User?                 @relation("StorageBookingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  spaces        StorageBookingSpace[]
+
+  @@index([clientId])
+  @@index([status])
+}
+
+model StorageBookingSpace {
+  id         Int            @id @default(autoincrement())
+  bookingId  Int
+  booking    StorageBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  spaceId    Int
+  space      StorageSpace   @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+  weeklyRate Float
+
+  @@unique([bookingId, spaceId])
+  @@index([spaceId])
 }

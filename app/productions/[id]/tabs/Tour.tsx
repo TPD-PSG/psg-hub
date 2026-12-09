@@ -1,10 +1,11 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { exportTourSchedulePDF, exportTourScheduleXLSX, exportVenueStopPDF } from "@/lib/exports";
 import { orderForTourList, isFinishedStop, firstDayOf, needsRenumber } from "@/lib/tourStops";
 import { confirmDialog } from "@/components/Dialogs";
 import TourNeeds from "./TourNeeds";
+import { FitBadge, FitLines, StopFit, type FitResult } from "./FitCheck";
 import { inp, inpStyle, fmtDate, sendJson, useList, type TabProps, type TourStop, type VenueRef } from "../shared";
 
 export default function TourTab({ prod, reload, allVenues }: TabProps & { allVenues: VenueRef[] }) {
@@ -18,6 +19,25 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
   const [stopForm, setStopForm] = useState(BLANK_STOP);
   const [venueSearch, setVenueSearch] = useState("");
   const [stopError, setStopError] = useState("");
+
+  // Venue fit check (9 Dec 2026): every stop's venue against the show's needs, and a quick check
+  // of the venue picked in the add/edit form
+  const [fits, setFits] = useState<Record<number, FitResult>>({});
+  const loadFits = useCallback(async () => {
+    const r = await fetch(`/api/productions/${id}/fit-check`);
+    if (!r.ok) return;
+    const j = await r.json() as { stops: (FitResult & { stopId: number })[] };
+    setFits(Object.fromEntries(j.stops.map(s => [s.stopId, s])));
+  }, [id]);
+  const stopsKey = tourStops.map(s => `${s.id}:${s.venue.id}`).join(",");
+  useEffect(() => { void loadFits(); }, [loadFits, stopsKey]); // eslint-disable-line react-hooks/set-state-in-effect -- reloads when a stop is added, removed or moved to another venue
+  const [formFit, setFormFit] = useState<FitResult | null>(null);
+  useEffect(() => {
+    if (!stopForm.venueId) { setFormFit(null); return; } // eslint-disable-line react-hooks/set-state-in-effect -- clears the quick check when no venue is picked
+    let gone = false;
+    void fetch(`/api/productions/${id}/fit-check?venueId=${encodeURIComponent(stopForm.venueId)}`).then(r => r.ok ? r.json() : null).then(j => { if (!gone) setFormFit(j?.venue ?? null); });
+    return () => { gone = true; };
+  }, [id, stopForm.venueId]);
   function closeStopForm() {
     setShowTourForm(false);
     setEditStop(null);
@@ -61,7 +81,7 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
 
   return (
     <div className="space-y-4">
-      <TourNeeds prodId={prod.id} />
+      <TourNeeds prodId={prod.id} onSaved={() => void loadFits()} />
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-white">Tour Schedule</h3>
@@ -114,6 +134,12 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
                 {allVenues.filter(v => `${v.name} ${v.city ?? ""}`.toLowerCase().includes(venueSearch.toLowerCase())).length === 0 && (
                   <p className="px-3 py-2 text-xs" style={{ color: "var(--psg-muted)" }}>No venues match</p>
                 )}
+              </div>
+            )}
+            {formFit && formFit.result !== "none" && (
+              <div className="mt-2 space-y-2" role="status">
+                <FitBadge fit={formFit} />
+                {formFit.result !== "pass" && <FitLines fit={{ ...formFit, lines: formFit.lines.filter(l => l.result !== "pass") }} />}
               </div>
             )}
           </div>
@@ -214,6 +240,7 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
                   {stop.endDate && (
                     <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>Get out: {fmtDate(stop.endDate)}</p>
                   )}
+                  <StopFit fit={fits[stop.id]} />
                 </div>
                 <div className="flex flex-wrap justify-end gap-2 shrink-0">
                   {firstDayOf(stop) == null && tourStops.length > 1 && (

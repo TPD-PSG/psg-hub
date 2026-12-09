@@ -1,5 +1,12 @@
 [
  {
+  "key": "venue-fit-check",
+  "shippedAt": "2026-12-10T16:00:00Z",
+  "area": "productions",
+  "title": "Venue fit check: see which tour venues the show fits",
+  "summary": "Once a tour has its needs set (Tour tab, What this show needs from a venue), every stop shows Venue fit: Fits, Tight (within 10 cm, or 5% on weights), Doesn't fit, or sizes not known. Open it to see each size: what the show needs, what the venue has, and by how much. Sizes the venue hasn't given are never counted as a pass. When you add a stop, the venue is checked as soon as you pick it."
+ },
+ {
   "key": "crew-clock-sent-later",
   "shippedAt": "2026-12-10T15:30:00Z",
   "area": "quotes_crew",

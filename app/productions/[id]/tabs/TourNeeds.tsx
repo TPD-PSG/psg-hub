@@ -8,7 +8,7 @@ import { inp, inpStyle, sendJson } from "../shared";
 
 type Needs = Record<string, unknown> & { notes?: string | null; updatedAt?: string };
 
-export default function TourNeeds({ prodId }: { prodId: number }) {
+export default function TourNeeds({ prodId, onSaved }: { prodId: number; onSaved?: () => void }) {
   const [needs, setNeeds] = useState<Needs | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -42,6 +42,7 @@ export default function TourNeeds({ prodId }: { prodId: number }) {
     if (!r.ok) { setError((await r.json().catch(() => ({}))).error ?? "Couldn't save"); return; }
     const j = await r.json();
     setNeeds(j.needs); setEditing(false);
+    onSaved?.();
   }
 
   if (!loaded) return null;

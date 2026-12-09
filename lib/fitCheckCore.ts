@@ -49,3 +49,93 @@ export function parseNeeds(body: Record<string, unknown>): Record<string, unknow
 
 /** How many needs are filled in (the panel shows "3 needs set"). */
 export const needsSet = (n: Record<string, unknown> | null | undefined) => n ? NEED_FIELDS.filter(f => n[f.key] != null).length : 0;
+
+// ---------- Part 2 (9 Dec 2026): checking a venue against the needs ----------
+
+/** Within this much of the need counts as tight (Toby's default, 9 Dec 2026). Weights: within 5%. */
+export const TIGHT_MM = 100;
+export const TIGHT_KG_SHARE = 0.05;
+
+export type Result = "pass" | "tight" | "fail" | "unknown";
+export type VenueSizes = {
+  detail?: Record<string, unknown> | null;
+  dropOff?: Record<string, unknown> | null;
+};
+export type CheckLine = { key: string; label: string; need: string; have: string | null; result: Result; why: string };
+export type VenueCheck = { result: Result | "none"; lines: CheckLine[]; counts: Record<Result, number> };
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const mmText = (mm: number) => `${(mm / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 })} m`;
+const kgText = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 })} t` : `${kg} kg`);
+
+/** A venue size that must be at least the need (a door, a stage, a limit). */
+function atLeast(kind: "mm" | "kg" | "int", need: number, have: number | null): { result: Result; why: string } {
+  const show = kind === "mm" ? mmText : kind === "kg" ? kgText : (n: number) => String(n);
+  if (have == null) return { result: "unknown", why: "Not in the venue's details: check with the venue" };
+  if (have < need) return { result: "fail", why: `${show(need - have)} short` };
+  const spare = have - need;
+  const tight = kind === "mm" ? spare <= TIGHT_MM : kind === "kg" ? spare <= need * TIGHT_KG_SHARE : false;
+  return tight ? { result: "tight", why: spare === 0 ? "Exactly enough" : `Only ${show(spare)} to spare` } : { result: "pass", why: `${show(spare)} to spare` };
+}
+
+type Rule = { key: string; label: string; kind: "mm" | "kg" | "int"; have: (s: VenueSizes) => number | null; haveText?: string };
+const d = (k: string) => (s: VenueSizes) => num(s.detail?.[k]);
+const o = (k: string) => (s: VenueSizes) => num(s.dropOff?.[k]);
+const RULES: Rule[] = [
+  { key: "stageWidthMm", label: "Stage width", kind: "mm", have: d("stageWidthMm") },
+  { key: "stageDepthMm", label: "Stage depth", kind: "mm", have: d("stageDepthMm") },
+  { key: "prosWidthMm", label: "Proscenium width", kind: "mm", have: d("prosWidthMm") },
+  { key: "prosHeightMm", label: "Proscenium height", kind: "mm", have: d("prosHeightMm") },
+  // The narrower wing counts; one side unknown is unknown unless the other already fails
+  { key: "wingEachSideMm", label: "Wing space each side", kind: "mm", have: s => {
+    const l = num(s.detail?.wingLeftMm), r = num(s.detail?.wingRightMm);
+    return l != null && r != null ? Math.min(l, r) : null;
+  } },
+  { key: "gridHeightMm", label: "Grid height", kind: "mm", have: d("gridHeightMm") },
+  { key: "flyBars", label: "Fly bars", kind: "int", have: s => s.detail?.flyingSystem === "none" ? 0 : num(s.detail?.flyBars) },
+  { key: "flyBarLengthMm", label: "Fly bar length", kind: "mm", have: d("flyBarLengthMm") },
+  { key: "flyBarLoadKg", label: "Load on one bar", kind: "kg", have: d("flyBarLimitKg") },
+  { key: "pieceWidthMm", label: "Get-in door width", kind: "mm", have: o("doorWidthMm") },
+  { key: "pieceHeightMm", label: "Get-in door height", kind: "mm", have: o("doorHeightMm") },
+  { key: "truckLengthMm", label: "Truck length allowed", kind: "mm", have: o("lengthLimitMm") },
+  { key: "truckHeightMm", label: "Truck height allowed", kind: "mm", have: o("heightLimitMm") },
+  { key: "truckWeightKg", label: "Truck weight allowed", kind: "kg", have: o("weightLimitKg") },
+];
+
+const ORDER: Result[] = ["fail", "unknown", "tight", "pass"];
+
+/** One venue against a show's needs: a line per need that's set, and the venue's overall result
+ *  (the worst line: doesn't fit, then not known, then tight, then fits). "none" = no needs set. */
+export function checkVenue(needs: Record<string, unknown> | null | undefined, sizes: VenueSizes): VenueCheck {
+  const lines: CheckLine[] = [];
+  const show = (k: Rule["kind"], v: number) => (k === "mm" ? mmText(v) : k === "kg" ? kgText(v) : String(v));
+  for (const r of RULES) {
+    const need = num(needs?.[r.key]);
+    if (need == null) continue;
+    const have = r.have(sizes);
+    let { result, why } = atLeast(r.kind, need, have);
+    if (r.key === "wingEachSideMm" && have == null) {
+      const l = num(sizes.detail?.wingLeftMm), rt = num(sizes.detail?.wingRightMm);
+      const known = l ?? rt;
+      if (known != null && known < need) { result = "fail"; why = `${l != null ? "Stage left" : "Stage right"} is ${mmText(need - known)} short; the other side isn't known`; }
+    }
+    if (r.key === "flyBars" && sizes.detail?.flyingSystem === "none") why = "The venue has no flying";
+    lines.push({ key: r.key, label: r.label, need: show(r.kind, need), have: have == null ? null : show(r.kind, have), result, why });
+  }
+  // Trucks: fewer dock bays than trucks means unloading in turn (tight, not a fail)
+  const trucks = num(needs?.trucks);
+  if (trucks != null && trucks > 0) {
+    const bays = num(sizes.dropOff?.bays);
+    lines.push(bays == null
+      ? { key: "trucks", label: "Dock bays", need: `${trucks} ${trucks === 1 ? "truck" : "trucks"}`, have: null, result: "unknown", why: "Number of bays not in the venue's details" }
+      : { key: "trucks", label: "Dock bays", need: `${trucks} ${trucks === 1 ? "truck" : "trucks"}`, have: `${bays} ${bays === 1 ? "bay" : "bays"}`, result: bays >= trucks ? "pass" : "tight", why: bays >= trucks ? "All can unload at once" : "Trucks unload in turn" });
+  }
+  const counts = { pass: 0, tight: 0, fail: 0, unknown: 0 } as Record<Result, number>;
+  for (const l of lines) counts[l.result]++;
+  const result = lines.length ? ORDER.find(x => counts[x] > 0)! : "none";
+  return { result, lines, counts };
+}
+
+export const RESULT_TEXT: Record<Result | "none", string> = {
+  pass: "Fits", tight: "Tight", fail: "Doesn't fit", unknown: "Some sizes not known", none: "No needs set",
+};

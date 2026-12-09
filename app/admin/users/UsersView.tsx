@@ -36,6 +36,8 @@ const MODULES = [
   { key: "finance", label: "Finance" },
   { key: "sales", label: "Sales" },
   { key: "marketing", label: "Marketing" },
+  { key: "suppliers", label: "Suppliers" }, // the Supplier register (9 Dec 2026: was checked but had no tick box)
+  { key: "ask", label: "Ask the Hub" },
   { key: "roadmap", label: "Roadmap" },
   { key: "fun", label: "Fun Corner" },
 ];

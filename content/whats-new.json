@@ -1,5 +1,12 @@
 [
  {
+  "key": "users-suppliers-ask-ticks",
+  "shippedAt": "2026-12-11T00:00:00Z",
+  "area": "admin",
+  "title": "Suppliers and Ask the Hub can be ticked for each person",
+  "summary": "In Admin › Users, Module access now has Suppliers (the Supplier register under Operations) and Ask the Hub. Before, staff with their own list of areas couldn't be given either."
+ },
+ {
   "key": "phone-app-office",
   "shippedAt": "2026-12-10T23:30:00Z",
   "area": "hub",

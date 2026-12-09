@@ -840,3 +840,108 @@ export async function exportCompliancePackPDF(title: string, items: PackItem[]) 
   addFooters(doc);
   doc.save(`${(title || "compliance-pack").replace(/\s+/g, "-").replace(/[^a-zA-Z0-9-]/g, "").toLowerCase()}.pdf`);
 }
+
+// ── Task lists (9 Dec 2026) ──────────────────────────────────────────────────
+
+export type TaskExportRow = {
+  title: string; description: string | null; status: string; priority: string; dueDate: string | null;
+  assignee: string | null; requiresSignoff: boolean; signoffBy: string | null; signoffAt: string | null;
+  doneBy: string | null; doneAt: string | null;
+};
+const TASK_STATUS: Record<string, string> = { todo: "To do", in_progress: "In progress", awaiting_signoff: "Awaiting sign-off", done: "Done" };
+const TASK_PRIORITY: Record<string, string> = { high: "High", medium: "Medium", low: "Low" };
+const dueKey = (t: TaskExportRow) => (t.dueDate ? new Date(t.dueDate).getTime() : Number.MAX_SAFE_INTEGER);
+const PRIORITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
+
+/** Open tasks first (soonest due, then most important), then done ones (latest first). */
+export function orderTasksForExport(tasks: TaskExportRow[]) {
+  const open = tasks.filter(t => t.status !== "done").sort((a, b) => dueKey(a) - dueKey(b) || (PRIORITY_ORDER[a.priority] ?? 1) - (PRIORITY_ORDER[b.priority] ?? 1) || a.title.localeCompare(b.title));
+  const done = tasks.filter(t => t.status === "done").sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? ""));
+  return { open, done };
+}
+const slug = (s: string) => s.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "tasks";
+
+/** A production's task list as a branded PDF: navy header with both logos, a summary, an open-task
+ *  table with tick boxes (overdue dates in red, high priority marked), then what's done and by whom. */
+export async function exportTaskListPDF(productionName: string, listName: string, tasks: TaskExportRow[], productionLogoUrl?: string | null) {
+  const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), productionLogoUrl ? fetchLogoAsset(productionLogoUrl) : Promise.resolve(null)]);
+  const doc = basePDF(productionName, undefined, logo, prodLogo ?? undefined);
+  const { open, done } = orderTasksForExport(tasks);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const overdue = open.filter(t => t.dueDate && new Date(t.dueDate) < today).length;
+
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(10, 25, 65);
+  doc.text(pdfText(listName), 10, 32);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(90, 90, 110);
+  const bits = [`${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`, `${open.length} open`, `${done.length} done`];
+  if (overdue) bits.push(`${overdue} overdue`);
+  doc.text(pdfText(`${productionName}  ·  ${bits.join("  ·  ")}  ·  Exported ${fmtDateTime(new Date().toISOString())}`), 10, 38);
+  // Progress bar
+  const pct = tasks.length ? done.length / tasks.length : 0;
+  doc.setFillColor(226, 230, 242); doc.roundedRect(10, 41.5, 277, 2.2, 1.1, 1.1, "F");
+  if (pct > 0) { doc.setFillColor(43, 163, 107); doc.roundedRect(10, 41.5, Math.max(2.2, 277 * pct), 2.2, 1.1, 1.1, "F"); }
+
+  const NAVY: [number, number, number] = [10, 25, 65];
+  let y = 50;
+  const heading = (text: string) => {
+    if (y > 185) { doc.addPage(); drawHeaderBar(doc, productionName, logo, prodLogo ?? undefined); y = 30; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(...NAVY);
+    doc.text(pdfText(text), 10, y); y += 2.5;
+  };
+  const table = (rows: TaskExportRow[], isDone: boolean) => {
+    autoTable(doc, {
+      startY: y,
+      head: [isDone
+        ? ["", "Task", "Notes", "Assigned to", "Due", "Done by"]
+        : ["", "Task", "Notes", "Assigned to", "Due", "Priority", "Status"]],
+      body: rows.map(t => isDone
+        ? ["", t.title, t.description ?? "", t.assignee ?? "", t.dueDate ? fmtDate(t.dueDate) : "", [t.doneBy, t.doneAt ? fmtDate(t.doneAt) : null].filter(Boolean).join(", ")]
+        : ["", t.title, t.description ?? "", t.assignee ?? "Not assigned", t.dueDate ? fmtDate(t.dueDate) : "", TASK_PRIORITY[t.priority] ?? t.priority,
+          TASK_STATUS[t.status] ?? t.status]),
+      theme: "grid",
+      styles: { fontSize: 8.5, cellPadding: { top: 2.2, bottom: 2.2, left: 2, right: 2 }, lineColor: [221, 226, 238], lineWidth: 0.2, textColor: [30, 30, 45], valign: "top" },
+      headStyles: { fillColor: NAVY, textColor: 255, fontStyle: "bold", fontSize: 8.5 },
+      alternateRowStyles: { fillColor: [246, 248, 252] },
+      columnStyles: isDone
+        ? { 0: { cellWidth: 8 }, 1: { cellWidth: 70, fontStyle: "bold" }, 2: { cellWidth: 95, textColor: [90, 90, 110] }, 3: { cellWidth: 36 }, 4: { cellWidth: 24 }, 5: { cellWidth: 44 } }
+        : { 0: { cellWidth: 8 }, 1: { cellWidth: 70, fontStyle: "bold" }, 2: { cellWidth: 82, textColor: [90, 90, 110] }, 3: { cellWidth: 36 }, 4: { cellWidth: 24 }, 5: { cellWidth: 19 }, 6: { cellWidth: 38 } },
+      margin: { left: 10, right: 10, top: 26 },
+      didParseCell: d => {
+        if (d.section !== "body") return;
+        const t = rows[d.row.index];
+        if (isDone) { d.cell.styles.textColor = d.column.index === 1 ? [110, 110, 125] : d.cell.styles.textColor; return; }
+        if (d.column.index === 4 && t.dueDate && new Date(t.dueDate) < today) { d.cell.styles.textColor = [200, 30, 30]; d.cell.styles.fontStyle = "bold"; }
+        if (d.column.index === 5 && t.priority === "high") { d.cell.styles.textColor = [200, 90, 0]; d.cell.styles.fontStyle = "bold"; }
+        if (d.column.index === 6 && t.status === "awaiting_signoff") d.cell.styles.textColor = [150, 100, 0];
+      },
+      didDrawCell: d => {
+        if (d.section !== "body" || d.column.index !== 0) return;
+        const s = 3.4, x = d.cell.x + (d.cell.width - s) / 2, yy = d.cell.y + 2.2;
+        doc.setDrawColor(...NAVY); doc.setLineWidth(0.3); doc.rect(x, yy, s, s);
+        if (isDone) { doc.setDrawColor(43, 163, 107); doc.setLineWidth(0.6); doc.line(x + 0.7, yy + 1.8, x + 1.4, yy + 2.6); doc.line(x + 1.4, yy + 2.6, x + 2.8, yy + 0.8); }
+      },
+      didDrawPage: d => { if (d.pageNumber > 1) drawHeaderBar(doc, productionName, logo, prodLogo ?? undefined); },
+    });
+    y = (doc as WithAutoTable).lastAutoTable.finalY + 9;
+  };
+
+  if (open.length) { heading(`To do (${open.length})`); table(open, false); }
+  if (done.length) { heading(`Done (${done.length})`); table(done, true); }
+  if (!tasks.length) { doc.setFontSize(10); doc.setTextColor(90, 90, 110); doc.text("No tasks on this list yet.", 10, y); }
+  addFooters(doc);
+  doc.save(`tasks-${slug(productionName)}-${slug(listName)}.pdf`);
+}
+
+export async function exportTaskListXLSX(productionName: string, listName: string, tasks: TaskExportRow[]) {
+  const { open, done } = orderTasksForExport(tasks);
+  const wb = new ExcelJS.Workbook();
+  addSheet(wb, listName.slice(0, 31).replace(/[\\/?*[\]:]/g, " ") || "Tasks", [
+    ["Task", "Notes", "Assigned to", "Due", "Priority", "Status", "Done by", "Done on", "Needs sign-off", "Signed off by"],
+    ...[...open, ...done].map(t => [
+      t.title, t.description ?? "", t.assignee ?? "", t.dueDate ? fmtDate(t.dueDate) : "", TASK_PRIORITY[t.priority] ?? t.priority,
+      TASK_STATUS[t.status] ?? t.status, t.doneBy ?? "", t.doneAt ? fmtDate(t.doneAt) : "", t.requiresSignoff ? "Yes" : "No",
+      [t.signoffBy, t.signoffAt ? fmtDate(t.signoffAt) : null].filter(Boolean).join(", "),
+    ]),
+  ]);
+  await saveXlsx(wb, `tasks-${slug(productionName)}-${slug(listName)}.xlsx`);
+}

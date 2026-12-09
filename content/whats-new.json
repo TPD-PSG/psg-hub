@@ -1,5 +1,12 @@
 [
  {
+  "key": "task-list-export",
+  "shippedAt": "2026-12-10T20:00:00Z",
+  "area": "productions",
+  "title": "Download a show's task list as a PDF or spreadsheet",
+  "summary": "On a production's Tasks tab, open a list and press PDF or XLSX. The PDF has the PSG and show logos, how many tasks are open, done and overdue, a progress bar, the open tasks with tick boxes (overdue dates in red, high priority marked) and then what's done and who did it. Every task on the list is included, whichever filter you have on."
+ },
+ {
   "key": "crew-booking-pm-sees-it",
   "shippedAt": "2026-12-10T19:00:00Z",
   "area": "quotes_crew",

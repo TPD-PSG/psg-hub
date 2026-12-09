@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import UserAvatar from "@/components/UserAvatar";
 import { confirmDialog, alertDialog } from "@/components/Dialogs";
+import type { TaskExportRow } from "@/lib/exports";
 
 export type User = { id: number; name: string; email: string; avatarUrl?: string | null };
 type TaskList = { id: number; name: string; position: number; sharedWithCrew?: boolean };
@@ -297,6 +298,7 @@ const BLANK: InlineForm = {
 
 export default function TasksPanel({ productionId, initial }: Props) {
   const [lists, setLists] = useState<TaskList[]>([]);
+  const [exporting, setExporting] = useState(false);
   const [activeListId, setActiveListId] = useState<string>(NO_LIST_ID);
   const [tasks, setTasks] = useState<Task[]>(initial?.tasks ?? []);
   const [users, setUsers] = useState<User[]>(initial?.users ?? []);
@@ -484,6 +486,25 @@ export default function TasksPanel({ productionId, initial }: Props) {
     }
   }
 
+  // Export the open list (9 Dec 2026): every task on it, whatever the filter, as a branded PDF or a spreadsheet
+  async function exportList(kind: "pdf" | "xlsx") {
+    if (productionId === undefined) return;
+    setExporting(true);
+    try {
+      const prod = await fetch(`/api/productions/${productionId}`).then(r => (r.ok ? r.json() : null)).catch(() => null) as { name?: string; logoUrl?: string | null } | null;
+      const rows: TaskExportRow[] = tasks.map(t => ({
+        title: t.title, description: t.description, status: t.status, priority: t.priority, dueDate: t.dueDate,
+        assignee: t.assigneeUser?.name ?? t.assigneeName ?? null, requiresSignoff: t.requiresSignoff,
+        signoffBy: t.signoffUser?.name ?? null, signoffAt: t.signoffAt, doneBy: t.doneByName ?? null, doneAt: t.doneAt ?? null,
+      }));
+      const ex = await import("@/lib/exports");
+      const name = prod?.name ?? "Production";
+      if (kind === "pdf") await ex.exportTaskListPDF(name, activeListName, rows, prod?.logoUrl);
+      else await ex.exportTaskListXLSX(name, activeListName, rows);
+    } catch { await alertDialog("Couldn't make the file. Try again."); }
+    finally { setExporting(false); }
+  }
+
   const activeListName = activeListId === NO_LIST_ID
     ? "General"
     : lists.find(l => String(l.id) === activeListId)?.name ?? "General";
@@ -577,10 +598,20 @@ export default function TasksPanel({ productionId, initial }: Props) {
             </button>
           ))}
         </div>
-        <button onClick={() => { setNewForm(BLANK); setShowNewForm(true); }}
-          className="px-4 py-2 rounded font-medium text-white text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>
-          + Add Task{productionId !== undefined ? ` to ${activeListName}` : ""}
-        </button>
+        <div className="flex items-center gap-2">
+          {productionId !== undefined && (
+            <>
+              <button type="button" onClick={() => void exportList("pdf")} disabled={exporting} title={`Download ${activeListName} as a PDF`}
+                className="text-xs px-3 py-2 rounded border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ PDF</button>
+              <button type="button" onClick={() => void exportList("xlsx")} disabled={exporting} title={`Download ${activeListName} as a spreadsheet`}
+                className="text-xs px-3 py-2 rounded border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ XLSX</button>
+            </>
+          )}
+          <button onClick={() => { setNewForm(BLANK); setShowNewForm(true); }}
+            className="px-4 py-2 rounded font-medium text-white text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>
+            + Add Task{productionId !== undefined ? ` to ${activeListName}` : ""}
+          </button>
+        </div>
       </div>
 
       {/* ── Task list ── */}

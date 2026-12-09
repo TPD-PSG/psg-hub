@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-pm-shows",
+  "shippedAt": "2026-12-10T22:00:00Z",
+  "area": "productions",
+  "title": "PSG Hub phone app: your shows, budgets and call sheets",
+  "summary": "The Shows tab lists your shows with how each budget stands. Open one for its home page. The budget is shown by department: tap a line to see its spend, Add spend, or Raise a PO. The PO goes to Finance to approve and shows on the line straight away. You can make and send a call sheet; it's emailed to everyone on it with their own call time. You can also see the crew and give freelancers access to the show in the app. H&S shows who has read and signed each document, with a button to remind the ones who haven't."
+ },
+ {
   "key": "phone-app-office-every-day",
   "shippedAt": "2026-12-10T21:00:00Z",
   "area": "hub",

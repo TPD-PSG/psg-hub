@@ -45,6 +45,9 @@ export async function sendSignInCode(email: string, app: AppName): Promise<boole
       subject: `${code} is your ${name} sign-in code`,
       html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:520px"><p>Your ${name} app sign-in code is:</p><p style="font-size:32px;font-weight:bold;letter-spacing:6px">${code}</p><p>It works for ${CODE_MINUTES} minutes. If you didn't ask for it, ignore this email: nobody can sign in without the code.</p></div>`,
     }).catch(e => console.error("[app] sign-in code email", e instanceof Error ? e.message : e));
+  } else if (process.env.NODE_ENV !== "production") {
+    // A Mac with no email set up (trying the app with Expo Go): the code goes in the Hub's own log
+    console.log(`[app] sign-in code for ${addr}: ${code} (email isn't set up here, so it wasn't sent)`);
   }
   return true;
 }

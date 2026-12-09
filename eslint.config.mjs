@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The phone apps have their own lint config (mobile/eslint.config.js)
+    "mobile/**",
     // Claude Code worktrees and scratch copies of the app (audit round 2: these were most of the noise)
     ".claude/**",
   ]),

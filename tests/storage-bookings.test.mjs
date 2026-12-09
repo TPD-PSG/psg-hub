@@ -1,4 +1,4 @@
-import { run } from "./lib.mjs";
+import { run, BASE } from "./lib.mjs";
 import {
   money, staffCost, tierDiscount, mustClearBy, minTermEnds, depositCoversTo, endAfterNotice, overlaps, spaceBookingState, actionsFor,
   parseBooking, parseRates, BookingInputError, DEFAULT_RATES, cardRate, quoteData, quoteLines, quoteMoney,
@@ -89,7 +89,7 @@ export default () => run("storage-bookings", async ({ db, users, login, results 
     j = await json(r);
     ok(r.status === 200 && j.booking.status === "quote" && j.emailed === null && /^\/storage-quote\/[A-Za-z0-9_-]{20,}$/.test(j.link), "sending the quote makes its link (no email sent in tests)");
     const token = j.link.split("/").pop();
-    const anon = (url, init = {}) => fetch(`http://localhost:3000${url}`, { ...init, headers: { "Content-Type": "application/json" } });
+    const anon = (url, init = {}) => fetch(`${BASE}${url}`, { ...init, headers: { "Content-Type": "application/json" } });
     j = await json(await anon(`/api/storage-quote/${token}`));
     ok(j.quote?.number === b1.number && j.quote.canAccept && !("notes" in j.quote) && !("opportunityId" in j.quote), "the quote link works without a login and shows nothing internal");
     ok((await anon("/api/storage-quote/not-a-real-token-at-all-xx")).status === 404, "a made-up link shows nothing");

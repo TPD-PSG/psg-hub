@@ -1,3 +1,6 @@
+// Purchase orders (8 Dec 2026, Toby): TWS and PSG are kept apart. TWS POs keep the approval limit below;
+// every PSG PO waits for Finance ("always wait for finance"), crew POs included. Finance › Purchase
+// orders lists both, separately.
 // TWS purchase orders and stock (decided 25 Nov 2026, defaults for Toby to review):
 //   - any PSG staff can raise a PO; on submit, a PO up to the approval limit (default £250 ex VAT)
 //     is approved straight away, above it waits for an admin or someone with Finance access
@@ -43,6 +46,34 @@ export async function posByJob(jobIds: number[]) {
 }
 
 
+/** Is this company TWS (a workshop space)? Its POs keep the approval limit; everyone else's wait for Finance. */
+export async function isTwsEntity(entityId: number | null | undefined) {
+  if (!entityId) return false;
+  const e = await prisma.entity.findUnique({ where: { id: entityId }, select: { hasSpace: true, spaceKind: true } });
+  return !!e?.hasSpace && e.spaceKind === "workshop";
+}
+/** Where a submitted PO goes: TWS up to its limit is approved at once; everything else waits for Finance. */
+export async function submitStatus(entityId: number | null | undefined, total: number): Promise<"approved" | "awaiting_approval"> {
+  return (await isTwsEntity(entityId)) && total <= (await poApprovalLimit()) ? "approved" : "awaiting_approval";
+}
+/** The ids of all TWS companies (for the TWS / PSG split). */
+export async function twsEntityIds() {
+  return (await prisma.entity.findMany({ where: { hasSpace: true, spaceKind: "workshop" }, select: { id: true } })).map(e => e.id);
+}
+
+/** Tell Finance a PO is waiting for them. */
+export async function tellFinanceOfPo(poId: number) {
+  const { financePeople } = await import("@/lib/purchaseApproval");
+  const { notify } = await import("@/lib/clientPortal");
+  const po = await prisma.purchaseOrder.findUnique({ where: { id: poId }, select: { id: true, number: true, status: true, entityId: true, supplierName: true, supplier: { select: { name: true } }, raisedBy: { select: { name: true } }, lines: { select: { quantity: true, unitCost: true } } } });
+  if (!po || po.status !== "awaiting_approval") return;
+  const side = (await isTwsEntity(po.entityId)) ? "tws" : "psg";
+  await notify(await financePeople(), {
+    kind: "po_approval", title: `Approve PO ${po.number}: £${poTotal(po.lines).toFixed(2)} to ${po.supplier?.name ?? po.supplierName ?? "a supplier"}`,
+    body: po.raisedBy?.name ? `Raised by ${po.raisedBy.name}` : null, link: `/finance?tab=pos&side=${side}&po=${po.id}`,
+  });
+}
+
 export type PoUser = { userId: number; role: string; canApprove: boolean };
 /** PSG staff only (stock and POs). */
 export async function requirePoUser(): Promise<PoUser | { error: NextResponse }> {
@@ -56,6 +87,8 @@ export async function requirePoUser(): Promise<PoUser | { error: NextResponse }>
 export const PO_INCLUDE = {
   lines: { orderBy: { sortOrder: "asc" as const } },
   job: { select: { id: true, number: true, title: true } },
+  production: { select: { id: true, name: true } },
+  entity: { select: { id: true, name: true, shortName: true } },
   supplier: { select: { id: true, name: true, email: true, phone: true } },
   raisedBy: { select: { id: true, name: true } },
   approvedBy: { select: { id: true, name: true } },
@@ -68,21 +101,21 @@ export const PO_INCLUDE = {
  * approval limit, otherwise waiting for approval). Lines must already be checked (poLines).
  */
 export async function createPurchaseOrder(o: {
-  entityId: number; userId: number; jobId: number | null; supplierId: number | null; supplierName: string | null; notes: string | null; submit: boolean;
+  entityId: number | null; userId: number; jobId: number | null; productionId?: number | null; supplierId: number | null; supplierName: string | null; notes: string | null; submit: boolean;
   lines: { description: string; quantity: number; unit: string | null; unitCost: number; stockItemId: number | null; sortOrder: number }[];
 }) {
   const { newNumber, retryOnNumberClash } = await import("@/lib/quoteData");
   const total = poTotal(o.lines);
-  const limit = await poApprovalLimit();
-  const status = !o.submit ? "draft" : total <= limit ? "approved" : "awaiting_approval";
+  const status = !o.submit ? "draft" : await submitStatus(o.entityId, total);
   const po = await retryOnNumberClash(async () => prisma.purchaseOrder.create({
     data: {
-      number: await newNumber("PO"), entityId: o.entityId, jobId: o.jobId, supplierId: o.supplierId, supplierName: o.supplierName, status,
+      number: await newNumber("PO"), entityId: o.entityId, jobId: o.jobId, productionId: o.productionId ?? null, supplierId: o.supplierId, supplierName: o.supplierName, status,
       notes: o.notes, raisedById: o.userId, approvedAt: status === "approved" ? new Date() : null,
       lines: { create: o.lines },
     },
     include: PO_INCLUDE,
   }));
+  if (status === "awaiting_approval") await tellFinanceOfPo(po.id).catch(e => console.error("[PO] tell Finance", e instanceof Error ? e.message : e));
   return { ...po, total };
 }
 

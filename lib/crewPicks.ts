@@ -49,14 +49,17 @@ export function pickView(k: PickRow) {
 
 /** Everything on the Pick people and Send steps: the picks, open places, the crew chief and the sent log. */
 export async function peopleView(planId: number, content: PlanContent) {
-  const [picks, messages] = await Promise.all([
+  const [picks, pos, messages] = await Promise.all([
     prisma.crewPlanPick.findMany({ where: { planId }, include: PICK_INCLUDE, orderBy: { id: "asc" } }),
+    // Freelancers' POs on this booking (Send for PO, 8 Dec 2026)
+    prisma.purchaseOrder.findMany({ where: { crewPlanId: planId, status: { not: "cancelled" } }, select: { crewId: true, number: true, status: true, sentBackNote: true } }),
     prisma.crewPlanMessage.findMany({ where: { planId }, orderBy: { sentAt: "desc" }, take: 200, include: { by: { select: { name: true } }, pick: { select: { crew: { select: { name: true } }, user: { select: { name: true, email: true } } } } } }),
   ]);
   const views = picks.map(pickView);
   const chiefId = chiefRole(content)?.id; // only a job that needs a crew chief has one (8 Dec 2026)
   const chief = chiefId ? views.find(v => v.roleId === chiefId && FILLS.includes(v.status as PickStatus)) ?? null : null;
   return {
+    pos: pos.filter(x => x.crewId).map(x => ({ crewId: x.crewId!, number: x.number, status: x.status, sentBack: x.status === "draft" ? x.sentBackNote : null })),
     picks: views, places: places(content, views), needsChief: !!chiefId, chief: chief ? { name: chief.name, phone: chief.phone } : null,
     messages: messages.map(m => ({ id: m.id, kind: m.kind, channel: m.channel, to: m.toText, subject: m.subject, sentAt: m.sentAt.toISOString(), by: m.by?.name ?? null, who: m.pick ? pickName(m.pick) : null })),
   };

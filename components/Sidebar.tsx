@@ -96,6 +96,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
     items: [
       { label: "Sales Invoices", href: "/finance" },
       { label: "Purchase Invoices", href: "/finance?tab=purchase" },
+      { label: "Purchase orders", href: "/finance?tab=pos" },
       { label: "Expenses", href: "/finance?tab=expenses" },
       { label: "Invoice To-Do", href: "/finance?tab=todo" },
       { label: "Match invoices", href: "/finance?tab=match" },

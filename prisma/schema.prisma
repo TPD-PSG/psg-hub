@@ -279,6 +279,7 @@ model Production {
   staffingCosters      StaffingCoster[] // crew costings, signed off before booking (3 Dec 2026)
   meetingPolls         MeetingPoll[]
   crewExpenses         CrewExpense[]
+  purchaseOrders     PurchaseOrder[]
 }
 
 model PerformanceSchedule {
@@ -3087,9 +3088,14 @@ model PurchaseOrder {
   crewId          Int?
   // A TWS freelancer's PO for a build booking (TWS stage part d): one per booking
   buildStaffId    Int?                @unique
+  // PSG POs raised in Finance › Purchase orders against a show (8 Dec 2026)
+  productionId    Int?
+  production      Production?         @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  sentBackNote    String? // why Finance sent it back (shown to whoever raised it)
 
   @@unique([crewPlanId, crewId])
   @@index([jobId])
+  @@index([productionId])
   @@index([entityId, status])
   @@index([crewId])
 }

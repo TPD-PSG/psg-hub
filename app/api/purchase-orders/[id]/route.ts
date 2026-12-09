@@ -1,8 +1,10 @@
 // Move a purchase order on: submit, approve, send back, mark ordered, mark delivered (stock goes
-// up), cancel, tick "in Sage", or edit/delete while it's a draft.
+// up), cancel, tick "in Sage", or edit/delete while it's a draft. PSG POs always wait for Finance;
+// TWS ones keep their approval limit (8 Dec 2026). Whoever raised it is told when it's decided.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requirePoUser, PO_INCLUDE, poLines, poTotal, poApprovalLimit } from "@/lib/purchaseOrders";
+import { requirePoUser, PO_INCLUDE, poLines, poTotal, submitStatus, tellFinanceOfPo, isTwsEntity } from "@/lib/purchaseOrders";
+import { notify } from "@/lib/clientPortal";
 import { canSeeCompanyRecord } from "@/lib/spaces";
 
 const load = (id: number) => prisma.purchaseOrder.findUnique({ where: { id }, include: PO_INCLUDE });
@@ -44,17 +46,33 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (po.status !== "draft") return bad("This PO has already been submitted");
     if (!po.supplierId && !po.supplierName) return bad("Who is it from? Pick or type the supplier");
     if (!po.lines.length) return bad("Add at least one line");
-    const ok = poTotal(po.lines) <= (await poApprovalLimit());
-    await prisma.purchaseOrder.update({ where: { id }, data: ok ? { status: "approved", approvedAt: now } : { status: "awaiting_approval" } });
+    const status = await submitStatus(po.entityId, poTotal(po.lines));
+    await prisma.purchaseOrder.update({ where: { id }, data: status === "approved" ? { status, approvedAt: now, sentBackNote: null } : { status, sentBackNote: null } });
+    if (status === "awaiting_approval") await tellFinanceOfPo(id).catch(() => null);
     return done(id);
   }
   if (action === "approve" || action === "send_back") {
     if (!u.canApprove) return bad("Only admins or Finance can approve purchase orders", 403);
     if (po.status !== "awaiting_approval") return bad("This PO isn't waiting for approval");
-    if (action === "approve") await prisma.purchaseOrder.update({ where: { id }, data: { status: "approved", approvedAt: now, approvedById: u.userId } });
-    else {
-      const why = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim() : "Sent back";
-      await prisma.purchaseOrder.update({ where: { id }, data: { status: "draft", notes: [po.notes, `Sent back: ${why}`].filter(Boolean).join("\n") } });
+    const side = (await isTwsEntity(po.entityId)) ? "tws" : "psg";
+    const what = `PO ${po.number}: £${poTotal(po.lines).toFixed(2)} to ${po.supplier?.name ?? po.supplierName ?? "the supplier"}`;
+    if (action === "approve") {
+      await prisma.purchaseOrder.update({ where: { id }, data: { status: "approved", approvedAt: now, approvedById: u.userId, sentBackNote: null } });
+      if (po.raisedById && po.raisedById !== u.userId) await notify([po.raisedById], { kind: "po_decided", title: `${what} is approved`, link: po.crewPlanId ? `/crew/bookings/${po.crewPlanId}#people` : `/finance?tab=pos&side=${side}&po=${id}` }).catch(() => null);
+      // A crew booking's PO: the PM can now confirm them; the freelancer can invoice against it
+      if (po.crewPlanId && po.crewId) {
+        const plan = await prisma.crewPlan.findUnique({ where: { id: po.crewPlanId }, select: { name: true, pmId: true, createdById: true } });
+        const pm = plan?.pmId ?? plan?.createdById;
+        if (pm && pm !== po.raisedById && pm !== u.userId) await notify([pm], { kind: "po_decided", title: `${what} is approved: ready to confirm`, body: plan?.name ?? null, link: `/crew/bookings/${po.crewPlanId}#people` }).catch(() => null);
+        const crew = await prisma.crew.findUnique({ where: { id: po.crewId }, select: { userId: true } });
+        if (crew?.userId) await notify([crew.userId], { kind: "crew_booking", title: `Your purchase order ${po.number}: £${poTotal(po.lines).toFixed(2)}${plan ? ` for ${plan.name}` : ""}`, body: "Send your invoice against it in the crew app, under Earnings.", link: "/crew-app/earnings" }).catch(() => null);
+      }
+    } else {
+      const why = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim().slice(0, 500) : null;
+      if (!why) return bad("Say why it's going back");
+      await prisma.purchaseOrder.update({ where: { id }, data: { status: "draft", sentBackNote: why, notes: [po.notes, `Sent back: ${why}`].filter(Boolean).join("\n") } });
+      const to = [po.raisedById, ...(po.crewPlanId ? [(await prisma.crewPlan.findUnique({ where: { id: po.crewPlanId }, select: { pmId: true } }))?.pmId] : [])].filter((x): x is number => !!x && x !== u.userId);
+      if (to.length) await notify(to, { kind: "po_decided", title: `${what} was sent back`, body: why, link: po.crewPlanId ? `/crew/bookings/${po.crewPlanId}#people` : `/finance?tab=pos&side=${side}&po=${id}` }).catch(() => null);
     }
     return done(id);
   }

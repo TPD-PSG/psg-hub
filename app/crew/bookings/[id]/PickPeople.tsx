@@ -8,7 +8,7 @@
 // asks for a reason, and the booking keeps a "Picked anyway" log.
 import { useCallback, useEffect, useState } from "react";
 import { fmtDate } from "@/lib/format";
-import { alertDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { cellKey, type PlanContent } from "@/lib/crewPlanCore";
 import { inPack, type InfoPack } from "@/lib/crewInfoPackCore";
 import { ratingBadge } from "@/lib/crewRatingCore";
@@ -25,6 +25,7 @@ type People = {
   needsChief?: boolean;
   messages: { id: number; kind: string; channel: string; to: string | null; subject: string; sentAt: string; by: string | null; who: string | null }[];
   overrides?: { id: number; name: string; role: string; warnings: string[]; reason: string | null; by: string | null; at: string }[];
+  pos?: { crewId: number; number: string; status: string; sentBack: string | null }[]; // Send for PO (8 Dec 2026)
   canEdit: boolean;
 };
 type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean; rating?: { avg: number | null; count: number } | null; skill?: { level: number; ok: boolean } | null; avail?: { asked: string[]; free: string[] | null; answeredAt: string | null; note: string | null; sentAt: string } | null };
@@ -190,7 +191,29 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
     if (!r.ok) return setError(r.data.error ?? "That didn't work");
     keep(r.data);
   }
+  // Send for PO (8 Dec 2026): a freelancer's PO goes to Finance; once approved they're ready to confirm
+  const poOf = (k: Pick) => (k.type === "freelancer" && k.crewId ? data?.pos?.find(x => x.crewId === k.crewId) ?? null : null);
+  const poApproved = (k: Pick) => ["approved", "ordered", "delivered"].includes(poOf(k)?.status ?? "");
+  function poBadge(k: Pick) {
+    const po = poOf(k);
+    if (!po) return null;
+    if (po.status === "awaiting_approval") return <span className="px-1.5 rounded text-[11px] bg-sky-900/50 text-sky-300" title={po.number}>PO waiting for Finance</span>;
+    if (po.status === "draft") return <span className="px-1.5 rounded text-[11px] bg-red-900/40 text-red-300" title={po.sentBack ?? undefined}>PO sent back{po.sentBack ? `: ${po.sentBack}` : ""}</span>;
+    return <span className="px-1.5 rounded text-[11px] bg-green-900/50 text-green-300" title={po.number}>{["confirmed", "sheet_sent", "times_confirmed"].includes(k.status) ? `PO ${po.number} approved` : "PO approved: ready to confirm"}</span>;
+  }
+  async function sendForPo() {
+    setBusy(true); setError(""); setNote("");
+    const r = await call(`/api/crew/plans/${planId}/po-request`, "POST", { pickIds: ticked });
+    setBusy(false);
+    if (!r.ok) return setError(r.data.error ?? "That didn't send");
+    keep(r.data); setTicked([]);
+    setNote(`${r.data.sent} PO${r.data.sent === 1 ? "" : "s"} sent to Finance to approve.${r.data.approved ? ` ${r.data.approved} already approved.` : ""}${r.data.noRate ? ` ${r.data.noRate} couldn't be raised: no rate for their role yet (add one on Rates and IR35).` : ""}${r.data.skipped.length ? ` Not sent: ${r.data.skipped.join(", ")} (freelancers only).` : ""}`);
+  }
   async function send(as: "pencil" | "confirmed") {
+    if (as === "confirmed") {
+      const noPo = (data?.picks ?? []).filter(k => ticked.includes(k.id) && k.type === "freelancer" && !poApproved(k)).map(k => k.name);
+      if (noPo.length && !(await confirmDialog(`${noPo.join(", ")} ${noPo.length === 1 ? "has" : "have"} no approved PO yet. Confirm anyway? A PO goes to Finance to approve.`, { confirmLabel: "Confirm anyway" }))) return;
+    }
     setBusy(true); setError(""); setNote("");
     const r = await call(`/api/crew/plans/${planId}/send`, "POST", { as, pickIds: ticked });
     setBusy(false);
@@ -322,7 +345,8 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
                   <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" disabled={!edit} checked={ticked.includes(k.id)} onChange={e => setTicked(t => (e.target.checked ? [...t, k.id] : t.filter(x => x !== k.id)))} />
                     <span className="text-white">{k.name}</span>
-                    <span className="text-xs" style={muted}>{content.roles.find(r => r.id === k.roleId)?.role} · {PICK_STATUS[k.status]}{!k.email ? " · no email" : ""}</span>
+                    <span className="text-xs" style={muted}>{content.roles.find(r => r.id === k.roleId)?.role} · {PICK_STATUS[k.status]}{k.type === "freelancer" ? " · freelancer" : ""}{!k.email ? " · no email" : ""}</span>
+                    {poBadge(k)}
                   </label>
                 </li>
               ))}
@@ -331,6 +355,7 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
               <div className="flex flex-wrap gap-2 items-center">
                 <button onClick={() => setTicked(sendable.map(k => k.id))} className="text-xs" style={muted}>Tick all</button>
                 <button disabled={busy || !ticked.length || dirty} onClick={() => send("pencil")} className="px-3 py-2 rounded text-sm border text-white disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)" }}>Send as pencil (hold the dates)</button>
+                <button disabled={busy || dirty || !(data?.picks ?? []).some(k => ticked.includes(k.id) && k.type === "freelancer")} onClick={sendForPo} title="Ask Finance to approve a PO for the ticked freelancers before you confirm them" className="px-3 py-2 rounded text-sm border text-white disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)" }}>Send for PO</button>
                 <button disabled={busy || !ticked.length || dirty} onClick={() => send("confirmed")} className="px-3 py-2 rounded text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Sending…" : "Send as confirmed"}</button>
               </div>
             )}

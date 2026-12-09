@@ -50,7 +50,7 @@ export default () => run("freelancer-pos", async ({ db, users, login, anon, resu
     let pos = await posOf();
     const franNow = await db.crew.findUnique({ where: { id: fran.id } });
     if (franNow?.supplierId) made.suppliers.push(franNow.supplierId);
-    ok(pos.length === 1 && pos[0].crewId === fran.id && /^PO-\d{4}-/.test(pos[0].number) && pos[0].status === "approved", "confirmed: one approved PO for the freelancer (not the crew member)");
+    ok(pos.length === 1 && pos[0].crewId === fran.id && /^PO-\d{4}-/.test(pos[0].number) && pos[0].status === "awaiting_approval", "confirmed: one PO for the freelancer (not the crew member), waiting for Finance (8 Dec 2026)");
     ok(pos[0].lines.length === 2 && pos[0].lines.every(l => l.unitCost === 250) && pos[0].entityId === ent.id && pos[0].supplierId === franNow.supplierId && pos[0].raisedById === admin.id, "a line a day at their rate, for the job's company, raised by the PM, to their supplier record");
     const poId = pos[0].id;
     await put(kf, { dayIds: ["d1", "d2", "d3"] });
@@ -59,7 +59,10 @@ export default () => run("freelancer-pos", async ({ db, users, login, anon, resu
     await put(kf, { status: "released" });
     ok((await db.purchaseOrder.findUnique({ where: { id: poId } })).status === "cancelled", "released: the PO is cancelled");
     await put(kf, { status: "confirmed" });
-    ok((await db.purchaseOrder.findUnique({ where: { id: poId } })).status === "approved" && (await posOf()).length === 1, "confirmed again: the same PO back");
+    ok((await db.purchaseOrder.findUnique({ where: { id: poId } })).status === "awaiting_approval" && (await posOf()).length === 1, "confirmed again: the same PO back, waiting for Finance");
+    // Finance approves it: now Fran can invoice against it
+    const ap = await a(`/api/purchase-orders/${poId}`, { method: "PATCH", body: JSON.stringify({ action: "approve" }) });
+    ok(ap.ok && (await db.purchaseOrder.findUnique({ where: { id: poId } })).status === "approved", "Finance approves it");
 
     // Fran in the crew app
     const ai = await json(await a(`/api/crew/${fran.id}/app-invite`, { method: "POST" }));

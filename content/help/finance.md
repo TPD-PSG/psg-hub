@@ -9,7 +9,7 @@ paths: /finance
 
 Finance is open to admins and to staff whose account has the **Finance** module. The line under the page title shows what is outstanding from clients, what we owe suppliers, unpaid expenses and how many invoices are overdue.
 
-The page has six tabs: **Sales Invoices**, **Purchase Invoices**, **Expenses**, **Invoice To-Do**, **Rentals & Crew** and **Production Expenses**. Expenses has its own guide: [Expenses](/help/expenses).
+The page has six tabs: **Sales Invoices**, **Purchase Invoices**, **Expenses**, **Invoice To-Do**, **Rentals & Crew** and **Production Expenses**. Expenses has its own guide: [Expenses](/help/expenses). Purchase orders, under **Spending**, have their own guide: [Purchase orders](/help/purchase-orders).
 
 ## Sales and purchase invoices
 

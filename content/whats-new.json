@@ -1,5 +1,12 @@
 [
  {
+  "key": "finance-purchase-orders",
+  "shippedAt": "2026-12-10T13:00:00Z",
+  "area": "finance",
+  "title": "Purchase orders in Finance, PSG and TWS kept apart",
+  "summary": "Finance has a Purchase orders tab with separate PSG and TWS lists. Raise a PSG PO for any supplier, for a show or overheads; every PSG PO waits for Finance to approve it, and Finance can send one back with a reason. On a crew booking, tick freelancers and press Send for PO before you confirm them: the booking shows when the PO is approved and they're ready to confirm."
+ },
+ {
   "key": "crew-ask-if-free",
   "shippedAt": "2026-12-10T12:00:00Z",
   "area": "quotes_crew",

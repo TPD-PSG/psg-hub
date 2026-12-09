@@ -15,17 +15,18 @@ import MoneyOwedTab from "./MoneyOwedTab";
 import CashFlowTab from "./CashFlowTab";
 import InvoiceList from "./InvoiceList";
 import PaymentRunsTab from "./PaymentRunsTab";
+import PurchaseOrdersTab from "./PurchaseOrdersTab";
 import SelfBillsTab from "./SelfBillsTab";
 import SageExportTab from "./SageExportTab";
 import AgedTab from "./AgedTab";
 import { alertDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
-const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors"]);
+const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos"]);
 // The tabs, grouped: what comes in and goes out on invoices, what's been spent, and money overall
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string }[] }[] = [
   { label: "Invoices", tabs: [{ key: "sales", label: "Sales" }, { key: "purchase", label: "Purchase" }, { key: "payruns", label: "Payment runs" }, { key: "selfbills", label: "Crew self-bills" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "todo", label: "To-do" }] },
-  { label: "Spending", tabs: [{ key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }, { key: "rentals", label: "Rentals & Crew" }] },
+  { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }, { key: "rentals", label: "Rentals & Crew" }] },
   { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "debtors", label: "Aged debtors" }, { key: "creditors", label: "Aged creditors" }, { key: "cashflow", label: "Cash flow" }, { key: "sage", label: "Sage 50 export" }] },
 ];
 import InvoicesTable from "./InvoicesTable";
@@ -313,6 +314,7 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       {/* ── MONEY OWED and CASH FLOW (5 Dec 2026) ── */}
       {tab === "owed" && <MoneyOwedTab onChanged={reloadAll} />}
       {tab === "payruns" && <PaymentRunsTab onChanged={reloadAll} />}
+      {tab === "pos" && <PurchaseOrdersTab viewOnly={viewOnly} />}
       {tab === "selfbills" && <SelfBillsTab onChanged={reloadAll} />}
       {tab === "sage" && <SageExportTab />}
       {tab === "debtors" && <AgedTab key="debtors" side="debtors" />}

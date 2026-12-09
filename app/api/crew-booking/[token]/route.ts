@@ -7,6 +7,7 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { FILLS, HOTEL, chiefRole, datesOf, pickMessage, readIds, type Hotel } from "@/lib/crewPickCore";
 import { PICK_INCLUDE, pickLines, pickName, tellPm } from "@/lib/crewPicks";
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
+import { askShowAccess } from "@/lib/showCrew";
 import { STAYS_INCLUDE, myStayViews } from "@/lib/crewStays";
 
 const load = (token: string) => (/^[A-Za-z0-9_-]{20,64}$/.test(token) ? prisma.crewPlanPick.findUnique({
@@ -54,6 +55,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (b.answer === "accepted" && k.answer === "accepted") return NextResponse.json(v);
   await prisma.crewPlanPick.update({ where: { id: k.id }, data: { answer: b.answer, answeredAt: new Date(), reply, ...(b.answer === "declined" ? { status: "declined" } : {}) } });
   await tellPm(k.plan, k, b.answer, reply, v.job.role);
+  // Phone apps stage 4: a freelancer who accepts a place on a show's booking: ask the PM about show access
+  if (b.answer === "accepted") await askShowAccess(k.planId, k).catch(() => null);
   await syncFreelancerPosQuietly(k.planId); // declining cancels a freelancer's PO
   return NextResponse.json(await view((await load(k.token))!));
 }

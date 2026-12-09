@@ -10,8 +10,12 @@ export async function PUT(req: NextRequest, {
   const { id } = await params;
   const rec = await requireRecordAccess("taskList", id);
   if ("error" in rec) return rec.error;
-  const { name } = await req.json().catch(() => ({}));
-  const list = await prisma.taskList.update({ where: { id: Number(id) }, data: { name } });
+  const b = await req.json().catch(() => ({}));
+  // Phone apps stage 4: "Shared with crew" puts the list in the app for crew who can see the show
+  const data: { name?: string; sharedWithCrew?: boolean } = {};
+  if (typeof b.name === "string" && b.name.trim()) data.name = b.name.trim();
+  if (typeof b.sharedWithCrew === "boolean") data.sharedWithCrew = b.sharedWithCrew;
+  const list = await prisma.taskList.update({ where: { id: Number(id) }, data });
   return NextResponse.json(list);
 }
 

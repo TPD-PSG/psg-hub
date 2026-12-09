@@ -54,6 +54,9 @@ export async function PUT(req: NextRequest, {
       requiresSignoff: !!requiresSignoff,
       signoffUserId: signoffUserId ? Number(signoffUserId) : null,
       signoffAt: (toDate(signoffAt) ?? null),
+      // Who ticked it done and when (phone apps stage 4: crew tick shared lists in the app too)
+      ...(status === "done" && existing.status !== "done" ? { doneByName: session.user?.name ?? session.user?.email ?? null, doneAt: new Date(), doneByCrewId: null }
+        : status && status !== "done" && existing.status === "done" ? { doneByName: null, doneAt: null, doneByCrewId: null } : {}),
     },
     include: {
       assigneeUser: { select: { id: true, name: true, email: true } },

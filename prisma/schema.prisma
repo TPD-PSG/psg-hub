@@ -270,6 +270,8 @@ model Production {
   hsDocuments          HSDocument[]
   toolboxSignatures    ToolboxTalkSignature[]
   incidents            Incident[]
+  crewAccess           ShowCrewAccess[] // phone apps stage 4: crew and freelancers who can see this show in the app
+  crewVenueDocs        ShowCrewVenueDoc[] // venue documents the office lets them see
   toolboxToken         String?                   @unique // the toolbox-talk QR link (/toolbox-talk/<token>); old numeric links only work while a show is in production
   hsReportToken        String?                   @unique // the no-login accident/incident form's QR link (/report-incident/<token>)
   performanceSchedule  PerformanceSchedule?
@@ -564,6 +566,8 @@ model Crew {
   hireCosts     RentalHireCost[] // travel and stay on hires, for this person
   expenses      CrewExpense[]
   availAsks          CrewAvailAsk[] // asked if they're free for a crew booking (8 Dec 2026)
+  showAccess         ShowCrewAccess[] // shows they can see in the phone app (stage 4)
+  hsSigns            HSDocumentSign[]
 }
 
 // Crew skill ratings (7 Dec 2026, like TeamTrack): one skill list for the whole platform, in groups
@@ -1338,6 +1342,7 @@ model TaskList {
   production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
   name         String
   position     Int        @default(0)
+  sharedWithCrew Boolean  @default(false) // phone apps stage 4: crew with the show in their app see and tick it
   createdAt    DateTime   @default(now())
   tasks        Task[]
 }
@@ -1364,6 +1369,9 @@ model Task {
   meeting         Meeting?    @relation(fields: [meetingId], references: [id], onDelete: SetNull)
   createdByUserId Int?
   createdByUser   User?       @relation("TaskCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  doneByName      String? // who ticked it done, and when (phone apps stage 4: crew tick shared lists)
+  doneAt          DateTime?
+  doneByCrewId    Int?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
@@ -2350,6 +2358,57 @@ model HSDocument {
   folder       String     @default("General")
   reviewDate   DateTime? // when this risk assessment / method statement must be reviewed (central H&S page flags it)
   createdAt    DateTime   @default(now())
+  // Phone apps stage 4 (9 Dec 2026): crew with the show in their app must read and sign it, once per version.
+  // A new version (the file replaced) asks everyone again.
+  crewSign     Boolean    @default(false)
+  version      Int        @default(1)
+  versionAt    DateTime?
+  signs        HSDocumentSign[]
+}
+
+// Who has read and signed which version of a show's H&S document in the phone app
+model HSDocumentSign {
+  id           Int        @id @default(autoincrement())
+  hsDocumentId Int
+  hsDocument   HSDocument @relation(fields: [hsDocumentId], references: [id], onDelete: Cascade)
+  version      Int
+  crewId       Int
+  crew         Crew       @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  name         String // as signed
+  signedAt     DateTime   @default(now())
+
+  @@unique([hsDocumentId, version, crewId])
+}
+
+// Phone apps stage 4 (9 Dec 2026): a crew member or freelancer who can see a show in the app. Asked when a
+// freelancer accepts a place on the show's crew booking (the PM gives access or says not this time), or added
+// by hand. Access ends a week after the get-out.
+model ShowCrewAccess {
+  id           Int        @id @default(autoincrement())
+  productionId Int
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  crewId       Int
+  crew         Crew       @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  status       String     @default("asked") // asked | given | denied | removed
+  source       String     @default("booking") // booking | by_hand
+  askedAt      DateTime   @default(now())
+  decidedAt    DateTime?
+  decidedById  Int? // the user who gave, refused or removed it
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([productionId, crewId])
+  @@index([crewId, status])
+}
+
+// A venue document the office lets crew see on this show in the phone app
+model ShowCrewVenueDoc {
+  id              Int        @id @default(autoincrement())
+  productionId    Int
+  production      Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  venueDocumentId Int
+
+  @@unique([productionId, venueDocumentId])
 }
 
 model ToolboxTalkSignature {
@@ -2365,6 +2424,7 @@ model ToolboxTalkSignature {
   signature      String
   agreedBriefing Boolean    @default(false)
   agreedSafety   Boolean    @default(false)
+  crewId         Int? // signed in the phone app by this crew login (stage 4); null on the QR form
   createdAt      DateTime   @default(now())
 }
 

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Button, Card, Chip, Divider, H2, Label, Row, SavedLine, T } from "./ui";
 import { useSaved } from "@/lib/session";
 import { day, span, todayIso, type Ask, type ShiftList, type Stay } from "@/lib/crew";
+import type { ShowItem } from "@/lib/show";
 
 // Today for crew and freelancers (stage 3): your next shift (open it to clock in), anything waiting
 // for your answer, "Are you free?", where you're staying, times to check. All saved for no signal.
@@ -11,6 +12,7 @@ export function CrewToday() {
   const asks = useSaved<{ asks: Ask[] }>("crew-asks", "/api/crew-app/availability");
   const stays = useSaved<{ stays: Stay[] }>("crew-stays", "/api/crew-app/stays");
   const times = useSaved<{ toCheck: unknown[] }>("crew-times", "/api/crew-app/times");
+  const shows = useSaved<{ shows: ShowItem[] }>("crew-shows", "/api/crew-app/shows");
   const today = todayIso();
   const list = shifts.data?.shifts.filter((x) => !x.cancelled) ?? [];
   const waiting = list.filter((x) => x.canAnswer);
@@ -48,6 +50,21 @@ export function CrewToday() {
             {openAsks > 0 && <Row icon="help-circle" title="Are you free?" sub={`${openAsks} to answer: tick the days you can do`} onPress={() => router.push("/free")} />}
             {openAsks > 0 && toCheck > 0 && <Divider />}
             {toCheck > 0 && <Row icon="clock" title="Check your times" sub={`${toCheck} day${toCheck === 1 ? "" : "s"} to say the times are right`} onPress={() => router.push("/times")} />}
+          </Card>
+        </>
+      )}
+
+      {(shows.data?.shows.length ?? 0) > 0 && (
+        <>
+          <Label>Your shows</Label>
+          <Card>
+            {shows.data!.shows.map((x, i) => (
+              <View key={x.id}>
+                {i > 0 && <Divider />}
+                <Row icon="film" title={x.name} sub={x.toDo ? x.where : [x.where, "All done"].filter(Boolean).join(" · ")}
+                  right={x.toDo ? <Chip tone="warn">{String(x.toDo)}</Chip> : undefined} onPress={() => router.push(`/show/${x.id}`)} />
+              </View>
+            ))}
           </Card>
         </>
       )}

@@ -5,6 +5,7 @@ import { TabHeader, Body, Button, Card, Chip, Divider, Empty, Field, H2, Label, 
 import { errorText } from "@/lib/api";
 import { useSaved } from "@/lib/session";
 import { answerBooking, span, day, type Ask, type Shift, type ShiftList } from "@/lib/crew";
+import type { ShowItem } from "@/lib/show";
 
 // Shifts (stage 3): anything waiting for an answer at the top with Accept (or "I can hold the dates")
 // and "I can't do it"; then the rest; then older-style hire crew jobs. Saved for no signal.
@@ -14,6 +15,7 @@ const tone = (s: Shift) => (s.cancelled ? "danger" : s.status === "pencil" ? "wa
 export default function Shifts() {
   const s = useSaved<ShiftList>("crew-shifts", "/api/crew-app/shifts");
   const asks = useSaved<{ asks: Ask[] }>("crew-asks", "/api/crew-app/availability");
+  const shows = useSaved<{ shows: ShowItem[] }>("crew-shows", "/api/crew-app/shows");
   const [saying, setSaying] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
@@ -67,12 +69,19 @@ export default function Shifts() {
   return (
     <>
       <TabHeader title="Shifts" />
-      <Body refreshing={s.loading && !!d} onRefresh={() => { s.refresh(); asks.refresh(); }}>
+      <Body refreshing={s.loading && !!d} onRefresh={() => { s.refresh(); asks.refresh(); shows.refresh(); }}>
         <SavedLine online={s.online} savedAt={s.savedAt} error={s.error} />
         {msg && <Card><T>{msg}</T></Card>}
         {(asks.data?.asks.length ?? 0) > 0 && (
           <Card>
             <Row icon="help-circle" title={openAsks.length ? `Are you free? ${openAsks.length} to answer` : "Are you free?"} sub={openAsks.length ? "Tick the days you can do" : "You've answered them all. Change an answer here."} onPress={() => router.push("/free")} />
+          </Card>
+        )}
+        {(shows.data?.shows.length ?? 0) > 0 && (
+          <Card>
+            {shows.data!.shows.map((x) => (
+              <Row key={x.id} icon="film" title={x.name} sub={`Show info${x.toDo ? ` · ${x.toDo} to do` : ""}`} onPress={() => router.push(`/show/${x.id}`)} />
+            ))}
           </Card>
         )}
         {!d ? <Card><Empty>Loading your shifts…</Empty></Card> : (

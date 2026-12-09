@@ -255,7 +255,7 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
       {tab === "contacts" && <ContactsTab {...tabProps} />}
       {tab === "documents" && <DocumentsTab {...tabProps} />}
       {tab === "links" && gated("links", <LinksTab {...tabProps} />)}
-      {tab === "hs" && <HealthSafetyTab {...tabProps} />}
+      {tab === "hs" && <HealthSafetyTab {...tabProps} canEdit={isAdmin || userRole === "member"} />}
       {tab === "reports" && <ReportsTab {...tabProps} />}
       {tab === "tasks" && <TasksPanel productionId={prod.id} />}
       {tab === "notes" && <NotesTab {...tabProps} canEdit={isAdmin || userRole === "member"} />}

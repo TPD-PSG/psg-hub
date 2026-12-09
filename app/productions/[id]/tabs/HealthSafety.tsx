@@ -4,9 +4,10 @@ import { useState } from "react";
 import { exportToolboxSignoffPDF } from "@/lib/exports";
 import { confirmDialog } from "@/components/Dialogs";
 import IncidentsPanel from "@/components/IncidentsPanel";
+import ShowCrewSignsPanel from "@/components/ShowCrewSignsPanel";
 import { FileGrid, FolderToggle, fmtIsoDay, toggled, type HSDoc, type TabProps, type ToolboxSig } from "../shared";
 
-export default function HealthSafetyTab({ prod, reload }: TabProps) {
+export default function HealthSafetyTab({ prod, reload, canEdit = false }: TabProps & { canEdit?: boolean }) {
   const id = String(prod.id);
   const [hsUploading, setHsUploading] = useState(false);
   const [hsUploadStop, setHsUploadStop] = useState<number | null>(null);
@@ -56,6 +57,9 @@ export default function HealthSafetyTab({ prod, reload }: TabProps) {
 
       <IncidentsPanel apiBase={`/api/productions/${prod.id}`} placeName={prod.name}
         venues={[...new Set(prod.isTour ? prod.tourStops.map(s => s.venue.name) : [prod.venueRef?.name ?? prod.venue ?? ""])].filter(Boolean)} />
+
+      {/* Phone apps stage 4: documents crew must read and sign in the app, and who has */}
+      {canEdit && <ShowCrewSignsPanel productionId={prod.id} canEdit refreshKey={prod.hsDocuments.length} />}
 
       {/* ── Documents section ── */}
       <div>

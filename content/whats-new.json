@@ -1,5 +1,12 @@
 [
  {
+  "key": "show-crew-app-access",
+  "shippedAt": "2026-12-10T18:00:00Z",
+  "area": "productions",
+  "title": "Freelancers can see a show in the PSG Hub app",
+  "summary": "When a freelancer accepts a place on a show's crew booking, you're asked whether they can see the show in the PSG Hub phone app: on the show's Crew tab, press Give access or Not this time, or add someone by hand. They see the venue (getting in, parking, the stage, emergency info, contacts and any venue documents you tick), sign the CDM toolbox talk, read and sign the H&S documents you tick on the H&S tab, tick tasks on lists you mark Shared with crew, and report an incident. Upload a new version of a document and they're asked to sign again; the H&S tab shows who has and who hasn't. Access ends a week after the get-out."
+ },
+ {
   "key": "venue-fit-problems-and-reading",
   "shippedAt": "2026-12-10T17:00:00Z",
   "area": "productions",

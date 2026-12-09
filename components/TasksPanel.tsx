@@ -5,7 +5,7 @@ import UserAvatar from "@/components/UserAvatar";
 import { confirmDialog, alertDialog } from "@/components/Dialogs";
 
 export type User = { id: number; name: string; email: string; avatarUrl?: string | null };
-type TaskList = { id: number; name: string; position: number };
+type TaskList = { id: number; name: string; position: number; sharedWithCrew?: boolean };
 export type Task = {
   id: number;
   title: string;
@@ -22,6 +22,8 @@ export type Task = {
   signoffUserId: number | null;
   signoffUser: User | null;
   signoffAt: string | null;
+  doneByName?: string | null; // who ticked it done (in the Hub or the crew app) and when
+  doneAt?: string | null;
   production?: { id: number; name: string } | null;
   meeting?: { id: number; title: string; meetingDate: string } | null;
 };
@@ -149,6 +151,9 @@ function TaskCard({
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`font-medium text-sm ${task.status === "done" ? "line-through opacity-50" : "text-white"}`}>{task.title}</span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[task.status]}`}>{STATUS_LABELS[task.status]}</span>
+            {task.status === "done" && task.doneByName && (
+              <span className="text-xs" style={{ color: "var(--psg-muted)" }}>by {task.doneByName}{task.doneAt ? `, ${new Date(task.doneAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${new Date(task.doneAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>
+            )}
             {task.priority !== "medium" && (
               <span className={`text-xs font-semibold ${PRIORITY_COLORS[task.priority]}`}>
                 {task.priority === "high" ? "▲ High" : "▼ Low"}
@@ -367,6 +372,12 @@ export default function TasksPanel({ productionId, initial }: Props) {
     await loadLists();
   }
 
+  // Phone apps stage 4: crew who can see the show in the app see and tick a list shared with them
+  async function shareList(id: number, on: boolean) {
+    await fetch(`/api/task-lists/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sharedWithCrew: on }) });
+    loadLists();
+  }
+
   async function deleteList(id: number, name: string) {
     if (!await confirmDialog(`Delete list "${name}"? Tasks in this list will not be deleted but will be unassigned from the list.`)) return;
     await fetch(`/api/task-lists/${id}`, { method: "DELETE" });
@@ -506,7 +517,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
                     style={activeListId === String(list.id)
                       ? { backgroundColor: "var(--psg-blue)", color: "white" }
                       : { backgroundColor: "rgba(255,255,255,0.07)", color: "var(--psg-muted)" }}>
-                    {list.name}
+                    {list.name}{list.sharedWithCrew ? " · crew" : ""}
                   </button>
                   <div className="hidden group-hover:flex items-center gap-0.5 ml-0.5">
                     <button onClick={() => { setRenamingListId(list.id); setRenamingValue(list.name); }} title="Rename"
@@ -536,6 +547,17 @@ export default function TasksPanel({ productionId, initial }: Props) {
           )}
         </div>
       )}
+
+      {/* Phone apps stage 4: share the open list with crew in the app */}
+      {productionId !== undefined && activeListId !== NO_LIST_ID && (() => {
+        const l = lists.find(x => String(x.id) === activeListId);
+        return l ? (
+          <label className="flex items-center gap-2 text-xs mb-3" style={{ color: "var(--psg-muted)" }}>
+            <input type="checkbox" checked={!!l.sharedWithCrew} onChange={e => shareList(l.id, e.target.checked)} />
+            Shared with crew: people who can see this show in the PSG Hub app see this list and can tick tasks done
+          </label>
+        ) : null;
+      })()}
 
       {/* ── Status filter + Add Task ── */}
       <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">

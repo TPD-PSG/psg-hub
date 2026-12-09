@@ -9,6 +9,7 @@ import { BOOKED_VIA, bookedLabel, payRateFor, type BookedVia } from "@/lib/crewB
 import { payAsDayRate } from "@/lib/crewPayRules";
 import CrewJobs from "@/components/CrewJobs";
 import StaffingCosters from "@/components/StaffingCosters";
+import ShowCrewAppPanel from "@/components/ShowCrewAppPanel";
 import { F, Modal, Btns, inp, inpStyle, fmt, fmtShortDate, useList, type CrewMember, type TabProps } from "../shared";
 
 export default function CrewTab({ prod, reload }: TabProps) {
@@ -70,6 +71,8 @@ export default function CrewTab({ prod, reload }: TabProps) {
   return (
     <>
       <div className="space-y-4">
+        {/* Phone apps stage 4: who can see this show in the PSG Hub app */}
+        <ShowCrewAppPanel productionId={prod.id} canEdit />
         {/* Staffing costers: cost the crew day by day and get it signed off before booking (3 Dec 2026) */}
         <div className="rounded-lg border p-4" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
           <StaffingCosters productionId={prod.id} startDate={prod.startDate ?? null} />

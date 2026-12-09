@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-office-every-day",
+  "shippedAt": "2026-12-10T21:00:00Z",
+  "area": "hub",
+  "title": "PSG Hub phone app: your day, approvals and crew bookings",
+  "summary": "Staff and PMs now get a Today screen showing what needs you: worked times to confirm, crew answers, places to fill, invoices, holiday requests and late tasks. Approve has supplier invoices, POs, expenses, holiday and worked times. Each list shows only to people who can act on it. On the Crew tab you can fill places on your bookings, ask people if they're free, and send pencils or confirmations. More has My tasks, My week and Holiday. Approvals, task ticks and holiday requests made with no signal are sent once you're back online."
+ },
+ {
   "key": "task-list-export",
   "shippedAt": "2026-12-10T20:00:00Z",
   "area": "productions",

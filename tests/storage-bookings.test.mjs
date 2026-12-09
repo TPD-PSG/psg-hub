@@ -45,7 +45,7 @@ export default () => run("storage-bookings", async ({ db, users, login, results 
   const A = await login(admin.email), M = await login(member.email), F = await login(freelancer.email);
   const memberPerms = (await db.user.findUnique({ where: { id: member.id } })).permissions;
   const oldRates = await db.setting.findUnique({ where: { key: "storage.rates" } });
-  const made = { spaces: [], bookings: [], client: null };
+  const made = { spaces: [], bookings: [], invoices: [], client: null };
   const post = (as, url, body) => as(url, { method: "POST", body: JSON.stringify(body) });
   try {
     made.client = await db.client.create({ data: { name: "ZB Storage Client", type: "other", billingEmail: "zb-billing@example.test" } });
@@ -124,6 +124,10 @@ export default () => run("storage-bookings", async ({ db, users, login, results 
 
     // Live (start moved to today so it shows Full), extend, notice, end
     await db.storageBooking.update({ where: { id: b1.id }, data: { startDate: D(iso(new Date())) } });
+    ok((await post(M2, `/api/storage/bookings/${b1.id}/action`, { action: "live" })).status === 409, "items can't go in before the deposit clears (stage 3)");
+    const depInv = (await db.storageBooking.findUnique({ where: { id: b1.id }, select: { depositInvoiceId: true } })).depositInvoiceId;
+    if (depInv) made.invoices.push(depInv);
+    await post(A, `/api/storage/bookings/${b1.id}/action`, { action: "depositCleared", date: iso(new Date()) });
     r = await post(M2, `/api/storage/bookings/${b1.id}/action`, { action: "live" });
     ok(r.status === 200 && (await json(r)).booking.status === "live", "items in: the booking goes live");
     map = await json(await A("/api/storage/spaces"));
@@ -143,6 +147,8 @@ export default () => run("storage-bookings", async ({ db, users, login, results 
     ok((await anon(`/api/storage-quote/${token}`)).status === 200, "the ended booking's link still shows (as a record)");
   } finally {
     await db.storageBooking.deleteMany({ where: { id: { in: made.bookings } } });
+    await db.companyInvoice.deleteMany({ where: { id: { in: made.invoices } } });
+    await db.notification.deleteMany({ where: { title: { startsWith: "Storage deposit to invoice: ST-" }, body: { startsWith: "ZB Storage Client" } } }).catch(() => {});
     await db.storageSpace.deleteMany({ where: { id: { in: made.spaces } } });
     await db.notification.deleteMany({ where: { title: { contains: "accepted storage quote ST-" }, body: { contains: "Pat Example" } } }).catch(() => {});
     await db.notification.deleteMany({ where: { title: { startsWith: "ZB Storage Client accepted" } } }).catch(() => {});

@@ -10,7 +10,7 @@ export const metadata = { title: "Storage booking · PSG Hub" };
 export default async function BookingPage({ params }: { params: Promise<{ id: string }> }) {
   const id = (await params).id;
   const [data, spaces, opts] = await Promise.all([
-    serverApi<{ booking: BookingRow; rates: Rates; clashes: string[] }>(`/api/storage/bookings/${encodeURIComponent(id)}`),
+    serverApi<{ booking: BookingRow; rates: Rates; clashes: string[]; canEdit: boolean }>(`/api/storage/bookings/${encodeURIComponent(id)}`),
     serverApi<StorageData>("/api/storage/spaces"),
     serverApi<{ options: Options }>("/api/storage/bookings?options=1"),
   ]);

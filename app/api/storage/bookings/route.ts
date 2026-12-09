@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { storageViewer } from "@/lib/storageServer";
-import { BOOKING_SELECT, bookingError, clashesFor, nextBookingNumber, storageRates } from "@/lib/storageBookingServer";
+import { BOOKING_SELECT, bookingError, clashesFor, syncDeposits, nextBookingNumber, storageRates } from "@/lib/storageBookingServer";
 import { parseBooking } from "@/lib/storageBookingCore";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const v = await storageViewer();
   if ("error" in v) return v.error;
+  await syncDeposits();
   const bookings = await prisma.storageBooking.findMany({ select: BOOKING_SELECT, orderBy: [{ startDate: "desc" }, { id: "desc" }] });
   if (!req.nextUrl.searchParams.get("options")) return NextResponse.json({ bookings });
   const [clients, deals, productions, rates] = await Promise.all([

@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { fmtDate } from "@/lib/format";
-import { gbp, money, STATUS_LABEL } from "@/lib/storageBookingCore";
+import { depositState, gbp, money, STATUS_LABEL } from "@/lib/storageBookingCore";
 import { card, muted, type BookingRow } from "./BookingForm";
 
 const GROUPS: { key: string; label: string; statuses: string[] }[] = [
@@ -31,9 +31,9 @@ export default function BookingsList({ bookings }: { bookings: BookingRow[] }) {
       </div>
       {shown.length === 0 ? <p className="text-sm m-0" style={muted}>Nothing here.</p> : (
         <div style={{ overflowX: "auto" }}>
-          <table className="w-full text-sm" style={{ borderCollapse: "collapse", minWidth: 640 }}>
+          <table className="w-full text-sm" style={{ borderCollapse: "collapse", minWidth: 720 }}>
             <thead><tr style={muted} className="text-left text-xs">
-              <th className="py-2 pr-3">Booking</th><th className="py-2 pr-3">Client</th><th className="py-2 pr-3">Spaces</th><th className="py-2 pr-3">From</th><th className="py-2 pr-3 text-right">Weekly</th><th className="py-2">Status</th>
+              <th className="py-2 pr-3">Booking</th><th className="py-2 pr-3">Client</th><th className="py-2 pr-3">Spaces</th><th className="py-2 pr-3">From</th><th className="py-2 pr-3 text-right">Weekly</th><th className="py-2 pr-3">Deposit</th><th className="py-2">Status</th>
             </tr></thead>
             <tbody>
               {shown.map(b => {
@@ -45,6 +45,11 @@ export default function BookingsList({ bookings }: { bookings: BookingRow[] }) {
                     <td className="py-2 pr-3 text-white">{b.spaces.map(s => s.space.code).join(", ")}</td>
                     <td className="py-2 pr-3 text-white">{fmtDate(b.startDate)}{b.endDate ? <span className="block text-xs" style={muted}>to {fmtDate(b.endDate)}</span> : null}</td>
                     <td className="py-2 pr-3 text-right text-white">{gbp(m.weekly)}</td>
+                    <td className="py-2 pr-3 text-xs">{(() => {
+                      if (!["confirmed", "live", "ending"].includes(b.status)) return <span style={muted}>—</span>;
+                      const d = depositState(b);
+                      return <span style={{ color: !d.cleared ? "#F2C46B" : d.runsOutSoon || d.runOut ? "#F49AA8" : "#7FE0A8", fontWeight: 700 }}>{d.label}</span>;
+                    })()}</td>
                     <td className="py-2"><span className="text-xs font-bold" style={{ color: STATUS_TONE[b.status] }}>{STATUS_LABEL[b.status]}{b.status === "quote" && b.acceptedAt ? " · accepted" : ""}</span></td>
                   </tr>
                 );

@@ -1666,6 +1666,7 @@ model CompanyInvoice {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   rentalHire          RentalHire? // raised from a hire (PSG Rentals & Crew)
+  storageDeposit      StorageBooking?      @relation("StorageDeposit") // a storage booking's deposit (9 Dec 2026)
   emailedInvoice      EmailedInvoice? // the emailed invoice it was filed from (its PDF)
   crewExpenses        CrewExpense[] // crew expenses recharged on it (6 Dec 2026)
   // Cash flow and money owed (5 Dec 2026): which company it belongs to (else its hire's), and when it was paid
@@ -6434,6 +6435,13 @@ model StorageBooking {
   liveAt        DateTime?
   noticeGivenAt DateTime?
   endDate       DateTime? // set when notice is given (or the booking is ended)
+  // Stage 3 (9 Dec 2026): the deposit (and unloading staff) invoice raised in Finance on confirm; cleared
+  // when that invoice is paid, or ticked by an admin; warned once 4 weeks before the deposit runs out
+  depositInvoiceId Int?            @unique
+  depositInvoice   CompanyInvoice? @relation("StorageDeposit", fields: [depositInvoiceId], references: [id], onDelete: SetNull)
+  depositClearedAt DateTime?
+  depositClearedBy String?
+  depositWarnedAt  DateTime?
   createdById   Int?
   createdBy     User?                 @relation("StorageBookingCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt     DateTime              @default(now())

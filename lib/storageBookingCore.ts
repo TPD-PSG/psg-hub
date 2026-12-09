@@ -131,7 +131,7 @@ export function actionsFor(status: string): string[] {
   switch (status) {
     case "pencil": return ["send", "confirm", "cancel"];
     case "quote": return ["send", "confirm", "pencil", "cancel"];
-    case "confirmed": return ["live", "extend", "cancel"];
+    case "confirmed": return ["live", "depositCleared", "extend", "cancel"];
     case "live": return ["notice", "extend", "end"];
     case "ending": return ["withdrawNotice", "extend", "end"];
     default: return [];
@@ -139,7 +139,7 @@ export function actionsFor(status: string): string[] {
 }
 export const ACTION_LABEL: Record<string, string> = {
   send: "Send quote", confirm: "Confirm", pencil: "Back to pencil", cancel: "Cancel booking", live: "Items in: make live",
-  extend: "Extend the minimum term", notice: "Client gives notice", withdrawNotice: "Withdraw notice", end: "End now",
+  extend: "Extend the minimum term", depositCleared: "Mark the deposit cleared", notice: "Client gives notice", withdrawNotice: "Withdraw notice", end: "End now",
 };
 
 // ── The booking form ─────────────────────────────────────────────────────────────────────────────
@@ -239,4 +239,36 @@ export function quoteLines(q: Pick<QuoteData, "startDate" | "minWeeks" | "deposi
     ["Loading out", m.loadOut ? `About ${gbp(m.loadOut)} + VAT, charged at actual hours` : "Not quoted"],
     ["After that", `Billed monthly in advance · ${q.noticeWeeks} week${q.noticeWeeks === 1 ? "" : "s"}' notice`],
   ];
+}
+
+// ── Deposits (stage 3, 9 Dec 2026) ───────────────────────────────────────────────────────────────
+export const DEPOSIT_WARN_WEEKS = 4;
+type InvoiceLite = { netAmount: number; vatAmount: number; paidAmount: number; paidAt?: Date | string | null; status: string; voidedAt?: Date | string | null } | null;
+/** Has this invoice been paid in full? */
+export const invoicePaid = (i: InvoiceLite) => !!i && !i.voidedAt && i.status !== "void" && (i.status === "paid" || i.paidAmount >= i.netAmount + i.vatAmount - 0.01);
+/** Does the booking hold items back until a deposit clears? (no deposit weeks: nothing to wait for) */
+export const needsDeposit = (b: { depositWeeks: number }) => b.depositWeeks > 0;
+
+export type DepositState = {
+  needed: boolean; cleared: boolean; clearedAt: string | null; weeksUsed: number; weeksLeft: number; coversTo: string | null;
+  runsOutSoon: boolean; runOut: boolean; label: string;
+};
+/**
+ * Where a booking's deposit is: cleared (by hand or the invoice paid), weeks used counted from the start
+ * date (a week counts once it starts), and whether it runs out within 4 weeks while the booking carries on.
+ */
+export function depositState(b: { status: string; startDate: Date | string; depositWeeks: number; endDate: Date | string | null; depositClearedAt: Date | string | null }, today = new Date()): DepositState {
+  const needed = needsDeposit(b);
+  const cleared = !needed || !!b.depositClearedAt;
+  const start = dayOf(b.startDate), t = dayOf(today);
+  const started = t >= start ? Math.floor((t.getTime() - start.getTime()) / (7 * DAY)) + 1 : 0;
+  const weeksUsed = Math.min(started, b.depositWeeks);
+  const weeksLeft = b.depositWeeks - weeksUsed;
+  const covers = depositCoversTo(start, b.depositWeeks);
+  const on = ["confirmed", "live", "ending"].includes(b.status);
+  const carriesOn = !!covers && (!b.endDate || dayOf(b.endDate) > covers);
+  const runOut = on && needed && carriesOn && t > covers!;
+  const runsOutSoon = on && needed && carriesOn && !runOut && t >= addDays(covers!, -DEPOSIT_WARN_WEEKS * 7 + 1);
+  const label = !needed ? "No deposit" : !b.depositClearedAt ? "Not cleared" : runOut ? "Used up" : `${weeksLeft} of ${b.depositWeeks} weeks left`;
+  return { needed, cleared, clearedAt: b.depositClearedAt ? new Date(b.depositClearedAt).toISOString() : null, weeksUsed, weeksLeft, coversTo: covers ? covers.toISOString() : null, runsOutSoon, runOut, label };
 }

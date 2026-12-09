@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-deposits",
+  "shippedAt": "2026-12-11T02:30:00Z",
+  "area": "storage",
+  "title": "Storage: deposits",
+  "summary": "Confirming a storage booking now raises a draft invoice in Finance for the deposit weeks and the unloading staff, due the working day before it starts, and Finance hears about it. Items can't go in (make it live) until the deposit has cleared: it clears when Finance records the invoice as paid, or an admin marks it cleared. The booking shows weeks used and left, and the storage team is told 4 weeks before a deposit runs out. Cancelling takes a draft deposit invoice back out of Finance."
+ },
+ {
   "key": "storage-bookings-quotes",
   "shippedAt": "2026-12-11T02:00:00Z",
   "area": "storage",

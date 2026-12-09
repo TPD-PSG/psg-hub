@@ -11,6 +11,12 @@ export async function register() {
       .then(r => { if (r.venues) console.log(`[venue sizes] read ${r.venues} venue(s): filled ${r.filled}, to check ${r.toCheck}`); })
       .catch(e => console.error("[venue sizes]", e instanceof Error ? e.message : e));
   }, 90e3);
+  // Storage stage 3 (9 Dec 2026): once an hour, pick up paid deposits and warn 4 weeks before one runs out
+  const storageCheck = () => import("./lib/storageBookingServer").then(m => m.runStorageDeposits())
+    .then(r => { if (r.warned) console.log(`[storage deposits] warned about ${r.warned}`); })
+    .catch(e => console.error("[storage deposits]", e instanceof Error ? e.message : e));
+  setTimeout(storageCheck, 120e3);
+  setInterval(storageCheck, 3600e3);
   if (process.env.MARKETING_POSTING === "off") return;
   const { runDuePosts } = await import("./lib/marketingPosting");
   const { runAds } = await import("./lib/marketingAds");

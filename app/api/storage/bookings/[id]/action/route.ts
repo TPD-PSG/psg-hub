@@ -5,9 +5,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { storageViewer } from "@/lib/storageServer";
-import { BOOKING_SELECT, clashesFor, newToken, storageRates } from "@/lib/storageBookingServer";
+import { auth } from "@/auth";
+import { BOOKING_SELECT, clashesFor, newToken, raiseDepositInvoice, storageRates, syncDeposits } from "@/lib/storageBookingServer";
 import { sendEmail, mailConfigured } from "@/lib/mail";
-import { actionsFor, dayOf, endAfterNotice, gbp, quoteData, quoteMoney, STATUS_LABEL } from "@/lib/storageBookingCore";
+import { actionsFor, dayOf, endAfterNotice, gbp, needsDeposit, quoteData, quoteMoney, STATUS_LABEL } from "@/lib/storageBookingCore";
 
 export const dynamic = "force-dynamic";
 const ORIGIN = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
@@ -25,7 +26,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const action = String(body.action ?? "");
   if (!actionsFor(b.status).includes(action)) return NextResponse.json({ error: `A booking that's ${STATUS_LABEL[b.status]?.toLowerCase() ?? b.status} can't do that` }, { status: 409 });
   const now = new Date();
+  const me = Number(((await auth())?.user as { id?: string } | undefined)?.id) || null;
   let data: Record<string, unknown> = {};
+  let invoiceNote: string | null = null;
   let emailed: string | null = null;
 
   if (action === "send") {
@@ -50,11 +53,37 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const bad = await prisma.storageSpace.findFirst({ where: { id: { in: b.spaces.map(s => s.spaceId) }, OR: [{ planned: true }, { outOfUse: true }] }, select: { code: true } });
     if (bad) return NextResponse.json({ error: `Can't confirm: ${bad.code} is planned or out of use` }, { status: 409 });
     data = { status: "confirmed", confirmedAt: now };
+    // Stage 3: the deposit and unloading staff go to Finance as a draft invoice straight away (once)
+    if (!b.depositInvoice) {
+      const claimed = await prisma.storageBooking.updateMany({ where: { id: b.id, status: b.status }, data });
+      if (!claimed.count) return NextResponse.json({ error: "Someone else changed this booking: reload it" }, { status: 409 });
+      const invId = await raiseDepositInvoice(b, me);
+      data = invId ? { depositInvoiceId: invId } : {};
+      invoiceNote = invId ? "The deposit and unloading staff are with Finance to invoice." : null;
+    }
+  } else if (action === "depositCleared") {
+    // An admin ticks it cleared (e.g. the money's in the bank before Finance records it)
+    if (!v.canEdit) return NextResponse.json({ error: "Only an admin can mark the deposit cleared by hand" }, { status: 403 });
+    if (b.depositClearedAt) return NextResponse.json({ error: "The deposit has already cleared" }, { status: 409 });
+    const on = dateArg(body.date);
+    if (!on) return NextResponse.json({ error: "Give the date it cleared" }, { status: 400 });
+    data = { depositClearedAt: on, depositClearedBy: `${v.name ?? "Admin"} (by hand)` };
   } else if (action === "pencil") {
     data = { status: "pencil", acceptedAt: null, acceptedBy: null };
   } else if (action === "cancel") {
     data = { status: "cancelled" };
+    // A deposit invoice not yet issued goes; one already issued stays for Finance to credit
+    if (b.depositInvoice) {
+      if (b.depositInvoice.status === "draft" && !b.depositInvoice.number) {
+        await prisma.companyInvoice.delete({ where: { id: b.depositInvoice.id } }).catch(() => null);
+        invoiceNote = "Its draft deposit invoice was removed from Finance.";
+      } else invoiceNote = `Its deposit invoice ${b.depositInvoice.number ?? ""} is already issued: ask Finance to credit it.`.replace("  ", " ");
+    }
   } else if (action === "live") {
+    // Stage 3: nothing goes in until the deposit has cleared
+    await syncDeposits();
+    const fresh = await prisma.storageBooking.findUnique({ where: { id: b.id }, select: { depositClearedAt: true } });
+    if (needsDeposit(b) && !fresh?.depositClearedAt) return NextResponse.json({ error: "Items can't go in until the deposit has cleared. Finance marks the invoice paid, or an admin marks it cleared." }, { status: 409 });
     data = { status: "live", liveAt: now };
   } else if (action === "extend") {
     const weeks = Number(body.weeks);
@@ -75,5 +104,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   await prisma.storageBooking.update({ where: { id: b.id }, data });
   const fresh = (await prisma.storageBooking.findUnique({ where: { id: b.id }, select: { ...BOOKING_SELECT, quoteToken: true } }))!;
-  return NextResponse.json({ booking: fresh, emailed, link: fresh.quoteToken ? `/storage-quote/${fresh.quoteToken}` : null });
+  return NextResponse.json({ booking: fresh, emailed, invoiceNote, link: fresh.quoteToken ? `/storage-quote/${fresh.quoteToken}` : null });
 }

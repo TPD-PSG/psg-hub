@@ -8,13 +8,13 @@ import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { isKind, KINDS, type SpaceRow } from "@/lib/storageCore";
-import { ACTION_LABEL, actionsFor, gbp, quoteData, quoteLines, quoteMoney, STATUS_LABEL, type Rates } from "@/lib/storageBookingCore";
+import { ACTION_LABEL, actionsFor, depositState, gbp, mustClearBy, quoteData, quoteLines, quoteMoney, STATUS_LABEL, type Rates } from "@/lib/storageBookingCore";
 import { downloadStorageQuotePDF } from "@/lib/storageQuotePdf";
 import BookingForm, { card, inp, muted, Row, send, type BookingRow, type Options } from "../BookingForm";
 import { STATUS_TONE } from "../BookingsList";
 import StorageTabs from "../../StorageTabs";
 
-export default function BookingDetail({ initial, spaces, options }: { initial: { booking: BookingRow; rates: Rates; clashes: string[] }; spaces: SpaceRow[]; options: Options }) {
+export default function BookingDetail({ initial, spaces, options }: { initial: { booking: BookingRow; rates: Rates; clashes: string[]; canEdit: boolean }; spaces: SpaceRow[]; options: Options }) {
   const router = useRouter();
   const [b, setB] = useState(initial.booking);
   const [editing, setEditing] = useState(false);
@@ -22,6 +22,9 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
   const [weeks, setWeeks] = useState("4");
   const [on, setOn] = useState(new Date().toISOString().slice(0, 10));
   const q = quoteData(b, initial.rates);
+  const dep = depositState(b);
+  const inv = b.depositInvoice;
+  const invTotal = inv ? inv.netAmount + inv.vatAmount : 0;
   const m = quoteMoney(q);
   const link = b.quoteToken ? `${typeof window === "undefined" ? "" : window.location.origin}/storage-quote/${b.quoteToken}` : null;
 
@@ -37,6 +40,7 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
       const res = await send(`/api/storage/bookings/${b.id}/action`, "POST", { action, weeks: Number(weeks), date: on });
       if (!res) return;
       setB(res.booking);
+      if (res.invoiceNote) await alertDialog(res.invoiceNote);
       if (action === "send") await alertDialog(res.emailed ? `Quote emailed to ${res.emailed}.` : "The quote link is ready below, but it wasn't emailed (no email address, or email isn't set up). Copy the link and send it yourself.");
       router.refresh();
     } finally { setBusy(false); }
@@ -47,7 +51,9 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
     try { await navigator.clipboard.writeText(link); await alertDialog("Link copied."); } catch { await alertDialog(link); }
   };
 
-  const actions = actionsFor(b.status);
+  // Stage 3: marking the deposit cleared is for admins, and only while it's waiting
+  const actions = actionsFor(b.status).filter(a => a !== "depositCleared" || (initial.canEdit && dep.needed && !dep.cleared));
+  const blockedLive = actions.includes("live") && !dep.cleared;
   const canEdit = ["pencil", "quote"].includes(b.status);
 
   return (
@@ -75,6 +81,11 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
         </div>
       )}
 
+      {dep.needed && ["confirmed", "live", "ending"].includes(b.status) && (dep.runsOutSoon || dep.runOut) && (
+        <div role="status" className="text-sm p-3 rounded" style={{ background: "rgba(242,196,107,0.12)", border: "1px solid #F2C46B", color: "#F2C46B" }}>
+          {dep.runOut ? "The deposit has been used up" : `The deposit runs out soon: ${dep.weeksLeft} week${dep.weeksLeft === 1 ? "" : "s"} left`} (it covers to {fmtDate(dep.coversTo)}). After that the weekly fee is billed monthly in the storage run.
+        </div>
+      )}
       {editing ? <BookingForm options={options} spaces={spaces} booking={b} /> : (
         <div className="grid gap-4 items-start" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
           <section className="rounded-lg border p-4 flex flex-col gap-1" style={card} aria-label="The quote">
@@ -105,22 +116,40 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
             )}
           </section>
 
+          {["confirmed", "live", "ending", "ended"].includes(b.status) && (
+            <section className="rounded-lg border p-4 flex flex-col gap-1" style={card} aria-label="Deposit">
+              <h2 className="text-base font-bold text-white m-0 mb-1">Deposit</h2>
+              {!dep.needed ? <p className="text-sm m-0" style={muted}>No deposit on this booking: items can go in when it starts.</p> : (<>
+                <Row a="Status" b={<span style={{ color: dep.cleared ? "#7FE0A8" : "#F2C46B" }}>{dep.cleared ? `Cleared ${fmtDate(dep.clearedAt)}` : "Not cleared yet"}</span>} />
+                {b.depositClearedBy && <Row a="Cleared by" b={b.depositClearedBy} />}
+                {!dep.cleared && <Row a="Must clear by" b={fmtDate(mustClearBy(new Date(b.startDate)).toISOString())} />}
+                <Row a="Weeks used" b={`${dep.weeksUsed} of ${b.depositWeeks}`} />
+                <Row a="Weeks left" b={<span style={{ color: dep.runsOutSoon || dep.runOut ? "#F2C46B" : undefined }}>{dep.weeksLeft}</span>} />
+                {dep.coversTo && <Row a="Covers to" b={fmtDate(dep.coversTo)} />}
+              </>)}
+              {inv ? (<>
+                <Row a="Invoice" b={<Link href="/finance" style={{ color: "#C9D2F0" }}>{inv.number ?? "Draft in Finance"}</Link>} />
+                <Row a="Invoice status" b={`${inv.voidedAt ? "Void" : inv.status.charAt(0).toUpperCase() + inv.status.slice(1)} · ${gbp(Math.round(inv.paidAmount * 100) / 100)} of ${gbp(Math.round(invTotal * 100) / 100)} paid`} />
+              </>) : dep.needed && <p className="text-xs m-0 mt-1" style={muted}>No deposit invoice: it was confirmed before deposits went to Finance, or it came to £0.</p>}
+            </section>
+          )}
+
           <section className="rounded-lg border p-4 flex flex-col gap-2" style={card} aria-label="Next steps">
             <h2 className="text-base font-bold text-white m-0 mb-1">Next steps</h2>
             {actions.length === 0 && <p className="text-sm m-0" style={muted}>Nothing more to do: this booking has {b.status === "ended" ? "ended" : "been cancelled"}.</p>}
             {actions.includes("extend") && (
               <label className="flex flex-col gap-1 text-xs font-semibold" style={muted}>Weeks to add to the minimum term<input inputMode="numeric" value={weeks} onChange={e => setWeeks(e.target.value)} style={inp} /></label>
             )}
-            {(actions.includes("notice") || actions.includes("end")) && (
-              <label className="flex flex-col gap-1 text-xs font-semibold" style={muted}>{actions.includes("notice") ? "Notice given on / ended on" : "Ended on"}<input type="date" value={on} onChange={e => setOn(e.target.value)} style={inp} /></label>
+            {(actions.includes("notice") || actions.includes("end") || actions.includes("depositCleared")) && (
+              <label className="flex flex-col gap-1 text-xs font-semibold" style={muted}>{actions.includes("notice") ? "Notice given on / ended on" : actions.includes("end") ? "Ended on" : "Deposit cleared on"}<input type="date" value={on} onChange={e => setOn(e.target.value)} style={inp} /></label>
             )}
             {actions.map((a, i) => (
-              <button key={a} type="button" disabled={busy} onClick={() => void act(a)} className="px-3 py-2 rounded text-sm font-bold text-left disabled:opacity-50"
+              <button key={a} type="button" disabled={busy || (a === "live" && blockedLive)} title={a === "live" && blockedLive ? "Items can't go in until the deposit has cleared" : undefined} onClick={() => void act(a)} className="px-3 py-2 rounded text-sm font-bold text-left disabled:opacity-50"
                 style={i === 0 ? { backgroundColor: "#C9D2F0", color: "#000C3B" } : a === "cancel" || a === "end" ? { border: "1px solid #F49AA8", color: "#F49AA8" } : { border: "1px solid #C9D2F0", color: "#C9D2F0" }}>
                 {a === "send" && b.quoteSentAt ? "Send the quote again" : ACTION_LABEL[a]}
               </button>
             ))}
-            {b.status === "confirmed" && <p className="text-xs m-0" style={muted}>Make it live when the items go in (once the deposit has cleared).</p>}
+            {b.status === "confirmed" && <p className="text-xs m-0" style={muted}>{blockedLive ? "Items can't go in until the deposit has cleared. It clears when Finance records the invoice as paid." : "The deposit has cleared: make it live when the items go in."}</p>}
             {b.status === "live" && <p className="text-xs m-0" style={muted}>When the client gives notice it ends after {b.noticeWeeks} week{b.noticeWeeks === 1 ? "" : "s"}, but never before the minimum term.</p>}
           </section>
         </div>

@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-booking-pm-sees-it",
+  "shippedAt": "2026-12-10T19:00:00Z",
+  "area": "quotes_crew",
+  "title": "The PM on a crew booking can always see it",
+  "summary": "If you're named as the PM on a crew booking, it now shows in your Bookings list and opens for you, even when it's for a company you don't otherwise see (for example a PSG Rentals / Crewing hire)."
+ },
+ {
   "key": "show-crew-app-access",
   "shippedAt": "2026-12-10T18:00:00Z",
   "area": "productions",

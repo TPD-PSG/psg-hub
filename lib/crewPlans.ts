@@ -2,6 +2,7 @@
 // job's crew plan with its details: linked show, hire or TWS build (its number is the job number),
 // venue, company, PM and status. Templates are bookings marked isTemplate, with no dates. Anyone with
 // the Crew area changes them (the proxy checks); Productions can look. Company limits apply.
+import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { myCompanyLimit, inScope } from "@/lib/companyScope";
 import { rateFor } from "@/lib/crewPayCardCore";
@@ -66,19 +67,28 @@ export function planView(p: PlanRow, rates: (role: string) => RoleRate | null, u
   };
 }
 
-/** Bookings the signed-in person can see (company limits), newest first; and the templates. */
+/** Who's signed in (0 if nobody), for "the booking's PM can always see it". */
+async function meId() {
+  const session = await auth();
+  return Number((session?.user as { id?: string } | undefined)?.id) || 0;
+}
+
+/** Bookings the signed-in person can see (company limits, plus any they're the PM of: 9 Dec 2026),
+ *  newest first; and the templates. */
 export async function listPlans() {
-  const limit = await myCompanyLimit();
+  const [limit, me] = await Promise.all([myCompanyLimit(), meId()]);
   const [rows, rates, uplift, safe] = await Promise.all([prisma.crewPlan.findMany({ include: PLAN_INCLUDE, orderBy: { updatedAt: "desc" }, take: 500 }), roleRates(), overnightUplift(), safeRules()]);
-  const seen = rows.filter(p => p.isTemplate || inScope(limit, planEntity(p)));
+  const seen = rows.filter(p => p.isTemplate || inScope(limit, planEntity(p)) || (me > 0 && p.pm?.id === me));
   const views = seen.map(p => planView(p, rates, uplift, safe));
   const strip = (v: ReturnType<typeof planView>) => { const o: Partial<typeof v> = { ...v }; delete o.content; delete o.checks; return { ...o, warnings: v.checks.length }; };
   return { plans: views.filter(v => !v.isTemplate).map(strip), templates: views.filter(v => v.isTemplate).map(v => ({ id: v.id, name: v.name, days: v.content.days.length, roles: v.content.roles.length })) };
 }
 
-/** Can the signed-in person see this booking? */
+/** Can the signed-in person see this booking? Its PM always can, whichever company it's for. */
 export async function planInScope(p: PlanRow) {
-  return p.isTemplate || inScope(await myCompanyLimit(), planEntity(p));
+  if (p.isTemplate || inScope(await myCompanyLimit(), planEntity(p))) return true;
+  const me = await meId();
+  return me > 0 && p.pm?.id === me;
 }
 
 /** Where a new booking can start from: a show's signed-off coster or a confirmed hire's crew lines, with what was quoted. */

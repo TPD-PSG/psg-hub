@@ -118,6 +118,22 @@ export default () => run("crew-plans", async ({ db, users, login, results }) => 
     v = (await json(await a(`/api/crew/plans/${d.id}`))).plan;
     ok(r.status === 201 && v.hire?.id === hire.id && v.number === hire.number && v.quoted === 1000 && v.summary.shifts === 4 && v.firstDay === "2099-09-01" && v.entity?.id === made.entity.id, "a confirmed hire's crew lines start a booking, with its number and what was quoted");
 
+    // 9 Dec 2026: staff limited to other companies don't see it, unless they're its PM
+    const hirePlan = d.id;
+    const before = (await db.user.findUnique({ where: { id: member.id }, select: { permissions: true } })).permissions;
+    try {
+      const p0 = (() => { try { return JSON.parse(before ?? "{}"); } catch { return {}; } })();
+      const otherCo = (await db.entity.findFirst({ where: { id: { not: made.entity.id } }, select: { id: true } }))?.id ?? 1;
+      await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ ...p0, entityIds: [otherCo] }) } });
+      const listed = async () => (await json(await m("/api/crew/plans"))).plans?.some(x => x.id === hirePlan);
+      ok(!(await listed()) && (await m(`/api/crew/plans/${hirePlan}`)).status === 404, "someone limited to another company doesn't see the booking");
+      await db.crewPlan.update({ where: { id: hirePlan }, data: { pmId: member.id } });
+      ok((await listed()) && (await m(`/api/crew/plans/${hirePlan}`)).status === 200, "but its PM always sees it, whichever company it's for");
+      await db.crewPlan.update({ where: { id: hirePlan }, data: { pmId: null } });
+    } finally {
+      await db.user.update({ where: { id: member.id }, data: { permissions: before } });
+    }
+
     made.prod = await db.production.create({ data: { name: "ZZ Plans show", type: "play", status: "planning" } });
     const coster = await db.staffingCoster.create({ data: { productionId: made.prod.id, name: "Get-in", status: "draft", content: JSON.stringify({ days: [{ id: "a", label: "In", date: "2099-10-01" }], notes: null, departments: [], rows: [{ id: "x", deptId: null, position: "Carpenter", crewId: null, name: null, rate: 300, days: { a: 1 } }] }) } });
     ok((await send(a, "/api/crew/plans", "POST", { from: "coster", sourceId: coster.id })).status === 400, "a draft coster can't start a booking");

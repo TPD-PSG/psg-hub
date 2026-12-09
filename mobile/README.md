@@ -16,7 +16,7 @@ In development the app talks to the Hub on the Mac that runs `npm start`. Store 
 live Hub. `HUB_URL=https://… npm start` points it at another Hub.
 
 Push notifications don't work in Expo Go on its own: they need the app linked to an Expo account
-(`npx eas-cli init`, once) and, on iPhone, a development or store build (stage 9).
+and, on iPhone, a store build. Store builds, TestFlight, Google testing and the listings: `../docs/APP_STORES.md`.
 
 ## Checks
 

@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Session } from "next-auth";
 import { appTokenFrom } from "@/lib/appAuthCore";
+import { isReviewEmail } from "@/lib/appReviewCore";
 import { sessionForAppToken } from "@/lib/appAuth";
 import { parsePerms, canAccess, FINANCE_VIEW_ONLY_MESSAGE } from "@/lib/permissions";
 import { crewMayOpen } from "@/lib/crewAppCore";
@@ -59,11 +60,16 @@ function maxBodyBytes(pathname: string): number {
   return 25 * MB;
 }
 
-function moduleDenied(pathname: string, method: string, user: { role?: string; permissions?: string | null }): boolean {
+function moduleDenied(pathname: string, method: string, user: { role?: string; email?: string | null; permissions?: string | null }): boolean {
   const role = user.role ?? "member";
   if (role === "admin") return false;
+  // The store reviewers' sample logins (phone apps stage 9) never open a Hub section or the people lists:
+  // only their own sample work
+  const reviewer = !!user.email && isReviewEmail(user.email);
+  if (reviewer && ["/api/users", "/api/search"].some(p => pathname === p || pathname.startsWith(p + "/"))) return true;
   const rule = RULES.find(r => r.prefixes.some(p => pathname === p || pathname.startsWith(p.endsWith("-") ? p : p + "/")));
   if (!rule) return false;
+  if (reviewer) return true;
   if (rule.staff && role !== "member") return true;
   const perms = parsePerms(user.permissions);
   const allowed = method === "GET" || method === "HEAD" ? (rule.read ?? rule.write) : rule.write;
@@ -124,7 +130,7 @@ function handle(req: ProxyReq) {
   }
 
   // Allow auth routes and public assets
-  if (pathname.startsWith("/api/auth") || pathname === "/api/users/public" || pathname.startsWith("/_next") || pathname === "/login" || pathname === "/terms" || pathname === "/api/terms" || pathname.startsWith("/toolbox-talk") || pathname.startsWith("/report-incident/") || pathname.startsWith("/api/report-incident/") || pathname.startsWith("/crew-offer/") || pathname.startsWith("/api/crew-offer/") || pathname.startsWith("/crew-booking/") || pathname.startsWith("/api/crew-booking/") || pathname.startsWith("/crew-availability/") || pathname.startsWith("/api/crew-availability/") || pathname === "/join-crew" || pathname.startsWith("/join-crew/") || pathname === "/join-freelancers" || pathname === "/api/crew-signup" || pathname.startsWith("/crew-details/") || pathname.startsWith("/api/crew-details/") /* crew sign-up and details links: public, check their own tokens and limits */ || pathname.startsWith("/p/") || pathname.startsWith("/api/p/") /* meeting poll links */ || pathname.startsWith("/email/") || pathname.startsWith("/api/whats-new/shot/") /* What's new email images */ || pathname.startsWith("/coster/") || pathname.startsWith("/api/coster-signoff/") || pathname.startsWith("/designer-link/") || pathname.startsWith("/api/designer-link/") || pathname.startsWith("/api/sample-images/") || pathname.startsWith("/api/approval-photos/") /* check their own access: staff, a designer login or ?t= link */ || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-signatures") || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-info") || pathname === "/api/show-reports/ingest" || pathname === "/api/invoice-import" /* checks the cron secret or an admin itself */ || pathname === "/api/venues/onedrive/run" /* venue documents from OneDrive: checks the cron secret itself */ || pathname === "/api/marketing/enquiry" /* the website enquiry form: public, checks its own origin and limits */ || pathname === "/api/marketing/enquiries/import" /* checks the cron secret or an admin itself */ || pathname.startsWith("/api/marketing/newsletter/") /* newsletter sign-up, confirm and unsubscribe links: public */ || pathname === "/api/teams/messages" /* Teams: checks the Bot Framework's signed token itself */) {
+  if (pathname.startsWith("/api/auth") || pathname === "/api/users/public" || pathname.startsWith("/_next") || pathname === "/login" || pathname === "/terms" || pathname === "/privacy" || pathname === "/api/terms" || pathname.startsWith("/toolbox-talk") || pathname.startsWith("/report-incident/") || pathname.startsWith("/api/report-incident/") || pathname.startsWith("/crew-offer/") || pathname.startsWith("/api/crew-offer/") || pathname.startsWith("/crew-booking/") || pathname.startsWith("/api/crew-booking/") || pathname.startsWith("/crew-availability/") || pathname.startsWith("/api/crew-availability/") || pathname === "/join-crew" || pathname.startsWith("/join-crew/") || pathname === "/join-freelancers" || pathname === "/api/crew-signup" || pathname.startsWith("/crew-details/") || pathname.startsWith("/api/crew-details/") /* crew sign-up and details links: public, check their own tokens and limits */ || pathname.startsWith("/p/") || pathname.startsWith("/api/p/") /* meeting poll links */ || pathname.startsWith("/email/") || pathname.startsWith("/api/whats-new/shot/") /* What's new email images */ || pathname.startsWith("/coster/") || pathname.startsWith("/api/coster-signoff/") || pathname.startsWith("/designer-link/") || pathname.startsWith("/api/designer-link/") || pathname.startsWith("/api/sample-images/") || pathname.startsWith("/api/approval-photos/") /* check their own access: staff, a designer login or ?t= link */ || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-signatures") || pathname.startsWith("/api/productions/") && pathname.endsWith("/toolbox-info") || pathname === "/api/show-reports/ingest" || pathname === "/api/invoice-import" /* checks the cron secret or an admin itself */ || pathname === "/api/venues/onedrive/run" /* venue documents from OneDrive: checks the cron secret itself */ || pathname === "/api/marketing/enquiry" /* the website enquiry form: public, checks its own origin and limits */ || pathname === "/api/marketing/enquiries/import" /* checks the cron secret or an admin itself */ || pathname.startsWith("/api/marketing/newsletter/") /* newsletter sign-up, confirm and unsubscribe links: public */ || pathname === "/api/teams/messages" /* Teams: checks the Bot Framework's signed token itself */) {
     return NextResponse.next();
   }
 
@@ -144,7 +150,7 @@ function handle(req: ProxyReq) {
     return NextResponse.redirect(new URL("/crew-app", req.url));
   }
 
-  if (pathname.startsWith("/api/") && moduleDenied(pathname, req.method, (req.auth?.user ?? {}) as { role?: string; permissions?: string | null })) {
+  if (pathname.startsWith("/api/") && moduleDenied(pathname, req.method, (req.auth?.user ?? {}) as { role?: string; email?: string | null; permissions?: string | null })) {
     return NextResponse.json({ error: "Your account doesn't have access to this area" }, { status: 403 });
   }
   if (pathname.startsWith("/api/") && financeViewOnlyWrite(pathname, req.method, (req.auth?.user ?? {}) as { role?: string; permissions?: string | null })) {

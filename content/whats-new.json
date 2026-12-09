@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-review-login",
+  "shippedAt": "2026-12-11T01:30:00Z",
+  "area": "admin",
+  "title": "Phone apps: a privacy page and the store review login",
+  "summary": "The PSG Hub and TWS Hub phone apps now have a public privacy page (/privacy) for their store listings. Admins also have Phone app review login in Admin › Hub settings: two sample logins that Apple's and Google's reviewers use to try the apps. They sign in with a fixed code and only see a sample crew job and a sample workshop, never real shows or people."
+ },
+ {
   "key": "storage-site-map",
   "shippedAt": "2026-12-11T01:00:00Z",
   "area": "storage",

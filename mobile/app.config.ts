@@ -10,10 +10,13 @@ const V = {
   psg: {
     name: "PSG Hub", slug: "psg-hub", scheme: "psghub", id: "group.productionsolutions.hub",
     bg: "#000C3B", splashBg: "#FFFFFF", notifyColor: "#001B7F",
+    // Each app is its own Expo project: paste the ID `npx eas-cli init` gives (docs/APP_PLAN.md stage 9)
+    projectId: "",
   },
   tws: {
     name: "TWS Hub", slug: "tws-hub", scheme: "twshub", id: "group.productionsolutions.tws",
     bg: "#2F3236", splashBg: "#2F3236", notifyColor: "#B8895A",
+    projectId: "",
   },
 }[variant];
 
@@ -26,7 +29,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: "light",
   scheme: V.scheme,
   ios: {
-    supportsTablet: true,
+    supportsTablet: false, // phone apps: no iPad screenshots or iPad review needed (they still open on an iPad)
     bundleIdentifier: V.id,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
@@ -35,6 +38,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: V.id,
+    // Android push needs Firebase's google-services.json: an Expo "file" variable per app (APP_STORES.md step 2)
+    ...(process.env[`GOOGLE_SERVICES_${variant.toUpperCase()}`] ? { googleServicesFile: process.env[`GOOGLE_SERVICES_${variant.toUpperCase()}`] } : {}),
     adaptiveIcon: {
       backgroundColor: V.bg,
       foregroundImage: `./assets/${variant}-android-foreground.png`,
@@ -62,7 +67,13 @@ const config: ExpoConfig = {
     variant,
     // Set to use another Hub (e.g. a test server). Unset: the live Hub in store builds, this Mac in development.
     apiUrl: process.env.HUB_URL ?? null,
+    ...(V.projectId ? { eas: { projectId: V.projectId } } : {}),
   },
+  // The Expo account (organisation) both apps belong to: fill in once it's made
+  owner: undefined,
+  // Store builds get their build numbers from Expo's build service (eas.json: appVersionSource remote);
+  // the version people see is this one.
+
 };
 
 export default config;

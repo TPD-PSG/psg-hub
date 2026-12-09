@@ -41,6 +41,10 @@
   "scripts": {
     "start": "expo start",
     "start:tws": "APP_VARIANT=tws expo start",
+    "build:psg": "eas build --profile psg-preview --platform all",
+    "build:tws": "eas build --profile tws-preview --platform all",
+    "submit:psg": "eas submit --profile psg-preview --platform all --latest",
+    "submit:tws": "eas submit --profile tws-preview --platform all --latest",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },

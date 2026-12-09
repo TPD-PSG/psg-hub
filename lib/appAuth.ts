@@ -3,6 +3,7 @@
 // website uses, so every Hub API works for the app with the same permission checks.
 import type { Session } from "next-auth";
 import { prisma } from "@/lib/prisma";
+import { isReviewEmail, reviewCodeMatches } from "@/lib/appReview";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { appsFor, codeHash, newCode, newDeviceToken, sha256, CODE_MINUTES, CODE_TRIES, type AppName } from "@/lib/appAuthCore";
 
@@ -33,6 +34,8 @@ export async function sendSignInCode(email: string, app: AppName): Promise<boole
   const user = await findUser(email);
   if (!user || user.deactivatedAt) return false;
   if (!(await appsForUser(user.id)).includes(app)) return false;
+  // The store reviewers' sample logins use the fixed code (lib/appReview): nothing is sent
+  if (isReviewEmail(user.email)) return true;
   const addr = user.email.toLowerCase();
   // Only the newest code works
   await prisma.appSignInCode.updateMany({ where: { email: addr, usedAt: null }, data: { usedAt: new Date() } });
@@ -60,6 +63,10 @@ export async function verifySignInCode(email: string, code: string, device: { ap
   const addr = (user?.email ?? email).trim().toLowerCase();
   const row = await prisma.appSignInCode.findFirst({ where: { email: addr, usedAt: null }, orderBy: { id: "desc" } });
   const wrong: VerifyResult = { ok: false, error: "That code isn't right. Check it, or ask for a new one.", status: 400 };
+  if (user && !user.deactivatedAt && isReviewEmail(user.email)) {
+    if (!reviewCodeMatches(user.email, code)) return wrong;
+    return signPhoneIn(user.id, device);
+  }
   if (!user || user.deactivatedAt || !row) return wrong;
   if (row.expiresAt < new Date()) return { ok: false, error: "That code has run out. Ask for a new one.", status: 400 };
   if (row.attempts >= CODE_TRIES) return { ok: false, error: "Too many tries. Ask for a new code.", status: 429 };
@@ -70,12 +77,16 @@ export async function verifySignInCode(email: string, code: string, device: { ap
   // Used once only (a second request with the same code finds it used)
   const used = await prisma.appSignInCode.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
   if (!used.count) return wrong;
-  if (!(await appsForUser(user.id)).includes(device.app)) return { ok: false, error: "Your login doesn't use this app.", status: 403 };
+  return signPhoneIn(user.id, device);
+}
+
+async function signPhoneIn(userId: number, device: { app: AppName; name?: string | null; platform?: string | null }): Promise<VerifyResult> {
+  if (!(await appsForUser(userId)).includes(device.app)) return { ok: false, error: "Your login doesn't use this app.", status: 403 };
   const token = newDeviceToken();
   const d = await prisma.appDevice.create({
-    data: { userId: user.id, tokenHash: sha256(token), app: device.app, name: device.name?.slice(0, 80) || null, platform: device.platform === "ios" || device.platform === "android" ? device.platform : null },
+    data: { userId, tokenHash: sha256(token), app: device.app, name: device.name?.slice(0, 80) || null, platform: device.platform === "ios" || device.platform === "android" ? device.platform : null },
   });
-  return { ok: true, token, deviceId: d.id, userId: user.id };
+  return { ok: true, token, deviceId: d.id, userId };
 }
 
 export type AppDeviceSession = { deviceId: number; app: AppName; session: Session };

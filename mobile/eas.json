@@ -1,0 +1,71 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "base": {
+      "node": "22.12.0"
+    },
+    "psg-preview": {
+      "extends": "base",
+      "env": {
+        "APP_VARIANT": "psg"
+      },
+      "distribution": "store",
+      "autoIncrement": true
+    },
+    "tws-preview": {
+      "extends": "base",
+      "env": {
+        "APP_VARIANT": "tws"
+      },
+      "distribution": "store",
+      "autoIncrement": true
+    },
+    "psg-production": {
+      "extends": "base",
+      "env": {
+        "APP_VARIANT": "psg"
+      },
+      "autoIncrement": true
+    },
+    "tws-production": {
+      "extends": "base",
+      "env": {
+        "APP_VARIANT": "tws"
+      },
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "psg-preview": {
+      "ios": {
+        "ascAppId": "FILL_IN_PSG_APP_STORE_ID"
+      },
+      "android": {
+        "track": "internal"
+      }
+    },
+    "tws-preview": {
+      "ios": {
+        "ascAppId": "FILL_IN_TWS_APP_STORE_ID"
+      },
+      "android": {
+        "track": "internal"
+      }
+    },
+    "psg-production": {
+      "extends": "psg-preview",
+      "android": {
+        "track": "production"
+      }
+    },
+    "tws-production": {
+      "extends": "tws-preview",
+      "android": {
+        "track": "production"
+      }
+    }
+  }
+}

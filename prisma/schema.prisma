@@ -258,6 +258,7 @@ model Production {
   taskLists            TaskList[]
   team                 ProductionTeam[]
   tourStops            TourStop[]
+  fitNeeds             ProductionFitNeeds?
   staffAssignments     StaffAssignment[]
   expenses             ProductionExpense[]
   marketingPosts       MarketingPost[]
@@ -6244,4 +6245,31 @@ model AppRequest {
   createdAt DateTime  @default(now())
 
   @@unique([deviceId, key])
+}
+
+/// Venue fit check part 1 (9 Dec 2026): what a show needs from a venue, in mm / kg, checked
+/// against each venue's sizes (VenueDetail, VenueDropOff). Blank = no need set for that size.
+model ProductionFitNeeds {
+  id             Int        @id @default(autoincrement())
+  productionId   Int        @unique
+  production     Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  stageWidthMm   Int?
+  stageDepthMm   Int?
+  prosWidthMm    Int?
+  prosHeightMm   Int?
+  wingEachSideMm Int?
+  gridHeightMm   Int?
+  flyBars        Int?
+  flyBarLengthMm Int?
+  flyBarLoadKg   Int?
+  pieceWidthMm   Int?
+  pieceHeightMm  Int?
+  trucks         Int?
+  truckLengthMm  Int?
+  truckHeightMm  Int?
+  truckWeightKg  Int?
+  notes          String?
+  updatedById    Int?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
 }

@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { exportTourSchedulePDF, exportTourScheduleXLSX, exportVenueStopPDF } from "@/lib/exports";
 import { orderForTourList, isFinishedStop, firstDayOf, needsRenumber } from "@/lib/tourStops";
 import { confirmDialog } from "@/components/Dialogs";
+import TourNeeds from "./TourNeeds";
 import { inp, inpStyle, fmtDate, sendJson, useList, type TabProps, type TourStop, type VenueRef } from "../shared";
 
 export default function TourTab({ prod, reload, allVenues }: TabProps & { allVenues: VenueRef[] }) {
@@ -60,6 +61,7 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
 
   return (
     <div className="space-y-4">
+      <TourNeeds prodId={prod.id} />
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-white">Tour Schedule</h3>

@@ -1,5 +1,12 @@
 [
  {
+  "key": "venue-fit-tour-needs",
+  "shippedAt": "2026-12-10T15:00:00Z",
+  "area": "productions",
+  "title": "Write down what a touring show needs from a venue",
+  "summary": "On a tour's Tour tab, open What this show needs from a venue and add the sizes that matter: stage and proscenium, wing space, grid and fly bars, the biggest piece through the get-in door, and the trucks. Type metres and tonnes; leave anything that doesn't matter blank. This is the first part of the venue fit check: next, every venue on the tour will be checked against these sizes."
+ },
+ {
   "key": "crew-no-clashes-badge",
   "shippedAt": "2026-12-10T14:00:00Z",
   "area": "quotes_crew",

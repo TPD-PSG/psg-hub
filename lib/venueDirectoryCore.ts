@@ -190,12 +190,18 @@ function value(field: Field, raw: unknown): unknown {
   return raw;
 }
 
+/** Any list of fields from a request body, missing ones as null (the venue fit check's tour needs use this too). */
+export function parseFields(fields: Field[], body: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of fields) out[f.key] = value(f, body[f.key]);
+  return out;
+}
+
 /** A whole section from a request body: every field, missing ones as null (saving replaces the section). */
 export function parseSection(key: string, body: Record<string, unknown>): Record<string, unknown> {
   const section = sectionOf(key);
   if (!section) throw new DirectoryInputError("Unknown section");
-  const out: Record<string, unknown> = {};
-  for (const f of section.fields) out[f.key] = value(f, body[f.key]);
+  const out = parseFields(section.fields, body);
   if (key === "details") {
     const c = out.country as string | null;
     if (c && !/^[A-Za-z]{2}$/.test(c)) throw new DirectoryInputError("Country: use the two-letter code, e.g. GB");

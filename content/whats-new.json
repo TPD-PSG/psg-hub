@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-meeting-polls",
+  "shippedAt": "2026-12-11T15:00:00Z",
+  "area": "hub",
+  "title": "PSG Hub phone app: meeting polls",
+  "summary": "Under More › Meeting polls in the PSG Hub app you can vote yes, if need be or no on each time (it saves without signal and sends when you're back), see the results and who can come, and make a new poll with its times and who's invited. If you organised it you can pick the time (the invites and the Teams or Zoom link go out as on the website), share the voting link, remind people who haven't voted, reopen or cancel it."
+ },
+ {
   "key": "my-tasks-by-show",
   "shippedAt": "2026-12-11T14:30:00Z",
   "area": "tasks",

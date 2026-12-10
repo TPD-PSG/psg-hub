@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { BackHeader, Body, Button, Card, Chip, Divider, Empty, Label, SavedLine, T } from "@/components/ui";
-import { apiBase } from "@/lib/api";
+import { router } from "expo-router";
 import { useSaved } from "@/lib/session";
 import { dayLabel, timeLabel } from "@/lib/format";
 import { WHERE, type Meetings } from "@/lib/office";
 
 // Meetings (stage 7): meetings you're in from Meeting polls, once a time is fixed, with Join on Teams or Zoom;
-// and polls waiting for your vote (voting opens the website). Kept on the phone, so the list works with no signal.
+// and polls waiting for your vote (voting opens the poll in the app, stage 7b). Kept on the phone, so the list works with no signal.
 export default function MeetingsScreen() {
   const s = useSaved<Meetings>("staff-meetings", "/api/staff-app/meetings");
   const d = s.data;
@@ -30,7 +30,7 @@ export default function MeetingsScreen() {
                       {i > 0 && <Divider />}
                       <T bold>{p.title}</T>
                       <T muted small>{[`From ${p.owner}`, p.show, p.closesAt ? `closes ${dayLabel(p.closesAt)}` : null].filter(Boolean).join(" · ")}</T>
-                      <Button label="Vote on the website" icon="external-link" kind="secondary" onPress={() => Linking.openURL(`${apiBase()}/meeting-polls/${p.id}`)} />
+                      <Button label="Vote" icon="check-square" kind="secondary" onPress={() => router.push(`/polls/${p.id}`)} />
                     </View>
                   ))}
                 </Card>

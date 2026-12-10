@@ -57,6 +57,8 @@ export default function More() {
               <Row icon="phone" title="Contacts" sub="Find anyone and call them" onPress={() => router.push("/contacts")} />
               <Divider />
               <Row icon="video" title="Meetings" sub="Coming up, with Join on Teams or Zoom" onPress={() => router.push("/meetings")} />
+              <Divider />
+              <Row icon="calendar" title="Meeting polls" sub="Vote on times, or find a time that works for everyone" onPress={() => router.push("/polls")} />
             </Card>
             <Card>
               <Row icon="file-text" title="Snap a supplier invoice" sub="Photograph it and put it on a show's budget" onPress={() => router.push("/invoice-snap")} />

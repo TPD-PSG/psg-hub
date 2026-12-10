@@ -1,5 +1,12 @@
 [
  {
+  "key": "scenery-label-qr-box",
+  "shippedAt": "2026-12-11T23:30:00Z",
+  "area": "TWS",
+  "title": "Bigger QR code on scenery labels",
+  "summary": "The QR code on scenery labels now has its own box in the bottom row, between the loading position and the workshop logo, with \"Scan for drawings & safety certs\" under it. It's bigger than before (about 44 mm on A4, 22 mm on 100 × 150 mm labels), so it scans from further away. The weight box is narrower and the piece name has the whole middle row again."
+ },
+ {
   "key": "phone-app-crew-info-pack",
   "shippedAt": "2026-12-11T22:30:00Z",
   "area": "hub",

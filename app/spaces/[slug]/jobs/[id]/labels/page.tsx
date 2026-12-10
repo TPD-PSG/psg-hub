@@ -38,16 +38,15 @@ function Label({ l, u, artworkUrl, logoUrl, workshop, qr }: { l: LabelInfo; u: n
         </div>
       </div>
       <div style={{ ...cell, alignItems: "center", textAlign: "center", position: "relative" }}>
-        <strong style={{ fontSize: mm(pieceSize), lineHeight: 1.05, fontWeight: 900, overflowWrap: "anywhere", padding: qr ? `0 ${mm(38)}` : undefined }}>{l.piece}</strong>
+        <strong style={{ fontSize: mm(pieceSize), lineHeight: 1.05, fontWeight: 900, overflowWrap: "anywhere" }}>{l.piece}</strong>
         {l.itemNumber && <span style={{ ...small, position: "absolute", right: mm(3), bottom: mm(2) }}>ITEM {l.itemNumber}</span>}
-        {/* Scan it with the TWS Hub app to see the piece and mark it loaded (phone apps stage 8) */}
-        {/* eslint-disable-next-line @next/next/no-img-element -- a QR code drawn on the server */}
-        {qr && <img src={qr} alt="QR code" style={{ position: "absolute", left: mm(3), top: "50%", transform: "translateY(-50%)", width: mm(34), height: mm(34) }} />}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "40% 35% 25%" }}>
+      {/* Bottom: weight, loading position, the QR in its own square box (scan it for the piece's drawings
+          and safety certificates; the TWS Hub app reads it to mark the piece loaded), the workshop's logo */}
+      <div style={{ display: "grid", gridTemplateColumns: qr ? `27% 1fr ${mm(60)} 22%` : "40% 35% 25%" }}>
         <div style={cell}>
           <span style={small}>WEIGHT:</span>
-          <strong style={{ fontSize: mm(15), color: RED, fontWeight: 900, lineHeight: 1.1 }}>{l.weight || "–"}</strong>
+          <strong style={{ fontSize: mm(qr ? 13 : 15), overflowWrap: "anywhere", color: RED, fontWeight: 900, lineHeight: 1.1 }}>{l.weight || "–"}</strong>
           {l.weightNote && <span style={{ fontSize: mm(4.5), color: RED, fontWeight: 800 }}>{l.weightNote}</span>}
         </div>
         <div style={cell}>
@@ -55,6 +54,13 @@ function Label({ l, u, artworkUrl, logoUrl, workshop, qr }: { l: LabelInfo; u: n
           <strong style={{ fontSize: mm(11), fontWeight: 900, lineHeight: 1.1, overflowWrap: "anywhere" }}>{l.loadingPosition ?? ""}</strong>
           {l.trailer && <span style={{ ...small, marginTop: mm(1) }}>TRAILER {l.trailer}</span>}
         </div>
+        {qr && (
+          <div style={{ ...cell, alignItems: "center", justifyContent: "center", gap: mm(1.5), padding: mm(3) }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a QR code drawn on the server */}
+            <img src={qr} alt="QR code" style={{ width: mm(44), height: mm(44), display: "block" }} />
+            <span style={{ fontSize: mm(3), fontWeight: 800, letterSpacing: "0.04em", textAlign: "center", lineHeight: 1.15 }}>SCAN FOR DRAWINGS<br />&amp; SAFETY CERTS</span>
+          </div>
+        )}
         <div style={{ ...cell, alignItems: "center" }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- the workshop's logo, served by the Hub */}
           {logoUrl ? <img src={logoUrl} alt={workshop ?? "Workshop logo"} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <strong style={{ fontSize: mm(9) }}>{workshop ?? ""}</strong>}

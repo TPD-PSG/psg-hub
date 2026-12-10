@@ -7,6 +7,7 @@ import { REVIEW_EMAILS, isReviewEmail, readReviewCode, reviewCodeOk } from "../l
 // Settings. This Mac's Hub has no APP_REVIEW_CODE, so here the review logins can't sign in at all.
 export default () => run("app-review", async ({ db, login, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
+  const IP = `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}`; // its own address for the phone sign-in limit (30 per 15 minutes): CI runs the whole suite from one
   const json = r => r.json().catch(() => ({}));
 
   // ── Rules ───────────────────────────────────────────────────────────────
@@ -54,7 +55,7 @@ export default () => run("app-review", async ({ db, login, results }) => {
     // Signing in: no code is emailed or stored; with no fixed code set, nothing gets in
     const code = await fetch(`${BASE}/api/app/v1/auth/code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: REVIEW_EMAILS.psg, app: "psg" }) });
     ok(code.ok && await db.appSignInCode.count({ where: { email: REVIEW_EMAILS.psg } }) === 0, "asking for a code for a review login sends and stores nothing");
-    const verify = await fetch(`${BASE}/api/app/v1/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: REVIEW_EMAILS.psg, code: "000000", app: "psg" }) });
+    const verify = await fetch(`${BASE}/api/app/v1/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": IP }, body: JSON.stringify({ email: REVIEW_EMAILS.psg, code: "000000", app: "psg" }) });
     ok(verify.status === 400 && await db.appDevice.count({ where: { user: { email: REVIEW_EMAILS.psg } } }) === 0, "with APP_REVIEW_CODE unset, the review login can't sign in");
 
     const gone = await json(await admin("/api/admin/app-review", { method: "DELETE" }));

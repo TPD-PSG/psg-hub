@@ -20,9 +20,11 @@ export default () => run("app-polls", async ({ db, results }) => {
     const org = await user(emails[0], `ZZ Polls Org ${tag}`), vic = await user(emails[1], `ZZ Polls Vic ${tag}`), out = await user(emails[2], `ZZ Polls Out ${tag}`);
     made.users.push(org.id, vic.id, out.id);
 
+    // Its own made-up address for the sign-in limit (30 per 15 minutes per address): the whole suite runs from one
+    const IP = `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}`; // in CI, and app-api alone uses half
     const phone = async (email, code) => {
       await db.appSignInCode.create({ data: { email, codeHash: sha(`${email}:${code}`), expiresAt: new Date(Date.now() + 600_000) } });
-      const v = await json(await fetch(`${BASE}/api/app/v1/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, code, app: "psg", deviceName: "Test phone", platform: "ios" }) }));
+      const v = await json(await fetch(`${BASE}/api/app/v1/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": IP }, body: JSON.stringify({ email, code, app: "psg", deviceName: "Test phone", platform: "ios" }) }));
       return (path, body, method) => fetch(BASE + path, { method: method ?? (body ? "POST" : "GET"), redirect: "manual", headers: { Authorization: `Bearer ${v.token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
     };
     const o = await phone(emails[0], "571301"), v = await phone(emails[1], "571302"), x = await phone(emails[2], "571303");

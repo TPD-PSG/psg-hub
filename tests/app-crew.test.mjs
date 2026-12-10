@@ -8,6 +8,7 @@ import { readPressedAt, ukNow } from "../lib/crewClockCore.ts";
 // rates). Own test data (example.test), removed at the end. Sends no email.
 export default () => run("app-crew", async ({ db, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
+  const IP = `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}`; // its own address for the phone sign-in limit (30 per 15 minutes): CI runs the whole suite from one
   const json = r => r.json().catch(() => ({}));
   const sha = s => crypto.createHash("sha256").update(s).digest("hex");
 
@@ -32,7 +33,7 @@ export default () => run("app-crew", async ({ db, results }) => {
 
     // Signed in on the phone
     await db.appSignInCode.create({ data: { email, codeHash: sha(`${email}:246810`), expiresAt: new Date(Date.now() + 600_000) } });
-    const v = await json(await fetch(`${BASE}/api/app/v1/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, code: "246810", app: "psg", deviceName: "Test phone", platform: "ios" }) }));
+    const v = await json(await fetch(`${BASE}/api/app/v1/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": IP }, body: JSON.stringify({ email, code: "246810", app: "psg", deviceName: "Test phone", platform: "ios" }) }));
     const token = v.token;
     ok(/^hubapp_/.test(token ?? ""), "a crew login signs a phone in");
     const call = (path, body, method) => fetch(BASE + path, { method: method ?? (body ? "POST" : "GET"), redirect: "manual", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });

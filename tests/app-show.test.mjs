@@ -10,6 +10,7 @@ import { accessEndsOn, accessOpen, getOutOf, readSignature, stopNow } from "../l
 // isn't emailed).
 export default () => run("app-show", async ({ db, users, login, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
+  const IP = `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}`; // its own address for the phone sign-in limit (30 per 15 minutes): CI runs the whole suite from one
   const json = r => r.json().catch(() => ({}));
   const sha = s => crypto.createHash("sha256").update(s).digest("hex");
   const iso = n => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -56,7 +57,7 @@ export default () => run("app-show", async ({ db, users, login, results }) => {
 
     // Signed in on the phone
     await db.appSignInCode.create({ data: { email, codeHash: sha(`${email}:135791`), expiresAt: new Date(Date.now() + 600_000) } });
-    const v = await json(await fetch(`${BASE}/api/app/v1/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, code: "135791", app: "psg", deviceName: "Test phone", platform: "ios" }) }));
+    const v = await json(await fetch(`${BASE}/api/app/v1/auth/verify`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": IP }, body: JSON.stringify({ email, code: "135791", app: "psg", deviceName: "Test phone", platform: "ios" }) }));
     const call = (path, body) => fetch(BASE + path, { method: body ? "POST" : "GET", redirect: "manual", headers: { Authorization: `Bearer ${v.token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
     const show = () => call(`/api/crew-app/shows/${pid}`);
 

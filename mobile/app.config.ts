@@ -10,13 +10,13 @@ const V = {
   psg: {
     name: "PSG Hub", slug: "psg-hub", scheme: "psghub", id: "group.productionsolutions.hub",
     bg: "#000C3B", splashBg: "#FFFFFF", notifyColor: "#001B7F",
-    // Each app is its own Expo project: paste the ID `npx eas-cli init` gives (docs/APP_PLAN.md stage 9)
-    projectId: "",
+    // Each app is its own Expo project (expo.dev › production-solutions-group)
+    projectId: "4be23cbd-5876-436a-a6f7-82fcf7435b2b",
   },
   tws: {
     name: "TWS Hub", slug: "tws-hub", scheme: "twshub", id: "group.productionsolutions.tws",
     bg: "#2F3236", splashBg: "#2F3236", notifyColor: "#B8895A",
-    projectId: "",
+    projectId: "3e6571ed-0eb3-409d-b204-c925b56e347e",
   },
 }[variant];
 
@@ -69,8 +69,8 @@ const config: ExpoConfig = {
     apiUrl: process.env.HUB_URL ?? null,
     ...(V.projectId ? { eas: { projectId: V.projectId } } : {}),
   },
-  // The Expo account (organisation) both apps belong to: fill in once it's made
-  owner: undefined,
+  // The Expo organisation both apps belong to
+  owner: "production-solutions-group",
   // Store builds get their build numbers from Expo's build service (eas.json: appVersionSource remote);
   // the version people see is this one.
 

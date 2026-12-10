@@ -30,6 +30,8 @@ Google Play: a normal listing (no such rule there).
 
 ## 2. Expo (the build service): once
 
+**Done 10 Dec 2026:** organisation `production-solutions-group`; projects psg-hub (4be23cbd-…) and tws-hub (3e6571ed-…), IDs and owner in `mobile/app.config.ts`. Steps 1 and 2 below are done; step 3 (push) waits for the store accounts.
+
 1. Make a free Expo account for PSG (an organisation, e.g. `production-solutions-group`) at expo.dev.
    Put its name in `mobile/app.config.ts` as `owner`.
 2. In `mobile/`: `npx eas-cli login`, then `npx eas-cli init` (PSG Hub) and

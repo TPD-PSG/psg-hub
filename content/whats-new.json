@@ -1,5 +1,12 @@
 [
  {
+  "key": "kit-qr-opens-unit-self-lam",
+  "shippedAt": "2026-12-11T18:30:00Z",
+  "area": "Rentals",
+  "title": "Kit label QR codes open the unit, and self-laminating cable labels",
+  "summary": "Scanning a kit tag or cable label with a phone camera now opens that unit in Rentals › Kit (the Hub's scanners still read the code from it as before). Reprint older kit tags to get this. There's also a new 75 × 25 mm self-laminating cable label (Rentals › Kit › a product › Print self-laminating cable labels): stick the printed end on and wrap the clear tail over it, no heat gun needed."
+ },
+ {
   "key": "phone-app-crew-quotes",
   "shippedAt": "2026-12-11T16:30:00Z",
   "area": "hub",

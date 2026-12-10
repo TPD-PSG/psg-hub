@@ -32,7 +32,11 @@ export const holdsKit = (status: string) => status === "confirmed" || status ===
 export const isPencil = (status: string) => status === "quote";
 
 /** Tidy a barcode as typed or scanned (handheld scanners often add spaces or a newline). */
-export const cleanBarcode = (s: unknown) => (typeof s === "string" ? s.trim().replace(/\s+/g, "").toUpperCase().slice(0, 40) : "");
+/** A kit label's QR is a web address ending /k/<barcode> (so a phone camera opens the unit); every scanner reads just the barcode from it. */
+const fromKitLink = (s: string) => { const m = s.match(/\/k\/([^/?#\s]+)[/?#]?[^/]*$/); if (!m) return s; try { return decodeURIComponent(m[1]); } catch { return m[1]; } };
+export const cleanBarcode = (s: unknown) => (typeof s === "string" ? fromKitLink(s.trim()).replace(/\s+/g, "").toUpperCase().slice(0, 40) : "");
+/** The web address a kit label's QR holds: opens the unit in the Hub, and scanners read the barcode from it. */
+export const kitLabelUrl = (base: string, barcode: string) => `${base.replace(/\/$/, "")}/k/${encodeURIComponent(barcode)}`;
 export const validBarcode = (s: string) => /^[A-Z0-9._\-/]{3,40}$/.test(s);
 
 /** Next free barcodes with a prefix (RC000437, RC000438…, starting part-way up; see numberStart), skipping any already used. */

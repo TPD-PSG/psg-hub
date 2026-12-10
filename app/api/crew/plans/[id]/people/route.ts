@@ -13,6 +13,7 @@ import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 import { logOverride, overridesFor, safetyWarnings } from "@/lib/safeWorking";
 import { readOverrideReason } from "@/lib/safeWorkingCore";
 import { belowLevel, mayOverride, skillOverriders } from "@/lib/skills";
+import { ticketGap } from "@/lib/hsTraining";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -49,6 +50,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if ("error" in days) return NextResponse.json({ error: days.error }, { status: 400 });
   const already = await prisma.crewPlanPick.findFirst({ where: { planId: p.id, roleId: role.id, ...who, status: { in: FILLS } }, select: { id: true } });
   if (already) return NextResponse.json({ error: "They're already picked for this role" }, { status: 409 });
+  // Group H&S stage 4: tickets the role's skill needs (Health & safety › Training and tickets), in date
+  // up to the last day booked. Missing or run out blocks the pick: there's no booking them anyway.
+  const dates = content.days.filter(d => days.data.includes(d.id) && d.date).map(d => d.date as string);
+  const tGap = await ticketGap(who, role, dates);
+  if (tGap) return NextResponse.json({ ticketBlock: true, missing: tGap.missing, error: `${tGap.line}, so they can't be booked on it. Add the ticket to their record first.` }, { status: 403 });
   // Skill ratings part B: a role needing a skill takes people rated that level or above. Below it is
   // blocked; only the people an admin has named can book them anyway, with a reason (logged).
   const gap = who.crewId ? await belowLevel(who.crewId, role) : null;

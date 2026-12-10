@@ -169,7 +169,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
   },
   "/health-safety": {
     title: "Health & Safety",
-    items: [{ label: "Overview", href: "/health-safety" }, { label: "Policy and arrangements", href: "/health-safety/policy" }, { label: "Risk assessments", href: "/health-safety/risk-assessments" }, { label: "Incidents and actions", href: "/health-safety/incidents" }],
+    items: [{ label: "Overview", href: "/health-safety" }, { label: "Policy and arrangements", href: "/health-safety/policy" }, { label: "Risk assessments", href: "/health-safety/risk-assessments" }, { label: "Training and tickets", href: "/health-safety/training" }, { label: "Incidents and actions", href: "/health-safety/incidents" }],
   },
   "/director": {
     title: "Director Dashboard",

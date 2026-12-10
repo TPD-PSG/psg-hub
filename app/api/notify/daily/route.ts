@@ -4,7 +4,7 @@ import { recordRun } from "@/lib/job-status";
 import { summariseDaily } from "@/lib/jobSummaries";
 import { weekDigest } from "@/lib/showDigest";
 import { digestLine, mondayOf } from "@/lib/showDigestCore";
-import { allLeads, incidentPath, localStaff } from "@/lib/incidents";
+import { allLeads, hsLeadIds, incidentPath, localStaff } from "@/lib/incidents";
 import { checkState, KIND_LABEL as CHECK_LABEL } from "@/lib/equipmentCore";
 import { REMIND_DAYS } from "@/lib/complianceCore";
 import { crewReminders, type Expiring } from "@/lib/crewRemindCore";
@@ -35,7 +35,7 @@ import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
 // notification settings. Others (RIDDOR, kit checks, compliance, refreshers, tenders) show in the Hub.
-const DAILY_KINDS: [string, NotifyKind][] = [["task-", "task_due"], ["signoff-", "signoff_needed"], ["kd-", "key_date"], ["todo-", "invoice_due"], ["meeting-actions-", "meeting_actions"], ["closed-", "show_closed"], ["incident-action-", "incident_action"], ["digest-", "weekly_digest"], ["crew-expiry-", "crew_expiry"]];
+const DAILY_KINDS: [string, NotifyKind][] = [["task-", "task_due"], ["signoff-", "signoff_needed"], ["kd-", "key_date"], ["todo-", "invoice_due"], ["meeting-actions-", "meeting_actions"], ["closed-", "show_closed"], ["incident-action-", "incident_action"], ["digest-", "weekly_digest"], ["crew-expiry-", "crew_expiry"], ["hs-ticket-", "hs_ticket"]];
 
 export const dynamic = "force-dynamic";
 
@@ -405,6 +405,39 @@ async function runDaily(req: NextRequest): Promise<Response> {
       if (!c) continue;
       const when = r.title.slice(`${c.crewName}: insurance `.length);
       sendOnce({ userId: c.userId, title: `Your insurance ${when}`, body: "Add your new insurance and certificate in the crew app, under Me › Insurance, so we can keep booking you.", link: `/crew-app/me?${r.link.split("?")[1] ?? ""}` }, `own-${r.key}-${c.userId}`);
+    }
+  });
+
+  // ── 4k. Group H&S stage 4 (10 Dec 2026): tickets 60, 30 and 0 days before they run out, to the person
+  //        and the group H&S leads (admins and the Crew area already get crew tickets above). Staff
+  //        tickets kept in Health & safety › Training and tickets go to the person, the leads and admins.
+  await section("hs tickets", async () => {
+    const soon = new Date(now.getTime() + 61 * 86_400_000);
+    const stale = new Date(now.getTime() - 90 * 86_400_000);
+    const [quals, staffTickets, leads] = await Promise.all([
+      prisma.crewQualification.findMany({ where: { expiresAt: { not: null, gte: stale, lte: soon } }, select: { id: true, kind: true, title: true, expiresAt: true, crew: { select: { id: true, name: true, userId: true } } } }),
+      prisma.hsTicket.findMany({ where: { expiresAt: { not: null, gte: stale, lte: soon }, type: { archived: false } }, select: { id: true, title: true, expiresAt: true, userId: true, staffProfileId: true, type: { select: { name: true } } } }),
+      hsLeadIds(),
+    ]);
+    const live = new Set((await prisma.user.findMany({ where: { id: { in: [...leads, ...quals.map(q => q.crew.userId ?? 0), ...staffTickets.map(t => t.userId ?? 0)] }, deactivatedAt: null }, select: { id: true } })).map(u => u.id));
+    const names = new Map((await prisma.user.findMany({ where: { id: { in: staffTickets.map(t => t.userId ?? 0) } }, select: { id: true, name: true, email: true } })).map(u => [u.id, u.name || u.email]));
+    const profiles = new Map((await prisma.staffProfile.findMany({ where: { id: { in: staffTickets.map(t => t.staffProfileId ?? 0) } }, select: { id: true, name: true } })).map(p => [p.id, p.name]));
+    const crewAreaIds = new Set(admins.map(a => a.id)); // admins already have crew tickets from 4j
+    const query = (link: string) => link.split("?")[1] ?? "";
+    // Crew record tickets: the person (in the crew app) and the leads who didn't get 4j's
+    const crewItems: (Expiring & { userId: number | null })[] = quals.map(q => ({ crewId: q.crew.id, crewName: q.crew.name, what: q.title || (isQualKind(q.kind) ? QUAL_KINDS[q.kind] : "ticket"), expiresAt: q.expiresAt!, ref: `q${q.id}`, userId: q.crew.userId }));
+    for (const r of crewReminders(crewItems, now, isMondayUk)) {
+      const it = crewItems.find(x => r.key === `crew-expiry-${x.ref}`)!;
+      if (it.userId && live.has(it.userId)) sendOnce({ userId: it.userId, title: `Your ${it.what} ${r.title.slice(`${it.crewName}: ${it.what} `.length)}`, body: "Add the new one in the crew app, under Me › Tickets, so you can keep being booked for work that needs it.", link: `/crew-app/me?${query(r.link)}` }, `own-ticket-${it.ref}-${it.userId}`);
+      for (const userId of leads) if (live.has(userId) && !crewAreaIds.has(userId) && userId !== it.userId) sendOnce({ userId, title: r.title, body: r.body, link: `/health-safety/training?${query(r.link)}` }, `hs-ticket-${it.ref}-${userId}`);
+    }
+    // Staff tickets
+    const staffItems = staffTickets.map(t => ({ crewId: 0, crewName: (t.userId ? names.get(t.userId) : profiles.get(t.staffProfileId ?? 0)) ?? "Someone", what: t.title || t.type.name, expiresAt: t.expiresAt!, ref: `hst${t.id}`, userId: t.userId }));
+    for (const r of crewReminders(staffItems, now, isMondayUk)) {
+      const it = staffItems.find(x => r.key === `crew-expiry-${x.ref}`)!;
+      const link = `/health-safety/training?${query(r.link)}`;
+      if (it.userId && live.has(it.userId)) sendOnce({ userId: it.userId, title: `Your ${it.what} ${r.title.slice(`${it.crewName}: ${it.what} `.length)}`, body: "Book the refresher, and send the new card to an H&S lead to update.", link }, `hs-ticket-own-${it.ref}-${it.userId}`);
+      for (const userId of new Set([...leads.filter(id => live.has(id)), ...admins.map(a => a.id)])) if (userId !== it.userId) sendOnce({ userId, title: r.title, body: "Update it on Health & safety › Training and tickets once it's renewed.", link }, `hs-ticket-${it.ref}-${userId}`);
     }
   });
 

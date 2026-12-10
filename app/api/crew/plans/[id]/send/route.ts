@@ -5,10 +5,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { crewUser } from "@/lib/crewPeople";
 import { readPlan } from "@/lib/crewPlanCore";
-import { canSend } from "@/lib/crewPickCore";
+import { canSend, readIds } from "@/lib/crewPickCore";
 import { PICK_INCLUDE, findPlan, peopleView, tellPick } from "@/lib/crewPicks";
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 import { belowLevel } from "@/lib/skills";
+import { ticketGap } from "@/lib/hsTraining";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!ids.length) return NextResponse.json({ error: "Tick who to send to" }, { status: 400 });
   if (p.status === "cancelled") return NextResponse.json({ error: "This booking is cancelled" }, { status: 409 });
   const picks = await prisma.crewPlanPick.findMany({ where: { id: { in: ids }, planId: p.id }, include: PICK_INCLUDE });
-  const skipped: string[] = [], belowLevelNames: string[] = [];
+  const skipped: string[] = [], belowLevelNames: string[] = [], noTicket: string[] = [];
   const sent: { id: number; channel: string }[] = [];
   const content = readPlan(p.content);
   for (const k of picks) {
@@ -35,9 +36,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       const overridden = await prisma.crewSafetyOverride.findFirst({ where: { planId: p.id, crewId: k.crewId, role: role.role, warnings: { contains: "Skill: " } }, select: { id: true } });
       if (!overridden) { belowLevelNames.push(k.crew?.name ?? "Someone"); continue; }
     }
+    // Group H&S stage 4: a needed ticket missing, or run out before the last day booked, since being picked
+    if (role?.skillId) {
+      const ids = readIds(k.dayIds);
+      const dates = content.days.filter(d => ids.includes(d.id) && d.date).map(d => d.date as string);
+      if (await ticketGap(k.crewId ? { crewId: k.crewId } : { userId: k.userId ?? undefined }, role, dates)) { noTicket.push(k.crew?.name ?? k.user?.name ?? "Someone"); continue; }
+    }
     const fresh = await prisma.crewPlanPick.update({ where: { id: k.id }, data: { status: as, toldAt: new Date(), ...(k.status !== as ? { answer: null, answeredAt: null } : {}) }, include: PICK_INCLUDE });
     sent.push({ id: k.id, channel: await tellPick(as, fresh, p, u.userId || null) });
   }
   await syncFreelancerPosQuietly(p.id); // confirmed freelancers get their PO (stage 4b part 4)
-  return NextResponse.json({ sent, skipped, belowLevel: belowLevelNames, ...(await peopleView(p.id, content)) });
+  return NextResponse.json({ sent, skipped, belowLevel: belowLevelNames, noTicket, ...(await peopleView(p.id, content)) });
 }

@@ -85,6 +85,7 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
   async function pick(c: Candidate, confirmClash = false, overSkill = skillOk.has(`${c.kind}${c.id}`)) {
     setError("");
     const r = await call(`/api/crew/plans/${planId}/people`, "POST", { roleId, ...(c.kind === "crew" ? { crewId: c.id } : { userId: c.id }), confirmClash, overrideSkill: overSkill, reason: confirmClash || overSkill ? reason : undefined });
+    if (r.data.ticketBlock) { setWarn(null); return setError(r.data.error); }
     if (r.data.skillBlock) {
       if (r.status === 409 && r.data.canOverride) { if (!overSkill) setReason(""); return setWarn({ c, text: r.data.error, safety: true, skill: true }); }
       setWarn(null);
@@ -220,7 +221,7 @@ export default function PickPeople({ planId, content, dirty, cancelled }: { plan
     if (!r.ok) return setError(r.data.error ?? "That didn't send");
     keep(r.data); setTicked([]);
     const none = (r.data.sent as { channel: string }[]).filter(s => s.channel === "none").length;
-    setNote(`Sent to ${r.data.sent.length} as ${as === "pencil" ? "a pencil" : "confirmed"}.${r.data.skipped.length ? ` Not sent to ${r.data.skipped.join(", ")} (already further on).` : ""}${r.data.belowLevel?.length ? ` Not sent to ${r.data.belowLevel.join(", ")}: now rated below the role's skill level.` : ""}${none ? ` ${none} couldn't be reached by email or the Hub: use Copy link to send it yourself.` : ""}`);
+    setNote(`Sent to ${r.data.sent.length} as ${as === "pencil" ? "a pencil" : "confirmed"}.${r.data.skipped.length ? ` Not sent to ${r.data.skipped.join(", ")} (already further on).` : ""}${r.data.belowLevel?.length ? ` Not sent to ${r.data.belowLevel.join(", ")}: now rated below the role's skill level.` : ""}${r.data.noTicket?.length ? ` Not sent to ${r.data.noTicket.join(", ")}: a ticket the role needs is missing or runs out before the last day.` : ""}${none ? ` ${none} couldn't be reached by email or the Hub: use Copy link to send it yourself.` : ""}`);
   }
 
   async function getPack(): Promise<InfoPack | null> {

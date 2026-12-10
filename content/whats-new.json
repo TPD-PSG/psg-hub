@@ -1,5 +1,12 @@
 [
  {
+  "key": "hs-training",
+  "shippedAt": "2026-12-12T08:00:00Z",
+  "area": "safety",
+  "title": "Training and tickets: one matrix for the group, and tickets checked when crew are booked",
+  "summary": "Health and safety › Training and tickets shows everyone (crew, freelancers and staff) against each ticket: in date, running out within 60 days, or needed and missing. The tickets come from their crew records, so nothing is copied. Set which tickets a skill needs: crew booked on a role with that skill must hold them, in date to the last day booked, or they can't be booked. Reminders 60, 30 and 0 days before a ticket runs out now go to the person and the H&S leads too."
+ },
+ {
   "key": "hs-risk-assessments",
   "shippedAt": "2026-12-12T07:00:00Z",
   "area": "safety",

@@ -147,6 +147,12 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
     const q = await prisma.crewQualification.findMany({ where: { expiresAt: { gte: today, lte: ticketEnd } }, select: { title: true, kind: true, expiresAt: true, crew: { select: { name: true } } } });
     for (const t of q) tickets.push({ code: crewCode, title: t.title || t.kind, at: t.expiresAt!, who: t.crew.name });
   }
+  // Stage 4: staff tickets kept in Training and tickets (PSG logins; TWS staff profiles)
+  {
+    const has = (code: string) => companies.some(c => c.code === code);
+    const st = await prisma.hsTicket.findMany({ where: { expiresAt: { gte: today, lte: ticketEnd }, type: { archived: false } }, select: { title: true, expiresAt: true, userId: true, type: { select: { name: true } } } });
+    for (const t of st) { const code = t.userId ? "PSG" : "TWS"; if (has(code)) tickets.push({ code, title: t.title || t.type.name, at: t.expiresAt!, who: "" }); }
+  }
   if (entityIds.length) {
     const ind = await prisma.machineInduction.findMany({ where: { revokedAt: null, expiresAt: { gte: today, lte: ticketEnd }, machine: { entityId: { in: entityIds }, archived: false } }, select: { expiresAt: true, personName: true, machine: { select: { name: true, entityId: true } } } });
     for (const t of ind) tickets.push({ code: codeOfEntity.get(t.machine.entityId)!, title: `${t.machine.name} induction`, at: t.expiresAt!, who: t.personName });
@@ -160,8 +166,8 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
     ticketGroups.set(key, g);
   }
   for (const g of [...ticketGroups.values()].sort((a, b) => a.first.getTime() - b.first.getTime())) {
-    if (lead) needs.push({ what: `${g.title}: ${g.n} ${g.n === 1 ? "person" : "people"}`, detail: `Expire${g.n === 1 ? "s" : ""} in the next ${TICKET_DAYS} days (first ${fmt(g.first)})`, href: g.code === "REN" ? "/crew" : "/health-safety", tone: "amber", at: g.first.toISOString(), company: g.code });
-    coming.push({ at: g.first.toISOString(), what: `${g.title} expires${g.n > 1 ? ` (${g.n} people)` : ""}`, where: g.code, href: g.code === "REN" ? "/crew" : "/health-safety" });
+    if (lead) needs.push({ what: `${g.title}: ${g.n} ${g.n === 1 ? "person" : "people"}`, detail: `Expire${g.n === 1 ? "s" : ""} in the next ${TICKET_DAYS} days (first ${fmt(g.first)})`, href: "/health-safety/training", tone: "amber", at: g.first.toISOString(), company: g.code });
+    coming.push({ at: g.first.toISOString(), what: `${g.title} expires${g.n > 1 ? ` (${g.n} people)` : ""}`, where: g.code, href: "/health-safety/training" });
   }
 
   // ── Checks due in the next 7 days, overdue or failed: TWS equipment checks and rental kit inspections ──

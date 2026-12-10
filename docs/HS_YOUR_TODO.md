@@ -18,3 +18,9 @@ Things the Hub can't do for you. Tick them off as you go.
 - [ ] Check the scores. The TWS files call 10–16 Medium; the group scale calls 15 and above High. Anything that was Medium at 15 or 16 now shows HIGH and needs a further action, or a director to countersign.
 - [ ] Countersign each one (a lead or a director), then set "Who must read it" so the team is asked to sign.
 - [ ] Write the ones still to do: container stacking (set the wind limit for lifts), yard traffic, Rentals warehouse, and outdoor events.
+
+## After stage 4 (training and tickets)
+- [ ] Health and safety › Training and tickets › Ticket types: check the columns (Manual handling, First aid, Fire marshal, Working at height, PASMA, IPAF, Telehandler, Forklift, Abrasive wheels, COSHH). Rename or add any, and add words that appear on your cards (e.g. "CPCS A17", "NPORS") so the crew tickets already in the Hub are recognised.
+- [ ] Needed tickets: set which skill needs which ticket (e.g. a Telehandler operator skill needs Telehandler and Manual handling). The skill has to be on Crew › Skills list. A crew booking role must name that skill for the check to apply. Once set, crew without the ticket in date can't be booked on that role; there's no booking them anyway.
+- [ ] Optionally, set tickets everyone at a company needs (e.g. Manual handling for Cockshute and Storage). These show as Need on the matrix but don't block bookings.
+- [ ] Add staff tickets for people who aren't in the crew directory (Add a ticket). Anyone in the crew directory keeps their tickets on their crew record, as before.

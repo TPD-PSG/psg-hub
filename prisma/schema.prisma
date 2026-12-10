@@ -6882,3 +6882,53 @@ model HsRaReader {
   @@unique([assessmentId, userId])
   @@index([assessmentId])
 }
+
+// ── Group H&S stage 4: training and tickets (10 Dec 2026) ───────────────────────────────────────
+// The matrix columns. A crew or freelancer ticket (CrewQualification) counts as this type when its kind
+// is one of `kinds` or its title contains one of `words` (both comma-separated, case ignored), so the
+// tickets stay on the crew record and are never copied. Staff tickets (HsTicket) name their type.
+model HsTicketType {
+  id        Int            @id @default(autoincrement())
+  name      String         @unique
+  kinds     String         @default("") // e.g. "ipaf"
+  words     String         @default("") // e.g. "telehandler, cpcs a17"
+  sortOrder Int            @default(0)
+  archived  Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  needs     HsTicketNeed[]
+  tickets   HsTicket[]
+}
+
+// What needs a ticket: a skill on the platform skill list (the skill a crew booking role names: missing
+// or expired blocks the booking), or everyone working for one H&S company (shown on the matrix).
+model HsTicketNeed {
+  id        Int          @id @default(autoincrement())
+  typeId    Int
+  type      HsTicketType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  skillId   Int?
+  companyId Int?
+  createdAt DateTime     @default(now())
+
+  @@index([typeId])
+  @@index([skillId])
+}
+
+// Tickets for staff who aren't in the crew directory: a Hub login, or a TWS staff profile.
+model HsTicket {
+  id             Int          @id @default(autoincrement())
+  typeId         Int
+  type           HsTicketType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  userId         Int?
+  staffProfileId Int?
+  title          String? // as on the card, e.g. "IPAF 3a and 3b"
+  number         String?
+  issuedAt       DateTime?
+  expiresAt      DateTime?
+  addedById      Int?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([userId])
+  @@index([staffProfileId])
+  @@index([expiresAt])
+}

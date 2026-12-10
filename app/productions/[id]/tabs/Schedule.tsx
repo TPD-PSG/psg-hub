@@ -180,6 +180,8 @@ export default function ScheduleTab({ prod, reload }: TabProps) {
         {!prod.isTour && (
           <PerformanceSchedulePanel
             productionId={prod.id}
+            productionName={prod.name}
+            logoUrl={prod.logoUrl}
             openingNight={keyDates.find(k => k.type === "preview" || k.type === "press_night" || k.type === "performance")?.startDate ?? prod.startDate}
             closingNight={(() => {
               const getOut = keyDates.find(k => k.type === "get_out");
@@ -254,9 +256,11 @@ export default function ScheduleTab({ prod, reload }: TabProps) {
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function PerformanceSchedulePanel({
-  productionId, openingNight, closingNight, schedule, overrides, onSave,
+  productionId, productionName, logoUrl, openingNight, closingNight, schedule, overrides, onSave,
 }: {
   productionId: number;
+  productionName: string;
+  logoUrl?: string | null;
   openingNight: string | null | undefined;
   closingNight: string | null | undefined;
   schedule: PerfSchedule;
@@ -266,6 +270,7 @@ function PerformanceSchedulePanel({
   const [weekPattern, setWeekPattern] = useState(schedule?.weekPattern ?? 0);
   const [matineePattern, setMatineePattern] = useState(schedule?.matineePattern ?? 0);
   const [saving, setSaving] = useState(false);
+  const [exportingCal, setExportingCal] = useState(false);
 
   // Sync when schedule prop changes (e.g. after first save) — adjusted during render rather than in an effect
   const [syncedPatterns, setSyncedPatterns] = useState({ week: schedule?.weekPattern, matinee: schedule?.matineePattern });
@@ -371,6 +376,7 @@ function PerformanceSchedulePanel({
     <div>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-white">Performance Schedule</h3>
+        <div className="flex items-center gap-3">
         {(totalPerf > 0 || totalMatineeOnly > 0) && (
           <span className="text-xs" style={{ color: "var(--psg-muted)" }}>
             {totalPerf > 0 ? `${totalPerf} evening${totalPerf !== 1 ? "s" : ""}` : ""}
@@ -379,6 +385,20 @@ function PerformanceSchedulePanel({
             {totalMatinee > 0 && totalPerf > 0 ? ` · ${totalMatinee} matinee${totalMatinee !== 1 ? "s" : ""} total` : ""}
           </span>
         )}
+        {/* 10 Dec 2026: the run as a branded calendar PDF, for venues and the company */}
+        {weeks.length > 0 && (
+          <button type="button" disabled={exportingCal} title="Download the performance calendar as a PDF"
+            onClick={async () => {
+              setExportingCal(true);
+              try {
+                const { exportPerformanceCalendarPDF } = await import("@/lib/exports");
+                await exportPerformanceCalendarPDF(productionName, weeks.map(w => w.map(d => ({ date: d.dateStr, inRun: d.inRun, evening: d.perf, matinee: d.matinee }))), logoUrl);
+              } catch { await alertDialog("Couldn't make the PDF. Try again."); }
+              finally { setExportingCal(false); }
+            }}
+            className="text-xs px-3 py-1.5 rounded border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ PDF</button>
+        )}
+        </div>
       </div>
 
       {/* Pattern pickers — grid of days × Eve/Mat */}

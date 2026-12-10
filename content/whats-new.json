@@ -1,5 +1,12 @@
 [
  {
+  "key": "my-tasks-export-perf-calendar-pdf",
+  "shippedAt": "2026-12-11T07:30:00Z",
+  "area": "productions",
+  "title": "Download My tasks, and a show's performance calendar as a PDF",
+  "summary": "My tasks now has PDF and XLSX buttons: everything assigned to you, with the show each task is for, in the same layout as a show's task list. And on a production's Schedule, the Performance Schedule has a PDF button: the whole run as a calendar with Matinee and Evening on each day, dark days marked and the totals at the top, ready to send to a venue or the company."
+ },
+ {
   "key": "marketing-today-uk-dates",
   "shippedAt": "2026-12-11T06:30:00Z",
   "area": "hub",

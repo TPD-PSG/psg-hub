@@ -848,6 +848,8 @@ export type TaskExportRow = {
   title: string; description: string | null; status: string; priority: string; dueDate: string | null;
   assignee: string | null; requiresSignoff: boolean; signoffBy: string | null; signoffAt: string | null;
   doneBy: string | null; doneAt: string | null;
+  /** My tasks export (10 Dec 2026): the show it's for; when given, a Show column replaces Assigned to */
+  show?: string | null;
 };
 const TASK_STATUS: Record<string, string> = { todo: "To do", in_progress: "In progress", awaiting_signoff: "Awaiting sign-off", done: "Done" };
 const TASK_PRIORITY: Record<string, string> = { high: "High", medium: "Medium", low: "Low" };
@@ -868,6 +870,8 @@ export async function exportTaskListPDF(productionName: string, listName: string
   const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), productionLogoUrl ? fetchLogoAsset(productionLogoUrl) : Promise.resolve(null)]);
   const doc = basePDF(productionName, undefined, logo, prodLogo ?? undefined);
   const { open, done } = orderTasksForExport(tasks);
+  const byShow = tasks.some(t => t.show !== undefined);
+  const who = (t: TaskExportRow) => (byShow ? t.show ?? "No show" : t.assignee ?? (t.status === "done" ? "" : "Not assigned"));
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const overdue = open.filter(t => t.dueDate && new Date(t.dueDate) < today).length;
 
@@ -893,11 +897,11 @@ export async function exportTaskListPDF(productionName: string, listName: string
     autoTable(doc, {
       startY: y,
       head: [isDone
-        ? ["", "Task", "Notes", "Assigned to", "Due", "Done by"]
-        : ["", "Task", "Notes", "Assigned to", "Due", "Priority", "Status"]],
+        ? ["", "Task", "Notes", byShow ? "Show" : "Assigned to", "Due", "Done by"]
+        : ["", "Task", "Notes", byShow ? "Show" : "Assigned to", "Due", "Priority", "Status"]],
       body: rows.map(t => isDone
-        ? ["", t.title, t.description ?? "", t.assignee ?? "", t.dueDate ? fmtDate(t.dueDate) : "", [t.doneBy, t.doneAt ? fmtDate(t.doneAt) : null].filter(Boolean).join(", ")]
-        : ["", t.title, t.description ?? "", t.assignee ?? "Not assigned", t.dueDate ? fmtDate(t.dueDate) : "", TASK_PRIORITY[t.priority] ?? t.priority,
+        ? ["", t.title, t.description ?? "", who(t), t.dueDate ? fmtDate(t.dueDate) : "", [t.doneBy, t.doneAt ? fmtDate(t.doneAt) : null].filter(Boolean).join(", ")]
+        : ["", t.title, t.description ?? "", who(t), t.dueDate ? fmtDate(t.dueDate) : "", TASK_PRIORITY[t.priority] ?? t.priority,
           TASK_STATUS[t.status] ?? t.status]),
       theme: "grid",
       styles: { fontSize: 8.5, cellPadding: { top: 2.2, bottom: 2.2, left: 2, right: 2 }, lineColor: [221, 226, 238], lineWidth: 0.2, textColor: [30, 30, 45], valign: "top" },
@@ -935,14 +939,101 @@ export async function exportTaskListPDF(productionName: string, listName: string
 
 export async function exportTaskListXLSX(productionName: string, listName: string, tasks: TaskExportRow[]) {
   const { open, done } = orderTasksForExport(tasks);
+  const byShow = tasks.some(t => t.show !== undefined);
   const wb = new ExcelJS.Workbook();
   addSheet(wb, listName.slice(0, 31).replace(/[\\/?*[\]:]/g, " ") || "Tasks", [
-    ["Task", "Notes", "Assigned to", "Due", "Priority", "Status", "Done by", "Done on", "Needs sign-off", "Signed off by"],
+    [...(byShow ? ["Show"] : []), "Task", "Notes", "Assigned to", "Due", "Priority", "Status", "Done by", "Done on", "Needs sign-off", "Signed off by"],
     ...[...open, ...done].map(t => [
-      t.title, t.description ?? "", t.assignee ?? "", t.dueDate ? fmtDate(t.dueDate) : "", TASK_PRIORITY[t.priority] ?? t.priority,
+      ...(byShow ? [t.show ?? "No show"] : []), t.title, t.description ?? "", t.assignee ?? "", t.dueDate ? fmtDate(t.dueDate) : "", TASK_PRIORITY[t.priority] ?? t.priority,
       TASK_STATUS[t.status] ?? t.status, t.doneBy ?? "", t.doneAt ? fmtDate(t.doneAt) : "", t.requiresSignoff ? "Yes" : "No",
       [t.signoffBy, t.signoffAt ? fmtDate(t.signoffAt) : null].filter(Boolean).join(", "),
     ]),
   ]);
   await saveXlsx(wb, `tasks-${slug(productionName)}-${slug(listName)}.xlsx`);
+}
+
+// ── Performance calendar (10 Dec 2026) ───────────────────────────────────────
+
+export type PerfCalDay = { date: string; inRun: boolean; evening: boolean; matinee: boolean };
+
+/** A show's run as a branded calendar: Mon–Sun weeks, each day marked Matinee / Evening or Dark,
+ *  month names where a month starts, totals at the top. For sending to a venue or the company. */
+export async function exportPerformanceCalendarPDF(productionName: string, weeks: PerfCalDay[][], productionLogoUrl?: string | null) {
+  const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), productionLogoUrl ? fetchLogoAsset(productionLogoUrl) : Promise.resolve(null)]);
+  const doc = basePDF(productionName, undefined, logo, prodLogo ?? undefined);
+  const days = weeks.flat();
+  const run = days.filter(d => d.inRun);
+  const eve = run.filter(d => d.evening).length, mat = run.filter(d => d.matinee).length;
+  const shows = eve + mat;
+  const NAVY: [number, number, number] = [10, 25, 65];
+  const EVE: [number, number, number] = [37, 99, 235], MAT: [number, number, number] = [124, 58, 237];
+  const fmtLong = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...NAVY);
+  doc.text("Performance calendar", 10, 32);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(90, 90, 110);
+  const first = run[0]?.date, last = run[run.length - 1]?.date;
+  const bits = [first && last ? `${fmtLong(first)} to ${fmtLong(last)}` : null, `${shows} ${shows === 1 ? "performance" : "performances"}`, `${eve} evening${eve === 1 ? "" : "s"}`, `${mat} matinee${mat === 1 ? "" : "s"}`].filter(Boolean);
+  doc.text(pdfText(`${productionName}  ·  ${bits.join("  ·  ")}`), 10, 38);
+
+  // Key
+  const key = (x: number, c: [number, number, number], label: string) => {
+    doc.setFillColor(...c); doc.roundedRect(x, 41.3, 7, 3.6, 0.8, 0.8, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.setTextColor(255, 255, 255); doc.text(label[0], x + 3.5, 43.9, { align: "center" });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90, 90, 110); doc.text(label, x + 9, 44);
+  };
+  key(10, MAT, "Matinee"); key(36, EVE, "Evening");
+  doc.setFillColor(243, 244, 248); doc.setDrawColor(221, 226, 238); doc.roundedRect(62, 41.3, 7, 3.6, 0.8, 0.8, "FD");
+  doc.setFontSize(8); doc.setTextColor(90, 90, 110); doc.text("Dark", 71, 44);
+
+  const top0 = 50, left = 10, colW = 277 / 7, headH = 6, pageBottom = 200;
+  const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const rowH = Math.max(16, Math.min(26, (pageBottom - top0 - headH) / Math.max(1, weeks.length)));
+  const drawHead = (y: number) => {
+    DOW.forEach((d, i) => {
+      doc.setFillColor(...NAVY); doc.rect(left + i * colW, y, colW, headH, "F");
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255);
+      doc.text(d, left + i * colW + colW / 2, y + 4.1, { align: "center" });
+    });
+    return y + headH;
+  };
+  let y = drawHead(top0);
+  for (const week of weeks) {
+    if (y + rowH > pageBottom) { doc.addPage(); drawHeaderBar(doc, productionName, logo, prodLogo ?? undefined); y = drawHead(28); }
+    week.forEach((d, i) => {
+      const x = left + i * colW;
+      const dt = new Date(`${d.date}T12:00:00`);
+      const on = d.inRun && (d.evening || d.matinee);
+      doc.setDrawColor(221, 226, 238); doc.setLineWidth(0.2);
+      if (!d.inRun) doc.setFillColor(255, 255, 255);
+      else if (on) doc.setFillColor(246, 248, 255);
+      else doc.setFillColor(243, 244, 248);
+      doc.rect(x, y, colW, rowH, "FD");
+      // Date, with the month name on the 1st and on the first day shown
+      const showMonth = dt.getDate() === 1 || (weeks[0] === week && i === 0);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(9.5);
+      doc.setTextColor(...(d.inRun ? NAVY : [190, 195, 210] as [number, number, number]));
+      doc.text(String(dt.getDate()), x + 2, y + 4.6);
+      const dateW = doc.getTextWidth(String(dt.getDate()));
+      if (showMonth) {
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(120, 125, 145);
+        doc.text(dt.toLocaleDateString("en-GB", { month: "short" }).toUpperCase(), x + 2 + dateW + 1.2, y + 4.6);
+      }
+      if (!d.inRun) return;
+      // Matinee and evening pills, or Dark
+      let py = y + 7.2;
+      const pill = (c: [number, number, number], label: string) => {
+        doc.setFillColor(...c); doc.roundedRect(x + 2, py, colW - 4, 4.4, 1, 1, "F");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(255, 255, 255);
+        doc.text(label, x + colW / 2, py + 3.1, { align: "center" });
+        py += 5.4;
+      };
+      if (d.matinee) pill(MAT, "Matinee");
+      if (d.evening) pill(EVE, "Evening");
+      if (!on) { doc.setFont("helvetica", "italic"); doc.setFontSize(7.5); doc.setTextColor(140, 145, 160); doc.text("Dark", x + colW / 2, y + rowH / 2 + 2.5, { align: "center" }); }
+    });
+    y += rowH;
+  }
+  addFooters(doc);
+  doc.save(`performance-calendar-${slug(productionName)}.pdf`);
 }

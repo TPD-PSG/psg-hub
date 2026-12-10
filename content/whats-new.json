@@ -1,5 +1,12 @@
 [
  {
+  "key": "scenery-label-page-redesign",
+  "shippedAt": "2026-12-11T22:00:00Z",
+  "area": "TWS",
+  "title": "Scenery label page: tidier, with the project manager to call or email",
+  "summary": "The page a scenery label opens has a cleaner look: the piece's weight, loading position and item in tiles, and drawings and certificates as cards showing PDF or image and, for certificates, valid or expired. Sections with nothing in them no longer show. A Questions about this piece? card lets whoever scanned it call or email the build's project manager (their phone number comes from the workshop's staff list, else the workshop's own number)."
+ },
+ {
   "key": "phone-app-crew-accommodation",
   "shippedAt": "2026-12-11T21:00:00Z",
   "area": "hub",

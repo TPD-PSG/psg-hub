@@ -24,6 +24,10 @@ export default () => run("piece-public", async ({ db, users, login, anon, result
     const ws = await db.entity.create({ data: { name: `ZZ Workshop ${tag}`, slug: `zz-pp-${tag}`, hasSpace: true, spaceKind: "workshop" } });
     made.push(ws.id);
     const job = await db.job.create({ data: { number: `ZZ-PP-${tag}`, title: `ZZ Coffin ${tag}`, entityId: ws.id, jobType: "workshop", stage: "packaged", status: "active" } });
+    const pm = users.find(u => u.role === "member");
+    await db.job.update({ where: { id: job.id }, data: { pmUserId: pm.id } });
+    pm.name = (await db.user.findUnique({ where: { id: pm.id } })).name;
+    await db.staffProfile.create({ data: { entityId: ws.id, name: pm.name, email: pm.email, phone: "01782 000000" } });
     const part = await db.buildPart.create({ data: { jobId: job.id, label: `ZZ Lid ${tag}` } });
     const other = await db.buildPart.create({ data: { jobId: job.id, label: `ZZ Base ${tag}` } });
     await db.piecePackage.create({ data: { partId: part.id, itemNumber: 3, weightKg: 56, loadingPosition: "Truck 1 nose" } });
@@ -46,9 +50,11 @@ export default () => run("piece-public", async ({ db, users, login, anon, result
     // Signed out: the page and its files
     const page = await anon(`/piece/${tok}`);
     const html = await page.text();
-    const missing = [part.label, "56", "Lid assembly.pdf", "Lid rigging cert.pdf", "18mm FR MDF"].filter(x => !html.includes(x));
+    const missing = [part.label, "56", "Lid assembly", "Lid rigging cert", "18mm FR MDF"].filter(x => !html.includes(x));
     ok(page.status === 200 && missing.length === 0, `signed out, the page shows the piece, weight, drawings and certificates${missing.length ? ` (missing: ${missing.join(", ")}; status ${page.status})` : ""}`);
-    ok(!html.includes("Private reference.pdf") && !html.includes("Base drawing.pdf"), "but not its private references, nor another piece's drawings");
+    ok(!html.includes("Private reference") && !html.includes("Base drawing"), "but not its private references, nor another piece's drawings");
+    ok(html.includes("Assembly drawings") && html.includes("Fire safety certificates") && !html.includes("Build drawings"), "only sections with something in them show");
+    ok(html.includes(pm.name) && html.includes("Project manager") && html.includes(`tel:${"01782000000"}`) && html.includes(`mailto:${pm.email}`), "the build's project manager can be called or emailed");
     ok(html.includes("Expired"), "an expired certificate says so");
     ok(!html.includes("Open this piece in the Hub"), "the link into the Hub is for signed-in staff only");
     ok((await anon(`/api/piece-public/${tok}/files/${asm.id}`)).status === 200 && (await anon(`/api/piece-public/${tok}/files/${rig.id}`)).status === 200, "signed out, its drawings and certificates open");
@@ -66,6 +72,7 @@ export default () => run("piece-public", async ({ db, users, login, anon, result
     ok((await anon(`/api/piece-public/${tok}/files/${asm.id}`)).status === 404, "a cancelled build's labels stop showing anything");
   } finally {
     await db.job.deleteMany({ where: { entityId: { in: made } } }).catch(() => {});
+    await db.staffProfile.deleteMany({ where: { entityId: { in: made } } }).catch(() => {});
     await db.entity.deleteMany({ where: { id: { in: made } } }).catch(() => {});
   }
 });

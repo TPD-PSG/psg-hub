@@ -30,20 +30,26 @@ export async function piecePublicView(token: string) {
     where: { publicToken: token },
     select: {
       id: true, label: true, jobId: true,
-      job: { select: { title: true, status: true, entity: { select: { name: true, slug: true, logoMime: true } }, production: { select: { name: true } } } },
+      job: { select: { title: true, status: true, entityId: true, pmUser: { select: { name: true, email: true, deactivatedAt: true } }, entity: { select: { name: true, slug: true, logoMime: true, color: true, phone: true } }, production: { select: { name: true } } } },
       pkg: { select: { itemNumber: true, weightKg: true, weightNote: true, loadingPosition: true, trailer: true } },
       pieceFiles: { where: { kind: { in: PUBLIC_KINDS } }, select: { id: true, kind: true, name: true, mime: true, expiresAt: true, createdAt: true }, orderBy: { createdAt: "asc" } },
     },
   });
   if (!p || p.job.status === "cancelled") return null;
   const certs = await prisma.frCertificate.findMany({ where: { jobId: p.jobId }, orderBy: { createdAt: "asc" }, select: { id: true, title: true, standard: true, expiresAt: true, file: { select: { name: true } } } });
+  // Who to contact: the build's project manager (their work phone from the workshop's staff list, if it
+  // has one), else the workshop's own number
+  const pmU = p.job.pmUser && !p.job.pmUser.deactivatedAt ? p.job.pmUser : null;
+  const pmProfile = pmU?.email && p.job.entityId ? await prisma.staffProfile.findFirst({ where: { entityId: p.job.entityId, email: { equals: pmU.email } }, select: { phone: true } }) : null;
+  const contact = pmU ? { role: "Project manager", name: pmU.name, email: pmU.email, phone: pmProfile?.phone?.trim() || p.job.entity?.phone?.trim() || null }
+    : p.job.entity?.phone?.trim() ? { role: "Workshop", name: p.job.entity.name, email: null, phone: p.job.entity.phone.trim() } : null;
   const now = Date.now();
   const base = `/api/piece-public/${token}`;
   return {
     piece: p.label, partId: p.id, jobId: p.jobId, build: p.job.title, show: p.job.production?.name ?? null,
-    workshop: { name: p.job.entity?.name ?? null, slug: p.job.entity?.slug ?? null, hasLogo: !!p.job.entity?.logoMime },
-    pkg: p.pkg,
-    files: p.pieceFiles.map(f => ({ ...f, kind: f.kind as PieceFileKind, url: `${base}/files/${f.id}`, expired: !!f.expiresAt && f.expiresAt.getTime() < now })),
+    workshop: { name: p.job.entity?.name ?? null, slug: p.job.entity?.slug ?? null, hasLogo: !!p.job.entity?.logoMime, color: /^#[0-9a-fA-F]{6}$/.test(p.job.entity?.color ?? "") ? p.job.entity!.color! : null },
+    pkg: p.pkg, contact,
+    files: p.pieceFiles.map(f => ({ ...f, mime: f.mime, kind: f.kind as PieceFileKind, url: `${base}/files/${f.id}`, expired: !!f.expiresAt && f.expiresAt.getTime() < now })),
     buildCerts: certs.map(c => ({ id: c.id, title: c.title, standard: c.standard, expiresAt: c.expiresAt, url: `${base}/certs/${c.id}`, expired: !!c.expiresAt && c.expiresAt.getTime() < now })),
   };
 }

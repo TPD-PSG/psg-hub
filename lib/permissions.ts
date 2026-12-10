@@ -51,3 +51,10 @@ export function canAccess(perms: UserPerms | null, module: string, role: string)
   if (!perms) return false;
   return perms.modules.includes(module);
 }
+
+/** Who can add, edit and import suppliers (10 Dec 2026): admins, and PSG staff with the Suppliers tick.
+ *  Freelancers can see the register but not change it; deleting stays admin-only. */
+export function canEditSuppliers(role: string | null | undefined, rawPerms: string | null | undefined): boolean {
+  if (role === "admin") return true;
+  return role === "member" && canAccess(parsePerms(rawPerms), "suppliers", role);
+}

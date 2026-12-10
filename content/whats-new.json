@@ -1,5 +1,12 @@
 [
  {
+  "key": "suppliers-staff-add-edit",
+  "shippedAt": "2026-12-11T09:30:00Z",
+  "area": "admin",
+  "title": "Staff with Suppliers can add and edit suppliers",
+  "summary": "Anyone with the Suppliers tick in Admin › Users can now add, edit and import suppliers on the Supplier register, not just admins. Deleting a supplier is still admins only, and freelancers can look but not change anything."
+ },
+ {
   "key": "supplier-import-sage",
   "shippedAt": "2026-12-11T08:30:00Z",
   "area": "finance",

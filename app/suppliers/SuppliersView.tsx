@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import NominalSelect from "@/components/NominalSelect";
 import SupplierImport from "./SupplierImport";
+import { canEditSuppliers } from "@/lib/permissions";
 
 export type Supplier = {
   id: number; name: string; category: string;
@@ -50,6 +51,8 @@ const BLANK: Omit<Supplier, "id"> = {
 export default function SuppliersView({ initial }: { initial: Supplier[] | null }) {
   const { data: session } = useSession();
   const role = (session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.role ?? "member";
+  // Add, edit and import: admins and staff with the Suppliers tick (10 Dec 2026); delete stays admin-only
+  const canEdit = canEditSuppliers(role, (session?.user as { permissions?: string | null } | undefined)?.permissions);
 
   const [suppliers, setSuppliers] = useState<Supplier[]>(initial ?? []);
   const [catFilter, setCatFilter] = useState("all");
@@ -124,7 +127,7 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
           <h1 className="text-2xl font-bold text-white">Supplier Register</h1>
           <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>{suppliers.length} supplier{suppliers.length !== 1 ? "s" : ""} on record</p>
         </div>
-        {role === "admin" && !adding && !editing && !importing && (
+        {canEdit && !adding && !editing && !importing && (
           <div className="flex items-center gap-2">
             <button onClick={() => setImporting(true)} className="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "white" }}>
               Import from Sage
@@ -241,10 +244,10 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
                     {CATEGORIES.find(c => c.key === s.category)?.label ?? s.category}
                   </span>
                 </div>
-                {role === "admin" && (
+                {canEdit && (
                   <div className="flex gap-1 shrink-0">
                     <button onClick={() => startEdit(s)} className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>
-                    <button onClick={() => del(s.id)} className="text-xs px-2 py-1 rounded border border-red-900/40 text-red-400 hover:bg-red-900/20 transition-colors">Del</button>
+                    {role === "admin" && <button onClick={() => del(s.id)} className="text-xs px-2 py-1 rounded border border-red-900/40 text-red-400 hover:bg-red-900/20 transition-colors">Del</button>}
                   </div>
                 )}
               </div>

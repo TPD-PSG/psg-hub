@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { canAccess, parsePerms } from "@/lib/permissions";
+import { canAccess, canEditSuppliers, parsePerms } from "@/lib/permissions";
 import { readSupplierCsv, planImport } from "@/lib/supplierImportCore";
 import { nominalList } from "@/lib/nominalCodes";
 
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   const role = u.role ?? "";
   if (role !== "admin" && role !== "member") return NextResponse.json({ error: "PSG staff only" }, { status: 403 });
   const perms = parsePerms(u.permissions);
-  if (!canAccess(perms, "suppliers", role)) return NextResponse.json({ error: "You need the Suppliers section for this" }, { status: 403 });
+  if (!canEditSuppliers(role, u.permissions)) return NextResponse.json({ error: "You need the Suppliers section for this" }, { status: 403 });
   const finance = canAccess(perms, "finance", role) && (role === "admin" || !perms.financeViewOnly);
 
   const b = await req.json().catch(() => ({})) as { csv?: unknown; apply?: unknown };

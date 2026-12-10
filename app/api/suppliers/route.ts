@@ -4,6 +4,7 @@ import { missing } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { termsOf } from "@/lib/invoiceParties";
+import { canEditSuppliers } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const who = session.user as { role?: string; permissions?: string | null };
+  if (!canEditSuppliers(who.role, who.permissions)) return NextResponse.json({ error: "You need the Suppliers section to add suppliers" }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const bad = missing(body, { name: "Add the supplier's name" });
   if (bad) return bad;

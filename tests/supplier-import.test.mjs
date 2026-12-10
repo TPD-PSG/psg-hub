@@ -67,6 +67,17 @@ export default () => run("supplier-import", async ({ db, users, login, results }
       const m2 = await login(member.email);
       const d2 = await json(await post(m2, { csv: `"Account Reference","Account Name"\n"ZZE${tag}","ZZ Import Paint ${tag}"` }));
       ok(d2.add?.length === 1 && d2.add[0].accountRef === null && d2.codesLeftOff === true, "without Finance, Sage codes are left off and it says so");
+
+      // Adding and editing (10 Dec 2026): staff with the Suppliers tick, not just admins; deleting stays admin-only
+      const put = (who, id, body) => who(`/api/suppliers/${id}`, { method: "PUT", body: JSON.stringify(body) });
+      let res = await m2("/api/suppliers", { method: "POST", body: JSON.stringify({ name: `ZZ Import Staff Added ${tag}` }) });
+      const made2 = await json(res);
+      ok(res.status === 200 && made2.id, "staff with the Suppliers tick can add a supplier");
+      ok((await put(m2, made2.id, { name: `ZZ Import Staff Edited ${tag}`, category: "other" })).status === 200 && (await db.supplier.findUnique({ where: { id: made2.id } })).name === `ZZ Import Staff Edited ${tag}`, "...and edit one");
+      ok((await m2(`/api/suppliers/${made2.id}`, { method: "DELETE" })).status === 403 && !!(await db.supplier.findUnique({ where: { id: made2.id } })), "...but only admins can delete one");
+      ok((await f("/api/suppliers", { method: "POST", body: JSON.stringify({ name: `ZZ Import Freelancer ${tag}` }) })).status === 403, "freelancers can see the register but can't add to it");
+      ok((await put(f, made2.id, { name: "ZZ Import hacked", category: "other" })).status === 403 && (await f(`/api/suppliers/${made2.id}`, { method: "DELETE" })).status === 403, "...or change or delete a supplier");
+      ok((await f("/api/suppliers")).status === 200, "freelancers can still read it");
     } finally { await db.user.update({ where: { id: member.id }, data: { permissions: keep } }); }
   } finally {
     await db.supplier.deleteMany({ where: { AND: [{ name: { startsWith: "ZZ Import " } }, { name: { contains: tag } }] } });

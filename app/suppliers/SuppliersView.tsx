@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import NominalSelect from "@/components/NominalSelect";
 import SupplierImport from "./SupplierImport";
+import SupplierBankForm from "../finance/SupplierBankForm";
 import { canEditSuppliers, financeLevel } from "@/lib/permissions";
 import Link from "next/link";
 import { lookAlikes } from "@/lib/supplierName";
@@ -58,11 +59,16 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
   const canEdit = canEditSuppliers(role, (session?.user as { permissions?: string | null } | undefined)?.permissions);
   // What we've spent with each one over the last 12 months (10 Dec 2026): people with Finance only
   const seesSpend = !!session && financeLevel(role, (session?.user as { permissions?: string | null } | undefined)?.permissions) !== null;
+  // Bank details from the register (10 Dec 2026): same form, log and Finance notice as on a payment run.
+  // Finance and admins only (the same people who see spend); nobody else sees the button.
+  const [banked, setBanked] = useState<Record<number, "set" | "check">>({});
+  const [bankFor, setBankFor] = useState<number | null>(null);
+  const [bankReload, setBankReload] = useState(0);
   const [spend, setSpend] = useState<Record<number, { invoices: number; spent: number; pos: number; poValue: number }> | null>(null);
   useEffect(() => {
     if (!seesSpend) return;
-    fetch("/api/suppliers/spend").then(r => (r.ok ? r.json() : null)).then(j => { if (j?.spend) setSpend(j.spend); }).catch(() => {});
-  }, [seesSpend]);
+    fetch("/api/suppliers/spend").then(r => (r.ok ? r.json() : null)).then(j => { if (j?.spend) setSpend(j.spend); if (j?.bank) setBanked(j.bank); }).catch(() => {});
+  }, [seesSpend, bankReload]);
   const gbp = (n: number) => "£" + n.toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
   const [suppliers, setSuppliers] = useState<Supplier[]>(initial ?? []);
@@ -368,6 +374,17 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
                   </div>
                 );
               })()}
+
+              {seesSpend && !picking && (
+                bankFor === s.id
+                  ? <SupplierBankForm supplierId={s.id} party={s.name} onClose={() => setBankFor(null)} onSaved={() => { setBankFor(null); setBankReload(x => x + 1); }} />
+                  : <div className="text-xs pt-2 border-t flex flex-wrap items-center gap-x-3 gap-y-1" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
+                      {banked[s.id] === "set" ? <span>Bank details saved</span>
+                        : banked[s.id] === "check" ? <span style={{ color: "#fbbf24" }}>Bank details not checked yet</span>
+                        : <span>No bank details</span>}
+                      <button type="button" onClick={() => setBankFor(s.id)} className="text-blue-400 hover:text-blue-300">{banked[s.id] ? "Bank details" : "Add bank details"}</button>
+                    </div>
+              )}
             </div>
           ))}
         </div>

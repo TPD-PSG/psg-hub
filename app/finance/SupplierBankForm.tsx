@@ -3,6 +3,7 @@
 // Shown in full only here; every change is logged and the rest of Finance is told.
 import { useEffect, useState } from "react";
 import { fmtDate } from "@/lib/format";
+import { differsFromSaved, type BankRead } from "@/lib/bankFromInvoice";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 
 type Bank = { accountName: string; sortCode: string; accountNumber: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean; byThemselves?: boolean; needsCheck?: boolean; checkedAt?: string | null; checkedBy?: string | null };
@@ -22,6 +23,9 @@ export default function SupplierBankForm({ supplierId, party, onSaved, onClose }
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [showLog, setShowLog] = useState(false);
+  // Read from their invoice (10 Dec 2026): AI fills the boxes, Finance checks and saves
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState<{ from: string; differs: boolean; missing: string[] } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -32,6 +36,20 @@ export default function SupplierBankForm({ supplierId, party, onSaved, onClose }
     }).catch(() => {});
     return () => { live = false; };
   }, [supplierId]);
+
+  async function readInvoice(file?: File) {
+    setReading(true); setErr(""); setReadNote(null);
+    const fd = new FormData();
+    if (file) fd.append("file", file);
+    const r = await fetch(`/api/finance/suppliers/${supplierId}/bank/read`, { method: "POST", body: fd });
+    const j = await r.json().catch(() => ({}));
+    setReading(false);
+    if (!r.ok) { setErr(j.error ?? "Couldn't read that invoice"); return; }
+    const read = j.read as BankRead;
+    setForm(f => ({ ...f, accountName: read.accountName ?? f.accountName, sortCode: read.sortCode ?? f.sortCode, accountNumber: read.accountNumber ?? f.accountNumber }));
+    const missing = [!read.accountName && "account name", !read.sortCode && "sort code", !read.accountNumber && "account number"].filter(Boolean) as string[];
+    setReadNote({ from: j.from, differs: differsFromSaved(read, bank), missing });
+  }
 
   async function save() {
     setBusy(true); setErr("");
@@ -71,6 +89,19 @@ export default function SupplierBankForm({ supplierId, party, onSaved, onClose }
         </div>
       )}
       {bank?.recent && <p className="text-xs" style={{ color: "#fbbf24" }}>Changed {fmtDate(bank.changedAt)}{bank.updatedBy ? ` by ${bank.updatedBy}` : ""}.</p>}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <button type="button" disabled={busy || reading} onClick={() => void readInvoice()} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "#fff" }}>{reading ? "Reading…" : "Fill in from their latest invoice"}</button>
+        <label className={`${btn} cursor-pointer`} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
+          Or read a PDF or photo
+          <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={busy || reading} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void readInvoice(f); }} />
+        </label>
+      </div>
+      {readNote && (
+        <div className="text-xs space-y-1" role="status">
+          <p style={muted}>Filled in from {readNote.from}. Check every number against the invoice before saving: nothing is saved until you press Save.{readNote.missing.length ? ` Not on the invoice: ${readNote.missing.join(", ")}.` : ""}</p>
+          {readNote.differs && <p style={{ color: "#f87171" }}>These are different from the details already saved. Changed bank details on an invoice is the usual sign of invoice fraud: ring {party} on a number you already had before you save them.</p>}
+        </div>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="text-xs sm:col-span-2" style={muted}>Name on the account<input className={inp} style={inpStyle} value={form.accountName} onChange={e => setForm({ ...form, accountName: e.target.value })} autoComplete="off" /></label>
         <label className="text-xs" style={muted}>Sort code<input className={inp} style={inpStyle} value={form.sortCode} onChange={e => setForm({ ...form, sortCode: e.target.value })} placeholder="12-34-56" inputMode="numeric" autoComplete="off" /></label>

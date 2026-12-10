@@ -1,5 +1,12 @@
 [
  {
+   "key": "supplier-register-bank-details",
+   "shippedAt": "2026-12-12T20:30:00Z",
+   "area": "finance",
+   "title": "Add supplier bank details from the Supplier Register, and fill them in from an invoice",
+   "summary": "Finance and admins now see a Bank details line on each card in the Supplier Register. It shows whether the supplier's bank details are saved, and has a button to add or change them, so a supplier can be ready before their first payment run. Nobody else sees it. In the bank details form, press Fill in from their latest invoice, or choose a PDF or photo, and the AI reads the account name, sort code and account number off it. Check them against the invoice and press Save. If the invoice shows different details from the ones already saved, the form warns you, because changed bank details are the usual sign of invoice fraud. Ring the supplier on a number you already had before saving."
+ },
+ {
  "key": "venue-tech-spec-link",
  "shippedAt": "2026-12-12T19:30:00Z",
  "area": "hub",

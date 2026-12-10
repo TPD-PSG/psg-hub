@@ -1,6 +1,6 @@
 // What we've spent with each supplier over the last 12 months (10 Dec 2026): purchase invoices (net,
 // less credit notes) and purchase orders (not drafts or cancelled). Finance only, and only the
-// companies this person can see.
+// companies this person can see. Also says which suppliers have bank details (not the details).
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -29,5 +29,9 @@ export async function GET() {
     }),
   ]);
   const spend = supplierSpend(suppliers, invoices, pos.map(p => ({ supplierId: p.supplierId, supplierName: p.supplierName, status: p.status, total: p.lines.reduce((s, l) => s + l.quantity * l.unitCost, 0) })));
-  return NextResponse.json({ since: since.toISOString(), spend });
+  // Which suppliers have bank details, for the Bank details button on each card (10 Dec 2026).
+  // Only whether they're set and checked: never the numbers, so this isn't logged as a look.
+  const banks = await prisma.supplierBank.findMany({ select: { supplierId: true, byThemselves: true, checkedAt: true } });
+  const bank = Object.fromEntries(banks.map(b => [b.supplierId, b.byThemselves && !b.checkedAt ? "check" : "set"]));
+  return NextResponse.json({ since: since.toISOString(), spend, bank });
 }

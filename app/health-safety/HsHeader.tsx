@@ -5,6 +5,7 @@ import Link from "next/link";
 // The section's pages; later stages add theirs here (and to lib/newLookNav.ts and components/Sidebar.tsx)
 export const HS_PAGES = [
   { href: "/health-safety", label: "Overview" },
+  { href: "/health-safety/policy", label: "Policy and arrangements" },
   { href: "/health-safety/incidents", label: "Incidents and actions" },
 ];
 

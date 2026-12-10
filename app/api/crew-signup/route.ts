@@ -7,6 +7,7 @@ import { readSignup, SIGNUPS_PER_HOUR } from "@/lib/crewSignupCore";
 import { submitSignup } from "@/lib/crewSignup";
 import { cleanGrades } from "@/lib/skillsCore";
 import { activeSkillIds, skillList } from "@/lib/skills";
+import { currentPolicy } from "@/lib/hsPolicy";
 
 export const dynamic = "force-dynamic";
 const sent = new Map<string, number[]>();
@@ -29,7 +30,10 @@ export async function POST(req: NextRequest) {
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: 400 });
   const grades = cleanGrades(b.grades, await activeSkillIds());
   if ("error" in grades) return NextResponse.json({ error: grades.error }, { status: 400 });
+  // The H&S policy in force (group H&S stage 2): they must say they've read it
+  const policy = await currentPolicy();
+  if (policy && (b.hsPolicy !== true || b.hsPolicyToken !== policy.publicToken)) return NextResponse.json({ error: "Tick to say you've read our Health and Safety Policy" }, { status: 400 });
   sent.set(ip, [...recent, now]);
-  await submitSignup(r.signup, ip === "unknown" ? null : ip, grades);
+  await submitSignup(r.signup, ip === "unknown" ? null : ip, grades, policy?.id ?? null);
   return NextResponse.json(DONE, { status: 201 });
 }

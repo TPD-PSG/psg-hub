@@ -35,6 +35,10 @@ export default function JoinCrewForm({ kind }: { kind: "crew" | "freelancer" }) 
   const [grades, setGrades] = useState<Record<number, number>>({});
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   useEffect(() => { fetch("/api/crew-signup").then(r => r.json()).then(d => Array.isArray(d.groups) && setGroups(d.groups)).catch(() => {}); }, []);
+  // The group Health and Safety Policy in force, if one is (group H&S stage 2, 10 Dec 2026): read and tick
+  const [policy, setPolicy] = useState<{ number: number; publicToken: string } | null>(null);
+  const [readPolicy, setReadPolicy] = useState(false);
+  useEffect(() => { fetch("/api/hs-policy").then(r => (r.ok ? r.json() : null)).then(d => d?.publicToken && setPolicy({ number: d.number, publicToken: d.publicToken })).catch(() => {}); }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -46,7 +50,7 @@ export default function JoinCrewForm({ kind }: { kind: "crew" | "freelancer" }) 
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/crew-signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, startedAt, grades }) });
+      const r = await fetch("/api/crew-signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, startedAt, grades, ...(policy ? { hsPolicy: readPolicy, hsPolicyToken: policy.publicToken } : {}) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) setError(d.error ?? "That didn't send. Try again.");
       else setDone(d.message ?? "Nearly there: check your email.");
@@ -138,6 +142,12 @@ export default function JoinCrewForm({ kind }: { kind: "crew" | "freelancer" }) 
               <input type="checkbox" checked={f.agree} onChange={set("agree")} style={{ marginTop: 3, width: 18, height: 18, accentColor: NAVY, flexShrink: 0 }} />
               <span>Production Solutions Group can keep these details to offer me work. I can ask for them to be deleted at any time.</span>
             </label>
+            {policy && (
+              <label style={{ ...label, flexDirection: "row", alignItems: "flex-start", fontWeight: 400 }}>
+                <input type="checkbox" required checked={readPolicy} onChange={e => setReadPolicy(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18, accentColor: NAVY, flexShrink: 0 }} />
+                <span>I&apos;ve read Production Solutions Group&apos;s <a href="/hs-policy" target="_blank" rel="noopener noreferrer" style={link}>Health and Safety Policy</a> (version {policy.number}) and will follow it.</span>
+              </label>
+            )}
             {error && <div role="alert" style={errorBox}>{error}</div>}
             <button disabled={busy} style={{ ...button, opacity: busy ? 0.6 : 1 }}>{busy ? "Sending…" : "Send"}</button>
           </form>

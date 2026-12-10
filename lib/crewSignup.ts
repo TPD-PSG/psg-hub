@@ -25,10 +25,11 @@ async function mail(to: string, subject: string, paras: string[], button?: { hre
 }
 
 /** Saves a sign-up and emails the confirm link. Someone already waiting with that email is updated, not doubled. */
-export async function submitSignup(s: SignupInput, ip: string | null, selfGrades: Record<number, number> = {}) {
+/** hsPolicyVersionId: the H&S policy version they ticked as read (group H&S stage 2, 10 Dec 2026). */
+export async function submitSignup(s: SignupInput, ip: string | null, selfGrades: Record<number, number> = {}, hsPolicyVersionId: number | null = null) {
   await clearUnconfirmed().catch(() => {});
   const had = await prisma.crewSignup.findFirst({ where: { email: s.email, status: "pending" }, orderBy: { createdAt: "desc" } });
-  const data = { ...s, skills: JSON.stringify(s.skills), selfGrades: JSON.stringify(selfGrades), ip, token: newToken(), confirmedAt: had?.confirmedAt ?? null, createdAt: new Date() };
+  const data = { ...s, skills: JSON.stringify(s.skills), selfGrades: JSON.stringify(selfGrades), hsPolicyVersionId, ip, token: newToken(), confirmedAt: had?.confirmedAt ?? null, createdAt: new Date() };
   const row = had ? await prisma.crewSignup.update({ where: { id: had.id }, data }) : await prisma.crewSignup.create({ data });
   await mail(s.email, "Confirm your details for PSG crew", [
     `Hi ${s.name.split(/\s+/)[0]},`,
@@ -89,6 +90,10 @@ export async function approveSignup(id: number, userId: number, workerType: Dire
     },
   });
   await prisma.crewSignup.update({ where: { id }, data: { status: "approved", decidedById: userId || null, decidedAt: new Date(), crewId: crew.id } });
+  // They read the H&S policy on the form: it counts as signed for that version
+  if (row.hsPolicyVersionId && (await prisma.hsPolicyVersion.findUnique({ where: { id: row.hsPolicyVersionId }, select: { id: true } }))) {
+    await prisma.hsPolicyRead.create({ data: { versionId: row.hsPolicyVersionId, crewId: crew.id, name: row.name, via: "signup", signedAt: row.createdAt } }).catch(() => null);
+  }
   const emailed = await mail(row.email, "You're on our crew list", [
     `Hi ${row.name.split(/\s+/)[0]},`,
     "Good news: you're now on Production Solutions Group's freelancer and crew list, so we can offer you work.",

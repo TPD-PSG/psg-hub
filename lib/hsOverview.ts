@@ -203,12 +203,16 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
     }
   }
 
-  // ── The group policy's annual review (from the compliance register) ──
+  // ── The group Health and Safety Policy (stage 2): its review, and reading and signing it ──
+  const policy = await prisma.hsPolicyVersion.findFirst({ where: { status: "issued" }, orderBy: { number: "desc" }, select: { id: true, number: true, reviewDue: true } });
+  const policyHref = "/health-safety/policy";
   if (lead && (!opts.code || opts.code === "PSG")) {
-    const policy = await prisma.complianceItem.findFirst({ where: { archived: false, category: "policy", name: { contains: "Health" }, AND: [{ name: { contains: "Safety" } }], OR: [{ entityId: null }, ...(entityIds.length ? [{ entityId: { in: entityIds } }] : [])] }, orderBy: { entityId: "asc" }, select: { name: true, reviewAt: true } });
-    if (!policy) needs.push({ what: "Group H&S policy", detail: "Not in the compliance register yet", href: "/compliance", tone: "amber", at: null, company: null });
-    else if (policy.reviewAt && policy.reviewAt < today) needs.unshift({ what: policy.name, detail: `Annual review overdue since ${fmt(policy.reviewAt)}`, href: "/compliance", tone: "red", at: iso(policy.reviewAt), company: null });
-    else if (policy.reviewAt && policy.reviewAt <= comingEnd) coming.push({ at: policy.reviewAt.toISOString(), what: `Review: ${policy.name}`, where: "Group", href: "/compliance" });
+    if (!policy) needs.push({ what: "Group H&S policy", detail: "Not issued in the Hub yet", href: policyHref, tone: "amber", at: null, company: null });
+    else if (policy.reviewDue && policy.reviewDue < today) needs.unshift({ what: `H&S policy version ${policy.number}`, detail: `Annual review overdue since ${fmt(policy.reviewDue)}`, href: policyHref, tone: "red", at: iso(policy.reviewDue), company: null });
+    else if (policy.reviewDue && policy.reviewDue <= comingEnd) coming.push({ at: policy.reviewDue.toISOString(), what: `Review: H&S policy version ${policy.number}`, where: "Group", href: policyHref });
+  }
+  if (policy && !(await prisma.hsPolicyRead.findUnique({ where: { versionId_userId: { versionId: policy.id, userId: opts.userId } }, select: { id: true } }))) {
+    needs.unshift({ what: "Read and sign the H&S policy", detail: `Version ${policy.number} is in force and you haven't signed it`, href: policyHref, tone: "amber", at: null, company: null });
   }
 
   // Totals for the companies in view

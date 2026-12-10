@@ -1,5 +1,12 @@
 [
  {
+  "key": "hs-policy",
+  "shippedAt": "2026-12-12T05:00:00Z",
+  "area": "safety",
+  "title": "The group Health and Safety Policy, with read and sign",
+  "summary": "Health and safety has a new Policy and arrangements page. The group policy is kept in versions. Admins and H&S leads write the next version in the Hub (its statement of intent, general policy and arrangements), and an admin signs it on screen to issue it. Issuing a version replaces the old one, and every member of staff is asked to read and sign it: it shows in their Needs you and as a notification. Read and signed shows how many have signed in each company, and leads can see who hasn't yet. Freelancers and crew read the policy on its own public page. The sign-up forms ask them to tick that they've read it, and booking links have an \"I've read it\" button. The page also holds who is responsible (each company's H&S lead included), the arrangements on each site (first aiders, fire marshals, assembly point and so on), and the policies under it, linked to the compliance register. Download pack (PDF) prints the whole policy with the signature. An earlier version written in Word can be added as a file."
+ },
+ {
   "key": "cable-flag-labels",
   "shippedAt": "2026-12-12T04:00:00Z",
   "area": "Rentals",

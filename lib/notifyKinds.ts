@@ -28,6 +28,7 @@ export const NOTIFY_KINDS = [
   { key: "repair_reported", label: "A repair reported", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
   { key: "incident_reported", label: "An accident, incident or near miss reported (serious ones by email)", area: "Health & safety", audience: "staff", email: true, ownEmail: true, locked: true },
   { key: "incident_action", label: "An incident action given to you, or overdue", area: "Health & safety", audience: "staff" },
+  { key: "hs_policy_issued", label: "A new Health and Safety Policy version to read and sign", area: "Health & safety", audience: "staff" },
   { key: "equipment_failed", label: "A machine fails its check (out of use)", area: "Health & safety", audience: "staff", needs: { space: "workshop" }, locked: true },
   { key: "task_assigned", label: "A task assigned to you", area: "Tasks & meetings", audience: "staff" },
   { key: "signoff_needed", label: "A task needs your sign-off", area: "Tasks & meetings", audience: "staff" },

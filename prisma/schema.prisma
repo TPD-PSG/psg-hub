@@ -684,6 +684,7 @@ model CrewPrivateLog {
 // or decline (the row is deleted). Unconfirmed ones are deleted after a week. No private details here.
 model CrewSignup {
   id          Int       @id @default(autoincrement())
+  hsPolicyVersionId Int? // group H&S stage 2: the H&S policy version they ticked as read on the form
   name        String
   email       String
   phone       String?
@@ -6753,4 +6754,91 @@ model HsHazard {
   revisedSeverity   Int?
 
   @@index([assessmentId])
+}
+
+// ── Group H&S stage 2: policy and arrangements (10 Dec 2026) ─────────────────────────────────────
+// The group Health and Safety Policy, one row per version. A draft is edited in the Hub; issuing it
+// (an admin signs it as director) supersedes the one before and everyone signs the new one. An
+// earlier version can be added as its own file (version 1 was written in Word). The organisation
+// table and site arrangements are copied into the version (snapshot) when it's issued.
+model HsPolicyVersion {
+  id               Int            @id @default(autoincrement())
+  number           Int            @unique
+  status           String         @default("draft") // draft | issued | superseded
+  statement        String? // 1 · Statement of intent
+  generalPolicy    String? // the general policy (section 4 of version 1, left empty there)
+  arrangementsText String? // 3 · Arrangements: how we do it
+  issuedAt         DateTime?
+  reviewDue        DateTime?
+  signedById       Int?
+  signedName       String?
+  signedRole       String?
+  signature        String? // data:image/png
+  snapshot         String? // JSON: { roles, sites, arrangements } as they were when it was issued
+  fileName         String? // an earlier version's own document
+  fileMime         String?
+  fileKey          String?
+  fileData         String?
+  publicToken      String         @unique // the no-login link freelancers read it from
+  createdById      Int?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  reads            HsPolicyRead[]
+}
+
+// Someone has read and signed a version: a Hub login, or a crew member (sign-up form or booking link)
+model HsPolicyRead {
+  id        Int             @id @default(autoincrement())
+  versionId Int
+  version   HsPolicyVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  userId    Int?
+  crewId    Int?
+  name      String
+  via       String          @default("hub") // hub | signup | booking
+  signedAt  DateTime        @default(now())
+
+  @@unique([versionId, userId])
+  @@unique([versionId, crewId])
+}
+
+// Organisation: who is responsible for what. A row with companyId is that company's H&S lead, who
+// can edit their own company's H&S records.
+model HsRole {
+  id        Int      @id @default(autoincrement())
+  title     String
+  userId    Int? // a Hub login…
+  name      String? // …or someone outside the Hub (e.g. an H&S adviser)
+  position  String?
+  covers    String?
+  companyId Int?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+// Sites (and "on tour / events") for arrangements now, and for inspections and checks in stage 5
+model HsSite {
+  id        Int      @id @default(autoincrement())
+  name      String
+  companyId Int?
+  sortOrder Int      @default(0)
+  archived  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// One line of the arrangements table (first aiders, fire marshals…): what it is on each site
+model HsArrangement {
+  id        Int    @id @default(autoincrement())
+  label     String
+  values    String @default("{}") // JSON: { "<siteId>": "text" }
+  sortOrder Int    @default(0)
+}
+
+// The policies under the group policy (COSHH, PPE…). Linked to the compliance register, where its
+// file, version and review date live; with no link it's still to write.
+model HsSubPolicy {
+  id               Int     @id @default(autoincrement())
+  name             String
+  complianceItemId Int?
+  sortOrder        Int     @default(0)
+  archived         Boolean @default(false)
 }

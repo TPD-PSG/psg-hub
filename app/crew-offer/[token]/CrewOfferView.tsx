@@ -5,6 +5,7 @@
 // day rate × the days (a half day paid half). Made for a phone, with no login and no Hub menus.
 import { useState } from "react";
 import CrewExpenses from "./CrewExpenses";
+import CrewHsPolicy from "./CrewHsPolicy";
 
 export type OfferView = {
   name: string; status: string; reply: string | null; canAnswer: boolean; message: string;
@@ -83,6 +84,7 @@ export default function CrewOfferView({ token, initial }: { token: string; initi
             <p style={{ fontSize: 13, color: "#5f626a", margin: 0 }}>Saying you&apos;re available doesn&apos;t book you: we&apos;ll confirm.</p>
           </>
         )}
+        <CrewHsPolicy token={token} accent={brand.color} />
         {v.status === "booked" && <CrewExpenses token={token} accent={brand.color} />}
         {v.job.phone && <p style={{ fontSize: 14, margin: 0 }}>Questions? Call <span style={{ fontWeight: 700, userSelect: "all" }}>{v.job.phone}</span></p>}
       </div>

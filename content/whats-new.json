@@ -1,5 +1,12 @@
 [
  {
+  "key": "schedule-calendar-today",
+  "shippedAt": "2026-12-11T06:00:00Z",
+  "area": "productions",
+  "title": "Today stands out on a show's performance calendar",
+  "summary": "On a production's Schedule, today's square on the performance calendar now has a white ring and its date in a white circle, so you can find your place in the run at a glance."
+ },
+ {
   "key": "storage-quote-pdf-in-form",
   "shippedAt": "2026-12-11T05:00:00Z",
   "area": "storage",

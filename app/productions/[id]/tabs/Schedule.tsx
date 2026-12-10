@@ -341,6 +341,7 @@ function PerformanceSchedulePanel({
   // Build weeks
   type CalDay = { date: Date; dateStr: string; inRun: boolean; perf: boolean; matinee: boolean };
   const weeks: CalDay[][] = [];
+  const now = new Date();
   if (start && end) {
     // Go back to Monday of opening week
     const cur = new Date(start);
@@ -456,6 +457,8 @@ function PerformanceSchedulePanel({
                 <tr key={wi}>
                   {week.map(({ date, dateStr, inRun, perf, matinee }) => {
                     const hasOverride = overrideMap.has(`${dateStr}:evening`) || overrideMap.has(`${dateStr}:matinee`);
+                    // Today (10 Dec 2026): ringed, with the date in a filled circle
+                    const isToday = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
                     return (
                       <td key={dateStr} className="p-0.5" style={{ verticalAlign: "top" }}>
                         <div
@@ -470,13 +473,17 @@ function PerformanceSchedulePanel({
                             opacity: !inRun ? 0.3 : 1,
                             cursor: inRun ? "pointer" : "default",
                             minHeight: 44,
+                            ...(isToday ? { opacity: 1, boxShadow: "0 0 0 2px #f8fafc, 0 0 12px rgba(248,250,252,0.35)" } : {}),
                           }}
+                          aria-current={isToday ? "date" : undefined}
                           onClick={() => inRun && toggleOverride(dateStr, perf, false)}
                           onContextMenu={e => { if (inRun) { e.preventDefault(); toggleOverride(dateStr, matinee, true); } }}
-                          title={inRun ? `${dateStr}${perf && matinee ? " · Evening + Matinee" : perf ? " · Evening" : matinee ? " · Matinee only" : " · Dark"}\nClick to toggle evening · Right-click to toggle matinee` : undefined}
+                          title={isToday ? `Today${inRun ? ` · ${perf && matinee ? "Evening + Matinee" : perf ? "Evening" : matinee ? "Matinee only" : "Dark"}` : ""}` : inRun ? `${dateStr}${perf && matinee ? " · Evening + Matinee" : perf ? " · Evening" : matinee ? " · Matinee only" : " · Dark"}\nClick to toggle evening · Right-click to toggle matinee` : undefined}
                         >
                           <div className="font-medium" style={{ color: (perf || matinee) ? "#fff" : "var(--psg-muted)" }}>
-                            {date.getDate()}
+                            {isToday
+                              ? <span className="inline-flex items-center justify-center rounded-full font-bold" style={{ width: 20, height: 20, background: "#f8fafc", color: "#0a1941" }}>{date.getDate()}</span>
+                              : date.getDate()}
                           </div>
                           <div className="mt-0.5 flex gap-0.5 justify-center">
                             {matinee && (

@@ -2,8 +2,9 @@
 //   kit   – 50 × 25 mm asset tag for cases, fixtures and kit
 //   cable – 60 × 20 mm cable wrap: goes round the cable and is sealed under clear heat-shrink; the
 //           QR, code and name repeat three times round it so one always faces you
-//   selflam – 75 × 25 mm self-laminating cable label: a 25 × 25 mm printed panel at one end and a
-//           50 mm clear tail that wraps over it to seal it, no heat gun (scans best on cables 10 mm+)
+//   selflam – 40 × 75 mm self-laminating cable label, fed portrait: 40 mm along the cable, 75 mm round it. A
+//           40 × 20 mm printed panel at the top (text reads along the cable) and a 55 mm clear tail below
+//           that wraps over it to seal it, no heat gun (scans best on cables 10 mm+)
 // ?product=<id> for every unit of a product, or ?units=1,2,3; &size=kit|cable|selflam. The QR holds the unit's
 // unit's web address (/k/<barcode>): a phone camera opens the unit, and the Hub's scanners read the barcode from it. PSG logo on all three.
 import Link from "next/link";
@@ -17,7 +18,7 @@ import { muted, pageHeader } from "@/lib/twsUi";
 
 export const metadata = { title: "Kit labels" };
 
-const SIZES = { kit: "Kit tag, 50 × 25 mm", cable: "Cable wrap, 60 × 20 mm (under clear heat-shrink)", selflam: "Self-laminating cable label, 75 × 25 mm" } as const;
+const SIZES = { kit: "Kit tag, 50 × 25 mm", cable: "Cable wrap, 60 × 20 mm (under clear heat-shrink)", selflam: "Self-laminating cable label, 40 × 75 mm (portrait)" } as const;
 type Size = keyof typeof SIZES;
 const INK = "#000C3B";
 
@@ -61,19 +62,23 @@ function CableWrap({ l }: { l: L }) {
 }
 
 function SelfLam({ l }: { l: L }) {
-  // 75 mm round the cable × 25 mm along it. Only the first 25 mm is printed; the clear 50 mm tail
-  // wraps over the printed panel and seals it. The dashed tail outline shows on screen only.
+  // Portrait, as self-laminating stock feeds: 40 mm across (along the cable) × 75 mm down (round it). Only the
+  // top 20 mm is printed: the QR beside the code, name and logo, all reading along the cable once wrapped (a
+  // short printed panel curves less round the cable, so the QR scans better). The clear 55 mm tail below wraps
+  // over the printed panel and seals it. The dashed tail outline shows on screen only.
   return (
-    <div className="kit-lbl" style={{ width: "75mm", height: "25mm", boxSizing: "border-box", display: "flex", background: "#fff", color: INK, fontFamily: "Arial, Helvetica, sans-serif", border: "0.3mm solid #ccc", overflow: "hidden" }}>
-      <div style={{ width: "25mm", height: "25mm", boxSizing: "border-box", padding: "1mm", display: "flex", flexDirection: "column", alignItems: "center", gap: "0.4mm", overflow: "hidden" }}>
+    <div className="kit-lbl" style={{ width: "40mm", height: "75mm", boxSizing: "border-box", display: "flex", flexDirection: "column", background: "#fff", color: INK, fontFamily: "Arial, Helvetica, sans-serif", border: "0.3mm solid #ccc", overflow: "hidden" }}>
+      <div style={{ width: "40mm", height: "20mm", flexShrink: 0, boxSizing: "border-box", padding: "1.5mm", display: "flex", alignItems: "center", gap: "1.5mm", overflow: "hidden" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a QR code drawn on the server */}
-        {l.qr && <img src={l.qr} alt={`QR code for ${l.barcode}`} style={{ width: "12mm", height: "12mm", flexShrink: 0 }} />}
-        <span style={{ fontSize: "2.4mm", fontWeight: 800, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{l.barcode}</span>
-        <span style={{ fontSize: "1.9mm", fontWeight: 700, lineHeight: 1.1, textAlign: "center", overflowWrap: "anywhere", maxHeight: "4.2mm", overflow: "hidden" }}>{l.name}</span>
-        {/* eslint-disable-next-line @next/next/no-img-element -- the PSG logo */}
-        <img src="/psg-logo.png" alt="Production Solutions Group" style={{ height: "3mm", width: "auto", marginTop: "auto" }} />
+        {l.qr && <img src={l.qr} alt={`QR code for ${l.barcode}`} style={{ width: "15mm", height: "15mm", flexShrink: 0 }} />}
+        <div style={{ flex: 1, minWidth: 0, alignSelf: "stretch", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "0.5mm" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the PSG logo */}
+          <img src="/psg-logo.png" alt="Production Solutions Group" style={{ height: "3.6mm", width: "auto", alignSelf: "flex-start" }} />
+          <strong style={{ fontSize: "2.2mm", lineHeight: 1.1, overflowWrap: "anywhere", maxHeight: "7.3mm", overflow: "hidden" }}>{l.name}</strong>
+          <span style={{ fontSize: "2.7mm", fontWeight: 800, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{l.barcode}</span>
+        </div>
       </div>
-      <div className="selflam-tail print:hidden" style={{ flex: 1, margin: "1mm", border: "0.2mm dashed #bbb", borderRadius: "1mm", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "2mm", color: "#999", textAlign: "center" }}>Clear tail: wraps over the printed panel</div>
+      <div className="selflam-tail print:hidden" style={{ flex: 1, margin: "1mm", border: "0.2mm dashed #bbb", borderRadius: "1mm", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "2mm", color: "#999", textAlign: "center", padding: "0 3mm" }}>Clear tail: wraps round the cable and over the printed panel</div>
     </div>
   );
 }
@@ -100,7 +105,7 @@ export default async function KitLabels({ params, searchParams }: { params: Prom
   const product = productId ? units[0]?.product.name : null;
   return (
     <>
-      <style>{`@media print { @page { size: ${size === "cable" ? "60mm 20mm" : size === "selflam" ? "75mm 25mm" : "50mm 25mm"}; margin: 0; } body { background: #fff !important; } .kit-sheet { padding: 0 !important; gap: 0 !important; } .kit-lbl { border: 0 !important; break-after: page; } .kit-lbl:last-child { break-after: auto; } }`}</style>
+      <style>{`@media print { @page { size: ${size === "cable" ? "60mm 20mm" : size === "selflam" ? "40mm 75mm" : "50mm 25mm"}; margin: 0; } body { background: #fff !important; } .kit-sheet { padding: 0 !important; gap: 0 !important; } .kit-lbl { border: 0 !important; break-after: page; } .kit-lbl:last-child { break-after: auto; } }`}</style>
       <header style={pageHeader} className="px-4 sm:px-10 pt-5 pb-6 flex flex-col gap-2 print:hidden">
         <div className="text-[13px]" style={muted}><Link href={`/spaces/${slug}`} style={{ color: "var(--tws-accent-ink)" }}>{space.name}</Link> › <Link href={`/spaces/${slug}/kit${productId ? `?product=${productId}` : ""}`} style={{ color: "var(--tws-accent-ink)" }}>Kit</Link> › Labels</div>
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Kit labels{product ? `: ${product}` : ""}</h1>

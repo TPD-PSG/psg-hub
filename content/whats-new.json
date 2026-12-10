@@ -1,5 +1,12 @@
 [
  {
+  "key": "selflam-cable-label-portrait",
+  "shippedAt": "2026-12-12T02:00:00Z",
+  "area": "Rentals",
+  "title": "Self-laminating cable labels print portrait",
+  "summary": "Self-laminating cable labels now print portrait, 40 × 75 mm, the way the stock feeds: the 40 mm width runs along the cable and the 75 mm length wraps round it. The printed panel is the top 20 mm, with a bigger 15 mm QR beside the logo, name and code, all reading along the cable; a shorter panel curves less, so it scans better. The clear tail below wraps over it. Set the label printer to 40 × 75 mm portrait."
+ },
+ {
   "key": "stronger-label-qr-codes",
   "shippedAt": "2026-12-12T01:00:00Z",
   "area": "TWS",

@@ -7,6 +7,13 @@
   "summary": "In Rentals › Kit, open a product and choose Print kit tags (50 × 25 mm, for cases and kit) or Print cable flags (75 × 25 mm: the middle wraps round the cable and the ends make a flat flag). One label per unit, for a label printer; the QR holds the unit's barcode, so scanning it finds the unit. Storage item labels and Rentals place labels now carry the PSG logo; TWS labels keep the workshop's look."
  },
  {
+  "key": "phone-app-availability-storage",
+  "shippedAt": "2026-12-11T15:30:00Z",
+  "area": "hub",
+  "title": "PSG Hub phone app: kit availability and storage",
+  "summary": "Under More in the PSG Hub app, Kit availability shows how many of each rental product are free for your dates, what's short, and which hires hold them. Storage lets you see which containers, bays, racking and cages are free (from a date or between dates), find any stored item by SB- code, name, label or client, scan an item's label to open it, open a current booking to see its spaces, dates and what's in it, and check a new item into a booking with photos and its condition. On an item you can add or remove photos, change its condition and say what the marks or damage are. On the website too, an item marked or damaged now always needs a note saying what's wrong."
+ },
+ {
   "key": "phone-app-meeting-polls",
   "shippedAt": "2026-12-11T15:00:00Z",
   "area": "hub",

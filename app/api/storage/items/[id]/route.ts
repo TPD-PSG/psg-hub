@@ -38,9 +38,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
   try {
     const data: Record<string, unknown> = parseItem(body, true);
-    if ((data.condition === "marked" || data.condition === "damaged") && !("conditionNote" in data)) {
-      const cur = await prisma.storageItem.findUnique({ where: { id }, select: { conditionNote: true } });
-      if (!cur?.conditionNote) throw new ItemInputError("Say what the marks or damage are");
+    // Marked or damaged needs a note: the one sent, or the one it has (a blank note sent counts as none)
+    if (data.condition === "marked" || data.condition === "damaged" || "conditionNote" in data) {
+      const cur = await prisma.storageItem.findUnique({ where: { id }, select: { condition: true, conditionNote: true } });
+      const condition = (data.condition as string | undefined) ?? cur?.condition;
+      const note = "conditionNote" in data ? data.conditionNote : cur?.conditionNote;
+      if ((condition === "marked" || condition === "damaged") && !note) throw new ItemInputError("Say what the marks or damage are");
     }
     const highUnitOk = "highUnitOk" in data ? !!data.highUnitOk : item.highUnitOk;
     const spaceId = "spaceId" in body ? Number(body.spaceId) : item.spaceId;

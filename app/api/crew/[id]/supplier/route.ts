@@ -21,7 +21,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   let supplierId: number | null;
   if (body.create === true) {
-    const s = await prisma.supplier.create({ data: { name: crew.company || crew.name, category: "other", email: crew.email, phone: crew.phone, contactName: crew.company ? crew.name : null, notes: `Paid through the crew directory (${crew.name}).` } });
+    const s = await prisma.supplier.create({ data: { name: crew.company || crew.name, category: crew.workerType === "freelancer" ? "freelancer" : "other", email: crew.email, phone: crew.phone, contactName: crew.company ? crew.name : null, notes: `Paid through the crew directory (${crew.name}).` } });
     supplierId = s.id;
   } else if (body.supplierId === null) {
     supplierId = null;

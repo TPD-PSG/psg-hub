@@ -1,5 +1,12 @@
 [
  {
+   "key": "supplier-category-freelancer",
+   "shippedAt": "2026-12-12T21:30:00Z",
+   "area": "finance",
+   "title": "Freelancer category in the Supplier Register",
+   "summary": "Suppliers can now be put in a Freelancer category, and the register has a Freelancers filter. Supplier records the Hub makes for freelancers from now on, for example when they add their own bank details or get their first PO, start as Freelancer. To move existing ones, press Set categories on the register, tick them and choose Freelancer."
+ },
+ {
    "key": "supplier-register-bank-details",
    "shippedAt": "2026-12-12T20:30:00Z",
    "area": "finance",

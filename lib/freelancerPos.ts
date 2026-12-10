@@ -31,10 +31,10 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The supplier record for a crew member (made if they haven't one). */
 export async function supplierFor(crewId: number, note: string) {
-  const c = await prisma.crew.findUnique({ where: { id: crewId }, select: { id: true, name: true, email: true, phone: true, supplierId: true } });
+  const c = await prisma.crew.findUnique({ where: { id: crewId }, select: { id: true, name: true, email: true, phone: true, supplierId: true, workerType: true } });
   if (!c) return null;
   if (c.supplierId) return c.supplierId;
-  const s = await prisma.supplier.create({ data: { name: c.name, category: "contractor", email: c.email, phone: c.phone, notes: note } });
+  const s = await prisma.supplier.create({ data: { name: c.name, category: c.workerType === "freelancer" ? "freelancer" : "contractor", email: c.email, phone: c.phone, notes: note } });
   await prisma.crew.update({ where: { id: c.id }, data: { supplierId: s.id } });
   return s.id;
 }

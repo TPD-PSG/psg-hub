@@ -13,11 +13,11 @@ export const anyBank = (b: unknown) => !!b && typeof b === "object" && ["account
 export async function saveOwnBank(crewId: number, raw: unknown) {
   const checked = checkBank((raw ?? {}) as Record<string, unknown>);
   if (!checked.bank) return { error: String(checked.error).replace("their bank account", "your bank account"), status: 400 } as const;
-  const crew = await prisma.crew.findUnique({ where: { id: crewId }, select: { id: true, name: true, company: true, email: true, phone: true, supplierId: true } });
+  const crew = await prisma.crew.findUnique({ where: { id: crewId }, select: { id: true, name: true, company: true, email: true, phone: true, supplierId: true, workerType: true } });
   if (!crew) return { error: "Not found", status: 404 } as const;
   let supplierId = crew.supplierId;
   if (!supplierId) {
-    const s = await prisma.supplier.create({ data: { name: crew.company || crew.name, category: "other", email: crew.email, phone: crew.phone, contactName: crew.company ? crew.name : null, notes: `Paid through the crew directory (${crew.name}).` } });
+    const s = await prisma.supplier.create({ data: { name: crew.company || crew.name, category: crew.workerType === "freelancer" ? "freelancer" : "other", email: crew.email, phone: crew.phone, contactName: crew.company ? crew.name : null, notes: `Paid through the crew directory (${crew.name}).` } });
     await prisma.crew.update({ where: { id: crew.id }, data: { supplierId: s.id } });
     supplierId = s.id;
   }

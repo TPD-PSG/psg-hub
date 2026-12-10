@@ -23,6 +23,7 @@ const CATEGORIES = [
   { key: "all", label: "All" },
   { key: "venue", label: "Venues" },
   { key: "contractor", label: "Contractors" },
+  { key: "freelancer", label: "Freelancers" }, // 10 Dec 2026
   { key: "equipment", label: "Equipment" },
   { key: "transport", label: "Transport" },
   { key: "catering", label: "Catering" },
@@ -35,6 +36,7 @@ const CATEGORIES = [
 const CAT_COLORS: Record<string, string> = {
   venue: "bg-blue-900/50 text-blue-300",
   contractor: "bg-purple-900/50 text-purple-300",
+  freelancer: "bg-indigo-900/50 text-indigo-300",
   equipment: "bg-orange-900/50 text-orange-300",
   transport: "bg-cyan-900/50 text-cyan-300",
   catering: "bg-green-900/50 text-green-300",

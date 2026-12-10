@@ -2,6 +2,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 
+import { companyLimit } from "@/lib/companyScope";
+
+/** The Hub companies a member is limited to (null: all of them). */
+export const hsLimit = (me: { userId: number; role: string }) => (me.role === "admin" ? Promise.resolve(null) : companyLimit(me.userId));
+
 export async function hsStaff(): Promise<{ userId: number; role: string; name: string } | NextResponse> {
   const session = await auth();
   const user = session?.user as { id?: string; role?: string; name?: string | null } | undefined;

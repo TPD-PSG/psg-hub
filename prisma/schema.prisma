@@ -6733,6 +6733,23 @@ model HsRiskAssessment {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   hazards     HsHazard[]
+  // Stage 3 (10 Dec 2026): the rest of the one layout (board 8) and its sign-off
+  description       String? // description of the activity
+  affected          String   @default("{}") // JSON {employees, contractors, public, visitors, pregnant, young: true/false}
+  ppe               String?
+  links             String? // other assessments, site maps
+  assessedById      Int?
+  assessedName      String?
+  assessedPosition  String?
+  assessedSignature String? // PNG data URL from Hub e-sign; null when signed on paper (imported)
+  assessedAt        DateTime?
+  counterById       Int?
+  counterName       String?
+  counterPosition   String?
+  counterSignature  String?
+  counterAt         DateTime?
+  importedFrom      String? // the Word file it came from
+  readers           HsRaReader[]
 
   @@index([companyId, status])
 }
@@ -6752,6 +6769,11 @@ model HsHazard {
   furtherAction     String?
   revisedLikelihood Int?
   revisedSeverity   Int?
+  // Stage 3: who does the further action and by when (needed while it's still Medium), and why
+  // severity drops after controls (it shouldn't unless the hazard is removed)
+  actionOwner       String?
+  actionDue         DateTime?
+  severityReason    String?
 
   @@index([assessmentId])
 }
@@ -6841,4 +6863,22 @@ model HsSubPolicy {
   complianceItemId Int?
   sortOrder        Int     @default(0)
   archived         Boolean @default(false)
+}
+
+// ── Group H&S stage 3: who must read each risk assessment (10 Dec 2026) ──────────────────────────
+// Staff with a login sign in the Hub; anyone else (an operator without a login) is listed by name and
+// an editor marks when they signed on paper. Signatures clear when the assessment is reviewed.
+model HsRaReader {
+  id           Int              @id @default(autoincrement())
+  assessmentId Int
+  assessment   HsRiskAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  userId       Int?
+  name         String
+  position     String?
+  signedAt     DateTime?
+  via          String? // hub | paper
+  sortOrder    Int              @default(0)
+
+  @@unique([assessmentId, userId])
+  @@index([assessmentId])
 }

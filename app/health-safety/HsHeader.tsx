@@ -6,6 +6,7 @@ import Link from "next/link";
 export const HS_PAGES = [
   { href: "/health-safety", label: "Overview" },
   { href: "/health-safety/policy", label: "Policy and arrangements" },
+  { href: "/health-safety/risk-assessments", label: "Risk assessments" },
   { href: "/health-safety/incidents", label: "Incidents and actions" },
 ];
 

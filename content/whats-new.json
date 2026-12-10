@@ -1,5 +1,12 @@
 [
  {
+  "key": "hs-risk-assessments",
+  "shippedAt": "2026-12-12T07:00:00Z",
+  "area": "safety",
+  "title": "Risk assessments: one register and one layout for the whole group",
+  "summary": "Health and safety › Risk assessments lists every company's assessments in one register, with Due for review, To write and Still HIGH tabs. Write one in the Hub: the ratings work themselves out from likelihood × severity, and it won't let you sign while a hazard is still Medium with no owner and date, or severity drops after controls with no reason. Still HIGH needs a director to countersign. Import old Word assessments, and export any of them as a PDF in the group risk assessment layout. Anyone asked to read one signs it in the Hub; people without a login can be marked as signed on paper."
+ },
+ {
   "key": "show-report-email-removed",
   "shippedAt": "2026-12-12T06:00:00Z",
   "area": "Productions",

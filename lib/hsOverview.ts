@@ -71,11 +71,14 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
   const prodCompany = companies.find(c => c.productions)?.code ?? null;
   const entityIds = [...codeOfEntity.keys()];
   const inPicked = (code: string | null) => code != null && picked.some(c => c.code === code);
+  const raHref = (id: number) => `/health-safety/risk-assessments/${id}`;
+  // The companies this person is H&S lead for (stage 2's organisation table)
+  const myCompanies = (await prisma.hsRole.findMany({ where: { userId: opts.userId, companyId: { not: null } }, select: { companyId: true } })).map(r => r.companyId!);
 
   // ── Risk assessments and the heat map ──
   const ras = await prisma.hsRiskAssessment.findMany({
     where: { companyId: { in: companies.map(c => c.id) }, status: { not: "archived" } },
-    select: { id: true, ref: true, title: true, status: true, reviewDue: true, company: { select: { code: true } }, hazards: { select: { hazard: true, likelihood: true, severity: true, revisedLikelihood: true, revisedSeverity: true } } },
+    select: { id: true, ref: true, title: true, status: true, reviewDue: true, assessedAt: true, assessedById: true, counterAt: true, companyId: true, company: { select: { code: true } }, hazards: { select: { hazard: true, likelihood: true, severity: true, revisedLikelihood: true, revisedSeverity: true } }, readers: { where: { userId: opts.userId, signedAt: null }, select: { id: true } } },
   });
   const heatHazards: Parameters<typeof heatMap>[0] = [];
   const highAfter: HsOverview["highAfter"] = [];
@@ -90,11 +93,17 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
       if (isHigh(bandOf(r.score, bands))) highAfter.push({ ref: ra.ref, title: ra.title, hazard: h.hazard, likelihood: r.likelihood, severity: r.severity, raId: ra.id });
     }
     if (ra.status === "current" && ra.reviewDue) {
-      if (ra.reviewDue < today) needs.push({ what: `${ra.ref} ${ra.title}`, detail: `Review overdue since ${fmt(ra.reviewDue)}`, href: "/health-safety", tone: "red", at: iso(ra.reviewDue), company: ra.company.code });
-      else if (ra.reviewDue.getTime() - now.getTime() <= COMING_UP_DAYS * DAY) coming.push({ at: ra.reviewDue.toISOString(), what: `Review ${ra.ref} ${ra.title}`, where: ra.company.code, href: "/health-safety" });
+      if (ra.reviewDue < today) needs.push({ what: `${ra.ref} ${ra.title}`, detail: `Review overdue since ${fmt(ra.reviewDue)}`, href: raHref(ra.id), tone: "red", at: iso(ra.reviewDue), company: ra.company.code });
+      else if (ra.reviewDue.getTime() - now.getTime() <= COMING_UP_DAYS * DAY) coming.push({ at: ra.reviewDue.toISOString(), what: `Review ${ra.ref} ${ra.title}`, where: ra.company.code, href: raHref(ra.id) });
+    }
+    // Stage 3: ones this person must read and sign, and ones waiting for their countersignature
+    if (ra.status === "current" && ra.readers.length) needs.push({ what: `Read and sign ${ra.ref}`, detail: ra.title, href: raHref(ra.id), tone: "amber", at: null, company: ra.company.code });
+    if (ra.assessedAt && !ra.counterAt && (ra.status === "draft" || ra.status === "current") && ra.assessedById !== opts.userId && (lead || myCompanies.includes(ra.companyId))) {
+      const high = ra.hazards.some(h => isHigh(bandOf(residual(h).score, bands)));
+      if (!high || admin) needs.push({ what: `Countersign ${ra.ref} ${ra.title}`, detail: high ? "Still HIGH after controls: needs a director" : ra.status === "current" ? "Signed on paper; countersign it in the Hub" : "Signed by the assessor", href: raHref(ra.id), tone: high ? "red" : "amber", at: null, company: ra.company.code });
     }
   }
-  for (const h of highAfter.slice(0, 3)) needs.push({ what: `${h.ref} ${h.title}`, detail: `Still HIGH (${h.likelihood * h.severity}) after controls: ${h.hazard}`, href: "/health-safety", tone: "red", at: null, company: h.ref.split(" ")[0] ?? null });
+  for (const h of highAfter.slice(0, 3)) needs.push({ what: `${h.ref} ${h.title}`, detail: `Still HIGH (${h.likelihood * h.severity}) after controls: ${h.hazard.split("\n")[0]}`, href: raHref(h.raId), tone: "red", at: null, company: h.ref.split(" ")[0] ?? null });
 
   // ── Incidents in the last 90 days, open actions and RIDDOR ──
   const since = new Date(now.getTime() - INCIDENT_DAYS * DAY);

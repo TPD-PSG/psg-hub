@@ -126,7 +126,7 @@ after the pilot, signed in as the review login (sample data only, never real sho
 (precise, optional), photos, files and docs, financial info (bank details), app activity (in-app
 actions), device or other IDs.
 
-**Privacy page:** filled in 10 Dec 2026 (company, address, privacy@production-solutions.group, 6-year pay and tax records, hosting). The Hub is hosted on Railway in the **United States (Virginia)**, so the page says so. Moving the Hub to Railway's EU region would keep data in Europe.
+**Privacy page:** filled in 10 Dec 2026 (company, address, contact and how long records are kept, all as in the Hub's own terms; hosting). The Hub is hosted on Railway in the **United States (Virginia)**, so the page says so. Moving the Hub to Railway's EU region would keep data in Europe.
 
 ## 7. Publish
 

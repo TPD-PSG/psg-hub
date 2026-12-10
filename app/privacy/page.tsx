@@ -7,10 +7,10 @@ export const metadata = { title: "Privacy · PSG Hub and TWS Hub apps" };
 
 // To fill in before the apps go in the stores (docs/APP_PLAN.md, stage 9)
 const FILL = {
-  company: "Production Solutions Group Limited (company number 15942797)",
+  company: "Production Solutions Group Limited, a company registered in England and Wales (company number 15942797)",
   address: "Unit 2, Cockshute Industrial Estate, Stoke on Trent, ST4 7AW",
-  contact: "privacy@production-solutions.group", // as in the x-over privacy policy
-  keep: "as long as the law needs: pay, billing and tax records for 6 years, as UK law requires", // as in the x-over privacy policy
+  contact: "hello@production-solutions.group", // as in the Hub's terms (section 13)
+  keep: "we keep job records (such as sign-offs, comments and timesheets) for at least 3 years, and longer where we need to for legal, accounting or contract reasons", // as in the Hub's terms (section 9)
   hosting: "Railway, on servers in the United States (Virginia)", // the Hub's Railway region (us-east, \"iad\"), checked 10 Dec 2026
   updated: "10 December 2026",
 };
@@ -57,7 +57,7 @@ export default function PrivacyPage() {
           <p>So the apps work with no signal, they keep a copy of what you last saw, and anything you do offline waits on the phone until it can be sent. Signing out removes it all from the phone, and you can sign a lost phone out from another one (Me › This phone) or ask the office to.</p>
 
           <h2 className={h2}>How long we keep it</h2>
-          <p>As long as you work with us, then {blank(FILL.keep, "how long records are kept after that")}. Location at clock-in is kept with that day&apos;s times.</p>
+          <p>Your details are kept while you work with us. After that, {blank(FILL.keep, "how long records are kept after that")}. Location at clock-in is kept with that day&apos;s times.</p>
 
           <h2 className={h2}>Your rights</h2>
           <p>Under UK data protection law you can ask for a copy of your data, ask us to correct it, or in some cases to delete it or stop using it. Email {blank(FILL.contact, "privacy contact email")}. If you&apos;re unhappy with how we handle it, you can complain to the Information Commissioner&apos;s Office (ico.org.uk).</p>

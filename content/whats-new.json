@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-guide",
+  "shippedAt": "2026-12-11T23:45:00Z",
+  "area": "storage",
+  "title": "A guide to PSG Storage, in Help and as a PDF",
+  "summary": "Help now has a guide to PSG Storage: the site map, bookings and quotes, deposits, checking items in and out, item requests, TWS requests, the monthly billing run, rates and what clients see in their own login. There's a 6-page A4 PDF of it to print or send, linked at the top of the guide."
+ },
+ {
   "key": "scenery-label-qr-box",
   "shippedAt": "2026-12-11T23:30:00Z",
   "area": "TWS",

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { BackHeader, Body, Button, Card, Chip, Divider, Empty, ErrorText, H2, Label, Row, SavedLine, T, Toggle } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
@@ -29,6 +29,36 @@ export default function Booking() {
   const canEdit = !!p.data?.canEdit;
   const dayOf = (dayId: string) => plan?.content.days.find((d) => d.id === dayId);
   const dayWords = (ids: string[]) => ids.map((x) => dayOf(x)).filter(Boolean).map((d) => (d!.date ? dayLabel(fromIso(d!.date)) : d!.label)).join(", ");
+
+  // Send for PO (stage 7f, as the website): a freelancer's PO goes to Finance; once approved they're ready to confirm
+  const poOf = (x: Pick) => (x.type === "freelancer" && x.crewId ? people?.pos?.find((o) => o.crewId === x.crewId) ?? null : null);
+  const poOk = (x: Pick) => ["approved", "ordered", "delivered"].includes(poOf(x)?.status ?? "");
+  const poChip = (x: Pick) => {
+    const po = poOf(x);
+    if (!po) return null;
+    if (po.status === "awaiting_approval") return <Chip tone="warn">PO waiting for Finance</Chip>;
+    if (po.status === "draft") return <Chip tone="danger">{`PO sent back${po.sentBack ? `: ${po.sentBack}` : ""}`}</Chip>;
+    return <Chip tone="ok">{["confirmed", "sheet_sent", "times_confirmed"].includes(x.status) ? `PO ${po.number} approved` : "PO approved: ready to confirm"}</Chip>;
+  };
+  const sendForPo = async () => {
+    setBusy("po"); setError(null); setDone(null);
+    try {
+      const r = await api<People & { sent: number; approved: number; noRate: number; skipped: string[] }>(`/api/crew/plans/${id}/po-request`, { json: { pickIds: [...tick] } });
+      k.set({ ...people!, picks: r.picks, places: r.places, pos: r.pos });
+      setTick(new Set());
+      setDone([`${r.sent} PO${r.sent === 1 ? "" : "s"} sent to Finance to approve.`, r.approved ? `${r.approved} already approved.` : "",
+        r.noRate ? `${r.noRate} couldn't be raised: no rate for their role yet (add one on Rates and IR35 on the website).` : "",
+        r.skipped.length ? `Not sent (not freelancers, or no longer on the job): ${r.skipped.join(", ")}.` : ""].filter(Boolean).join(" "));
+    } catch (e) { setError(errorText(e)); }
+    setBusy(null);
+  };
+  // Confirming freelancers without an approved PO: warn first, as the website does
+  const sendChecked = (as: "pencil" | "confirmed") => {
+    const noPo = as === "confirmed" ? (people?.picks ?? []).filter((x) => tick.has(x.id) && x.type === "freelancer" && !poOk(x)).map((x) => x.name) : [];
+    if (!noPo.length) { send(as); return; }
+    Alert.alert("No approved PO yet", `${noPo.join(", ")} ${noPo.length === 1 ? "has" : "have"} no approved PO yet. Confirm anyway? A PO goes to Finance to approve.`,
+      [{ text: "Not yet", style: "cancel" }, { text: "Confirm anyway", onPress: () => send(as) }]);
+  };
 
   const send = async (as: "pencil" | "confirmed") => {
     setBusy(as); setError(null); setDone(null);
@@ -79,6 +109,7 @@ export default function Booking() {
                       <Chip tone={tone(x)}>{PICK_LABEL[x.status] ?? x.status}</Chip>
                       {x.answer && FILL.includes(x.status) && <Chip tone={x.answer === "accepted" ? "ok" : "danger"}>{x.answer === "accepted" ? "Accepted" : "Said no"}</Chip>}
                       {!x.answer && x.toldAt && FILL.includes(x.status) && x.status !== "quote" && <Chip>No answer yet</Chip>}
+                      {poChip(x)}
                     </View>
                     {x.reply && <T small>“{x.reply}”</T>}
                   </View>
@@ -93,13 +124,15 @@ export default function Booking() {
           <>
             <Label>Send</Label>
             <Card>
-              <T small muted>Tick who to send to. They get an email with their link, and a notification if they have the app.</T>
+              <T small muted>Tick who to send to. They get an email with their link, and a notification if they have the app. Freelancers can be sent for a PO first: Finance approves it, then confirm them.</T>
               {sendable.map((x) => (
-                <Toggle key={x.id} label={x.name} sub={`${plan?.content.roles.find((r) => r.id === x.roleId)?.role ?? ""} · ${PICK_LABEL[x.status]}`} value={tick.has(x.id)}
+                <Toggle key={x.id} label={x.name} sub={`${plan?.content.roles.find((r) => r.id === x.roleId)?.role ?? ""} · ${PICK_LABEL[x.status]}${x.type === "freelancer" ? ` · freelancer${poOk(x) ? ", PO approved" : poOf(x)?.status === "awaiting_approval" ? ", PO waiting" : ""}` : ""}`} value={tick.has(x.id)}
                   onChange={(v) => setTick((t) => { const n = new Set(t); if (v) n.add(x.id); else n.delete(x.id); return n; })} />
               ))}
-              <Button label="Send as a pencil" icon="edit-2" kind="secondary" onPress={() => send("pencil")} disabled={!tick.size} busy={busy === "pencil"} />
-              <Button label="Send confirmed" icon="send" onPress={() => send("confirmed")} disabled={!tick.size} busy={busy === "confirmed"} />
+              <Button label="Send for PO" icon="file-text" kind="secondary" onPress={sendForPo} busy={busy === "po"}
+                disabled={!(people?.picks ?? []).some((x) => tick.has(x.id) && x.type === "freelancer")} />
+              <Button label="Send as a pencil" icon="edit-2" kind="secondary" onPress={() => sendChecked("pencil")} disabled={!tick.size} busy={busy === "pencil"} />
+              <Button label="Send confirmed" icon="send" onPress={() => sendChecked("confirmed")} disabled={!tick.size} busy={busy === "confirmed"} />
             </Card>
           </>
         )}

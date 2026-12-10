@@ -7,6 +7,13 @@
   "summary": "If you scan a scenery label on a phone that's signed in as an account outside the workshop's team, the Hub now says who you're signed in as, with a Sign out button, instead of showing a 404. Sign in as yourself and scan again."
  },
  {
+  "key": "phone-app-crew-bookings",
+  "shippedAt": "2026-12-11T17:00:00Z",
+  "area": "hub",
+  "title": "PSG Hub phone app: confirm a crew quote and send freelancers for a PO",
+  "summary": "In the PSG Hub app you can now confirm a crew quote when the client says yes: its crew lines become crew jobs and a booking is started in Crew › Bookings at Quote (nobody's told until you send it), and the app opens the booking. A confirmed crew quote shows its bookings with the places still to fill and any POs waiting. On a booking, tick freelancers and Send for PO: Finance approves it, and the booking shows each freelancer's PO as waiting, sent back or approved and ready to confirm. Sending confirmed to a freelancer with no approved PO asks first, as on the website."
+ },
+ {
   "key": "kit-qr-opens-unit-self-lam",
   "shippedAt": "2026-12-11T18:30:00Z",
   "area": "Rentals",

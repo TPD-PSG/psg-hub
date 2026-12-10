@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import { BackHeader, Body, Button, Card, Chip, DateField, Divider, Empty, ErrorText, Field, Label, Segments, T, TimeField } from "@/components/ui";
+import { BackHeader, Body, Button, Card, Chip, DateField, Divider, Empty, ErrorText, Field, Label, Row, Segments, T, TimeField } from "@/components/ui";
 import { theme as t } from "@/lib/theme";
 import { api, errorText } from "@/lib/api";
 import { gbp, QUOTE_STATUS } from "@/lib/quotes";
@@ -19,6 +19,7 @@ type Travel = { note: string; miles: string; price: string; cost: string };
 type Other = { description: string; quantity: number; unitPrice: number; unitCost: number | null };
 type Cap = { role: string; date: string; free: number; inDirectory: number; needed: number; short: number };
 type VenueRow = { id: number; name: string; city: string | null };
+type CrewInfo = { bookings: { id: number; name: string; number: string | null; status: string; needed: number; open: number; poWaiting: number; poApproved: number }[]; jobs: { places: number; booked: number; count: number } };
 
 const isTravel = (d: string) => /^Travel(:|$)/.test(d);
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -43,12 +44,17 @@ export default function CrewQuoteScreen() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [crewInfo, setCrewInfo] = useState<CrewInfo | null>(null);
+  const [confirmAsk, setConfirmAsk] = useState(false);
+  const [made, setMade] = useState<{ bookingId: number | null; crewMade: number } | null>(null);
 
   const take = (h: CrewQuote) => {
     const first = h.outDate.slice(0, 10);
     const own = h.charges.filter((c) => c.crewJobId == null && c.costId == null);
     setQ(h);
-    setLines(own.filter((c) => c.crewRole).map((c) => lineFrom(c, first)));
+    // Once confirmed, crew lines are tied to crew jobs: still show them as the days (read-only)
+    const crewLines = h.status === "quote" ? own : h.charges.filter((c) => c.costId == null);
+    setLines(crewLines.filter((c) => c.crewRole).map((c) => lineFrom(c, first)));
     setTravel(own.filter((c) => !c.crewRole && isTravel(c.description))
       .map((c) => ({ note: c.description.replace(/^Travel:?\s*/, ""), miles: String(c.quantity), price: String(c.unitPrice), cost: c.unitCost == null ? "" : String(c.unitCost) })));
     setOthers(own.filter((c) => !c.crewRole && !isTravel(c.description)).map((c) => ({ description: c.description, quantity: c.quantity, unitPrice: c.unitPrice, unitCost: c.unitCost })));
@@ -81,6 +87,15 @@ export default function CrewQuoteScreen() {
     }, 600);
     return () => { live = false; clearTimeout(tm); };
   }, [capKey, slug, q?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- capKey stands for lines
+
+  // Confirmed: the bookings started from it (pick people, send for a PO and send on the booking screen)
+  const confirmedId = q && q.status !== "quote" && q.status !== "cancelled" ? q.id : null;
+  useFocusEffect(useCallback(() => {
+    if (!confirmedId) return;
+    let live = true;
+    (async () => { try { const r = await api<CrewInfo>(`/api/staff-app/hire-quotes/${confirmedId}/crew`); if (live) setCrewInfo(r); } catch { /* shown on the website */ } })();
+    return () => { live = false; };
+  }, [confirmedId]));
 
   const editable = !!q && q.status === "quote" && !q.sections.length;
   const days = useMemo(() => [...new Set(lines.map((l) => l.date))].sort(), [lines]);
@@ -139,6 +154,17 @@ export default function CrewQuoteScreen() {
     finally { setBusy(false); }
   }
 
+  // Confirmed, as on the website: the crew lines become crew jobs, and a booking is started at Quote (nobody's told yet)
+  async function confirmJob() {
+    if (!q) return;
+    setBusy(true); setError(null); setNote(null);
+    try {
+      const h = await api<CrewQuote & { bookingId: number | null; crewMade: number }>(`/api/rentals/hires/${q.id}`, { method: "PATCH", json: { status: "confirmed" } });
+      take(h); setConfirmAsk(false); setMade({ bookingId: h.bookingId, crewMade: h.crewMade });
+    } catch (e) { setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
+
   async function copy() {
     if (!q || !copyDate) return;
     setBusy(true); setError(null);
@@ -151,7 +177,7 @@ export default function CrewQuoteScreen() {
 
   if (!q) return (<><BackHeader title="Crew quote" /><Body>{error ? <ErrorText>{error}</ErrorText> : <Empty>Loading…</Empty>}</Body></>);
   const st = QUOTE_STATUS[q.status] ?? { label: q.status, tone: "plain" as const };
-  const fixed = q.charges.filter((c) => c.crewJobId != null || c.costId != null);
+  const fixed = q.charges.filter((c) => (c.crewJobId != null || c.costId != null) && !(q.status !== "quote" && c.costId == null && c.crewRole));
   const crewTotal = lines.reduce((a, l) => a + lineMoney(l).total, 0);
   const travelTotal = travel.reduce((a, x) => a + (Number(x.miles) || 0) * (Number(x.price) || 0), 0);
 
@@ -335,6 +361,34 @@ export default function CrewQuoteScreen() {
         {q.status === "quote" && (
           <Button kind="secondary" icon="send" label="Send to the client" disabled={busy || !lines.length}
             onPress={async () => { if (dirty && !(await save())) return; router.push(`/quotes/send?id=${q.id}`); }} />
+        )}
+        {q.status === "quote" && !q.sections.length && lines.length > 0 && (
+          confirmAsk ? (
+            <Card>
+              <T bold>Confirm the job?</T>
+              <T small muted>The crew lines become crew jobs to fill, and a booking is started in Crew › Bookings at Quote. Nobody&apos;s told until you send it.</T>
+              <Button label="Yes, confirm it" icon="check-circle" busy={busy} disabled={dirty} onPress={confirmJob} />
+              <Button kind="secondary" label="Not yet" onPress={() => setConfirmAsk(false)} />
+            </Card>
+          ) : <Button kind="secondary" icon="check-circle" label={dirty ? "Save, then confirm the job" : "Confirm the job (the client said yes)"} disabled={dirty || busy} onPress={() => setConfirmAsk(true)} />
+        )}
+        {made && (
+          <Card>
+            <T bold>Confirmed.</T>
+            <T small>{made.crewMade ? `${made.crewMade} crew job${made.crewMade === 1 ? "" : "s"} to fill. ` : ""}{made.bookingId ? "A booking has been started at Quote: pick people, send for a PO and send it there." : ""}</T>
+            {made.bookingId && <Button label="Open the crew booking" icon="users" onPress={() => router.push(`/booking/${made.bookingId}`)} />}
+          </Card>
+        )}
+        {crewInfo && !made && (crewInfo.bookings.length > 0 || crewInfo.jobs.count > 0) && (
+          <Card>
+            <Label>Crew</Label>
+            {crewInfo.bookings.map((b) => (
+              <Row key={b.id} icon="users" title={b.number ? `${b.number} · ${b.name}` : b.name}
+                sub={[b.open ? `${b.open} of ${b.needed} to fill` : "All places filled", b.poWaiting ? `${b.poWaiting} PO${b.poWaiting === 1 ? "" : "s"} waiting for Finance` : null, b.poApproved ? `${b.poApproved} PO${b.poApproved === 1 ? "" : "s"} approved` : null].filter(Boolean).join(" · ")}
+                onPress={() => router.push(`/booking/${b.id}`)} />
+            ))}
+            {!crewInfo.bookings.length && <T small muted>{crewInfo.jobs.booked} of {crewInfo.jobs.places} crew booked. Fill its crew jobs on the website.</T>}
+          </Card>
         )}
         {copyOn ? (
           <Card>

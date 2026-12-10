@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-quote-pdf-in-form",
+  "shippedAt": "2026-12-11T05:00:00Z",
+  "area": "storage",
+  "title": "Storage: download the quote while making the booking",
+  "summary": "The new storage booking form now has a Quote PDF button in the summary, so you can download the quote as it stands before saving or sending it. Before the booking is saved it's marked DRAFT instead of a booking number. Changing a booking has the same button."
+ },
+ {
   "key": "storage-site-layout",
   "shippedAt": "2026-12-11T04:30:00Z",
   "area": "storage",

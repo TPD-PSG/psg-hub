@@ -7,7 +7,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { alertDialog } from "@/components/Dialogs";
 import { isKind, KINDS, type SpaceRow } from "@/lib/storageCore";
-import { BILL_TO, cardRate, gbp, money, quoteLines, tierDiscount, type Rates } from "@/lib/storageBookingCore";
+import { BILL_TO, cardRate, gbp, money, quoteLines, tierDiscount, type QuoteData, type Rates } from "@/lib/storageBookingCore";
+import { downloadStorageQuotePDF } from "@/lib/storageQuotePdf";
 
 export type Options = {
   clients: { id: number; name: string; billingEmail: string | null }[];
@@ -81,6 +82,23 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
   const lines = f.startDate ? quoteLines({ startDate: f.startDate, minWeeks: n(f.minWeeks) || 1, depositWeeks: f.billTo === "client" ? n(f.depositWeeks) : 0, noticeWeeks: n(f.noticeWeeks), discountPct: discount }, m) : [];
   const client = options.clients.find(c => String(c.id) === f.clientId);
   const deals = options.deals.filter(d => !f.clientId || d.clientId === Number(f.clientId));
+
+  // The quote as it stands in the form, as a PDF (10 Dec 2026): before saving it's marked as a draft
+  const [pdfBusy, setPdfBusy] = useState(false);
+  async function quotePdf() {
+    const chosen = Object.entries(picked).map(([id, rate]) => ({ s: spaces.find(x => x.id === Number(id)), rate: n(rate) }));
+    if (!chosen.length || !f.startDate) { await alertDialog("Pick a space and a start date first."); return; }
+    const q: QuoteData = {
+      number: booking?.number ?? "DRAFT", status: booking && booking.status !== "pencil" ? booking.status : "quote", client: client?.name ?? (f.contactName.trim() || null), forWhat: f.forWhat.trim() || null,
+      startDate: new Date(`${f.startDate}T00:00:00Z`).toISOString(), minWeeks: n(f.minWeeks) || 1, discountPct: discount,
+      depositWeeks: f.billTo === "client" ? n(f.depositWeeks) : 0, noticeWeeks: n(f.noticeWeeks), staffRate: n(f.staffRate), minCallHours: r.minCallHours,
+      unloadStaff: n(f.unloadStaff), unloadHours: n(f.unloadHours), loadOutStaff: n(f.loadOutStaff), loadOutHours: n(f.loadOutHours), terms: r.terms,
+      acceptedAt: booking?.acceptedAt ?? null, acceptedBy: booking?.acceptedBy ?? null, quoteSentAt: booking?.quoteSentAt ?? null,
+      spaces: chosen.map(({ s, rate }) => ({ code: s?.code ?? "", kind: s?.kind ?? "", weeklyRate: rate, top: !!s?.stackedOnId })), canAccept: false,
+    };
+    setPdfBusy(true);
+    try { await downloadStorageQuotePDF(q); } finally { setPdfBusy(false); }
+  }
 
   const toggle = (s: SpaceRow) => setPicked(p => {
     const next = { ...p };
@@ -197,6 +215,7 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
         <Row a="Space" b={Object.keys(picked).length ? Object.keys(picked).map(id => { const s = spaces.find(x => x.id === Number(id)); return s ? `${s.code} · ${kindLabel(s.kind)}` : ""; }).join(", ") : "None picked"} />
         {lines.map(([a, b]) => <Row key={a} a={a} b={b} />)}
         <div className="flex flex-col gap-2 mt-3">
+          <button type="button" disabled={pdfBusy} onClick={() => void quotePdf()} className="px-3 py-2 rounded text-sm font-bold disabled:opacity-50" style={{ border: "1px solid #C9D2F0", color: "#C9D2F0" }}>{pdfBusy ? "Making the PDF…" : `↓ Quote PDF${booking ? "" : " (draft)"}`}</button>
           {booking ? (
             <button type="button" disabled={busy} onClick={() => void save("pencil")} className="px-3 py-2 rounded text-sm font-bold disabled:opacity-50" style={{ backgroundColor: "#C9D2F0", color: "#000C3B" }}>Save changes</button>
           ) : (<>

@@ -1090,3 +1090,100 @@ export async function exportSupplierRegisterXLSX(rows: SupplierExportRow[]) {
   ]);
   await saveXlsx(wb, `supplier-register-${londonToday()}.xlsx`);
 }
+
+// ── Calendar month (10 Dec 2026) ─────────────────────────────────────────────
+
+export type CalendarExportEvent = { title: string; production: string | null; type: string; startDate: string; endDate: string | null; color: string; evening?: boolean; matinee?: boolean };
+const CAL_TYPE: Record<string, string> = { key_date: "Key date", task: "Task", tour_stop: "Tour stop", performance: "Performance", crew: "Crew booked", meeting: "Meeting" };
+const hexRgb = (hex: string): [number, number, number] => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return [37, 99, 235];
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+/** One month of the Calendar page as a branded PDF: the month grid with each day's events in its show's
+ *  colour (starts in full, later days of a longer event marked "cont."), then the month's events as a list. */
+export async function exportCalendarMonthPDF(year: number, month: number, events: CalendarExportEvent[], showing: string) {
+  const logo = await fetchLogoAsset();
+  const monthName = new Date(year, month, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const doc = basePDF(`Calendar — ${monthName}`, undefined, logo);
+  const NAVY: [number, number, number] = [10, 25, 65];
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const days = new Date(year, month + 1, 0).getDate();
+  const first = (new Date(year, month, 1).getDay() + 6) % 7;
+  const start = `${year}-${pad(month + 1)}-01`, end = `${year}-${pad(month + 1)}-${pad(days)}`;
+  const inMonth = events.filter(e => e.startDate.slice(0, 10) <= end && (e.endDate ?? e.startDate).slice(0, 10) >= start)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title));
+  const today = londonToday();
+
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...NAVY);
+  doc.text(pdfText(monthName), 10, 32);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(90, 90, 110);
+  doc.text(pdfText(`${inMonth.length} event${inMonth.length === 1 ? "" : "s"}  ·  ${showing}  ·  Exported ${fmtDateTime(new Date().toISOString())}`), 10, 38);
+
+  const left = 10, top = 43, colW = 277 / 7, headH = 6;
+  const weeks = Math.ceil((first + days) / 7);
+  const rowH = (200 - top - headH) / weeks;
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d, i) => {
+    doc.setFillColor(...NAVY); doc.rect(left + i * colW, top, colW, headH, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255);
+    doc.text(d, left + i * colW + colW / 2, top + 4.1, { align: "center" });
+  });
+  const lineH = 3.9, maxLines = Math.max(1, Math.floor((rowH - 7) / lineH));
+  for (let cell = 0; cell < weeks * 7; cell++) {
+    const x = left + (cell % 7) * colW, y = top + headH + Math.floor(cell / 7) * rowH;
+    const day = cell - first + 1;
+    const real = day >= 1 && day <= days;
+    const ds = real ? `${year}-${pad(month + 1)}-${pad(day)}` : "";
+    doc.setDrawColor(221, 226, 238); doc.setLineWidth(0.2);
+    doc.setFillColor(...(real ? (cell % 7 >= 5 ? [248, 249, 252] : [255, 255, 255]) as [number, number, number] : [243, 244, 248] as [number, number, number]));
+    doc.rect(x, y, colW, rowH, "FD");
+    if (!real) continue;
+    if (ds === today) { doc.setDrawColor(...NAVY); doc.setLineWidth(0.6); doc.rect(x + 0.3, y + 0.3, colW - 0.6, rowH - 0.6); }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...NAVY);
+    doc.text(String(day), x + 1.8, y + 4.2);
+    const on = inMonth.filter(e => e.startDate.slice(0, 10) <= ds && (e.endDate ?? e.startDate).slice(0, 10) >= ds);
+    on.slice(0, on.length > maxLines ? maxLines - 1 : maxLines).forEach((e, k) => {
+      const ly = y + 6.2 + k * lineH;
+      const c = hexRgb(e.color);
+      const begins = e.startDate.slice(0, 10) === ds;
+      doc.setFillColor(...c); doc.rect(x + 1.5, ly, 0.9, 3.1, "F");
+      doc.setFont("helvetica", begins ? "bold" : "normal"); doc.setFontSize(6.6);
+      doc.setTextColor(...(begins ? [30, 30, 45] : [140, 145, 160]) as [number, number, number]);
+      const label = (begins ? "" : "cont. ") + (e.type === "performance" && e.evening === false && e.matinee ? "Matinee: " : "") + e.title;
+      const fit = doc.splitTextToSize(pdfText(label), colW - 4.5)[0] ?? "";
+      doc.text(fit, x + 3.2, ly + 2.4);
+    });
+    if (on.length > maxLines) {
+      doc.setFont("helvetica", "italic"); doc.setFontSize(6.6); doc.setTextColor(120, 125, 145);
+      doc.text(`+${on.length - (maxLines - 1)} more`, x + 3.2, y + 6.2 + (maxLines - 1) * lineH + 2.4);
+    }
+  }
+
+  // The month's events as a list, with dates, show and kind
+  if (inMonth.length) {
+    doc.addPage(); drawHeaderBar(doc, `Calendar — ${monthName}`, logo);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...NAVY);
+    doc.text(pdfText(`Everything in ${monthName}`), 10, 30);
+    const span = (e: CalendarExportEvent) => {
+      const s = e.startDate.slice(0, 10), t = (e.endDate ?? e.startDate).slice(0, 10);
+      return s === t ? fmtDate(s) : `${fmtDate(s)} to ${fmtDate(t)}`;
+    };
+    autoTable(doc, {
+      startY: 34,
+      head: [["", "When", "What", "Show", "Kind"]],
+      body: inMonth.map(e => ["", span(e), e.title, e.production ?? "", e.type === "performance" && e.evening === false && e.matinee ? "Matinee only" : CAL_TYPE[e.type] ?? e.type]),
+      theme: "grid",
+      styles: { fontSize: 8.5, cellPadding: 2, lineColor: [221, 226, 238], lineWidth: 0.2, textColor: [30, 30, 45] },
+      headStyles: { fillColor: NAVY, textColor: 255, fontStyle: "bold" },
+      alternateRowStyles: { fillColor: [246, 248, 252] },
+      columnStyles: { 0: { cellWidth: 4 }, 1: { cellWidth: 52 }, 2: { cellWidth: 110, fontStyle: "bold" }, 3: { cellWidth: 70 }, 4: { cellWidth: 41 } },
+      margin: { left: 10, right: 10, top: 26 },
+      didDrawCell: d => { if (d.section === "body" && d.column.index === 0) { doc.setFillColor(...hexRgb(inMonth[d.row.index].color)); doc.rect(d.cell.x, d.cell.y, d.cell.width, d.cell.height, "F"); } },
+      didDrawPage: d => { if (d.pageNumber > 2) drawHeaderBar(doc, `Calendar — ${monthName}`, logo); },
+    });
+  }
+  addFooters(doc);
+  doc.save(`calendar-${year}-${pad(month + 1)}.pdf`);
+}

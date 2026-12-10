@@ -1,5 +1,6 @@
 import { run } from "./lib.mjs";
 import { readSupplierCsv, planImport, nameKey } from "../lib/supplierImportCore.ts";
+import { lookAlikes } from "../lib/supplierName.ts";
 
 // Supplier import from a Sage 50 supplier list (10 Dec 2026). Reads the CSV by its headings, shows what it
 // would add, then adds only new suppliers. Its own ZZ suppliers are removed at the end. Emails are example.test.
@@ -35,6 +36,8 @@ export default () => run("supplier-import", async ({ db, users, login, results }
 
   // ── Matching the register ───────────────────────────────────────────────
   ok(nameKey("Smith & Sons Ltd") === nameKey("smith and sons limited"), "names match ignoring Ltd/Limited, & and case");
+  const reg = [{ id: 1, name: "Smith & Sons Ltd" }, { id: 2, name: "Other Co" }];
+  ok(lookAlikes("smith and sons limited", reg).map(x => x.id).join() === "1" && lookAlikes("Smith & Sons", reg, 1).length === 0 && lookAlikes("Ltd", reg).length === 0, "adding by hand warns of a look-alike, but not about itself or a near-empty name");
   const plan = planImport(r.rows, [{ id: 1, name: "Somebody Else", accountRef: `ZZB${tag}` }]);
   ok(plan.add.length === 1 && plan.add[0].accountRef === `ZZA${tag}`, "new suppliers are kept to add");
   ok(plan.already.some(a => a.by === "code" && a.name.startsWith("ZZ Import Lighting")), "one with the same Sage code is already in the register");
@@ -78,6 +81,13 @@ export default () => run("supplier-import", async ({ db, users, login, results }
       ok((await f("/api/suppliers", { method: "POST", body: JSON.stringify({ name: `ZZ Import Freelancer ${tag}` }) })).status === 403, "freelancers can see the register but can't add to it");
       ok((await put(f, made2.id, { name: "ZZ Import hacked", category: "other" })).status === 403 && (await f(`/api/suppliers/${made2.id}`, { method: "DELETE" })).status === 403, "...or change or delete a supplier");
       ok((await f("/api/suppliers")).status === 200, "freelancers can still read it");
+
+      // Setting the category of several at once
+      const cat = (who, body) => who("/api/suppliers/category", { method: "POST", body: JSON.stringify(body) });
+      res = await cat(m2, { ids: [made2.id], category: "transport" });
+      ok(res.status === 200 && (await json(res)).updated === 1 && (await db.supplier.findUnique({ where: { id: made2.id } })).category === "transport", "staff with Suppliers can set the category of ticked suppliers");
+      ok((await cat(m2, { ids: [made2.id], category: "nonsense" })).status === 400 && (await cat(m2, { ids: [], category: "other" })).status === 400, "it needs a real category and at least one supplier");
+      ok((await cat(f, { ids: [made2.id], category: "other" })).status === 403, "freelancers can't");
     } finally { await db.user.update({ where: { id: member.id }, data: { permissions: keep } }); }
   } finally {
     await db.supplier.deleteMany({ where: { AND: [{ name: { startsWith: "ZZ Import " } }, { name: { contains: tag } }] } });

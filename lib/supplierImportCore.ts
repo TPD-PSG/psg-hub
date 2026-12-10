@@ -3,6 +3,7 @@
 // new and which are already in the Supplier register. No database here, so the tests can load it.
 import { parseCsv } from "./teamtrackImportCore.ts";
 import { cleanAccountRef, ACCOUNT_REF_MAX } from "./sageCore.ts";
+import { nameKey } from "./supplierName.ts";
 
 export const IMPORT_MAX_ROWS = 2000;
 
@@ -81,7 +82,7 @@ export function readSupplierCsv(text: string): ReadResult {
   };
 }
 
-export const nameKey = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/\b(ltd|limited|plc|llp|the)\b/g, "").replace(/[^a-z0-9]/g, "");
+export { nameKey };
 
 /** Splits the rows into new suppliers and ones already in the register (same Sage code, or same name
  *  ignoring case, "Ltd"/"Limited", "&"/"and" and punctuation). Repeats within the file are skipped too. */

@@ -6,6 +6,7 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import NominalSelect from "@/components/NominalSelect";
 import SupplierImport from "./SupplierImport";
 import { canEditSuppliers } from "@/lib/permissions";
+import { lookAlikes } from "@/lib/supplierName";
 
 export type Supplier = {
   id: number; name: string; category: string;
@@ -63,6 +64,11 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
   const [form, setForm] = useState<Omit<Supplier, "id">>(BLANK);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false); // Sage import (10 Dec 2026)
+  // Ticking several to set their category at once (10 Dec 2026): imported suppliers arrive as "Other"
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [bulkCat, setBulkCat] = useState("equipment");
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   async function load() {
     const r = await fetch("/api/suppliers");
@@ -110,6 +116,19 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
     await fetch(`/api/suppliers/${id}`, { method: "DELETE" });
     setSuppliers(s => s.filter(x => x.id !== id));
   }
+
+  async function applyCategory() {
+    if (!picked.size) return;
+    setBulkBusy(true);
+    try {
+      const r = await fetch("/api/suppliers/category", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...picked], category: bulkCat }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { await alertDialog(d.error ?? "That didn't work. Try again."); return; }
+      setSuppliers(list => list.map(x => (picked.has(x.id) ? { ...x, category: bulkCat } : x)));
+      setPicked(new Set());
+    } finally { setBulkBusy(false); }
+  }
+  const togglePick = (id: number) => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   // Download the register (10 Dec 2026): what the filter and search show, A-Z
   const [exporting, setExporting] = useState(false);
@@ -169,6 +188,15 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
             <div>
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Name *</label>
               <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className={inp} style={inpStyle} placeholder="Supplier name" />
+              {/* Already have this one? (10 Dec 2026): warns, doesn't stop you */}
+              {(() => {
+                const same = lookAlikes(form.name, suppliers, editing?.id);
+                return same.length > 0 ? (
+                  <p className="text-xs mt-1" role="status" style={{ color: "#fbbf24" }}>
+                    Already in the register: {same.slice(0, 3).map(x => x.name).join(", ")}{same.length > 3 ? ` and ${same.length - 3} more` : ""}. Check it isn&apos;t the same supplier.
+                  </p>
+                ) : null;
+              })()}
             </div>
             <div>
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Category</label>
@@ -245,12 +273,36 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
           ))}
         </div>
         <div className="flex gap-1.5 sm:ml-auto">
+          {canEdit && (
+            <button type="button" onClick={() => { setPicking(v => !v); setPicked(new Set()); }} aria-pressed={picking}
+              className="px-3 py-1.5 rounded-lg text-xs border hover:bg-white/5" style={{ borderColor: picking ? "var(--psg-blue)" : "var(--psg-card-border)", color: picking ? "white" : "var(--psg-muted)" }}>
+              {picking ? "Done" : "Set categories"}
+            </button>
+          )}
           <button type="button" onClick={() => void download("pdf")} disabled={exporting || visible.length === 0} title="Download what's shown as a PDF"
             className="px-3 py-1.5 rounded-lg text-xs border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ PDF</button>
           <button type="button" onClick={() => void download("xlsx")} disabled={exporting || visible.length === 0} title="Download what's shown as a spreadsheet"
             className="px-3 py-1.5 rounded-lg text-xs border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ XLSX</button>
         </div>
       </div>
+
+      {picking && (
+        <div className="sticky top-2 z-20 rounded-xl border px-4 py-3 flex flex-wrap items-center gap-3 text-sm" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-blue)" }}>
+          <span className="text-white font-medium">{picked.size} ticked</span>
+          <button type="button" className="text-xs underline" style={{ color: "var(--psg-muted)" }} onClick={() => setPicked(new Set(visible.map(x => x.id)))}>Tick all {visible.length} shown</button>
+          {picked.size > 0 && <button type="button" className="text-xs underline" style={{ color: "var(--psg-muted)" }} onClick={() => setPicked(new Set())}>Clear</button>}
+          <span className="sm:ml-auto flex items-center gap-2">
+            <label htmlFor="bulk-cat" className="text-xs" style={{ color: "var(--psg-muted)" }}>Set category to</label>
+            <select id="bulk-cat" value={bulkCat} onChange={e => setBulkCat(e.target.value)} className="rounded-lg px-2 py-1.5 text-sm text-white border" style={inpStyle}>
+              {CATEGORIES.filter(c => c.key !== "all").map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+            </select>
+            <button type="button" disabled={!picked.size || bulkBusy} onClick={() => void applyCategory()}
+              className="px-3 py-1.5 rounded-lg text-sm font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>
+              {bulkBusy ? "Saving…" : `Set ${picked.size || ""} ${picked.size === 1 ? "supplier" : "suppliers"}`.replace("  ", " ")}
+            </button>
+          </span>
+        </div>
+      )}
 
       {/* Supplier cards */}
       {visible.length === 0 ? (
@@ -264,13 +316,16 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
           {visible.map(s => (
             <div key={s.id} className="rounded-xl border p-5 flex flex-col gap-3" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
               <div className="flex items-start justify-between gap-2">
+                {picking && (
+                  <input type="checkbox" className="mt-1 shrink-0" checked={picked.has(s.id)} onChange={() => togglePick(s.id)} aria-label={`Tick ${s.name}`} />
+                )}
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold text-white truncate">{s.name}</h3>
                   <span className={`inline-block mt-1 text-xs px-2 py-0.5 rounded-full ${CAT_COLORS[s.category] ?? CAT_COLORS.other}`}>
                     {CATEGORIES.find(c => c.key === s.category)?.label ?? s.category}
                   </span>
                 </div>
-                {canEdit && (
+                {canEdit && !picking && (
                   <div className="flex gap-1 shrink-0">
                     <button onClick={() => startEdit(s)} className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>
                     {role === "admin" && <button onClick={() => del(s.id)} className="text-xs px-2 py-1 rounded border border-red-900/40 text-red-400 hover:bg-red-900/20 transition-colors">Del</button>}

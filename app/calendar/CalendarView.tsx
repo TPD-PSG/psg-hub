@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { alertDialog } from "@/components/Dialogs";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -128,6 +129,7 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
+  const [exportingMonth, setExportingMonth] = useState(false);
   const [events, setEvents] = useState<CalEvent[]>(initial?.events ?? []);
   const [assignments, setAssignments] = useState<StaffAssignment[]>(initial?.assignments ?? []);
   const [allProductions, setAllProductions] = useState<ProductionSummary[]>(((initial?.productions ?? []) as ProdRow[]).map(toSummary));
@@ -217,6 +219,20 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
           <button onClick={() => { setYear(today.getFullYear()); setMonth(today.getMonth()); }}
             className="text-xs px-3 py-1 rounded border hover:bg-white/5 transition-colors ml-2"
             style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Today</button>
+          {/* 10 Dec 2026: the month as a branded PDF, with whatever the filters show */}
+          <button type="button" disabled={exportingMonth} title={`Download ${MONTHS[month]} ${year} as a PDF`}
+            onClick={async () => {
+              setExportingMonth(true);
+              try {
+                const { exportCalendarMonthPDF } = await import("@/lib/exports");
+                const filtered = hiddenProdIds.size > 0 || hiddenTypeKeys.size > 0;
+                await exportCalendarMonthPDF(year, month, filteredEvents.map(e => ({ title: e.title, production: e.production, type: e.type, startDate: e.startDate, endDate: e.endDate, color: e.color, evening: e.evening, matinee: e.matinee })),
+                  filtered ? "Some shows or kinds hidden by the filters" : "Every show");
+              } catch { await alertDialog("Couldn't make the PDF. Try again."); }
+              finally { setExportingMonth(false); }
+            }}
+            className="text-xs px-3 py-1 rounded border hover:bg-white/5 transition-colors disabled:opacity-50"
+            style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ PDF</button>
         </div>
 
         {view === "month" ? (

@@ -1,5 +1,19 @@
 [
  {
+  "key": "calendar-month-pdf",
+  "shippedAt": "2026-12-11T12:30:00Z",
+  "area": "productions",
+  "title": "Download a month from the Calendar",
+  "summary": "The Calendar page has a PDF button beside Today: the month as a grid with each day's events in their show's colour, then everything in that month as a list. It follows your filters, so hide shows or kinds first if you only want some."
+ },
+ {
+  "key": "suppliers-set-categories-and-lookalikes",
+  "shippedAt": "2026-12-11T11:30:00Z",
+  "area": "finance",
+  "title": "Set categories for many suppliers at once",
+  "summary": "On the Supplier register, Set categories lets you tick suppliers (or tick all shown) and give them one category, handy after a Sage import where everything arrives as Other. Adding a supplier by hand now warns if one with the same name is already there (Ltd and Limited, & and and, count as the same)."
+ },
+ {
   "key": "supplier-register-download-coster-fix",
   "shippedAt": "2026-12-11T10:30:00Z",
   "area": "finance",

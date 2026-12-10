@@ -72,7 +72,7 @@ async function feedItems(via: "indeed" | "linkedin"): Promise<FeedItem[]> {
     const base = (tws ? SITE.TWS() : SITE.PSG()).replace(/\/+$/, "");
     return {
       slug: j.slug, title: j.title, company: j.company.name, code: j.company.code, location: j.location, employmentType: j.employmentType, salary: j.salary,
-      advert: j.advert, postedAt: j.postedAt, closingDate: j.closingDate, url: `${base}/${tws ? "jobs" : "careers"}/${j.slug}?via=${via}`,
+      advert: j.advert, postedAt: j.postedAt, closingDate: j.closingDate, url: `${base}/careers/${j.slug}?via=${via}`,
     };
   });
 }

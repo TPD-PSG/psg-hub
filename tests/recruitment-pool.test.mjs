@@ -48,7 +48,7 @@ export default () => run("recruitment-pool", async ({ db, users, login, results 
     const live = await db.recJob.findUnique({ where: { id: liveId } });
     r = await fetch(`${BASE}/api/careers/indeed.xml`);
     const ind = await r.text();
-    ok(r.status === 200 && (r.headers.get("content-type") ?? "").includes("xml") && ind.includes("ZZ Pool scenic carpenter") && ind.includes(`/jobs/${live.slug}?via=indeed`) && !ind.includes("ZZ Pool draft job"), "Indeed's feed: public, published jobs only, linking to the TWS jobs page with ?via=indeed");
+    ok(r.status === 200 && (r.headers.get("content-type") ?? "").includes("xml") && ind.includes("ZZ Pool scenic carpenter") && ind.includes(`/careers/${live.slug}?via=indeed`) && !ind.includes("ZZ Pool draft job"), "Indeed's feed: public, published jobs only, linking to the TWS careers page with ?via=indeed");
     const lin = await (await fetch(`${BASE}/api/careers/linkedin.xml`)).text();
     ok(lin.includes(`?via=linkedin`) && lin.includes("FULL_TIME") && !lin.includes("ZZ Pool draft job"), "LinkedIn's feed too");
     const fd = new FormData();

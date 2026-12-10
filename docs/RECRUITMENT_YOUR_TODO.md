@@ -12,7 +12,7 @@ Things the Hub can't do for you. Tick them off as you go.
   - `CAREERS_REVALIDATE_URLS`: `https://production-solutions.group/api/careers/revalidate,https://www.workshop-stoke.co.uk/api/careers/revalidate`
   - `CAREERS_REVALIDATE_SECRET`: a long random value. Keep it in 1Password ("Live systems: keys").
 - [ ] In each website's Railway service, add `CAREERS_REVALIDATE_SECRET` with the same value. Without it, the pages still update within 10 minutes.
-- [ ] Say "push it" for the two websites (psg-website and tws-website). Their careers links now go to /careers and /jobs instead of Sage HR.
+- [ ] Say "push it" for the two websites (psg-website and tws-website). Their careers links now go to /careers on both sites instead of Sage HR (old TWS /jobs links redirect). Done 10 Dec.
 - [ ] Tell me the TWS freelancer join form address. Until then, the TWS yellow band links to the Hub's /join-freelancers form.
 - [ ] Once live: publish a test job, check it shows on both websites, apply with a CV, and check the application lands on the job in the Hub. Then close the test job.
 

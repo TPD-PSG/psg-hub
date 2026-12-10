@@ -210,3 +210,77 @@ export function checkFiles(form: ApplyForm, files: IncomingFile[]): string | nul
 /** A job as the careers pages show it (only published, open, approved and not past its closing date). */
 export const onCareersPages = (j: { status: string; approval: string; visibility: string; closingDate: Date | null }, now = new Date()) =>
   j.status === "open" && j.approval === "approved" && j.visibility === "published" && (!j.closingDate || daysTo(j.closingDate, now) >= 0);
+
+// ── Stage 3: the applicants board ─────────────────────────────────────────────────────────────
+
+export type StageKey = (typeof DEFAULT_STAGES)[number]["key"];
+export const isStage = (s: unknown): s is StageKey => DEFAULT_STAGES.some(x => x.key === s);
+export const stageLabel = (s: string) => DEFAULT_STAGES.find(x => x.key === s)?.label ?? s;
+/** New and Hired can't be switched off: every applicant starts at New and ends at Hired. */
+export const FIXED_STAGES: readonly StageKey[] = ["new", "hired"];
+
+/** The stages switched off for a job (unknown keys and the two fixed ones dropped). */
+export function parseStagesOff(raw: string | null | undefined): StageKey[] {
+  let list: unknown = [];
+  try { list = JSON.parse(raw || "[]"); } catch { list = []; }
+  return Array.isArray(list) ? [...new Set(list.filter(isStage).filter(s => !FIXED_STAGES.includes(s)))] : [];
+}
+
+/** The job's stages in the fixed order, with whether each is switched on. */
+export function jobStages(raw: string | null | undefined) {
+  const off = parseStagesOff(raw);
+  return DEFAULT_STAGES.map(s => ({ key: s.key as StageKey, label: s.label, on: !off.includes(s.key), fixed: FIXED_STAGES.includes(s.key) }));
+}
+
+/** Why the stages can't be switched off as asked, or null. A stage with applicants in it stays on. */
+export function stagesOffError(want: StageKey[], inUse: Set<string>): string | null {
+  const fixed = want.find(s => FIXED_STAGES.includes(s));
+  if (fixed) return `${stageLabel(fixed)} can't be switched off`;
+  const busy = want.find(s => inUse.has(s));
+  return busy ? `${stageLabel(busy)} has applicants in it: move them first` : null;
+}
+
+export const DISQUALIFY_REASONS = [
+  "Not enough experience", "Skills don't match the job", "Salary expectations", "Location or travel", "Didn't attend",
+  "Withdrew their application", "Another candidate chosen", "Didn't pass the practical task", "References", "Other",
+] as const;
+
+export const APPLICANT_STATUS = ["active", "disqualified", "hired", "withdrawn"] as const;
+export const STATUS_LABEL: Record<string, string> = { active: "In progress", disqualified: "Disqualified", hired: "Hired", withdrawn: "Withdrawn" };
+
+/** Fill an email template's {first_name}, {name}, {job_title} and {company}. Unknown {words} stay as they are. */
+export function fillTemplate(text: string, v: { name: string; jobTitle: string; company: string }) {
+  const vars: Record<string, string> = { first_name: v.name.trim().split(/\s+/)[0] ?? "", name: v.name.trim(), job_title: v.jobTitle, company: v.company };
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
+}
+
+/** Plain text (as typed in a template) to simple email HTML: paragraphs and line breaks, escaped. */
+export function textToHtml(text: string) {
+  const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  return text.trim().split(/\n\s*\n/).map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+}
+
+export type ApplicantFilters = { job: number | null; stage: string | null; source: string | null; status: string | null; consent: string | null; from: Date | null; to: Date | null; q: string | null };
+
+/** The applicants list's filters from the address (?job=&stage=&source=&status=&consent=&from=&to=&q=). */
+export function parseApplicantFilters(p: URLSearchParams): ApplicantFilters {
+  const day = (s: string | null, end = false) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T${end ? "23:59:59.999" : "00:00:00"}Z`) : null);
+  const job = Number(p.get("job"));
+  const pick = <T extends string>(v: string | null, list: readonly T[]) => (v && list.includes(v as T) ? v : null);
+  return {
+    job: Number.isInteger(job) && job > 0 ? job : null,
+    stage: pick(p.get("stage"), DEFAULT_STAGES.map(s => s.key)),
+    source: pick(p.get("source"), Object.keys(SOURCES)),
+    status: pick(p.get("status"), APPLICANT_STATUS),
+    consent: pick(p.get("consent"), ["job", "any"] as const),
+    from: day(p.get("from")), to: day(p.get("to"), true),
+    q: (p.get("q") ?? "").trim().slice(0, 100) || null,
+  };
+}
+
+/** One CSV cell: quoted when needed, and a leading = + - @ made harmless for spreadsheets. */
+export function csvCell(v: unknown) {
+  let s = v == null ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}

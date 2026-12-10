@@ -72,6 +72,7 @@ export async function applyToJob(slug: string, fields: Record<string, unknown>, 
       // Talent pool: kept 12 months from today unless they agree again (stage 6 deletes on the rules)
       deleteAfter: a.consent === "any" ? new Date(Date.now() + 365 * 86400e3) : null,
       files: { create: saved },
+      events: { create: { kind: "applied", toStage: "new", text: `Applied through the ${source === "tws_site" ? "TWS" : source === "psg_site" ? "Production Solutions Group" : "Hub"} careers page` } },
     },
     select: { id: true },
   });

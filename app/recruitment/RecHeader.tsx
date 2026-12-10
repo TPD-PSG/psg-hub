@@ -7,6 +7,7 @@ import Link from "next/link";
 export const REC_PAGES = [
   { href: "/recruitment", label: "Overview" },
   { href: "/recruitment/jobs", label: "Jobs" },
+  { href: "/recruitment/applicants", label: "Applicants" },
   { href: "/recruitment/settings", label: "Templates and approvers" },
 ];
 

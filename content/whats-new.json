@@ -1,5 +1,13 @@
 [
  {
+   "key": "recruitment-board",
+   "shippedAt": "2026-12-12T14:00:00Z",
+   "area": "hub",
+   "title": "Recruitment: an applicants board for each job",
+   "summary": "Each job now has an applicants board with a column for each stage, using the same 10 stages as Sage. Drag a card to move someone, or tick several to move, email or disqualify them together. Disqualifying asks for a reason and lets you pick the email to send, or none. You can switch off the stages a job doesn't need, add someone by hand with their CV, and see everything that has happened to an applicant. A new Applicants page lists everyone across all jobs, with filters and an export to Excel. Admins set up the emails in Templates and approvers.",
+   "access": "staff"
+ },
+ {
    "key": "recruitment-apply",
    "shippedAt": "2026-12-12T13:00:00Z",
    "area": "hub",

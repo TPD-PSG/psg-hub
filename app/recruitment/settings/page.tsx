@@ -2,6 +2,7 @@
 import { serverApi } from "@/lib/serverApi";
 import RecHeader from "../RecHeader";
 import RecSettingsView from "./RecSettingsView";
+import EmailTemplatesPanel from "./EmailTemplatesPanel";
 import type { RecSettings } from "@/lib/recruitment";
 
 export const metadata = { title: "Templates and approvers · Recruitment · PSG Hub" };
@@ -12,7 +13,7 @@ export default async function RecSettingsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-5">
       <RecHeader on="/recruitment/settings" company={null} companies={[]} filter={false} />
-      {ok ? <RecSettingsView data={data} /> : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Recruitment is for Hub staff.</p>}
+      {ok ? <><RecSettingsView data={data} /><EmailTemplatesPanel admin={data.admin} companies={data.companies.map(c => ({ id: c.id, name: c.name }))} /></> : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Recruitment is for Hub staff.</p>}
     </div>
   );
 }

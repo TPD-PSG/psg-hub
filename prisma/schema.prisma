@@ -7102,6 +7102,8 @@ model RecJob {
   applyForm      String?
   postedAt       DateTime?
   applicants     RecApplicant[]
+  // Stage 3: stages switched off for this job (JSON list of keys). The order never changes.
+  stagesOff      String     @default("[]")
 
   @@index([companyId, status])
 }
@@ -7139,6 +7141,12 @@ model RecApplicant {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   files       RecApplicantFile[]
+  // Stage 3: when they reached their stage, why they were disqualified, who added them by hand, the log
+  stageAt     DateTime @default(now())
+  disqualifyReason String?
+  disqualifiedAt   DateTime?
+  addedById   Int?
+  events      RecApplicantEvent[]
 
   @@index([jobId, stage])
   @@index([email])
@@ -7157,4 +7165,33 @@ model RecApplicantFile {
   createdAt   DateTime     @default(now())
 
   @@index([applicantId])
+}
+
+// Recruitment stage 3: everything that happens to an applicant (applied, moved, disqualified,
+// emailed…), so every move is logged.
+model RecApplicantEvent {
+  id          Int          @id @default(autoincrement())
+  applicantId Int
+  applicant   RecApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  at          DateTime     @default(now())
+  userId      Int?
+  kind        String // applied | added | moved | disqualified | requalified | emailed
+  fromStage   String?
+  toStage     String?
+  text        String
+
+  @@index([applicantId, at])
+}
+
+// Recruitment stage 3: emails to applicants (disqualify emails and general ones), per company or shared.
+// {first_name}, {name}, {job_title} and {company} are filled in when sent.
+model RecEmailTemplate {
+  id        Int      @id @default(autoincrement())
+  companyId Int? // null = both companies
+  kind      String   @default("general") // disqualify | general
+  name      String
+  subject   String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

@@ -3,7 +3,7 @@ title: PSG Storage: the yard and Unit 2
 summary: The site map, storage bookings and quotes, deposits, checking items in and out, the monthly billing run, TWS requests and the client's own login
 section: Company
 order: 9
-paths: /storage, /storage/*, /my-storage, /storage-quote/*
+paths: /storage, /storage/bookings, /storage/bookings/*, /storage/items, /storage/items/*, /storage/requests, /storage/tws, /storage/billing, /storage/rates, /storage/spaces/*, /storage/labels, /my-storage, /storage-quote/*
 ---
 **[Download it as a PDF to print or send](/guides/psg-storage-guide.pdf)** (6 pages, A4).
 

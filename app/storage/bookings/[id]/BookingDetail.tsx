@@ -8,14 +8,18 @@ import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { isKind, KINDS, type SpaceRow } from "@/lib/storageCore";
-import { ACTION_LABEL, actionsFor, depositState, gbp, mustClearBy, quoteData, quoteLines, quoteMoney, STATUS_LABEL, type Rates } from "@/lib/storageBookingCore";
+import { CHARGE_LABEL, type ChargeState } from "@/lib/storageBillingCore";
+import { ACTION_LABEL, actionsFor, BILL_TO, type BillTo, depositState, gbp, mustClearBy, quoteData, quoteLines, quoteMoney, STATUS_LABEL, type Rates } from "@/lib/storageBookingCore";
 import { downloadStorageQuotePDF } from "@/lib/storageQuotePdf";
 import BookingForm, { card, inp, muted, Row, send, type BookingRow, type Options } from "../BookingForm";
 import { STATUS_TONE } from "../BookingsList";
 import StorageTabs from "../../StorageTabs";
 import BookingItems from "./BookingItems";
 
-export default function BookingDetail({ initial, spaces, options }: { initial: { booking: BookingRow; rates: Rates; clashes: string[]; canEdit: boolean }; spaces: SpaceRow[]; options: Options }) {
+type ChargeRow = { id: number; kind: string; description: string; amount: number; month: string; label: string; invoiceId: number | null; number: string | null; state: ChargeState };
+const STATE_TONE: Record<ChargeState, string> = { finance: "#C9D2F0", invoiced: "#C9D2F0", paid: "#7FE0A8", overdue: "#FFB4A8", void: "#7F8BC2", recharged: "#C9D2F0" };
+
+export default function BookingDetail({ initial, spaces, options }: { initial: { booking: BookingRow; rates: Rates; clashes: string[]; canEdit: boolean; charges?: ChargeRow[] }; spaces: SpaceRow[]; options: Options }) {
   const router = useRouter();
   const [b, setB] = useState(initial.booking);
   const [editing, setEditing] = useState(false);
@@ -98,6 +102,7 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
 
           <section className="rounded-lg border p-4 flex flex-col gap-1" style={card} aria-label="Booking">
             <h2 className="text-base font-bold text-white m-0 mb-1">Booking</h2>
+            {b.billTo !== "client" && <Row a="Who pays" b={BILL_TO[b.billTo as BillTo] ?? b.billTo} />}
             <Row a="Client" b={b.client ? <Link href={`/bd/clients/${b.client.id}`} style={{ color: "#C9D2F0" }}>{b.client.name}</Link> : b.contactName ?? "—"} />
             {b.opportunity && <Row a="Won deal" b={b.opportunity.title} />}
             {b.production && <Row a="Production" b={<Link href={`/productions/${b.production.id}`} style={{ color: "#C9D2F0" }}>{b.production.name}</Link>} />}
@@ -132,6 +137,20 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
                 <Row a="Invoice" b={<Link href="/finance" style={{ color: "#C9D2F0" }}>{inv.number ?? "Draft in Finance"}</Link>} />
                 <Row a="Invoice status" b={`${inv.voidedAt ? "Void" : inv.status.charAt(0).toUpperCase() + inv.status.slice(1)} · ${gbp(Math.round(inv.paidAmount * 100) / 100)} of ${gbp(Math.round(invTotal * 100) / 100)} paid`} />
               </>) : dep.needed && <p className="text-xs m-0 mt-1" style={muted}>No deposit invoice: it was confirmed before deposits went to Finance, or it came to £0.</p>}
+            </section>
+          )}
+
+          {["live", "ending", "ended"].includes(b.status) && (
+            <section className="rounded-lg border p-4 flex flex-col gap-1" style={card} aria-label="Billing">
+              <div className="flex justify-between items-center gap-2 mb-1"><h2 className="text-base font-bold text-white m-0">Billing</h2><Link href="/storage/billing" className="text-xs font-bold" style={{ color: "#C9D2F0" }}>Billing run →</Link></div>
+              {b.billTo === "rentals" ? <p className="text-sm m-0" style={muted}>Our own use: never charged.</p>
+                : !initial.charges?.length ? <p className="text-sm m-0" style={muted}>Nothing billed in a run yet. {b.billTo === "tws" ? "TWS is recharged in the monthly run." : "Once the deposit has been used, the weekly fee is billed in the monthly run."}</p>
+                : initial.charges.map(c => (
+                  <div key={c.id} className="flex justify-between gap-3 py-1 text-sm" style={{ borderTop: "1px solid var(--psg-card-border)" }}>
+                    <span style={{ minWidth: 0 }}><span style={muted}>{c.label} · </span>{c.description}</span>
+                    <span className="text-right whitespace-nowrap"><strong className="text-white">{gbp(c.amount)}</strong><br /><span className="text-xs font-bold" style={{ color: STATE_TONE[c.state] }}>{CHARGE_LABEL[c.state]}{c.number ? ` · ${c.number}` : ""}</span></span>
+                  </div>
+                ))}
             </section>
           )}
 

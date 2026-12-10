@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { alertDialog } from "@/components/Dialogs";
 import { isKind, KINDS, type SpaceRow } from "@/lib/storageCore";
-import { cardRate, gbp, money, quoteLines, tierDiscount, type Rates } from "@/lib/storageBookingCore";
+import { BILL_TO, cardRate, gbp, money, quoteLines, tierDiscount, type Rates } from "@/lib/storageBookingCore";
 
 export type Options = {
   clients: { id: number; name: string; billingEmail: string | null }[];
@@ -21,7 +21,7 @@ export type BookingRow = {
   depositWeeks: number; noticeWeeks: number; staffRate: number; unloadStaff: number; unloadHours: number; loadOutStaff: number; loadOutHours: number;
   notes: string | null; quoteSentAt: string | null; acceptedAt: string | null; acceptedBy: string | null; confirmedAt: string | null; liveAt: string | null;
   noticeGivenAt: string | null; endDate: string | null; createdAt: string; quoteToken?: string | null;
-  depositClearedAt: string | null; depositClearedBy: string | null; depositWarnedAt: string | null;
+  depositClearedAt: string | null; depositClearedBy: string | null; depositWarnedAt: string | null; billTo: string;
   depositInvoice: { id: number; number: string | null; status: string; netAmount: number; vatAmount: number; paidAmount: number; paidAt: string | null; dueDate: string | null; voidedAt: string | null } | null;
   client: { id: number; name: string; billingEmail: string | null } | null; opportunity: { id: number; title: string } | null;
   production: { id: number; name: string } | null; createdBy: { id: number; name: string } | null;
@@ -50,6 +50,7 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
   const r = options.rates;
   const deal0 = presetDeal ? options.deals.find(d => d.id === presetDeal) : undefined;
   const [f, setF] = useState(() => ({
+    billTo: booking?.billTo ?? "client",
     clientId: String(booking?.clientId ?? deal0?.clientId ?? ""),
     opportunityId: String(booking?.opportunityId ?? deal0?.id ?? ""),
     productionId: String(booking?.productionId ?? ""),
@@ -74,10 +75,10 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
   const autoDiscount = tierDiscount(n(f.minWeeks), r.tiers);
   const discount = f.discountPct.trim() === "" ? autoDiscount : n(f.discountPct);
   const m = useMemo(() => money({
-    rates: Object.values(picked).map(n), discountPct: discount, minWeeks: n(f.minWeeks), depositWeeks: n(f.depositWeeks), staffRate: n(f.staffRate),
+    rates: Object.values(picked).map(n), discountPct: discount, minWeeks: n(f.minWeeks), depositWeeks: f.billTo === "client" ? n(f.depositWeeks) : 0, staffRate: n(f.staffRate),
     minCallHours: r.minCallHours, unloadStaff: n(f.unloadStaff), unloadHours: n(f.unloadHours), loadOutStaff: n(f.loadOutStaff), loadOutHours: n(f.loadOutHours),
   }), [picked, discount, f, r.minCallHours]);
-  const lines = f.startDate ? quoteLines({ startDate: f.startDate, minWeeks: n(f.minWeeks) || 1, depositWeeks: n(f.depositWeeks), noticeWeeks: n(f.noticeWeeks), discountPct: discount }, m) : [];
+  const lines = f.startDate ? quoteLines({ startDate: f.startDate, minWeeks: n(f.minWeeks) || 1, depositWeeks: f.billTo === "client" ? n(f.depositWeeks) : 0, noticeWeeks: n(f.noticeWeeks), discountPct: discount }, m) : [];
   const client = options.clients.find(c => String(c.id) === f.clientId);
   const deals = options.deals.filter(d => !f.clientId || d.clientId === Number(f.clientId));
 
@@ -88,6 +89,7 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
   });
 
   const body = () => ({
+    billTo: f.billTo,
     clientId: f.clientId || null, opportunityId: f.opportunityId || null, productionId: f.productionId || null,
     contactName: f.contactName, contactEmail: f.contactEmail, forWhat: f.forWhat, startDate: f.startDate, minWeeks: f.minWeeks,
     depositWeeks: f.depositWeeks, noticeWeeks: f.noticeWeeks, discountPct: String(discount), staffRate: f.staffRate,
@@ -115,6 +117,12 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
     <div className="grid gap-4 items-start" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
       <section className="rounded-lg border p-4 flex flex-col gap-3" style={card} aria-label="Client and space">
         <h2 className="text-base font-bold text-white m-0">Client</h2>
+        <label className={lbl} style={muted}>Who pays
+          <select value={f.billTo} onChange={set("billTo")} style={inp}>
+            {Object.entries(BILL_TO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+        {f.billTo !== "client" && <p className="text-xs m-0" style={muted}>{f.billTo === "tws" ? "No deposit. Each month's run recharges TWS at the internal rate (Storage › Rates), not an invoice." : "No deposit and no charge: it shows as our own use."}</p>}
         <label className={lbl} style={muted}>Client
           <select value={f.clientId} onChange={e => setF(p => ({ ...p, clientId: e.target.value, opportunityId: "" }))} style={inp}>
             <option value="">Not on the client list</option>
@@ -164,7 +172,7 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
         <div className="grid grid-cols-2 gap-2">
           <label className={lbl} style={muted}>Goes in<input type="date" value={f.startDate} onChange={set("startDate")} style={inp} /></label>
           <label className={lbl} style={muted}>Minimum term (weeks)<input inputMode="numeric" value={f.minWeeks} onChange={set("minWeeks")} style={inp} /></label>
-          <label className={lbl} style={muted}>Deposit: weeks upfront<input inputMode="numeric" value={f.depositWeeks} onChange={set("depositWeeks")} style={inp} placeholder="usually 8 to 12" /></label>
+          {f.billTo === "client" && <label className={lbl} style={muted}>Deposit: weeks upfront<input inputMode="numeric" value={f.depositWeeks} onChange={set("depositWeeks")} style={inp} placeholder="usually 8 to 12" /></label>}
           <label className={lbl} style={muted}>Notice after the term (weeks)<input inputMode="numeric" value={f.noticeWeeks} onChange={set("noticeWeeks")} style={inp} /></label>
           <label className={lbl} style={muted}>Long-term discount %<input inputMode="decimal" value={f.discountPct} onChange={set("discountPct")} style={inp} placeholder={`${autoDiscount} (from the rates)`} /></label>
           <label className={lbl} style={muted}>Staff rate (£ an hour)<input inputMode="decimal" value={f.staffRate} onChange={set("staffRate")} style={inp} /></label>

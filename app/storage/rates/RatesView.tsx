@@ -9,6 +9,7 @@ import { card, inp, muted, send } from "../bookings/BookingForm";
 const FIELDS: [keyof Rates, string][] = [
   ["container20", "20ft container, £ a week"], ["container40", "40ft container, £ a week"], ["staffRate", "Loading staff, £ an hour per person"],
   ["minCallHours", "Minimum call (hours)"], ["depositWeeks", "Deposit: weeks upfront"], ["minWeeks", "Minimum term (weeks)"], ["noticeWeeks", "Notice after the term (weeks)"],
+  ["twsPct", "TWS recharge: % of the weekly rate"],
 ];
 
 export default function RatesView({ initial, canEdit }: { initial: Rates; canEdit: boolean }) {

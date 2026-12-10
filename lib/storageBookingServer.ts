@@ -16,7 +16,7 @@ export async function storageRates(): Promise<Rates> {
 }
 
 export const BOOKING_SELECT = {
-  id: true, number: true, status: true, clientId: true, opportunityId: true, productionId: true, contactName: true, contactEmail: true,
+  id: true, number: true, status: true, billTo: true, clientId: true, opportunityId: true, productionId: true, contactName: true, contactEmail: true,
   forWhat: true, startDate: true, minWeeks: true, discountPct: true, depositWeeks: true, noticeWeeks: true, staffRate: true,
   unloadStaff: true, unloadHours: true, loadOutStaff: true, loadOutHours: true, notes: true, quoteSentAt: true, acceptedAt: true,
   acceptedBy: true, confirmedAt: true, liveAt: true, noticeGivenAt: true, endDate: true, createdAt: true,
@@ -91,7 +91,7 @@ async function financePeople() {
   return people.filter(u => u.role === "admin" || canAccess(parsePerms(u.permissions), "finance", u.role)).map(u => u.id);
 }
 
-type ForInvoice = { id: number; number: string; startDate: Date; depositWeeks: number; discountPct: number; staffRate: number; unloadStaff: number; unloadHours: number;
+type ForInvoice = { id: number; number: string; billTo?: string; startDate: Date; depositWeeks: number; discountPct: number; staffRate: number; unloadStaff: number; unloadHours: number;
   forWhat: string | null; contactName: string | null; client: { id: number; name: string } | null; production: { id: number; name: string } | null;
   spaces: { weeklyRate: number; space: { code: string; kind: string } }[] };
 
@@ -100,6 +100,7 @@ type ForInvoice = { id: number; number: string; startDate: Date; depositWeeks: n
  * unloading staff, due the working day before the start. Nothing to invoice: none raised.
  */
 export async function raiseDepositInvoice(b: ForInvoice, byId: number | null) {
+  if (b.billTo && b.billTo !== "client") return null; // TWS and PSG Rentals: no deposit, billed (or not) in the run
   const rates = await storageRates();
   const m = money({ rates: b.spaces.map(s => s.weeklyRate), discountPct: b.discountPct, minWeeks: 1, depositWeeks: b.depositWeeks, staffRate: b.staffRate, minCallHours: rates.minCallHours, unloadStaff: b.unloadStaff, unloadHours: b.unloadHours, loadOutStaff: 0, loadOutHours: 0 });
   const lines: { description: string; quantity: number; unitPrice: number }[] = [];

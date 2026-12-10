@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  storageRunsSent         StorageRun[]             @relation("StorageRunBy")
   storageBookingsMade StorageBooking[] @relation("StorageBookingCreator")
   storageMoves            StorageMove[]            @relation("StorageMoveBy")
   crewSkillLevelsSet      CrewSkillLevel[]        @relation("CrewSkillLevelBy")
@@ -783,6 +784,7 @@ model CrewPayRate {
 
 model Client {
   storageBookings  StorageBooking[]
+  storageCharges   StorageCharge[]  @relation("StorageCharges")
   id               Int              @id @default(autoincrement())
   name             String
   type             String // promoter | venue | council | broadcaster | corporate | other
@@ -1668,6 +1670,7 @@ model CompanyInvoice {
   updatedAt           DateTime             @updatedAt
   rentalHire          RentalHire? // raised from a hire (PSG Rentals & Crew)
   storageDeposit      StorageBooking?      @relation("StorageDeposit") // a storage booking's deposit (9 Dec 2026)
+  storageCharge       StorageCharge? // a storage billing run's charge (10 Dec 2026)
   emailedInvoice      EmailedInvoice? // the emailed invoice it was filed from (its PDF)
   crewExpenses        CrewExpense[] // crew expenses recharged on it (6 Dec 2026)
   // Cash flow and money owed (5 Dec 2026): which company it belongs to (else its hire's), and when it was paid
@@ -6444,6 +6447,9 @@ model StorageBooking {
   depositClearedAt DateTime?
   depositClearedBy String?
   depositWarnedAt  DateTime?
+  // Stage 5 (10 Dec 2026): who pays: client (invoiced) | tws (recharged) | rentals (own use, free)
+  billTo        String                @default("client")
+  chargeLines   StorageChargeLine[]
   createdById   Int?
   createdBy     User?                 @relation("StorageBookingCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt     DateTime              @default(now())
@@ -6526,6 +6532,7 @@ model StorageMove {
   createdAt   DateTime            @default(now())
   items       StorageMoveItem[]
   request     StorageItemRequest?
+  chargeLines StorageChargeLine[]
 
   @@index([bookingId])
 }
@@ -6579,4 +6586,55 @@ model StorageBookingSpace {
 
   @@unique([bookingId, spaceId])
   @@index([spaceId])
+}
+
+// Storage, stage 5 (10 Dec 2026): the billing run. Each run sends one charge per client to Finance as a
+// draft sales invoice (TWS: one recharge, not an invoice). Its lines say which weeks of which booking,
+// and which loading moves, were billed, so the next run starts after them. A voided or deleted invoice
+// frees its weeks and moves to be billed again.
+model StorageRun {
+  id        Int             @id @default(autoincrement())
+  month     String // "2027-01": billed up to the end of this month
+  sentAt    DateTime        @default(now())
+  sentById  Int?
+  sentBy    User?           @relation("StorageRunBy", fields: [sentById], references: [id], onDelete: SetNull)
+  charges   StorageCharge[]
+
+  @@index([month])
+}
+
+model StorageCharge {
+  id        Int                 @id @default(autoincrement())
+  runId     Int
+  run       StorageRun          @relation(fields: [runId], references: [id], onDelete: Cascade)
+  kind      String // invoice | recharge
+  party     String
+  clientId  Int?
+  client    Client?             @relation("StorageCharges", fields: [clientId], references: [id], onDelete: SetNull)
+  net       Float
+  invoiceId Int?                @unique
+  invoice   CompanyInvoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  lines     StorageChargeLine[]
+
+  @@index([runId])
+}
+
+model StorageChargeLine {
+  id          Int            @id @default(autoincrement())
+  chargeId    Int
+  charge      StorageCharge  @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  bookingId   Int
+  booking     StorageBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  kind        String // weeks | staff
+  description String
+  periodFrom  DateTime?
+  periodTo    DateTime? // the last day billed (weeks lines)
+  quantity    Float
+  unitPrice   Float
+  amount      Float
+  moveId      Int?
+  move        StorageMove?   @relation(fields: [moveId], references: [id], onDelete: SetNull)
+
+  @@index([chargeId])
+  @@index([bookingId])
 }

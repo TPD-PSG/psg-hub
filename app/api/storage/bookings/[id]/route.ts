@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { storageViewer } from "@/lib/storageServer";
 import { BOOKING_SELECT, bookingError, clashesFor, syncDeposits, storageRates } from "@/lib/storageBookingServer";
 import { parseBooking } from "@/lib/storageBookingCore";
+import { bookingCharges } from "@/lib/storageBillingServer";
 
 export const dynamic = "force-dynamic";
 const idOf = (s: string) => (/^\d+$/.test(s) ? Number(s) : null);
@@ -17,10 +18,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const b = id ? await prisma.storageBooking.findUnique({ where: { id }, select: { ...BOOKING_SELECT, quoteToken: true } }) : null;
   if (!b) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const [rates, clash] = await Promise.all([storageRates(), clashesFor(b.spaces.map(s => s.spaceId), { id: b.id, startDate: b.startDate, endDate: b.endDate })]);
-  return NextResponse.json({ booking: b, rates, canEdit: v.canEdit, clashes: ["cancelled", "ended"].includes(b.status) ? [] : [...clash.firm, ...clash.soft] });
+  return NextResponse.json({ booking: b, rates, canEdit: v.canEdit, charges: await bookingCharges(b.id), clashes: ["cancelled", "ended"].includes(b.status) ? [] : [...clash.firm, ...clash.soft] });
 }
 
-const MONEY = ["startDate", "minWeeks", "discountPct", "depositWeeks", "noticeWeeks", "staffRate", "unloadStaff", "unloadHours", "loadOutStaff", "loadOutHours", "spaces", "clientId", "opportunityId"] as const;
+const MONEY = ["startDate", "minWeeks", "discountPct", "depositWeeks", "noticeWeeks", "staffRate", "unloadStaff", "unloadHours", "loadOutStaff", "loadOutHours", "spaces", "clientId", "opportunityId", "billTo"] as const;
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const v = await storageViewer();

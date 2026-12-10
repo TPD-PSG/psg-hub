@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-billing-run",
+  "shippedAt": "2026-12-11T03:30:00Z",
+  "area": "storage",
+  "title": "Storage: the monthly billing run to Finance",
+  "summary": "A new Billing run tab works out each month's storage charges: the weekly fee for every week after a booking's deposit has run out, billed monthly in advance (never twice, and always to the end of the minimum term), plus loading staff from the moves in and out. It flags part weeks, deposits not cleared, overdue storage invoices and bookings with no one to invoice. Send to Finance makes one draft invoice per client in Finance, which go into the Sage export as usual, and the paid or overdue state shows back on each booking. Bookings now say who pays: the client, TWS (recharged at the internal rate in Storage › Rates, not invoiced) or PSG Rentals (own use, no charge)."
+ },
+ {
   "key": "storage-client-items",
   "shippedAt": "2026-12-11T03:00:00Z",
   "area": "storage",

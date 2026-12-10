@@ -7,6 +7,8 @@ export type DiscountTier = { minWeeks: number; pct: number };
 export type Rates = {
   container20: number; container40: number; staffRate: number; minCallHours: number;
   depositWeeks: number; minWeeks: number; noticeWeeks: number; tiers: DiscountTier[]; terms: string;
+  /** Stage 5: TWS is recharged this % of the booking's weekly rate (the internal rate) */
+  twsPct: number;
 };
 export const RATES_KEY = "storage.rates";
 export const DEFAULT_TERMS = [
@@ -18,7 +20,7 @@ export const DEFAULT_TERMS = [
   "You insure your own items while they are in our storage.",
 ].join("\n\n");
 export const DEFAULT_RATES: Rates = {
-  container20: 50, container40: 90, staffRate: 27.5, minCallHours: 4, depositWeeks: 12, minWeeks: 12, noticeWeeks: 2, tiers: [], terms: DEFAULT_TERMS,
+  container20: 50, container40: 90, staffRate: 27.5, minCallHours: 4, depositWeeks: 12, minWeeks: 12, noticeWeeks: 2, tiers: [], terms: DEFAULT_TERMS, twsPct: 100,
 };
 
 export class BookingInputError extends Error {}
@@ -44,6 +46,7 @@ export function parseRates(body: Record<string, unknown>): Rates {
     staffRate: num(body.staffRate, "Staff rate", 0, 1000), minCallHours: num(body.minCallHours, "Minimum call", 0, 24),
     depositWeeks: num(body.depositWeeks, "Deposit weeks", 0, 104, true), minWeeks: num(body.minWeeks, "Minimum term", 1, 520, true),
     noticeWeeks: num(body.noticeWeeks, "Notice", 0, 52, true), tiers: parsed, terms: terms || DEFAULT_TERMS,
+    twsPct: body.twsPct === undefined || body.twsPct === "" ? 100 : num(body.twsPct, "TWS recharge", 0, 200),
   };
 }
 
@@ -152,12 +155,18 @@ const optText = (v: unknown, label: string, max: number) => {
   return t || null;
 };
 const optId = (v: unknown) => (v === undefined ? undefined : v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : (() => { throw new BookingInputError("Choose from the list"); })());
+/** Stage 5: who pays. A client is invoiced; TWS is recharged between the companies; PSG Rentals is own use, free. */
+export const BILL_TO = { client: "The client (invoiced)", tws: "TWS (recharged)", rentals: "PSG Rentals (own use, no charge)" } as const;
+export type BillTo = keyof typeof BILL_TO;
+export const isBillTo = (v: unknown): v is BillTo => typeof v === "string" && v in BILL_TO;
+
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type BookingFields = {
   clientId?: number | null; opportunityId?: number | null; productionId?: number | null; contactName?: string | null; contactEmail?: string | null;
   forWhat?: string | null; startDate?: Date; minWeeks?: number; discountPct?: number; depositWeeks?: number; noticeWeeks?: number; staffRate?: number;
   unloadStaff?: number; unloadHours?: number; loadOutStaff?: number; loadOutHours?: number; notes?: string | null;
+  billTo?: BillTo;
   spaces?: { spaceId: number; weeklyRate: number }[];
 };
 
@@ -191,7 +200,12 @@ export function parseBooking(body: Record<string, unknown>, creating: boolean): 
       return { spaceId, weeklyRate: num(s.weeklyRate, "Weekly rate", 0, 10000) };
     });
   }
-  if (creating && !f.clientId && !f.contactName) throw new BookingInputError("Choose the client, or give a contact name");
+  if (body.billTo !== undefined) {
+    if (!isBillTo(body.billTo)) throw new BookingInputError("Choose who pays");
+    f.billTo = body.billTo;
+    if (f.billTo !== "client") f.depositWeeks = 0; // our own companies don't pay a deposit
+  }
+  if (creating && !f.clientId && !f.contactName && (f.billTo ?? "client") === "client") throw new BookingInputError("Choose the client, or give a contact name");
   return f;
 }
 

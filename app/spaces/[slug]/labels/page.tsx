@@ -22,6 +22,7 @@ export default async function LabelsPage({ params, searchParams }: { params: Pro
   const pieces: Piece[] = data.pieces.filter(p => !p.outAt && (!ids || ids.has(p.id)));
   const labels = pieces.flatMap(p => Array.from({ length: Math.min(p.quantity, 50) }, (_, i) => ({ p, n: i + 1 })));
   const space = data.space;
+  const labelLogo = space.kind === "workshop" || !space.kind ? space.logoUrl : "/psg-logo.png";
   return (
     <>
       <header style={pageHeader} className="px-4 sm:px-10 pt-5 pb-6 flex flex-col gap-2 print:hidden">
@@ -45,12 +46,13 @@ export default async function LabelsPage({ params, searchParams }: { params: Pro
                   {p.job?.client && <span className="text-xs">{p.job.client.name}</span>}
                   {sizeText(p) && <span className="text-xs">{sizeText(p)}</span>}
                 </div>
-                {/* The build's project logo */}
-                {/* eslint-disable-next-line @next/next/no-img-element -- our own API */}
-                {p.job?.logoUrl && <img src={p.job.logoUrl} alt="Project logo" className="ml-auto self-start w-20 h-20 shrink-0 object-contain" />}
-                {/* PSG's own spaces carry the PSG logo; a workshop's labels stay in its own look */}
-                {/* eslint-disable-next-line @next/next/no-img-element -- the PSG logo */}
-                {space.kind && space.kind !== "workshop" && <img src="/psg-logo.png" alt="Production Solutions Group" className={`${p.job?.logoUrl ? "" : "ml-auto "}self-start w-16 h-auto shrink-0`} />}
+                {/* The build's project logo, and under it the company's: a workshop's own (TWS), or PSG's for PSG spaces */}
+                {(p.job?.logoUrl || labelLogo) && <div className="ml-auto self-start flex flex-col items-end gap-2 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- our own API */}
+                  {p.job?.logoUrl && <img src={p.job.logoUrl} alt="Project logo" className="w-20 h-20 object-contain" />}
+                  {/* eslint-disable-next-line @next/next/no-img-element -- the company logo, served by the Hub */}
+                  {labelLogo && <img src={labelLogo} alt={space.name} className="w-16 h-auto max-h-16 object-contain" />}
+                </div>}
               </div>
             ))}
           </div>

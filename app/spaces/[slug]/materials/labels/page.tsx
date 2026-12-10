@@ -19,6 +19,7 @@ export default async function StockLabels({ params, searchParams }: { params: Pr
   const data = await serverApi<{ space?: SpaceTheme; items?: Item[] }>(`/api/spaces/${slug}/materials`);
   if (!data?.space || !data.items) notFound();
   const space = data.space, base = `/spaces/${slug}`;
+  const labelLogo = space.kind === "workshop" || !space.kind ? space.logoUrl : "/psg-logo.png";
   const ids = sp.ids ? new Set(sp.ids.split(",").map(Number).filter(Boolean)) : null;
   const section = sp.section?.trim() || null;
   const items = groupBySection(data.items).filter(g => !section || g.section === section).flatMap(g => g.items)
@@ -50,9 +51,9 @@ export default async function StockLabels({ params, searchParams }: { params: Pr
                   <strong className="text-lg leading-tight break-words">{i.name}</strong>
                   <span className="text-sm font-bold" style={{ fontFamily: "ui-monospace, monospace" }}>#{i.code}</span>
                 </div>
-                {/* PSG's own spaces carry the PSG logo; a workshop's labels stay in its own look */}
-                {/* eslint-disable-next-line @next/next/no-img-element -- the PSG logo */}
-                {space.kind && space.kind !== "workshop" && <img src="/psg-logo.png" alt="Production Solutions Group" className="ml-auto self-start w-16 h-auto shrink-0" />}
+                {/* The company's logo: a workshop's own (TWS), or PSG's for PSG spaces */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- the company logo, served by the Hub */}
+                {labelLogo && <img src={labelLogo} alt={space.name} className="ml-auto self-start w-16 h-auto max-h-16 object-contain shrink-0" />}
               </div>
             ))}
           </div>

@@ -1,5 +1,12 @@
 [
  {
+   "key": "emailed-invoice-new-supplier",
+   "shippedAt": "2026-12-12T22:30:00Z",
+   "area": "finance",
+   "title": "Emailed in: suppliers found or added for you",
+   "summary": "When you open an emailed invoice, the Hub now finds who it's from in the Supplier Register on its own, even when the name isn't exactly the same, for example without Ltd or (UK), or by the email address or company domain it came from. Filing links the invoice to that supplier. If they aren't in the register yet, the AI reads their details off the invoice: name, address, email, phone, website, VAT and company numbers, payment terms and bank details. You see them in a New supplier box, ready to check, and filing the invoice adds them to the register. If the name looks like a supplier you already have, the box asks whether it's them. You can also pick a supplier yourself, or choose not to add them."
+ },
+ {
    "key": "supplier-category-freelancer",
    "shippedAt": "2026-12-12T21:30:00Z",
    "area": "finance",

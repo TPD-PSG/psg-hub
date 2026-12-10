@@ -8,6 +8,8 @@
 // Whichever it is, it also goes on Purchase invoices as something to pay, waiting for its budget owner
 // to approve it (lib/purchaseApproval; 6 Dec 2026).
 // An invoice number already filed from the same supplier comes back as a 409 unless confirmDuplicate.
+// Supplier (10 Dec 2026): supplierId picks a register supplier; newSupplier adds one from the invoice's
+// details (lib/supplierFromInvoice); otherwise the same name, email or company domain finds them.
 import { NextRequest, NextResponse } from "next/server";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
@@ -17,6 +19,8 @@ import { isFileAs, netOf } from "@/lib/invoiceInbox";
 import { sameSupplier } from "@/lib/invoiceMatchCore";
 import { fmtMoney } from "@/lib/format";
 import { dueFrom, resolveParty } from "@/lib/invoiceParties";
+import { checkProposal, matchSupplier } from "@/lib/supplierFromInvoice";
+import { saveBank } from "@/lib/supplierBank";
 import { checkNominal } from "@/lib/nominalCodes";
 import { askForApproval, ownerOfJob, ownerOfPo, ownerOfShow, type Owner } from "@/lib/purchaseApproval";
 import type { Prisma } from "@prisma/client";
@@ -57,9 +61,23 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     supplier: inv.supplier, category, amount: net, createdById: who.userId,
   });
 
-  // The purchase invoice to pay, linked to the supplier record when the name matches one
-  const party = await resolveParty("purchase", inv.supplier);
-  const sup = "error" in party ? null : party;
+  // The purchase invoice to pay, linked to the supplier record (10 Dec 2026): the one picked on the
+  // Emailed in screen (or found for it there), a new one added from the invoice's details, or else the
+  // register supplier with the same name. A new supplier is added only once the rest has checked out.
+  let newSup: Extract<ReturnType<typeof checkProposal>, { supplier: unknown }> | null = null;
+  if (b.newSupplier && as !== "freelancer") {
+    const c = checkProposal(b.newSupplier);
+    if ("error" in c) return NextResponse.json({ error: c.error }, { status: 400 });
+    newSup = c;
+  }
+  const party = newSup ? { clientId: null, supplierId: null, party: inv.supplier, termsDays: newSup.supplier.termsDays } : await resolveParty("purchase", inv.supplier, b.supplierId ?? undefined);
+  if ("error" in party) return NextResponse.json({ error: party.error }, { status: 400 });
+  let sup: { supplierId: number | null; termsDays: number | null } | null = party;
+  if (!newSup && !sup.supplierId && !b.supplierId) {
+    // Not the same name: the same email or company domain still finds them
+    const m = matchSupplier(inv, await prisma.supplier.findMany({ select: { id: true, name: true, email: true, website: true, paymentTermsDays: true } }));
+    if (m) sup = { supplierId: m.supplier.id, termsDays: m.supplier.paymentTermsDays };
+  }
   // Sage nominal code: the one picked, else the supplier's default (else Sage's purchase default at export)
   const nc = await checkNominal(b.nominalCode === "" ? null : b.nominalCode);
   if ("error" in nc) return NextResponse.json({ error: nc.error }, { status: 400 });
@@ -67,7 +85,14 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const nominalCode = nc.code ?? supNominal;
   const nobody: Owner = { approverId: null, approveProductionId: null };
   type Links = Owner & { forWhat: string; purchaseOrderId?: number | null; jobId?: number | null; productionId?: number | null; expenseId?: number | null };
-  const bill = async (tx: Prisma.TransactionClient, l: Links) => (await tx.companyInvoice.create({
+  // A new supplier is added in the same step as the invoice, so a refusal or a clash adds nobody
+  const bill = async (tx: Prisma.TransactionClient, l: Links) => {
+    if (newSup && !sup?.supplierId) {
+      const { termsDays, ...rest } = newSup.supplier;
+      const made = await tx.supplier.create({ data: { ...rest, paymentTermsDays: termsDays, notes: [rest.notes, `Added from their invoice${inv.invoiceNumber ? ` ${inv.invoiceNumber}` : ""} (emailed in)`].filter(Boolean).join(" · ") } });
+      sup = { supplierId: made.id, termsDays };
+    }
+    return (await tx.companyInvoice.create({
     data: {
       type: "purchase", reference: inv.invoiceNumber, description: (inv.summary ?? `Invoice from ${inv.supplier}`).slice(0, 300), party: inv.supplier!,
       netAmount: net, vatAmount: vat, issueDate: inv.issueDate, dueDate: inv.dueDate ?? dueFrom(inv.issueDate, sup?.termsDays), status: "received", notes: "From an emailed invoice",
@@ -75,6 +100,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     },
     select: { id: true },
   })).id;
+  };
   let billId: number | null = null;
 
   try {
@@ -163,9 +189,15 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (e instanceof Error && e.message === "taken") return NextResponse.json({ error: "Someone else has just dealt with it. Reload the list." }, { status: 409 });
     throw e;
   }
+  // The new supplier's bank details, read off this invoice and checked by Finance: logged and Finance told
+  let added: { id: number; name: string } | null = null;
+  if (newSup && sup?.supplierId && billId) {
+    added = { id: sup.supplierId, name: newSup.supplier.name };
+    if (newSup.bank) await saveBank(sup.supplierId, who.userId, newSup.bank).catch(e => console.error("[file-it] bank", e instanceof Error ? e.message : e));
+  }
   // Ask its budget owner (or Finance) to approve it
   if (billId) await logInvoice(billId, "created", who.userId, { detail: `Filed from an emailed invoice (${inv.name})` });
   if (billId) await askForApproval(billId).catch(e => console.error("[file-it] approval", e instanceof Error ? e.message : e));
   const out = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: INVOICE_SELECT });
-  return NextResponse.json({ invoice: invoiceOut(out) }, { status: 201 });
+  return NextResponse.json({ invoice: invoiceOut(out), addedSupplier: added }, { status: 201 });
 }

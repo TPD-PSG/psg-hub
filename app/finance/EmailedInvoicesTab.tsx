@@ -10,6 +10,7 @@ import NominalSelect from "@/components/NominalSelect";
 import { FILE_AS_LABEL, type FileAs, type MailboxKey, type PoPick, type PoOption } from "@/lib/invoiceInbox";
 import { COST_CATEGORIES } from "@/lib/jobCosting";
 import type { Booking } from "@/lib/emailedInvoices";
+import EmailedSupplier, { type SupplierChoice } from "./EmailedSupplier";
 
 type Inv = {
   id: number; mailbox: MailboxKey; subject: string | null; fromAddress: string | null; fromName: string | null; receivedAt: string; name: string; mime: string;
@@ -176,6 +177,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [aside, setAside] = useState<string | null>(null);
+  const [supplierChoice, setSupplierChoice] = useState<SupplierChoice>({}); // 10 Dec 2026: who it's from in the register
   // The file is shown from memory: the Hub's pages can't be framed, even by the Hub
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -230,7 +232,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
     setBusy("filing"); setError("");
     try {
       if (!(await save())) return;
-      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, category, crewId, booking: bookingKey, nominalCode, ...extra, confirmDuplicate }) });
+      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, category, crewId, booking: bookingKey, nominalCode, ...(as === "freelancer" ? {} : supplierChoice), ...extra, confirmDuplicate }) });
       const j = await res.json().catch(() => ({}));
       if (res.status === 409 && j.duplicate) {
         setBusy("");
@@ -296,6 +298,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
             {inv.readError && waiting && <p className="text-xs rounded p-2" style={{ background: "rgba(251,191,36,0.1)", color: "#fbbf24" }}>{inv.readError}</p>}
             <div className="grid gap-2 grid-cols-2">
               <div className="col-span-2">{field("supplier", "Supplier")}</div>
+              {waiting && as !== "freelancer" && <div className="col-span-2"><EmailedSupplier invoiceId={id} disabled={!!busy} onChange={setSupplierChoice} /></div>}
               {field("invoiceNumber", "Invoice number")}
               {field("poNumber", "Our PO number")}
               {field("issueDate", "Invoice date", "date")}

@@ -50,6 +50,11 @@ function toDateStr(d: Date) {
   return d.toISOString().slice(0, 10);
 }
 
+// Today by the clock here (10 Dec 2026): toISOString gives the UTC date, a day out just after midnight in summer
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function getDaysInMonth(year: number, month: number) {
   return new Date(year, month + 1, 0).getDate();
 }
@@ -173,7 +178,7 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
 
   const daysInMonth = getDaysInMonth(year, month);
   const firstDay = getFirstDayOfMonth(year, month);
-  const todayStr = toDateStr(today);
+  const todayStr = localDateStr(today);
 
   const selectedEvents = selected ? (eventsByDate[selected] ?? []) : [];
 
@@ -234,11 +239,11 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
                 const col = (firstDay + i) % 7;
                 const isLastCol = col === 6;
                 return (
-                  <div key={day} onClick={() => setSelected(isSelected ? null : dateStr)}
+                  <div key={day} onClick={() => setSelected(isSelected ? null : dateStr)} aria-current={isToday ? "date" : undefined} title={isToday ? "Today" : undefined}
                     className={`min-h-[80px] border-b p-1 cursor-pointer transition-colors ${!isLastCol ? "border-r" : ""} ${isSelected ? "bg-white/10" : "hover:bg-white/5"}`}
-                    style={{ borderColor: "var(--psg-card-border)" }}>
-                    <div className={`text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full mb-1 ${isToday ? "text-white" : ""}`}
-                      style={isToday ? { backgroundColor: "var(--psg-blue)" } : { color: "var(--psg-muted)" }}>
+                    style={{ borderColor: "var(--psg-card-border)", ...(isToday ? { boxShadow: "inset 0 0 0 2px #f8fafc, inset 0 0 14px rgba(248,250,252,0.18)" } : {}) }}>
+                    <div className={`text-xs w-6 h-6 flex items-center justify-center rounded-full mb-1 ${isToday ? "font-bold" : "font-medium"}`}
+                      style={isToday ? { backgroundColor: "#f8fafc", color: "#0a1941" } : { color: "var(--psg-muted)" }}>
                       {day}
                     </div>
                     <div className="space-y-0.5">
@@ -478,7 +483,7 @@ function ScheduleView({ year, month, assignments, productions, events, onRefresh
 
   const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
   const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = localDateStr();
 
   return (
     <div className="space-y-3">
@@ -550,10 +555,13 @@ function ScheduleView({ year, month, assignments, productions, events, onRefresh
                 const isToday = dateStr === todayStr;
                 const isWeekend = dow === 0 || dow === 6;
                 return (
-                  <tr key={dateStr} className={di > 0 ? "border-t" : ""} style={{ borderColor: "var(--psg-card-border)", backgroundColor: isToday ? "rgba(37,99,235,0.07)" : isWeekend ? "rgba(255,255,255,0.015)" : "transparent" }}>
-                    <td className="sticky left-0 z-10 px-3 py-1 whitespace-nowrap border-r font-medium" style={{ backgroundColor: isToday ? "rgba(37,99,235,0.1)" : isWeekend ? "rgba(255,255,255,0.02)" : "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
-                      <span className="font-semibold" style={{ color: isToday ? "var(--psg-blue)" : isWeekend ? "rgba(255,255,255,0.3)" : "white" }}>{DOW[dow]}</span>
-                      <span className="ml-1.5" style={{ color: isToday ? "var(--psg-blue)" : "var(--psg-muted)" }}>{date.getDate()}/{date.getMonth()+1}</span>
+                  <tr key={dateStr} className={di > 0 ? "border-t" : ""} style={{ borderColor: "var(--psg-card-border)", backgroundColor: isToday ? "rgba(248,250,252,0.06)" : isWeekend ? "rgba(255,255,255,0.015)" : "transparent" }}>
+                    <td className="sticky left-0 z-10 px-3 py-1 whitespace-nowrap border-r font-medium" aria-current={isToday ? "date" : undefined} title={isToday ? "Today" : undefined}
+                      style={{ backgroundColor: isToday ? "#16295c" : isWeekend ? "rgba(255,255,255,0.02)" : "var(--psg-card-bg)", borderColor: "var(--psg-card-border)", ...(isToday ? { boxShadow: "inset 0 0 0 2px #f8fafc" } : {}) }}>
+                      <span className="font-semibold" style={{ color: isToday ? "#fff" : isWeekend ? "rgba(255,255,255,0.3)" : "white" }}>{DOW[dow]}</span>
+                      {isToday
+                        ? <span className="ml-1.5 inline-flex items-center rounded-full px-1.5 font-bold" style={{ background: "#f8fafc", color: "#0a1941" }}>{date.getDate()}/{date.getMonth()+1}</span>
+                        : <span className="ml-1.5" style={{ color: "var(--psg-muted)" }}>{date.getDate()}/{date.getMonth()+1}</span>}
                     </td>
                     {activeProductions.map(p => {
                       const cellItems = lookup[p.id]?.[dateStr] ?? [];

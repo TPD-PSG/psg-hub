@@ -1,5 +1,12 @@
 [
  {
+  "key": "calendar-page-today",
+  "shippedAt": "2026-12-11T07:00:00Z",
+  "area": "hub",
+  "title": "Today stands out on the Calendar page too",
+  "summary": "On Calendar and schedule, today's square in the month view has a white ring with its date in a white circle, and today's row in the schedule view is ringed in white the same way, matching a show's performance calendar."
+ },
+ {
   "key": "schedule-calendar-today",
   "shippedAt": "2026-12-11T06:00:00Z",
   "area": "productions",

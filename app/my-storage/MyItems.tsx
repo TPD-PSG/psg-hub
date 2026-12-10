@@ -1,9 +1,10 @@
 "use client";
 
 // Storage, stage 4 (9 Dec 2026): a client's items in storage, with photos, and asking for some out
-// on a day. (More of the client's storage, with invoices and the inventory PDF, comes in stage 6.)
+// on a day. Stage 6 (10 Dec 2026): the inventory as a PDF, with photos and where each item is.
 import { useState } from "react";
 import { CONDITIONS } from "@/lib/storageItemsCore";
+import { downloadInventoryPDF } from "@/lib/storageInventoryPdf";
 
 export type ClientStorage = {
   id: number; number: string; status: string;
@@ -16,13 +17,22 @@ const field: React.CSSProperties = { padding: "8px 10px", border: "1px solid var
 const day = (d: string) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const REQ: Record<string, string> = { open: "Asked for", done: "Loaded out", declined: "Can't be done" };
 
-export default function MyItems({ initial }: { initial: ClientStorage[] }) {
+export default function MyItems({ initial, company }: { initial: ClientStorage[]; company: string | null }) {
   const [list, setList] = useState(initial);
   const [picked, setPicked] = useState<Record<number, Set<number>>>({});
   const [when, setWhen] = useState("");
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState<{ id: number; text: string; bad?: boolean } | null>(null);
+  const [making, setMaking] = useState<number | null>(null);
   if (!list.length) return null;
+
+  async function inventory(b: ClientStorage) {
+    setMaking(b.id);
+    try {
+      await downloadInventoryPDF({ number: b.number, client: company, production: null, items: b.items.filter(i => i.status !== "out") }, id => `/api/my-storage/photos/${id}`);
+    } catch { setMsg({ id: b.id, text: "The inventory couldn't be made. Try again.", bad: true }); }
+    finally { setMaking(null); }
+  }
 
   async function ask(b: ClientStorage) {
     const ids = [...(picked[b.id] ?? [])];
@@ -40,7 +50,10 @@ export default function MyItems({ initial }: { initial: ClientStorage[] }) {
         const canAsk = ["live", "ending"].includes(b.status);
         return (
           <section key={b.id} style={box} aria-label={`Your items on ${b.number}`}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Your items · {b.number}</h2>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Your items · {b.number}</h2>
+              <button type="button" disabled={making === b.id} onClick={() => void inventory(b)} style={{ border: "1px solid var(--tws-accent-ink)", color: "var(--tws-accent-ink)", background: "none", padding: "7px 12px", fontWeight: 700, fontFamily: "inherit", cursor: "pointer", opacity: making === b.id ? 0.5 : 1 }}>{making === b.id ? "Making the PDF…" : "↓ Inventory PDF"}</button>
+            </div>
             <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column" }}>
               {b.items.map(i => (
                 <li key={i.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "8px 0", borderTop: "1px solid var(--tws-line)", opacity: i.status === "out" ? 0.6 : 1 }}>

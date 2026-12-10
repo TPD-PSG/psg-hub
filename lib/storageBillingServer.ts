@@ -165,3 +165,32 @@ export async function bookingCharges(bookingId: number, today = new Date()) {
     invoiceId: l.charge.invoice?.id ?? null, number: l.charge.invoice?.number ?? null, state: chargeState(l.charge.kind, l.charge.invoice, today),
   }));
 }
+
+// ── The client's login (stage 6, 10 Dec 2026) ─────────────────────────────────────────────────────
+/**
+ * A client's storage invoices that Finance has issued (a number given): deposits and monthly runs, with
+ * where each stands. Drafts still with Finance aren't shown; nor are voided ones.
+ */
+export async function clientStorageInvoices(clientId: number, today = new Date()) {
+  const list = await prisma.companyInvoice.findMany({
+    where: { type: "sales", number: { not: null }, voidedAt: null, OR: [{ storageDeposit: { clientId } }, { storageCharge: { clientId } }] },
+    select: {
+      id: true, number: true, issueDate: true, dueDate: true, netAmount: true, vatAmount: true, paidAmount: true, status: true, sentAt: true, voidedAt: true,
+      storageDeposit: { select: { number: true } }, storageCharge: { select: { run: { select: { month: true } } } },
+    },
+    orderBy: { issueDate: "desc" }, take: 60,
+  });
+  return list.map(i => {
+    const st = chargeState("invoice", i, today);
+    return {
+      id: i.id, number: i.number, issueDate: i.issueDate, dueDate: i.dueDate, total: Math.round((i.netAmount + i.vatAmount) * 100) / 100,
+      what: i.storageDeposit ? `Deposit and unloading · ${i.storageDeposit.number}` : i.storageCharge ? `Storage, ${monthLabel(i.storageCharge.run.month)}` : "Storage",
+      state: st === "paid" ? "paid" : st === "overdue" ? "overdue" : "due",
+    };
+  });
+}
+
+/** Is this one of the client's issued storage invoices? (for its PDF) */
+export async function clientOwnsStorageInvoice(clientId: number, id: number) {
+  return (await prisma.companyInvoice.count({ where: { id, type: "sales", number: { not: null }, voidedAt: null, OR: [{ storageDeposit: { clientId } }, { storageCharge: { clientId } }] } })) > 0;
+}

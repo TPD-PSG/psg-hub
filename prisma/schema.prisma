@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  storageTwsAsked   StorageTwsRequest[] @relation("TwsRequestBy")
+  storageTwsDecided StorageTwsRequest[] @relation("TwsDecidedBy")
   storageMapPlans         StorageMapPlan[]         @relation("StorageMapPlanBy")
   storageRunsSent         StorageRun[]             @relation("StorageRunBy")
   storageBookingsMade StorageBooking[] @relation("StorageBookingCreator")
@@ -871,6 +873,7 @@ model Opportunity {
 
 // A company in the group (deals, productions and revenue targets belong to one). Admins manage them.
 model Entity {
+  storageTwsRequests StorageTwsRequest[]
   crewPlans           CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id                  Int                  @id @default(autoincrement())
   companyProfile      CompanyProfile?
@@ -2572,6 +2575,7 @@ model QuoteTemplate {
 // A piece of work we're doing: a PM job (linked to its production), a Workshop build, a Night
 // Run move… Costs and staff time are logged against it; its price comes from the accepted quote.
 model Job {
+  storageTwsRequests StorageTwsRequest[]
   crewPlans       CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id              Int               @id @default(autoincrement())
   caseStudies     CaseStudy[]
@@ -6386,6 +6390,8 @@ model VenueFitNote {
 // A container sitting on another has stackedOnId set to the one below (two high at most); the top one
 // is a "high unit". Planned plots are spaces not there yet. Map position is in map units (1000 × 620).
 model StorageSpace {
+  twsAsked     StorageTwsRequest[] @relation("TwsAskedSpace")
+  twsOffered   StorageTwsRequest[] @relation("TwsOfferedSpace")
   id             Int            @id @default(autoincrement())
   code           String         @unique // C01, IN-1, P01
   kind           String         // container20 | container40 | bay | racking | cage
@@ -6410,6 +6416,7 @@ model StorageSpace {
 // spaces priced by hand), a long-term discount, deposit weeks and unloading staff. The client accepts the
 // quote by its link (quoteToken) or in their login.
 model StorageBooking {
+  twsRequest    StorageTwsRequest?
   id            Int                   @id @default(autoincrement())
   number        String                @unique // ST-26-437
   status        String                @default("pencil") // pencil | quote | confirmed | live | ending | ended | cancelled
@@ -6655,4 +6662,36 @@ model StorageMapPlan {
   uploadedById Int?
   uploadedBy   User?    @relation("StorageMapPlanBy", fields: [uploadedById], references: [id], onDelete: SetNull)
   updatedAt    DateTime @updatedAt
+}
+
+// Storage, stage 6 (10 Dec 2026): TWS asks PSG Storage for a space (a container, or "an inside bay") for
+// dates and a build job. The storage team approves (a confirmed booking, recharged to TWS), offers another
+// space (TWS takes it or not), or declines. waiting | offered | approved | declined | withdrawn
+model StorageTwsRequest {
+  id             Int             @id @default(autoincrement())
+  entityId       Int // the workshop space asking (TWS)
+  entity         Entity          @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  spaceId        Int?
+  space          StorageSpace?   @relation("TwsAskedSpace", fields: [spaceId], references: [id], onDelete: SetNull)
+  wantsInside    Boolean         @default(false) // "an inside bay instead": the storage team picks one
+  offeredSpaceId Int?
+  offeredSpace   StorageSpace?   @relation("TwsOfferedSpace", fields: [offeredSpaceId], references: [id], onDelete: SetNull)
+  startDate      DateTime
+  endDate        DateTime
+  jobId          Int?
+  job            Job?            @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  forWhat        String
+  status         String          @default("waiting")
+  reply          String? // the storage team's note (why not, or about the offer)
+  bookingId      Int?            @unique
+  booking        StorageBooking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  requestedById  Int?
+  requestedBy    User?           @relation("TwsRequestBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  decidedById    Int?
+  decidedBy      User?           @relation("TwsDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([entityId, status])
 }

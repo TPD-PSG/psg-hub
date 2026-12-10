@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-tws-requests",
+  "shippedAt": "2026-12-11T05:30:00Z",
+  "area": "storage",
+  "title": "Storage: TWS can ask for a container, and clients see their invoices",
+  "summary": "TWS can now ask PSG Storage for a container from the Storage page in its own space: it sees which spaces are free for its dates (never whose things are in the others), picks one or asks for an inside bay, and adds the build job and what it's for. The storage team answers in the new TWS requests tab: approve (it's booked, goes on the site map and is recharged to TWS in the monthly run), offer another space for TWS to take or turn down, or decline with a reason. TWS gets a notification either way. Clients' storage logins now show their storage invoices once Finance has issued them, paid or to pay, with the PDF, and a button to download their inventory with photos."
+ },
+ {
   "key": "calendar-page-today",
   "shippedAt": "2026-12-11T07:00:00Z",
   "area": "hub",

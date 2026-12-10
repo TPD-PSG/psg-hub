@@ -215,16 +215,17 @@ export function loadInvoiceFonts(): Promise<InvoiceFonts> {
   return fontsLoading;
 }
 
-async function build(id: number) {
-  const r = await fetch(`/api/invoices/${id}/pdf`);
+async function build(id: number, url = `/api/invoices/${id}/pdf`) {
+  const r = await fetch(url);
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "Couldn't load the invoice");
   const d = (await r.json()) as InvoicePdfData;
   const [logo, fonts] = await Promise.all([fetchLogoAsset(d.from.logoUrl ?? undefined), loadInvoiceFonts()]);
   return { d, doc: buildInvoicePDF(d, logo, fonts) };
 }
 
-export async function downloadInvoicePDF(id: number) {
-  const { d, doc } = await build(id);
+/** `url` lets a client login fetch its own invoice (storage, 10 Dec 2026); staff use the Finance route. */
+export async function downloadInvoicePDF(id: number, url?: string) {
+  const { d, doc } = await build(id, url);
   doc.save(fileName(d));
 }
 

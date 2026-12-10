@@ -6,6 +6,7 @@ const TABS = [
   { href: "/storage/bookings", label: "Bookings" },
   { href: "/storage/items", label: "Items" },
   { href: "/storage/requests", label: "Item requests" },
+  { href: "/storage/tws", label: "TWS requests" }, // stage 6 (10 Dec 2026)
   { href: "/storage/billing", label: "Billing run" },
   { href: "/storage/rates", label: "Rates" },
 ];

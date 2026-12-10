@@ -189,7 +189,8 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
                 {open.units.length > 0 && <>
                   <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=kit`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print kit tags</a>
                   <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=cable`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print cable wraps</a>
-                  <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=selflam`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print self-laminating cable labels</a>
+                  <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=selflam`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print self-laminating cable labels (12 mm+)</a>
+                  <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=flag`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print cable flags (thin cables)</a>
                 </>}
               </div>
               <div className="overflow-x-auto">

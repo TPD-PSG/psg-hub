@@ -1,5 +1,12 @@
 [
  {
+  "key": "cable-flag-labels",
+  "shippedAt": "2026-12-12T04:00:00Z",
+  "area": "Rentals",
+  "title": "Cable flags for thin cables, and an 8 mm QR on cable wraps",
+  "summary": "Thin cables such as XLR and DMX now get a cable flag (40 × 80 mm): it wraps once round the cable and the two faces stick back to back, so a 20 mm QR sits flat on a tab and scans from either side. A QR wrapped round a cable stops scanning once it curves too far, so the self-laminating wrap now has an 8 mm QR on a 12 mm printed strip, which scans on cables 12 mm across and up. Both are on a kit item's page: Print self-laminating cable labels (12 mm+) and Print cable flags (thin cables)."
+ },
+ {
   "key": "hs-group-overview",
   "shippedAt": "2026-12-12T03:00:00Z",
   "area": "safety",

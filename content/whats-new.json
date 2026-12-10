@@ -1,5 +1,13 @@
 [
  {
+ "key": "venue-tech-spec-link",
+ "shippedAt": "2026-12-12T19:30:00Z",
+ "area": "hub",
+ "title": "A tech spec link on each venue",
+ "summary": "Venues can now hold a link to their tech spec online, as well as the uploaded file. Add or change it in Edit on the Venues page. It's shared with x-over, Night Run and Stagecycle, and when someone there changes it, the change waits in Venues › Suggestions for you to approve, like any other venue change.",
+ "access": "staff"
+},
+ {
   "key": "tws-freelancer-form",
   "shippedAt": "2026-12-12T19:00:00Z",
   "area": "hub",

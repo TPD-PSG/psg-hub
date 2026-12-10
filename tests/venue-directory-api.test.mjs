@@ -126,6 +126,15 @@ export default () => run("venue-directory-api", async ({ db, users, login, resul
     const turnId = (await json(r)).suggestionId;
     r = await a(`/api/venues/suggestions/${turnId}`, { method: "POST", body: JSON.stringify({ approve: false, note: "That's the box office site" }) });
     ok(r.status === 200 && !(await db.venue.findUnique({ where: { id: venue.id } })).website, "turning one down changes nothing");
+
+    // ── The tech spec link (x-over audit PF1) ──────────────────────────────
+    ok((await xo(`/venues/${venue.id}`, { method: "PATCH", body: JSON.stringify({ by, changes: { venue: { techSpecUrl: "javascript:alert(1)" } } }) })).status === 400, "a tech spec link must be a web link");
+    r = await xo(`/venues/${venue.id}`, { method: "PATCH", body: JSON.stringify({ by, changes: { venue: { techSpecUrl: "https://example.test/spec.pdf" } } }) });
+    const linkId = (await json(r)).suggestionId;
+    d = await json(await a("/api/venues/suggestions"));
+    ok(d.pending?.find(s => s.id === linkId)?.lines.some(l => l.label === "Tech spec link" && l.to === "https://example.test/spec.pdf"), "a tech spec link change waits in the queue, labelled");
+    await a(`/api/venues/suggestions/${linkId}`, { method: "POST", body: JSON.stringify({ approve: true }) });
+    ok((await json(await xo(`/venues/${venue.id}`))).techSpecUrl === "https://example.test/spec.pdf", "once approved, the apps get the link");
     d = await json(await xo(`/suggestions?decidedSince=${encodeURIComponent(new Date(Date.now() - 600000).toISOString())}`));
     const back = Object.fromEntries((d.suggestions ?? []).map(s => [s.id, s]));
     ok(back[pendingId]?.status === "approved" && back[turnId]?.status === "rejected" && back[turnId]?.note === "That's the box office site", "the app hears what was decided, with the note, to tell the person");

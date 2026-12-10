@@ -44,7 +44,8 @@ Returns `{ serverTime, ids, venues }`.
 - Pass `serverTime` as the next `updatedSince`.
 
 Each venue has:
-- `id`, `name`, `type`, `address`, `city`, `postcode`, `country`, `phone`, `email`, `website`, `capacity`, `techNotes`;
+- `id`, `name`, `type`, `address`, `city`, `postcode`, `country`, `phone`, `email`, `website`, `techSpecUrl`, `capacity`, `techNotes`;
+- `techSpecUrl` is a link to the venue's tech spec online (http or https only). Apps can send it in `changes.venue` like the other fields (added 10 Dec 2026, x-over audit PF1).
 - `aliases` (one per line), `operator`, `techSpecDate`;
 - `contacts`, read-only, as `[{ id, name, role, phone, email }]`;
 - `techSpecs`, the text read from the tech spec, as `{ section: { field: text } }`;

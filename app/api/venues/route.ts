@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       phone: body.phone || null,
       email: body.email || null,
       website: body.website || null,
+      techSpecUrl: typeof body.techSpecUrl === "string" && /^https?:\/\/\S+$/i.test(body.techSpecUrl.trim()) ? body.techSpecUrl.trim().slice(0, 1000) : null,
       capacity: body.capacity ? Number(body.capacity) : null,
       techNotes: body.techNotes || null,
       notes: body.notes || null,

@@ -2,7 +2,7 @@
 /** One venue in full: its tech spec, notes and contacts (techSpecFile, the base64 file, only on download). */
 export const VENUE_FULL = {
   id: true, name: true, type: true, city: true, address: true, postcode: true,
-  phone: true, email: true, website: true, capacity: true,
+  phone: true, email: true, website: true, techSpecUrl: true, capacity: true,
   techNotes: true, techSpecs: true, techSpecName: true, techSpecMime: true,
   notes: true,
   supplierId: true, supplier: { select: { id: true, name: true } }, // supplier places (6 Dec 2026)

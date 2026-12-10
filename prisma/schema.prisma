@@ -1015,6 +1015,7 @@ model Venue {
   phone           String?
   email           String?
   website         String?
+  techSpecUrl     String? // a link to the venue's tech spec online; shared with the apps through the venue directory (x-over audit PF1)
   capacity        Int?
   techNotes       String?
   techSpecs       String? // JSON: structured technical advancing data

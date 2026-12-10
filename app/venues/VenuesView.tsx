@@ -33,7 +33,7 @@ type DropOff = {
 };
 export type Venue = {
   id: number; name: string; type: string; city: string | null; address: string | null; postcode: string | null;
-  phone: string | null; email: string | null; website: string | null; capacity: number | null;
+  phone: string | null; email: string | null; website: string | null; techSpecUrl?: string | null; capacity: number | null;
   techNotes: string | null; techSpecs: string | null; techSpecName: string | null; notes: string | null;
   contacts: VenueContact[];
   dropOff?: DropOff | null;
@@ -95,7 +95,7 @@ function SpecRow({ label, value }: { label: string; value: string | null | undef
   );
 }
 
-const BLANK_VENUE = { name: "", type: "theatre", city: "", address: "", postcode: "", phone: "", email: "", website: "", capacity: "", techNotes: "", notes: "", supplierId: "" };
+const BLANK_VENUE = { name: "", type: "theatre", city: "", address: "", postcode: "", phone: "", email: "", website: "", techSpecUrl: "", capacity: "", techNotes: "", notes: "", supplierId: "" };
 const BLANK_CONTACT = { name: "", role: "", phone: "", email: "", notes: "" };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -574,7 +574,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                   </div>
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  <button disabled={!!selected.partial} title={selected.partial ? "Loading the venue…" : undefined} onClick={() => { if (selected.partial) return; setEditVenue(selected); setVenueForm({ name: selected.name, type: selected.type, city: selected.city ?? "", address: selected.address ?? "", postcode: selected.postcode ?? "", phone: selected.phone ?? "", email: selected.email ?? "", website: selected.website ?? "", capacity: selected.capacity?.toString() ?? "", techNotes: selected.techNotes ?? "", notes: selected.notes ?? "", supplierId: selected.supplierId ? String(selected.supplierId) : "" }); setShowForm(true); }}
+                  <button disabled={!!selected.partial} title={selected.partial ? "Loading the venue…" : undefined} onClick={() => { if (selected.partial) return; setEditVenue(selected); setVenueForm({ name: selected.name, type: selected.type, city: selected.city ?? "", address: selected.address ?? "", postcode: selected.postcode ?? "", phone: selected.phone ?? "", email: selected.email ?? "", website: selected.website ?? "", techSpecUrl: selected.techSpecUrl ?? "", capacity: selected.capacity?.toString() ?? "", techNotes: selected.techNotes ?? "", notes: selected.notes ?? "", supplierId: selected.supplierId ? String(selected.supplierId) : "" }); setShowForm(true); }}
                     className="text-xs px-2 py-1 rounded disabled:opacity-40" style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.1)" }}>Edit</button>
                   {confirmDelete === selected.id ? (
                     <span className="flex items-center gap-1">
@@ -621,6 +621,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                   {/* Tech spec doc */}
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "var(--psg-muted)" }}>Technical Specification Document</div>
+                    {selected.techSpecUrl && <a href={selected.techSpecUrl} target="_blank" rel="noreferrer" className="text-sm underline block mb-2" style={{ color: "var(--psg-blue)" }}>Tech spec online</a>}
                     <input ref={fileRef} type="file" accept=".pdf" className="hidden" onChange={uploadTechSpec} />
                     {selected.techSpecName ? (
                       <div className="space-y-2">
@@ -936,6 +937,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                 <F label="Website"><input className={inp} style={inpStyle} placeholder="https://" value={venueForm.website} onChange={(e) => setVenueForm((f) => ({ ...f, website: e.target.value }))} /></F>
                 <F label="Capacity"><input type="number" className={inp} style={inpStyle} value={venueForm.capacity} onChange={(e) => setVenueForm((f) => ({ ...f, capacity: e.target.value }))} /></F>
               </div>
+              <F label="Tech spec link (shared with x-over, Night Run and Stagecycle)"><input type="url" className={inp} style={inpStyle} placeholder="https://" value={venueForm.techSpecUrl} onChange={(e) => setVenueForm((f) => ({ ...f, techSpecUrl: e.target.value }))} /></F>
               <F label="Notes"><textarea rows={2} className={inp} style={inpStyle} value={venueForm.notes} onChange={(e) => setVenueForm((f) => ({ ...f, notes: e.target.value }))} /></F>
               <div className="flex gap-2 justify-end pt-2">
                 <button type="button" onClick={() => { setShowForm(false); setEditVenue(null); setVenueForm(BLANK_VENUE); }} className="px-4 py-2 rounded text-sm" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.08)" }}>Cancel</button>

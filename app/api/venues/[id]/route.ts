@@ -7,6 +7,9 @@ import { VENUE_FULL } from "@/lib/venueSelect";
 import { supplierIdOf } from "@/lib/venueDirectoryCore";
 
 /** One venue in full, for the Venues page when it's opened (round 4 audit). */
+/** A tech spec link: a web link, or nothing. */
+const webLink = (v: unknown) => typeof v === "string" && /^https?:\/\/\S+$/i.test(v.trim()) ? v.trim().slice(0, 1000) : null;
+
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -34,6 +37,7 @@ export async function PUT(req: NextRequest, {
       phone: body.phone ?? undefined,
       email: body.email ?? undefined,
       website: body.website ?? undefined,
+      techSpecUrl: body.techSpecUrl === undefined ? undefined : webLink(body.techSpecUrl),
       capacity: body.capacity !== undefined ? (body.capacity ? Number(body.capacity) : null) : undefined,
       techNotes: body.techNotes ?? undefined,
       notes: body.notes ?? undefined,

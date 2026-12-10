@@ -35,8 +35,8 @@ export const bad = (error: string) => NextResponse.json({ error }, { status: 400
 // ---------- what apps send ----------
 
 /** The venue's own fields an app may set. */
-export const BASE_FIELDS = ["name", "type", "address", "city", "postcode", "phone", "email", "website", "capacity", "techNotes"] as const;
-const LIMITS: Record<string, number> = { name: 200, type: 50, address: 500, city: 100, postcode: 20, phone: 50, email: 200, website: 500, techNotes: 8000 };
+export const BASE_FIELDS = ["name", "type", "address", "city", "postcode", "phone", "email", "website", "techSpecUrl", "capacity", "techNotes"] as const;
+const LIMITS: Record<string, number> = { name: 200, type: 50, address: 500, city: 100, postcode: 20, phone: 50, email: 200, website: 500, techSpecUrl: 1000, techNotes: 8000 };
 
 export type Changes = {
   venue?: Record<string, string | number | null>;
@@ -65,6 +65,11 @@ function parseBase(raw: unknown, requireName: boolean, app?: AppKey): Record<str
       const t = text(body, k, LIMITS.type)?.toLowerCase() ?? "";
       if (PLACE_TYPES.includes(t) && app && app !== "nightrun") throw new InputError(`type ${t} is for Night Run only`);
       out.type = ALL_VENUE_TYPES.includes(t) ? t : "other";
+    } else if (k === "techSpecUrl") {
+      // Opened by people at every company, so only a web link (x-over audit PF1)
+      const u = text(body, k, LIMITS[k]);
+      if (u && !/^https?:\/\/[^\s]+$/i.test(u)) throw new InputError("techSpecUrl must be a web link starting http:// or https://");
+      out.techSpecUrl = u;
     } else out[k] = text(body, k, LIMITS[k]);
   }
   if ("name" in out && !out.name) throw new InputError("name can't be empty");
@@ -155,7 +160,7 @@ export async function applyChanges(venueId: number | null, c: Changes): Promise<
 
 export const VENUE_OUT = {
   id: true, name: true, type: true, address: true, city: true, postcode: true, country: true, phone: true, email: true,
-  website: true, capacity: true, techNotes: true, techSpecs: true, techSpecName: true, techSpecMime: true, techSpecDate: true,
+  website: true, techSpecUrl: true, capacity: true, techNotes: true, techSpecs: true, techSpecName: true, techSpecMime: true, techSpecDate: true,
   aliases: true, operator: true, checkedAt: true, sizesToCheck: true, updatedAt: true,
   techSpecFileKey: true,
   contacts: { select: { id: true, name: true, role: true, phone: true, email: true }, orderBy: { id: "asc" as const } },
@@ -199,11 +204,11 @@ export async function withFiles(ids: number[]): Promise<Set<number>> {
 // ---------- suggestions, for PSG staff ----------
 
 export type Line = { part: string; label: string; from: string | null; to: string | null };
-const BASE_LABELS: Record<string, string> = { name: "Name", type: "Type", address: "Address", city: "Town", postcode: "Postcode", phone: "Phone", email: "Email", website: "Website", capacity: "Capacity", techNotes: "Technical notes" };
+const BASE_LABELS: Record<string, string> = { name: "Name", type: "Type", address: "Address", city: "Town", postcode: "Postcode", phone: "Phone", email: "Email", website: "Website", techSpecUrl: "Tech spec link", capacity: "Capacity", techNotes: "Technical notes" };
 
 /** What a suggestion would change, line by line, against the venue as it is now (null = a new venue). */
 export async function describeChanges(venueId: number | null, c: Changes): Promise<Line[]> {
-  const v = venueId ? await prisma.venue.findUnique({ where: { id: venueId }, select: { name: true, type: true, address: true, city: true, postcode: true, phone: true, email: true, website: true, capacity: true, techNotes: true, aliases: true, operator: true, country: true, techSpecDate: true, dropOff: true, detail: true, dressingRooms: { orderBy: { position: "asc" } } } }) : null;
+  const v = venueId ? await prisma.venue.findUnique({ where: { id: venueId }, select: { name: true, type: true, address: true, city: true, postcode: true, phone: true, email: true, website: true, techSpecUrl: true, capacity: true, techNotes: true, aliases: true, operator: true, country: true, techSpecDate: true, dropOff: true, detail: true, dressingRooms: { orderBy: { position: "asc" } } } }) : null;
   const cur = (v ?? {}) as Record<string, unknown>;
   const s = (x: unknown) => x === null || x === undefined || x === "" ? null : String(x);
   const lines: Line[] = [];

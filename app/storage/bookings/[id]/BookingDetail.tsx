@@ -13,6 +13,7 @@ import { downloadStorageQuotePDF } from "@/lib/storageQuotePdf";
 import BookingForm, { card, inp, muted, Row, send, type BookingRow, type Options } from "../BookingForm";
 import { STATUS_TONE } from "../BookingsList";
 import StorageTabs from "../../StorageTabs";
+import BookingItems from "./BookingItems";
 
 export default function BookingDetail({ initial, spaces, options }: { initial: { booking: BookingRow; rates: Rates; clashes: string[]; canEdit: boolean }; spaces: SpaceRow[]; options: Options }) {
   const router = useRouter();
@@ -149,9 +150,11 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
                 {a === "send" && b.quoteSentAt ? "Send the quote again" : ACTION_LABEL[a]}
               </button>
             ))}
-            {b.status === "confirmed" && <p className="text-xs m-0" style={muted}>{blockedLive ? "Items can't go in until the deposit has cleared. It clears when Finance records the invoice as paid." : "The deposit has cleared: make it live when the items go in."}</p>}
+            {b.status === "confirmed" && <p className="text-xs m-0" style={muted}>{blockedLive ? "Items can't go in until the deposit has cleared. It clears when Finance records the invoice as paid." : "The deposit has cleared: check the items in when they arrive (the first one makes it live)."}</p>}
             {b.status === "live" && <p className="text-xs m-0" style={muted}>When the client gives notice it ends after {b.noticeWeeks} week{b.noticeWeeks === 1 ? "" : "s"}, but never before the minimum term.</p>}
           </section>
+
+          {["confirmed", "live", "ending", "ended"].includes(b.status) && <BookingItems key={b.status} bookingId={b.id} number={b.number} />}
         </div>
       )}
     </div>

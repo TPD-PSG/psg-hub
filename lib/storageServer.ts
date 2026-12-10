@@ -11,7 +11,7 @@ export async function storageViewer() {
   if (!session) return { error: NextResponse.json({ error: "Sign in first" }, { status: 401 }) } as const;
   const role = (session.user as { role?: string }).role ?? "member";
   if (role !== "admin" && role !== "member") return { error: NextResponse.json({ error: "Storage is for PSG staff" }, { status: 403 }) } as const;
-  return { role, canEdit: role === "admin", name: session.user?.name ?? null } as const;
+  return { role, canEdit: role === "admin", name: session.user?.name ?? null, userId: Number((session.user as { id?: string }).id) || null } as const;
 }
 
 export async function storageAdmin() {

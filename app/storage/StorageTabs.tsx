@@ -1,9 +1,11 @@
-// Storage (9 Dec 2026): the tabs across the Storage pages.
+// Storage (9 Dec 2026): the tabs across the Storage pages (Items and Item requests from stage 4).
 import Link from "next/link";
 
 const TABS = [
   { href: "/storage", label: "Site map" },
   { href: "/storage/bookings", label: "Bookings" },
+  { href: "/storage/items", label: "Items" },
+  { href: "/storage/requests", label: "Item requests" },
   { href: "/storage/rates", label: "Rates" },
 ];
 

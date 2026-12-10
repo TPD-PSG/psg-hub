@@ -337,6 +337,7 @@ function SpacePanel({ s, spaces, canEdit, busy, onSave, onRemove, onPick }: {
         </div>
         <div className="flex justify-between gap-2"><span style={muted}>Contents</span><strong className="text-white">Empty</strong></div>
       </div>
+      {!s.planned && <Link href={`/storage/spaces/${s.id}`} className="self-start text-sm font-bold" style={{ color: "#C9D2F0" }}>What&apos;s in {s.code} →</Link>}
       {!s.planned && !s.outOfUse && (!s.booking || s.booking.state === "Pencilled") && (
         <Link href={`/storage/bookings/new?space=${s.id}`} className="self-start px-3 py-1.5 rounded text-sm font-bold no-underline" style={{ backgroundColor: "#C9D2F0", color: "#000C3B" }}>Book {s.code}</Link>
       )}

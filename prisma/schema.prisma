@@ -9,6 +9,7 @@ datasource db {
 
 model User {
   storageBookingsMade StorageBooking[] @relation("StorageBookingCreator")
+  storageMoves            StorageMove[]            @relation("StorageMoveBy")
   crewSkillLevelsSet      CrewSkillLevel[]        @relation("CrewSkillLevelBy")
   crewSkillLogs           CrewSkillLog[]          @relation("CrewSkillLogBy")
   buildWeeksConfirmed     BuildStaffWeek[]        @relation("BuildWeekConfirmedBy")
@@ -6395,6 +6396,7 @@ model StorageSpace {
   stackedOn      StorageSpace?  @relation("StorageStack", fields: [stackedOnId], references: [id], onDelete: SetNull)
   onTop          StorageSpace?  @relation("StorageStack")
   bookings       StorageBookingSpace[]
+  items          StorageItem[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 }
@@ -6447,9 +6449,124 @@ model StorageBooking {
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
   spaces        StorageBookingSpace[]
+  items         StorageItem[]
+  moves         StorageMove[]
+  itemRequests  StorageItemRequest[]
 
   @@index([clientId])
   @@index([status])
+}
+
+// Storage, stage 4 (9 Dec 2026): the client's items, assetted. The code (SB-0001, or a Rentals unit's
+// barcode) stays with the item for good, so it can go out to a show and come back.
+model StorageItem {
+  id            Int                      @id @default(autoincrement())
+  code          String                   @unique
+  bookingId     Int
+  booking       StorageBooking           @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  spaceId       Int?
+  space         StorageSpace?            @relation(fields: [spaceId], references: [id], onDelete: SetNull)
+  position      String? // where in it, e.g. "Back left"
+  name          String
+  kind          String                   @default("scenery") // scenery | props | soft | costume | kit | other
+  quantity      Int                      @default(1)
+  lengthMm      Int?
+  widthMm       Int?
+  heightMm      Int?
+  weightKg      Float?
+  clientRef     String? // their label or piece number
+  value         Float? // the client insures it
+  condition     String                   @default("good") // good | marked | damaged | unchecked (imported, not looked at yet)
+  conditionNote String?
+  highUnitOk    Boolean                  @default(false) // can go in the top box of a double stack
+  status        String                   @default("in") // in | out
+  source        String                   @default("hand") // hand | excel | tws | rentals
+  storedPieceId Int? // the TWS piece it came from
+  rentalUnitId  Int? // the Rentals unit it is
+  notes         String?
+  checkedInAt   DateTime                 @default(now())
+  checkedInById Int?
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+  photos        StorageItemPhoto[]
+  moves         StorageMoveItem[]
+  requests      StorageItemRequestItem[]
+
+  @@index([bookingId])
+  @@index([spaceId])
+}
+
+model StorageItemPhoto {
+  id        Int         @id @default(autoincrement())
+  itemId    Int
+  item      StorageItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  name      String
+  mime      String
+  fileKey   String?
+  data      String      @default("") // base64 when there's no object storage
+  createdAt DateTime    @default(now())
+
+  @@index([itemId])
+}
+
+// In (check-in, or back from a show) and out (loading out): staff and hours drive the loading charge
+model StorageMove {
+  id          Int                 @id @default(autoincrement())
+  bookingId   Int
+  booking     StorageBooking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  direction   String // in | out | back
+  date        DateTime
+  staff       Int                 @default(0)
+  hours       Float               @default(0)
+  signedBy    String?
+  note        String?
+  finishedAt  DateTime? // a check-in stays open until it's finished
+  createdById Int?
+  createdBy   User?               @relation("StorageMoveBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime            @default(now())
+  items       StorageMoveItem[]
+  request     StorageItemRequest?
+
+  @@index([bookingId])
+}
+
+model StorageMoveItem {
+  moveId    Int
+  move      StorageMove @relation(fields: [moveId], references: [id], onDelete: Cascade)
+  itemId    Int
+  item      StorageItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  condition String? // as it was, coming back
+
+  @@id([moveId, itemId])
+  @@index([itemId])
+}
+
+// A client (or staff for them) asks for items out on a day
+model StorageItemRequest {
+  id            Int                      @id @default(autoincrement())
+  bookingId     Int
+  booking       StorageBooking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  wantedOn      DateTime
+  note          String?
+  status        String                   @default("open") // open | done | declined
+  declineReason String?
+  requestedBy   String
+  requestedById Int?
+  moveId        Int?                     @unique
+  move          StorageMove?             @relation(fields: [moveId], references: [id], onDelete: SetNull)
+  createdAt     DateTime                 @default(now())
+  items         StorageItemRequestItem[]
+
+  @@index([bookingId, status])
+}
+
+model StorageItemRequestItem {
+  requestId Int
+  request   StorageItemRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  itemId    Int
+  item      StorageItem        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, itemId])
 }
 
 model StorageBookingSpace {

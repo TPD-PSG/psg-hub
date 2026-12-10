@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-client-items",
+  "shippedAt": "2026-12-11T03:00:00Z",
+  "area": "storage",
+  "title": "Storage: client items with QR labels",
+  "summary": "Check a client's items into storage from their booking once the deposit has cleared: photos, size and weight, condition on arrival, which space and where in it, and whether it can go in the top box of a double stack. Each item gets its own code (SB-0001 on) and a QR label to print at 100 × 150 mm or A4; scan it to open the item. Bring a whole list in at once from an Excel or CSV load list, a TWS build's stored pieces, or Rentals barcodes. Each container now has its own page (click it on the site map) with everything in it and the in-and-out log, and every booking can print its inventory as a PDF with photos and positions. Clients can ask for items out from their storage login; you load them out with the staff and hours, and bring them back with their condition checked. Find any item on the new Items tab."
+ },
+ {
   "key": "storage-deposits",
   "shippedAt": "2026-12-11T02:30:00Z",
   "area": "storage",

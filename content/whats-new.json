@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-crew-quotes",
+  "shippedAt": "2026-12-11T16:30:00Z",
+  "area": "hub",
+  "title": "PSG Hub phone app: crew quotes, day by day",
+  "summary": "Under More › Crew quotes in the PSG Hub app you can make and change a crew quote day by day, as on the website: each day has its date, start and finish and what the crew are doing, with the crew under it. Pick a role from the crew rate card to fill in its price, charge by the day (half days worked out from the hours) or every hour, and see if the crew directory has enough people free that day. Add a day (it copies the last day's crew), travel by the mile at 55p, the venue from Venues, a discount and notes. Copy a quote to a new first day (every day moves with it), or send it to the client with the same check first as kit quotes."
+ },
+ {
   "key": "cable-wraps-heat-shrink",
   "shippedAt": "2026-12-11T17:30:00Z",
   "area": "Rentals",

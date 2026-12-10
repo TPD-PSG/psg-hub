@@ -7,10 +7,13 @@ import { isoDay } from "@/lib/format";
 import { addDays } from "@/lib/availability";
 import type { RentalsSpace } from "@/lib/quotes";
 
-// A new kit quote (stage 7d): who it's for, its name and dates. It's made as a quote (pencilled, holding
-// nothing), then opens to add its kit. Valid for 14 days and 20% VAT, as on the website.
+// A new kit quote (stage 7d) or crew quote (?kind=crew, 7e): who it's for, its name and dates. It's made as a
+// quote (pencilled, holding nothing), then opens to add its kit or crew. Valid for 14 days (a crew quote 3)
+// and 20% VAT, as on the website.
 export default function NewQuoteScreen() {
-  const { space } = useLocalSearchParams<{ space: string }>();
+  const { space, kind } = useLocalSearchParams<{ space: string; kind?: string }>();
+  const crew = kind === "crew"; // a crew-only job (stage 7e): its first day, and the venue
+  const [venue, setVenue] = useState("");
   const [d, setD] = useState<RentalsSpace | null>(null);
   const [title, setTitle] = useState("");
   const [clientQ, setClientQ] = useState("");
@@ -41,25 +44,26 @@ export default function NewQuoteScreen() {
   const make = async () => {
     if (!title.trim()) { setError("Give the quote a name, e.g. the show or event."); return; }
     if (!client && !clientQ.trim()) { setError("Say who it's for: pick a client or type a name."); return; }
-    if (returnDate < outDate) { setError("The kit can't come back before it goes out."); return; }
+    if (!crew && returnDate < outDate) { setError("The kit can't come back before it goes out."); return; }
     setBusy(true); setError(null);
     try {
       const h = await api<{ id: number }>(`/api/spaces/${space}/rentals/hires`, {
         method: "POST",
         json: {
-          title: title.trim(), kind: "hire", outDate, returnDate, vatRate: 20, validUntil: addDays(isoDay(new Date()), 14),
+          title: title.trim(), kind: crew ? "crew" : "hire", outDate, returnDate: crew ? outDate : returnDate, vatRate: 20, validUntil: addDays(isoDay(new Date()), crew ? 3 : 14),
+          ...(crew && venue.trim() ? { deliveryTo: venue.trim() } : {}),
           ...(client ? { clientId: client.id } : { clientName: clientQ.trim() }),
           ...(email.trim() ? { clientEmail: email.trim() } : {}),
           ...(productionId ? { productionId } : {}),
         },
       });
-      router.replace(`/quotes/${h.id}`);
+      router.replace(crew ? `/crew-quotes/${h.id}` : `/quotes/${h.id}`);
     } catch (e) { setError(errorText(e)); setBusy(false); }
   };
 
   return (
     <>
-      <BackHeader title="New quote" />
+      <BackHeader title={crew ? "New crew quote" : "New quote"} />
       <Body>
         {!d && !error && <Empty>Loading…</Empty>}
         {d && (
@@ -109,13 +113,22 @@ export default function NewQuoteScreen() {
             </Card>
             <Label>Dates</Label>
             <Card>
-              <DateField label="Kit goes out" value={outDate} onChange={(v) => { setOutDate(v); if (v > returnDate) setReturnDate(v); }} />
-              <DateField label="Kit comes back" value={returnDate} onChange={setReturnDate} />
+              {crew ? (
+                <>
+                  <DateField label="First day" value={outDate} onChange={setOutDate} />
+                  <Field label="Venue or site (optional)" value={venue} onChangeText={setVenue} multiline placeholder="Pick from Venues on the next screen, or type it" />
+                </>
+              ) : (
+                <>
+                  <DateField label="Kit goes out" value={outDate} onChange={(v) => { setOutDate(v); if (v > returnDate) setReturnDate(v); }} />
+                  <DateField label="Kit comes back" value={returnDate} onChange={setReturnDate} />
+                </>
+              )}
             </Card>
           </>
         )}
         {error && <ErrorText>{error}</ErrorText>}
-        {d && <Button label={busy ? "Making it…" : "Make the quote, then add kit"} icon="check" onPress={make} disabled={busy} />}
+        {d && <Button label={busy ? "Making it…" : crew ? "Make the quote, then add crew" : "Make the quote, then add kit"} icon="check" onPress={make} disabled={busy} />}
       </Body>
     </>
   );

@@ -1,5 +1,13 @@
 [
  {
+  "key": "tws-freelancer-form",
+  "shippedAt": "2026-12-12T19:00:00Z",
+  "area": "hub",
+  "title": "A sign-up form for TWS freelancers",
+  "summary": "TWS has its own freelancer sign-up form at /join-tws, in the workshop's logo and colours, for the TWS careers page. It asks for their trade, the tickets and cards they hold with expiry dates, which TWS machines they've used, whether they bring tools or a van, whether they have public liability insurance, and when they're free. Sign-ups land in the same Sign-ups list on the Crew page with a TWS tag and their answers, and you can filter to just TWS. Approving adds them as a TWS freelancer with their tickets marked “card not seen yet”. Copy the link from the Sign-ups list.",
+  "access": "staff"
+ },
+ {
    "key": "recruitment-pool",
    "shippedAt": "2026-12-12T18:00:00Z",
    "area": "hub",

@@ -11,6 +11,7 @@ import { WORKS_FOR, type DirectoryType, type WorksFor } from "@/lib/crewCore";
 type Signup = {
   id: number; name: string; email: string; phone: string | null; discipline: string; skills: string[]; grades?: { skill: string; level: string }[]; workerType: string; typeLabel: string;
   worksFor: string; company: string | null; basedIn: string | null; message: string | null; confirmedAt: string; already: { id: number; name: string } | null;
+  form?: string; tws?: string[] | null; // TWS freelancer form (10 Dec 2026): tagged TWS, with its answers as plain lines
 };
 const muted = { color: "var(--psg-muted)" };
 
@@ -22,6 +23,7 @@ export default function CrewSignups({ open: startOpen = false, onAdded }: { open
   const [error, setError] = useState("");
   const [types, setTypes] = useState<Record<number, DirectoryType>>({});
   const [copied, setCopied] = useState("");
+  const [show, setShow] = useState<"all" | "psg" | "tws">("all");
 
   useEffect(() => {
     fetch("/api/crew/signups").then(r => (r.ok ? r.json() : null)).then(d => { if (d) { setList(d.signups); setCanDecide(d.canDecide); } }).catch(() => {});
@@ -33,7 +35,11 @@ export default function CrewSignups({ open: startOpen = false, onAdded }: { open
   const links = [
     { key: "crew", label: "Crew (paid by self-bill)", url: `${origin}/join-crew` },
     { key: "freelancer", label: "Freelancers (who invoice us)", url: `${origin}/join-freelancers` },
+    { key: "tws", label: "TWS workshop freelancers", url: `${origin}/join-tws` },
   ];
+  const isTws = (s: Signup) => s.form === "tws";
+  const twsCount = list.filter(isTws).length;
+  const shown = list.filter(s => show === "all" || (show === "tws") === isTws(s));
   async function copy(key: string, url: string) {
     try { await navigator.clipboard.writeText(url); setCopied(key); setTimeout(() => setCopied(""), 2000); } catch { /* the link is shown to copy by hand */ }
   }
@@ -71,17 +77,25 @@ export default function CrewSignups({ open: startOpen = false, onAdded }: { open
             ))}
           </div>
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+          {twsCount > 0 && twsCount < list.length && (
+            <div role="group" aria-label="Show sign-ups from" className="flex items-center gap-1 text-sm">
+              {([["all", `All (${list.length})`], ["psg", `PSG forms (${list.length - twsCount})`], ["tws", `TWS form (${twsCount})`]] as const).map(([k, l]) => (
+                <button key={k} aria-pressed={show === k} onClick={() => setShow(k)} className="px-2.5 py-1 rounded border" style={show === k ? { backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" } : { borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>{l}</button>
+              ))}
+            </div>
+          )}
           {list.length === 0 ? <p className="text-sm" style={muted}>Nobody waiting. Sign-ups show here once they&apos;ve confirmed their email.</p> : (
             <ul className="space-y-3">
-              {list.map(s => (
+              {shown.map(s => (
                 <li key={s.id} className="rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
                   <div className="flex items-start justify-between gap-3 flex-wrap">
                     <div className="min-w-0">
-                      <p className="text-white font-medium">{s.name} <span className="text-sm font-normal" style={muted}>· {s.discipline}{s.skills.length ? `, also ${s.skills.join(", ")}` : ""}</span></p>
+                      <p className="text-white font-medium">{isTws(s) && <span className="mr-1.5 align-middle text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-900/60 text-amber-200">TWS form</span>}{s.name} <span className="text-sm font-normal" style={muted}>· {s.discipline}{s.skills.length ? `, also ${s.skills.join(", ")}` : ""}</span></p>
                       <p className="text-xs break-all" style={muted}>{s.email}{s.phone ? ` · ${s.phone}` : ""}{s.company ? ` · ${s.company}` : ""}{s.basedIn ? ` · ${s.basedIn}` : ""}</p>
                       <p className="text-xs" style={muted}>Wants: {s.typeLabel} · {WORKS_FOR[s.worksFor as WorksFor] ?? s.worksFor} · confirmed {fmtDate(s.confirmedAt)}</p>
                     </div>
                   </div>
+                  {!!s.tws?.length && <ul className="text-sm space-y-0.5" style={muted} aria-label={`${s.name}'s workshop answers`}>{s.tws.map(l => <li key={l}>{l}</li>)}</ul>}
                   {!!s.grades?.length && <p className="text-sm" style={muted}>Their own grades: {s.grades.map(g => `${g.skill} ${g.level}`).join(" · ")}</p>}
                   {s.message && <p className="text-sm whitespace-pre-wrap" style={muted}>&ldquo;{s.message}&rdquo;</p>}
                   {s.already && <p className="text-xs text-yellow-300">Already in the directory as <Link href={`/crew/${s.already.id}`} className="underline">{s.already.name}</Link>.</p>}
@@ -101,7 +115,7 @@ export default function CrewSignups({ open: startOpen = false, onAdded }: { open
               ))}
             </ul>
           )}
-          <p className="text-xs" style={muted}>Approving adds them to the directory and emails them a private link (14 days) to add their private details. Declining deletes what they sent.</p>
+          <p className="text-xs" style={muted}>Approving adds them to the directory and emails them a private link (14 days) to add their private details. From the TWS form, their tickets go onto their record marked &ldquo;card not seen yet&rdquo; and their answers into their notes. Declining deletes what they sent.</p>
         </div>
       )}
     </section>

@@ -74,7 +74,7 @@ export default function RaRegisterView({ data, code }: { data: RaRegister; code:
               {shown.map(r => (
                 <tr key={r.id} style={{ borderTop: "1px solid var(--psg-card-border)" }}>
                   <td className="py-2 pr-3 whitespace-nowrap"><Link href={`/health-safety/risk-assessments/${r.id}`} className="font-bold text-blue-300 hover:underline">{r.ref}</Link></td>
-                  <td className="py-2 pr-3 text-white">{r.title}{r.readers > 0 && r.status === "current" && <span className="block text-xs" style={muted}>{r.read} of {r.readers} read</span>}</td>
+                  <td className="py-2 pr-3 text-white">{r.title}{r.reviewReason && <span className="block text-xs" style={{ color: "#FFB4A8" }}>Reopened: {r.reviewReason}</span>}{r.readers > 0 && r.status === "current" && <span className="block text-xs" style={muted}>{r.read} of {r.readers} read</span>}</td>
                   <td className="py-2 pr-3" style={muted}>{r.company.name}</td>
                   <td className="py-2 pr-3"><Score n={r.before} bands={data.bands} /></td>
                   <td className="py-2 pr-3"><Score n={r.after} bands={data.bands} /></td>

@@ -42,7 +42,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const now = new Date();
     await prisma.hsRiskAssessment.update({ where: { id: ra.id }, data: {
       status: "current", counterById: me.userId, counterName: name, counterPosition: position, counterSignature: b.signature, counterAt: now,
-      reviewDue: ra.reviewDue && ra.reviewDue > now ? ra.reviewDue : reviewFrom(now),
+      reviewDue: ra.reviewDue && ra.reviewDue > now ? ra.reviewDue : reviewFrom(now), reviewReason: null,
     } });
     // Everyone on the read list with a login is asked to read and sign it
     const readers = ra.readers.filter(x => x.userId && !x.signedAt).map(x => x.userId!);

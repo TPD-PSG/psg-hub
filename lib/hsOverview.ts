@@ -108,13 +108,13 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
 
   // ── Incidents in the last 90 days, open actions and RIDDOR ──
   const since = new Date(now.getTime() - INCIDENT_DAYS * DAY);
-  const incWhere = { OR: [...(prodCompany ? [{ productionId: { not: null } }] : []), ...(entityIds.length ? [{ entityId: { in: entityIds } }] : [])] };
+  const incWhere = { OR: [...(prodCompany ? [{ productionId: { not: null } }] : []), ...(entityIds.length ? [{ entityId: { in: entityIds } }] : []), { hsCompanyId: { in: companies.map(c => c.id) } }] };
   const incidents = incWhere.OR.length ? await prisma.incident.findMany({
     where: { AND: [incWhere, { OR: [{ occurredAt: { gte: since } }, { status: { not: "closed" } }] }] },
-    select: { id: true, year: true, number: true, kind: true, occurredAt: true, status: true, productionId: true, entityId: true, treatment: true, offWork: true, riddor: true, riddorDueDate: true, riddorReportedAt: true, entity: { select: { slug: true } }, actions: { where: { doneAt: null }, select: { id: true, text: true, dueDate: true, ownerId: true } } },
+    select: { id: true, year: true, number: true, kind: true, occurredAt: true, status: true, productionId: true, entityId: true, treatment: true, offWork: true, riddor: true, riddorDueDate: true, riddorReportedAt: true, hsCompanyId: true, entity: { select: { slug: true } }, actions: { where: { doneAt: null }, select: { id: true, text: true, dueDate: true, ownerId: true } } },
   }) : [];
   for (const i of incidents) {
-    const code = i.productionId ? prodCompany : codeOfEntity.get(i.entityId!) ?? null;
+    const code = i.productionId ? prodCompany : i.hsCompanyId ? companies.find(c => c.id === i.hsCompanyId)?.code ?? null : codeOfEntity.get(i.entityId!) ?? null;
     if (!code) continue;
     const k = byCompany[code];
     const href = incidentPath(i);
@@ -216,6 +216,18 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
         else if (r.nextDue && r.nextDue < today) noteCheck(code, name, r.nextDue, "overdue", href);
         else if (r.nextDue && r.nextDue <= checkEnd) noteCheck(code, name, r.nextDue, "due", href);
       }
+    }
+  }
+
+  // Stage 6: toolbox talks I was at and haven't signed for yet (the last 90 days)
+  {
+    const mine = await prisma.hsToolboxAttendee.findMany({
+      where: { userId: opts.userId, signedAt: null, talk: { companyId: { in: companies.map(c => c.id) }, givenOn: { gte: new Date(now.getTime() - 90 * DAY) } } },
+      select: { talk: { select: { topic: true, givenOn: true, companyId: true } } },
+    });
+    for (const m of mine) {
+      const code = companies.find(c => c.id === m.talk.companyId)!.code;
+      if (inPicked(code)) needs.push({ what: `Sign the toolbox talk: ${m.talk.topic}`, detail: `Given ${fmt(m.talk.givenOn)}. Sign to say you were there.`, href: "/health-safety/me", tone: "amber", at: iso(m.talk.givenOn), company: code });
     }
   }
 

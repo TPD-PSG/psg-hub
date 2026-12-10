@@ -30,6 +30,7 @@ export const NOTIFY_KINDS = [
   { key: "incident_action", label: "An incident action given to you, or overdue", area: "Health & safety", audience: "staff" },
   { key: "hs_policy_issued", label: "A new Health and Safety Policy version to read and sign", area: "Health & safety", audience: "staff" },
   { key: "hs_ticket", label: "A ticket is running out (yours, or one you look after as an H&S lead)", area: "Health & safety", audience: "staff" },
+  { key: "hs_toolbox", label: "You're asked to sign a toolbox talk you were at", area: "Health & safety", audience: "staff" },
   { key: "hs_check", label: "A check failed and the action is down to you", area: "Health & safety", audience: "staff" },
   { key: "hs_ra", label: "A risk assessment to countersign, or to read and sign", area: "Health & safety", audience: "staff" },
   { key: "equipment_failed", label: "A machine fails its check (out of use)", area: "Health & safety", audience: "staff", needs: { space: "workshop" }, locked: true },

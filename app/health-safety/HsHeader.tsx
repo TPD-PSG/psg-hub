@@ -10,6 +10,8 @@ export const HS_PAGES = [
   { href: "/health-safety/training", label: "Training and tickets" },
   { href: "/health-safety/checks", label: "Inspections and checks" },
   { href: "/health-safety/incidents", label: "Incidents and actions" },
+  { href: "/health-safety/toolbox", label: "Toolbox talks" },
+  { href: "/health-safety/me", label: "My H&S" },
 ];
 
 type Company = { code: string; name: string };

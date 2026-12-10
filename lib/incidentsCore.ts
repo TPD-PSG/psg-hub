@@ -7,6 +7,7 @@ export const INCIDENT_KINDS = [
   ["dangerous_occurrence", "Dangerous occurrence"],
   ["ill_health", "Ill health"],
   ["property_damage", "Damage to kit or building"],
+  ["hazard", "Hazard spotted (nothing happened yet)"], // group H&S stage 6 (10 Dec 2026)
 ] as const;
 export type IncidentKind = (typeof INCIDENT_KINDS)[number][0];
 export const KIND_LABEL: Record<string, string> = Object.fromEntries(INCIDENT_KINDS.map(([k, l]) => [k, l.replace(/ \(.*\)$/, "")]));
@@ -60,13 +61,14 @@ export function riddorHint(i: { kind: string; treatment?: string | null; offWork
 export const isSerious = (i: { kind: string; treatment?: string | null; offWork?: boolean }) =>
   i.kind === "dangerous_occurrence" || i.treatment === "hospital" || i.treatment === "ambulance" || !!i.offWork;
 
-/** Where a report lives in the Hub: its show's H&S tab, or its workshop's Safety page. */
-export function incidentPath(i: { id: number; productionId: number | null; entity?: { slug: string | null } | null }) {
-  return i.productionId ? `/productions/${i.productionId}?section=hs&incident=${i.id}` : `/spaces/${i.entity?.slug ?? ""}/safety?incident=${i.id}`;
+/** Where a report lives in the Hub: its show's H&S tab, its workshop's Safety page, or (filed straight to a
+ *  group H&S company, stage 6) the group's Incidents and actions page. */
+export function incidentPath(i: { id: number; productionId: number | null; hsCompanyId?: number | null; entity?: { slug: string | null } | null }) {
+  return i.productionId ? `/productions/${i.productionId}?section=hs&incident=${i.id}` : i.hsCompanyId ? `/health-safety/incidents?incident=${i.id}` : `/spaces/${i.entity?.slug ?? ""}/safety?incident=${i.id}`;
 }
-/** The API folder for a report's show or workshop. */
-export const ownerApi = (i: { productionId: number | null; entity?: { slug: string | null } | null }) =>
-  i.productionId ? `/api/productions/${i.productionId}` : `/api/spaces/${i.entity?.slug ?? ""}`;
+/** The API folder for a report's show, workshop or H&S company. */
+export const ownerApi = (i: { productionId: number | null; hsCompanyId?: number | null; entity?: { slug: string | null } | null }) =>
+  i.productionId ? `/api/productions/${i.productionId}` : i.hsCompanyId ? `/api/hs/companies/${i.hsCompanyId}` : `/api/spaces/${i.entity?.slug ?? ""}`;
 
 export const incidentRef = (i: { year: number; number: number }) => `INC-${i.year}-${String(i.number).padStart(3, "0")}`;
 

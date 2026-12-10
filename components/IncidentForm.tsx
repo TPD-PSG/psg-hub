@@ -44,12 +44,13 @@ const LOOKS = {
 
 const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
-export default function IncidentForm({ look, venues, reporterName = "", submitUrl, onDone, submitLabel = "Send report" }: {
+export default function IncidentForm({ look, venues, reporterName = "", submitUrl, onDone, submitLabel = "Send report", initialKind = "", extra }: {
   look: Look; venues: string[]; reporterName?: string; submitUrl: string; onDone: (result: unknown) => void; submitLabel?: string;
+  initialKind?: string; extra?: Record<string, unknown>; // group H&S stage 6: the phone's report buttons, and the risk assessment it touches
 }) {
   const L = LOOKS[look];
   const [f, setF] = useState({
-    kind: "", occurredAt: nowLocal(), location: "", venueName: venues.length === 1 ? venues[0] : "", description: "", immediateAction: "",
+    kind: initialKind, occurredAt: nowLocal(), location: "", venueName: venues.length === 1 ? venues[0] : "", description: "", immediateAction: "",
     injuredName: "", injuredRole: "", injuredEmployer: "", injuryDetails: "", bodyPart: "", treatment: "", offWork: false,
     witnesses: "", reporterName, reporterContact: "",
   });
@@ -64,7 +65,7 @@ export default function IncidentForm({ look, venues, reporterName = "", submitUr
     e.preventDefault();
     if (!f.kind) { setError("Pick what kind of incident it was"); return; }
     setBusy(true); setError("");
-    const res = await fetch(submitUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, occurredAt: new Date(f.occurredAt).toISOString(), photos }) }).catch(() => null);
+    const res = await fetch(submitUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, ...(extra ?? {}), occurredAt: new Date(f.occurredAt).toISOString(), photos }) }).catch(() => null);
     setBusy(false);
     const d = await res?.json().catch(() => ({}));
     if (!res?.ok) { setError(d?.error ?? "Couldn't send it. Check your signal and try again."); return; }

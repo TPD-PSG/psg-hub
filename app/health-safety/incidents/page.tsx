@@ -19,7 +19,7 @@ export default async function HsIncidentsPage({ searchParams }: { searchParams: 
     <div className="max-w-6xl mx-auto space-y-5">
       <HsHeader on="/health-safety/incidents" company={ov?.company ?? null} companies={ov?.companies ?? []} />
       <HealthSafetyView key={picked?.code ?? "all"} initial={data && typeof data === "object" && "incidents" in data ? data : null}
-        scope={picked ? { productions: picked.productions, entityId: picked.entityId } : null} />
+        scope={picked ? { productions: picked.productions, entityId: picked.entityId, hsCompanyId: picked.id } : null} />
     </div>
   );
 }

@@ -1,5 +1,12 @@
 [
  {
+   "key": "hs-incidents-phones",
+   "shippedAt": "2026-12-12T10:00:00Z",
+   "area": "safety",
+   "title": "My H&S on your phone, hazards and near misses from anywhere, and toolbox talks",
+   "summary": "Open Health and safety › My H&S on your phone. It has four buttons: near miss, accident, hazard spotted and damaged equipment. It also lists what you still have to read and sign, your tickets, and who is first aider on site today. Reports from the Cockshute yard or anywhere else go into the group incident log, alongside show and workshop reports. Link an incident to the risk assessment it touches: that assessment is reopened for review, and a review action is added to the incident. Toolbox talks now record who was there: staff sign on their phone, and anyone else is ticked as signed on the paper sheet."
+  },
+ {
    "key": "hs-checks",
    "shippedAt": "2026-12-12T09:00:00Z",
    "area": "safety",

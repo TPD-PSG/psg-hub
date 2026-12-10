@@ -32,8 +32,13 @@ export async function isHsLead(userId: number, role: string) {
   return role === "admin" || (role === "member" && (await hsLeadIds()).includes(userId));
 }
 
-/** Where a report belongs: a show, or a company space (a workshop floor). */
-export type Owner = { productionId: number | null; entityId: number | null };
+/** Where a report belongs: a show, a company space (a workshop floor), or a group H&S company (stage 6). */
+export type Owner = { productionId: number | null; entityId: number | null; hsCompanyId?: number | null };
+
+/** The group H&S companies this person leads (an Organisation row with a company, stage 2). */
+export async function companyLeadOf(userId: number): Promise<number[]> {
+  return (await prisma.hsRole.findMany({ where: { userId, companyId: { not: null } }, select: { companyId: true } })).map(r => r.companyId!);
+}
 
 /** The shows and workshops whose reports this person manages, or "all" for an H&S lead.
  *  A show's: members on its team. A workshop's: members whose home company it is. */
@@ -52,6 +57,7 @@ export async function incidentAccess(userId: number, role: string, owner: Owner)
   const lead = await isHsLead(userId, role);
   if (lead) return { lead, manage: true };
   if (role !== "member") return { lead, manage: false };
+  if (!owner.productionId && owner.hsCompanyId) return { lead, manage: (await companyLeadOf(userId)).includes(owner.hsCompanyId) };
   if (owner.productionId) {
     const onTeam = await prisma.productionTeam.findUnique({ where: { productionId_userId: { productionId: owner.productionId, userId } }, select: { id: true } });
     return { lead, manage: !!onTeam };
@@ -64,15 +70,17 @@ export async function incidentAccess(userId: number, role: string, owner: Owner)
 export async function visibleWhere(userId: number, role: string) {
   const managed = await managedScope(userId, role);
   const limit = role === "admin" ? null : await companyLimit(userId);
-  const scope = limit ? { OR: [{ production: { entityId: { in: limit } } }, { entityId: { in: limit } }] } : {};
+  const scope = limit ? { OR: [{ production: { entityId: { in: limit } } }, { entityId: { in: limit } }, { hsCompany: { entityId: { in: limit } } }] } : {};
   if (managed === "all") return scope;
-  return { AND: [scope, { OR: [{ productionId: { in: managed.productionIds } }, { entityId: { in: managed.entityIds } }, { reportedById: userId }] }] };
+  const led = role === "member" ? await companyLeadOf(userId) : [];
+  return { AND: [scope, { OR: [{ productionId: { in: managed.productionIds } }, { entityId: { in: managed.entityIds } }, { hsCompanyId: { in: led } }, { reportedById: userId }, { actions: { some: { ownerId: userId } } }] }] };
 }
 
 /** Staff told about a new report besides the leads: the show's team members, or the workshop's own staff. */
 async function localStaff(owner: Owner): Promise<number[]> {
   if (owner.productionId) return (await prisma.productionTeam.findMany({ where: { productionId: owner.productionId, user: { role: "member" } }, select: { userId: true } })).map(t => t.userId);
   if (owner.entityId) return (await prisma.user.findMany({ where: { homeEntityId: owner.entityId, role: "member" }, select: { id: true } })).map(u => u.id);
+  if (owner.hsCompanyId) return (await prisma.hsRole.findMany({ where: { companyId: owner.hsCompanyId, userId: { not: null } }, select: { userId: true } })).map(r => r.userId!);
   return [];
 }
 export { localStaff };
@@ -81,6 +89,8 @@ export { localStaff };
 export const INCIDENT_INCLUDE = {
   production: { select: { id: true, name: true } },
   entity: { select: { id: true, name: true, slug: true } },
+  hsCompany: { select: { id: true, code: true, name: true } },
+  ra: { select: { id: true, ref: true, title: true } },
   reportedBy: { select: { id: true, name: true } },
   closedBy: { select: { id: true, name: true } },
   actions: { orderBy: { createdAt: "asc" as const }, include: { owner: { select: { id: true, name: true } } } },
@@ -161,8 +171,8 @@ export async function createIncident(owner: Owner, data: ReportFields, by: { use
     const last = await prisma.incident.findFirst({ where: { year }, orderBy: { number: "desc" }, select: { number: true } });
     try {
       incident = await prisma.incident.create({
-        data: { ...data, productionId: owner.productionId, entityId: owner.productionId ? null : owner.entityId, year, number: nextInRun(last?.number ?? 0, startFor("INC", year)), reportedById: by.userId, viaQr: by.viaQr },
-        include: { production: { select: { name: true } }, entity: { select: { name: true, slug: true } } },
+        data: { ...data, productionId: owner.productionId, entityId: owner.productionId ? null : owner.entityId, hsCompanyId: owner.productionId || owner.entityId ? null : (owner.hsCompanyId ?? null), year, number: nextInRun(last?.number ?? 0, startFor("INC", year)), reportedById: by.userId, viaQr: by.viaQr },
+        include: { production: { select: { name: true } }, entity: { select: { name: true, slug: true } }, hsCompany: { select: { name: true } } },
       });
     } catch (e) {
       if ((e as { code?: string }).code !== "P2002") throw e; // someone else took that number: try the next
@@ -171,7 +181,7 @@ export async function createIncident(owner: Owner, data: ReportFields, by: { use
   if (!incident) throw new Error("Couldn't number the report");
   await savePhotos(incident.id, photos);
   const [leads, local] = await Promise.all([allLeads(), localStaff(owner)]);
-  const place = incident.production?.name ?? incident.entity?.name ?? "a production";
+  const place = incident.production?.name ?? incident.entity?.name ?? incident.hsCompany?.name ?? "a production";
   const path = incidentPath(incident);
   await notify([...leads, ...local].filter(id => id !== by.userId), {
     title: `${KIND_LABEL[data.kind]} reported ${incident.production ? "on" : "at"} ${place} (${incidentRef(incident)})`,

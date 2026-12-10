@@ -19,7 +19,38 @@ export type Incident = {
   riddor: string | null; riddorDueDate: string | null; riddorReportedAt: string | null; riddorRef: string | null;
   closedAt: string | null; closedBy: { id: number; name: string } | null; closeNote: string | null; createdAt: string; actions: IncidentAction[];
   photos: { id: number; name: string }[];
+  // Group H&S stage 6: filed straight to an H&S company, and the risk assessment it reopened
+  hsCompanyId?: number | null; hsCompany?: { id: number; code: string; name: string } | null; ra?: { id: number; ref: string; title: string } | null;
 };
+
+/** Stage 6: which risk assessment this touches. Linking it reopens the assessment for review and adds an
+ *  action here to review it. */
+function RaLink({ i, edit, save }: { i: Incident; edit: boolean; save: (p: Record<string, unknown>) => Promise<unknown> }) {
+  const [opts, setOpts] = useState<{ id: number; ref: string; title: string; company: string }[] | null>(null);
+  const [pick, setPick] = useState("");
+  async function load() {
+    const r = await fetch("/api/hs/ras/options").then(x => (x.ok ? x.json() : null)).catch(() => null);
+    setOpts(r?.ras ?? []);
+  }
+  return (
+    <div>
+      <p className={lbl} style={muted}>Risk assessment</p>
+      {i.ra ? (
+        <p className="m-0 text-sm"><Link href={`/health-safety/risk-assessments/${i.ra.id}`} className="text-blue-300 hover:underline">{i.ra.ref} {i.ra.title}</Link>
+          {edit && <button type="button" className="ml-2 text-xs" style={muted} onClick={async () => { if (await confirmDialog("Take the link off? The assessment stays due for review.")) save({ raId: null }); }}>Unlink</button>}</p>
+      ) : !edit ? <p className="m-0 text-xs" style={muted}>None linked.</p> : opts == null ? (
+        <button type="button" className="text-xs text-blue-300 hover:underline" onClick={load}>Link the risk assessment this touches (it&apos;s reopened for review)</button>
+      ) : (
+        <div className="flex gap-2">
+          <select aria-label="Risk assessment" value={pick} onChange={e => setPick(e.target.value)} style={{ ...inp, flex: 1 }}>
+            <option value="">Pick one…</option>{opts.map(o => <option key={o.id} value={o.id}>{o.ref} {o.title}</option>)}
+          </select>
+          <button type="button" disabled={!pick} onClick={() => save({ raId: Number(pick) })} className="text-xs px-3 py-1.5 rounded font-semibold" style={{ backgroundColor: "var(--psg-blue)", color: "#fff" }}>Link and reopen</button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const muted = { color: "var(--psg-muted)" };
 const inp: React.CSSProperties = { width: "100%", padding: "7px 9px", border: "1px solid var(--psg-card-border)", borderRadius: 6, fontSize: 13, color: "var(--inc-ink, #fff)", backgroundColor: "var(--inc-field, rgba(255,255,255,0.04))", boxSizing: "border-box" };
@@ -73,7 +104,7 @@ export default function IncidentDetail({ incident, manage, lead, people, onChang
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-xs" style={muted}>{incidentRef(i)}</span>
         <StatusPill i={i} />
-        {showProduction && <Link href={incidentPath(i)} className="text-xs text-blue-300 hover:underline">{i.production?.name ?? i.entity?.name}</Link>}
+        {showProduction && <Link href={incidentPath(i)} className="text-xs text-blue-300 hover:underline">{i.production?.name ?? i.entity?.name ?? i.hsCompany?.name}</Link>}
       </div>
 
       <dl className="grid gap-3 sm:grid-cols-2">
@@ -95,6 +126,7 @@ export default function IncidentDetail({ incident, manage, lead, people, onChang
         </dl>
       )}
       {row("Witnesses", i.witnesses)}
+      {(i.ra || (manage && !closed)) && <RaLink i={i} edit={manage && !closed} save={save} />}
 
       {(i.photos.length > 0 || !closed) && (
         <div>

@@ -30,3 +30,11 @@ Things the Hub can't do for you. Tick them off as you go.
 - [ ] Set up the rest with "Set up a check": fire extinguishers (yearly, contractor), the TWS workshop walk-round (weekly), ladders and towers, first aid kits in the vans, and anything else on your list. Add "things to look at" where you want each one answered on its own.
 - [ ] LOLER, PAT and other machine checks stay in the TWS space (Safety); Rentals kit inspections stay on each product. They show on this list read-only, so add any that are missing there.
 - [ ] Try logging a check from your phone (open the check and tap "Log this check"). If you want, put the check's page on a QR code by the alarm panel or the first aid box.
+
+## After stage 6 (incidents, actions and phones)
+- [ ] Put "My H&S" on staff phones: open hub.production-solutions.group/health-safety/me and add it to the home screen (or use the Hub app). It has the four report buttons, what to read and sign, their tickets and who's first aider on site.
+- [ ] Fill in Policy and arrangements › Arrangements by site (first aider with their phone number, fire marshal, assembly point) so "On site today" shows them. A phone number in the first aider's line becomes a Call button.
+- [ ] Name each company's H&S lead in Organisation. When an incident reopens a risk assessment, the review action goes to that company's lead (if there isn't one, to whoever linked it).
+- [ ] Consider a QR code at Cockshute pointing to hub.production-solutions.group/health-safety/report for staff. Crew without a Hub login still use the show or workshop QR codes.
+- [ ] Record toolbox talks under Health and safety › Toolbox talks. Staff with a login sign on their phone; tick anyone else as signed on the paper sheet.
+- [ ] Nothing changes for show and workshop reports: they stay where they were and appear in the group log as before. You can now link any of them to the risk assessment it touches, which reopens that assessment for review.

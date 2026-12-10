@@ -64,9 +64,9 @@ export async function GET() {
     return { id: s.id, name: s.name, status: s.status, thisWeek: weekCounts.find(c => c.productionId === s.id)?._count._all ?? 0, total: all?._count._all ?? 0, last: all?._max.signeeDate ?? null };
   });
 
-  const openActions = incidents.flatMap(i => i.actions.filter(a => !a.doneAt).map(a => ({ ...a, incident: { id: i.id, year: i.year, number: i.number, productionId: i.productionId, productionName: i.production?.name ?? i.entity?.name ?? "", path: incidentPath(i), entity: i.entity } })))
+  const openActions = incidents.flatMap(i => i.actions.filter(a => !a.doneAt).map(a => ({ ...a, incident: { id: i.id, year: i.year, number: i.number, productionId: i.productionId, productionName: i.production?.name ?? i.entity?.name ?? i.hsCompany?.name ?? "", path: incidentPath(i), entity: i.entity, hsCompanyId: i.hsCompanyId } })))
     .sort((a, b) => (a.dueDate?.getTime() ?? Infinity) - (b.dueDate?.getTime() ?? Infinity));
-  const stats = incidentStats(incidents.map(i => ({ ...i, productionName: i.production?.name ?? i.entity?.name ?? "" })), now);
+  const stats = incidentStats(incidents.map(i => ({ ...i, productionName: i.production?.name ?? i.entity?.name ?? i.hsCompany?.name ?? "" })), now);
 
   const leadIds = role === "admin" ? await hsLeadIds() : [];
   const staff = role === "admin" ? await prisma.user.findMany({ where: { role: { in: ["admin", "member"] } }, select: { id: true, name: true, role: true }, orderBy: { name: "asc" } }) : [];

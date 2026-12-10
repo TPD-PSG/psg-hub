@@ -3,6 +3,7 @@
 // Group H&S stage 3 (board 3, 10 Dec 2026): a risk assessment in the group layout: the same columns
 // as the PDF, ratings worked out from the numbers, the editor's checks listed as you go, sign-off
 // (assessor then countersign, both with Hub e-sign), who must read it, and the scoring grid.
+import { incidentPath, incidentRef } from "@/lib/incidentsCore";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -95,6 +96,8 @@ export default function RaEditorView({ data }: { data: RaDetail }) {
           <h2 className="text-xl font-bold text-white m-0 mt-1">{ra.ref} · {f.title || "Untitled"}</h2>
           <span className="inline-block mt-1 text-xs font-bold px-2 py-0.5" style={status === "signed" ? { background: "#123B2C", color: "#7FE0A8" } : status === "draft" ? { background: "#1E2A55", color: "#C9D2F0" } : status === "assessed" ? { background: "#2A2410", color: "#F2C46B" } : { background: "#3A1820", color: "#FFB4A8" }}>{DISPLAY_LABEL[status]}</span>
           {ra.reviewDue && ra.status === "current" && <span className="text-xs ml-2" style={muted}>Review by {day(ra.reviewDue)}, or after any incident</span>}
+          {ra.reviewReason && <p className="text-sm m-0 mt-2 px-3 py-2 rounded" style={{ background: "#3A1820", color: "#FFB4A8" }}>Reopened: {ra.reviewReason}. {ra.status === "current" ? "Start a review, then sign it again." : "Sign it again when it's reviewed."}</p>}
+          {ra.incidents.length > 0 && <p className="text-xs m-0 mt-1" style={muted}>Incidents linked to it: {ra.incidents.map((i, n) => <span key={i.id}>{n ? ", " : ""}<Link href={incidentPath(i)} className="text-blue-300 hover:underline">{incidentRef(i)}</Link></span>)}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Btn onClick={pdf}>Export PDF</Btn>

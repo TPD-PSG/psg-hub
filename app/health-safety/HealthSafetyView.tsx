@@ -3,7 +3,7 @@
 // Health & Safety across every show (26 Nov 2026): accident & incident reports and their actions,
 // RIDDOR deadlines, a year of figures, H&S documents missing or due for review, and this week's
 // toolbox-talk sign-offs. H&S leads see every show; other staff the shows they're on the team for.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Modal } from "@/components/Modal";
 import { alertDialog } from "@/components/Dialogs";
@@ -15,7 +15,7 @@ export type HSData = {
   me: { lead: boolean; admin: boolean };
   incidents: Incident[];
   stats: { months: { key: string; label: string; count: number }[]; byKind: Record<string, number>; byShow: { name: string; count: number }[]; open: number; last30: number; riddorDueSoon: number; riddorOverdue: number };
-  openActions: (IncidentAction & { incident: { id: number; year: number; number: number; productionId: number | null; productionName: string; path: string; entity?: { slug: string | null } | null } })[];
+  openActions: (IncidentAction & { incident: { id: number; year: number; number: number; productionId: number | null; productionName: string; path: string; entity?: { slug: string | null } | null; hsCompanyId?: number | null } })[];
   docs: { id: number; name: string; status: string; count: number; noReviewDate: number; due: (Doc & { overdue: boolean })[]; documents: Doc[] }[];
   toolbox: { id: number; name: string; status: string; thisWeek: number; total: number; last: string | null }[];
   weekOf: string;
@@ -48,7 +48,7 @@ function Section({ title, children, aside }: { title: string; children: React.Re
 }
 
 /** The H&S company filter (group H&S, 10 Dec 2026): which reports count towards the company picked. */
-export type HSScope = { productions: boolean; entityId: number | null } | null;
+export type HSScope = { productions: boolean; entityId: number | null; hsCompanyId?: number } | null;
 
 export default function HealthSafetyView({ initial, scope = null }: { initial: HSData | null; scope?: HSScope }) {
   const [d, setD] = useState<HSData | null>(initial);
@@ -61,9 +61,17 @@ export default function HealthSafetyView({ initial, scope = null }: { initial: H
     if (r) setD(r);
   }, []);
 
+  // Stage 6: a link to one report (?incident=ID, e.g. from a notification) opens it
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("incident"));
+    const i = id ? initial?.incidents.find(x => x.id === id) : null;
+    if (i) void openIncident(i.id, i);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (!d) return <p className="text-sm" style={muted}>The Health &amp; Safety page is for Hub staff.</p>;
 
-  async function openIncident(id: number, owner: { productionId: number | null; entity?: { slug: string | null } | null }) {
+  async function openIncident(id: number, owner: { productionId: number | null; hsCompanyId?: number | null; entity?: { slug: string | null } | null }) {
     const r = await fetch(`${ownerApi(owner)}/incidents`).then(x => (x.ok ? x.json() : null)).catch(() => null);
     const inc = r?.incidents?.find((x: Incident) => x.id === id);
     if (!inc) return alertDialog("Couldn't open that report");
@@ -81,12 +89,12 @@ export default function HealthSafetyView({ initial, scope = null }: { initial: H
   }
 
   // With a company picked: only its reports (a show's count towards the company that takes productions)
-  const inScope = (i: { productionId: number | null; entity: { id: number } | null }) => !scope || (scope.productions && i.productionId != null) || (scope.entityId != null && i.entity?.id === scope.entityId);
+  const inScope = (i: { productionId: number | null; entity: { id: number } | null; hsCompanyId?: number | null }) => !scope || (scope.productions && i.productionId != null) || (scope.entityId != null && i.entity?.id === scope.entityId) || (scope.hsCompanyId != null && i.hsCompanyId === scope.hsCompanyId);
   const incidents = d.incidents.filter(inScope);
   const ids = new Set(incidents.map(i => i.id));
   const openActions = d.openActions.filter(a => ids.has(a.incident.id));
   const showsToo = !scope || scope.productions;
-  const s = scope ? incidentStats(incidents.map(i => ({ ...i, productionName: i.production?.name ?? i.entity?.name ?? "" }))) : d.stats;
+  const s = scope ? incidentStats(incidents.map(i => ({ ...i, productionName: i.production?.name ?? i.entity?.name ?? i.hsCompany?.name ?? "" }))) : d.stats;
   const list = incidents.filter(i => filter === "all" || i.status !== "closed");
   const overdueActions = openActions.filter(a => a.dueDate && new Date(a.dueDate) < new Date()).length;
   const riddorWaiting = incidents.filter(i => i.riddor && i.riddor !== "no" && !i.riddorReportedAt);
@@ -98,7 +106,10 @@ export default function HealthSafetyView({ initial, scope = null }: { initial: H
 
   return (
     <div className="space-y-5">
-      <p className="text-sm m-0" style={muted}>Accidents, incidents and paperwork across {who}. Report an incident from a show&apos;s H&amp;S tab or a workshop&apos;s Safety page, or put up their QR codes.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-sm m-0 mr-auto" style={muted}>Accidents, near misses and hazards across {who}, and from phones. Report one here, from a show&apos;s H&amp;S tab or a workshop&apos;s Safety page, or put up their QR codes.</p>
+        <Link href="/health-safety/report" className="text-sm font-bold px-3 py-1.5 no-underline" style={{ background: "#C9D2F0", color: "#000C3B" }}>Report something</Link>
+      </div>
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Tile label="Open reports" value={s.open} sub={`${s.last30} in the last 30 days`} />
@@ -110,7 +121,7 @@ export default function HealthSafetyView({ initial, scope = null }: { initial: H
       {riddorWaiting.length > 0 && (
         <div className="rounded-xl border px-4 py-3 text-sm" style={{ borderColor: "rgba(248,113,113,0.5)", backgroundColor: "rgba(248,113,113,0.06)" }} role="status">
           <strong className="text-white">RIDDOR reports to make: </strong>
-          {riddorWaiting.map((i, n) => <span key={i.id}>{n > 0 && " · "}<button type="button" onClick={() => openIncident(i.id, i)} className="text-blue-300 hover:underline">{incidentRef(i)} {i.production?.name ?? i.entity?.name}</button><span style={muted}> by {day(i.riddorDueDate)}</span></span>)}
+          {riddorWaiting.map((i, n) => <span key={i.id}>{n > 0 && " · "}<button type="button" onClick={() => openIncident(i.id, i)} className="text-blue-300 hover:underline">{incidentRef(i)} {i.production?.name ?? i.entity?.name ?? i.hsCompany?.name}</button><span style={muted}> by {day(i.riddorDueDate)}</span></span>)}
         </div>
       )}
 
@@ -127,7 +138,7 @@ export default function HealthSafetyView({ initial, scope = null }: { initial: H
                   <button type="button" onClick={() => openIncident(i.id, i)} className="w-full text-left px-4 py-2.5 hover:bg-white/5 grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center">
                     <span className="min-w-0">
                       <span className="block text-sm text-white truncate"><strong className="font-semibold">{KIND_LABEL[i.kind] ?? i.kind}</strong>: {i.description}</span>
-                      <span className="block text-xs" style={muted}>{i.production?.name ?? i.entity?.name} · {day(i.occurredAt)} · <span className="font-mono">{incidentRef(i)}</span>{i.actions.some(a => !a.doneAt) ? ` · ${i.actions.filter(a => !a.doneAt).length} open action${i.actions.filter(a => !a.doneAt).length === 1 ? "" : "s"}` : ""}</span>
+                      <span className="block text-xs" style={muted}>{i.production?.name ?? i.entity?.name ?? i.hsCompany?.name} · {day(i.occurredAt)} · <span className="font-mono">{incidentRef(i)}</span>{i.actions.some(a => !a.doneAt) ? ` · ${i.actions.filter(a => !a.doneAt).length} open action${i.actions.filter(a => !a.doneAt).length === 1 ? "" : "s"}` : ""}</span>
                     </span>
                     <StatusPill i={i} />
                   </button>

@@ -21,7 +21,7 @@ export async function raRegister(userId: number, role: string, limit: number[] |
   const ras = await prisma.hsRiskAssessment.findMany({
     where: { companyId: { in: companies.map(c => c.id) } },
     orderBy: [{ ref: "asc" }],
-    select: { id: true, ref: true, title: true, status: true, reviewDue: true, assessedAt: true, counterAt: true, importedFrom: true, companyId: true, company: { select: { code: true, name: true } }, hazards: { select: HAZARD_SELECT }, readers: { select: { userId: true, signedAt: true } } },
+    select: { id: true, ref: true, title: true, status: true, reviewDue: true, reviewReason: true, assessedAt: true, counterAt: true, importedFrom: true, companyId: true, company: { select: { code: true, name: true } }, hazards: { select: HAZARD_SELECT }, readers: { select: { userId: true, signedAt: true } } },
   });
   const now = new Date();
   return {
@@ -32,7 +32,7 @@ export async function raRegister(userId: number, role: string, limit: number[] |
       const s = raScores(r.hazards as HazardRow[], bands);
       const mine = r.readers.find(x => x.userId === userId);
       return {
-        id: r.id, ref: r.ref, title: r.title, status: r.status, company: r.company, companyId: r.companyId, reviewDue: r.reviewDue, imported: !!r.importedFrom,
+        id: r.id, ref: r.ref, title: r.title, status: r.status, company: r.company, companyId: r.companyId, reviewDue: r.reviewDue, reviewReason: r.reviewReason, imported: !!r.importedFrom,
         before: s.before, after: s.after, display: displayStatus(r as never, bands, now),
         readers: r.readers.length, read: r.readers.filter(x => x.signedAt).length, toRead: !!mine && !mine.signedAt && r.status === "current",
       };
@@ -45,7 +45,9 @@ export type RaRegister = Awaited<ReturnType<typeof raRegister>>;
 export async function raDetail(id: number, userId: number, role: string) {
   const ra = await prisma.hsRiskAssessment.findUnique({
     where: { id },
-    include: { company: { select: { id: true, code: true, name: true, entityId: true } }, hazards: { select: HAZARD_SELECT, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }, readers: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } },
+    include: { company: { select: { id: true, code: true, name: true, entityId: true } }, hazards: { select: HAZARD_SELECT, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }, readers: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
+      // Stage 6: incidents that reopened it (newest first)
+      incidents: { orderBy: { occurredAt: "desc" }, take: 20, select: { id: true, year: true, number: true, kind: true, occurredAt: true, productionId: true, hsCompanyId: true, entity: { select: { slug: true } } } } },
   });
   if (!ra) return null;
   const [access, bands, profile] = await Promise.all([

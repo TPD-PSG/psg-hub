@@ -3636,6 +3636,12 @@ model Incident {
   updatedAt        DateTime         @updatedAt
   actions          IncidentAction[]
   photos           IncidentPhoto[]
+  // Group H&S stage 6 (10 Dec 2026): a report filed straight to a group H&S company (e.g. the Cockshute
+  // yard, from a phone) rather than a show or a workshop space, and the risk assessment it reopened
+  hsCompanyId      Int?
+  hsCompany        HsCompany?        @relation(fields: [hsCompanyId], references: [id], onDelete: SetNull)
+  raId             Int?
+  ra               HsRiskAssessment? @relation(fields: [raId], references: [id], onDelete: SetNull)
 
   @@unique([year, number])
   @@index([productionId, occurredAt])
@@ -6716,6 +6722,8 @@ model HsCompany {
   sortOrder       Int                @default(0)
   createdAt       DateTime           @default(now())
   riskAssessments HsRiskAssessment[]
+  incidents       Incident[]
+  toolboxTalks    HsToolboxTalk[]
 }
 
 // A risk assessment in the group register (the editor and PDF come in stage 3). "to_write" = one we
@@ -6750,6 +6758,10 @@ model HsRiskAssessment {
   counterAt         DateTime?
   importedFrom      String? // the Word file it came from
   readers           HsRaReader[]
+  // Stage 6: an incident reopened it for review (cleared when it's countersigned again)
+  reviewReason      String?
+  incidents         Incident[]
+  toolboxTalks      HsToolboxTalk[]
 
   @@index([companyId, status])
 }
@@ -6991,4 +7003,38 @@ model HsCheckPhoto {
   fileKey  String?
 
   @@index([recordId])
+}
+
+// ── Group H&S stage 6: toolbox talks with attendance (10 Dec 2026) ───────────────────────────────
+// A short safety briefing given on a site, often on one risk assessment. Staff with a login sign that
+// they were there (on a phone); anyone else is listed by name and ticked as signed on paper.
+model HsToolboxTalk {
+  id          Int                 @id @default(autoincrement())
+  companyId   Int
+  company     HsCompany           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  topic       String
+  place       String?
+  givenOn     DateTime
+  givenById   Int?
+  givenByName String
+  notes       String?
+  raId        Int?
+  ra          HsRiskAssessment?   @relation(fields: [raId], references: [id], onDelete: SetNull)
+  createdAt   DateTime            @default(now())
+  attendees   HsToolboxAttendee[]
+
+  @@index([companyId, givenOn])
+}
+
+model HsToolboxAttendee {
+  id       Int           @id @default(autoincrement())
+  talkId   Int
+  talk     HsToolboxTalk @relation(fields: [talkId], references: [id], onDelete: Cascade)
+  userId   Int?
+  name     String
+  signedAt DateTime?
+  via      String? // hub | paper
+
+  @@unique([talkId, userId])
+  @@index([userId, signedAt])
 }

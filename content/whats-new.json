@@ -1,5 +1,12 @@
 [
  {
+  "key": "my-work-signed-in-as",
+  "shippedAt": "2026-12-11T19:30:00Z",
+  "area": "TWS",
+  "title": "Scanning a label signed in as someone else now says so",
+  "summary": "If you scan a scenery label on a phone that's signed in as an account outside the workshop's team, the Hub now says who you're signed in as, with a Sign out button, instead of showing a 404. Sign in as yourself and scan again."
+ },
+ {
   "key": "kit-qr-opens-unit-self-lam",
   "shippedAt": "2026-12-11T18:30:00Z",
   "area": "Rentals",

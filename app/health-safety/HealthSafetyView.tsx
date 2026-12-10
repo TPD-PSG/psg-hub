@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Modal } from "@/components/Modal";
 import { alertDialog } from "@/components/Dialogs";
 import IncidentDetail, { StatusPill, type Incident, type IncidentAction } from "@/components/IncidentDetail";
-import { KIND_LABEL, INCIDENT_KINDS, incidentRef, ownerApi } from "@/lib/incidentsCore";
+import { KIND_LABEL, INCIDENT_KINDS, incidentRef, incidentStats, ownerApi } from "@/lib/incidentsCore";
 
 type Doc = { id: number; name: string; reviewDate: string | null };
 export type HSData = {
@@ -47,7 +47,10 @@ function Section({ title, children, aside }: { title: string; children: React.Re
   );
 }
 
-export default function HealthSafetyView({ initial }: { initial: HSData | null }) {
+/** The H&S company filter (group H&S, 10 Dec 2026): which reports count towards the company picked. */
+export type HSScope = { productions: boolean; entityId: number | null } | null;
+
+export default function HealthSafetyView({ initial, scope = null }: { initial: HSData | null; scope?: HSScope }) {
   const [d, setD] = useState<HSData | null>(initial);
   const [filter, setFilter] = useState<"open" | "all">("open");
   const [open, setOpen] = useState<{ incident: Incident; manage: boolean; lead: boolean; people: { id: number; name: string }[] } | null>(null);
@@ -77,28 +80,31 @@ export default function HealthSafetyView({ initial }: { initial: HSData | null }
     reload();
   }
 
-  const s = d.stats;
-  const list = d.incidents.filter(i => filter === "all" || i.status !== "closed");
-  const overdueActions = d.openActions.filter(a => a.dueDate && new Date(a.dueDate) < new Date()).length;
-  const riddorWaiting = d.incidents.filter(i => i.riddor && i.riddor !== "no" && !i.riddorReportedAt);
+  // With a company picked: only its reports (a show's count towards the company that takes productions)
+  const inScope = (i: { productionId: number | null; entity: { id: number } | null }) => !scope || (scope.productions && i.productionId != null) || (scope.entityId != null && i.entity?.id === scope.entityId);
+  const incidents = d.incidents.filter(inScope);
+  const ids = new Set(incidents.map(i => i.id));
+  const openActions = d.openActions.filter(a => ids.has(a.incident.id));
+  const showsToo = !scope || scope.productions;
+  const s = scope ? incidentStats(incidents.map(i => ({ ...i, productionName: i.production?.name ?? i.entity?.name ?? "" }))) : d.stats;
+  const list = incidents.filter(i => filter === "all" || i.status !== "closed");
+  const overdueActions = openActions.filter(a => a.dueDate && new Date(a.dueDate) < new Date()).length;
+  const riddorWaiting = incidents.filter(i => i.riddor && i.riddor !== "no" && !i.riddorReportedAt);
   const docsDue = d.docs.reduce((n, x) => n + x.due.length, 0);
   const noDocs = d.docs.filter(x => x.count === 0);
   const max = Math.max(1, ...s.months.map(m => m.count));
-  const scope = d.me.lead ? "every show and workshop" : "the shows and workshop you work on";
+  const who = d.me.lead ? "every show and workshop" : "the shows and workshop you work on";
   const docsOpen = d.docs.find(x => x.id === docsShow) ?? null;
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold text-white m-0">Health &amp; Safety</h1>
-        <p className="text-sm m-0 mt-1" style={muted}>Accidents, incidents and paperwork across {scope}. Report an incident from a show&apos;s H&amp;S tab or a workshop&apos;s Safety page, or put up their QR codes.</p>
-      </header>
+    <div className="space-y-5">
+      <p className="text-sm m-0" style={muted}>Accidents, incidents and paperwork across {who}. Report an incident from a show&apos;s H&amp;S tab or a workshop&apos;s Safety page, or put up their QR codes.</p>
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Tile label="Open reports" value={s.open} sub={`${s.last30} in the last 30 days`} />
         <Tile label="RIDDOR to report" value={riddorWaiting.length} sub={s.riddorOverdue ? `${s.riddorOverdue} overdue` : s.riddorDueSoon ? `${s.riddorDueSoon} due within 3 days` : "Nothing overdue"} alert={s.riddorOverdue > 0} />
-        <Tile label="Open actions" value={d.openActions.length} sub={overdueActions ? `${overdueActions} overdue` : "None overdue"} alert={overdueActions > 0} />
-        <Tile label="Documents to review" value={docsDue} sub={noDocs.length ? `${noDocs.length} live show${noDocs.length === 1 ? "" : "s"} with none` : "Every live show has some"} alert={d.docs.some(x => x.due.some(y => y.overdue))} />
+        <Tile label="Open actions" value={openActions.length} sub={overdueActions ? `${overdueActions} overdue` : "None overdue"} alert={overdueActions > 0} />
+        {showsToo && <Tile label="Documents to review" value={docsDue} sub={noDocs.length ? `${noDocs.length} live show${noDocs.length === 1 ? "" : "s"} with none` : "Every live show has some"} alert={d.docs.some(x => x.due.some(y => y.overdue))} />}
       </div>
 
       {riddorWaiting.length > 0 && (
@@ -132,9 +138,9 @@ export default function HealthSafetyView({ initial }: { initial: HSData | null }
         </Section>
 
         <Section title="Open actions">
-          {d.openActions.length === 0 ? <p className="text-xs text-center py-8 m-0" style={muted}>No open actions.</p> : (
+          {openActions.length === 0 ? <p className="text-xs text-center py-8 m-0" style={muted}>No open actions.</p> : (
             <ul className="m-0 p-0 list-none">
-              {d.openActions.map(a => {
+              {openActions.map(a => {
                 const late = a.dueDate && new Date(a.dueDate) < new Date();
                 return (
                   <li key={a.id} className="px-4 py-2" style={{ borderTop: "1px solid var(--psg-card-border)" }}>
@@ -181,7 +187,7 @@ export default function HealthSafetyView({ initial }: { initial: HSData | null }
         </div>
       </Section>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      {showsToo && <div className="grid gap-5 lg:grid-cols-2">
         <Section title="H&S documents on live shows">
           {d.docs.length === 0 ? <p className="text-xs text-center py-8 m-0" style={muted}>No live shows.</p> : (
             <ul className="m-0 p-0 list-none">
@@ -216,7 +222,7 @@ export default function HealthSafetyView({ initial }: { initial: HSData | null }
             </ul>
           )}
         </Section>
-      </div>
+      </div>}
 
       {d.leads && (
         <Section title="H&S leads">

@@ -945,6 +945,7 @@ model Entity {
   staffProfiles       StaffProfile[]
   paymentRuns         PaymentRun[]
   marketingBrands     MarketingBrand[]
+  hsCompanies         HsCompany[] // group H&S (10 Dec 2026): the H&S company this Hub company counts towards
 }
 
 // An entity's revenue target for a calendar year
@@ -6697,4 +6698,59 @@ model StorageTwsRequest {
   updatedAt      DateTime        @updatedAt
 
   @@index([entityId, status])
+}
+
+// ── Group Health & Safety (build plan, 10 Dec 2026) ───────────────────────────────────────────────
+// The companies the group H&S section covers, each with its risk-assessment ref prefix: PSG
+// productions and events (PSG), PSG Rentals & Crew (REN), The Workshop Stoke (TWS), the Cockshute
+// site and Storage (STO). entityId links one to its Hub company, so that company's incidents,
+// equipment checks and tickets count towards it; PSG also takes every production's incidents.
+model HsCompany {
+  id              Int                @id @default(autoincrement())
+  code            String             @unique // PSG | REN | TWS | STO: the ref prefix
+  name            String
+  entityId        Int?
+  entity          Entity?            @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  productions     Boolean            @default(false) // takes every production's incidents
+  sortOrder       Int                @default(0)
+  createdAt       DateTime           @default(now())
+  riskAssessments HsRiskAssessment[]
+}
+
+// A risk assessment in the group register (the editor and PDF come in stage 3). "to_write" = one we
+// know we need but haven't written yet.
+model HsRiskAssessment {
+  id          Int        @id @default(autoincrement())
+  companyId   Int
+  company     HsCompany  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ref         String     @unique // e.g. "STO 01.01"
+  title       String
+  location    String?
+  status      String     @default("draft") // to_write | draft | current | archived
+  reviewDue   DateTime?
+  createdById Int?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  hazards     HsHazard[]
+
+  @@index([companyId, status])
+}
+
+// One row of a risk assessment's hazard table: likelihood × severity (1–5 each), before and after
+// the control measures. Ratings are worked out from the numbers, never typed.
+model HsHazard {
+  id                Int              @id @default(autoincrement())
+  assessmentId      Int
+  assessment        HsRiskAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  sortOrder         Int              @default(0)
+  hazard            String
+  effects           String?
+  likelihood        Int
+  severity          Int
+  controls          String?
+  furtherAction     String?
+  revisedLikelihood Int?
+  revisedSeverity   Int?
+
+  @@index([assessmentId])
 }

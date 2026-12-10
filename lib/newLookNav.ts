@@ -51,10 +51,14 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
     // Storage (build plan, 9 Dec 2026): PSG's container yard and inside storage, its own section
     { key: "storage", label: "Storage", href: "/storage", icon: "Container", match: ["/storage"], keywords: ["containers", "yard", "storage", "site map", "bays", "racking", "cage"],
       subs: [{ label: "Site map", href: "/storage", keywords: ["yard plan", "containers", "inside spaces"] }], show: (v, can) => staff(v) && can("storage") },
-    { key: "operations", label: "Operations", href: "/property", icon: "Wrench", match: ["/property", "/suppliers", "/health-safety", "/compliance"],
-      subs: [{ label: "Cockshute Industrial Estate", href: "/property", keywords: ["property", "estate"] }, { label: "Health and safety", href: "/health-safety", keywords: ["incidents", "riddor"] }, { label: "Compliance register", href: "/compliance", keywords: ["insurance", "accreditations"] }, { label: "Supplier register", href: "/suppliers", keywords: ["suppliers"] }],
+    { key: "operations", label: "Operations", href: "/property", icon: "Wrench", match: ["/property", "/suppliers", "/compliance"],
+      subs: [{ label: "Cockshute Industrial Estate", href: "/property", keywords: ["property", "estate"] }, { label: "Compliance register", href: "/compliance", keywords: ["insurance", "accreditations"] }, { label: "Supplier register", href: "/suppliers", keywords: ["suppliers"] }],
       show: (v, can) => can("property") || can("suppliers") || staff(v),
-      subShow: { "/property": (v, can) => can("property"), "/suppliers": (v, can) => can("suppliers"), "/health-safety": v => staff(v), "/compliance": v => staff(v) } },
+      subShow: { "/property": (v, can) => can("property"), "/suppliers": (v, can) => can("suppliers"), "/compliance": v => staff(v) } },
+    // Group Health & Safety (build plan, 10 Dec 2026): its own item, every staff login
+    { key: "hs", label: "Health and safety", href: "/health-safety", icon: "ShieldCheck", match: ["/health-safety"], keywords: ["h&s", "health", "safety", "risk"],
+      subs: [{ label: "Overview", href: "/health-safety", keywords: ["heat map", "risk", "needs you"] }, { label: "Incidents and actions", href: "/health-safety/incidents", keywords: ["incidents", "riddor", "near miss", "accident", "actions"] }],
+      show: v => staff(v) },
     { key: "marketing", label: "Marketing", href: "/marketing", icon: "Share2", match: ["/marketing"],
       subs: [{ label: "Overview", href: "/marketing" }, { label: "Approvals", href: "/marketing?tab=approvals" }, { label: "Posts", href: "/marketing?tab=posts" }, { label: "Assets & rights", href: "/marketing?tab=assets" }, { label: "Campaigns & leads", href: "/marketing?tab=campaigns" }, { label: "Ads", href: "/marketing?tab=ads" }, { label: "Email, Google & reviews", href: "/marketing?tab=email" }, { label: "Competitors, PR & bids", href: "/marketing?tab=pr" }, { label: "SEO", href: "/marketing?tab=seo" }, { label: "Website briefs", href: "/marketing?tab=website" }, { label: "Reports", href: "/marketing?tab=reports" }, { label: "Brands, budgets & approvers", href: "/marketing?tab=brands" }], show: (v, can) => can("marketing") },
     { key: "help", label: "Help and ideas", href: "/help", icon: "LifeBuoy", match: ["/help", "/roadmap", "/helpdesk", "/ask"],

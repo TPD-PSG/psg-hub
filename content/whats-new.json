@@ -1,5 +1,12 @@
 [
  {
+  "key": "hs-group-overview",
+  "shippedAt": "2026-12-12T03:00:00Z",
+  "area": "safety",
+  "title": "Health and safety has its own section, with a group overview",
+  "summary": "Health and safety now has its own place in the side menu (it used to sit under Operations), for the whole group: PSG productions and events, PSG Rentals & Crew, The Workshop Stoke, and the Cockshute site with Storage. Pick a company at the top of any H&S page, or see the whole group. The overview shows risk assessments in date, open actions, incidents in the last 90 days, tickets expiring in the next 60 days and checks due this week, with a line per company. Needs you lists what's yours to do: your actions, hazards still high after controls and, for H&S leads, RIDDOR decisions, overdue checks and the policy review. A 5 × 5 heat map shows where the risk sits after precautions (Low 1–6, Medium 8–12, High 15–25), and Coming up lists the next checks, reviews and expiries. Counts come from what the Hub already holds: show and workshop incident reports, TWS equipment checks and inductions, rental kit inspections and crew tickets. The incident list and actions are on the Incidents and actions page. The risk assessment register, policy, training matrix and inspections follow in the next stages."
+ },
+ {
   "key": "selflam-cable-label-portrait",
   "shippedAt": "2026-12-12T02:00:00Z",
   "area": "Rentals",

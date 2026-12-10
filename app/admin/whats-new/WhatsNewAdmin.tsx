@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { ACCESS_CHOICES, AREAS, weekLabel } from "@/lib/whatsNewCore";
+import { londonToday } from "@/lib/today";
 
 type Note = { id: number; key: string | null; title: string; summary: string; area: string; link: string | null; access: string; screenshotUrl: string | null; highlight: boolean; published: boolean; shippedAt: string; week: string };
 export type AdminData = { notes: Note[]; nextWeek: string };
@@ -18,7 +19,7 @@ const line = { border: "1px solid var(--psg-card-border)" };
 const field = "w-full rounded px-3 py-2 text-sm text-white border";
 const fieldStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 const btn = "text-xs px-2.5 py-1.5 rounded text-white";
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 const blank = (): Draft => ({ title: "", summary: "", area: "productions", access: "module:productions", link: "", shippedAt: today() });
 
 export default function WhatsNewAdmin({ initial }: { initial: AdminData }) {

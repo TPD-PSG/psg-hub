@@ -5,6 +5,8 @@ import { BackHeader, Body, Button, Card, Chip, Divider, Empty, ErrorText, H2, La
 import { api, errorText } from "@/lib/api";
 import { useSaved } from "@/lib/session";
 import { dayLabel, dayRange, fromIso } from "@/lib/format";
+import { gbp } from "@/lib/quotes";
+import { nights, PAID_BY, stayKey, type Accommodation } from "@/lib/stays";
 import { PICK_LABEL, PLAN_LABEL, peopleKey, planKey, type People, type Pick, type PlanView } from "@/lib/staff";
 
 // One crew booking (stage 5): each role with its places to fill and who's on it (with their answers),
@@ -24,7 +26,10 @@ export default function Booking() {
   const [done, setDone] = useState<string | null>(null);
   // Back from filling a role: show who's been picked
   const again = k.refresh;
-  useFocusEffect(useCallback(() => { again(); }, [again]));
+  // Accommodation (stage 7g): the hotels on this booking and who's staying
+  const st = useSaved<Accommodation>(stayKey(id), `/api/crew/plans/${id}/accommodation`);
+  const againStays = st.refresh;
+  useFocusEffect(useCallback(() => { again(); againStays(); }, [again, againStays]));
   const plan = p.data?.plan, people = k.data;
   const canEdit = !!p.data?.canEdit;
   const dayOf = (dayId: string) => plan?.content.days.find((d) => d.id === dayId);
@@ -119,6 +124,29 @@ export default function Booking() {
             </View>
           );
         })}
+
+        {plan && st.data && (st.data.blocks.length > 0 || st.data.canEdit) && (
+          <>
+            <Label>Accommodation</Label>
+            <Card>
+              {!st.data.blocks.length && <Empty>No hotels on this booking. The client usually books them; add the details so the crew see their hotel in the app.</Empty>}
+              {st.data.blocks.map((b, i) => (
+                <View key={b.id}>
+                  {i > 0 && <Divider />}
+                  <Row icon="moon" title={b.hotel.name}
+                    sub={[`${b.stays.length} staying`, b.stays.length ? `${b.stays.reduce((n, x) => n + nights(x.checkIn, x.checkOut), 0)} nights` : null, b.paidBy ? PAID_BY[b.paidBy] : null].filter(Boolean).join(" · ")}
+                    onPress={() => router.push(`/booking/${id}/hotel/${b.id}`)} />
+                </View>
+              ))}
+              {(st.data.totals.us > 0 || st.data.totals.client > 0 || st.data.totals.unsaid > 0) && (
+                <T small muted>{[st.data.totals.us ? `We pay ${gbp(st.data.totals.us)}` : null, st.data.totals.client ? `Client pays ${gbp(st.data.totals.client)}` : null, st.data.totals.unsaid ? `Not said ${gbp(st.data.totals.unsaid)}` : null].filter(Boolean).join(" · ")}</T>
+              )}
+              {(() => { const without = (people?.picks ?? []).filter((x) => !["declined", "released"].includes(x.status) && !st.data!.blocks.some((b) => b.stays.some((s) => s.pickId === x.id))).length;
+                return st.data.blocks.length > 0 && without > 0 ? <T small muted>{`${without} on the booking with no hotel here.`}</T> : null; })()}
+              {st.data.canEdit && plan.status !== "cancelled" && <Button kind="secondary" icon="plus" label="Add a hotel" onPress={() => router.push(`/booking/${id}/hotel/new`)} />}
+            </Card>
+          </>
+        )}
 
         {canEdit && sendable.length > 0 && plan?.status !== "cancelled" && (
           <>

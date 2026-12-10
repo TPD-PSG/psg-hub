@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-crew-accommodation",
+  "shippedAt": "2026-12-11T21:00:00Z",
+  "area": "hub",
+  "title": "PSG Hub phone app: hotels on a crew booking",
+  "summary": "Crew bookings in the phone app now have Accommodation, as on the website. See the hotels on a booking and who's staying, add a hotel from the Hotels directory or type a new one in, and set each person's check-in, check-out, booking ref and rate a night, plus breakfast, van parking, who pays and notes for the crew. Each person sees their own hotel in the crew app, without rates. Finding a hotel on Google stays on the website."
+ },
+ {
   "key": "scenery-label-public-page",
   "shippedAt": "2026-12-11T20:30:00Z",
   "area": "TWS",

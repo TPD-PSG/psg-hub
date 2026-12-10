@@ -947,6 +947,7 @@ model Entity {
   paymentRuns         PaymentRun[]
   marketingBrands     MarketingBrand[]
   hsCompanies         HsCompany[] // group H&S (10 Dec 2026): the H&S company this Hub company counts towards
+  recCompanies        RecCompany[] // Recruitment (10 Dec 2026): the recruiting company this Hub company is
 }
 
 // An entity's revenue target for a calendar year
@@ -7037,4 +7038,76 @@ model HsToolboxAttendee {
 
   @@unique([talkId, userId])
   @@index([userId, signedAt])
+}
+
+// ── Recruitment (build plan, 10 Dec 2026): replaces Sage HR Recruitment for Production Solutions
+// Group and The Workshop Stoke. Stage 1: the two companies (named approvers each), advert templates
+// and jobs with a director's approval before posting.
+model RecCompany {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique // PSG | TWS
+  name        String
+  entityId    Int?
+  entity      Entity?  @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  approverIds String? // JSON list of Hub user ids; any one of them approves jobs and offers (Toby, 10 Dec)
+  sortOrder   Int      @default(0)
+  jobs        RecJob[]
+  templates   RecAdvertTemplate[]
+  createdAt   DateTime @default(now())
+}
+
+model RecAdvertTemplate {
+  id        Int         @id @default(autoincrement())
+  companyId Int? // null = both companies
+  company   RecCompany? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  name      String
+  body      String
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model RecJob {
+  id             Int        @id @default(autoincrement())
+  companyId      Int
+  company        RecCompany @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  slug           String     @unique // web address on the careers pages
+  title          String
+  team           String?
+  location       String?
+  employmentType String? // e.g. "Full time · fixed term 6 months"
+  salary         String?
+  hours          String?
+  hiringManagerId Int? // Hub user
+  fillBy         DateTime?
+  numberToHire   Int        @default(1)
+  priority       String     @default("normal") // low | normal | high
+  closingDate    DateTime?
+  advert         String?
+  budgeted       Boolean?
+  visibility     String     @default("draft") // draft | internal | published
+  approval       String     @default("none") // none | pending | approved | sent_back
+  askedById      Int?
+  askedAt        DateTime?
+  decidedById    Int?
+  decidedAt      DateTime?
+  approvalNote   String?
+  status         String     @default("open") // open | filled | closed
+  closedAt       DateTime?
+  createdById    Int?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  events         RecJobEvent[]
+
+  @@index([companyId, status])
+}
+
+model RecJobEvent {
+  id     Int      @id @default(autoincrement())
+  jobId  Int
+  job    RecJob   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  at     DateTime @default(now())
+  userId Int?
+  text   String
+
+  @@index([jobId, at])
 }

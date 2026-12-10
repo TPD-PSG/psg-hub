@@ -1,5 +1,13 @@
 [
  {
+   "key": "recruitment-jobs",
+   "shippedAt": "2026-12-12T12:00:00Z",
+   "area": "hub",
+   "title": "Recruitment: write jobs and get them approved in the Hub",
+   "summary": "Recruitment has its own section in the side menu for Production Solutions Group and The Workshop Stoke, and it starts replacing Sage HR Recruitment. Write a job with its team, location, salary, hours, hiring manager, closing date and advert. The advert can start from a template. A director approves every new job before it goes Internal (staff can see it and refer people) or Published. The overview shows current jobs, what's closing soon and anything waiting for you. Admins name each company's approvers in Templates and approvers, and any one of them can approve. Applications and the careers pages come next.",
+   "access": "staff"
+ },
+ {
    "key": "planner-names-tidy",
    "shippedAt": "2026-12-12T11:00:00Z",
    "area": "business",

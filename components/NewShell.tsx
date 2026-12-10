@@ -10,7 +10,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type { LucideIcon } from "lucide-react";
 import {
-  BriefcaseBusiness, CalendarDays, CheckSquare, Clapperboard, Container, FileText, Hammer, HardHat, Home, LayoutGrid, LifeBuoy, Megaphone, PartyPopper, PoundSterling, Search, Settings, Share2, ShieldCheck, Star, Wrench, X,
+  BriefcaseBusiness, CalendarDays, CheckSquare, Clapperboard, Container, FileText, Hammer, HardHat, Home, LayoutGrid, LifeBuoy, Megaphone, PartyPopper, PoundSterling, Search, Settings, Share2, ShieldCheck, Star, UserPlus, Wrench, X,
 } from "lucide-react";
 import Icon from "@/components/Icon";
 import NotificationBell from "@/components/NotificationBell";
@@ -22,7 +22,7 @@ import { useDialogFocus } from "@/components/useDialogFocus";
 import { DEFAULT_HIDDEN_SECTIONS, parsePerms } from "@/lib/permissions";
 
 
-const ICONS: Record<string, LucideIcon> = { FileText, Home, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer, HardHat, Container, ShieldCheck };
+const ICONS: Record<string, LucideIcon> = { FileText, Home, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer, HardHat, Container, ShieldCheck, UserPlus };
 type Counts = { tasks: number | null; productions: number | null; deals: number | null; finance: number | null; crew?: number | null };
 type Hit = { type: string; label: string; line?: string | null; href: string };
 export type ShellSpace = { slug: string; name: string };

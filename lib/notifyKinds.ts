@@ -33,6 +33,7 @@ export const NOTIFY_KINDS = [
   { key: "hs_toolbox", label: "You're asked to sign a toolbox talk you were at", area: "Health & safety", audience: "staff" },
   { key: "hs_check", label: "A check failed and the action is down to you", area: "Health & safety", audience: "staff" },
   { key: "hs_ra", label: "A risk assessment to countersign, or to read and sign", area: "Health & safety", audience: "staff" },
+  { key: "rec_approval", label: "Recruitment: a job or offer for you to approve, or your job approved or sent back", area: "Recruitment", audience: "staff", email: true },
   { key: "equipment_failed", label: "A machine fails its check (out of use)", area: "Health & safety", audience: "staff", needs: { space: "workshop" }, locked: true },
   { key: "task_assigned", label: "A task assigned to you", area: "Tasks & meetings", audience: "staff" },
   { key: "signoff_needed", label: "A task needs your sign-off", area: "Tasks & meetings", audience: "staff" },

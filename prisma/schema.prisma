@@ -692,6 +692,8 @@ model CrewSignup {
   discipline  String
   skills      String    @default("[]")
   selfGrades  String    @default("{}") // their own grade per skill, JSON { skillId: level }
+  form        String    @default("psg") // psg | tws: which public form (TWS freelancer form, 10 Dec 2026)
+  twsDetails  String    @default("{}") // TWS form only: tickets, machines, tools, insurance, availability (JSON)
   workerType  String    @default("unsure") // freelancer | crew | unsure (what they'd like)
   worksFor    String    @default("psg")
   company     String?

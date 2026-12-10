@@ -16,10 +16,12 @@ export type HeldTicket = { typeId: number; expiresAt: string | null; title: stri
 
 export const splitList = (s: string) => s.split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
 
-/** The ticket types a crew ticket counts as: by its kind, or a word in its title. */
+/** The ticket types a crew ticket counts as: by its kind, a word in its title, or a title that is the
+ *  type's own name (TWS sign-up form, 10 Dec 2026: "Forklift (from sign-up, card not seen yet)"). */
 export function typesFor(q: { kind: string; title: string | null }, types: TicketType[]): number[] {
   const title = (q.title ?? "").toLowerCase();
-  return types.filter(t => splitList(t.kinds).includes(q.kind) || splitList(t.words).some(w => title.includes(w))).map(t => t.id);
+  const named = (n: string) => { const x = n.trim().toLowerCase(); return !!x && (title === x || title.startsWith(`${x} (`)); };
+  return types.filter(t => splitList(t.kinds).includes(q.kind) || splitList(t.words).some(w => title.includes(w)) || named(t.name)).map(t => t.id);
 }
 
 const ukDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);

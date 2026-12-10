@@ -3,13 +3,12 @@
 // reordered), one at a time or in bulk; they can be emailed in bulk, or disqualified with a reason and a
 // chosen email. Every move is logged. Hub staff who can see the job's company.
 import { prisma } from "@/lib/prisma";
-import { mailConfigured, sendEmail } from "@/lib/mail";
+import { runStageActions, sendToApplicant } from "@/lib/recruitmentMail";
 import { saveFile } from "@/lib/storage";
 import {
   CV_TYPES, DISQUALIFY_REASONS, MAX_CV_BYTES, SOURCES, STATUS_LABEL, csvCell, fillTemplate, isStage, jobStages, parseStagesOff, sourceLabel, stageLabel,
-  stagesOffError, textToHtml, type ApplicantFilters, type StageKey,
+  stagesOffError, type ApplicantFilters, type StageKey,
 } from "@/lib/recruitmentCore";
-import { REC_FROM } from "@/lib/recruitmentCareers";
 import { myCompanies, type RecMe } from "@/lib/recruitment";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
@@ -93,20 +92,8 @@ export async function moveApplicants(me: RecMe, jobId: number, ids: unknown, to:
       prisma.recApplicantEvent.create({ data: { applicantId: a.id, userId: me.userId, kind: back ? "requalified" : "moved", fromStage: a.stage, toStage: to, text: back ? `Brought back from disqualified to ${stageLabel(to)}` : `Moved from ${stageLabel(a.stage)} to ${stageLabel(to)}` } }),
     ]);
   }
+  await runStageActions(jobId, moving.map(a => a.id), to, me.userId).catch(e => console.error("[recruitment] stage actions failed", (e as Error)?.message ?? e));
   return { ok: true as const, moved: moving.length };
-}
-
-type Sent = "sent" | "not_sent";
-/** Send one email to an applicant from the recruitment address. Never to .test addresses, nor when email isn't set up. */
-async function sendToApplicant(to: string, fromName: string, subject: string, body: string): Promise<Sent> {
-  if (!mailConfigured() || /\.test$/i.test(to)) return "not_sent";
-  try {
-    await sendEmail({ to, from: REC_FROM(), fromName, subject, html: textToHtml(body) });
-    return "sent";
-  } catch (e) {
-    console.error("[recruitment] email failed", (e as Error)?.message ?? e);
-    return "not_sent";
-  }
 }
 
 function emailParts(body: Record<string, unknown>) {

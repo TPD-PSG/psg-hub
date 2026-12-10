@@ -5,6 +5,7 @@ import { parsePerms } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { parseRun } from "@/lib/crewRun";
 import { slotText, ukDay, ukTime, whereLine } from "@/lib/meetingPollsCore";
+import { calendarInterviews } from "@/lib/recruitmentRecord";
 
 
 export const dynamic = "force-dynamic";
@@ -246,6 +247,17 @@ export async function GET() {
         id: `meeting-poll-${p.id}`, type: "meeting", title: `${ukTime(slot.startAt)} ${p.title}`,
         production: p.production?.name ?? null, productionId: p.productionId, startDate: ukDay(slot.startAt), endDate: null,
         notes: `${slotText(slot.startAt, p.lengthMins)} · ${whereLine(p)}`, color: "#22c55e", href: `/meeting-polls/${p.id}`,
+      });
+    }
+  }
+
+  // Recruitment interviews (stage 4): the interviewer's own booked ones
+  if (userId && (role === "admin" || role === "member")) {
+    for (const i of await calendarInterviews(userId)) {
+      events.push({
+        id: `rec-interview-${i.id}`, type: "meeting", title: `${ukTime(i.startAt!)} ${i.title}: ${i.applicant.name}`,
+        production: null, productionId: null, startDate: ukDay(i.startAt!), endDate: null,
+        notes: `${slotText(i.startAt!, i.lengthMins)} · ${i.applicant.job.title} · ${i.where}`, color: "#a855f7", href: `/recruitment/applicants/${i.applicant.id}`,
       });
     }
   }

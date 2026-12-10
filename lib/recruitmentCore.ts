@@ -284,3 +284,121 @@ export function csvCell(v: unknown) {
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
+
+// ── Stage 4: applicant record, interviews, scorecards ─────────────────────────────────────────
+
+/** What happens when someone reaches a stage (the stage's cog on the board). */
+export type StageAction = { emailTemplateId: number | null; emailTeam: boolean; scorecard: boolean };
+export type StageActions = Partial<Record<StageKey, StageAction>>;
+
+/** Out of the box: the practical task stage emails the brief and asks for a scorecard; interviews ask for one too. */
+export const DEFAULT_ACTIONS: StageActions = {
+  interview: { emailTemplateId: null, emailTeam: true, scorecard: true },
+  task: { emailTemplateId: null, emailTeam: false, scorecard: true },
+  culture_fit: { emailTemplateId: null, emailTeam: true, scorecard: true },
+};
+
+export function parseStageActions(raw: string | null | undefined): StageActions {
+  let o: unknown = {};
+  try { o = JSON.parse(raw || "{}"); } catch { o = {}; }
+  const src = o && typeof o === "object" && !Array.isArray(o) && Object.keys(o).length ? (o as Record<string, unknown>) : (DEFAULT_ACTIONS as Record<string, unknown>);
+  const out: StageActions = {};
+  for (const [k, v] of Object.entries(src)) {
+    if (!isStage(k) || !v || typeof v !== "object") continue;
+    const a = v as Record<string, unknown>;
+    const t = Number(a.emailTemplateId);
+    out[k] = { emailTemplateId: Number.isInteger(t) && t > 0 ? t : null, emailTeam: a.emailTeam === true, scorecard: a.scorecard === true };
+  }
+  return out;
+}
+
+export const DEFAULT_CRITERIA = ["Skills and experience", "Quality of work", "Safety", "Teamwork", "Communication"];
+
+export function parseCriteria(raw: string | null | undefined): string[] {
+  let list: unknown = null;
+  try { list = JSON.parse(raw || "null"); } catch { list = null; }
+  const clean = Array.isArray(list) ? [...new Set(list.filter((x): x is string => typeof x === "string").map(x => x.trim().slice(0, 80)).filter(Boolean))].slice(0, 10) : [];
+  return clean.length ? clean : DEFAULT_CRITERIA;
+}
+
+export const RECOMMEND = { yes: "Yes, hire", maybe: "Maybe", no: "No" } as const;
+
+/** A scorecard as sent: every heading scored 1–5, an overall score and a recommendation. */
+export function checkScorecard(criteria: string[], b: Record<string, unknown>): { ok: { ratings: { c: string; s: number }[]; overall: number; recommend: string; note: string | null } } | { error: string } {
+  const given = Array.isArray(b.ratings) ? b.ratings : [];
+  const ratings: { c: string; s: number }[] = [];
+  for (const c of criteria) {
+    const r = given.find((x: unknown) => x && typeof x === "object" && (x as { c?: unknown }).c === c) as { s?: unknown } | undefined;
+    const s = Number(r?.s);
+    if (!Number.isInteger(s) || s < 1 || s > 5) return { error: `Score "${c}" from 1 to 5` };
+    ratings.push({ c, s });
+  }
+  const overall = Number(b.overall);
+  if (!Number.isInteger(overall) || overall < 1 || overall > 5) return { error: "Give an overall score from 1 to 5" };
+  if (typeof b.recommend !== "string" || !(b.recommend in RECOMMEND)) return { error: "Say whether you'd hire them" };
+  const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 4000) : null;
+  return { ok: { ratings, overall, recommend: b.recommend, note } };
+}
+
+/** Everyone's scores, but only for someone who has sent in their own (people score on their own first). */
+export function visibleScorecards<T extends { userId: number }>(cards: T[], me: number): { mine: T | null; others: T[] | null; count: number } {
+  const mine = cards.find(c => c.userId === me) ?? null;
+  return { mine, others: mine ? cards.filter(c => c.userId !== me) : null, count: cards.length };
+}
+
+export const WHERE_KINDS = { in_person: "In person", teams: "Teams", zoom: "Zoom", phone: "Phone call" } as const;
+export const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240];
+
+/** Interview times offered: in the future, on the quarter hour or not, no repeats, up to 10. */
+export function checkSlots(raw: unknown, now = new Date()): { ok: Date[] } | { error: string } {
+  const list = Array.isArray(raw) ? raw : [];
+  const times = [...new Set(list.map(x => new Date(String(x)).getTime()).filter(t => Number.isFinite(t)))].sort((a, b) => a - b);
+  if (!times.length) return { error: "Offer at least one time" };
+  if (times.length > 10) return { error: "Offer up to 10 times" };
+  if (times[0] < now.getTime()) return { error: "Offer times in the future" };
+  return { ok: times.map(t => new Date(t)) };
+}
+
+/** "Mon 14 Dec, 10:00 to 11:00" in UK time. */
+export function slotLine(start: Date | string, lengthMins: number) {
+  const s = new Date(start), e = new Date(s.getTime() + lengthMins * 60_000);
+  const t = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+  return `${s.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" })}, ${t(s)} to ${t(e)}`;
+}
+
+/** The calendar file for an interview (or its cancellation). */
+export function interviewIcs(o: { id: number; seq: number; title: string; start: Date; lengthMins: number; location: string | null; description: string; cancel?: boolean; stamp?: Date }) {
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const utc = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const enc = new TextEncoder();
+  const fold = (line: string) => {
+    const parts: string[] = [];
+    let cur = "", bytes = 0;
+    for (const ch of line) {
+      const n = enc.encode(ch).length;
+      if (bytes + n > (parts.length ? 74 : 75)) { parts.push(cur); cur = ""; bytes = 0; }
+      cur += ch; bytes += n;
+    }
+    parts.push(cur);
+    return parts.map((x, i) => (i ? " " : "") + x).join("\r\n");
+  };
+  const end = new Date(o.start.getTime() + o.lengthMins * 60_000);
+  return [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Production Solutions Group//PSG Hub Recruitment//EN", "CALSCALE:GREGORIAN", `METHOD:${o.cancel ? "CANCEL" : "PUBLISH"}`,
+    "BEGIN:VEVENT", `UID:psg-rec-interview-${o.id}@psg-hub`, `SEQUENCE:${o.seq}`, `DTSTAMP:${utc(o.stamp ?? new Date())}`,
+    `DTSTART:${utc(o.start)}`, `DTEND:${utc(end)}`, `SUMMARY:${esc(o.title)}`,
+    ...(o.location ? [`LOCATION:${esc(o.location)}`] : []), `DESCRIPTION:${esc(o.description)}`,
+    `STATUS:${o.cancel ? "CANCELLED" : "CONFIRMED"}`, "END:VEVENT", "END:VCALENDAR",
+  ].map(fold).join("\r\n") + "\r\n";
+}
+
+/** Experience lines as kept: role and company needed, the rest optional, up to 20. */
+export function parseExperience(raw: unknown): { role: string; company: string; from: string; to: string; note: string }[] {
+  let list: unknown = raw;
+  if (typeof raw === "string") { try { list = JSON.parse(raw); } catch { list = []; } }
+  if (!Array.isArray(list)) return [];
+  const s = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+  return list.map(x => (x && typeof x === "object" ? x as Record<string, unknown> : {}))
+    .map(x => ({ role: s(x.role, 120), company: s(x.company, 120), from: s(x.from, 20), to: s(x.to, 20), note: s(x.note, 1000) }))
+    .filter(x => x.role || x.company).slice(0, 20);
+}

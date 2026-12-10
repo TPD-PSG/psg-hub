@@ -7104,6 +7104,13 @@ model RecJob {
   applicants     RecApplicant[]
   // Stage 3: stages switched off for this job (JSON list of keys). The order never changes.
   stagesOff      String     @default("[]")
+  // Stage 4: the hiring team (Hub users, JSON ids), what happens when someone reaches each stage
+  // (JSON { stage: { emailTemplateId, emailTeam, scorecard } }), the practical task's brief, and the
+  // scorecard's headings (JSON list)
+  teamIds        String     @default("[]")
+  stageActions   String     @default("{}")
+  taskBrief      String?
+  scoreCriteria  String?
 
   @@index([companyId, status])
 }
@@ -7147,6 +7154,12 @@ model RecApplicant {
   disqualifiedAt   DateTime?
   addedById   Int?
   events      RecApplicantEvent[]
+  // Stage 4: their record
+  experience  String? // JSON [{ role, company, from, to, note }]
+  comments    RecComment[]
+  tasks       RecTask[]
+  interviews  RecInterview[]
+  scorecards  RecScorecard[]
 
   @@index([jobId, stage])
   @@index([email])
@@ -7194,4 +7207,83 @@ model RecEmailTemplate {
   body      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Recruitment stage 4: comments on an applicant (staff only, never sent to them)
+model RecComment {
+  id          Int          @id @default(autoincrement())
+  applicantId Int
+  applicant   RecApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  userId      Int
+  text        String
+  at          DateTime     @default(now())
+
+  @@index([applicantId])
+}
+
+// Recruitment stage 4: a to-do about an applicant (chase references, book the room…)
+model RecTask {
+  id          Int          @id @default(autoincrement())
+  applicantId Int
+  applicant   RecApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  title       String
+  dueAt       DateTime?
+  assigneeId  Int?
+  doneAt      DateTime?
+  createdById Int?
+  createdAt   DateTime     @default(now())
+
+  @@index([applicantId])
+  @@index([assigneeId, doneAt])
+}
+
+// Recruitment stage 4: an interview (or phone screen, trade test…). Either booked straight away for one
+// time, or times offered and the applicant picks one on the booking link /interview/<code>.
+model RecInterview {
+  id             Int          @id @default(autoincrement())
+  applicantId    Int
+  applicant      RecApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  stage          String // the board stage it's for
+  title          String
+  lengthMins     Int          @default(60)
+  whereKind      String       @default("in_person") // in_person | teams | zoom | phone
+  whereText      String? // address or room; the number for a phone call
+  onlineUrl      String?
+  interviewerIds String       @default("[]") // Hub users, JSON
+  status         String       @default("offered") // offered | booked | cancelled
+  startAt        DateTime? // once booked
+  code           String       @unique // the applicant's booking link
+  seq            Int          @default(0) // calendar file version
+  createdById    Int?
+  createdAt      DateTime     @default(now())
+  slots          RecInterviewSlot[]
+
+  @@index([applicantId])
+  @@index([status, startAt])
+}
+
+model RecInterviewSlot {
+  id          Int          @id @default(autoincrement())
+  interviewId Int
+  interview   RecInterview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  startAt     DateTime
+
+  @@index([interviewId])
+}
+
+// Recruitment stage 4: one person's scores for an applicant at a stage. People score on their own:
+// nobody sees anyone else's until they've sent in theirs.
+model RecScorecard {
+  id          Int          @id @default(autoincrement())
+  applicantId Int
+  applicant   RecApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  stage       String
+  userId      Int
+  ratings     String // JSON [{ c: heading, s: 1..5 }]
+  overall     Int // 1..5
+  recommend   String // yes | maybe | no
+  note        String?
+  at          DateTime     @default(now())
+
+  @@unique([applicantId, stage, userId])
 }

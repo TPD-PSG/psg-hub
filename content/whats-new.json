@@ -1,5 +1,13 @@
 [
  {
+   "key": "recruitment-record",
+   "shippedAt": "2026-12-12T15:00:00Z",
+   "area": "hub",
+   "title": "Recruitment: applicant records, interviews and scorecards",
+   "summary": "Each applicant now has their own record. It shows their CV in the page, their documents, answers and experience, plus comments, tasks and everything that has happened to them. You can email them, or message the job's hiring team. To schedule an interview, choose the interviewers and the Hub shows when they're busy. Then either book a time or send the applicant a link to pick from the times you offer. Booked interviews show on the interviewers' Hub calendars. Everyone scores on their own scorecard and sees the others only after sending theirs. On the board, Hiring team and stage actions sets what happens at each stage. For example, the practical task stage can email the task brief.",
+   "access": "staff"
+ },
+ {
    "key": "recruitment-board",
    "shippedAt": "2026-12-12T14:00:00Z",
    "area": "hub",

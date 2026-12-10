@@ -177,6 +177,7 @@ export function ApplicantPanel({ a, stages, onClose, onMove }: { a: A; stages: S
           {stages.filter(s => a.status === "disqualified" || s.key !== a.stage).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
       </div>
+      <a href={`/recruitment/applicants/${a.id}`} className="text-sm font-bold no-underline" style={{ color: "#C9D2F0" }}>Open their full record →</a>
       <h3 className="text-sm font-bold text-white m-0">Log</h3>
       {log === null ? <p className="text-sm m-0" style={muted}>Loading…</p> : (
         <ul className="m-0 p-0 list-none text-sm space-y-1.5">
@@ -184,6 +185,63 @@ export function ApplicantPanel({ a, stages, onClose, onMove }: { a: A; stages: S
             <li key={i}><span style={muted}>{new Date(l.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{l.who ? ` · ${l.who}` : ""}</span><br /><span className="text-white">{l.text}</span></li>
           ))}
         </ul>
+      )}
+    </Modal>
+  );
+}
+
+type Setup = import("@/lib/recruitmentRecord").RecJobSetup;
+
+/** The job's hiring team, what happens at each stage (the stage cogs), the task brief and scorecard headings. */
+export function SetupDialog({ jobId, onClose }: { jobId: number; onClose: () => void }) {
+  const [s, setS] = useState<Setup | null>(null);
+  const [criteria, setCriteria] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetch(`/api/recruitment/jobs/${jobId}/setup`, { cache: "no-store" }).then(r => r.json()).then((d: Setup) => { setS(d); setCriteria(d.criteria.join("\n")); }).catch(() => null);
+  }, [jobId]);
+  const save = async () => {
+    if (!s) return;
+    setBusy(true);
+    const r = await fetch(`/api/recruitment/jobs/${jobId}/setup`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ teamIds: s.teamIds, actions: s.actions, taskBrief: s.taskBrief, criteria: criteria.split("\n") }) });
+    const d = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return alertDialog(d.error ?? "That didn't work.");
+    onClose();
+  };
+  const setAction = (key: string, p: Record<string, unknown>) => s && setS({ ...s, actions: { ...s.actions, [key]: { emailTemplateId: null, emailTeam: false, scorecard: false, ...(s.actions as Record<string, object>)[key], ...p } } });
+  return (
+    <Modal title="Hiring team and stage actions" onClose={onClose} wide>
+      {!s ? <p className="text-sm m-0" style={muted}>Loading…</p> : (
+        <>
+          <fieldset className="border rounded p-2" style={{ borderColor: "var(--psg-card-border)" }}>
+            <legend className="text-xs px-1" style={muted}>Hiring team (with the hiring manager). They&apos;re told when people reach a stage and asked for scorecards.</legend>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 max-h-32 overflow-y-auto">
+              {s.users.map(u => <label key={u.id} className="text-xs text-white flex items-center gap-1"><input type="checkbox" checked={s.teamIds.includes(u.id) || u.id === s.hiringManagerId} disabled={u.id === s.hiringManagerId} onChange={e => setS({ ...s, teamIds: e.target.checked ? [...s.teamIds, u.id] : s.teamIds.filter(x => x !== u.id) })} />{u.name}{u.id === s.hiringManagerId ? " (hiring manager)" : ""}</label>)}
+            </div>
+          </fieldset>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-[11px] uppercase tracking-wider" style={muted}><th className="py-1 font-normal">When someone reaches</th><th className="py-1 font-normal">Email them</th><th className="py-1 font-normal">Tell the team</th><th className="py-1 font-normal">Scorecard</th></tr></thead>
+              <tbody>
+                {s.stages.filter(x => x.on).map(st => {
+                  const v = (s.actions as Record<string, { emailTemplateId: number | null; emailTeam: boolean; scorecard: boolean } | undefined>)[st.key];
+                  return (
+                    <tr key={st.key} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                      <td className="py-1.5 text-white">{st.label}</td>
+                      <td className="py-1.5"><select aria-label={`${st.label}: email them`} className="text-xs rounded px-1 py-1 border max-w-[170px]" style={fieldStyle} value={v?.emailTemplateId ?? ""} onChange={e => setAction(st.key, { emailTemplateId: Number(e.target.value) || null })}><option value="">No email</option>{s.templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></td>
+                      <td className="py-1.5"><input type="checkbox" aria-label={`${st.label}: tell the team`} checked={!!v?.emailTeam} onChange={e => setAction(st.key, { emailTeam: e.target.checked })} /></td>
+                      <td className="py-1.5"><input type="checkbox" aria-label={`${st.label}: ask for scorecards`} checked={!!v?.scorecard} onChange={e => setAction(st.key, { scorecard: e.target.checked })} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <L label="Practical task brief (added under the email sent at Practical task/tests)"><textarea className={field} style={{ ...fieldStyle, minHeight: 110 }} value={s.taskBrief} maxLength={10000} onChange={e => setS({ ...s, taskBrief: e.target.value })} placeholder="What to make or do, what to bring, how long it takes…" /></L>
+          <L label="Scorecard headings (one a line, up to 10)"><textarea className={field} style={{ ...fieldStyle, minHeight: 110 }} value={criteria} onChange={e => setCriteria(e.target.value)} /></L>
+          <div className="flex gap-2"><Btn kind="primary" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save"}</Btn><Btn onClick={onClose}>Cancel</Btn></div>
+        </>
       )}
     </Modal>
   );

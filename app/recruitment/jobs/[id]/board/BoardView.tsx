@@ -8,7 +8,7 @@ import { useState } from "react";
 import { alertDialog } from "@/components/Dialogs";
 import type { RecBoard } from "@/lib/recruitmentBoard";
 import { Btn, BtnLink, card, fieldStyle, muted, plural, shortDay, sourceLabelShort } from "../../../recUi";
-import { EmailDialog, DisqualifyDialog, AddApplicantDialog, StagesDialog, ApplicantPanel } from "./BoardDialogs";
+import { EmailDialog, DisqualifyDialog, AddApplicantDialog, StagesDialog, ApplicantPanel, SetupDialog } from "./BoardDialogs";
 
 type A = RecBoard["applicants"][number];
 const ago = (d: string, now: number) => {
@@ -24,7 +24,7 @@ export default function BoardView({ initial }: { initial: RecBoard }) {
   const [dragging, setDragging] = useState<number[] | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [openDq, setOpenDq] = useState<string[]>([]);
-  const [dialog, setDialog] = useState<null | "email" | "disqualify" | "add" | "stages">(null);
+  const [dialog, setDialog] = useState<null | "email" | "disqualify" | "add" | "stages" | "setup">(null);
   const [panel, setPanel] = useState<A | null>(null);
   const [moveTo, setMoveTo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,6 +84,7 @@ export default function BoardView({ initial }: { initial: RecBoard }) {
         <div className="flex flex-wrap gap-2">
           <Btn kind="primary" onClick={() => setDialog("add")}>Add applicant</Btn>
           <Btn onClick={() => setDialog("stages")}>Stages for this job</Btn>
+          <Btn onClick={() => setDialog("setup")}>Hiring team and stage actions</Btn>
           <BtnLink href={`/recruitment/applicants?job=${j.id}`}>List</BtnLink>
           <BtnLink href={`/recruitment/jobs/${j.id}`}>Job details</BtnLink>
         </div>
@@ -133,13 +134,14 @@ export default function BoardView({ initial }: { initial: RecBoard }) {
         </div>
       </div>
       <p className="text-xs m-0" style={muted}>
-        Drag a card to move it, or tick several and use Move. Disqualify asks for a reason and the email to send. {b.stages.filter(s => !s.on).map(s => s.label).join(", ") ? `Switched off for this job: ${b.stages.filter(s => !s.on).map(s => s.label).join(", ")}.` : ""}
+        Drag a card to move it, or tick several and use Move. Disqualify asks for a reason and the email to send. Hiring team and stage actions sets what happens when someone reaches each stage. {b.stages.filter(s => !s.on).map(s => s.label).join(", ") ? `Switched off for this job: ${b.stages.filter(s => !s.on).map(s => s.label).join(", ")}.` : ""}
       </p>
 
       {dialog === "email" && <EmailDialog people={pickedApps} templates={b.templates.filter(t => t.kind === "general")} busy={busy} onClose={() => setDialog(null)} onSend={async p => { if (await act({ action: "email", ids: picked, ...p })) { setDialog(null); setPicked([]); } }} />}
       {dialog === "disqualify" && <DisqualifyDialog people={pickedApps.filter(a => a.status !== "disqualified")} reasons={b.reasons as unknown as string[]} templates={b.templates.filter(t => t.kind === "disqualify")} busy={busy} onClose={() => setDialog(null)} onSend={async p => { if (await act({ action: "disqualify", ids: picked, ...p })) { setDialog(null); setPicked([]); } }} />}
       {dialog === "add" && <AddApplicantDialog jobId={j.id} onClose={() => setDialog(null)} onAdded={async () => { setDialog(null); await reload(); }} />}
       {dialog === "stages" && <StagesDialog jobId={j.id} stages={b.stages} inUse={new Set(active.map(a => a.stage))} onClose={() => setDialog(null)} onSaved={async () => { setDialog(null); await reload(); }} />}
+      {dialog === "setup" && <SetupDialog jobId={j.id} onClose={() => setDialog(null)} />}
       {panel && <ApplicantPanel a={panel} stages={stages} onClose={() => setPanel(null)} onMove={async to => { await move([panel.id], to); setPanel(null); }} />}
     </div>
   );

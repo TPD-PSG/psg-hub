@@ -52,7 +52,7 @@ export default async function RecApplicantsPage({ searchParams }: { searchParams
                 <tbody>
                   {data.rows.map(r => (
                     <tr key={r.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
-                      <td className="px-4 py-2"><span className="text-white font-semibold">{r.name}</span><br /><span className="text-xs" style={muted}>{r.email}</span></td>
+                      <td className="px-4 py-2"><Link href={`/recruitment/applicants/${r.id}`} className="text-white font-semibold no-underline">{r.name}</Link><br /><span className="text-xs" style={muted}>{r.email}</span></td>
                       <td className="px-2 py-2"><Link href={`/recruitment/jobs/${r.jobId}/board`} className="no-underline" style={{ color: "#C9D2F0" }}>{r.job}</Link> <span className="text-xs" style={muted}>{r.code}</span></td>
                       <td className="px-2 py-2 text-white">{r.stage}</td>
                       <td className="px-2 py-2"><span className="text-white">{r.status}</span>{r.reason && <><br /><span className="text-xs" style={muted}>{r.reason}</span></>}</td>

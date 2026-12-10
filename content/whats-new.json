@@ -1,5 +1,12 @@
 [
  {
+  "key": "supplier-register-download-coster-fix",
+  "shippedAt": "2026-12-11T10:30:00Z",
+  "area": "finance",
+  "title": "Download the Supplier register, and a staffing coster fix",
+  "summary": "The Supplier register has PDF and XLSX buttons: what the category and search show, A to Z, with contact, phone, email, address, payment terms, Sage code and default nominal. Also fixed: a staffing coster could fail to open once it finished loading, and storage bookings now use the UK date for today."
+ },
+ {
   "key": "suppliers-staff-add-edit",
   "shippedAt": "2026-12-11T09:30:00Z",
   "area": "admin",

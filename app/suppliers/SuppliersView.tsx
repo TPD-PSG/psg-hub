@@ -13,6 +13,7 @@ export type Supplier = {
   website: string | null; address: string | null; notes: string | null;
   paymentTermsDays?: number | string | null; // days; a string while typed in the form
   defaultNominal?: string | null; // Sage nominal code their invoices start with (7 Dec 2026)
+  accountRef?: string | null; // Sage 50 account code (set by Finance or the Sage import)
 };
 
 const CATEGORIES = [
@@ -108,6 +109,25 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
     if (!await confirmDialog("Delete this supplier?")) return;
     await fetch(`/api/suppliers/${id}`, { method: "DELETE" });
     setSuppliers(s => s.filter(x => x.id !== id));
+  }
+
+  // Download the register (10 Dec 2026): what the filter and search show, A-Z
+  const [exporting, setExporting] = useState(false);
+  async function download(kind: "pdf" | "xlsx") {
+    setExporting(true);
+    try {
+      const ex = await import("@/lib/exports");
+      const rows = visible.map(s => ({
+        name: s.name, category: s.category, contactName: s.contactName, phone: s.phone, email: s.email, website: s.website,
+        address: s.address, paymentTermsDays: s.paymentTermsDays == null || s.paymentTermsDays === "" ? null : Number(s.paymentTermsDays),
+        accountRef: s.accountRef ?? null, defaultNominal: s.defaultNominal ?? null, notes: s.notes,
+      }));
+      const cat = CATEGORIES.find(c => c.key === catFilter)?.label ?? "All";
+      const showing = [catFilter === "all" ? "All categories" : cat, search ? `matching "${search}"` : null].filter(Boolean).join(", ");
+      if (kind === "pdf") await ex.exportSupplierRegisterPDF(rows, showing);
+      else await ex.exportSupplierRegisterXLSX(rows);
+    } catch { await alertDialog("Couldn't make the file. Try again."); }
+    finally { setExporting(false); }
   }
 
   const visible = suppliers.filter(s => {
@@ -223,6 +243,12 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
               {c.label}
             </button>
           ))}
+        </div>
+        <div className="flex gap-1.5 sm:ml-auto">
+          <button type="button" onClick={() => void download("pdf")} disabled={exporting || visible.length === 0} title="Download what's shown as a PDF"
+            className="px-3 py-1.5 rounded-lg text-xs border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ PDF</button>
+          <button type="button" onClick={() => void download("xlsx")} disabled={exporting || visible.length === 0} title="Download what's shown as a spreadsheet"
+            className="px-3 py-1.5 rounded-lg text-xs border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ XLSX</button>
         </div>
       </div>
 

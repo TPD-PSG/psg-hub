@@ -12,13 +12,14 @@ import { downloadInventoryPDF } from "@/lib/storageInventoryPdf";
 import { card, inp, lbl, muted, send } from "../BookingForm";
 import type { ItemsData } from "./check-in/CheckIn";
 import { btn, btnMain, ItemTable } from "../../items/ui";
+import { londonToday } from "@/lib/today";
 
 export default function BookingItems({ bookingId, number }: { bookingId: number; number: string }) {
   const [data, setData] = useState<ItemsData | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [mode, setMode] = useState<"" | "out" | "back">("");
   const [requestId, setRequestId] = useState<number | null>(null);
-  const [f, setF] = useState({ date: new Date().toISOString().slice(0, 10), staff: "2", hours: "", signedBy: "", note: "" });
+  const [f, setF] = useState({ date: londonToday(), staff: "2", hours: "", signedBy: "", note: "" });
   const [conds, setConds] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);

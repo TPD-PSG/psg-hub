@@ -136,12 +136,8 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
   useEffect(() => { if (floatHead && floatRef.current && boxRef.current) floatRef.current.scrollLeft = boxRef.current.scrollLeft; }, [floatHead, colW]);
   const crewById = useMemo(() => new Map(crewList.map(x => [x.id, x])), [crewList]);
 
-  if (missing) return <div className="py-20 text-center" style={muted}>This coster isn&apos;t there, or you can&apos;t open this production&apos;s crew. <Link href={`/productions/${productionId}?section=crew`} className="underline">Back to the production</Link></div>;
-  if (!c || !content || !totals) return <div className="py-20 text-center" style={muted}>Loading…</div>;
-
-  const edit = (f: (x: CosterContent) => CosterContent) => { setContent(x => (x ? f(x) : x)); setDirty(true); };
-  const setRow = (id: string, patch: Partial<CosterRow>) => edit(x => ({ ...x, rows: x.rows.map(r => (r.id === id ? { ...r, ...patch } : r)) }));
-  // The one crew rate card's client charges (7 Dec 2026): typing a position on the card fills an empty day rate
+  // The one crew rate card's client charges (7 Dec 2026; moved above the early returns 10 Dec, as
+  // hooks after them crash the page when it finishes loading): typing a position on the card fills an empty day rate
   const [cardCharges, setCardCharges] = useState<Record<string, number>>({});
   const [cardPositions, setCardPositions] = useState<string[]>([]);
   useEffect(() => {
@@ -151,6 +147,12 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
       setCardCharges(m); setCardPositions((j.rates ?? []).map(c => c.position));
     }).catch(() => {});
   }, []);
+
+  if (missing) return <div className="py-20 text-center" style={muted}>This coster isn&apos;t there, or you can&apos;t open this production&apos;s crew. <Link href={`/productions/${productionId}?section=crew`} className="underline">Back to the production</Link></div>;
+  if (!c || !content || !totals) return <div className="py-20 text-center" style={muted}>Loading…</div>;
+
+  const edit = (f: (x: CosterContent) => CosterContent) => { setContent(x => (x ? f(x) : x)); setDirty(true); };
+  const setRow = (id: string, patch: Partial<CosterRow>) => edit(x => ({ ...x, rows: x.rows.map(r => (r.id === id ? { ...r, ...patch } : r)) }));
   const setPosition = (r: CosterRow, position: string) => {
     const fill = r.rate == null || String(r.rate) === "" ? cardCharges[position.trim().replace(/\s+/g, " ").toLowerCase()] : undefined;
     setRow(r.id, fill != null ? { position, rate: fill } : { position });

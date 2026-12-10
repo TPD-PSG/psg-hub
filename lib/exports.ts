@@ -1037,3 +1037,56 @@ export async function exportPerformanceCalendarPDF(productionName: string, weeks
   addFooters(doc);
   doc.save(`performance-calendar-${slug(productionName)}.pdf`);
 }
+
+// ── Supplier register (10 Dec 2026) ──────────────────────────────────────────
+
+export type SupplierExportRow = {
+  name: string; category: string; contactName: string | null; phone: string | null; email: string | null;
+  website: string | null; address: string | null; paymentTermsDays: number | null; accountRef: string | null; defaultNominal: string | null; notes: string | null;
+};
+
+/** The Supplier register (or what the filter shows) as a branded PDF, A-Z with contacts, terms and Sage codes. */
+export async function exportSupplierRegisterPDF(rows: SupplierExportRow[], showing: string) {
+  const logo = await fetchLogoAsset();
+  const doc = basePDF("Supplier register", undefined, logo);
+  const NAVY: [number, number, number] = [10, 25, 65];
+  const list = [...rows].sort((a, b) => a.name.localeCompare(b.name));
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...NAVY);
+  doc.text("Supplier register", 10, 32);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(90, 90, 110);
+  doc.text(pdfText(`${list.length} supplier${list.length === 1 ? "" : "s"}  ·  ${showing}  ·  Exported ${fmtDateTime(new Date().toISOString())}`), 10, 38);
+  autoTable(doc, {
+    startY: 43,
+    head: [["Supplier", "Category", "Contact", "Phone", "Email", "Address", "Terms", "Sage code", "Nominal"]],
+    body: list.map(s => [
+      s.name, s.category ? s.category[0].toUpperCase() + s.category.slice(1) : "", s.contactName ?? "", s.phone ?? "", s.email ?? "",
+      (s.address ?? "").replace(/\s*\n\s*/g, ", "), s.paymentTermsDays != null ? `${s.paymentTermsDays} days` : "30 days",
+      s.accountRef ?? "", s.defaultNominal ?? "",
+    ]),
+    theme: "grid",
+    styles: { fontSize: 8, cellPadding: { top: 2, bottom: 2, left: 2, right: 2 }, lineColor: [221, 226, 238], lineWidth: 0.2, textColor: [30, 30, 45], valign: "top" },
+    headStyles: { fillColor: NAVY, textColor: 255, fontStyle: "bold" },
+    alternateRowStyles: { fillColor: [246, 248, 252] },
+    columnStyles: { 0: { cellWidth: 42, fontStyle: "bold" }, 1: { cellWidth: 20 }, 2: { cellWidth: 26 }, 3: { cellWidth: 25 }, 4: { cellWidth: 54, fontSize: 7.5 }, 5: { cellWidth: 54, textColor: [90, 90, 110] }, 6: { cellWidth: 16 }, 7: { cellWidth: 21 }, 8: { cellWidth: 19 } },
+    margin: { left: 10, right: 10, top: 26 },
+    didParseCell: d => {
+      // Default terms (blank on the supplier) are shown greyed so they aren't mistaken for an agreed 30
+      if (d.section === "body" && d.column.index === 6 && list[d.row.index].paymentTermsDays == null) d.cell.styles.textColor = [160, 160, 175];
+    },
+    didDrawPage: d => { if (d.pageNumber > 1) drawHeaderBar(doc, "Supplier register", logo); },
+  });
+  addFooters(doc);
+  doc.save(`supplier-register-${londonToday()}.pdf`);
+}
+
+export async function exportSupplierRegisterXLSX(rows: SupplierExportRow[]) {
+  const wb = new ExcelJS.Workbook();
+  addSheet(wb, "Suppliers", [
+    ["Supplier", "Category", "Contact", "Phone", "Email", "Website", "Address", "Payment terms (days)", "Sage account code", "Default nominal", "Notes"],
+    ...[...rows].sort((a, b) => a.name.localeCompare(b.name)).map(s => [
+      s.name, s.category, s.contactName ?? "", s.phone ?? "", s.email ?? "", s.website ?? "", (s.address ?? "").replace(/\s*\n\s*/g, ", "),
+      s.paymentTermsDays ?? "", s.accountRef ?? "", s.defaultNominal ?? "", s.notes ?? "",
+    ]),
+  ]);
+  await saveXlsx(wb, `supplier-register-${londonToday()}.xlsx`);
+}

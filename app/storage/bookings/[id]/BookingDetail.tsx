@@ -15,6 +15,7 @@ import BookingForm, { card, inp, muted, Row, send, type BookingRow, type Options
 import { STATUS_TONE } from "../BookingsList";
 import StorageTabs from "../../StorageTabs";
 import BookingItems from "./BookingItems";
+import { londonToday } from "@/lib/today";
 
 type ChargeRow = { id: number; kind: string; description: string; amount: number; month: string; label: string; invoiceId: number | null; number: string | null; state: ChargeState };
 const STATE_TONE: Record<ChargeState, string> = { finance: "#C9D2F0", invoiced: "#C9D2F0", paid: "#7FE0A8", overdue: "#FFB4A8", void: "#7F8BC2", recharged: "#C9D2F0" };
@@ -25,7 +26,7 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [weeks, setWeeks] = useState("4");
-  const [on, setOn] = useState(new Date().toISOString().slice(0, 10));
+  const [on, setOn] = useState(londonToday());
   const q = quoteData(b, initial.rates);
   const dep = depositState(b);
   const inv = b.depositInvoice;

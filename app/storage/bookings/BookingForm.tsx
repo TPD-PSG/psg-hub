@@ -9,6 +9,7 @@ import { alertDialog } from "@/components/Dialogs";
 import { isKind, KINDS, type SpaceRow } from "@/lib/storageCore";
 import { BILL_TO, cardRate, gbp, money, quoteLines, tierDiscount, type QuoteData, type Rates } from "@/lib/storageBookingCore";
 import { downloadStorageQuotePDF } from "@/lib/storageQuotePdf";
+import { londonToday } from "@/lib/today";
 
 export type Options = {
   clients: { id: number; name: string; billingEmail: string | null }[];
@@ -42,7 +43,7 @@ export async function send(url: string, method: string, body?: unknown) {
   return json;
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => londonToday();
 
 export default function BookingForm({ options, spaces, booking, presetSpace, presetDeal }: {
   options: Options; spaces: SpaceRow[]; booking?: BookingRow; presetSpace?: number; presetDeal?: number;

@@ -12,6 +12,8 @@ export default () => run("app-staff", async ({ db, users, login, results }) => {
   const json = r => r.json().catch(() => ({}));
   const sha = s => crypto.createHash("sha256").update(s).digest("hex");
   const iso = n => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  // Sam's holiday: the first weekday 30+ days ahead (a weekend day counts 0 days and is refused, so leaveDay failed on some days)
+  const leaveDay = (() => { for (let n = 30; ; n++) { const d = new Date(Date.now() + n * 86_400_000); if (d.getUTCDay() % 6 !== 0) return iso(n); } })();
 
   // ── Rules ───────────────────────────────────────────────────────────────
   ok(mondayOf("2026-12-09") === "2026-12-07" && mondayOf("2026-12-13") === "2026-12-07" && mondayOf("2026-12-07") === "2026-12-07", "the week starts on the Monday");
@@ -63,7 +65,7 @@ export default () => run("app-staff", async ({ db, users, login, results }) => {
     made.tasks.push(late.id, signed.id);
 
     // Sam asks Pat for a day off
-    let r = await s("/api/leave", { kind: "holiday", startDate: iso(30), endDate: iso(30), note: "ZZ dentist" });
+    let r = await s("/api/leave", { kind: "holiday", startDate: leaveDay, endDate: leaveDay, note: "ZZ dentist" });
     const leave = (await json(r)).request;
     if (leave?.id) made.leave.push(leave.id);
     ok(r.status === 201 && leave?.status === "pending", "Sam books holiday in the app: it waits for Pat");
@@ -148,8 +150,8 @@ export default () => run("app-staff", async ({ db, users, login, results }) => {
     ok(w.days?.length === 7 && w.monday === mondayOf(iso(0)) && today?.items.some(x => x.kind === "booking" && x.planId === plan.id), "my week: seven days from Monday, with my crew booking");
     w = await json(await p("/api/staff-app/week?from=2026-12-30"));
     ok(w.monday === "2026-12-28" && w.days[0].items[0]?.kind === "bank", "bank holidays show");
-    w = await json(await s(`/api/staff-app/week?from=${iso(30)}`));
-    ok(w.days?.find(x => x.date === iso(30))?.items.some(x => x.kind === "leave"), "Sam's approved holiday is in Sam's week");
+    w = await json(await s(`/api/staff-app/week?from=${leaveDay}`));
+    ok(w.days?.find(x => x.date === leaveDay)?.items.some(x => x.kind === "leave"), "Sam's approved holiday is in Sam's week");
 
     // ── Who can use it ────────────────────────────────────────────────────
     ok((await c("/api/staff-app/today")).status !== 200 && (await c("/api/staff-app/approve")).status !== 200, "a crew login can't open the staff lists");

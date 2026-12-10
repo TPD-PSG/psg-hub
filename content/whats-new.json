@@ -1,5 +1,13 @@
 [
  {
+   "key": "hs-show-rams",
+   "shippedAt": "2026-12-12T16:00:00Z",
+   "area": "hub",
+   "title": "Health & Safety: show RAMS, method statements and CDM plans",
+   "summary": "Shows and events with no outside H&S consultant now get their own H&S pack, on the production's Health & Safety tab and under Health & Safety › Show RAMS and CPPs. Risk assessments are grouped by phase (get-in, rehearsals, tech, performances, get-out, touring). Start one from the group library or write a show-specific one. Method statements set out the order of work, who does each step, PPE and kit, and link to the RAs they rely on. Each venue gets a CDM Construction Phase Plan on PSG's template, which you can copy to the next venue on a tour, with a PDF to send. The pack is written by the production manager, reviewed by PSG's competent person and countersigned by a director. Anything still High after controls needs a director to agree the extra actions.",
+   "access": "staff"
+ },
+ {
    "key": "recruitment-record",
    "shippedAt": "2026-12-12T15:00:00Z",
    "area": "hub",

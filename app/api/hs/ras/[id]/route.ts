@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { readAffected, readHazards } from "@/lib/hsRa";
+import { resetPackSignoff } from "@/lib/hsShow";
 import { loadRa } from "../load";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       status: "draft", assessedById: null, assessedName: null, assessedPosition: null, assessedSignature: null, assessedAt: null,
     } }),
   ]);
+  // Stage 7: a show RA changed, so the show's pack is written, reviewed and countersigned again
+  if (d.ra.packId) await resetPackSignoff(d.ra.packId);
   return NextResponse.json({ ok: true });
 }
 
@@ -45,5 +48,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (!r.d.me.edit) return NextResponse.json({ error: "Only admins and the H&S leads remove assessments" }, { status: 403 });
   if (r.d.ra.status === "current") return NextResponse.json({ error: "It's in force: archive it instead" }, { status: 409 });
   await prisma.hsRiskAssessment.delete({ where: { id: r.d.ra.id } });
+  if (r.d.ra.packId) await resetPackSignoff(r.d.ra.packId);
   return NextResponse.json({ ok: true });
 }

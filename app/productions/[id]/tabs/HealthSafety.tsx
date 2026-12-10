@@ -5,6 +5,7 @@ import { exportToolboxSignoffPDF } from "@/lib/exports";
 import { confirmDialog } from "@/components/Dialogs";
 import IncidentsPanel from "@/components/IncidentsPanel";
 import ShowCrewSignsPanel from "@/components/ShowCrewSignsPanel";
+import ShowPackPanel from "@/components/ShowPackPanel";
 import { FileGrid, FolderToggle, fmtIsoDay, toggled, type HSDoc, type TabProps, type ToolboxSig } from "../shared";
 
 export default function HealthSafetyTab({ prod, reload, canEdit = false }: TabProps & { canEdit?: boolean }) {
@@ -54,6 +55,9 @@ export default function HealthSafetyTab({ prod, reload, canEdit = false }: TabPr
 
   return (
     <div className="space-y-6">
+
+      {/* Group H&S stage 7: the show's own RAMS, method statements and CPPs */}
+      {canEdit && <ShowPackPanel productionId={prod.id} productionName={prod.name} />}
 
       <IncidentsPanel apiBase={`/api/productions/${prod.id}`} placeName={prod.name}
         venues={[...new Set(prod.isTour ? prod.tourStops.map(s => s.venue.name) : [prod.venueRef?.name ?? prod.venue ?? ""])].filter(Boolean)} />

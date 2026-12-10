@@ -38,3 +38,9 @@ Things the Hub can't do for you. Tick them off as you go.
 - [ ] Consider a QR code at Cockshute pointing to hub.production-solutions.group/health-safety/report for staff. Crew without a Hub login still use the show or workshop QR codes.
 - [ ] Record toolbox talks under Health and safety › Toolbox talks. Staff with a login sign on their phone; tick anyone else as signed on the paper sheet.
 - [ ] Nothing changes for show and workshop reports: they stay where they were and appear in the group log as before. You can now link any of them to the risk assessment it touches, which reopens that assessment for review.
+
+## After stage 7 (show RAMS, method statements and CPPs)
+- [ ] Decide who writes the 10 library risk assessments (Health & Safety › Show RAMS and CPPs › Library). They show "To write" until someone fills them in; after that, production managers copy them into each show.
+- [ ] On each show pack, name PSG's competent person and their qualification (the People part of the pack). They review the pack, and their name goes on every CPP.
+- [ ] Read the CPP risk library wording (manual handling, noise, unloading, ladders, flying) and say if anything should change. It came from the CPP export mock-up.
+- [ ] Make sure each production has its venue, or its tour stops, filled in. A CPP is made per venue, and the Hub can only list venues it knows about.

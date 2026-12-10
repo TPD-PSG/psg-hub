@@ -1,0 +1,231 @@
+"use client";
+
+// Group H&S stage 7 (11 Dec 2026): Show RAMS and CPPs (board 9). Show packs (risk assessments, method
+// statements and Construction Phase Plans for shows and events with no outside H&S consultant), the
+// library of show RAs to copy from, who can sign, and the templates.
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Modal } from "@/components/Modal";
+import { alertDialog } from "@/components/Dialogs";
+import { BAND_COLOUR, BAND_LABEL, bandOf } from "@/lib/hsCore";
+import { DISPLAY_LABEL } from "@/lib/hsRaCore";
+import { PACK_STATUS_LABEL, PHASES, type PackStatus } from "@/lib/hsShowCore";
+import type { ShowRamsPage } from "@/lib/hsShow";
+
+const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
+const muted = { color: "var(--psg-muted)" };
+const primary = { background: "#C9D2F0", color: "#000C3B" };
+const outline = { border: "1px solid #C9D2F0", color: "#C9D2F0" };
+const field = "text-sm rounded px-2 py-1.5 border w-full";
+const fieldStyle = { borderColor: "var(--psg-card-border)", backgroundColor: "rgba(255,255,255,0.04)", color: "#fff" };
+const day = (s: string | Date) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const STATUS_STYLE: Record<PackStatus, React.CSSProperties> = {
+  draft: { background: "#1E2A55", color: "#C9D2F0" }, review: { background: "#2A2410", color: "#F2C46B" },
+  countersign: { background: "#2A2410", color: "#F2C46B" }, signed: { background: "#123B2C", color: "#7FE0A8" },
+};
+
+async function send(url: string, method: string, body?: unknown) {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { await alertDialog(j.error ?? "That didn't work"); return null; }
+  return j;
+}
+
+function Score({ n, bands }: { n: number | null; bands: ShowRamsPage["bands"] }) {
+  if (!n) return <span style={muted}>—</span>;
+  const b = bandOf(n, bands), c = BAND_COLOUR[b];
+  return <span className="inline-block text-center font-bold text-xs px-1.5 py-0.5 min-w-[78px]" style={{ background: c.bg, color: c.fg }}>{n} {BAND_LABEL[b].toUpperCase()}</span>;
+}
+
+function NewPack({ data, onClose }: { data: ShowRamsPage; onClose: () => void }) {
+  const router = useRouter();
+  const [pid, setPid] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    if (!pid) return alertDialog("Pick the production");
+    setBusy(true);
+    const j = await send("/api/hs/show-packs", "POST", { productionId: Number(pid) });
+    setBusy(false);
+    if (j) router.push(`/productions/${j.productionId}?section=hs`);
+  }
+  return (
+    <Modal title="New show pack" onClose={onClose}>
+      <div className="space-y-3">
+        <p className="text-sm m-0" style={muted}>The pack lives on the production (Productions › H&amp;S) and shows here too. Add its risk assessments by phase from the library, then send it for review.</p>
+        <label className="block text-xs font-semibold" style={muted}>Production or event
+          <select className={field + " mt-1"} style={fieldStyle} value={pid} onChange={e => setPid(e.target.value)}>
+            <option value="">Pick one…</option>
+            {data.productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        {data.productions.length === 0 && <p className="text-xs m-0" style={muted}>Every production you can see already has a pack.</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
+          <button type="button" onClick={go} disabled={busy} className="px-3 py-1.5 text-sm font-bold" style={primary}>{busy ? "Starting…" : "Start the pack"}</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function NewLibraryRa({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [phases, setPhases] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go(toWrite: boolean) {
+    if (!title.trim()) return alertDialog("What's the activity?");
+    setBusy(true);
+    const j = await send("/api/hs/show-packs/library", "POST", { title, phases, toWrite });
+    setBusy(false);
+    if (j) { if (toWrite) { onClose(); router.refresh(); } else router.push(`/health-safety/risk-assessments/${j.id}`); }
+  }
+  return (
+    <Modal title="Add to the library" onClose={onClose}>
+      <div className="space-y-3">
+        <label className="block text-xs font-semibold" style={muted}>Activity
+          <input className={field + " mt-1"} style={fieldStyle} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Fly floor and loading gallery" />
+        </label>
+        <label className="block text-xs font-semibold" style={muted}>Phases it&apos;s usually used in
+          <input className={field + " mt-1"} style={fieldStyle} value={phases} onChange={e => setPhases(e.target.value)} placeholder="e.g. Get-in, tech, show" />
+        </label>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => go(true)} disabled={busy} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Mark To write</button>
+          <button type="button" onClick={() => go(false)} disabled={busy} className="px-3 py-1.5 text-sm font-bold" style={primary}>Write it now</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function AddToShow({ data, lib, onClose }: { data: ShowRamsPage; lib: ShowRamsPage["library"][number]; onClose: () => void }) {
+  const router = useRouter();
+  const packs = data.packs.filter(p => !p.archived);
+  const [pack, setPack] = useState(packs[0] ? String(packs[0].id) : "");
+  const [phase, setPhase] = useState<string>(PHASES[0].key);
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    if (!pack) return alertDialog("Pick the show");
+    setBusy(true);
+    const j = await send(`/api/hs/show-packs/${pack}/ras`, "POST", { phase, libraryId: lib.id });
+    setBusy(false);
+    if (j) router.push(`/health-safety/risk-assessments/${j.id}`);
+  }
+  return (
+    <Modal title={`Add "${lib.title}" to a show`} onClose={onClose}>
+      <div className="space-y-3">
+        {lib.status !== "current" && <p className="text-sm m-0 px-3 py-2 rounded" style={{ background: "#2A2410", color: "#F2C46B" }}>This library RA isn&apos;t signed yet{lib.status === "to_write" ? " (it's still to write)" : ""}: the copy starts as it stands.</p>}
+        <label className="block text-xs font-semibold" style={muted}>Show
+          <select className={field + " mt-1"} style={fieldStyle} value={pack} onChange={e => setPack(e.target.value)}>
+            {packs.length === 0 && <option value="">No show packs yet</option>}
+            {packs.map(p => <option key={p.id} value={p.id}>{p.show}</option>)}
+          </select>
+        </label>
+        <label className="block text-xs font-semibold" style={muted}>Phase
+          <select className={field + " mt-1"} style={fieldStyle} value={phase} onChange={e => setPhase(e.target.value)}>
+            {PHASES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+          </select>
+        </label>
+        <p className="text-xs m-0" style={muted}>It&apos;s copied as a draft with the show&apos;s own ref; change it for the show, then sign it.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
+          <button type="button" onClick={go} disabled={busy || !pack} className="px-3 py-1.5 text-sm font-bold" style={primary}>{busy ? "Copying…" : "Copy into the show"}</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
+  const [newPack, setNewPack] = useState(false);
+  const [newLib, setNewLib] = useState(false);
+  const [adding, setAdding] = useState<ShowRamsPage["library"][number] | null>(null);
+  const packs = data.packs.filter(p => !p.archived);
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="mr-auto">
+          <h2 className="text-lg font-bold text-white m-0">Show RAMS and CPPs</h2>
+          <p className="text-sm m-0 mt-1" style={muted}>Risk assessments, method statements and Construction Phase Plans for shows and events when there&apos;s no outside H&amp;S consultant.</p>
+        </div>
+        <button type="button" onClick={() => setNewPack(true)} className="px-3 py-1.5 text-sm font-bold" style={primary}>+ New show pack</button>
+      </div>
+
+      <section className="rounded-lg border p-4" style={card} aria-labelledby="packs-h">
+        <h3 id="packs-h" className="text-sm font-bold text-white m-0 mb-3">Show packs</h3>
+        {packs.length === 0 ? <p className="text-sm m-0" style={muted}>No show packs yet. Start one here or on a production&apos;s H&amp;S tab.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-xs uppercase" style={muted}><th className="py-2 pr-3">Show</th><th className="py-2 pr-3">Company</th><th className="py-2 pr-3">Who wrote it</th><th className="py-2 pr-3">RAs</th><th className="py-2 pr-3">Status</th><th className="py-2">Next</th></tr></thead>
+              <tbody>
+                {packs.map(p => (
+                  <tr key={p.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                    <td className="py-2 pr-3"><Link href={`/productions/${p.productionId}?section=hs`} className="text-white font-semibold hover:underline">{p.show}</Link></td>
+                    <td className="py-2 pr-3" style={muted}>{p.company}</td>
+                    <td className="py-2 pr-3" style={muted}>{p.who}</td>
+                    <td className="py-2 pr-3 text-white">{p.ras}</td>
+                    <td className="py-2 pr-3"><span className="text-xs font-bold px-2 py-0.5" style={STATUS_STYLE[p.status]}>{PACK_STATUS_LABEL[p.status]}</span></td>
+                    <td className="py-2" style={muted}>{p.next ? `${p.next.what} ${day(p.next.at)}` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
+        <section className="rounded-lg border p-4" style={card} aria-labelledby="lib-h">
+          <div className="flex flex-wrap items-start gap-2 mb-3">
+            <div className="mr-auto">
+              <h3 id="lib-h" className="text-sm font-bold text-white m-0">Library of show risk assessments</h3>
+              <p className="text-xs m-0 mt-1" style={muted}>Written once in the group layout, reviewed by the competent person, then copied into a show and changed for it.</p>
+            </div>
+            {data.me.editLibrary && <button type="button" onClick={() => setNewLib(true)} className="px-3 py-1 text-xs font-bold" style={outline}>+ Library RA</button>}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-xs uppercase" style={muted}><th className="py-2 pr-3">Activity</th><th className="py-2 pr-3">Phases</th><th className="py-2 pr-3">Usual after controls</th><th className="py-2 pr-3">Status</th><th className="py-2" /></tr></thead>
+              <tbody>
+                {data.library.map(l => (
+                  <tr key={l.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                    <td className="py-2 pr-3"><Link href={`/health-safety/risk-assessments/${l.id}`} className="text-white hover:underline">{l.title}</Link><span className="block text-xs" style={muted}>{l.ref}</span></td>
+                    <td className="py-2 pr-3" style={muted}>{l.phases ?? "—"}</td>
+                    <td className="py-2 pr-3"><Score n={l.after} bands={data.bands} /></td>
+                    <td className="py-2 pr-3 text-xs" style={muted}>{DISPLAY_LABEL[l.display]}</td>
+                    <td className="py-2 text-right"><button type="button" onClick={() => setAdding(l)} className="px-2 py-1 text-xs font-bold whitespace-nowrap" style={outline}>Add to a show</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div className="space-y-5">
+          <section className="rounded-lg border p-4" style={card} aria-labelledby="sign-h">
+            <h3 id="sign-h" className="text-sm font-bold text-white m-0 mb-2">Who can sign</h3>
+            <dl className="text-sm m-0 space-y-2">
+              <div><dt className="text-xs font-semibold" style={muted}>Writes</dt><dd className="m-0 text-white">Production managers (the show&apos;s team)</dd></div>
+              <div><dt className="text-xs font-semibold" style={muted}>Reviews</dt><dd className="m-0 text-white">The competent person named on each pack, or an H&amp;S lead</dd></div>
+              <div><dt className="text-xs font-semibold" style={muted}>Countersigns</dt><dd className="m-0 text-white">Directors ({data.directors})</dd></div>
+              <div><dt className="text-xs font-semibold" style={muted}>High after controls</dt><dd className="m-0 text-white">Can&apos;t be countersigned until a director agrees the extra actions</dd></div>
+            </dl>
+          </section>
+          <section className="rounded-lg border p-4" style={card} aria-labelledby="tpl-h">
+            <h3 id="tpl-h" className="text-sm font-bold text-white m-0 mb-2">Templates</h3>
+            <dl className="text-sm m-0 space-y-2">
+              <div><dt className="text-xs font-semibold" style={muted}>Risk assessment</dt><dd className="m-0 text-white">Group layout, A4 landscape</dd></div>
+              <div><dt className="text-xs font-semibold" style={muted}>Method statement</dt><dd className="m-0 text-white">Sequence, people, PPE, equipment</dd></div>
+              <div><dt className="text-xs font-semibold" style={muted}>Construction Phase Plan</dt><dd className="m-0 text-white">PSG&apos;s CPP template (CDM 2015), one per venue</dd></div>
+            </dl>
+          </section>
+        </div>
+      </div>
+
+      {newPack && <NewPack data={data} onClose={() => setNewPack(false)} />}
+      {newLib && <NewLibraryRa onClose={() => setNewLib(false)} />}
+      {adding && <AddToShow data={data} lib={adding} onClose={() => setAdding(null)} />}
+    </div>
+  );
+}

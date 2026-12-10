@@ -14,7 +14,7 @@ export default async function RiskAssessmentPage({ params }: { params: Promise<{
   const ok = data && "ra" in data;
   return (
     <div className="max-w-[1400px] mx-auto space-y-5">
-      <HsHeader on="/health-safety/risk-assessments" company={ok ? data.ra.company.code : null} companies={ov?.companies ?? []} />
+      <HsHeader on={ok && (data.ra.packId || data.ra.library) ? "/health-safety/show-rams" : "/health-safety/risk-assessments"} company={ok ? data.ra.company.code : null} companies={ov?.companies ?? []} />
       {ok ? <RaEditorView data={JSON.parse(JSON.stringify(data))} /> : (
         <p className="text-sm" style={{ color: "var(--psg-muted)" }}>That risk assessment isn&apos;t here. <Link href="/health-safety/risk-assessments" className="text-blue-300 hover:underline">Back to the register</Link></p>
       )}

@@ -80,8 +80,11 @@ export default function RaEditorView({ data }: { data: RaDetail }) {
   }
   async function remove() {
     if (!(await confirmDialog(`Delete ${ra.ref}? This can't be undone.`))) return;
-    if (await send(`/api/hs/ras/${ra.id}`, "DELETE")) router.push("/health-safety/risk-assessments");
+    if (await send(`/api/hs/ras/${ra.id}`, "DELETE")) router.push(back.href);
   }
+  // Stage 7: a show's RA goes back to the show's H&S pack; a library RA to Show RAMS and CPPs
+  const back = ra.pack ? { href: `/productions/${ra.pack.productionId}?section=hs`, label: `${ra.pack.production.name} H&S pack` } : ra.library ? { href: "/health-safety/show-rams", label: "Show RAMS and CPPs" } : { href: "/health-safety/risk-assessments", label: "Risk assessments" };
+
   async function pdf() {
     const { buildRaPdf } = await import("@/lib/hsRaPdf");
     const doc = await buildRaPdf({ ...data, ra: { ...ra, ...f, reviewDue: f.reviewDue || null, hazards: check.hazards } as unknown as RaDetail["ra"] });
@@ -92,7 +95,7 @@ export default function RaEditorView({ data }: { data: RaDetail }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start gap-3">
         <div className="mr-auto min-w-0">
-          <p className="text-xs m-0" style={muted}><Link href="/health-safety/risk-assessments" className="text-blue-300 hover:underline">Risk assessments</Link> · {ra.company.name}{ra.importedFrom ? ` · imported from ${ra.importedFrom}` : ""}</p>
+          <p className="text-xs m-0" style={muted}><Link href={back.href} className="text-blue-300 hover:underline">{back.label}</Link> · {ra.company.name}{ra.library ? " · library of show RAs" : ""}{ra.importedFrom ? ` · imported from ${ra.importedFrom}` : ""}</p>
           <h2 className="text-xl font-bold text-white m-0 mt-1">{ra.ref} · {f.title || "Untitled"}</h2>
           <span className="inline-block mt-1 text-xs font-bold px-2 py-0.5" style={status === "signed" ? { background: "#123B2C", color: "#7FE0A8" } : status === "draft" ? { background: "#1E2A55", color: "#C9D2F0" } : status === "assessed" ? { background: "#2A2410", color: "#F2C46B" } : { background: "#3A1820", color: "#FFB4A8" }}>{DISPLAY_LABEL[status]}</span>
           {ra.reviewDue && ra.status === "current" && <span className="text-xs ml-2" style={muted}>Review by {day(ra.reviewDue)}, or after any incident</span>}

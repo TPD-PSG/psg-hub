@@ -19,7 +19,7 @@ export async function raRegister(userId: number, role: string, limit: number[] |
   const [access, all, bands] = await Promise.all([hsAccess(userId, role), hsCompanies(), hsBands()]);
   const companies = visibleCompanies(all, limit);
   const ras = await prisma.hsRiskAssessment.findMany({
-    where: { companyId: { in: companies.map(c => c.id) } },
+    where: { companyId: { in: companies.map(c => c.id) }, packId: null, library: false }, // stage 7: show RAs and the library live on Show RAMS and CPPs
     orderBy: [{ ref: "asc" }],
     select: { id: true, ref: true, title: true, status: true, reviewDue: true, reviewReason: true, assessedAt: true, counterAt: true, importedFrom: true, companyId: true, company: { select: { code: true, name: true } }, hazards: { select: HAZARD_SELECT }, readers: { select: { userId: true, signedAt: true } } },
   });
@@ -47,14 +47,17 @@ export async function raDetail(id: number, userId: number, role: string) {
     where: { id },
     include: { company: { select: { id: true, code: true, name: true, entityId: true } }, hazards: { select: HAZARD_SELECT, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }, readers: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
       // Stage 6: incidents that reopened it (newest first)
-      incidents: { orderBy: { occurredAt: "desc" }, take: 20, select: { id: true, year: true, number: true, kind: true, occurredAt: true, productionId: true, hsCompanyId: true, entity: { select: { slug: true } } } } },
+      incidents: { orderBy: { occurredAt: "desc" }, take: 20, select: { id: true, year: true, number: true, kind: true, occurredAt: true, productionId: true, hsCompanyId: true, entity: { select: { slug: true } } } },
+      // Stage 7: the show pack it's in (show RAs are written by the show's team)
+      pack: { select: { id: true, productionId: true, production: { select: { name: true } } } } },
   });
   if (!ra) return null;
   const [access, bands, profile] = await Promise.all([
     hsAccess(userId, role), hsBands(),
     ra.company.entityId ? prisma.companyProfile.findUnique({ where: { entityId: ra.company.entityId }, select: { legalName: true, companyNumber: true } }) : null,
   ]);
-  const edit = canEdit(access, ra.companyId);
+  // Stage 7: a show's RA is written by the show's team (any staff who can see the production's H&S)
+  const edit = canEdit(access, ra.companyId) || (ra.packId != null && (role === "admin" || role === "member"));
   const staff = edit ? await prisma.user.findMany({ where: { role: { in: ["admin", "member"] }, deactivatedAt: null }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }) : null;
   const me = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
   return {

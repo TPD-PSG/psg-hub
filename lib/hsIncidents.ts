@@ -17,7 +17,7 @@ const DAY = 86400e3;
 export async function raOptions(limit: number[] | null) {
   const companies = visibleCompanies(await hsCompanies(), limit);
   const ras = await prisma.hsRiskAssessment.findMany({
-    where: { companyId: { in: companies.map(c => c.id) }, status: { not: "archived" } },
+    where: { companyId: { in: companies.map(c => c.id) }, status: { not: "archived" }, library: false },
     orderBy: { ref: "asc" }, select: { id: true, ref: true, title: true, status: true, company: { select: { code: true } } },
   });
   return ras.map(r => ({ id: r.id, ref: r.ref, title: r.title, status: r.status, company: r.company.code }));

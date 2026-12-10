@@ -78,7 +78,7 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
 
   // ── Risk assessments and the heat map ──
   const ras = await prisma.hsRiskAssessment.findMany({
-    where: { companyId: { in: companies.map(c => c.id) }, status: { not: "archived" } },
+    where: { companyId: { in: companies.map(c => c.id) }, status: { not: "archived" }, packId: null, library: false },
     select: { id: true, ref: true, title: true, status: true, reviewDue: true, assessedAt: true, assessedById: true, counterAt: true, companyId: true, company: { select: { code: true } }, hazards: { select: { hazard: true, likelihood: true, severity: true, revisedLikelihood: true, revisedSeverity: true } }, readers: { where: { userId: opts.userId, signedAt: null }, select: { id: true } } },
   });
   const heatHazards: Parameters<typeof heatMap>[0] = [];

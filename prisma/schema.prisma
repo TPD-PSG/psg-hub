@@ -275,6 +275,7 @@ model Production {
   productionDocuments  ProductionDocument[]
   productionLinks      ProductionLink[]
   hsDocuments          HSDocument[]
+  hsShowPack           HsShowPack? // Group H&S stage 7: the show's own RAMS and CPPs
   toolboxSignatures    ToolboxTalkSignature[]
   incidents            Incident[]
   crewAccess           ShowCrewAccess[] // phone apps stage 4: crew and freelancers who can see this show in the app
@@ -6725,6 +6726,7 @@ model HsCompany {
   riskAssessments HsRiskAssessment[]
   incidents       Incident[]
   toolboxTalks    HsToolboxTalk[]
+  showPacks       HsShowPack[]
 }
 
 // A risk assessment in the group register (the editor and PDF come in stage 3). "to_write" = one we
@@ -6763,8 +6765,17 @@ model HsRiskAssessment {
   reviewReason      String?
   incidents         Incident[]
   toolboxTalks      HsToolboxTalk[]
+  // Stage 7: a show's RA (in a show pack, by phase) or one in the library of show RAs to copy from.
+  // Neither is in the group register.
+  packId            Int?
+  pack              HsShowPack?  @relation(fields: [packId], references: [id], onDelete: Cascade)
+  phase             String? // get_in | rehearsals | tech | performances | get_out | touring
+  library           Boolean      @default(false)
+  libraryPhases     String? // the library's "Phases" column, e.g. "Get-in, get-out"
+  fromLibraryId     Int? // the library RA it was copied from
 
   @@index([companyId, status])
+  @@index([packId])
 }
 
 // One row of a risk assessment's hazard table: likelihood × severity (1–5 each), before and after
@@ -7207,6 +7218,104 @@ model RecEmailTemplate {
   body      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Group H&S stage 7 (11 Dec 2026): a show's H&S pack, for shows and events with no outside H&S
+// consultant (or tracking an outside consultant's RAMS). One per production. Risk assessments by phase,
+// then sign-off: the production manager writes it, PSG's competent person reviews it, a director
+// countersigns it, then the company and crew read and sign.
+model HsShowPack {
+  id               Int                @id @default(autoincrement())
+  productionId     Int                @unique
+  production       Production         @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  companyId        Int
+  company          HsCompany          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  consultant       String? // an outside H&S consultant's name; null = written by PSG
+  competentUserId  Int? // PSG's competent person for this pack (may review it)
+  competentName    String?
+  competentQual    String? // e.g. NEBOSH General Certificate
+  writtenById      Int?
+  writtenName      String?
+  writtenAt        DateTime?
+  reviewedById     Int?
+  reviewedName     String?
+  reviewedAt       DateTime?
+  reviewNote       String? // what the reviewer wants checked (when it's sent back)
+  counterById      Int?
+  counterName      String?
+  counterSignature String?
+  counterAt        DateTime?
+  highAgreed       Boolean            @default(false) // a director agreed the extra actions on anything still High
+  createdById      Int?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  ras              HsRiskAssessment[]
+  methods          HsMethodStatement[]
+  cpps             HsCpp[]
+}
+
+// Group H&S stage 7: a CDM 2015 Construction Phase Plan, one per venue, on PSG's CPP template (board 11):
+// part 1 the plan, 2 working together, 3 risk management, 4 sign-off. Copied to the next venue and
+// changed for it. A change after it's signed takes the sign-off off and makes the next version.
+model HsCpp {
+  id               Int        @id @default(autoincrement())
+  packId           Int
+  pack             HsShowPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+  tourStopId       Int? // the tour stop it's for (null: the production's own venue)
+  venueName        String
+  version          Int        @default(1)
+  data             String     @default("{}") // JSON: the plan's parts (lib/hsCppCore.ts)
+  clientRepName    String?
+  clientRepContact String?
+  clientById       Int?
+  clientName       String? // who signed for the client in the Hub
+  clientSignature  String?
+  clientAt         DateTime?
+  reviewedById     Int?
+  reviewedName     String?
+  reviewedAt       DateTime?
+  reviewNote       String?
+  counterById      Int?
+  counterName      String?
+  counterSignature String?
+  counterAt        DateTime?
+  createdById      Int?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([packId])
+}
+
+// Group H&S stage 7: a method statement in a show's pack: the step-by-step sequence with who does each
+// step, the RAs it follows, PPE, equipment and tickets needed. Its own sign-off, the same three steps.
+model HsMethodStatement {
+  id               Int        @id @default(autoincrement())
+  packId           Int
+  pack             HsShowPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+  number           Int // MS 1, MS 2… within the pack
+  title            String // the activity, e.g. Set get-in and fit-up
+  summary          String? // e.g. Unload, flats, trucks, flying pieces, floor
+  steps            String     @default("[]") // JSON [{title, detail, who}]
+  raIds            String     @default("[]") // JSON ids of the pack's RAs it follows
+  ppe              String?
+  equipment        String?
+  tickets          String?
+  writtenById      Int?
+  writtenName      String?
+  writtenAt        DateTime?
+  reviewedById     Int?
+  reviewedName     String?
+  reviewedAt       DateTime?
+  reviewNote       String?
+  counterById      Int?
+  counterName      String?
+  counterSignature String?
+  counterAt        DateTime?
+  createdById      Int?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([packId, number])
 }
 
 // Recruitment stage 4: comments on an applicant (staff only, never sent to them)

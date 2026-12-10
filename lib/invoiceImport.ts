@@ -66,25 +66,11 @@ export async function importEmailedInvoices(started = Date.now()): Promise<Impor
             const res = await fetch(`${G}/users/${u}/messages/${m.id}/attachments/${a.id}/$value`, { headers: { Authorization: `Bearer ${token}` } });
             if (!res.ok) throw new Error(`Graph ${res.status}`);
             const buf = Buffer.from(await res.arrayBuffer());
-            const mime = mimeOf(a);
-            stored = await saveFile("emailed-invoices", name, buf, mime);
-            let facts = null, readError: string | null = null;
-            if (process.env.ANTHROPIC_API_KEY) {
-              try { facts = await readInvoiceFacts({ base64: buf.toString("base64"), mime }); }
-              catch (e) { readError = e instanceof ClaudeOutputError ? e.message : "Couldn't read it: fill in the details"; }
-            } else readError = "Not read (reading isn't set up): fill in the details";
-            if (facts && facts.gross == null && facts.net == null && !facts.invoiceNumber) readError = "Doesn't look like an invoice (no number or total found): check it";
-            await prisma.emailedInvoice.create({
-              data: {
-                mailbox: box.key, messageId: m.id, attachmentName: name, subject: m.subject?.slice(0, 300) ?? null,
-                fromAddress: m.from?.emailAddress?.address ?? null, fromName: m.from?.emailAddress?.name ?? null,
-                receivedAt: m.receivedDateTime ? new Date(m.receivedDateTime) : new Date(),
-                name, mime, size: buf.length, file: stored.base64 ?? "", fileKey: stored.key,
-                supplier: facts?.supplier ?? m.from?.emailAddress?.name ?? null, invoiceNumber: facts?.invoiceNumber ?? null,
-                poNumber: facts?.poNumber ? normPo(facts.poNumber) : normPo(m.subject?.match(/PO[\s\-_#:]*20\d\d[\s\-_/]*\d{1,6}/i)?.[0]),
-                issueDate: toDate(facts?.issueDate) ?? null, dueDate: toDate(facts?.dueDate) ?? null,
-                net: facts?.net ?? null, vat: facts?.vat ?? null, gross: facts?.gross ?? null, summary: facts?.summary ?? null, readError,
-              },
+            stored = await saveFile("emailed-invoices", name, buf, mimeOf(a));
+            await addInvoiceFile({
+              mailbox: box.key, messageId: m.id, name, buf, mime: mimeOf(a), stored, subject: m.subject ?? null,
+              fromAddress: m.from?.emailAddress?.address ?? null, fromName: m.from?.emailAddress?.name ?? null,
+              receivedAt: m.receivedDateTime ? new Date(m.receivedDateTime) : new Date(),
             });
             r.added++;
           } catch (e) {
@@ -104,6 +90,34 @@ export async function importEmailedInvoices(started = Date.now()): Promise<Impor
     }
   }
   return out;
+}
+
+/**
+ * Reads one stored invoice file (AI: supplier, number, PO, dates, amounts) and puts it on the waiting
+ * list. Used by the mailbox import and by Finance's Upload invoice button (10 Dec 2026).
+ */
+export async function addInvoiceFile(x: {
+  mailbox: MailboxKey; messageId: string; name: string; buf: Buffer; mime: string; stored: { key: string | null; base64: string | null };
+  subject: string | null; fromAddress: string | null; fromName: string | null; receivedAt: Date;
+}) {
+  let facts = null, readError: string | null = null;
+  if (process.env.ANTHROPIC_API_KEY) {
+    try { facts = await readInvoiceFacts({ base64: x.buf.toString("base64"), mime: x.mime }); }
+    catch (e) { readError = e instanceof ClaudeOutputError ? e.message : "Couldn't read it: fill in the details"; }
+  } else readError = "Not read (reading isn't set up): fill in the details";
+  if (facts && facts.gross == null && facts.net == null && !facts.invoiceNumber) readError = "Doesn't look like an invoice (no number or total found): check it";
+  return prisma.emailedInvoice.create({
+    data: {
+      mailbox: x.mailbox, messageId: x.messageId, attachmentName: x.name, subject: x.subject?.slice(0, 300) ?? null,
+      fromAddress: x.fromAddress, fromName: x.fromName, receivedAt: x.receivedAt,
+      name: x.name, mime: x.mime, size: x.buf.length, file: x.stored.base64 ?? "", fileKey: x.stored.key,
+      supplier: facts?.supplier ?? x.fromName ?? null, invoiceNumber: facts?.invoiceNumber ?? null,
+      poNumber: facts?.poNumber ? normPo(facts.poNumber) : normPo(x.subject?.match(/PO[\s\-_#:]*20\d\d[\s\-_/]*\d{1,6}/i)?.[0]),
+      issueDate: toDate(facts?.issueDate) ?? null, dueDate: toDate(facts?.dueDate) ?? null,
+      net: facts?.net ?? null, vat: facts?.vat ?? null, gross: facts?.gross ?? null, summary: facts?.summary ?? null, readError,
+    },
+    select: { id: true },
+  });
 }
 
 export const importSummary = (rs: ImportResult[]) => rs.map(r => `${r.mailbox}: ${r.error ? `failed (${r.error})` : `${r.added} added${r.skipped ? `, ${r.skipped} with no invoice` : ""}${r.failed ? `, ${r.failed} couldn't be saved` : ""}${r.deferred ? `, ${r.deferred} left for the next run` : ""}`}`).join(" · ");

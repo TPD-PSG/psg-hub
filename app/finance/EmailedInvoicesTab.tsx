@@ -49,13 +49,19 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
   // bring the opened row into view; stable, so it only runs when a row opens
   const scrollTo = useCallback((el: HTMLTableRowElement | null) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }), []);
   const [error, setError] = useState("");
+  // Check now and Upload invoice (10 Dec 2026)
+  const [lastCheck, setLastCheck] = useState<{ at: string; ok: boolean; summary: string | null } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [upBox, setUpBox] = useState<MailboxKey>("finance");
+  const [note, setNote] = useState("");
 
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/emailed-invoices?status=${view}`);
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { setError(j.error ?? "Couldn't load the emailed invoices"); return; }
-      setList(j.invoices); setBoxes(j.mailboxes); setError("");
+      setList(j.invoices); setBoxes(j.mailboxes); setLastCheck(j.lastCheck ?? null); setError("");
     } catch { setError("Couldn't reach the Hub. Check your connection and try again."); }
   }, [view]);
   useEffect(() => { void load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect -- loads the list for the view chosen
@@ -78,8 +84,52 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
     setTicked(new Set()); setReason(""); done();
   }
 
+  async function checkNow() {
+    setChecking(true); setError(""); setNote("");
+    try {
+      const r = await fetch("/api/invoice-import", { method: "POST" });
+      const j = await r.json().catch(() => ({}));
+      if (j.off) setNote("No invoice mailbox is switched on yet, so there's nothing to check.");
+      else if (!r.ok) setError(j.error ?? j.summary ?? "Couldn't check the mailboxes");
+      else setNote(j.busy ? j.summary : `Checked: ${j.summary || "nothing new"}`);
+      await load();
+    } catch { setError("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setChecking(false); }
+  }
+  async function upload(files: FileList | null) {
+    if (!files?.length) return;
+    setUploading(true); setError(""); setNote("");
+    const fd = new FormData();
+    fd.append("mailbox", upBox);
+    for (const f of Array.from(files)) fd.append("file", f);
+    try {
+      const r = await fetch("/api/emailed-invoices/upload", { method: "POST", body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setError(j.error ?? "Couldn't upload it");
+      else setNote(`${j.ids.length === 1 ? "1 invoice" : `${j.ids.length} invoices`} added and read: ${j.ids.length === 1 ? "it's" : "they're"} in the list below to check.`);
+      if (view !== "waiting") setView("waiting"); else await load();
+      if (j.ids?.length === 1) setOpenId(j.ids[0]);
+    } catch { setError("Couldn't reach the Hub. Check your connection and try again."); }
+    finally { setUploading(false); }
+  }
+  const clock = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <button type="button" onClick={() => void checkNow()} disabled={checking || uploading} className="px-3 py-1.5 rounded border text-white hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)" }}>{checking ? "Checking the mailboxes…" : "Check for new invoices now"}</button>
+        <span style={muted}>{lastCheck ? `Last checked ${clock(lastCheck.at)}${lastCheck.ok ? "" : " (it failed)"} · checks every 15 minutes` : "Checks every 15 minutes"}</span>
+        <span className="flex-1" />
+        <label className="flex items-center gap-1" style={muted}>Upload to
+          <select value={upBox} onChange={e => setUpBox(e.target.value as MailboxKey)} disabled={uploading} className="rounded px-2 py-1 text-xs text-white border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }}>
+            {(boxes.length ? boxes : [{ key: "finance" as MailboxKey, label: "Overheads" }]).map(b => <option key={b.key} value={b.key}>{BOX_SHORT[b.key]}</option>)}
+          </select></label>
+        <label className={`px-3 py-1.5 rounded text-white font-medium ${uploading ? "opacity-50" : "cursor-pointer hover:opacity-90"}`} style={{ backgroundColor: "var(--psg-blue)" }}>
+          {uploading ? "Reading…" : "Upload invoice"}
+          <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading} onChange={e => { const fl = e.target.files; void upload(fl).then(() => { e.target.value = ""; }); }} />
+        </label>
+      </div>
+      {note && <p className="text-xs" style={muted} role="status">{note}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Which invoices" className="flex rounded-lg border overflow-hidden" style={{ borderColor: "var(--psg-card-border)" }}>
           {(["waiting", "done"] as const).map(v => (

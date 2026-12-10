@@ -1,5 +1,12 @@
 [
  {
+   "key": "emailed-in-check-now-upload",
+   "shippedAt": "2026-12-12T23:30:00Z",
+   "area": "finance",
+   "title": "Emailed in: Check now and Upload invoice",
+   "summary": "Finance › Emailed in has two new buttons. Check for new invoices now reads the invoice mailboxes straight away, rather than waiting for the next 15-minute check, and the time of the last check shows beside it. Upload invoice adds a PDF or photo of an invoice that didn't come by email, for example one posted, handed over or downloaded from a supplier's website. Choose which list it goes on (Overheads, Projects or Workshop). It's read the same way as an emailed one and opens ready to check and file, supplier finding included. You can upload up to 10 at once."
+ },
+ {
    "key": "emailed-invoice-new-supplier",
    "shippedAt": "2026-12-12T22:30:00Z",
    "area": "finance",

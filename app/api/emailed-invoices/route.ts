@@ -23,6 +23,13 @@ export async function GET(req: NextRequest) {
   const on = new Set(mailboxesOn(process.env).map(m => m.key));
   return NextResponse.json({
     invoices: rows.map(invoiceOut),
+    lastCheck: await lastCheck(),
     mailboxes: MAILBOXES.map(m => ({ key: m.key, label: m.label, on: on.has(m.key), waiting: counts.find(c => c.mailbox === m.key)?._count._all ?? 0 })),
   });
+}
+
+// When the mailboxes were last read (10 Dec 2026), for "Last checked" beside Check now
+async function lastCheck() {
+  const row = await prisma.setting.findUnique({ where: { key: "job:invoice-import" } });
+  try { const v = row ? JSON.parse(row.value) : null; return v?.at ? { at: v.at as string, ok: !!v.ok, summary: (v.summary as string | null) ?? null } : null; } catch { return null; }
 }

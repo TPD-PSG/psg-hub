@@ -65,6 +65,8 @@ export default function More() {
               <Divider />
               <Row icon="maximize" title="Scan a hire out or in" sub="Rentals kit, with the camera" onPress={() => router.push("/scan")} />
               <Divider />
+              <Row icon="file-text" title="Kit quotes" sub="Make, change, copy and send rental quotes" onPress={() => router.push("/quotes")} />
+              <Divider />
               <Row icon="package" title="Kit availability" sub="What's free in rentals for your dates, day by day" onPress={() => router.push("/availability/kit")} />
               <Divider />
               <Row icon="archive" title="Storage" sub="Find, scan or add stored items, with photos and condition; see what's free" onPress={() => router.push("/storage")} />

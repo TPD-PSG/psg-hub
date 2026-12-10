@@ -7,6 +7,13 @@
   "summary": "Print cable wraps (Rentals › Kit › a product) replaces cable flags. The 60 × 20 mm label wraps flat round the cable and goes under clear heat-shrink, so nothing sticks out to catch. The QR code, barcode and name repeat three times round it so one always faces you, with the PSG logo in the fourth panel."
  },
  {
+  "key": "phone-app-kit-quotes",
+  "shippedAt": "2026-12-11T16:00:00Z",
+  "area": "hub",
+  "title": "PSG Hub phone app: kit quotes",
+  "summary": "Under More › Kit quotes in the PSG Hub app you can see a rentals space's quotes and hires, make a new quote (client, show and dates), add kit by search or category with what's free over its dates, change quantities (accessories follow), set a discount and notes, and see the totals. Copy a quote to new dates, or send it to the client: you see who it goes to, the totals and anything short first, then its PDF goes by email with your note, replies come to you, and it's kept as a sent version. Event quotes with sections and confirmed hires are changed on the website."
+ },
+ {
   "key": "kit-tags-cable-flags-psg-logo",
   "shippedAt": "2026-12-11T16:30:00Z",
   "area": "Rentals",

@@ -12,6 +12,7 @@ import { workshopDay } from "@/lib/workshopCrew";
 import { workshopHours } from "@/lib/workshopDayCore";
 import { departmentLabel } from "@/lib/staffing";
 import { syncTwsPoQuietly } from "@/lib/twsPay";
+import { londonToday } from "@/lib/today";
 
 const d10 = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 const at = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -120,7 +121,7 @@ export async function answerOffer(crewId: number, bookingId: number, answers: Re
 
 /** The crew app's workshop section: offers waiting and workshop jobs they're on, with the job page details. */
 export async function myWorkshopJobs(crewId: number, todayRaw?: string) {
-  const today = todayRaw ?? new Date().toISOString().slice(0, 10);
+  const today = todayRaw ?? londonToday();
   const rows = await prisma.buildStaff.findMany({
     where: { profile: { crewId, archived: false }, offeredAt: { not: null }, endDate: { gte: at(today) }, job: { status: "active" }, weeks: { some: { status: { in: ["offered", "accepted"] } } } },
     select: {

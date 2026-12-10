@@ -11,6 +11,7 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { jobFromRate, rateLabel, type CrewRateLike } from "@/lib/crewRates";
 import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
 import { runLabel, runLines, type RunDay } from "@/lib/crewRun";
+import { londonToday } from "@/lib/today";
 
 type Offer = { id: number; status: string; reply: string | null; financeFlag?: Flag | null; token: string; emailedTo: string | null; sentAt: string; respondedAt: string | null;
   crew: { id: number; name: string; discipline: string; email: string | null; phone: string | null } };
@@ -85,7 +86,7 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
     setForm({ ...f, hours });
   };
 
-  const blank = (): Form => ({ role: "", date: defaultDate ?? new Date().toISOString().slice(0, 10), callTime: "08:00", endTime: "", places: "1", payRate: "", payUnit: "day", hours: "", chargeRate: "", location: "", notes: "", flexNumber: "" });
+  const blank = (): Form => ({ role: "", date: defaultDate ?? londonToday(), callTime: "08:00", endTime: "", places: "1", payRate: "", payUnit: "day", hours: "", chargeRate: "", location: "", notes: "", flexNumber: "" });
   const str = (n: number | null) => (n == null ? "" : String(n));
   async function save(e: React.FormEvent) {
     e.preventDefault();

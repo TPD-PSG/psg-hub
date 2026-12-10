@@ -6,13 +6,14 @@ import { prisma } from "@/lib/prisma";
 import { crewAppUser } from "@/lib/crewApp";
 import { readPlan } from "@/lib/crewPlanCore";
 import { readDayIds } from "@/lib/crewAvailCore";
+import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const u = await crewAppUser();
   if ("error" in u) return u.error;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
   const asks = await prisma.crewAvailAsk.findMany({
     where: { crewId: u.crew.id, plan: { isTemplate: false, status: { not: "cancelled" } } },
     select: { token: true, roleId: true, dayIds: true, answeredAt: true, sentAt: true, plan: { select: { name: true, content: true, venueText: true, venue: { select: { name: true, city: true } } } } },

@@ -4,6 +4,7 @@
 // it with a note for Finance. Finance can see everyone's, send a queried one back, or pass one on.
 import { useCallback, useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
+import { londonToday } from "@/lib/today";
 
 type Row = {
   id: number; party: string; reference: string | null; description: string; forWhat: string | null;
@@ -89,7 +90,7 @@ function InvoiceCard({ r, finance, all, staff, onDone }: { r: Row; finance: bool
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [passTo, setPassTo] = useState("");
-  const overdue = r.dueDate && !r.paid && r.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10);
+  const overdue = r.dueDate && !r.paid && r.dueDate.slice(0, 10) < londonToday();
 
   async function act(action: string, extra: Record<string, unknown> = {}) {
     setBusy(true); setErr("");

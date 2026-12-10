@@ -8,6 +8,7 @@ import { companyLimit } from "@/lib/companyScope";
 import { planDays } from "@/lib/planner";
 import { STAFF_WHERE } from "@/lib/leaveServer";
 import { crewItems, staffItems } from "@/lib/plannerServer";
+import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   if ("error" in s) return s.error;
   const q = new URL(req.url).searchParams;
   const raw = q.get("from") ?? "";
-  const from = /^\d{4}-\d{2}-\d{2}$/.test(raw) && !isNaN(Date.parse(raw)) ? raw : new Date().toISOString().slice(0, 10);
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(raw) && !isNaN(Date.parse(raw)) ? raw : londonToday();
   const weeks = Math.min(12, Math.max(1, Number(q.get("weeks")) || 4));
   const days = planDays(from, weeks);
   const first = days[0], last = days[days.length - 1];
@@ -29,7 +30,7 @@ export async function GET(req: Request) {
   ]);
   const crewPeople = crew.size ? await prisma.crew.findMany({ where: { id: { in: [...crew.keys()] } }, select: { id: true, name: true, discipline: true, company: true }, orderBy: { name: "asc" } }) : [];
   return NextResponse.json({
-    days, weeks, today: new Date().toISOString().slice(0, 10),
+    days, weeks, today: londonToday(),
     staff: people.map(p => ({ id: p.id, name: p.name, color: p.color, company: p.homeEntity ? { id: p.homeEntity.id, name: p.homeEntity.shortName ?? p.homeEntity.name } : null, items: staff.get(p.id) ?? [] })),
     crew: crewPeople.map(c => ({ id: c.id, name: c.name, sub: [c.discipline, c.company].filter(Boolean).join(" · "), items: crew.get(c.id) ?? [] })),
   });

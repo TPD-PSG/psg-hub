@@ -8,6 +8,7 @@ import { HIRE_INCLUDE, hireOut } from "@/lib/rentalHires";
 import { nextHireNumber, hireNumberPrefix, quoteValidDays } from "@/lib/rentals";
 import { crewNumbersUsed } from "@/lib/crewNumbers";
 import { syncCostCharge } from "@/lib/hireCostsServer";
+import { londonToday } from "@/lib/today";
 
 const DAY = 86_400_000;
 
@@ -26,7 +27,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     shift = Math.round((d.getTime() - was.outDate.getTime()) / DAY) * DAY;
   }
   const move = <T extends Date | null>(d: T): T => (d ? (new Date(d.getTime() + shift) as T) : d);
-  const today = new Date(new Date().toISOString().slice(0, 10));
+  const today = new Date(londonToday());
   const outDate = move(was.outDate), year = outDate.getUTCFullYear();
   for (let attempt = 0; attempt < 3; attempt++) {
     const existing = was.kind === "crew" ? await crewNumbersUsed(year) : (await prisma.rentalHire.findMany({ where: { number: { startsWith: hireNumberPrefix(year) } }, select: { number: true } })).map(h => h.number);

@@ -12,6 +12,7 @@ import { JOB_STATUS } from "../JobsView";
 import BuildPanel, { type BuildInfo } from "@/components/BuildPanel";
 import StageChip from "@/components/StageChip";
 import { usesBuildStages } from "@/lib/buildStages";
+import { londonToday } from "@/lib/today";
 
 type Option = { id: number; name: string };
 export type JobDetail = {
@@ -29,7 +30,7 @@ const gbp = (n: number | null | undefined) => (n == null ? "—" : new Intl.Numb
 const inp = "w-full rounded px-2 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 const DAY_OPTIONS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
 export default function JobView({ initial, seeMoney, me, staff, productions }: { initial: JobDetail; seeMoney: boolean; me: { id: number; isAdmin: boolean }; staff: Option[]; productions: Option[] }) {

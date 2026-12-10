@@ -5,6 +5,7 @@
 // status (and why, if it's queried); take one back until it's approved. ?pick= opens with that job.
 import { useCallback, useEffect, useState } from "react";
 import { crewUi } from "../CrewAppShell";
+import { londonToday } from "@/lib/today";
 
 type Claim = { id: number; kindLabel: string; description: string; shift: string | null; date: string | null; amount: number; status: string; statusLabel: string; note: string | null; receipt: boolean; canRemove: boolean; job: string | null };
 type Shift = { pickId: number; job: string; role: string; dates: string[] };
@@ -19,7 +20,7 @@ const tone: Record<string, React.CSSProperties> = {
   queried: { background: "#fef3c7", color: "#78350f" }, rejected: { background: "#fee2e2", color: "#7f1d1d" },
 };
 const readFile = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 
 export default function ExpensesPage() {
   const [d, setD] = useState<Data | null>(null);

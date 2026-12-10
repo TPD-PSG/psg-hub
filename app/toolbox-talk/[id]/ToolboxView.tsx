@@ -2,6 +2,7 @@
 
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, Suspense } from "react";
+import { londonToday } from "@/lib/today";
 
 export type ToolboxProduction = { name: string; isTour: boolean; tourStops?: { id: number; venueName?: string; venue: { name: string } }[] };
 
@@ -20,7 +21,7 @@ function ToolboxForm({ initial }: { initial: ToolboxProduction | null }) {
     signeeName: "",
     employer: "",
     position: "",
-    signeeDate: new Date().toISOString().slice(0, 10),
+    signeeDate: londonToday(),
     agreedBriefing: false,
     agreedSafety: false,
   });

@@ -8,10 +8,11 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import type { Invoice } from "./financeTypes";
 import { useFinanceViewOnly } from "./viewOnly";
 import BulkSendInvoices from "./BulkSendInvoices";
+import { londonToday } from "@/lib/today";
 
 const btn = "px-2.5 py-1 rounded text-xs font-medium border disabled:opacity-50";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 const errOf = async (r: Response) => (await r.json().catch(() => ({}))).error ?? "That didn't work";
 
 /** Saves a file the server makes (CSV), keeping its name. */

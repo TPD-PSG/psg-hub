@@ -17,6 +17,7 @@ import { dueFrom } from "@/lib/invoiceParties";
 import { payLines, readBasis, VAT_RATE, type PayBasis, type PayWeek } from "@/lib/twsPayCore";
 import { workshopWeeks } from "@/lib/workshopDayCore";
 import { weekLabel } from "@/lib/twsOfferCore";
+import { londonToday } from "@/lib/today";
 
 const d10 = (d: Date) => d.toISOString().slice(0, 10);
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -85,7 +86,7 @@ export async function mayConfirm(user: { userId: number; role: string }, booking
 
 /** Confirm (or correct) the days worked in one accepted week, once it has started and until it's invoiced. */
 export async function confirmWeek(bookingId: number, monday: string, days: number, userId: number, todayRaw?: string) {
-  const today = todayRaw ?? new Date().toISOString().slice(0, 10);
+  const today = todayRaw ?? londonToday();
   const w = await prisma.buildStaffWeek.findFirst({ where: { bookingId, monday: new Date(`${monday}T00:00:00Z`) }, select: { id: true, status: true, invoiceId: true } });
   if (!w) return { error: "That week isn't on their booking", status: 404 };
   if (w.status !== "accepted") return { error: "They didn't take that week", status: 400 };
@@ -142,7 +143,7 @@ export async function makeTwsInvoice(crewId: number, userId: number, bookingId: 
   const left = r2(po.lines.reduce((s, l) => s + l.quantity * l.unitCost, 0) - (await invoicedOn(po.id)));
   const vat = ask.vat ? r2(due.total * VAT_RATE) : 0;
   const what = `${b.job.number} ${b.job.title}`;
-  const issue = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+  const issue = new Date(`${londonToday()}T00:00:00Z`);
   const over = r2(due.total - left);
   const inv = await prisma.companyInvoice.create({
     data: {

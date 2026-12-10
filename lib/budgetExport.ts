@@ -10,6 +10,7 @@ import {
   VARIATION_STATUSES, VARIATION_TYPES,
   type BudgetReport, type Figures, type ReportExpense, type ReportMovement, type ReportVariation,
 } from "@/lib/budgetReport";
+import { londonToday } from "@/lib/today";
 
 const NAVY: [number, number, number] = [10, 25, 65];
 const SUB: [number, number, number] = [30, 50, 100];
@@ -309,7 +310,7 @@ export function buildClientBudgetPDF(input: ClientReportInput, logo?: LogoAsset,
 
 export async function exportClientBudgetPDF(input: ClientReportInput, productionLogoUrl?: string | null) {
   const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), productionLogoUrl ? fetchLogoAsset(productionLogoUrl) : Promise.resolve(null)]);
-  buildClientBudgetPDF(input, logo, prodLogo ?? undefined).save(`budget-report-${slug(input.productionName)}-${new Date().toISOString().slice(0, 10)}.pdf`);
+  buildClientBudgetPDF(input, logo, prodLogo ?? undefined).save(`budget-report-${slug(input.productionName)}-${londonToday()}.pdf`);
 }
 
 // ── Excel ────────────────────────────────────────────────────────────────────

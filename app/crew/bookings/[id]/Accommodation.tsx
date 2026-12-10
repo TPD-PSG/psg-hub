@@ -10,6 +10,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import { PAID_BY, accommodationTotals, nights, stayCost } from "@/lib/crewStayCore";
 import GoogleHotelSearch, { AddHotelButtons } from "@/components/GoogleHotelSearch";
 import type { PlaceHotel } from "@/lib/googlePlacesCore";
+import { londonToday } from "@/lib/today";
 
 type Stay = { id?: number; pickId: number | ""; checkIn: string; checkOut: string; bookingRef: string | null; ratePerNight: number | null };
 type HotelFields = { name: string; phone: string | null; address: string | null; city: string | null; postcode: string | null };
@@ -38,7 +39,7 @@ function HotelBlock({ b, d, planId, clip, setClip, onSaved, edit }: { b: Block; 
   const set = (patch: Partial<Block>) => { setF(x => ({ ...x, ...patch })); setDirty(true); };
   const setHotel = (patch: Partial<HotelFields>) => set({ hotel: { ...f.hotel, ...patch } });
   const setStay = (i: number, patch: Partial<Stay>) => set({ stays: f.stays.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
-  const first = d.firstDay ?? new Date().toISOString().slice(0, 10);
+  const first = d.firstDay ?? londonToday();
   const last = d.lastDay && d.lastDay > first ? d.lastDay : plusDays(first, 1);
   const addRow = (pickId: number | "" = "") => set({ stays: [...f.stays, { pickId, checkIn: first, checkOut: last, bookingRef: null, ratePerNight: null }] });
   const staying = new Set(f.stays.map(s => s.pickId));

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { cashFlowLines, latestBalances } from "@/lib/cashFlowData";
 import { bankAccounts, bankOf, forecast, periods } from "@/lib/cashFlow";
+import { londonToday } from "@/lib/today";
 
 export async function GET(req: NextRequest) {
   const who = await requireFinanceStaff();
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
   const keyOf = (date: string) => (date < first ? ps[0].key : ps.find(p => date >= p.start && date <= p.end)?.key ?? null);
   return NextResponse.json({
     view, ...f,
-    lines: lines.map(l => ({ ...l, period: keyOf(l.date), overdue: l.date < new Date().toISOString().slice(0, 10) })),
+    lines: lines.map(l => ({ ...l, period: keyOf(l.date), overdue: l.date < londonToday() })),
     balances: mine.map(b => ({ ...b, asOf: b.asOf.toISOString().slice(0, 10), entity: banks.find(k => k.id === b.bankId)?.label ?? "" })),
     missing, entities, banks, bank: bank?.id ?? null, company, items: items.filter(i => inScope(i.entityId)).map(i => ({ ...i, startDate: i.startDate.toISOString().slice(0, 10), endDate: i.endDate?.toISOString().slice(0, 10) ?? null })),
     unassigned: entityId ? 0 : lines.filter(l => l.entityId == null).length,

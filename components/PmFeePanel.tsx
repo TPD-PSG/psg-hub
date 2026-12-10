@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { alertDialog } from "@/components/Dialogs";
 import { splitFee, type FeeStageRow } from "@/lib/feeStages";
 import { fmtDate } from "@/lib/format";
+import { londonToday } from "@/lib/today";
 
 type Fee = { pmFee: number | null; stages: FeeStageRow[]; deal: { id: number; title: string } | null };
 type Row = { label: string; amount: string; dueDate: string; invoicedAt: string; paidAt: string };
@@ -14,7 +15,7 @@ const inp = "w-full rounded px-2 py-1.5 text-sm text-white border focus:outline-
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n);
 const day = (s: string | null) => (s ? s.slice(0, 10) : "");
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 
 export default function PmFeePanel({ productionId, startDate }: { productionId: number; startDate: string | null }) {
   const [fee, setFee] = useState<Fee | null>(null);

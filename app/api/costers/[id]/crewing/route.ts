@@ -12,6 +12,7 @@ import { costerFor, parseContent } from "@/lib/staffingCosterServer";
 import { bookableRows, cleanMove, runSpan, type Move } from "@/lib/crewRun";
 import { crewingState as state } from "@/lib/costerCrewingServer";
 import { newToken, tellCrew, JOB_INCLUDE } from "@/lib/crewOffers";
+import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -64,7 +65,7 @@ async function postOnce(req: Request, { params }: { params: Promise<{ id: string
     if (m.via === "psg") {
       const job = await prisma.crewJob.create({
         data: {
-          productionId: c.productionId, role: row.position || "Crew", date: span ? new Date(`${span.first}T00:00:00Z`) : new Date(new Date().toISOString().slice(0, 10)),
+          productionId: c.productionId, role: row.position || "Crew", date: span ? new Date(`${span.first}T00:00:00Z`) : new Date(londonToday()),
           callTime: m.callTime, location: m.location, notes: m.notes, places: 1, payRate: m.payRate, payUnit: "day",
           costerId: c.id, costerRowId: row.id, runDays: JSON.stringify(run), createdById: r.user.userId,
         },

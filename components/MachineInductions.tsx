@@ -9,6 +9,7 @@ import { alertDialog } from "@/components/Dialogs";
 import SignaturePad from "@/components/SignaturePad";
 import { card, h2, muted, link, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { STATUS_LABEL, type Status } from "@/lib/inductionsCore";
+import { londonToday } from "@/lib/today";
 
 type Machine = { id: number; name: string; location: string | null; refresherMonths: number; notes: string | null; archived: boolean; trainers: { user: { id: number; name: string } }[] };
 type Person = { key: string; userId: number | null; name: string; company: string | null; team: boolean };
@@ -23,7 +24,7 @@ const TONE: Record<Status, React.CSSProperties> = {
   expired: { background: "var(--tws-bad-bg)", color: "var(--tws-bad-ink)", border: "1px solid var(--tws-bad-line)" },
   none: { background: "transparent", color: "var(--tws-muted)", border: "1px dashed var(--tws-line)" },
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 /** A short date: "26 Oct", with the year when it isn't this year ("Oct 2028"). */
 const short = (d: string | null) => {
   if (!d) return "";

@@ -8,11 +8,12 @@ import { clashes } from "@/lib/crewGridCore";
 import { FILLS } from "@/lib/crewPickCore";
 import { pickName, PICK_INCLUDE } from "@/lib/crewPicks";
 import { crewToDo, workingOn } from "@/lib/crewHomeCore";
+import { londonToday } from "@/lib/today";
 
 const plus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export async function crewHome(todayRaw?: string) {
-  const today = todayRaw && /^\d{4}-\d{2}-\d{2}$/.test(todayRaw) ? todayRaw : new Date().toISOString().slice(0, 10);
+  const today = todayRaw && /^\d{4}-\d{2}-\d{2}$/.test(todayRaw) ? todayRaw : londonToday();
   const week = Array.from({ length: 7 }, (_, i) => plus(today, i));
   const limit = await myCompanyLimit();
   const [plans, grid, signups, expenses] = await Promise.all([

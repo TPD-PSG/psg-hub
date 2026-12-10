@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import rawAutoTable from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import { fmtDate, fmtDateTime } from "@/lib/format";
+import { londonToday } from "@/lib/today";
 
 // jspdf-autotable records where the last table ended on the doc, but its types don't declare it
 type WithAutoTable = jsPDF & { lastAutoTable: { finalY: number } };
@@ -759,7 +760,7 @@ export async function exportProductionSpendPDF(
   }
 
   addFooters(doc);
-  doc.save(`production-spend-${new Date().toISOString().slice(0, 10)}.pdf`);
+  doc.save(`production-spend-${londonToday()}.pdf`);
 }
 
 /** Same rows as the PDF: one sheet per kind of spend, with totals, £ formats and real dates. */
@@ -816,7 +817,7 @@ export async function exportProductionSpendXLSX(
       [26, 18, 36, 22, 18, 13, 13, 12, 14, 12, 12], [7, 8, 9], [6]);
   if (!wb.worksheets.length) wb.addWorksheet("No expenses").addRow(["Nothing matches the current filters."]);
 
-  await saveXlsx(wb, `production-spend-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  await saveXlsx(wb, `production-spend-${londonToday()}.xlsx`);
 }
 
 // ── Compliance pack for a tender (26 Nov 2026) ───────────────────────────────

@@ -1,6 +1,7 @@
 // Shared types, form blanks, constants and small helpers for the Business Development screen.
 import { fmtDate as fmtDateShared } from "@/lib/format";
 import { splitFee, type FeeStageInput } from "@/lib/feeStages";
+import { londonToday } from "@/lib/today";
 
 export const fmtDate = (s: string | null) => (s ? fmtDateShared(s) : null);
 
@@ -37,7 +38,7 @@ export const BLANK_OPP = {
 export const BLANK_ACTIVITY = { kind: "note", text: "", followUpDate: "" };
 export const PRODUCTION_TYPES = ["Play", "Musical", "Opera", "Dance", "Comedy", "Drama", "Physical Theatre", "Event", "Other"];
 export type ConvertForm = { name: string; type: string; venue: string; startDate: string; endDate: string; pmFee: string; stages: { label: string; amount: string; dueDate: string }[] };
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+export const todayIso = () => londonToday();
 export const stagesFor = (fee: string, startDate: string) =>
   splitFee(Number(fee) || 0, { today: todayIso(), startDate: startDate || null }).map((s: FeeStageInput) => ({ label: s.label, amount: String(s.amount), dueDate: s.dueDate ?? "" }));
 export const BLANK_TASK = { description: "", dueDate: "" };

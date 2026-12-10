@@ -4,8 +4,9 @@
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
 import { accessEndsOn, accessOpen, getOutOf, metres, stopNow } from "@/lib/showCrewCore";
+import { londonToday } from "@/lib/today";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 const BOOKED = ["confirmed", "sheet_sent", "times_confirmed"];
 

@@ -1,5 +1,12 @@
 [
  {
+  "key": "marketing-today-uk-dates",
+  "shippedAt": "2026-12-11T06:30:00Z",
+  "area": "hub",
+  "title": "Today on the Marketing calendar, and UK dates just after midnight",
+  "summary": "The Marketing calendar now rings today in white like the show and Calendar pages, and the Overview's week marks today's day. Also fixed: in summer, from midnight to 1am, the Hub and the apps thought it was still yesterday (so 'due today', overdue and new-form dates were a day out). They now always use the UK date."
+ },
+ {
   "key": "storage-tws-requests",
   "shippedAt": "2026-12-11T05:30:00Z",
   "area": "storage",

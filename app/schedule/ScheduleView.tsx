@@ -5,6 +5,7 @@ import Link from "next/link";
 import { fmtWeekdayDate as fmtDate, fmtTime } from "@/lib/format";
 
 import { timedFromProductions, type TimedEvent } from "@/lib/schedule";
+import { londonToday } from "@/lib/today";
 export type { TimedEvent };
 
 export type CalEvent = {
@@ -82,7 +83,7 @@ export default function ScheduleView({ initial }: { initial: ScheduleInitial }) 
   });
 
   const days = Object.keys(dayMap).sort();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
 
   return (
     <div className="space-y-6">

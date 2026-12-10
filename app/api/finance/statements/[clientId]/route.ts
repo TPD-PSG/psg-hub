@@ -11,6 +11,7 @@ import { statementData } from "@/lib/aged";
 import { activity, openItems, statementEmail } from "@/lib/agedCore";
 import { textToHtml } from "@/lib/moneyOwed";
 import { sendEmail } from "@/lib/mail";
+import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
   const { d, open, act, per } = b;
   const finance = process.env.FINANCE_INVOICES_MAILBOX?.trim();
-  const day = new Date().toISOString().slice(0, 10);
+  const day = londonToday();
   const name = `${d.from.shortName ? `${d.from.shortName} ` : ""}Statement ${day} - ${d.client.name}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
   const attachments = [{ name, contentType: "application/pdf", base64: bytes.toString("base64") }];
   const me = await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } });

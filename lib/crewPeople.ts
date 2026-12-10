@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { myCompanyLimit, productionWhere } from "@/lib/companyScope";
 import { qualState, readSkills } from "@/lib/crewCore";
+import { londonToday } from "@/lib/today";
 
 export const QUAL_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"];
 export const QUAL_FILE_MAX = 10 * 1024 * 1024;
@@ -54,7 +55,7 @@ export async function crewProfile(id: number, canEdit: boolean) {
     },
   });
   if (!m) return null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
   const seen = (entityId: number | null | undefined) => limit === null || (entityId != null && limit.includes(entityId));
   const jobs = m.offers
     .filter(o => (o.job.production ? seen(o.job.production.entityId) : o.job.hire ? seen(o.job.hire.entityId) : true))

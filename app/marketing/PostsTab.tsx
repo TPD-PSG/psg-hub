@@ -141,12 +141,16 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
           </div>
           <div className="grid grid-cols-7 min-w-[640px]">
             {DAYS.map(d => <div key={d} className="py-2 text-center text-xs font-semibold uppercase tracking-wider border-b" style={{ ...muted, borderColor: "var(--psg-card-border)" }}>{d}</div>)}
-            {cells.map((day, i) => (
-              <div key={i} className="group border-b border-r p-1.5 min-h-[92px]" style={{ borderColor: "var(--psg-card-border)", backgroundColor: day ? "transparent" : "rgba(255,255,255,0.015)" }}>
+            {cells.map((day, i) => {
+              // Today (10 Dec 2026): white ring and the date in a white circle, as on the other calendars
+              const isToday = !!day && day === now.getDate() && m === now.getMonth() + 1 && y === now.getFullYear();
+              return (
+              <div key={i} className="group border-b border-r p-1.5 min-h-[92px]" aria-current={isToday ? "date" : undefined} title={isToday ? "Today" : undefined}
+                style={{ borderColor: "var(--psg-card-border)", backgroundColor: day ? "transparent" : "rgba(255,255,255,0.015)", ...(isToday ? { boxShadow: "inset 0 0 0 2px #f8fafc, inset 0 0 14px rgba(248,250,252,0.18)" } : {}) }}>
                 {day && (
                   <>
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs w-6 h-6 flex items-center justify-center rounded-full" style={{ backgroundColor: day === now.getDate() && m === now.getMonth() + 1 && y === now.getFullYear() ? "var(--psg-blue)" : "transparent", color: "var(--psg-muted)" }}>{day}</span>
+                      <span className={`text-xs w-6 h-6 flex items-center justify-center rounded-full ${isToday ? "font-bold" : ""}`} style={isToday ? { backgroundColor: "#f8fafc", color: "#0a1941" } : { backgroundColor: "transparent", color: "var(--psg-muted)" }}>{day}</span>
                       <button onClick={() => openNew(`${month}-${String(day).padStart(2, "0")}`)} aria-label={`Add a post on ${day}`} className="w-5 h-5 text-xs opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-white/10" style={muted}>+</button>
                     </div>
                     <div className="space-y-0.5">
@@ -160,7 +164,8 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
                   </>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       ) : (

@@ -9,11 +9,12 @@ import { readIds } from "@/lib/crewPickCore";
 import { pickName, PICK_INCLUDE } from "@/lib/crewPicks";
 import { bookedTimes, pickDays, timesText, type TimeRow, type Worked } from "@/lib/crewTimesCore";
 import { CLOCK_SELECT, clockForPm } from "@/lib/crewClock";
+import { londonToday } from "@/lib/today";
 
 /** Places whose times can be checked: booked (not a pencil), on a live booking. */
 export const TIMED = ["confirmed", "sheet_sent", "times_confirmed"];
 const TIME_SELECT = { date: true, call: true, end: true, splitCall: true, splitEnd: true, status: true, note: true } as const;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 
 /** The crew app's "Check your times": every worked day on their places, newest first, last 8 weeks. */
 export async function myTimes(crewId: number, now = today()) {

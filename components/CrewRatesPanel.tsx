@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { fmtDate } from "@/lib/format";
 import { IR35_FACTORS, IR35_STATUS, type Ir35Answers } from "@/lib/crewPayCardCore";
+import { londonToday } from "@/lib/today";
 
 type Own = { id: number; position: string | null; dayRate: number; halfDayRate: number | null; hourRate: number | null; notes: string | null; setBy: string | null; updatedAt: string };
 type Ir35 = { status: string | null; reviewedAt: string | null; reviewDue: string | null; state: "needs" | "due" | "current"; stateLabel: string; factors: Ir35Answers; notes: string | null; by: string | null };
@@ -18,7 +19,7 @@ const field = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-c
 const inp = "w-full min-w-0 rounded px-2 py-1.5 text-sm text-white border";
 const gbp = (n: number | null) => (n == null ? "—" : `£${n % 1 ? n.toFixed(2) : n}`);
 const PILL = { current: "bg-green-900/50 text-green-300", due: "bg-yellow-900/50 text-yellow-300", needs: "bg-red-900/50 text-red-300" } as const;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 
 type Edit = { key: string; position: string; dayRate: string; halfDayRate: string; hourRate: string; notes: string };
 let seq = 0;

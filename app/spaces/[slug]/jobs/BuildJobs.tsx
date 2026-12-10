@@ -10,6 +10,7 @@ import type { JobFigures } from "@/lib/jobCosting";
 import { buildStageLabel, stageIndex, BUILD_STAGES } from "@/lib/buildStages";
 import NewBuildJob from "@/components/NewBuildJob";
 import { card, muted, pageHeader, stageTone, dayChip } from "@/lib/twsUi";
+import { londonToday } from "@/lib/today";
 
 export type BuildRow = {
   id: number; number: string; title: string; jobType: string; status: string; stage: string | null; endDate: string | null; deliveryMethod: string | null;
@@ -22,7 +23,7 @@ const FILTERS = [["active", "Live"], ["complete", "Complete"], ["cancelled", "Ca
 export default function BuildJobs({ space, jobs, seeMoney, canEdit }: { space: SpaceTheme; jobs: BuildRow[] | null; seeMoney: boolean; canEdit: boolean }) {
   const base = `/spaces/${space.slug}`;
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("active");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
   const shown = (jobs ?? [])
     .filter(j => filter === "all" || j.status === filter)
     .sort((a, b) => (a.endDate ?? "9999").localeCompare(b.endDate ?? "9999"));

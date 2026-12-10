@@ -7,6 +7,7 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { BUSY, datesOf, readIds } from "@/lib/crewPickCore";
 import { QUAL_KINDS, qualState, type QualKind } from "@/lib/crewCore";
 import { notify } from "@/lib/clientPortal";
+import { londonToday } from "@/lib/today";
 
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
@@ -21,7 +22,7 @@ export async function myTickets(crewId: number, userId: number) {
   };
 }
 
-export async function myDaysOff(crewId: number, userId: number, today = new Date().toISOString().slice(0, 10)) {
+export async function myDaysOff(crewId: number, userId: number, today = londonToday()) {
   const rows = await prisma.crewUnavailable.findMany({ where: { crewId, endDate: { gte: new Date(`${today}T00:00:00Z`) } }, orderBy: { startDate: "asc" }, select: { id: true, startDate: true, endDate: true, reason: true, addedById: true } });
   return { daysOff: rows.map(r => ({ id: r.id, startDate: day(r.startDate)!, endDate: day(r.endDate)!, reason: r.reason, canRemove: r.addedById === userId })) };
 }

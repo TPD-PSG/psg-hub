@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { card, h2, muted, link, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { CATEGORIES, CATEGORY_LABEL, CHECK_KINDS, KIND_LABEL, ITEM_LABEL, USUAL_CHECKS, type CheckStatus, type ItemStatus } from "@/lib/equipmentCore";
+import { londonToday } from "@/lib/today";
 
 type Rec = { id: number; doneAt: string; passed: boolean; doneBy: string; notes: string | null; nextDue: string | null; fileName: string | null };
 type Check = { id: number; kind: string; label: string | null; intervalMonths: number; firstDue: string | null; records: Rec[]; status: CheckStatus; due: string | null };
@@ -15,7 +16,7 @@ type Item = { id: number; name: string; category: string; assetTag: string | nul
 type Data = { staff: boolean; items: Item[] };
 
 const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 const TONE: Record<ItemStatus | CheckStatus, React.CSSProperties> = {
   ok: { background: "#e2f1e7", color: "#1d6b3c" },
   due: { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" },

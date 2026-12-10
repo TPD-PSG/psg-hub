@@ -5,6 +5,7 @@
 // invoice is (sent, approved, queried, paid). Send an invoice: number, date, amounts and the file.
 import { useCallback, useEffect, useState } from "react";
 import { crewUi } from "./CrewAppShell";
+import { londonToday } from "@/lib/today";
 
 type Inv = { id: number; reference: string | null; net: number; vat: number; sent: string; state: string };
 type Po = { id: number; number: string; job: string; company: string | null; cancelled: boolean; total: number; invoiced: number; left: number; lines: { description: string; quantity: number; unitCost: number }[]; invoices: Inv[] };
@@ -66,7 +67,7 @@ function SendInvoice({ po, onDone, onCancel }: { po: Po; onDone: () => void; onC
     } catch { setErr("Couldn't reach the Hub. Check your connection."); }
     finally { setBusy(false); }
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid #dfe2e7", paddingTop: 10 }}>
       <label style={{ fontSize: 14 }}>Your invoice number<input name="reference" required maxLength={60} style={input} /></label>

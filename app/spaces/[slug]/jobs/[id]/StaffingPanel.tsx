@@ -12,6 +12,7 @@ import { weekLabel } from "@/lib/twsOfferCore";
 import StaffForm, { type StaffProfileRow } from "@/components/staff/StaffForm";
 import InviteLink from "@/components/staff/InviteLink";
 import { card, h2, muted, input, label as lbl } from "@/lib/twsUi";
+import { londonToday } from "@/lib/today";
 
 type Profile = { id: number; name: string; email: string | null; phone: string | null; photoUrl: string | null; experience: string | null; primaryDiscipline: string | null; archived: boolean };
 type BookingRow = { id: number; department: string; head: boolean; status: Booking; days: number | null; startDate: string | null; endDate: string | null; pieces: number[]; notes: string | null; profile: Profile;
@@ -123,7 +124,7 @@ export default function StaffingPanel({ jobId, slug, onChange }: { jobId: number
           <div className="flex flex-wrap gap-x-4 gap-y-1 items-center">
             <span style={muted}>Days worked:</span>
             {b.weeks.filter(w => w.status === "accepted").map(w => {
-              const m = w.monday.slice(0, 10), started = m <= new Date().toISOString().slice(0, 10);
+              const m = w.monday.slice(0, 10), started = m <= londonToday();
               return (
                 <span key={m} className="flex items-center gap-1">{weekLabel(m)}{" "}
                   {w.invoiceId ? <strong>{w.workedDays}d, invoiced</strong> : !started ? <span style={muted}>not started</span> : (

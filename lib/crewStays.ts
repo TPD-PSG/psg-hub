@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { readPlan } from "@/lib/crewPlanCore";
 import { PICK_INCLUDE, pickName } from "@/lib/crewPicks";
 import { accommodationTotals, nights, type MyStay } from "@/lib/crewStayCore";
+import { londonToday } from "@/lib/today";
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const HOTEL_SELECT = { id: true, name: true, phone: true, address: true, city: true, postcode: true, vanParking: true } as const;
@@ -57,7 +58,7 @@ export async function myStays(pickId: number): Promise<MyStay[]> {
  * roles only). No rates or costs. Booking cancelled, or their place declined or released: not shown.
  */
 export async function myUpcomingStays(crewId: number, todayRaw?: string) {
-  const today = todayRaw ?? new Date().toISOString().slice(0, 10);
+  const today = todayRaw ?? londonToday();
   const rows = await prisma.crewStay.findMany({
     where: { checkOut: { gte: new Date(`${today}T00:00:00Z`) }, pick: { crewId, status: { notIn: ["declined", "released", "quote"] }, plan: { isTemplate: false, status: { not: "cancelled" } } } },
     orderBy: { checkIn: "asc" }, take: 60,

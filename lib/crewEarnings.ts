@@ -10,6 +10,7 @@ import { rateFor } from "@/lib/crewPayCardCore";
 import { claimForCrew } from "@/lib/crewExpensesCore";
 import { payRules } from "@/lib/crewPay";
 import { earnings, monthTabs, readMonth, type EarnShift } from "@/lib/crewEarningsCore";
+import { londonToday } from "@/lib/today";
 
 const BOOKED = ["confirmed", "sheet_sent", "times_confirmed"];
 
@@ -38,7 +39,7 @@ export async function bookedShifts(crewId: number): Promise<EarnShift[]> {
   });
 }
 
-export async function myEarnings(crew: { id: number; workerType: string }, monthRaw: string | null, today = new Date().toISOString().slice(0, 10)) {
+export async function myEarnings(crew: { id: number; workerType: string }, monthRaw: string | null, today = londonToday()) {
   const month = readMonth(monthRaw, today);
   const [shifts, claims, rules] = await Promise.all([
     bookedShifts(crew.id),

@@ -7,6 +7,7 @@ import { Fragment, useEffect, useState } from "react";
 import { fmtDate } from "@/lib/format";
 import { confirmDialog } from "@/components/Dialogs";
 import { OPT_OUT_NOTICE_MONTHS } from "@/lib/workingTimeCore";
+import { londonToday } from "@/lib/today";
 
 type Person = {
   id: number; name: string; thisWeek: number; lastWeek: number; average: number; estimated: boolean; flag: "over" | "near" | null;
@@ -19,7 +20,7 @@ const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-ca
 const muted = { color: "var(--psg-muted)" };
 const inp = "rounded px-2 py-1 text-sm text-white border";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 
 function OptOutCell({ p, admin, reload }: { p: Person; admin: boolean; reload: () => void }) {
   const [form, setForm] = useState<"sign" | "notice" | null>(null);

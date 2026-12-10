@@ -4,6 +4,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { BUCKETS, type BucketKey } from "@/lib/moneyOwed";
+import { londonToday } from "@/lib/today";
 
 type Row = {
   key: string; kind: "inv" | "fee"; id: number; party: string; reference: string | null; description: string; production: string | null;
@@ -106,7 +107,7 @@ function OwedPanel({ row, onClose, onChanged }: { row: Row; onClose: () => void;
   const [chases, setChases] = useState<Chase[] | null>(null);
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState<{ to: string; subject: string; body: string; from: string | null } | null>(null);
-  const [paidOn, setPaidOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [paidOn, setPaidOn] = useState(() => londonToday());
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -195,7 +196,7 @@ function OwedPanel({ row, onClose, onChanged }: { row: Row; onClose: () => void;
           )}
           <div className="flex items-end gap-2 flex-wrap border-t pt-3" style={{ borderColor: "var(--psg-card-border)" }}>
             <label className="block"><span className="block text-xs mb-1" style={muted}>Paid on</span>
-              <input type="date" className={inp} style={inpStyle} value={paidOn} max={new Date().toISOString().slice(0, 10)} onChange={e => setPaidOn(e.target.value)} /></label>
+              <input type="date" className={inp} style={inpStyle} value={paidOn} max={londonToday()} onChange={e => setPaidOn(e.target.value)} /></label>
             <button type="button" disabled={!!busy} onClick={() => void markPaid()} className="text-sm px-3 py-1.5 rounded border text-white disabled:opacity-50" style={{ borderColor: "rgb(74,222,128)" }}>{busy === "paid" ? "Saving…" : "Mark paid"}</button>
           </div>
         </div>

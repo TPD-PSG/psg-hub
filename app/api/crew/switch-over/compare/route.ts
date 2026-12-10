@@ -9,6 +9,7 @@ import { findPayDay } from "@/lib/selfBills";
 import { isoDay, nextPayDays } from "@/lib/crewCore";
 import { payRules } from "@/lib/crewPay";
 import { comparison, tickRow } from "@/lib/teamtrackSwitchover";
+import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ const fallbackEntity = async () => {
 export async function GET(req: NextRequest) {
   const u = await who();
   if ("error" in u) return u.error;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
   const rules = await payRules();
   const back = new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10);
   const payDays = [...nextPayDays(back, 4, rules).filter(p => p.payDay < today), ...nextPayDays(today, 2, rules)];

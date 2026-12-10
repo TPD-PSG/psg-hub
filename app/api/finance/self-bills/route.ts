@@ -9,6 +9,7 @@ import { selfBillUser } from "@/lib/crewSelfBill";
 import { findPayDay, madeFor, makeSelfBills, preview } from "@/lib/selfBills";
 import { isoDay, nextPayDays } from "@/lib/crewCore";
 import { payRules } from "@/lib/crewPay";
+import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
   const u = await who();
   if ("error" in u) return u.error;
   const q = new URL(req.url).searchParams;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
   const rules = await payRules();
   const back = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
   const payDays = [...nextPayDays(back, 3, rules).filter(p => p.payDay < today), ...nextPayDays(today, 3, rules)];

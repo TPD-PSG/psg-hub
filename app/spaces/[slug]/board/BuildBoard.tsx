@@ -10,6 +10,7 @@ import { alertDialog } from "@/components/Dialogs";
 import { BUILD_STAGES, usesBuildStages, openStagesOf, normStage, buildStageLabel } from "@/lib/buildStages";
 import { caps, muted, pageHeader, dayChip } from "@/lib/twsUi";
 import type { SpaceData } from "../SpaceHome";
+import { londonToday } from "@/lib/today";
 
 export default function BuildBoard({ initial, slug }: { initial: SpaceData; slug: string }) {
   const [data, setData] = useState(initial);
@@ -17,7 +18,7 @@ export default function BuildBoard({ initial, slug }: { initial: SpaceData; slug
   const base = `/spaces/${slug}`;
   const builds = data.jobs.filter(usesBuildStages);
   const unstaged = builds.filter(j => !j.stage);
-  const today = new Date(new Date().toISOString().slice(0, 10)).getTime();
+  const today = new Date(londonToday()).getTime();
   const canEdit = data.canEdit !== false;
 
   async function complete(jobId: number, stage: string) {

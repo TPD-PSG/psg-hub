@@ -12,6 +12,7 @@ import { inPack } from "@/lib/crewInfoPackCore";
 import { clockView, CLOCK_SELECT } from "@/lib/crewClock";
 import { briefingFor } from "@/lib/crewBriefingCore";
 import { STAYS_INCLUDE, myStayViews } from "@/lib/crewStays";
+import { londonToday } from "@/lib/today";
 
 /** Their own pick, with what the job page needs (null if it isn't theirs). */
 export const loadMyPick = (pickId: number, crewId: number) => prisma.crewPlanPick.findFirst({
@@ -32,7 +33,7 @@ export const loadMyPick = (pickId: number, crewId: number) => prisma.crewPlanPic
 type MyPick = NonNullable<Awaited<ReturnType<typeof loadMyPick>>>;
 
 export function jobView(k: MyPick, todayRaw?: string, standardBriefing = "") {
-  const today = todayRaw ?? new Date().toISOString().slice(0, 10);
+  const today = todayRaw ?? londonToday();
   const p = k.plan, content = readPlan(p.content);
   const ids = readIds(k.dayIds), dates = datesOf(content, ids).sort();
   const last = dates[dates.length - 1] ?? null;

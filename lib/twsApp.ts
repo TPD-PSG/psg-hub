@@ -16,6 +16,7 @@ import { confirmWeek, mayConfirm } from "@/lib/twsPay";
 import { readConfirmedDays } from "@/lib/twsPayCore";
 import { weekLabel } from "@/lib/twsOfferCore";
 import { checkLines, failedNote, fromFailedCheck, preUseState, readEvery, type Scanned } from "@/lib/twsAppCore";
+import { londonToday } from "@/lib/today";
 
 export type TwsViewer = { userId: number; name: string; email: string | null; role: string; staff: boolean; manager: boolean; space: SpaceTheme };
 type Fail = { error: string; status: number };
@@ -240,7 +241,7 @@ export async function buildView(v: TwsViewer, jobId: number) {
 /** Days to confirm: accepted weeks that have started and aren't invoiced, from the last 6 weeks. A workshop
  *  manager sees everyone; a build lead (staff or freelancer), their own department on their builds. */
 export async function confirmList(v: TwsViewer) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
   const since = new Date(Date.now() - 42 * 86_400_000);
   let scope: { jobId: number; department: string }[] | null = null;
   if (!v.manager) {

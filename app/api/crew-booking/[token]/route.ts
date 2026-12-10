@@ -9,6 +9,7 @@ import { PICK_INCLUDE, pickLines, pickName, tellPm } from "@/lib/crewPicks";
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 import { askShowAccess } from "@/lib/showCrew";
 import { STAYS_INCLUDE, myStayViews } from "@/lib/crewStays";
+import { londonToday } from "@/lib/today";
 
 const load = (token: string) => (/^[A-Za-z0-9_-]{20,64}$/.test(token) ? prisma.crewPlanPick.findUnique({
   where: { token },
@@ -19,7 +20,7 @@ type Row = NonNullable<Awaited<ReturnType<typeof load>>>;
 async function view(k: Row) {
   const content = readPlan(k.plan.content);
   const dayIds = readIds(k.dayIds), dates = datesOf(content, dayIds).sort();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
   const past = !!dates.length && dates[dates.length - 1] < today;
   const chief = chiefRole(content);
   const chiefPick = chief && chief.id !== k.roleId ? await prisma.crewPlanPick.findFirst({ where: { planId: k.planId, roleId: chief.id, status: { in: FILLS.filter(s => s !== "quote") } }, include: PICK_INCLUDE }) : null;

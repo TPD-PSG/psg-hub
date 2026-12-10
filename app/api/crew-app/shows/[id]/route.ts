@@ -11,6 +11,7 @@ import { showFor, showView } from "@/lib/showCrew";
 import { readSignature } from "@/lib/showCrewCore";
 import { createIncident, readPhotos, readReport } from "@/lib/incidents";
 import { incidentRef } from "@/lib/incidentsCore";
+import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const signature = readSignature(b.signature);
     if (!signature) return NextResponse.json({ error: "Sign in the box" }, { status: 400 });
     if (!b.agreedBriefing || !b.agreedSafety) return NextResponse.json({ error: "Tick both to say you've had the briefing and will follow it" }, { status: 400 });
-    const signeeDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.signeeDate)) ? String(b.signeeDate) : new Date().toISOString().slice(0, 10);
+    const signeeDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.signeeDate)) ? String(b.signeeDate) : londonToday();
     const p = await prisma.production.findUnique({ where: { id: pid }, select: { venue: true, venueRef: { select: { name: true } }, tourStops: { select: { id: true, venue: { select: { name: true } } } } } });
     const stop = b.tourStopId ? p?.tourStops.find(s => s.id === Number(b.tourStopId)) : null;
     if (b.tourStopId && !stop) return NextResponse.json({ error: "Not one of this show's venues" }, { status: 400 });

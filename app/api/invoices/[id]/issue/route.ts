@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { invoiceForPdf, issueNumber, settle } from "@/lib/salesInvoices";
 import { dueFrom } from "@/lib/invoiceParties";
+import { londonToday } from "@/lib/today";
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const who = await requireFinanceStaff();
@@ -23,7 +24,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (!inv.number && inv.kind !== "credit" && !(await invoiceForPdf(inv.id))?.bank)
     return NextResponse.json({ error: "Add the bank details under Finance › Sales › Invoice settings first, so they print on the invoice" }, { status: 400 });
   const number = await issueNumber(inv.id);
-  const issueDate = inv.issueDate ?? new Date(new Date().toISOString().slice(0, 10));
+  const issueDate = inv.issueDate ?? new Date(londonToday());
   await prisma.companyInvoice.update({
     where: { id: inv.id },
     data: { issueDate, dueDate: inv.kind === "credit" ? null : inv.dueDate ?? dueFrom(issueDate, inv.client?.paymentTermsDays), ...(inv.kind === "credit" ? { status: "sent" } : {}) },

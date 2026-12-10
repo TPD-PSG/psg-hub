@@ -10,6 +10,7 @@ import { vatLabel } from "@/lib/salesInvoiceCore";
 import type { Invoice } from "./financeTypes";
 import { inp, inpStyle, isDraftInvoice, isOverdue } from "./financeTypes";
 import { useFinanceViewOnly } from "./viewOnly";
+import { londonToday } from "@/lib/today";
 
 type Props = {
   selectedInv: Invoice;
@@ -41,7 +42,7 @@ const ACTION: Record<string, string> = {
   created: "Created", edited: "Changed", issued: "Numbered", sent: "Emailed", credited: "Credit note", payment: "Payment",
   payment_removed: "Payment taken off", approval: "Approval", void: "Voided", file: "Their file", sage: "Sage", run: "Payment run", linked: "Linked",
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 const label = "text-xs font-medium uppercase tracking-wider mb-2";
 const btn = "border py-2 px-3 rounded text-sm hover:bg-white/5 disabled:opacity-40";
 

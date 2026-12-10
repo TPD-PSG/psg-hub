@@ -1,6 +1,7 @@
 // Shared types and small helpers for the space build job page (SpaceJob and its panels).
 import type { JobDetail } from "@/app/jobs/[id]/JobView";
 import type { PartMaterial } from "@/components/PartMaterials";
+import { londonToday } from "@/lib/today";
 
 export type PartRow = { id: number; jobId: number; label: string; userId: number | null; startDate: string | null; days: number; hours: number | null; done: boolean; pencilled?: boolean; materials?: PartMaterial[]; labourTypeId?: number | null; labourType?: { id: number; name: string; dayRate: number | null } | null; user: { id: number; name: string } | null };
 export type Option = { id: number; name: string };
@@ -16,7 +17,7 @@ export type Call = (url: string, method: string, body?: unknown) => Promise<{ jo
 
 export const gbp = (n: number | null | undefined) => (n == null ? "–" : new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n));
 export const ymd = (s: string | null) => (s ? s.slice(0, 10) : "");
-export const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => londonToday();
 export const when = (p: PartRow) => {
   if (!p.startDate) return "Not planned";
   const s = new Date(p.startDate), e = new Date(s.getTime() + (p.days - 1) * 86400e3);

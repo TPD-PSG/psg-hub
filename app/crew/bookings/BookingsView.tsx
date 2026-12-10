@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { fmtDate } from "@/lib/format";
 import { PLAN_STATUS, type PlanStatus } from "@/lib/crewPlanCore";
 import { useCrewHref } from "@/components/CrewBase";
+import { londonToday } from "@/lib/today";
 
 type Row = {
   id: number; name: string; status: PlanStatus; number: string | null; firstDay: string | null; lastDay: string | null;
@@ -26,7 +27,7 @@ const inp = "w-full min-w-0 rounded px-3 py-2 text-sm text-white border";
 export const STATUS_CHIP: Record<PlanStatus, string> = { quote: "bg-white/10 text-gray-200", pencil: "bg-yellow-900/50 text-yellow-300", confirmed: "bg-green-900/50 text-green-300", cancelled: "bg-red-900/40 text-red-300" };
 const FROM = { blank: "Blank", template: "A template", copy: "A copy of a past booking", coster: "A show's signed-off staffing coster", hire: "A confirmed hire's crew lines" } as const;
 type From = keyof typeof FROM;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 
 function NewBooking({ data, onClose }: { data: BookingsData; onClose: () => void }) {
   const h = useCrewHref(); // crewing links stay inside the Rentals & Crew space

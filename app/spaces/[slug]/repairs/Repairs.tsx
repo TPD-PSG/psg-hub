@@ -13,6 +13,7 @@ import { gbp, type RentalsData } from "@/components/rentals/format";
 import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
 import { CheckChips, type CheckState } from "@/components/rentals/Inspections";
 import DamagePhotos, { type PhotoRow } from "@/components/rentals/DamagePhotos";
+import { londonToday } from "@/lib/today";
 
 type Repair = {
   id: number; source: "checkin" | "inspection" | "manual"; fault: string; status: "open" | "fixed" | "written_off"; where: "in_house" | "supplier"; supplierName: string | null;
@@ -26,7 +27,7 @@ type Due = { rows: { unit: { id: number; barcode: string; status: string; locati
 
 const SOURCE = { checkin: "Came back damaged", inspection: "Failed an inspection", manual: "Reported" } as const;
 const link = { color: "var(--tws-accent-ink)" } as const;
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => londonToday();
 
 export default function Repairs({ initial, tab: tab0, openId }: { initial: RentalsData; tab: "repairs" | "inspections"; openId: number | null }) {
   const { space } = initial;

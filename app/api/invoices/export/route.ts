@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { idsParam, invoiceSearch } from "@/lib/invoiceSearch";
 import { toCsv } from "@/lib/csv";
+import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -38,6 +39,6 @@ export async function GET(req: NextRequest) {
       ...(sales ? [i.creditFor?.number ?? "", i.sentAt] : [APPROVAL[i.approval ?? ""] ?? "", i.forWhat ?? ""]),
     ];
   });
-  const name = `${sales ? "Sales" : "Purchase"} invoices ${new Date().toISOString().slice(0, 10)}.csv`;
+  const name = `${sales ? "Sales" : "Purchase"} invoices ${londonToday()}.csv`;
   return new NextResponse(toCsv(header, out), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
 }

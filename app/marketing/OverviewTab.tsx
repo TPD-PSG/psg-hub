@@ -91,7 +91,10 @@ export default function OverviewTab({ admin, initial, onOpen }: { admin: boolean
           <div className="grid grid-cols-7 gap-1.5 text-xs">
             {DAYS.map((day, i) => (
               <div key={day} className="min-w-0">
-                <div className="mb-1.5" style={muted}>{day}</div>
+                {/* Today (10 Dec 2026) */}
+                {start && new Date(start.getTime() + i * 86_400_000).toDateString() === new Date().toDateString()
+                  ? <div className="mb-1.5"><span className="px-1.5 rounded-full font-bold" style={{ background: "#f8fafc", color: "#0a1941" }} aria-current="date" title="Today">{day}</span></div>
+                  : <div className="mb-1.5" style={muted}>{day}</div>}
                 <div className="space-y-1">
                   {byDay[i].map(p => {
                     const st = POST_STATUSES.find(s => s.key === p.status);

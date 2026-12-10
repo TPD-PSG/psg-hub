@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { isoDay } from "@/lib/crewCore";
 import { optOutState } from "@/lib/workingTimeCore";
+import { londonToday } from "@/lib/today";
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
   const who = Number.isInteger(userId) ? await prisma.user.findUnique({ where: { id: userId }, select: { role: true, deactivatedAt: true } }) : null;
   if (!who || who.deactivatedAt || (who.role !== "admin" && who.role !== "member")) return NextResponse.json({ error: "Pick someone on the PSG staff" }, { status: 400 });
   const signed = isoDay(b.signedAt);
-  if (!signed || signed > new Date().toISOString().slice(0, 10)) return NextResponse.json({ error: "Give the date they signed it (not in the future)" }, { status: 400 });
+  if (!signed || signed > londonToday()) return NextResponse.json({ error: "Give the date they signed it (not in the future)" }, { status: 400 });
   const current = await prisma.workingTimeOptOut.findFirst({ where: { userId }, orderBy: { signedAt: "desc" } });
   if (current && optOutState(current) !== "ended") return NextResponse.json({ error: "They already have a current opt-out." }, { status: 409 });
   await prisma.workingTimeOptOut.create({

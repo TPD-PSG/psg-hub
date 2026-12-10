@@ -4,8 +4,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { nextPayDays, PAY_DAY_YEARS, readPayRules } from "@/lib/crewCore";
 import { payRules, savePayRules } from "@/lib/crewPay";
+import { londonToday } from "@/lib/today";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 
 async function view() {
   const rules = await payRules();

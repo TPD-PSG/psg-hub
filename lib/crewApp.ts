@@ -11,6 +11,7 @@ import { inviteExpiry, newInviteToken, sendInviteEmail } from "@/lib/invites";
 import { readPlan } from "@/lib/crewPlanCore";
 import { PICK_STATUS, chiefRole, datesOf, pickMessage, readIds, type PickStatus } from "@/lib/crewPickCore";
 import { pickLines } from "@/lib/crewPicks";
+import { londonToday } from "@/lib/today";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -73,7 +74,7 @@ export async function crewAppUser(): Promise<{ userId: number; crew: { id: numbe
 
 /** Their shifts: crew bookings they've been told about, still to come (or still on), soonest first; plus older-style crew offers. */
 export async function myShifts(crewId: number, todayRaw?: string) {
-  const today = todayRaw ?? new Date().toISOString().slice(0, 10);
+  const today = todayRaw ?? londonToday();
   const picks = await prisma.crewPlanPick.findMany({
     where: { crewId, status: { notIn: ["quote", "released", "declined"] }, plan: { isTemplate: false } },
     include: { plan: { select: { id: true, name: true, status: true, content: true, wear: true, venueText: true, venue: { select: { name: true, city: true } } } } },

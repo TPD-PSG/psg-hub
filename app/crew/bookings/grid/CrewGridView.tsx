@@ -9,6 +9,7 @@ import Link from "next/link";
 import { PICK_STATUS } from "@/lib/crewPickCore";
 import { byDay, cellClass, clashOn, clashes, filterPeople, isBankHoliday, sortPeople, STATUS_CELL, KIND_CELL, type GridEntry, type GridPerson } from "@/lib/crewGridCore";
 import { useCrewHref } from "@/components/CrewBase";
+import { londonToday } from "@/lib/today";
 
 type Data = { days: string[]; people: GridPerson[]; canEdit: boolean };
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
@@ -18,7 +19,7 @@ const TYPES = { freelancer: "Freelancer", crew: "Crew", staff: "Staff" } as cons
 const TYPE_CHIP: Record<string, string> = { freelancer: "bg-sky-900/50 text-sky-200", crew: "bg-amber-900/50 text-amber-200", staff: "bg-white/10 text-gray-200" };
 const SHORT: Record<string, string> = { quote: "Quote", pencil: "Pencil", confirmed: "Conf", sheet_sent: "Sheet", times_confirmed: "Times" };
 const STATUSES = ["quote", "pencil", "confirmed", "sheet_sent", "times_confirmed"] as const;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const wd = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "narrow", timeZone: "UTC" });
 const dm = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", timeZone: "UTC" });

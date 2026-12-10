@@ -4,6 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { formatNumber, lineTotals } from "@/lib/salesInvoiceCore";
 import { dueFrom } from "@/lib/invoiceParties";
+import { londonToday } from "@/lib/today";
 
 export const INVOICE_KEYS = { prefix: "invoiceNumberPrefix", next: "invoiceNextNumber", footer: "invoiceFooter" } as const;
 /** Our details printed top left of every invoice (one VAT registration for the group). Finance can
@@ -132,7 +133,7 @@ export async function invoiceForPdf(id: number) {
     id: inv.id, kind: inv.kind, number: inv.number, status: inv.status, reference: inv.reference, description: inv.description,
     production: inv.production, issueDate: inv.issueDate?.toISOString() ?? null,
     // Every invoice shows a due date: a draft shows the one it would get if issued today
-    dueDate: inv.kind === "credit" ? null : (inv.dueDate ?? dueFrom(inv.issueDate ?? new Date(new Date().toISOString().slice(0, 10)), inv.client?.paymentTermsDays))?.toISOString() ?? null,
+    dueDate: inv.kind === "credit" ? null : (inv.dueDate ?? dueFrom(inv.issueDate ?? new Date(londonToday()), inv.client?.paymentTermsDays))?.toISOString() ?? null,
     netAmount: inv.netAmount, vatAmount: inv.vatAmount, paidAmount: inv.paidAmount, notes: inv.notes,
     creditFor: inv.creditFor ? inv.creditFor.number ?? inv.creditFor.reference : null,
     lines: inv.lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate })),

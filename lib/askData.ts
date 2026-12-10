@@ -11,6 +11,7 @@ import { budgetWarnings } from "@/lib/budgetAlertsCore";
 import { staffItems, crewItems } from "@/lib/plannerServer";
 import { STAFF_WHERE } from "@/lib/leaveServer";
 import { KEY_DATE_WORDS, addSource, dayRange, optInt, optText, toolsFor, type AskSource, type AskTool } from "./askDataCore.ts";
+import { londonToday } from "@/lib/today";
 
 export type AskViewer = { userId: number; role: string; hidden: Set<string>; shows: boolean; allProductions: boolean; limit: number[] | null };
 
@@ -191,7 +192,7 @@ export async function whoIsBooked(v: AskViewer, input: Record<string, unknown>, 
 }
 
 /** Run one look-up for Ask. Unknown or refused look-ups come back as an error Claude can explain. */
-export async function runAskTool(v: AskViewer, name: string, input: unknown, today = new Date().toISOString().slice(0, 10)): Promise<Out> {
+export async function runAskTool(v: AskViewer, name: string, input: unknown, today = londonToday()): Promise<Out> {
   const args = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   if (!toolsFor(v).includes(name as AskTool)) return refuse(`The ${name} look-up isn't available to this person.`);
   switch (name as AskTool) {

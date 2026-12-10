@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { readUnavailable } from "@/lib/crewCore";
 import { crewAppUser } from "@/lib/crewApp";
 import { bookedBetween, myDaysOff, tellPmsOfDaysOff } from "@/lib/crewAppMe";
+import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
 const MAX_BLOCKS = 100;
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
   if ("error" in u) return u.error;
   const b = readUnavailable(await req.json().catch(() => ({})));
   if ("error" in b) return NextResponse.json({ error: b.error.replace("they can't", "you can't") }, { status: 400 });
-  if (b.endDate < new Date().toISOString().slice(0, 10)) return NextResponse.json({ error: "Those days have been and gone" }, { status: 400 });
+  if (b.endDate < londonToday()) return NextResponse.json({ error: "Those days have been and gone" }, { status: 400 });
   if ((await prisma.crewUnavailable.count({ where: { crewId: u.crew.id } })) >= MAX_BLOCKS) return NextResponse.json({ error: "That's a lot of days off: ask the office to tidy them up" }, { status: 409 });
   await prisma.crewUnavailable.create({ data: { crewId: u.crew.id, startDate: new Date(`${b.startDate}T00:00:00Z`), endDate: new Date(`${b.endDate}T00:00:00Z`), reason: b.reason, addedById: u.userId } });
   const clashes = await bookedBetween(u.crew.id, b.startDate, b.endDate);

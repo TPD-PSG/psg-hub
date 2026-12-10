@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { costerTotals, insertDay, isContingency, CONTINGENCY, newId, pliState, COSTER_STATUS, SIGNOFF_ROUTE, type CosterContent, type CosterRow, type CosterStatus } from "@/lib/staffingCoster";
 import type { CosterForPdf } from "@/lib/costerPdf";
+import { londonToday } from "@/lib/today";
 // The PDF tools load only when someone downloads one, not with the page (round 4 audit)
 const downloadCosterPDF = async (c: CosterForPdf) => (await import("@/lib/costerPdf")).downloadCosterPDF(c);
 import type { CosterOut } from "@/lib/staffingCosterServer";
@@ -63,7 +64,7 @@ export default function CosterEditor({ productionId, costerId }: { productionId:
   const [crewList, setCrewList] = useState<CrewMember[]>([]);
   const [approvers, setApprovers] = useState<Approver[]>([]);
   const [panel, setPanel] = useState<null | "client" | "psg" | "manual" | "changes">(null);
-  const [form, setForm] = useState({ name: "", email: "", approverId: "", agreedBy: "", date: new Date().toISOString().slice(0, 10), note: "" });
+  const [form, setForm] = useState({ name: "", email: "", approverId: "", agreedBy: "", date: londonToday(), note: "" });
   const [missing, setMissing] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
   const [dragDay, setDragDay] = useState<string | null>(null);

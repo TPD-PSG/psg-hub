@@ -24,6 +24,7 @@ import Accommodation from "./Accommodation";
 import WorkedTimes from "./WorkedTimes";
 import { RoleSkillBadge, RoleSkillFields } from "@/components/RoleSkill";
 import { useCrewHref } from "@/components/CrewBase";
+import { londonToday } from "@/lib/today";
 
 type Ref = { id: number; name: string } | null;
 type Plan = {
@@ -114,7 +115,7 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
 
   function addDay() {
     const last = content.days[content.days.length - 1];
-    const date = tpl ? null : last?.date ? addDays(last.date, 1) : new Date().toISOString().slice(0, 10);
+    const date = tpl ? null : last?.date ? addDays(last.date, 1) : londonToday();
     change({ ...content, days: [...content.days, { id: newPlanId(), date, label: "" }] });
   }
   function addRole() {

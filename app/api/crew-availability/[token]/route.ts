@@ -7,6 +7,7 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { pickLines } from "@/lib/crewPicks";
 import { dayWords, tellPmAvail } from "@/lib/crewAvail";
 import { answerWords, cleanFree, readDayIds, readFree } from "@/lib/crewAvailCore";
+import { londonToday } from "@/lib/today";
 
 const load = (token: string) => (/^[A-Za-z0-9_-]{20,64}$/.test(token) ? prisma.crewAvailAsk.findUnique({
   where: { token },
@@ -18,7 +19,7 @@ function view(a: Row) {
   const content = readPlan(a.plan.content);
   const asked = readDayIds(a.dayIds).filter(id => content.days.some(d => d.id === id));
   const free = readFree(a.freeDayIds);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = londonToday();
   const dated = content.days.filter(d => asked.includes(d.id));
   const past = dated.length > 0 && dated.every(d => d.date && d.date < today);
   const v = a.plan.venue;

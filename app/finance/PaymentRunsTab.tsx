@@ -6,6 +6,7 @@ import { fmtDate, fmtMoney } from "@/lib/format";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { bySupplier, type RunLine } from "@/lib/paymentRunCore";
 import SupplierBankForm from "./SupplierBankForm";
+import { londonToday } from "@/lib/today";
 
 type RunSummary = { id: number; number: number; status: string; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
 type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: string };
@@ -18,7 +19,7 @@ const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--ps
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
 const btn = "px-3 py-1.5 rounded text-sm font-medium border disabled:opacity-50";
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => londonToday();
 const errOf = async (r: Response) => (await r.json().catch(() => ({}))).error ?? "That didn't work";
 
 export default function PaymentRunsTab({ onChanged }: { onChanged?: () => void }) {

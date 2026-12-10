@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { IN_GROUPS, OUT_GROUPS } from "@/lib/cashFlow";
+import { londonToday } from "@/lib/today";
 
 type P = { key: string; label: string; start: string; end: string; in: Record<string, number>; out: Record<string, number>; totalIn: number; totalOut: number; net: number; closing: number | null };
 type Line = { date: string; amount: number; dir: "in" | "out"; group: string; label: string; entityId: number | null; link: string | null; period: string | null; overdue: boolean };
@@ -166,7 +167,7 @@ export default function CashFlowTab() {
 function Balances({ data, entity, onSaved }: { data: Data; entity: string; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [f, setF] = useState({ entityId: entity === "all" ? String(data.banks[0]?.id ?? "") : entity, amount: "", asOf: new Date().toISOString().slice(0, 10), notes: "" });
+  const [f, setF] = useState({ entityId: entity === "all" ? String(data.banks[0]?.id ?? "") : entity, amount: "", asOf: londonToday(), notes: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   async function save() {
@@ -203,7 +204,7 @@ function Balances({ data, entity, onSaved }: { data: Data; entity: string; onSav
           <label className="block"><span className="block text-xs mb-1" style={muted}>Balance £ (minus for overdrawn)</span>
             <input inputMode="decimal" className={inp} style={inpStyle} value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} placeholder="e.g. 42,500" /></label>
           <label className="block"><span className="block text-xs mb-1" style={muted}>On</span>
-            <input type="date" className={inp} style={inpStyle} value={f.asOf} max={new Date().toISOString().slice(0, 10)} onChange={e => setF({ ...f, asOf: e.target.value })} /></label>
+            <input type="date" className={inp} style={inpStyle} value={f.asOf} max={londonToday()} onChange={e => setF({ ...f, asOf: e.target.value })} /></label>
           <label className="block"><span className="block text-xs mb-1" style={muted}>Note</span>
             <input className={inp} style={inpStyle} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} placeholder="optional" /></label>
           <div className="flex gap-2">
@@ -256,7 +257,7 @@ function SharedBanks({ data, onSaved }: { data: Data; onSaved: () => void }) {
 }
 
 function RegularItems({ data, entity, onSaved }: { data: Data; entity: string; onSaved: () => void }) {
-  const blank = { entityId: entity === "all" ? String(data.entities[0]?.id ?? "") : entity, label: "", direction: "out", amount: "", every: "month", startDate: new Date().toISOString().slice(0, 10), endDate: "" };
+  const blank = { entityId: entity === "all" ? String(data.entities[0]?.id ?? "") : entity, label: "", direction: "out", amount: "", every: "month", startDate: londonToday(), endDate: "" };
   const [f, setF] = useState(blank);
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState("");

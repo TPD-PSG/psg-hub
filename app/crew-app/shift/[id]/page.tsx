@@ -12,6 +12,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { crewUi } from "../../CrewAppShell";
 import RateMyCrew from "./RateMyCrew";
+import { londonToday } from "@/lib/today";
 
 type Job = {
   id: number; token: string; status: string; statusLabel: string; answer: string | null; reply: string | null;
@@ -130,7 +131,7 @@ export default function ShiftPage({ params }: { params: Promise<{ id: string }> 
 
       {d.clock && (
         <section aria-label="Clock in" style={{ ...crewUi.card, display: "flex", flexDirection: "column", gap: 8, borderColor: d.clock.canOut ? "#86efac" : undefined }}>
-          <p style={crewUi.label}>{d.clock.date === new Date().toISOString().slice(0, 10) ? "Today" : f(d.clock.date)}{d.clock.call ? ` · call ${d.clock.call}` : ""}</p>
+          <p style={crewUi.label}>{d.clock.date === londonToday() ? "Today" : f(d.clock.date)}{d.clock.call ? ` · call ${d.clock.call}` : ""}</p>
           {d.clock.outTime ? <p style={{ margin: 0 }}>Clocked in at <strong>{d.clock.inTime}</strong> and out at <strong>{d.clock.outTime}</strong>. Your times have gone to the PM to confirm.</p>
             : d.clock.inTime ? <p style={{ margin: 0 }}>Clocked in at <strong>{d.clock.inTime}</strong>.</p>
             : d.clock.wait ? <p style={{ margin: 0, ...crewUi.muted }}>{d.clock.wait}.</p>

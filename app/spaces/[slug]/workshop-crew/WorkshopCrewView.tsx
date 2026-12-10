@@ -12,6 +12,7 @@ import type { WorkshopDay } from "@/lib/workshopDayCore";
 import type { WeekCell } from "@/lib/workshopCrew";
 import { departmentLabel } from "@/lib/staffing";
 import { btnLine, btnSolid, card, h2, input, label as lbl, muted, pageHeader } from "@/lib/twsUi";
+import { londonToday } from "@/lib/today";
 
 type Week = { monday: string; friday: string; sunday: string; bankHolidays: string[]; workDays: number };
 export type GridData = { space: SpaceTheme; day: WorkshopDay; canEditDay: boolean; weeks: Week[]; rows: { id: number; name: string; department: string | null; linked: boolean; cells: WeekCell[][] }[] };
@@ -85,7 +86,7 @@ export default function WorkshopCrewView({ initial }: { initial: GridData }) {
 
         <div className="flex gap-2 flex-wrap items-center">
           <button type="button" disabled={busy} style={btnLine} onClick={() => go(shift(weeks[0].monday, -7 * weeks.length))}>Earlier</button>
-          <button type="button" disabled={busy} style={btnLine} onClick={() => go(new Date().toISOString().slice(0, 10))}>This week</button>
+          <button type="button" disabled={busy} style={btnLine} onClick={() => go(londonToday())}>This week</button>
           <button type="button" disabled={busy} style={btnLine} onClick={() => go(shift(weeks[0].monday, 7 * weeks.length))}>Later</button>
           <span className="text-sm flex gap-3 flex-wrap" style={muted}>
             {(["booked", "pencil", "psg", "off", "free"] as const).map(k => <span key={k} className="flex items-center gap-1"><span aria-hidden style={{ ...STYLE[k], display: "inline-block", width: 12, height: 12 }} />{{ booked: "Booked", pencil: "Pencilled", psg: "Busy (PSG)", off: "Not available", free: "Said they're free" }[k]}</span>)}

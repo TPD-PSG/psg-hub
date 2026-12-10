@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-supplier-search",
+  "shippedAt": "2026-12-12T00:00:00Z",
+  "area": "hub",
+  "title": "Phone app: find a supplier by their contact's name",
+  "summary": "In the PSG Hub app, the supplier search (Raise a PO and Contacts) now looks at the contact's name, email and Sage code as well as the company name, and the crew member a supplier record pays. Every word you type has to match somewhere, in any order, so \"Mark Burnett\" finds the firm Mark runs. Contacts also shows the supplier's contact name under the company."
+ },
+ {
   "key": "storage-guide",
   "shippedAt": "2026-12-11T23:45:00Z",
   "area": "storage",

@@ -9,7 +9,7 @@ import { companyLimit } from "@/lib/companyScope";
 import { approvesBrand, brandWhere, postWhere, type MarketingUser } from "@/lib/marketing";
 import { spacesFor } from "@/lib/spaces";
 import { prepProgress } from "@/lib/rentals";
-import { contactQuery, CONTACT_KINDS, type ContactKind } from "@/lib/staffOfficeCore";
+import { contactQuery, supplierWhere, CONTACT_KINDS, type ContactKind } from "@/lib/staffOfficeCore";
 
 export type OfficeViewer = { id: number; role: string; mods: Set<string>; hidden: Set<string>; allProductions: boolean; limit: number[] | null };
 
@@ -70,8 +70,8 @@ export async function searchContacts(v: OfficeViewer, raw: string): Promise<{ q:
     for (const c of crew) row("crew", c.id, c.name, "Crew", c.company, c.phone, c.email);
   }
   if (kinds.includes("supplier")) {
-    const sup = await prisma.supplier.findMany({ where: { name: like }, select: { id: true, name: true, phone: true, email: true }, take, orderBy: { name: "asc" } });
-    for (const x of sup) row("supplier", x.id, x.name, "Supplier", null, x.phone, x.email);
+    const sup = await prisma.supplier.findMany({ where: supplierWhere(q), select: { id: true, name: true, contactName: true, phone: true, email: true }, take, orderBy: { name: "asc" } });
+    for (const x of sup) row("supplier", x.id, x.name, "Supplier", x.contactName, x.phone, x.email);
   }
   if (kinds.includes("client")) {
     const cc = await prisma.contact.findMany({ where: { OR: [{ name: like }, { role: like }, { client: { name: like } }] }, select: { id: true, name: true, role: true, phone: true, email: true, client: { select: { name: true } } }, take, orderBy: { name: "asc" } });

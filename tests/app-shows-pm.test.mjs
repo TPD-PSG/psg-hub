@@ -59,7 +59,7 @@ export default () => run("app-shows-pm", async ({ db, users, login, results }) =
     await db.showCrewAccess.create({ data: { productionId: show.id, crewId: dan.id, status: "given", source: "by_hand" } });
     const ra = await db.hSDocument.create({ data: { productionId: show.id, name: `ZZ Risk assessment ${tag}`, mime: "application/pdf", data: "", crewSign: true } });
     await db.hSDocument.create({ data: { productionId: show.id, name: "ZZ Not for crew", mime: "application/pdf", data: "", crewSign: false } });
-    const sup = await db.supplier.create({ data: { name: `ZZ Shows Timber ${tag}` } });
+    const sup = await db.supplier.create({ data: { name: `ZZ Shows Timber ${tag}`, contactName: `Marka Burnettz ${tag}` } });
     made.suppliers.push(sup.id);
 
     const phone = async (email, code) => {
@@ -103,6 +103,9 @@ export default () => run("app-shows-pm", async ({ db, users, login, results }) =
     const a1 = await json(await sync()), a2 = await json(await sync());
     ok(a1.status === 201 && a2.replayed === true && (await db.expense.count({ where: { budgetLineId: set.id, description: "Tape" } })) === 1, "spend kept with no signal is added later, once");
     ok((await json(await p(`/api/staff-app/suppliers?q=${encodeURIComponent(`Shows Timber ${tag}`)}`))).suppliers?.[0]?.id === sup.id, "supplier search for Raise a PO");
+    const findSup = async q => ((await json(await p(`/api/staff-app/suppliers?q=${encodeURIComponent(q)}`))).suppliers ?? []).map(x => x.id);
+    ok((await findSup(`Marka Burnettz ${tag}`)).includes(sup.id) && (await findSup(`burnettz ${tag} marka`)).includes(sup.id) && (await findSup(`timber ${tag}`)).includes(sup.id), "supplier search finds the contact's name too, any order, any case");
+    ok(!(await findSup(`Marka Nobodyz ${tag}`)).includes(sup.id), "supplier search: every word must match");
 
     // ── Schedule and call sheets ──────────────────────────────────────────
     let sc = await json(await p(`/api/staff-app/shows/${show.id}/schedule`));

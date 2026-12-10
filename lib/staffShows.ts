@@ -20,6 +20,7 @@ import { FILLS, places, readIds, type PickStatus } from "@/lib/crewPickCore";
 import { notify } from "@/lib/clientPortal";
 import { ukDay } from "@/lib/dateRules";
 import { budgetStatus, remindTitle, showOrder, REMIND_GAP_HOURS } from "@/lib/staffShowsCore";
+import { supplierWhere } from "@/lib/staffOfficeCore";
 
 export type ShowViewer = { id: number; role: string; productions: boolean; hidden: Set<string> };
 type Fail = { error: string; status: number };
@@ -145,7 +146,7 @@ export async function showBudget(v: ShowViewer, id: number) {
 /** Suppliers matching what's typed, for Raise a PO. */
 export async function findSuppliers(q: string) {
   const t = q.trim().slice(0, 60);
-  return prisma.supplier.findMany({ where: t ? { name: { contains: t } } : {}, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 25 });
+  return prisma.supplier.findMany({ where: supplierWhere(t), select: { id: true, name: true }, orderBy: { name: "asc" }, take: 25 });
 }
 
 /**

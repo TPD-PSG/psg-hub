@@ -22,3 +22,18 @@ export function dialable(phone: string | null | undefined): string | null {
   if (digits.length < 6) return null;
   return (t.startsWith("+") ? "+" : "") + digits;
 }
+
+/**
+ * Finding a supplier (10 Dec 2026): every word typed must be somewhere in the supplier's name, their contact's
+ * name, email, Sage code or the crew member they pay, so "Mark Burnett" finds the firm Mark runs, and
+ * "Burnett Mark" or "burnett" find it too.
+ */
+export function supplierWhere(raw: string) {
+  const words = raw.replace(/\s+/g, " ").trim().slice(0, 60).split(" ").filter(Boolean).slice(0, 6);
+  if (!words.length) return {};
+  return {
+    AND: words.map(w => ({
+      OR: [{ name: { contains: w } }, { contactName: { contains: w } }, { email: { contains: w } }, { accountRef: { contains: w } }, { crewMember: { is: { name: { contains: w } } } }],
+    })),
+  };
+}

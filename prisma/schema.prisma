@@ -7097,6 +7097,11 @@ model RecJob {
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
   events         RecJobEvent[]
+  // Stage 2: the apply form's fields (JSON: phone, address, cv, portfolio as off|optional|required,
+  // plus custom questions), when it was first published, and its applicants
+  applyForm      String?
+  postedAt       DateTime?
+  applicants     RecApplicant[]
 
   @@index([companyId, status])
 }
@@ -7110,4 +7115,46 @@ model RecJobEvent {
   text   String
 
   @@index([jobId, at])
+}
+
+// Recruitment stage 2 (10 Dec 2026): an application from the careers pages (or added in the Hub).
+// Stage 3 moves them through the stages; stage 6 deletes them on the keeping rules.
+model RecApplicant {
+  id          Int      @id @default(autoincrement())
+  jobId       Int
+  job         RecJob   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  name        String
+  email       String
+  phone       String?
+  address     String?
+  rightToWork Boolean  @default(true)
+  portfolio   String? // a link to their work
+  answers     String? // JSON [{ q, a }] for the job's own questions
+  consent     String   @default("job") // job (this job only) | any (any job: talent pool)
+  consentAt   DateTime @default(now())
+  source      String   @default("hub") // psg_site | tws_site | hub | indeed | linkedin | referral …
+  stage       String   @default("new")
+  status      String   @default("active") // active | disqualified | hired | withdrawn
+  deleteAfter DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  files       RecApplicantFile[]
+
+  @@index([jobId, stage])
+  @@index([email])
+}
+
+model RecApplicantFile {
+  id          Int          @id @default(autoincrement())
+  applicantId Int
+  applicant   RecApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  kind        String // cv | work | other
+  name        String
+  mime        String
+  size        Int
+  fileKey     String? // in R2…
+  fileData    String? // …or in the database (base64) when R2 isn't set up
+  createdAt   DateTime     @default(now())
+
+  @@index([applicantId])
 }

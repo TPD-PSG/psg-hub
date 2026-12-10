@@ -6,9 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { companyLimit } from "@/lib/companyScope";
 import { notify } from "@/lib/clientPortal";
 import {
-  DEFAULT_STAGES, PRIORITIES, canApprove, isOpenJob, isRecCode, jobSlug, jobState, parseIds, readyToAsk, visibilityError,
+  DEFAULT_STAGES, PRIORITIES, canApprove, defaultApplyForm, isOpenJob, isRecCode, jobSlug, jobState, parseApplyForm, parseIds, readyToAsk, sourceLabel, visibilityError,
   type RecCode,
 } from "@/lib/recruitmentCore";
+import { pingCareersSites } from "@/lib/recruitmentCareers";
 
 export type RecMe = { userId: number; role: string; limit: number[] | null };
 
@@ -113,7 +114,7 @@ export async function listJobs(me: RecMe, code: string | null, show: "current" |
 
 export async function getJob(me: RecMe, id: number) {
   const companies = await myCompanies(me);
-  const j = await prisma.recJob.findUnique({ where: { id }, include: { events: { orderBy: { at: "desc" }, take: 50 } } });
+  const j = await prisma.recJob.findUnique({ where: { id }, include: { events: { orderBy: { at: "desc" }, take: 50 }, applicants: { orderBy: { createdAt: "desc" }, select: { id: true, name: true, email: true, source: true, stage: true, status: true, consent: true, createdAt: true, files: { select: { id: true, kind: true, name: true } } } } } });
   if (!j || !companies.some(c => c.id === j.companyId)) return null;
   const c = companies.find(c => c.id === j.companyId)!;
   const approvers = parseIds(c.approverIds);
@@ -127,6 +128,8 @@ export async function getJob(me: RecMe, id: number) {
     approvers: approvers.map(id => who.get(id)).filter(Boolean) as string[],
     canApprove: canApprove(me, approvers), missing: readyToAsk(j),
     events: j.events.map(e => ({ at: e.at.toISOString(), who: e.userId ? who.get(e.userId) ?? null : null, text: e.text })),
+    applyForm: parseApplyForm(j.applyForm, c.code), postedAt: iso(j.postedAt),
+    applicants: j.applicants.map(a => ({ id: a.id, name: a.name, email: a.email, source: sourceLabel(a.source), stage: a.stage, status: a.status, consent: a.consent, at: a.createdAt.toISOString(), files: a.files })),
   };
 }
 export type RecJobFull = NonNullable<Awaited<ReturnType<typeof getJob>>>;
@@ -185,7 +188,7 @@ export async function createJob(me: RecMe, body: Record<string, unknown>) {
   const taken = new Set((await prisma.recJob.findMany({ select: { slug: true } })).map(j => j.slug));
   const slug = jobSlug(String(f.data.title), c.code, s => taken.has(s));
   const job = await prisma.recJob.create({
-    data: { ...(f.data as { title: string }), companyId: c.id, slug, createdById: me.userId, hiringManagerId: (f.data.hiringManagerId as number | null | undefined) ?? me.userId, events: { create: { userId: me.userId, text: "Job written (draft)" } } },
+    data: { ...(f.data as { title: string }), companyId: c.id, slug, createdById: me.userId, applyForm: JSON.stringify(defaultApplyForm(c.code)), hiringManagerId: (f.data.hiringManagerId as number | null | undefined) ?? me.userId, events: { create: { userId: me.userId, text: "Job written (draft)" } } },
     select: { id: true },
   });
   return { id: job.id };
@@ -205,6 +208,12 @@ export async function updateJob(me: RecMe, id: number, body: Record<string, unkn
     data.visibility = body.visibility;
     log.push(`Visibility: ${String(body.visibility)}`);
   }
+  if ("applyForm" in body) {
+    const form = parseApplyForm(JSON.stringify(body.applyForm ?? {}), j.code);
+    data.applyForm = JSON.stringify(form);
+    log.push("Apply form changed");
+  }
+  if (data.visibility === "published" && !j.postedAt) data.postedAt = new Date();
   if ("status" in body && body.status !== j.status) {
     if (!["open", "filled", "closed"].includes(String(body.status))) return { error: "Pick open, filled or closed", status: 400 as const };
     data.status = body.status;
@@ -219,9 +228,10 @@ export async function updateJob(me: RecMe, id: number, body: Record<string, unkn
     data.companyId = c.id;
     log.push(`Moved to ${c.name}`);
   }
-  const changed = Object.keys(f.data).filter(k => !["visibility", "status", "closedAt", "companyId"].includes(k));
+  const changed = Object.keys(f.data).filter(k => !["visibility", "status", "closedAt", "companyId", "applyForm", "postedAt"].includes(k));
   if (changed.length) log.push("Details changed");
   await prisma.recJob.update({ where: { id }, data: { ...data, ...(log.length ? { events: { create: log.map(t => ({ userId: me.userId, text: t })) } } : {}) } });
+  if (j.visibility === "published" || data.visibility === "published") pingCareersSites();
   return { ok: true };
 }
 
@@ -250,16 +260,19 @@ export async function jobApproval(me: RecMe, id: number, action: string, note: s
       where: { id },
       data: {
         approval: action === "approve" ? "approved" : "sent_back", decidedById: me.userId, decidedAt: new Date(), approvalNote: note, visibility,
+        ...(visibility === "published" && !j.postedAt ? { postedAt: new Date() } : {}),
         events: { create: { userId: me.userId, text: action === "approve" ? `Approved${visibility === "draft" ? " (kept as a draft)" : visibility === "internal" ? " and posted inside the Hub" : " and published"}${note ? `: ${note}` : ""}` : `Sent back: ${note}` } },
       },
     });
     const raw = await prisma.recJob.findUnique({ where: { id }, select: { askedById: true, hiringManagerId: true } });
     await notify([raw?.askedById, raw?.hiringManagerId].filter((u): u is number => !!u && u !== me.userId), { kind: "rec_approval", title: action === "approve" ? `${j.title} is approved` : `${j.title} was sent back`, body: note, link: `/recruitment/jobs/${id}` }).catch(() => null);
+    if (visibility === "published") pingCareersSites();
     return { ok: true };
   }
   if (action === "withdraw") {
     if (j.approval !== "pending" && j.approval !== "approved") return { error: "Nothing to withdraw", status: 400 as const };
     await prisma.recJob.update({ where: { id }, data: { approval: "none", visibility: "draft", events: { create: { userId: me.userId, text: j.approval === "approved" ? "Back to draft (approval to ask again)" : "Approval request withdrawn" } } } });
+    if (j.visibility === "published") pingCareersSites();
     return { ok: true };
   }
   return { error: "Unknown action", status: 400 as const };
@@ -269,6 +282,7 @@ export async function deleteJob(me: RecMe, id: number) {
   const j = await getJob(me, id);
   if (!j) return { error: "Not found", status: 404 as const };
   if (j.approval === "approved") return { error: "An approved job can be closed, not deleted", status: 400 as const };
+  if (j.applicants.length) return { error: "This job has applicants: close it instead", status: 400 as const };
   await prisma.recJob.delete({ where: { id } });
   return { ok: true };
 }

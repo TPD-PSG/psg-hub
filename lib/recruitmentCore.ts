@@ -106,3 +106,107 @@ export function daysTo(d: Date | string, now = new Date()): number {
   const a = startOfDay(now).getTime(), b = startOfDay(new Date(d)).getTime();
   return Math.round((b - a) / 86400e3);
 }
+
+// ── Stage 2: the apply form and applications ──────────────────────────────────────────────────
+
+export type FieldRule = "off" | "optional" | "required";
+export type Question = { label: string; kind: "text" | "yesno"; required: boolean };
+export type ApplyForm = { phone: FieldRule; address: FieldRule; cv: Exclude<FieldRule, "off">; portfolio: FieldRule; questions: Question[] };
+export const FIELD_RULES: FieldRule[] = ["off", "optional", "required"];
+export const FIELD_RULE_LABEL: Record<FieldRule, string> = { off: "Off", optional: "Optional", required: "Required" };
+
+/** Every job starts with this (board 2): name and email always, CV required, phone required, address off. */
+export const DEFAULT_APPLY_FORM: ApplyForm = { phone: "required", address: "off", cv: "required", portfolio: "off", questions: [] };
+/** The Workshop Stoke's jobs also ask for a link to, or photos of, their work. */
+export const defaultApplyForm = (code: string): ApplyForm => (code === "TWS" ? { ...DEFAULT_APPLY_FORM, portfolio: "optional" } : { ...DEFAULT_APPLY_FORM, questions: [] });
+
+const rule = (v: unknown, d: FieldRule): FieldRule => ((FIELD_RULES as unknown[]).includes(v) ? (v as FieldRule) : d);
+
+/** A job's stored form, with anything missing or odd set to the default. */
+export function parseApplyForm(raw: string | null | undefined, code = "PSG"): ApplyForm {
+  const d = defaultApplyForm(code);
+  let v: Record<string, unknown> = {};
+  try { const p = JSON.parse(raw ?? "{}"); if (p && typeof p === "object") v = p; } catch { /* default */ }
+  const qs = Array.isArray(v.questions) ? v.questions : [];
+  return {
+    phone: rule(v.phone, d.phone), address: rule(v.address, d.address), portfolio: rule(v.portfolio, d.portfolio),
+    cv: v.cv === "optional" ? "optional" : "required",
+    questions: qs.slice(0, 10).map((q: { label?: unknown; kind?: unknown; required?: unknown }) => ({
+      label: String(q?.label ?? "").trim().slice(0, 300), kind: q?.kind === "yesno" ? "yesno" as const : "text" as const, required: !!q?.required,
+    })).filter(q => q.label),
+  };
+}
+
+// Where an application came from: the careers pages say which; anything else is "Hub"
+export const SOURCES: Record<string, string> = {
+  psg_site: "Production Solutions Group careers page", tws_site: "TWS careers page", hub: "Added in the Hub",
+  indeed: "Indeed", linkedin: "LinkedIn", referral: "Referral", sage: "Sage (moved across)",
+};
+export const sourceLabel = (s: string) => SOURCES[s] ?? s;
+
+// Files: a CV as PDF, Word or a photo; photos of work as pictures or PDF
+export const CV_TYPES = ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png", "image/heic", "image/heif", "image/webp"];
+export const WORK_TYPES = ["image/jpeg", "image/png", "image/heic", "image/heif", "image/webp", "application/pdf"];
+export const MAX_CV_BYTES = 10 * 1024 * 1024;
+export const MAX_WORK_FILES = 6;
+export const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+export type ApplicationInput = Record<string, unknown>;
+export type CleanApplication = {
+  name: string; email: string; phone: string | null; address: string | null; portfolio: string | null; rightToWork: boolean;
+  answers: { q: string; a: string }[]; consent: "job" | "any";
+};
+
+/**
+ * Check an application against the job's form. Right to work "no" is answered politely and not kept
+ * (board 2: "No = politely declined"). Files are checked separately (checkFiles).
+ */
+export function checkApplication(form: ApplyForm, b: ApplicationInput): { ok: CleanApplication } | { error: string; field?: string } | { declined: string } {
+  const name = s(b.name, 120), email = s(b.email, 200).toLowerCase(), phone = s(b.phone, 40), address = s(b.address, 400), portfolio = s(b.portfolio, 500);
+  if (!name) return { error: "Please give your name", field: "name" };
+  if (!EMAIL.test(email)) return { error: "Please check your email address", field: "email" };
+  if (form.phone === "required" && !phone) return { error: "Please give a phone number", field: "phone" };
+  if (phone && !/^[+\d][\d ()-]{6,}$/.test(phone)) return { error: "That phone number doesn't look right", field: "phone" };
+  if (form.address === "required" && !address) return { error: "Please give your address", field: "address" };
+  if (form.portfolio === "required" && !portfolio && b.hasWorkFiles !== true) return { error: "Please add a link to your work, or photos of it", field: "portfolio" };
+  if (portfolio && !/^https?:\/\/\S+$/i.test(portfolio)) return { error: "The link to your work should start with http:// or https://", field: "portfolio" };
+  const rtw = s(b.rightToWork, 5).toLowerCase();
+  if (rtw !== "yes" && rtw !== "no") return { error: "Please say whether you have the right to work in the UK", field: "rightToWork" };
+  if (rtw === "no") return { declined: "Thank you for your interest. We can only consider applicants who already have the right to work in the UK, so we can't take your application further this time." };
+  const answers: { q: string; a: string }[] = [];
+  for (let i = 0; i < form.questions.length; i++) {
+    const q = form.questions[i];
+    let a = s(b[`q${i}`], 2000);
+    if (q.kind === "yesno") a = a.toLowerCase() === "yes" ? "Yes" : a.toLowerCase() === "no" ? "No" : "";
+    if (q.required && !a) return { error: `Please answer: ${q.label}`, field: `q${i}` };
+    if (a) answers.push({ q: q.label, a });
+  }
+  const consent = b.consent === "any" ? "any" : b.consent === "job" ? "job" : null;
+  if (!consent) return { error: "Please choose how long we may keep your details", field: "consent" };
+  return { ok: { name, email, phone: phone || null, address: form.address === "off" ? null : address || null, portfolio: form.portfolio === "off" ? null : portfolio || null, rightToWork: true, answers, consent } };
+}
+
+export type IncomingFile = { kind: "cv" | "work"; name: string; type: string; size: number };
+
+/** The CV and photos of work: types, sizes and how many. */
+export function checkFiles(form: ApplyForm, files: IncomingFile[]): string | null {
+  const cvs = files.filter(f => f.kind === "cv"), work = files.filter(f => f.kind === "work");
+  if (cvs.length > 1) return "Please add one CV";
+  if (form.cv === "required" && !cvs.length) return "Please add your CV";
+  const cv = cvs[0];
+  if (cv && !CV_TYPES.includes(cv.type)) return "Your CV should be a PDF, a Word document or a photo";
+  if (cv && cv.size > MAX_CV_BYTES) return "Your CV is over 10 MB";
+  if (work.length && form.portfolio === "off") return "This job doesn't ask for photos of work";
+  if (work.length > MAX_WORK_FILES) return `Please add up to ${MAX_WORK_FILES} photos of your work`;
+  if (work.some(f => !WORK_TYPES.includes(f.type))) return "Photos of work should be pictures or PDFs";
+  if (files.reduce((a, f) => a + f.size, 0) > MAX_TOTAL_BYTES) return "The files come to over 20 MB: please send fewer or smaller ones";
+  if (files.some(f => f.size === 0)) return "One of the files is empty";
+  return null;
+}
+
+/** A job as the careers pages show it (only published, open, approved and not past its closing date). */
+export const onCareersPages = (j: { status: string; approval: string; visibility: string; closingDate: Date | null }, now = new Date()) =>
+  j.status === "open" && j.approval === "approved" && j.visibility === "published" && (!j.closingDate || daysTo(j.closingDate, now) >= 0);

@@ -1,5 +1,13 @@
 [
  {
+   "key": "recruitment-apply",
+   "shippedAt": "2026-12-12T13:00:00Z",
+   "area": "hub",
+   "title": "Recruitment: apply forms, and applications from the careers pages",
+   "summary": "Each job now has its own apply form. Name, email, right to work and consent are always asked. Phone, address, CV and photos of work can each be off, optional or required, and you can add up to 10 questions of your own. Published jobs feed the Production Solutions Group and TWS careers pages. Applications arrive on the job with the CV and any photos of work, and the hiring manager is told. Applicants get a thank-you email from the recruitment address. Anyone without the right to work in the UK is politely declined, and nothing about them is kept.",
+   "access": "staff"
+ },
+ {
    "key": "recruitment-jobs",
    "shippedAt": "2026-12-12T12:00:00Z",
    "area": "hub",

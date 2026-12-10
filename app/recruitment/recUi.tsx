@@ -53,3 +53,6 @@ export function Panel({ title, children, note, actions }: { title: string; child
     </section>
   );
 }
+
+/** "Production Solutions Group careers page" is long for a list line. */
+export const sourceLabelShort = (s: string) => s.replace("Production Solutions Group careers page", "PSG careers page");

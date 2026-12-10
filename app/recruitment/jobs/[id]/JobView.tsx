@@ -10,6 +10,8 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { VISIBILITY, VISIBILITY_LABEL, VISIBILITY_MEANS, type Visibility } from "@/lib/recruitmentCore";
 import type { RecJobFormData, RecJobFull } from "@/lib/recruitment";
 import JobForm, { draftFrom, jobBody } from "../JobForm";
+import ApplyFormPanel from "./ApplyFormPanel";
+import { sourceLabelShort } from "../../recUi";
 import { Badge, Btn, Panel, day, field, fieldStyle, muted } from "../../recUi";
 
 export default function JobView({ job: j, form }: { job: RecJobFull; form: RecJobFormData }) {
@@ -104,7 +106,21 @@ export default function JobView({ job: j, form }: { job: RecJobFull; form: RecJo
         </div>
       </Panel>
 
+      <Panel title={`Applicants (${j.applicants.length})`} note={j.state.label === "Live" ? `Taking applications on the ${j.code === "TWS" ? "TWS and Production Solutions Group careers pages" : "Production Solutions Group careers page"}.` : "Applications come in once the job is approved and published."}>
+        {j.applicants.length ? (
+          <ul className="m-0 p-0 list-none text-sm">
+            {j.applicants.map(a => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 border-t first:border-t-0" style={{ borderColor: "var(--psg-card-border)" }}>
+                <div><span className="text-white font-semibold">{a.name}</span> <span style={muted}>· {a.email} · {sourceLabelShort(a.source)} · {day(a.at)}{a.consent === "any" ? " · talent pool" : ""}</span></div>
+                <div className="flex flex-wrap gap-2">{a.files.map(fl => <a key={fl.id} href={`/api/recruitment/files/${fl.id}`} target="_blank" rel="noreferrer" className="text-xs font-bold no-underline" style={{ color: "#C9D2F0" }}>{fl.kind === "cv" ? "CV" : "Work"}: {fl.name}</a>)}</div>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm m-0" style={muted}>None yet.</p>}
+      </Panel>
+
       <JobForm form={form} value={f} onChange={setF} locked={locked} lockCompany={j.approval === "approved"} />
+      <ApplyFormPanel key={JSON.stringify(j.applyForm)} value={j.applyForm} locked={locked} busy={busy} onSave={af => call(`/api/recruitment/jobs/${j.id}`, "PUT", { applyForm: af })} />
       {!locked && dirty && <div className="flex justify-end"><Btn kind="primary" onClick={save} disabled={busy}>Save changes</Btn></div>}
 
       <Panel title="The job's state">

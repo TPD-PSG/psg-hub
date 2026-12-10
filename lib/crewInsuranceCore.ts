@@ -1,7 +1,7 @@
 // Public liability insurance typed by the crew member themselves (8 Dec 2026, Toby: required for
 // everyone, details + a copy of the certificate, renewed in the crew app). No database here.
 import { isoDay } from "./crewCore.ts";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today.ts";
 
 export type InsuranceInput = { provider: string; policyNo: string; coverType: string; expiresAt: string };
 

@@ -10,7 +10,7 @@ import {
   VARIATION_STATUSES, VARIATION_TYPES,
   type BudgetReport, type Figures, type ReportExpense, type ReportMovement, type ReportVariation,
 } from "@/lib/budgetReport";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 const NAVY: [number, number, number] = [10, 25, 65];
 const SUB: [number, number, number] = [30, 50, 100];

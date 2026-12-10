@@ -11,7 +11,7 @@ import { inviteExpiry, newInviteToken, sendInviteEmail } from "@/lib/invites";
 import { readPlan } from "@/lib/crewPlanCore";
 import { PICK_STATUS, chiefRole, datesOf, pickMessage, readIds, type PickStatus } from "@/lib/crewPickCore";
 import { pickLines } from "@/lib/crewPicks";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

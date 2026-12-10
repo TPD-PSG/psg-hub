@@ -17,7 +17,7 @@ import { dueFrom } from "@/lib/invoiceParties";
 import { payLines, readBasis, VAT_RATE, type PayBasis, type PayWeek } from "@/lib/twsPayCore";
 import { workshopWeeks } from "@/lib/workshopDayCore";
 import { weekLabel } from "@/lib/twsOfferCore";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 const d10 = (d: Date) => d.toISOString().slice(0, 10);
 const r2 = (n: number) => Math.round(n * 100) / 100;

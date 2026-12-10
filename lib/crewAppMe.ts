@@ -7,7 +7,7 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { BUSY, datesOf, readIds } from "@/lib/crewPickCore";
 import { QUAL_KINDS, qualState, type QualKind } from "@/lib/crewCore";
 import { notify } from "@/lib/clientPortal";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 

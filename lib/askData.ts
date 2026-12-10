@@ -11,7 +11,7 @@ import { budgetWarnings } from "@/lib/budgetAlertsCore";
 import { staffItems, crewItems } from "@/lib/plannerServer";
 import { STAFF_WHERE } from "@/lib/leaveServer";
 import { KEY_DATE_WORDS, addSource, dayRange, optInt, optText, toolsFor, type AskSource, type AskTool } from "./askDataCore.ts";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today.ts";
 
 export type AskViewer = { userId: number; role: string; hidden: Set<string>; shows: boolean; allProductions: boolean; limit: number[] | null };
 

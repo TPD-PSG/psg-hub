@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { formatNumber, lineTotals } from "@/lib/salesInvoiceCore";
 import { dueFrom } from "@/lib/invoiceParties";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 export const INVOICE_KEYS = { prefix: "invoiceNumberPrefix", next: "invoiceNextNumber", footer: "invoiceFooter" } as const;
 /** Our details printed top left of every invoice (one VAT registration for the group). Finance can

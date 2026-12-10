@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
 import { accessEndsOn, accessOpen, getOutOf, metres, stopNow } from "@/lib/showCrewCore";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 const today = () => londonToday();
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);

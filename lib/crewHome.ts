@@ -8,7 +8,7 @@ import { clashes } from "@/lib/crewGridCore";
 import { FILLS } from "@/lib/crewPickCore";
 import { pickName, PICK_INCLUDE } from "@/lib/crewPicks";
 import { crewToDo, workingOn } from "@/lib/crewHomeCore";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 const plus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 

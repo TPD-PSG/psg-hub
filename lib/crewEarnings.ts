@@ -10,7 +10,7 @@ import { rateFor } from "@/lib/crewPayCardCore";
 import { claimForCrew } from "@/lib/crewExpensesCore";
 import { payRules } from "@/lib/crewPay";
 import { earnings, monthTabs, readMonth, type EarnShift } from "@/lib/crewEarningsCore";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 const BOOKED = ["confirmed", "sheet_sent", "times_confirmed"];
 

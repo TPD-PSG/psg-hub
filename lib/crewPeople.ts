@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { myCompanyLimit, productionWhere } from "@/lib/companyScope";
 import { qualState, readSkills } from "@/lib/crewCore";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 export const QUAL_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"];
 export const QUAL_FILE_MAX = 10 * 1024 * 1024;

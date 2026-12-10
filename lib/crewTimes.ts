@@ -9,7 +9,7 @@ import { readIds } from "@/lib/crewPickCore";
 import { pickName, PICK_INCLUDE } from "@/lib/crewPicks";
 import { bookedTimes, pickDays, timesText, type TimeRow, type Worked } from "@/lib/crewTimesCore";
 import { CLOCK_SELECT, clockForPm } from "@/lib/crewClock";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 /** Places whose times can be checked: booked (not a pencil), on a live booking. */
 export const TIMED = ["confirmed", "sheet_sent", "times_confirmed"];

@@ -12,7 +12,7 @@ import { workshopDay } from "@/lib/workshopCrew";
 import { workshopHours } from "@/lib/workshopDayCore";
 import { departmentLabel } from "@/lib/staffing";
 import { syncTwsPoQuietly } from "@/lib/twsPay";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 const d10 = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 const at = (s: string) => new Date(`${s}T00:00:00Z`);

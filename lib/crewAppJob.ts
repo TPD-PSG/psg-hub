@@ -12,7 +12,7 @@ import { inPack } from "@/lib/crewInfoPackCore";
 import { clockView, CLOCK_SELECT } from "@/lib/crewClock";
 import { briefingFor } from "@/lib/crewBriefingCore";
 import { STAYS_INCLUDE, myStayViews } from "@/lib/crewStays";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 /** Their own pick, with what the job page needs (null if it isn't theirs). */
 export const loadMyPick = (pickId: number, crewId: number) => prisma.crewPlanPick.findFirst({

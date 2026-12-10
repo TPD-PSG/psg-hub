@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { readPlan } from "@/lib/crewPlanCore";
 import { PICK_INCLUDE, pickName } from "@/lib/crewPicks";
 import { accommodationTotals, nights, type MyStay } from "@/lib/crewStayCore";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const HOTEL_SELECT = { id: true, name: true, phone: true, address: true, city: true, postcode: true, vanParking: true } as const;

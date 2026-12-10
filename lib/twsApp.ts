@@ -16,7 +16,7 @@ import { confirmWeek, mayConfirm } from "@/lib/twsPay";
 import { readConfirmedDays } from "@/lib/twsPayCore";
 import { weekLabel } from "@/lib/twsOfferCore";
 import { checkLines, failedNote, fromFailedCheck, preUseState, readEvery, type Scanned } from "@/lib/twsAppCore";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 export type TwsViewer = { userId: number; name: string; email: string | null; role: string; staff: boolean; manager: boolean; space: SpaceTheme };
 type Fail = { error: string; status: number };

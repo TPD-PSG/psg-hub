@@ -2,7 +2,7 @@ import jsPDF from "jspdf";
 import rawAutoTable from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import { fmtDate, fmtDateTime } from "@/lib/format";
-import { londonToday } from "@/lib/today";
+import { londonToday } from "./today";
 
 // jspdf-autotable records where the last table ended on the doc, but its types don't declare it
 type WithAutoTable = jsPDF & { lastAutoTable: { finalY: number } };

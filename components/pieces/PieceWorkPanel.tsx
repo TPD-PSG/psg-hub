@@ -9,12 +9,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { alertDialog } from "@/components/Dialogs";
 import { WORK_STATUS, type WorkStage } from "@/lib/pieceWork";
+import { PIECE_FILE_KINDS, PUBLIC_KINDS, CERT_KINDS_PIECE, type PieceFileKind } from "@/lib/piecePublicCore";
 import { card, h2, muted, input, label as lbl, btnSolid, btnLine } from "@/lib/twsUi";
 
 type Check = { id: number; text: string; done: boolean };
 type Work = { id: number; department: string; status: keyof typeof WORK_STATUS; notes: string | null; checks: Check[]; completedAt: string | null; completedBy: string | null; submittedAt: string | null; submittedBy: string | null; testPhotoUrl: string | null; submittedPhotoUrl: string | null; completeWhy: string | null; submitWhy: string | null };
 type Issue = { id: number; department: string; kind: string; sendTo: string; text: string; status: string; answer: string | null; answeredBy: string | null; raisedBy: string | null; createdAt: string; canAnswer: boolean };
-type Piece = { id: number; label: string; files: { id: number; kind: string; name: string; mime: string; url: string }[]; approvedSamples: { id: number; name: string; url: string | null }[]; issues: Issue[]; work: Work[] };
+type Piece = { id: number; label: string; files: { id: number; kind: string; name: string; mime: string; url: string; expiresAt: string | null }[]; approvedSamples: { id: number; name: string; url: string | null }[]; issues: Issue[]; work: Work[] };
 type Data = { stage: WorkStage; me: { userId: number; staff: boolean; pm: boolean }; pm: string | null; heads: Record<string, string>; departments: { key: string; label: string; head: string }[]; pieces: Piece[]; stageBlock: string | null };
 
 const tone = (s: string): React.CSSProperties => s === "done" ? { background: "var(--tws-accent-light)" } : s === "checks" ? { background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" } : s === "on" ? { background: "var(--tws-tint)" } : { border: "1px dashed var(--tws-muted)" };
@@ -24,6 +25,7 @@ export default function PieceWorkPanel({ jobId, stage, heading, onChange }: { jo
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [finishing, setFinishing] = useState<number | null>(null); // work being marked complete (build: test photo)
+  const [certKind, setCertKind] = useState<Record<number, boolean>>({}); // the upload form shows an expiry date for certificates
   const [raising, setRaising] = useState<{ partId: number; department: string; kind: string; sendTo: string; text: string } | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [newCheck, setNewCheck] = useState<Record<number, string>>({});
@@ -82,19 +84,26 @@ export default function PieceWorkPanel({ jobId, stage, heading, onChange }: { jo
                     </div>
                   )}
                   <div className="flex flex-col gap-1 text-sm" aria-label="Drawings and references">
-                    <span className="text-xs font-bold uppercase" style={{ letterSpacing: "0.12em", ...muted }}>Technical drawings and references</span>
+                    <span className="text-xs font-bold uppercase" style={{ letterSpacing: "0.12em", ...muted }}>Drawings, certificates and references</span>
+                    <span className="text-xs" style={muted}>Drawings and certificates show to anyone who scans the piece&apos;s label, without a login. References stay private.</span>
                     {p.files.length === 0 ? <span className="text-xs" style={muted}>None yet.</span> : p.files.map(f => (
-                      <span key={f.id} className="flex gap-3"><a href={f.url} target="_blank" rel="noreferrer" style={{ color: "var(--tws-accent-ink)", fontWeight: 600 }}>{f.kind === "drawing" ? "Drawing" : "Reference"}: {f.name}</a>
+                      <span key={f.id} className="flex gap-3 flex-wrap"><a href={f.url} target="_blank" rel="noreferrer" style={{ color: "var(--tws-accent-ink)", fontWeight: 600 }}>{(PIECE_FILE_KINDS[f.kind as PieceFileKind] ?? "File").replace(" (private)", "")}: {f.name}</a>
+                        {f.expiresAt && <span className="text-xs" style={new Date(f.expiresAt).getTime() < Date.now() ? { color: "var(--tws-bad-ink)", fontWeight: 700 } : muted}>{new Date(f.expiresAt).getTime() < Date.now() ? "expired" : "valid to"} {new Date(f.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>}
+                        {PUBLIC_KINDS.includes(f.kind as PieceFileKind) && <span className="text-xs" style={muted}>· on label</span>}
                         <button type="button" className="text-xs" style={muted} onClick={() => call(`/api/piece-files/${f.id}?stage=${stage}`, "DELETE")}>Remove</button></span>
                     ))}
                     <form className="flex gap-2 flex-wrap items-center" onSubmit={async e => {
                       e.preventDefault();
                       const form = e.currentTarget, el = form.elements.namedItem("files") as HTMLInputElement, kind = (form.elements.namedItem("kind") as HTMLSelectElement).value;
+                      const expires = (form.elements.namedItem("expiresAt") as HTMLInputElement | null)?.value ?? "";
                       if (!el.files?.length) return alertDialog("Choose a file");
-                      const fd = new FormData(); for (const f of Array.from(el.files)) fd.append("files", f); fd.append("kind", kind); fd.append("stage", stage);
-                      if (await call(`/api/parts/${p.id}/files`, "POST", undefined, fd)) el.value = "";
+                      const fd = new FormData(); for (const f of Array.from(el.files)) fd.append("files", f); fd.append("kind", kind); fd.append("stage", stage); if (expires) fd.append("expiresAt", expires);
+                      if (await call(`/api/parts/${p.id}/files`, "POST", undefined, fd)) { el.value = ""; const x = form.elements.namedItem("expiresAt") as HTMLInputElement | null; if (x) x.value = ""; }
                     }}>
-                      <select name="kind" aria-label="Kind of file" style={{ ...input, width: "auto", padding: "4px 6px" }} defaultValue={stage === "scenic" ? "reference" : "drawing"}><option value="drawing">Drawing</option><option value="reference">Reference</option></select>
+                      <select name="kind" aria-label="Kind of file" style={{ ...input, width: "auto", padding: "4px 6px" }} defaultValue={stage === "scenic" ? "reference" : "drawing"} onChange={e => setCertKind({ ...certKind, [p.id]: CERT_KINDS_PIECE.includes(e.target.value as PieceFileKind) })}>
+                        {(Object.keys(PIECE_FILE_KINDS) as PieceFileKind[]).map(k => <option key={k} value={k}>{PIECE_FILE_KINDS[k]}</option>)}
+                      </select>
+                      {certKind[p.id] && <label className="text-xs flex gap-1 items-center" style={muted}>Expires <input name="expiresAt" type="date" aria-label="Certificate expiry date (optional)" style={{ ...input, width: "auto", padding: "3px 6px" }} /></label>}
                       <input name="files" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" aria-label="Files" className="text-xs" />
                       <button type="submit" style={{ ...btnLine, padding: "4px 10px", fontSize: 13 }} disabled={busy}>Upload</button>
                     </form>

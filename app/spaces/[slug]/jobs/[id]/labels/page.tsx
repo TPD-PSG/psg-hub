@@ -7,7 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
-import { partLabelUrl } from "@/lib/twsAppCore";
+import { pieceTokens, piecePublicUrl } from "@/lib/piecePublic";
 import { workerFor } from "@/lib/pieceServer";
 import { packagesView } from "@/lib/packageServer";
 import { labelFor, labelSize, LABEL_SIZES, type LabelInfo } from "@/lib/packaging";
@@ -77,9 +77,10 @@ export default async function SceneryLabelsPage({ params, searchParams }: { para
   const job = { title: data.label?.title ?? w.job.title, subtitle: data.label?.subtitle ?? null };
   const h = await headers();
   const base = process.env.NEXTAUTH_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  const tokens = await pieceTokens(pieces.map(p => p.id)); // each piece's no-login page: its drawings and safety certificates
   const labels = await Promise.all(pieces.map(async p => ({
     l: labelFor(job, { label: p.label, weightKg: p.pkg!.weightKg, weightNote: p.pkg!.weightNote, loadingPosition: p.pkg!.loadingPosition, trailer: p.pkg!.trailer, itemNumber: p.pkg!.itemNumber }), key: String(p.id),
-    qr: await QRCode.toDataURL(partLabelUrl(base, slug, w.job.id, p.id), { margin: 0, width: 300 }).catch(() => null),
+    qr: tokens.get(p.id) ? await QRCode.toDataURL(piecePublicUrl(base, tokens.get(p.id)!), { margin: 0, width: 300 }).catch(() => null) : null,
   })));
   // A4 landscape is 297×210mm (287×200 inside a 5mm margin); 100×150mm scales the same layout down
   // (the small size scales by whichever of width or height is tighter: 146×96mm inside its margins)

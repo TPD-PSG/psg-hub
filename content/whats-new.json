@@ -1,5 +1,12 @@
 [
  {
+  "key": "scenery-label-public-page",
+  "shippedAt": "2026-12-11T20:30:00Z",
+  "area": "TWS",
+  "title": "Scenery labels open the piece's drawings and safety certificates, no login",
+  "summary": "Anyone who scans a scenery label (crew, venue staff, riggers, a fire officer) now sees that piece without signing in: its weight and loading position, assembly and build drawings, rigging certificates and fire safety certificates, plus the build's flame-retardant certificates. Add them on the piece (Build pieces › a piece › Drawings, certificates and references); certificates can have an expiry date, and expired ones show in red. References stay private. Reprint labels printed before today to get the new QR code."
+ },
+ {
   "key": "my-work-signed-in-as",
   "shippedAt": "2026-12-11T19:30:00Z",
   "area": "TWS",

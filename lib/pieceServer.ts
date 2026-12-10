@@ -61,7 +61,7 @@ export async function piecesView(w: Worker, stage: WorkStage) {
       select: {
         id: true, label: true,
         work: { where: { department: { in: [...depts] } }, include: { checks: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } } },
-        pieceFiles: { select: { id: true, kind: true, name: true, mime: true, createdAt: true }, orderBy: { createdAt: "asc" } },
+        pieceFiles: { select: { id: true, kind: true, name: true, mime: true, expiresAt: true, createdAt: true }, orderBy: { createdAt: "asc" } },
         issues: { where: { department: { in: [...depts] } }, orderBy: { createdAt: "desc" } },
         samples: stage === "scenic" ? { where: { status: "approved" }, select: { id: true, name: true, approvedImageId: true } } : false,
       },

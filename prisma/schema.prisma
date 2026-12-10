@@ -2791,12 +2791,13 @@ model PieceFile {
   id           Int       @id @default(autoincrement())
   partId       Int
   part         BuildPart @relation(fields: [partId], references: [id], onDelete: Cascade)
-  kind         String // drawing | reference
+  kind         String // drawing (build drawing) | assembly | rigging | fire | reference; all but reference show on the label's no-login page
   name         String
   mime         String
   size         Int
   fileKey      String?
   data         String?
+  expiresAt    DateTime? // rigging and fire safety certificates
   uploadedById Int?
   createdAt    DateTime  @default(now())
 
@@ -3077,6 +3078,8 @@ model BuildPart {
   issues       PieceIssue[]
   approval     PieceApproval?
   pkg          PiecePackage?
+  // Its label's no-login page (10 Dec 2026): /piece/<publicToken> shows its drawings and safety certificates
+  publicToken  String?             @unique
 
   @@index([jobId])
   @@index([userId, startDate])

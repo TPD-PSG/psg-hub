@@ -2,18 +2,22 @@
 // can check them. Scanning a label, operator pre-use checks, and clocking.
 
 export type Scanned = { kind: "part"; slug: string; jobId: number; partId: number } | { kind: "stored"; slug: string; id: number };
+/** What parseScan reads: a label's piece, or (labels from 10 Dec 2026) the token in its no-login link, which the scan route looks up. */
+export type ScannedRaw = Scanned | { kind: "token"; token: string };
 
 /** What a label's QR code points at: a build piece (scenery label) or a stored piece. Null if it's neither. */
-export function parseScan(raw: unknown): Scanned | null {
+export function parseScan(raw: unknown): ScannedRaw | null {
   const s = typeof raw === "string" ? raw.trim() : "";
   const part = s.match(/\/spaces\/([a-z0-9-]{2,30})\/jobs\/(\d+)\/stage\/packaged#part-(\d+)$/);
   if (part) return { kind: "part", slug: part[1], jobId: Number(part[2]), partId: Number(part[3]) };
+  const tok = s.match(/\/piece\/([A-Za-z0-9_-]{20,40})\/?$/); // scenery labels printed from 10 Dec 2026: the piece's no-login page
+  if (tok) return { kind: "token", token: tok[1] };
   const stored = s.match(/\/spaces\/([a-z0-9-]{2,30})\/pieces\/(\d+)\/?$/);
   if (stored) return { kind: "stored", slug: stored[1], id: Number(stored[2]) };
   return null;
 }
 
-/** The web address a scenery label's QR code holds (it opens the piece's Packaged stage on the website too). */
+/** Where scenery labels printed before 10 Dec 2026 point (the piece on its build's Packaged stage, staff only); newer ones use piecePublicUrl. */
 export const partLabelUrl = (base: string, slug: string, jobId: number, partId: number) => `${base.replace(/\/$/, "")}/spaces/${slug}/jobs/${jobId}/stage/packaged#part-${partId}`;
 
 export const USE_EVERY = { day: "Every day it's used", week: "Every week" } as const;

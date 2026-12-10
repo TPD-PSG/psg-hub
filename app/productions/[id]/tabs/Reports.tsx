@@ -272,9 +272,6 @@ export default function ReportsTab({ prod }: TabProps) {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-white">Show Reports</h3>
-          {prod.reportEmail && (
-            <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>Reports sent to: {prod.reportEmail}</p>
-          )}
         </div>
         <div className="flex gap-2">
           <button onClick={importFromEmail} disabled={importingReports}
@@ -384,7 +381,7 @@ export default function ReportsTab({ prod }: TabProps) {
 
       {showReports.length === 0 && !showReportForm ? (
         <div className="py-12 text-center rounded-lg border" style={{ color: "var(--psg-muted)", borderColor: "var(--psg-card-border)", backgroundColor: "var(--psg-card-bg)" }}>
-          No show reports yet.{prod.reportEmail ? "" : " Reports sent to reports@production-solutions.group will be imported automatically."}
+          No show reports yet. Reports sent to reports@production-solutions.group will be imported automatically.
         </div>
       ) : (
         <div className="rounded-lg border divide-y overflow-hidden" style={{ borderColor: "var(--psg-card-border)", backgroundColor: "var(--psg-card-bg)" }}>

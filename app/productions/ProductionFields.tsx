@@ -7,13 +7,13 @@ import { F, inp, inpStyle, STATUS_OPTS, ANN_OPTS, ANN_LABELS, type VenueRef } fr
 export type ProdForm = {
   name: string; type: string; venue: string; venueId: string; isTour: boolean; startDate: string; endDate: string;
   status: string; announcementStatus: string; internalStatus: string; productionManager: string; color: string;
-  notes: string; reportEmail: string; sharepointUrl: string; bdClientId: string; entityId: string;
+  notes: string; sharepointUrl: string; bdClientId: string; entityId: string;
 };
 
 export const BLANK_PROD: ProdForm = {
   name: "", type: "Play", venue: "", venueId: "", isTour: false, startDate: "", endDate: "", status: "planning",
   announcementStatus: "not_announced", internalStatus: "pencil", productionManager: "", color: "", notes: "",
-  reportEmail: "", sharepointUrl: "", bdClientId: "", entityId: "",
+  sharepointUrl: "", bdClientId: "", entityId: "",
 };
 
 const TYPES = ["Play", "Musical", "Opera", "Dance", "Comedy", "Drama", "Physical Theatre", "Other"];
@@ -104,7 +104,6 @@ export function ProductionFields({ form, set, lists, logo }: {
             className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Custom colour" style={{ backgroundColor: "transparent" }} />
         </div>
       </F>
-      <F label="Show Report Email"><input type="email" className={inp} style={inpStyle} value={form.reportEmail} onChange={e => set({ reportEmail: e.target.value })} placeholder="reports@example.com" /></F>
       <F label="SharePoint Folder URL"><input type="url" className={inp} style={inpStyle} value={form.sharepointUrl} onChange={e => set({ sharepointUrl: e.target.value })} placeholder="https://..." /></F>
       <F label="Notes"><textarea rows={2} className={inp} style={inpStyle} value={form.notes} onChange={e => set({ notes: e.target.value })} /></F>
       <div>

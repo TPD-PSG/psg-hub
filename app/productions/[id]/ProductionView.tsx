@@ -39,7 +39,7 @@ function formFromProd(data: Production) {
     isTour: data.isTour ?? false,
     startDate: data.startDate ? data.startDate.slice(0, 10) : "",
     endDate: data.endDate ? data.endDate.slice(0, 10) : "",
-    status: data.status, announcementStatus: data.announcementStatus ?? "not_announced", internalStatus: data.internalStatus ?? "pencil", productionManager: data.productionManager ?? "", color: data.color ?? "", notes: data.notes ?? "", reportEmail: data.reportEmail ?? "", sharepointUrl: data.sharepointUrl ?? "", bdClientId: data.bdClientId ? String(data.bdClientId) : "",
+    status: data.status, announcementStatus: data.announcementStatus ?? "not_announced", internalStatus: data.internalStatus ?? "pencil", productionManager: data.productionManager ?? "", color: data.color ?? "", notes: data.notes ?? "", sharepointUrl: data.sharepointUrl ?? "", bdClientId: data.bdClientId ? String(data.bdClientId) : "",
     entityId: data.entityId ? String(data.entityId) : "",
   };
 }

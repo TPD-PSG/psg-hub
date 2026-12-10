@@ -1,5 +1,12 @@
 [
  {
+  "key": "show-report-email-removed",
+  "shippedAt": "2026-12-12T06:00:00Z",
+  "area": "Productions",
+  "title": "Show Report Email taken off the production form",
+  "summary": "The Show Report Email box is gone from New Production and Edit Production, and from the top of a show's Reports tab. Nothing used it: show reports go to reports@production-solutions.group and the Hub works out which show each one is for from the subject and who sent it. Any address already saved is kept."
+ },
+ {
   "key": "hs-policy",
   "shippedAt": "2026-12-12T05:00:00Z",
   "area": "safety",

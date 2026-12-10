@@ -69,7 +69,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       productionManager: body.productionManager || null,
       color: body.color || null,
       notes: body.notes || null,
-      reportEmail: body.reportEmail || null,
+      // Show Report Email left the form (10 Dec 2026: reports are matched by subject and sender, never this); only
+      // change it when a caller still sends it, so saving the form doesn't clear stored addresses
+      ...("reportEmail" in body ? { reportEmail: body.reportEmail || null } : {}),
       sharepointUrl: typeof body.sharepointUrl === "string" && /^https?:\/\//i.test(body.sharepointUrl.trim()) ? body.sharepointUrl.trim().slice(0, 1000) : null,
       haulageBudgetLineId,
       bdClientId,

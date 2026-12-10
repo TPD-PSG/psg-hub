@@ -18,6 +18,10 @@ export default () => run("new-production", async ({ db, users, login, results })
     const p = d.id && await db.production.findUnique({ where: { id: d.id } });
     ok(r.status === 201 && p.internalStatus === "confirmed" && p.productionManager === "Toby" && p.venueId === made.venue.id && p.bdClientId === made.bd.id && p.isTour === true, "the edit settings can be set when it's made");
     ok(p.color === "#10b981" && p.reportEmail === "reports@example.test" && p.sharepointUrl === "https://example.test/folder" && p.announcementStatus === "nda" && p.notes === "Up front", "…colour, report email, SharePoint folder and the rest too");
+    // Show Report Email left the Edit form (10 Dec 2026): saving the form without it keeps the stored address
+    const put = await a(`/api/productions/${p.id}`, { method: "PUT", body: JSON.stringify({ name: "NP test show", type: "Musical", status: "planning", notes: "Edited" }) });
+    const after = await db.production.findUnique({ where: { id: p.id } });
+    ok(put.ok && after.notes === "Edited" && after.reportEmail === "reports@example.test", "saving the Edit form without a report email keeps the stored one");
     ({ r, d } = await create(a, { name: "NP test plain" }));
     const plain = d.id && await db.production.findUnique({ where: { id: d.id } });
     ok(r.status === 201 && plain.internalStatus === "pencil" && !plain.isTour && plain.color === null && plain.venueId === null, "only a name is needed: pencilled, not touring, no colour");

@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  storageMapPlans         StorageMapPlan[]         @relation("StorageMapPlanBy")
   storageRunsSent         StorageRun[]             @relation("StorageRunBy")
   storageBookingsMade StorageBooking[] @relation("StorageBookingCreator")
   storageMoves            StorageMove[]            @relation("StorageMoveBy")
@@ -6637,4 +6638,21 @@ model StorageChargeLine {
 
   @@index([chargeId])
   @@index([bookingId])
+}
+
+// Storage (10 Dec 2026): a ground plan or aerial photo shown faintly behind one map area (Unit 2, the
+// yard), stretched to the area's box, so spaces can be dragged onto their real places.
+model StorageMapPlan {
+  id           Int      @id @default(autoincrement())
+  areaId       String   @unique // the MapArea id, e.g. "unit2"
+  name         String
+  mime         String
+  fileKey      String?
+  data         String? // base64 when there's no file store
+  width        Int // the image's own size, to give the area the plan's shape
+  height       Int
+  opacity      Float    @default(0.5)
+  uploadedById Int?
+  uploadedBy   User?    @relation("StorageMapPlanBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  updatedAt    DateTime @updatedAt
 }

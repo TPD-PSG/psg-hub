@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-ground-plans",
+  "shippedAt": "2026-12-11T04:00:00Z",
+  "area": "storage",
+  "title": "Storage: put a ground plan behind the site map",
+  "summary": "Admins can now put a ground plan or aerial photo behind Unit 2 or the yard on the Storage site map. Click Arrange the map, click the building or area, and upload a PNG, JPG or WebP image (for a PDF plan, save the page as an image first). It shows faintly behind the area, with a slider for how strongly it shows and a button to give the area the plan's own shape, so the bays, racking, cages and containers can be dragged onto their real places. Arrange the map now works on an empty map too, so the plan can go in first."
+ },
+ {
   "key": "storage-billing-run",
   "shippedAt": "2026-12-11T03:30:00Z",
   "area": "storage",

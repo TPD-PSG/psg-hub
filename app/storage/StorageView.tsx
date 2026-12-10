@@ -13,7 +13,8 @@ import {
   type MapArea, type SpaceRow,
 } from "@/lib/storageCore";
 
-export type StorageData = { spaces: SpaceRow[]; areas: MapArea[]; canEdit: boolean };
+export type MapPlan = { id: number; areaId: string; name: string; width: number; height: number; opacity: number; updatedAt: string };
+export type StorageData = { spaces: SpaceRow[]; areas: MapArea[]; plans?: MapPlan[]; canEdit: boolean };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -40,6 +41,7 @@ async function send(url: string, method: string, body?: unknown) {
 export default function StorageView({ initial }: { initial: StorageData }) {
   const [spaces, setSpaces] = useState(initial.spaces);
   const [areas, setAreas] = useState(initial.areas);
+  const [plans, setPlans] = useState(initial.plans ?? []);
   const [selId, setSelId] = useState<number | null>(initial.spaces[0]?.id ?? null);
   const [areaSel, setAreaSel] = useState<string | null>(null);
   const [arranging, setArranging] = useState(false);
@@ -201,6 +203,11 @@ export default function StorageView({ initial }: { initial: StorageData }) {
           border: edge, borderTop: a.kind === "fence" ? "2px solid #AEB7E0" : undefined, background: a.kind === "building" ? "#10185A" : "transparent",
           cursor: arranging ? "move" : "default", outline: chosen ? "2px dashed #fff" : undefined, pointerEvents: arranging ? "auto" : "none",
         }}>
+        {(() => { const pl = plans.find(x => x.areaId === a.id); return pl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a private plan served by our own route
+          <img src={`/api/storage/plans/${pl.id}?v=${encodeURIComponent(pl.updatedAt)}`} alt="" aria-hidden="true" draggable={false}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", opacity: pl.opacity, pointerEvents: "none" }} />
+        ) : null; })()}
         <span style={{ position: "absolute", left: 8, top: a.kind === "fence" ? 4 : 6, fontSize: 10, letterSpacing: a.kind === "fence" ? 0 : "0.2em", right: 8, lineHeight: 1.4, textTransform: a.kind === "fence" ? "none" : "uppercase", color: a.kind === "planned" ? "#F2C46B" : a.kind === "building" ? "#C9D2F0" : "#AEB7E0", whiteSpace: a.kind === "fence" ? "nowrap" : "normal", fontWeight: 700 }}>{a.label}</span>
         {chosen && <span onPointerDown={e => startDrag(e, "resize", a.id, a.x + a.w, a.y + a.h)} aria-hidden="true"
           style={{ position: "absolute", right: -6, bottom: -6, width: 12, height: 12, background: "#fff", cursor: "nwse-resize", touchAction: "none" }} />}
@@ -215,7 +222,7 @@ export default function StorageView({ initial }: { initial: StorageData }) {
           <h1 className="text-2xl font-bold text-white m-0">Storage</h1>
           <p className="text-sm m-0" style={muted}>The container yard and inside storage in Unit 2</p>
         </div>
-        {canEdit && spaces.length > 0 && (
+        {canEdit && (
           <button type="button" onClick={() => { setArranging(a => !a); setAreaSel(null); }} aria-pressed={arranging}
             className="px-4 py-2 rounded text-sm font-semibold" style={arranging ? { backgroundColor: "#C9D2F0", color: "#000C3B" } : { border: "1px solid #C9D2F0", color: "#C9D2F0" }}>
             {arranging ? "Done arranging" : "Arrange the map"}
@@ -245,7 +252,7 @@ export default function StorageView({ initial }: { initial: StorageData }) {
 
         {arranging && (
           <div className="flex flex-wrap items-center gap-2 text-xs p-2 rounded" style={{ background: "rgba(201,210,240,0.08)", color: "#C9D2F0" }}>
-            <span>Drag spaces, the building and the planned area into place. Arrow keys nudge the chosen space. Add:</span>
+            <span>Drag spaces, the building and the planned area into place; click the building or yard to put a ground plan behind it. Arrow keys nudge the chosen space. Add:</span>
             {KIND_LIST.map(k => <button key={k} type="button" disabled={busy} onClick={() => void addSpace(k, false)} className="px-2 py-1 rounded border" style={{ borderColor: "#C9D2F0" }}>+ {KINDS[k].label}</button>)}
             <button type="button" disabled={busy} onClick={() => void addSpace("container40", true)} className="px-2 py-1 rounded border" style={{ borderColor: "#F2C46B", color: "#F2C46B" }}>+ Planned 40ft plot</button>
             <button type="button" disabled={busy} onClick={() => void addSpace("container20", true)} className="px-2 py-1 rounded border" style={{ borderColor: "#F2C46B", color: "#F2C46B" }}>+ Planned 20ft plot</button>
@@ -260,7 +267,7 @@ export default function StorageView({ initial }: { initial: StorageData }) {
               <div aria-hidden="true" style={{ position: "absolute", inset: 0, backgroundImage: "linear-gradient(#141C55 1px, transparent 1px), linear-gradient(90deg, #141C55 1px, transparent 1px)", backgroundSize: "2% 3.2258%" }} />
               {areas.map(drawArea)}
               {grounds.map(drawSpace)}
-              {spaces.length === 0 && (
+              {spaces.length === 0 && !arranging && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center p-6">
                   <span className="font-bold text-white">No spaces on the map yet</span>
                   {canEdit ? (
@@ -275,7 +282,9 @@ export default function StorageView({ initial }: { initial: StorageData }) {
           </div>
 
           <aside className="rounded border p-4 flex flex-col gap-3" style={{ flex: "1 1 240px", minWidth: 240, background: "#070B33", borderColor: "#22307A" }} aria-live="polite">
-            {arranging && areaSel ? <AreaPanel key={areaSel} area={areas.find(a => a.id === areaSel)!} onSave={a => void saveAreas(areas.map(x => (x.id === a.id ? a : x)))} />
+            {arranging && areaSel ? <AreaPanel key={areaSel} area={areas.find(a => a.id === areaSel)!} plan={plans.find(p => p.areaId === areaSel) ?? null}
+                onPlan={(areaId, p) => setPlans(ps => [...ps.filter(x => x.areaId !== areaId), ...(p ? [p] : [])])}
+                onSave={a => void saveAreas(areas.map(x => (x.id === a.id ? a : x)))} />
               : sel ? <SpacePanel key={sel.id} s={sel} spaces={spaces} canEdit={canEdit} busy={busy} onSave={b => saveSpace(sel.id, b)} onRemove={() => void remove(sel)} onPick={setSelId} />
               : <span className="text-sm" style={muted}>{spaces.length ? "Click any space to see it." : "Spaces show here once they're on the map."}</span>}
           </aside>
@@ -391,14 +400,65 @@ function SpacePanel({ s, spaces, canEdit, busy, onSave, onRemove, onPick }: {
   );
 }
 
-function AreaPanel({ area, onSave }: { area: MapArea; onSave: (a: MapArea) => void }) {
+function AreaPanel({ area, plan, onSave, onPlan }: { area: MapArea; plan: MapPlan | null; onSave: (a: MapArea) => void; onPlan: (areaId: string, p: MapPlan | null) => void }) {
   const [label, setLabel] = useState(area.label);
+  const [opacity, setOpacity] = useState(plan?.opacity ?? 0.5);
+  const [busy, setBusy] = useState(false);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { await alertDialog("Upload the plan as a PNG, JPG or WebP image. For a PDF, save the page as an image first."); return; }
+    if (file.size > 10 * 1024 * 1024) { await alertDialog("The plan image must be under 10 MB."); return; }
+    setBusy(true);
+    try {
+      const dataUrl = await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(file); });
+      const size = await new Promise<{ w: number; h: number }>((ok, bad) => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = bad; i.src = dataUrl; });
+      const j = await send("/api/storage/plans", "POST", { areaId: area.id, dataUrl, name: file.name, width: size.w, height: size.h });
+      if (j?.plan) { onPlan(area.id, j.plan); setOpacity(j.plan.opacity); }
+    } catch { await alertDialog("That image couldn't be read."); }
+    finally { setBusy(false); }
+  }
+  async function saveOpacity(o: number) {
+    const j = await send("/api/storage/plans", "PATCH", { areaId: area.id, opacity: o });
+    if (j?.plan) onPlan(area.id, j.plan);
+  }
+  async function removePlan() {
+    if (!(await confirmDialog(`Take the plan away from behind ${area.label || "this area"}? The image is deleted; upload it again to put it back.`, { danger: true, confirmLabel: "Take it away" }))) return;
+    if (await send(`/api/storage/plans?areaId=${encodeURIComponent(area.id)}`, "DELETE")) onPlan(area.id, null);
+  }
+  // Give the area the plan's own shape (keeping its width), so nothing is stretched
+  function fitToPlan() {
+    if (!plan) return;
+    let w = area.w, h = Math.round(w * plan.height / plan.width);
+    if (area.y + h > MAP_H) { h = MAP_H - area.y; w = Math.round(h * plan.width / plan.height); }
+    if (area.x + w > MAP_W) { w = MAP_W - area.x; h = Math.round(w * plan.height / plan.width); }
+    onSave({ ...area, w, h });
+  }
+
   return (
     <>
       <span className={lbl} style={muted}>Map area</span>
       <label><span className={lbl} style={muted}>Label</span><input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} style={inp} /></label>
       <button type="button" disabled={label === area.label} onClick={() => onSave({ ...area, label })} className="px-3 py-2 rounded text-sm font-bold disabled:opacity-40" style={{ backgroundColor: "#C9D2F0", color: "#000C3B" }}>Save label</button>
       <span className="text-xs" style={muted}>Drag the area to move it; drag the white square at its corner to change its size.</span>
+      {area.kind !== "fence" && (
+        <div className="flex flex-col gap-2 pt-3 mt-1" style={{ borderTop: "1px solid #22307A" }}>
+          <span className={lbl} style={muted}>Ground plan behind it</span>
+          {plan && <span className="text-xs" style={{ color: "#C9D2F0", overflowWrap: "anywhere" }}>{plan.name} · {plan.width} × {plan.height}</span>}
+          <label className="text-xs" style={muted}>{plan ? "Replace it" : "Upload a plan or aerial photo (PNG, JPG or WebP)"}
+            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} className="text-sm mt-1 block" />
+          </label>
+          {busy && <span className="text-xs" style={muted}>Uploading…</span>}
+          {plan && (<>
+            <label className="text-xs" style={muted}>How strongly it shows: {Math.round(opacity * 100)}%
+              <input type="range" min={10} max={100} step={5} value={Math.round(opacity * 100)} onChange={e => setOpacity(Number(e.target.value) / 100)} onPointerUp={() => void saveOpacity(opacity)} onKeyUp={() => void saveOpacity(opacity)} className="w-full mt-1" aria-label="How strongly the plan shows" />
+            </label>
+            <button type="button" onClick={fitToPlan} className="px-3 py-2 rounded text-sm font-bold" style={{ border: "1px solid #C9D2F0", color: "#C9D2F0" }}>Give the area the plan&apos;s shape</button>
+            <button type="button" onClick={() => void removePlan()} className="px-3 py-2 rounded text-sm font-bold" style={{ border: "1px solid #F49AA8", color: "#F49AA8" }}>Take the plan away</button>
+            <span className="text-xs" style={muted}>The plan stretches to fill the area. Size the area to the building (or use the button above), then drag the bays, racking and cages onto it.</span>
+          </>)}
+        </div>
+      )}
     </>
   );
 }

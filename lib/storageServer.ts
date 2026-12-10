@@ -27,6 +27,9 @@ export async function mapAreas(): Promise<MapArea[]> {
   try { return parseAreas(JSON.parse(row.value)); } catch { return DEFAULT_AREAS; }
 }
 
+/** A ground plan behind a map area (10 Dec 2026). */
+export const PLAN_SELECT = { id: true, areaId: true, name: true, width: true, height: true, opacity: true, updatedAt: true } as const;
+
 export const SPACE_SELECT = {
   id: true, code: true, kind: true, x: true, y: true, turned: true, planned: true, outOfUse: true,
   outOfUseReason: true, notes: true, stackedOnId: true,

@@ -1,7 +1,7 @@
 // Storage, stage 1 (9 Dec 2026): every space with the map areas; admins add spaces (or the starting yard).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { allSpaces, inputError, mapAreas, SPACE_SELECT, storageAdmin, storageViewer } from "@/lib/storageServer";
+import { allSpaces, inputError, mapAreas, PLAN_SELECT, SPACE_SELECT, storageAdmin, storageViewer } from "@/lib/storageServer";
 import { clampPos, KINDS, MAP_W, nextCode, parseSpace, startingYard } from "@/lib/storageCore";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const v = await storageViewer();
   if ("error" in v) return v.error;
-  const [spaces, areas] = await Promise.all([allSpaces(), mapAreas()]);
-  return NextResponse.json({ spaces, areas, canEdit: v.canEdit });
+  const [spaces, areas, plans] = await Promise.all([allSpaces(), mapAreas(), prisma.storageMapPlan.findMany({ select: PLAN_SELECT })]);
+  return NextResponse.json({ spaces, areas, plans, canEdit: v.canEdit });
 }
 
 export async function POST(req: NextRequest) {

@@ -45,6 +45,8 @@ export default async function PlaceLabels({ params, searchParams }: { params: Pr
                   <strong className="text-2xl leading-tight break-words">{l.name}</strong>
                   <span className="text-sm font-bold" style={{ fontFamily: "ui-monospace, monospace" }}>{l.code}</span>
                 </div>
+                {/* eslint-disable-next-line @next/next/no-img-element -- the PSG logo */}
+                <img src="/psg-logo.png" alt="Production Solutions Group" className="ml-auto self-start w-16 h-auto shrink-0" />
               </div>
             ))}
           </div>

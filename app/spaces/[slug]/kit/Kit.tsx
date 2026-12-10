@@ -184,7 +184,13 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
               <ProductChecks productId={open.id} checks={open.checks ?? []} onSaved={() => openProduct(open.id)} />
               <ProductAccessories key={open.id} productId={open.id} productName={open.name} initial={open.accessories ?? []} products={data.products} usedBy={open.accessoryOf ?? []} onSaved={reload} />
 
-              <h3 className="font-bold text-sm">Units ({open.units.length})</h3>
+              <div className="flex gap-3 flex-wrap items-baseline">
+                <h3 className="font-bold text-sm">Units ({open.units.length})</h3>
+                {open.units.length > 0 && <>
+                  <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=kit`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print kit tags</a>
+                  <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=cable`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print cable flags</a>
+                </>}
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full" style={{ borderCollapse: "collapse" }}>
                   <thead><tr><th style={th}>Barcode</th><th style={th}>Status</th><th style={th}>Serial · place</th><th style={th}>{open.isCase ? "Holds" : "Case"}</th><th style={th}><span className="sr-only">Remove</span></th></tr></thead>

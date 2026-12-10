@@ -45,8 +45,12 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
         {labels.length === 0 && <p>No items picked.</p>}
         {labels.map(({ i, qr }) => (
           <div key={i.id} className="lbl" style={{ width: mm(150), height: mm(100), boxSizing: "border-box", border: `${mm(0.5)} solid #000C3B`, padding: mm(6), display: "grid", gridTemplateColumns: `${mm(52)} 1fr`, gap: mm(6), alignItems: "center", breakInside: "avoid" }}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- a QR code drawn on the server */}
-            {qr ? <img src={qr} alt={`QR code for ${i.code}`} style={{ width: mm(52), height: mm(52) }} /> : <span />}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: mm(4) }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- a QR code drawn on the server */}
+              {qr ? <img src={qr} alt={`QR code for ${i.code}`} style={{ width: mm(52), height: mm(52) }} /> : <span />}
+              {/* eslint-disable-next-line @next/next/no-img-element -- the PSG logo */}
+              <img src="/psg-logo.png" alt="Production Solutions Group" style={{ width: mm(40), height: "auto" }} />
+            </div>
             <div style={{ display: "flex", flexDirection: "column", gap: mm(1.5), minWidth: 0 }}>
               <strong style={{ fontSize: mm(11), lineHeight: 1, fontFamily: "monospace" }}>{i.code}</strong>
               <span style={{ fontSize: mm(4.6), fontWeight: 700 }}>{i.booking.client?.name ?? i.booking.contactName ?? i.booking.number}{i.booking.production ? ` · ${i.booking.production.name}` : ""}</span>

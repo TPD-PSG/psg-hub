@@ -48,6 +48,9 @@ export default async function LabelsPage({ params, searchParams }: { params: Pro
                 {/* The build's project logo */}
                 {/* eslint-disable-next-line @next/next/no-img-element -- our own API */}
                 {p.job?.logoUrl && <img src={p.job.logoUrl} alt="Project logo" className="ml-auto self-start w-20 h-20 shrink-0 object-contain" />}
+                {/* PSG's own spaces carry the PSG logo; a workshop's labels stay in its own look */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- the PSG logo */}
+                {space.kind && space.kind !== "workshop" && <img src="/psg-logo.png" alt="Production Solutions Group" className={`${p.job?.logoUrl ? "" : "ml-auto "}self-start w-16 h-auto shrink-0`} />}
               </div>
             ))}
           </div>

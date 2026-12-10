@@ -148,6 +148,15 @@ export default function Booking() {
           </>
         )}
 
+        {plan && (
+          <Card>
+            <Row icon="book-open" title="Crew info pack"
+              sub={(() => { const n = (people?.picks ?? []).filter((x) => ["confirmed", "sheet_sent", "times_confirmed"].includes(x.status)).length;
+                return n ? `Where to go, the schedule, who's on it · ${n} booked` : "Where to go, the schedule, who's on it"; })()}
+              onPress={() => router.push(`/booking/${id}/pack`)} />
+          </Card>
+        )}
+
         {canEdit && sendable.length > 0 && plan?.status !== "cancelled" && (
           <>
             <Label>Send</Label>

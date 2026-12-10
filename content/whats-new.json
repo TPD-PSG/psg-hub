@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-crew-info-pack",
+  "shippedAt": "2026-12-11T22:30:00Z",
+  "area": "hub",
+  "title": "PSG Hub phone app: send a crew info pack",
+  "summary": "A crew booking in the phone app now has its Crew info pack, as on the website: where to go and who to ask, the schedule, who's on it, hotels we've booked and kit. Change what to wear and the notes, save or share the PDF, and send it to the people you've confirmed. Each gets an email with the PDF and their link, and moves to Sheet sent."
+ },
+ {
   "key": "scenery-label-page-redesign",
   "shippedAt": "2026-12-11T22:00:00Z",
   "area": "TWS",

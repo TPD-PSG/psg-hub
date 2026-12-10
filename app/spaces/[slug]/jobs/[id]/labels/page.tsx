@@ -86,7 +86,9 @@ export default async function SceneryLabelsPage({ params, searchParams }: { para
   const tokens = await pieceTokens(pieces.map(p => p.id)); // each piece's no-login page: its drawings and safety certificates
   const labels = await Promise.all(pieces.map(async p => ({
     l: labelFor(job, { label: p.label, weightKg: p.pkg!.weightKg, weightNote: p.pkg!.weightNote, loadingPosition: p.pkg!.loadingPosition, trailer: p.pkg!.trailer, itemNumber: p.pkg!.itemNumber }), key: String(p.id),
-    qr: tokens.get(p.id) ? await QRCode.toDataURL(piecePublicUrl(base, tokens.get(p.id)!), { margin: 0, width: 300 }).catch(() => null) : null,
+    // Strong error correction so a scuffed or dirty label still scans: H (30% of the code can be lost) on A4, Q (25%)
+    // on the smaller 100 × 150 mm label so its squares stay big enough to read
+    qr: tokens.get(p.id) ? await QRCode.toDataURL(piecePublicUrl(base, tokens.get(p.id)!), { margin: 0, width: 400, errorCorrectionLevel: size === "a4" ? "H" : "Q" }).catch(() => null) : null,
   })));
   // A4 landscape is 297×210mm (287×200 inside a 5mm margin); 100×150mm scales the same layout down
   // (the small size scales by whichever of width or height is tighter: 146×96mm inside its margins)

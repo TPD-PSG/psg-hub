@@ -11,6 +11,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const item = await prisma.stockItem.findUnique({ where: { id: parseInt((await params).id) || 0 }, select: { code: true, entityId: true } });
   if (!item?.code) return new Response("Not found", { status: 404 });
   if (!(await canSeeCompanyRecord({ id: u.userId, role: u.role }, item.entityId))) return new Response("Not yours", { status: 403 });
-  const png = await QRCode.toBuffer(item.code, { type: "png", width: 360, margin: 1 });
+  const png = await QRCode.toBuffer(item.code, { type: "png", width: 360, margin: 1, errorCorrectionLevel: "Q" });
   return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=86400" } });
 }

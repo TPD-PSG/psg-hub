@@ -1,5 +1,12 @@
 [
  {
+  "key": "stronger-label-qr-codes",
+  "shippedAt": "2026-12-12T01:00:00Z",
+  "area": "TWS",
+  "title": "QR codes on labels still scan when scuffed",
+  "summary": "QR codes on printed labels now use stronger error correction, so they still scan with part of the code scuffed, dirty or taped over. Scenery labels on A4 use the strongest setting; 100 × 150 mm scenery labels, storage labels, stock, stored-piece and rental location labels use the next one down. The codes look a little busier but hold the same links, so labels already printed keep working. Cable labels are unchanged: their codes are tiny and sit under heat-shrink or a laminate."
+ },
+ {
   "key": "phone-app-supplier-search",
   "shippedAt": "2026-12-12T00:00:00Z",
   "area": "hub",

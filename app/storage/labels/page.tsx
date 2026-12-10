@@ -24,7 +24,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   }) : [];
   const h = await headers();
   const base = process.env.NEXTAUTH_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
-  const labels = await Promise.all(items.map(async i => ({ i, qr: await QRCode.toDataURL(`${base}/storage/items/${encodeURIComponent(i.code)}`, { margin: 0, width: 360 }).catch(() => null) })));
+  const labels = await Promise.all(items.map(async i => ({ i, qr: await QRCode.toDataURL(`${base}/storage/items/${encodeURIComponent(i.code)}`, { margin: 0, width: 360, errorCorrectionLevel: "Q" }).catch(() => null) })));
   // 150 × 100 mm label (landscape); A4 scales the same layout up to 287 × 191 mm
   const u = size === "a4" ? 1.9 : 1;
   const mm = (n: number) => `${(n * u).toFixed(2)}mm`;

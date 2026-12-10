@@ -8,6 +8,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!l) return new Response("Not found", { status: 404 });
   const a = await staffForEntity(l.site.entityId);
   if ("error" in a) return a.error;
-  const png = await QRCode.toBuffer(l.code, { type: "png", width: 360, margin: 1 });
+  const png = await QRCode.toBuffer(l.code, { type: "png", width: 360, margin: 1, errorCorrectionLevel: "Q" });
   return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=86400" } });
 }

@@ -1,5 +1,12 @@
 [
  {
+   "key": "planner-names-tidy",
+   "shippedAt": "2026-12-12T11:00:00Z",
+   "area": "business",
+   "title": "Resource planner: names no longer cut off",
+   "summary": "In the resource planner, each person's name and company now sit neatly on two lines, with nothing clipped. Company names are shortened, so \"Limited\" is dropped and \"tws\" shows as \"TWS\". Hover over a name to see it in full."
+ },
+ {
    "key": "hs-incidents-phones",
    "shippedAt": "2026-12-12T10:00:00Z",
    "area": "safety",

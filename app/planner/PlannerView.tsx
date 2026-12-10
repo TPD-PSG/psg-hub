@@ -18,6 +18,8 @@ const inp: React.CSSProperties = { padding: "6px 8px", border: "1px solid var(--
 const KIND_COLOR = { show: "#3b82f6", hire: "#f59e0b", crew: "#a78bfa", leave: "#34d399" } as const;
 const KIND_WORD = { show: "Show", hire: "Hire", crew: "Crew job", leave: "Leave" } as const;
 const NAME_W = 210, DAY_W = 34, LANE_H = 24;
+// "Production Solutions Group Limited" → "Production Solutions Group"; "tws" → "TWS". Full name stays in the tooltip.
+const shortSub = (s: string) => { const t = s.replace(/\s+(limited|ltd\.?)$/i, "").trim(); return /^[a-z]{2,4}$/.test(t) ? t.toUpperCase() : t; };
 const hex = (c: string | null | undefined, k: PlanItem["kind"]) => (c && /^#[0-9a-f]{6}$/i.test(c) && k !== "leave" ? c : KIND_COLOR[k]);
 const dayNum = (d: string) => Number(d.slice(8, 10));
 const wd = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
@@ -64,9 +66,9 @@ export default function PlannerView({ initial }: { initial: PlanData }) {
   const staffRows = rows.filter(r => !r.crew), crewRows = rows.filter(r => r.crew);
 
   const rowEl = (r: (typeof rows)[number]) => (
-    <div key={r.key} role="row" className="grid border-t" style={{ gridTemplateColumns: cols, gridTemplateRows: `repeat(${r.layout.lanes}, ${LANE_H}px)`, borderColor: "var(--psg-card-border)", rowGap: 2, paddingBlock: 3 }}>
-      <div role="rowheader" className="px-3 text-sm text-white truncate self-stretch flex flex-col justify-center sticky left-0 z-[2]" style={{ gridColumn: 1, gridRow: `1 / span ${r.layout.lanes}`, backgroundColor: "var(--psg-card-bg)", margin: "-3px 0" }} title={r.sub ? `${r.name} · ${r.sub}` : r.name}>
-        {r.name}{r.sub && <span className="block text-[11px] truncate" style={muted}>{r.sub}</span>}
+    <div key={r.key} role="row" className="grid border-t" style={{ gridTemplateColumns: cols, gridTemplateRows: `repeat(${r.layout.lanes}, minmax(${LANE_H}px, auto))`, borderColor: "var(--psg-card-border)", rowGap: 2, paddingBlock: 3 }}>
+      <div role="rowheader" className="px-3 py-1.5 text-sm text-white self-stretch flex flex-col justify-center gap-0.5 min-w-0 sticky left-0 z-[2]" style={{ gridColumn: 1, gridRow: `1 / span ${r.layout.lanes}`, backgroundColor: "var(--psg-card-bg)", margin: "-3px 0" }} title={r.sub ? `${r.name} · ${r.sub}` : r.name}>
+        <span className="block truncate leading-tight">{r.name}</span>{r.sub && <span className="block text-[11px] truncate leading-tight" style={muted}>{shortSub(r.sub)}</span>}
       </div>
       {d.days.map((day, i) => {
         const clash = r.layout.clash.includes(i);

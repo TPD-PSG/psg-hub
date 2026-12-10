@@ -36,7 +36,8 @@ export default function InvoiceList({ type, reloadKey, invStatuses, onChanged, c
     const s = sp.get("status");
     return s && /^(approval|unpaid|part|overdue|credit|void)$/.test(s) ? { ...NONE, status: s } : NONE;
   });
-  const [q, setQ] = useState(""); // what's typed; searched a moment after typing stops
+  // what's typed; searched a moment after typing stops. A link can start it (the Supplier register, 10 Dec 2026)
+  const [q, setQ] = useState(() => sp.get("q") ?? "");
   const [res, setRes] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
   const [entities, setEntities] = useState<{ id: number; name: string; archived?: boolean }[]>([]);

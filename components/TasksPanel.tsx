@@ -306,6 +306,8 @@ export default function TasksPanel({ productionId, initial }: Props) {
   const [users, setUsers] = useState<User[]>(initial?.users ?? []);
   const arrivedWithPage = useRef(!!initial && productionId === undefined);
   const [statusFilter, setStatusFilter] = useState("active");
+  // My tasks by show (10 Dec 2026): "all", "none" (company-wide) or a production id
+  const [showFilter, setShowFilter] = useState("all");
 
   // New-task form (modal — only for creating, not editing)
   const [showNewForm, setShowNewForm] = useState(false);
@@ -457,7 +459,16 @@ export default function TasksPanel({ productionId, initial }: Props) {
     await reloadTasks();
   }
 
-  const filtered = tasks.filter((t) => {
+  const mineShows = productionId === undefined
+    ? Array.from(new Map(tasks.filter(t => t.production?.id != null).map(t => [t.production!.id, t.production!.name ?? "Show"])).entries()).sort((a, b) => a[1].localeCompare(b[1]))
+    : [];
+  const hasCompanyWide = productionId === undefined && tasks.some(t => t.production?.id == null);
+  const showPicked = productionId === undefined && showFilter !== "all"
+    && (showFilter === "none" ? hasCompanyWide : mineShows.some(([id]) => String(id) === showFilter));
+  const scoped = showPicked ? tasks.filter(t => (showFilter === "none" ? t.production?.id == null : String(t.production?.id) === showFilter)) : tasks;
+  const showLabel = !showPicked ? null : showFilter === "none" ? "Company-wide" : mineShows.find(([id]) => String(id) === showFilter)?.[1] ?? null;
+
+  const filtered = scoped.filter((t) => {
     if (statusFilter === "active") return t.status !== "done";
     if (statusFilter === "done") return t.status === "done";
     if (statusFilter === "signoff") return t.status === "awaiting_signoff";
@@ -465,9 +476,9 @@ export default function TasksPanel({ productionId, initial }: Props) {
   });
 
   const counts = {
-    active: tasks.filter(t => t.status !== "done").length,
-    signoff: tasks.filter(t => t.status === "awaiting_signoff").length,
-    done: tasks.filter(t => t.status === "done").length,
+    active: scoped.filter(t => t.status !== "done").length,
+    signoff: scoped.filter(t => t.status === "awaiting_signoff").length,
+    done: scoped.filter(t => t.status === "done").length,
   };
 
   const groupedTasks: { label: string; tasks: Task[]; productionId: number | null }[] = [];
@@ -495,7 +506,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
     try {
       const mine = productionId === undefined;
       const prod = mine ? null : await fetch(`/api/productions/${productionId}`).then(r => (r.ok ? r.json() : null)).catch(() => null) as { name?: string; logoUrl?: string | null } | null;
-      const rows: TaskExportRow[] = tasks.map(t => ({
+      const rows: TaskExportRow[] = scoped.map(t => ({
         ...(mine ? { show: t.production?.name?.trim() || null } : {}),
         title: t.title, description: t.description, status: t.status, priority: t.priority, dueDate: t.dueDate,
         assignee: t.assigneeUser?.name ?? t.assigneeName ?? null, requiresSignoff: t.requiresSignoff,
@@ -503,7 +514,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
       }));
       const ex = await import("@/lib/exports");
       const name = mine ? (session?.user?.name ?? "My tasks") : (prod?.name ?? "Production");
-      const list = mine ? "My tasks" : activeListName;
+      const list = mine ? (showLabel ? `My tasks: ${showLabel}` : "My tasks") : activeListName;
       if (kind === "pdf") await ex.exportTaskListPDF(name, list, rows, prod?.logoUrl);
       else await ex.exportTaskListXLSX(name, list, rows);
     } catch { await alertDialog("Couldn't make the file. Try again."); }
@@ -587,7 +598,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
 
       {/* ── Status filter + Add Task ── */}
       <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap items-center">
           {[
             { key: "active", label: `Active (${counts.active})` },
             { key: "signoff", label: `Sign-off (${counts.signoff})` },
@@ -602,13 +613,21 @@ export default function TasksPanel({ productionId, initial }: Props) {
               {label}
             </button>
           ))}
+          {productionId === undefined && mineShows.length + (hasCompanyWide ? 1 : 0) > 1 && (
+            <select value={showPicked ? showFilter : "all"} onChange={e => setShowFilter(e.target.value)} aria-label="Show"
+              className="text-xs px-2 py-1.5 rounded-full border bg-transparent" style={{ borderColor: showPicked ? "var(--psg-blue)" : "var(--psg-card-border)", color: showPicked ? "white" : "var(--psg-muted)" }}>
+              <option value="all">Every show</option>
+              {mineShows.map(([id, name]) => <option key={id} value={String(id)}>{name}</option>)}
+              {hasCompanyWide && <option value="none">Company-wide</option>}
+            </select>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {(
             <>
-              <button type="button" onClick={() => void exportList("pdf")} disabled={exporting || !tasks.length} title={`Download ${productionId === undefined ? "my tasks" : activeListName} as a PDF`}
+              <button type="button" onClick={() => void exportList("pdf")} disabled={exporting || !scoped.length} title={`Download ${productionId === undefined ? "my tasks" : activeListName} as a PDF`}
                 className="text-xs px-3 py-2 rounded border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ PDF</button>
-              <button type="button" onClick={() => void exportList("xlsx")} disabled={exporting || !tasks.length} title={`Download ${productionId === undefined ? "my tasks" : activeListName} as a spreadsheet`}
+              <button type="button" onClick={() => void exportList("xlsx")} disabled={exporting || !scoped.length} title={`Download ${productionId === undefined ? "my tasks" : activeListName} as a spreadsheet`}
                 className="text-xs px-3 py-2 rounded border hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ XLSX</button>
             </>
           )}

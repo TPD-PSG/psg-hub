@@ -1,5 +1,19 @@
 [
  {
+  "key": "my-tasks-by-show",
+  "shippedAt": "2026-12-11T14:30:00Z",
+  "area": "tasks",
+  "title": "My tasks by show",
+  "summary": "When your tasks cover more than one show, My tasks has a show picker beside the status filters. Pick a show (or Company-wide) to see just those, and the PDF and XLSX downloads follow it."
+ },
+ {
+  "key": "supplier-spend-on-cards",
+  "shippedAt": "2026-12-11T13:30:00Z",
+  "area": "finance",
+  "title": "What we've spent with each supplier",
+  "summary": "For people with Finance, each card on the Supplier register shows what we've spent with that supplier in the last 12 months (purchase invoices net of VAT, less credit notes) and its purchase orders. The invoice count opens the Purchase invoices already searched for that supplier."
+ },
+ {
   "key": "calendar-month-pdf",
   "shippedAt": "2026-12-11T12:30:00Z",
   "area": "productions",

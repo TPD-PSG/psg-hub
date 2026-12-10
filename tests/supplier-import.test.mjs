@@ -1,6 +1,7 @@
 import { run } from "./lib.mjs";
 import { readSupplierCsv, planImport, nameKey } from "../lib/supplierImportCore.ts";
 import { lookAlikes } from "../lib/supplierName.ts";
+import { supplierSpend } from "../lib/supplierSpendCore.ts";
 
 // Supplier import from a Sage 50 supplier list (10 Dec 2026). Reads the CSV by its headings, shows what it
 // would add, then adds only new suppliers. Its own ZZ suppliers are removed at the end. Emails are example.test.
@@ -37,6 +38,10 @@ export default () => run("supplier-import", async ({ db, users, login, results }
   // ── Matching the register ───────────────────────────────────────────────
   ok(nameKey("Smith & Sons Ltd") === nameKey("smith and sons limited"), "names match ignoring Ltd/Limited, & and case");
   const reg = [{ id: 1, name: "Smith & Sons Ltd" }, { id: 2, name: "Other Co" }];
+  const sp = supplierSpend(reg,
+    [{ supplierId: 1, party: "x", netAmount: 100, kind: "invoice" }, { supplierId: null, party: "Smith and Sons Limited", netAmount: 50, kind: "invoice" }, { supplierId: null, party: "Smith & Sons", netAmount: 20, kind: "credit" }, { supplierId: null, party: "Nobody", netAmount: 999, kind: "invoice" }],
+    [{ supplierId: 2, supplierName: null, status: "approved", total: 40 }, { supplierId: 2, supplierName: null, status: "cancelled", total: 500 }, { supplierId: null, supplierName: "other co.", status: "draft", total: 7 }]);
+  ok(sp[1].invoices === 2 && sp[1].spent === 130 && sp[2].pos === 1 && sp[2].poValue === 40 && Object.keys(sp).length === 2, "spend counts linked and same-name invoices, takes off credit notes, skips cancelled and draft POs");
   ok(lookAlikes("smith and sons limited", reg).map(x => x.id).join() === "1" && lookAlikes("Smith & Sons", reg, 1).length === 0 && lookAlikes("Ltd", reg).length === 0, "adding by hand warns of a look-alike, but not about itself or a near-empty name");
   const plan = planImport(r.rows, [{ id: 1, name: "Somebody Else", accountRef: `ZZB${tag}` }]);
   ok(plan.add.length === 1 && plan.add[0].accountRef === `ZZA${tag}`, "new suppliers are kept to add");
@@ -88,6 +93,10 @@ export default () => run("supplier-import", async ({ db, users, login, results }
       ok(res.status === 200 && (await json(res)).updated === 1 && (await db.supplier.findUnique({ where: { id: made2.id } })).category === "transport", "staff with Suppliers can set the category of ticked suppliers");
       ok((await cat(m2, { ids: [made2.id], category: "nonsense" })).status === 400 && (await cat(m2, { ids: [], category: "other" })).status === 400, "it needs a real category and at least one supplier");
       ok((await cat(f, { ids: [made2.id], category: "other" })).status === 403, "freelancers can't");
+      ok((await f("/api/suppliers/spend")).status === 403 && (await m2("/api/suppliers/spend")).status === 403, "spend is only for people with Finance");
+      const adm = await login(users[3].email);
+      res = await adm("/api/suppliers/spend");
+      ok(res.status === 200 && typeof (await json(res)).spend === "object", "admins see spend");
     } finally { await db.user.update({ where: { id: member.id }, data: { permissions: keep } }); }
   } finally {
     await db.supplier.deleteMany({ where: { AND: [{ name: { startsWith: "ZZ Import " } }, { name: { contains: tag } }] } });

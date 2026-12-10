@@ -5,7 +5,8 @@ import { useSession } from "next-auth/react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import NominalSelect from "@/components/NominalSelect";
 import SupplierImport from "./SupplierImport";
-import { canEditSuppliers } from "@/lib/permissions";
+import { canEditSuppliers, financeLevel } from "@/lib/permissions";
+import Link from "next/link";
 import { lookAlikes } from "@/lib/supplierName";
 
 export type Supplier = {
@@ -55,6 +56,14 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
   const role = (session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.role ?? "member";
   // Add, edit and import: admins and staff with the Suppliers tick (10 Dec 2026); delete stays admin-only
   const canEdit = canEditSuppliers(role, (session?.user as { permissions?: string | null } | undefined)?.permissions);
+  // What we've spent with each one over the last 12 months (10 Dec 2026): people with Finance only
+  const seesSpend = !!session && financeLevel(role, (session?.user as { permissions?: string | null } | undefined)?.permissions) !== null;
+  const [spend, setSpend] = useState<Record<number, { invoices: number; spent: number; pos: number; poValue: number }> | null>(null);
+  useEffect(() => {
+    if (!seesSpend) return;
+    fetch("/api/suppliers/spend").then(r => (r.ok ? r.json() : null)).then(j => { if (j?.spend) setSpend(j.spend); }).catch(() => {});
+  }, [seesSpend]);
+  const gbp = (n: number) => "£" + n.toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
   const [suppliers, setSuppliers] = useState<Supplier[]>(initial ?? []);
   const [catFilter, setCatFilter] = useState("all");
@@ -344,6 +353,21 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
               {s.notes && (
                 <p className="text-xs pt-2 border-t" style={{ color: "var(--psg-muted)", borderColor: "var(--psg-card-border)" }}>{s.notes}</p>
               )}
+
+              {seesSpend && spend && (() => {
+                const x = spend[s.id];
+                return (
+                  <div className="text-xs pt-2 border-t flex flex-wrap items-center gap-x-3 gap-y-1" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }} title="Last 12 months: purchase invoices net of VAT, less credit notes; POs not counting drafts or cancelled">
+                    {x && (x.invoices > 0 || x.pos > 0) ? (
+                      <>
+                        <span><span className="text-white font-medium">{gbp(x.spent)}</span> spent in 12 months</span>
+                        <Link href={`/finance?tab=purchase&q=${encodeURIComponent(s.name)}`} className="underline hover:text-white">{x.invoices} invoice{x.invoices === 1 ? "" : "s"}</Link>
+                        {x.pos > 0 && <span>{x.pos} PO{x.pos === 1 ? "" : "s"} ({gbp(x.poValue)})</span>}
+                      </>
+                    ) : <span>Nothing spent in the last 12 months</span>}
+                  </div>
+                );
+              })()}
             </div>
           ))}
         </div>

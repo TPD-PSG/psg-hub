@@ -1,7 +1,7 @@
 // Kit labels for rental units (10 Dec 2026), one label per unit, in two sizes for a label printer:
 //   kit   – 50 × 25 mm asset tag for cases, fixtures and kit
-//   cable – 75 × 25 mm cable flag: wraps once round the cable and sticks back to itself, so the
-//           two 25 mm ends make a flat flag (QR one side, name and barcode the other)
+//   cable – 60 × 20 mm cable wrap: goes round the cable and is sealed under clear heat-shrink; the
+//           QR, code and name repeat three times round it so one always faces you
 // ?product=<id> for every unit of a product, or ?units=1,2,3; &size=kit|cable. The QR holds the unit's
 // barcode, which the Hub's scanner and Kit search read. PSG logo on both.
 import Link from "next/link";
@@ -13,7 +13,7 @@ import { muted, pageHeader } from "@/lib/twsUi";
 
 export const metadata = { title: "Kit labels" };
 
-const SIZES = { kit: "Kit tag, 50 × 25 mm", cable: "Cable flag, 75 × 25 mm" } as const;
+const SIZES = { kit: "Kit tag, 50 × 25 mm", cable: "Cable wrap, 60 × 20 mm (under clear heat-shrink)" } as const;
 type Size = keyof typeof SIZES;
 const INK = "#000C3B";
 
@@ -34,23 +34,23 @@ function KitTag({ l }: { l: L }) {
   );
 }
 
-function CableFlag({ l }: { l: L }) {
-  // 75 mm long: 25 mm flag face (QR) · 25 mm that wraps the cable · 25 mm flag face (logo, name, code)
-  const face: React.CSSProperties = { width: "25mm", height: "25mm", boxSizing: "border-box", padding: "1.2mm", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "0.6mm", overflow: "hidden" };
+function CableWrap({ l }: { l: L }) {
+  // 60 mm round the cable × 20 mm along it, under clear heat-shrink. A QR curved round a thin cable
+  // won't scan, so the QR, code and name repeat three times round the wrap (one always faces you),
+  // with the PSG logo in a fourth panel. On thinner cables the wrap overlaps itself, which is fine.
   return (
-    <div className="kit-lbl" style={{ width: "75mm", height: "25mm", boxSizing: "border-box", display: "flex", background: "#fff", color: INK, fontFamily: "Arial, Helvetica, sans-serif", border: "0.3mm solid #ccc" }}>
-      <div style={face}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- a QR code drawn on the server */}
-        {l.qr && <img src={l.qr} alt={`QR code for ${l.barcode}`} style={{ width: "22mm", height: "22mm" }} />}
-      </div>
-      <div style={{ ...face, borderLeft: "0.3mm dashed #bbb", borderRight: "0.3mm dashed #bbb" }}>
-        <span style={{ fontSize: "2mm", color: "#888", textAlign: "center", lineHeight: 1.3 }}>wraps round<br />the cable</span>
-      </div>
-      <div style={{ ...face, alignItems: "flex-start", textAlign: "left" }}>
+    <div className="kit-lbl" style={{ width: "60mm", height: "20mm", boxSizing: "border-box", display: "flex", background: "#fff", color: INK, fontFamily: "Arial, Helvetica, sans-serif", border: "0.3mm solid #ccc", overflow: "hidden" }}>
+      {[0, 1, 2].map(n => (
+        <div key={n} style={{ width: "15mm", height: "20mm", boxSizing: "border-box", padding: "1mm 0.8mm", display: "flex", flexDirection: "column", alignItems: "center", gap: "0.5mm", overflow: "hidden", borderLeft: n ? "0.2mm dotted #ccc" : undefined }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a QR code drawn on the server */}
+          {l.qr && <img src={l.qr} alt={n ? "" : `QR code for ${l.barcode}`} style={{ width: "10mm", height: "10mm" }} />}
+          <span style={{ fontSize: "2mm", fontWeight: 800, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{l.barcode}</span>
+          <span style={{ fontSize: "1.7mm", fontWeight: 700, lineHeight: 1.1, textAlign: "center", overflowWrap: "anywhere", maxHeight: "3.8mm", overflow: "hidden" }}>{l.name}</span>
+        </div>
+      ))}
+      <div style={{ width: "15mm", height: "20mm", boxSizing: "border-box", padding: "1mm", display: "flex", alignItems: "center", justifyContent: "center", borderLeft: "0.2mm dotted #ccc" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the PSG logo */}
-        <img src="/psg-logo.png" alt="Production Solutions Group" style={{ height: "6mm", width: "auto" }} />
-        <strong style={{ fontSize: "2.6mm", lineHeight: 1.1, overflowWrap: "anywhere", maxHeight: "8.6mm", overflow: "hidden" }}>{l.name}</strong>
-        <span style={{ fontSize: "2.7mm", fontWeight: 800, fontFamily: "ui-monospace, monospace", overflowWrap: "anywhere" }}>{l.barcode}</span>
+        <img src="/psg-logo.png" alt="Production Solutions Group" style={{ width: "12.5mm", height: "auto" }} />
       </div>
     </div>
   );
@@ -75,7 +75,7 @@ export default async function KitLabels({ params, searchParams }: { params: Prom
   const product = productId ? units[0]?.product.name : null;
   return (
     <>
-      <style>{`@media print { @page { size: ${size === "cable" ? "75mm 25mm" : "50mm 25mm"}; margin: 0; } body { background: #fff !important; } .kit-sheet { padding: 0 !important; gap: 0 !important; } .kit-lbl { border: 0 !important; break-after: page; } .kit-lbl:last-child { break-after: auto; } }`}</style>
+      <style>{`@media print { @page { size: ${size === "cable" ? "60mm 20mm" : "50mm 25mm"}; margin: 0; } body { background: #fff !important; } .kit-sheet { padding: 0 !important; gap: 0 !important; } .kit-lbl { border: 0 !important; break-after: page; } .kit-lbl:last-child { break-after: auto; } }`}</style>
       <header style={pageHeader} className="px-4 sm:px-10 pt-5 pb-6 flex flex-col gap-2 print:hidden">
         <div className="text-[13px]" style={muted}><Link href={`/spaces/${slug}`} style={{ color: "var(--tws-accent-ink)" }}>{space.name}</Link> › <Link href={`/spaces/${slug}/kit${productId ? `?product=${productId}` : ""}`} style={{ color: "var(--tws-accent-ink)" }}>Kit</Link> › Labels</div>
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Kit labels{product ? `: ${product}` : ""}</h1>
@@ -87,7 +87,7 @@ export default async function KitLabels({ params, searchParams }: { params: Prom
       </header>
       <div className="kit-sheet px-4 sm:px-10 py-6 flex flex-wrap gap-4 print:p-0" style={{ overflowX: "auto" }}>
         {labels.length === 0 ? <p className="text-sm" style={muted}>No units to label.</p>
-          : labels.map(l => size === "cable" ? <CableFlag key={l.id} l={l} /> : <KitTag key={l.id} l={l} />)}
+          : labels.map(l => size === "cable" ? <CableWrap key={l.id} l={l} /> : <KitTag key={l.id} l={l} />)}
       </div>
     </>
   );

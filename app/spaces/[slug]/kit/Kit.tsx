@@ -188,7 +188,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
                 <h3 className="font-bold text-sm">Units ({open.units.length})</h3>
                 {open.units.length > 0 && <>
                   <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=kit`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print kit tags</a>
-                  <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=cable`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print cable flags</a>
+                  <a href={`/spaces/${space.slug}/kit/labels?product=${open.id}&size=cable`} className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Print cable wraps</a>
                 </>}
               </div>
               <div className="overflow-x-auto">

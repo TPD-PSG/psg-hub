@@ -1,0 +1,74 @@
+import { run } from "./lib.mjs";
+import { readSupplierCsv, planImport, nameKey } from "../lib/supplierImportCore.ts";
+
+// Supplier import from a Sage 50 supplier list (10 Dec 2026). Reads the CSV by its headings, shows what it
+// would add, then adds only new suppliers. Its own ZZ suppliers are removed at the end. Emails are example.test.
+export default () => run("supplier-import", async ({ db, users, login, results }) => {
+  const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
+  const [freelancer, , member, admin] = users;
+  const json = r => r.json().catch(() => ({}));
+  const tag = Date.now().toString(36).toUpperCase().slice(-5);
+
+  // ── Reading the file ────────────────────────────────────────────────────
+  const sage = [
+    `"Account Reference","Account Name","Street1","Street2","Town","County","Post Code","Contact Name","Telephone","E-mail","Payment Due Days","Default Nominal Code","VAT Number","Balance"`,
+    `"ZZA${tag}","ZZ Import Timber ${tag} Ltd","Unit 4","Mill Lane","Stoke-on-Trent","Staffordshire","ST1 1AA","Sam Jones","01782 000000","sales@zz-timber.example.test","30","5000","GB123456789","120.50"`,
+    `"ZZB${tag}","ZZ Import Lighting ${tag}","","","","","","","","not-an-email","45 days","99999999","",""`,
+    `"","","","","","","","","","","","","",""`,
+    `"ZZC${tag}","  ","","","","","","","","","","","",""`,
+    `"ZZD${tag}","ZZ Import Timber ${tag} Limited","","","","","","","","","","","",""`,
+  ].join("\r\n");
+  const r = readSupplierCsv(sage);
+  ok(!("error" in r) && r.rows.length === 3, "reads a Sage supplier list by its headings, skipping blank lines");
+  const t = r.rows[0];
+  ok(t.name === `ZZ Import Timber ${tag} Ltd` && t.accountRef === `ZZA${tag}` && t.contactName === "Sam Jones" && t.phone === "01782 000000", "name, Sage code, contact and phone come across");
+  ok(t.address === "Unit 4\nMill Lane\nStoke-on-Trent\nStaffordshire\nST1 1AA", "the address lines are joined in order");
+  ok(t.email === "sales@zz-timber.example.test" && r.rows[1].email === null, "a good email is kept; a bad one is left off");
+  ok(t.paymentTermsDays === 30 && r.rows[1].paymentTermsDays === 45, "payment terms read as days, even written '45 days'");
+  ok(t.nominal === "5000" && t.notes === "VAT number: GB123456789", "default nominal kept; VAT number goes in the notes");
+  ok(r.skipped.length === 1 && r.skipped[0].line === 4 && r.skipped[0].why === "No name", "a row with no name is skipped, with its row number (blank lines aren't counted)");
+  ok(r.unused.includes("Balance"), "columns it doesn't use are listed");
+  ok("error" in readSupplierCsv(`"Telephone","Email"\n"1","a@b.example.test"`), "a file with no name column is refused");
+  ok("error" in readSupplierCsv(`"Account Name"`), "a file with only headings is refused");
+  ok(readSupplierCsv(`Name,Phone\nZZ Plain,0123`).rows?.[0]?.name === "ZZ Plain", "a plain spreadsheet with a Name column works too");
+  ok(readSupplierCsv(`"Account Reference","Account Name"\n"TOOLONGCODE1","ZZ X"`).rows[0].accountRef === null, "a code longer than Sage's 8 characters is left off");
+
+  // ── Matching the register ───────────────────────────────────────────────
+  ok(nameKey("Smith & Sons Ltd") === nameKey("smith and sons limited"), "names match ignoring Ltd/Limited, & and case");
+  const plan = planImport(r.rows, [{ id: 1, name: "Somebody Else", accountRef: `ZZB${tag}` }]);
+  ok(plan.add.length === 1 && plan.add[0].accountRef === `ZZA${tag}`, "new suppliers are kept to add");
+  ok(plan.already.some(a => a.by === "code" && a.name.startsWith("ZZ Import Lighting")), "one with the same Sage code is already in the register");
+  ok(plan.repeats.length === 1 && plan.repeats[0].line === 5, "the same supplier twice in the file is only added once");
+
+  // ── The route ───────────────────────────────────────────────────────────
+  const a = await login(admin.email), f = await login(freelancer.email);
+  const post = (who, body) => who("/api/suppliers/import", { method: "POST", body: JSON.stringify(body) });
+  const existing = await db.supplier.create({ data: { name: `ZZ Import Lighting ${tag}`, category: "other" } });
+  try {
+    ok((await post(f, { csv: sage })).status === 403, "freelancers can't import suppliers");
+    ok((await post(a, { csv: "" })).status === 400, "no file, nothing done");
+    const before = await db.supplier.count();
+    const dry = await json(await post(a, { csv: sage }));
+    ok(dry.add?.length === 1 && dry.already?.length === 1 && dry.repeats?.length === 1 && dry.skipped?.length === 1, "first it only shows what it would do");
+    ok((await db.supplier.count()) === before, "...and changes nothing");
+    ok(dry.already[0].by === "name", "a supplier already in the register by name is found");
+    const done = await json(await post(a, { csv: sage, apply: true }));
+    const made = await db.supplier.findFirst({ where: { accountRef: `ZZA${tag}` } });
+    ok(done.added === 1 && made?.name === `ZZ Import Timber ${tag} Ltd` && made.paymentTermsDays === 30 && made.email === "sales@zz-timber.example.test", "adding creates the new supplier with its details");
+    ok((await db.supplier.count()) === before + 1, "only the new one is added");
+    ok((await db.supplier.findUnique({ where: { id: existing.id } })).accountRef === null, "the one already in the register is left as it was");
+    const again = await json(await post(a, { csv: sage }));
+    ok(again.add?.length === 0 && again.already?.length === 3 && again.repeats?.length === 0, "importing the same file again adds nothing");
+
+    // A member with Suppliers but without Finance: account codes are left off
+    const keep = (await db.user.findUnique({ where: { id: member.id } })).permissions;
+    await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ modules: ["suppliers"], allProductions: true }) } });
+    try {
+      const m2 = await login(member.email);
+      const d2 = await json(await post(m2, { csv: `"Account Reference","Account Name"\n"ZZE${tag}","ZZ Import Paint ${tag}"` }));
+      ok(d2.add?.length === 1 && d2.add[0].accountRef === null && d2.codesLeftOff === true, "without Finance, Sage codes are left off and it says so");
+    } finally { await db.user.update({ where: { id: member.id }, data: { permissions: keep } }); }
+  } finally {
+    await db.supplier.deleteMany({ where: { AND: [{ name: { startsWith: "ZZ Import " } }, { name: { contains: tag } }] } });
+  }
+});

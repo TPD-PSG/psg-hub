@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import NominalSelect from "@/components/NominalSelect";
+import SupplierImport from "./SupplierImport";
 
 export type Supplier = {
   id: number; name: string; category: string;
@@ -57,6 +58,7 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<Omit<Supplier, "id">>(BLANK);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false); // Sage import (10 Dec 2026)
 
   async function load() {
     const r = await fetch("/api/suppliers");
@@ -122,12 +124,19 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
           <h1 className="text-2xl font-bold text-white">Supplier Register</h1>
           <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>{suppliers.length} supplier{suppliers.length !== 1 ? "s" : ""} on record</p>
         </div>
-        {role === "admin" && !adding && !editing && (
-          <button onClick={startAdd} className="px-4 py-2 rounded-lg text-sm font-medium text-white hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>
-            + Add Supplier
-          </button>
+        {role === "admin" && !adding && !editing && !importing && (
+          <div className="flex items-center gap-2">
+            <button onClick={() => setImporting(true)} className="px-4 py-2 rounded-lg text-sm font-medium border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "white" }}>
+              Import from Sage
+            </button>
+            <button onClick={startAdd} className="px-4 py-2 rounded-lg text-sm font-medium text-white hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>
+              + Add Supplier
+            </button>
+          </div>
         )}
       </div>
+
+      {importing && <SupplierImport onClose={() => setImporting(false)} onDone={() => void load()} />}
 
       {/* Add / Edit form */}
       {(adding || editing) && (

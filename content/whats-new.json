@@ -1,5 +1,12 @@
 [
  {
+  "key": "supplier-import-sage",
+  "shippedAt": "2026-12-11T08:30:00Z",
+  "area": "finance",
+  "title": "Import suppliers from Sage",
+  "summary": "On the Supplier register, Import from Sage takes the supplier list exported from Sage 50 as a CSV. It shows what it will add first, then adds only new suppliers with their contact, address, payment terms, default nominal and Sage account code (codes only for people with Finance). Suppliers already in the register, by Sage code or by name, are left as they are."
+ },
+ {
   "key": "my-tasks-export-perf-calendar-pdf",
   "shippedAt": "2026-12-11T07:30:00Z",
   "area": "productions",

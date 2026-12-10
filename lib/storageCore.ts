@@ -126,12 +126,15 @@ export function parseSpace(body: Record<string, unknown>, creating: boolean) {
 // ── Map areas: the building, the planned area and labels drawn behind the spaces ──────────────────
 export type MapArea = { id: string; label: string; kind: "building" | "planned" | "zone" | "fence"; x: number; y: number; w: number; h: number };
 export const AREAS_KEY = "storage.mapAreas";
+// Laid out from the site outline (10 Dec 2026): yard at the top, access road, parking, Unit 2 as a
+// full-width strip, rear yard at the back. The outline drawn at 0.8 scale on the left; planned plots to the right.
 export const DEFAULT_AREAS: MapArea[] = [
-  { id: "unit2", label: "Unit 2 · inside storage", kind: "building", x: 40, y: 40, w: 380, h: 240 },
-  { id: "yard", label: "Yard · containers", kind: "zone", x: 40, y: 330, w: 560, h: 240 },
-  { id: "planned", label: "Planned · room for about 20 more", kind: "planned", x: 770, y: 40, w: 190, h: 530 },
-  { id: "loading", label: "Loading area", kind: "zone", x: 460, y: 40, w: 180, h: 140 },
-  { id: "fence", label: "Fence", kind: "fence", x: 40, y: 590, w: 700, h: 2 },
+  { id: "yard", label: "Yard · containers", kind: "zone", x: 10, y: 6, w: 544, h: 204 },
+  { id: "road", label: "Access road", kind: "zone", x: 10, y: 210, w: 544, h: 27 },
+  { id: "parking", label: "Parking", kind: "zone", x: 434, y: 246, w: 104, h: 40 },
+  { id: "unit2", label: "Unit 2 · inside storage", kind: "building", x: 10, y: 291, w: 544, h: 187 },
+  { id: "rear", label: "Rear yard", kind: "zone", x: 10, y: 478, w: 544, h: 136 },
+  { id: "planned", label: "Planned · room for about 20 more", kind: "planned", x: 590, y: 6, w: 200, h: 608 },
 ];
 
 export function parseAreas(v: unknown): MapArea[] {
@@ -157,6 +160,10 @@ export function startingYard(): { code: string; kind: Kind; x: number; y: number
     { code: "C01", kind: "container40" }, { code: "C02", kind: "container40" }, { code: "C03", kind: "container40" },
     { code: "C04", kind: "container20" }, { code: "C05", kind: "container20" }, { code: "C06", kind: "container20" }, { code: "C07", kind: "container20" },
   ];
-  let x = 56; // 754 units wide with 8 between, clear of the planned area
-  return list.map(s => { const at = { ...s, x, y: 420 }; x += KINDS[s.kind].w + 8; return at; });
+  // Two rows in the yard: the 40fts, then the 20fts, clear of the planned area
+  let x = 30, row = 0;
+  return list.map(s => {
+    if (row === 0 && s.kind === "container20") { row = 1; x = 30; }
+    const at = { ...s, x, y: row ? 110 : 50 }; x += KINDS[s.kind].w + 8; return at;
+  });
 }

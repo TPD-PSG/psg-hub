@@ -34,7 +34,7 @@ export default () => run("storage", async ({ db, users, login, results }) => {
   const big = parseAreas([{ id: "x", label: "Huge", kind: "zone", x: -50, y: 9999, w: 99999, h: 10 }])[0];
   ok(big.x === 0 && big.w === MAP_W && big.y === MAP_H - 10, "map areas are kept on the map");
   const yard = startingYard();
-  ok(yard.length === 7 && yard.filter(s => s.kind === "container20").length === 4 && yard.filter(s => s.kind === "container40").length === 3 && Math.max(...yard.map(s => s.x + KINDS[s.kind].w)) < 770, "the starting yard: 4 × 20ft and 3 × 40ft in a row, clear of the planned area");
+  ok(yard.length === 7 && yard.filter(s => s.kind === "container20").length === 4 && yard.filter(s => s.kind === "container40").length === 3 && Math.max(...yard.map(s => s.x + KINDS[s.kind].w)) < 554 && Math.max(...yard.map(s => s.y + KINDS[s.kind].h)) < 210, "the starting yard: 4 × 20ft and 3 × 40ft in two rows, inside the yard");
 
   // ── The API ─────────────────────────────────────────────────────────────
   const A = await login(admin.email), M = await login(member.email), F = await login(freelancer.email), C = await login(client.email);

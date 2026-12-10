@@ -9,7 +9,7 @@ import Link from "next/link";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import StorageTabs from "./StorageTabs";
 import {
-  footprint, isContainer, KIND_LIST, KINDS, MAP_H, MAP_W, stackProblem, statusOf, tierOf,
+  DEFAULT_AREAS, footprint, isContainer, KIND_LIST, KINDS, MAP_H, MAP_W, stackProblem, statusOf, tierOf,
   type MapArea, type SpaceRow,
 } from "@/lib/storageCore";
 
@@ -116,6 +116,12 @@ export default function StorageView({ initial }: { initial: StorageData }) {
     else { const fresh = await fetch("/api/storage/spaces").then(r => r.json()).catch(() => null); if (fresh?.spaces) setSpaces(fresh.spaces); }
     return !!json;
   }
+  // Put the building, yard, road, parking and planned area back to the site layout (spaces stay where they are)
+  async function applySiteLayout() {
+    if (!(await confirmDialog("Lay the map's areas out like the site: yard at the top, access road, parking, Unit 2 as a full-width strip and the rear yard behind it, with the planned plots on the right. Areas you've added or renamed go back to these. Spaces don't move, so drag them into place afterwards.", { confirmLabel: "Use the site layout" }))) return;
+    await saveAreas(DEFAULT_AREAS.map(a => ({ ...a })));
+  }
+
   async function saveAreas(next: MapArea[]) {
     const json = await send("/api/storage/areas", "PUT", { areas: next });
     if (json?.areas) setAreas(json.areas);
@@ -256,6 +262,7 @@ export default function StorageView({ initial }: { initial: StorageData }) {
             {KIND_LIST.map(k => <button key={k} type="button" disabled={busy} onClick={() => void addSpace(k, false)} className="px-2 py-1 rounded border" style={{ borderColor: "#C9D2F0" }}>+ {KINDS[k].label}</button>)}
             <button type="button" disabled={busy} onClick={() => void addSpace("container40", true)} className="px-2 py-1 rounded border" style={{ borderColor: "#F2C46B", color: "#F2C46B" }}>+ Planned 40ft plot</button>
             <button type="button" disabled={busy} onClick={() => void addSpace("container20", true)} className="px-2 py-1 rounded border" style={{ borderColor: "#F2C46B", color: "#F2C46B" }}>+ Planned 20ft plot</button>
+            <button type="button" disabled={busy} onClick={() => void applySiteLayout()} className="px-2 py-1 rounded border" style={{ borderColor: "#C9D2F0" }}>Use the site layout</button>
           </div>
         )}
 

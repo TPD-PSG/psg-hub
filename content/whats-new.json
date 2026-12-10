@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-site-layout",
+  "shippedAt": "2026-12-11T04:30:00Z",
+  "area": "storage",
+  "title": "Storage: the site map laid out like the real site",
+  "summary": "The Storage site map now follows the site outline: the yard at the top, the access road, parking, Unit 2 as a full-width strip and the rear yard behind it, with the planned plots on the right. On a map that's already set up, click Arrange the map and then Use the site layout to move the areas; spaces stay where they are, so drag them into place afterwards. The 7 starting containers now go in two rows in the yard."
+ },
+ {
   "key": "storage-ground-plans",
   "shippedAt": "2026-12-11T04:00:00Z",
   "area": "storage",

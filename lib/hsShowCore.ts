@@ -41,10 +41,12 @@ export function packStatus(p: PackSignoff): PackStatus {
 }
 
 export type PackRa = RaForChecks & { ref: string; status: string };
-/** What stops the production manager marking it written: at least one RA, every RA complete (the RA editor's own checks), and every method statement complete. */
-export function writeProblems(ras: PackRa[], bands: Bands = DEFAULT_BANDS, methods: { number: number; title: string; steps: MsStep[]; raIds: number[]; ppe: string | null }[] = []): string[] {
+/** What stops the production manager marking it written: at least one RA, every RA complete (the RA editor's own checks), and every method statement complete.
+ *  With an outside consultant (consultantFiles not null) their uploaded RAMS stand in for the RAs: at least one file, and any RAs added in the Hub still complete. */
+export function writeProblems(ras: PackRa[], bands: Bands = DEFAULT_BANDS, methods: { number: number; title: string; steps: MsStep[]; raIds: number[]; ppe: string | null }[] = [], consultantFiles: number | null = null): string[] {
   const live = ras.filter(r => r.status !== "archived");
-  if (!live.length) return ["Add at least one risk assessment"];
+  if (consultantFiles != null && consultantFiles < 1) return ["Upload the consultant's RAMS"];
+  if (consultantFiles == null && !live.length) return ["Add at least one risk assessment"];
   const out: string[] = [];
   // Method statements must be complete too (their own sign-off runs alongside)
   for (const m of methods) { const p = msProblems(m); if (p.length) out.push(`MS ${m.number} ${m.title}: ${p[0]}`); }
@@ -90,4 +92,52 @@ export function msProblems(ms: { title: string; steps: MsStep[]; raIds: number[]
   if (!ms.raIds.length) out.push("Link the risk assessments it follows");
   if (!ms.ppe?.trim()) out.push("Say what PPE is needed");
   return out;
+}
+
+// ── Part 2: venues, sending, and read and sign (board 10) ──
+export type VenueRams = "not_asked" | "asked" | "received";
+export const VENUE_RAMS_LABEL: Record<VenueRams, string> = { not_asked: "Not asked", asked: "Asked", received: "Received" };
+/** Where a venue's own RAMS are up to. */
+export const venueRams = (v: { askedAt: Date | string | null; receivedAt: Date | string | null }): VenueRams => (v.receivedAt ? "received" : v.askedAt ? "asked" : "not_asked");
+
+export type VenueSent = "not_sent" | "sent" | "resend";
+/** Whether the pack has gone to the venue: sent, or the pack has changed since it went (it's been signed off
+ *  again, or is waiting to be): send it again. */
+export function venueSent(v: { sentAt: Date | string | null; sentCounterAt: Date | string | null }, packCounterAt: Date | string | null): VenueSent {
+  if (!v.sentAt) return "not_sent";
+  if (!packCounterAt || !v.sentCounterAt || +new Date(v.sentCounterAt) !== +new Date(packCounterAt)) return "resend";
+  return "sent";
+}
+/** What stops the pack going to a venue. It must be countersigned; the venue's plan not being signed is a warning, not a stop. */
+export function sendProblems(pack: PackSignoff): string[] {
+  return packStatus(pack) === "signed" ? [] : ["The pack is sent once a director has countersigned it"];
+}
+export function sendWarnings(cpp: { status: string } | null): string[] {
+  if (!cpp) return ["There's no Construction Phase Plan for this venue yet"];
+  return cpp.status === "signed" ? [] : ["This venue's Construction Phase Plan isn't signed yet"];
+}
+
+export type ReaderCandidate = { userId: number | null; crewId: number | null; name: string; role: string | null };
+/** The people to add to a pack's read list: crew booked on the show and the show's team, less anyone already on it (by login or crew record). */
+export function readersToAdd(existing: { userId: number | null; crewId: number | null }[], candidates: ReaderCandidate[]): ReaderCandidate[] {
+  const users = new Set(existing.map(e => e.userId).filter((x): x is number => x != null));
+  const crews = new Set(existing.map(e => e.crewId).filter((x): x is number => x != null));
+  const out: ReaderCandidate[] = [];
+  for (const c of candidates) {
+    if ((c.userId != null && users.has(c.userId)) || (c.crewId != null && crews.has(c.crewId))) continue;
+    if (c.userId != null) users.add(c.userId);
+    if (c.crewId != null) crews.add(c.crewId);
+    out.push(c);
+  }
+  return out;
+}
+
+/** A file someone may upload as RAMS: PDF, Word or a picture, up to 15 MB. */
+export const RAMS_TYPES: Record<string, string> = { "application/pdf": "PDF", "application/msword": "Word", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word", "image/jpeg": "picture", "image/png": "picture" };
+export const RAMS_MAX = 15 * 1024 * 1024;
+export function ramsFileProblem(f: { type: string; size: number }): string | null {
+  if (!RAMS_TYPES[f.type]) return "Upload a PDF, Word file or a photo";
+  if (f.size > RAMS_MAX) return "That file is over 15 MB";
+  if (f.size === 0) return "That file is empty";
+  return null;
 }

@@ -44,3 +44,9 @@ Things the Hub can't do for you. Tick them off as you go.
 - [ ] On each show pack, name PSG's competent person and their qualification (the People part of the pack). They review the pack, and their name goes on every CPP.
 - [ ] Read the CPP risk library wording (manual handling, noise, unloading, ladders, flying) and say if anything should change. It came from the CPP export mock-up.
 - [ ] Make sure each production has its venue, or its tour stops, filled in. A CPP is made per venue, and the Hub can only list venues it knows about.
+
+## After stage 7 part 2 (venue RAMS, sending the pack, read and sign)
+- [ ] In the Venues directory, give each venue a technical or production contact with an email address. "Ask for RAMS" and "Send to venue" use that contact first, then the venue's main email. You can change the address before sending.
+- [ ] Emails go out through the Hub's Microsoft 365 mail, which is already set up on the live site. If it ever stops, use "I asked them another way" or "Sent it myself" and the Hub still records it.
+- [ ] Crew sign the pack in the crew app, so they need a crew-app login. Anyone without one is shown as "no login". Tick "Signed on paper" when they sign a printed copy.
+- [ ] Not built yet: CDM appointment letters, for when a contract makes PSG the principal designer or principal contractor. Say if you want these next.

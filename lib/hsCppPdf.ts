@@ -4,7 +4,7 @@
 // risk management (health and safety risks, each as activity, risk and what you need to do) and the
 // sign-off. The company's name, address and number on every page.
 import jsPDF from "jspdf";
-import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe } from "@/lib/exports";
+import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
 import { F10_RULE } from "@/lib/hsCppCore";
 import type { CppDetail } from "@/lib/hsCpp";
 
@@ -13,10 +13,13 @@ const NAVY: [number, number, number] = [0, 12, 59];
 const dmy = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("en-GB") : "");
 const INTRO = "The Construction (Design and Management) Regulations 2015 require a Construction Phase Plan for the period of construction work. It sets out how the get-in, fit-up and get-out will be managed safely, and who is responsible. Everyone on the job should know what's expected of them; the plan is updated as the job changes.";
 
-export async function buildCppPdf(data: CppDetail): Promise<jsPDF> {
+/** `into`: draw it on new pages at the end of another document (the whole show pack). */
+export async function buildCppPdf(data: CppDetail, into?: { doc: jsPDF; logo: LogoAsset }): Promise<jsPDF> {
   const c = data.cpp, d = c.data;
-  const logo = await fetchLogoAsset();
-  const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
+  const logo = into ? into.logo : await fetchLogoAsset();
+  const doc = into?.doc ?? pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
+  if (into) doc.addPage("a4", "portrait");
+  const first = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
   const header = () => {
     doc.setFillColor(...NAVY); doc.rect(0, 0, W, 16, "F");
     doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(10);
@@ -91,13 +94,14 @@ export async function buildCppPdf(data: CppDetail): Promise<jsPDF> {
   });
 
   // ── Footer on every page ──
-  const pages = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
+  const last = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
   const who = [data.footer.legalName ?? "Production Solutions Group", data.footer.address, data.footer.companyNumber ? `Company No. ${data.footer.companyNumber}` : null].filter(Boolean).join(" · ");
-  for (let i = 1; i <= pages; i++) {
+  for (let i = first; i <= last; i++) {
     doc.setPage(i); doc.setFontSize(7); doc.setTextColor(90, 90, 100);
     doc.text(doc.splitTextToSize(`${who} · Exported from PSG Hub ${dmy(new Date())}`, W - 2 * M - 24) as string[], M, H - 8);
-    doc.text(`Page ${i} of ${pages}`, W - M, H - 8, { align: "right" });
+    doc.text(`Page ${i - first + 1} of ${last - first + 1}`, W - M, H - 8, { align: "right" });
   }
+  doc.setPage(last);
   doc.setTextColor(0, 0, 0);
   return doc;
 }

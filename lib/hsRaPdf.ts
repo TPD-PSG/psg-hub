@@ -4,7 +4,7 @@
 // description, the 12-column hazard table (never splitting a row; header and band repeat on every
 // page), sign-off with Hub signatures, the key, and the read-and-signed list. Footer on every page.
 import jsPDF from "jspdf";
-import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe } from "@/lib/exports";
+import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
 import { bandOf, BAND_LABEL, firstScoreAbove, type Band, type Bands } from "@/lib/hsCore";
 import { AFFECTED, LIKELIHOOD, LIKELIHOOD_SHORT, REVIEW_NOTE, SEVERITY, SEVERITY_SHORT, lines, rowScores, type HazardRow } from "@/lib/hsRaCore";
 import type { RaDetail } from "@/lib/hsRa";
@@ -15,10 +15,14 @@ const BAND_RGB: Record<Band, [number, number, number]> = { low: [0, 224, 0], med
 const dmy = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("en-GB") : "");
 const monthYear = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "not set");
 
-export async function buildRaPdf(data: RaDetail): Promise<jsPDF> {
+/** `into`: draw it on new pages at the end of another document (the whole show pack), page numbers counted
+ *  from its first page. In the pack it has no sign-off or read list of its own: the pack's cover and read list cover it. */
+export async function buildRaPdf(data: RaDetail, into?: { doc: jsPDF; logo: LogoAsset }): Promise<jsPDF> {
   const { ra, bands, footer } = data;
-  const logo = await fetchLogoAsset();
-  const doc = pdfSafe(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }));
+  const logo = into ? into.logo : await fetchLogoAsset();
+  const doc = into?.doc ?? pdfSafe(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }));
+  if (into) doc.addPage("a4", "landscape");
+  const first = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
   const TOP = 33; // below the band and the review note
 
   const header = () => {
@@ -111,8 +115,8 @@ export async function buildRaPdf(data: RaDetail): Promise<jsPDF> {
   y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y) + 5;
   const room = (need: number) => { if (y + need > H - 16) { doc.addPage(); header(); y = TOP; } };
 
-  // ── Sign-off ──
-  room(30);
+  // ── Sign-off (not inside the show pack) ──
+  if (!into) room(30);
   const signLine = (label: string, name: string | null, pos: string | null, sig: string | null, at: Date | string | null, paper: boolean) => {
     doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.text(label, M, y + 5);
     doc.setFont("helvetica", "normal");
@@ -124,8 +128,10 @@ export async function buildRaPdf(data: RaDetail): Promise<jsPDF> {
     doc.setDrawColor(180, 180, 190); doc.line(M, y + 7, W - M, y + 7);
     y += 11;
   };
-  signLine("Assessed by:", ra.assessedName, ra.assessedPosition, ra.assessedSignature, ra.assessedAt, !!ra.importedFrom && !ra.assessedSignature);
-  signLine("Countersigned:", ra.counterName, ra.counterPosition, ra.counterSignature, ra.counterAt, false);
+  if (!into) {
+    signLine("Assessed by:", ra.assessedName, ra.assessedPosition, ra.assessedSignature, ra.assessedAt, !!ra.importedFrom && !ra.assessedSignature);
+    signLine("Countersigned:", ra.counterName, ra.counterPosition, ra.counterSignature, ra.counterAt, false);
+  }
 
   // ── Key ──
   room(26);
@@ -147,7 +153,8 @@ export async function buildRaPdf(data: RaDetail): Promise<jsPDF> {
   });
   y += 26;
 
-  // ── Read and signed ──
+  // ── Read and signed (not inside the show pack) ──
+  if (!into) {
   room(24);
   doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("By signing I confirm I have read and understood this risk assessment", M, y + 4);
   y += 6;
@@ -161,15 +168,17 @@ export async function buildRaPdf(data: RaDetail): Promise<jsPDF> {
     headStyles: { fillColor: [237, 241, 249], textColor: [0, 0, 0], fontStyle: "bold" },
     didDrawPage: () => header(),
   });
+  }
 
   // ── Footer ──
-  const pages = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
+  const last = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
   const who = [footer.legalName ?? "Production Solutions Group", footer.companyNumber].filter(Boolean).join(" · ");
-  for (let i = 1; i <= pages; i++) {
+  for (let i = first; i <= last; i++) {
     doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(90, 90, 100);
     doc.text(`${who} · Exported from PSG Hub ${dmy(new Date())} · Next review: ${monthYear(ra.reviewDue)}`, M, H - 6);
-    doc.text(`Page ${i} of ${pages}`, W - M, H - 6, { align: "right" });
+    doc.text(`Page ${i - first + 1} of ${last - first + 1}`, W - M, H - 6, { align: "right" });
   }
+  doc.setPage(last);
   doc.setTextColor(0, 0, 0);
   return doc;
 }

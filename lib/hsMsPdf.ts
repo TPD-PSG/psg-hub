@@ -2,17 +2,20 @@
 // look (light blue band, PSG logo): what it covers, the numbered sequence with who does each step, the
 // RAs it follows, PPE, equipment and tickets, and the sign-off. Footer on every page.
 import jsPDF from "jspdf";
-import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe } from "@/lib/exports";
+import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
 import type { MsDetail } from "@/lib/hsShowMs";
 
 const W = 210, H = 297, M = 12;
 const BLUE: [number, number, number] = [31, 78, 160];
 const dmy = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("en-GB") : "");
 
-export async function buildMsPdf(d: MsDetail, show: string): Promise<jsPDF> {
+/** `into`: draw it on new pages at the end of another document (the whole show pack). */
+export async function buildMsPdf(d: MsDetail, show: string, into?: { doc: jsPDF; logo: LogoAsset }): Promise<jsPDF> {
   const { ms } = d;
-  const logo = await fetchLogoAsset();
-  const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
+  const logo = into ? into.logo : await fetchLogoAsset();
+  const doc = into?.doc ?? pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
+  if (into) doc.addPage("a4", "portrait");
+  const first = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
   const header = () => {
     doc.setFillColor(197, 217, 241); doc.rect(0, 0, W, 18, "F");
     doc.setTextColor(20, 30, 60); doc.setFont("helvetica", "bolditalic"); doc.setFontSize(14); doc.text(show, M, 9);
@@ -55,12 +58,13 @@ export async function buildMsPdf(d: MsDetail, show: string): Promise<jsPDF> {
     columnStyles: { 0: { cellWidth: 56, fontStyle: "bold" }, 2: { cellWidth: 30 } },
     didDrawPage: () => header(),
   });
-  const pages = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
-  for (let i = 1; i <= pages; i++) {
+  const last = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
+  for (let i = first; i <= last; i++) {
     doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(90, 90, 100);
     doc.text(`Production Solutions Group · Exported from PSG Hub ${dmy(new Date())}`, M, H - 7);
-    doc.text(`Page ${i} of ${pages}`, W - M, H - 7, { align: "right" });
+    doc.text(`Page ${i - first + 1} of ${last - first + 1}`, W - M, H - 7, { align: "right" });
   }
+  doc.setPage(last);
   doc.setTextColor(0, 0, 0);
   return doc;
 }

@@ -7,8 +7,8 @@ import { hsAccess } from "@/lib/hsPolicy";
 import { canEdit } from "@/lib/hsRa";
 import { hsBands } from "@/lib/hsOverview";
 import { displayStatus, parseAffected, raScores, type HazardRow } from "@/lib/hsRaCore";
-import { venueOptions } from "@/lib/hsCpp";
 import { cppStatus } from "@/lib/hsCppCore";
+import { packVenues } from "@/lib/hsPackParts";
 import { PHASES, highRas, nextLibraryRef, nextShowRef, packStatus, readIds, readSteps, shortRef, writeProblems, type PhaseKey } from "@/lib/hsShowCore";
 
 const HAZARDS = { select: { hazard: true, effects: true, likelihood: true, severity: true, controls: true, furtherAction: true, revisedLikelihood: true, revisedSeverity: true, actionOwner: true, actionDue: true, severityReason: true }, orderBy: [{ sortOrder: "asc" as const }, { id: "asc" as const }] };
@@ -44,7 +44,7 @@ export async function showRamsPage(userId: number, role: string, limit: number[]
   const packs = await prisma.hsShowPack.findMany({
     where: { production: prodScope },
     orderBy: { createdAt: "desc" },
-    select: { id: true, productionId: true, consultant: true, writtenAt: true, reviewedAt: true, counterAt: true, company: { select: { name: true } }, production: { select: { name: true, archived: true } }, _count: { select: { ras: true } } },
+    select: { id: true, productionId: true, consultant: true, writtenAt: true, reviewedAt: true, counterAt: true, company: { select: { name: true } }, production: { select: { name: true, archived: true } }, _count: { select: { ras: true, files: true } } },
   });
   const next = await nextDates(packs.map(p => p.productionId), new Date());
   const lib = await prisma.hsRiskAssessment.findMany({ where: { library: true, status: { not: "archived" } }, orderBy: { ref: "asc" }, select: { id: true, ref: true, title: true, status: true, libraryPhases: true, assessedAt: true, counterAt: true, reviewDue: true, hazards: HAZARDS } });
@@ -56,7 +56,7 @@ export async function showRamsPage(userId: number, role: string, limit: number[]
     bands,
     packs: packs.map(p => ({
       id: p.id, productionId: p.productionId, show: p.production.name, archived: p.production.archived, company: p.company.name,
-      who: p.consultant ? `${p.consultant}, outside consultant` : "PSG, no consultant", status: packStatus(p), ras: p._count.ras, next: next.get(p.productionId) ?? null,
+      who: p.consultant ? `${p.consultant}, ${p._count.files ? "uploaded" : "outside consultant"}` : "PSG, no consultant", status: packStatus(p), ras: p._count.ras, next: next.get(p.productionId) ?? null,
     })),
     library: lib.map(r => {
       const s = raScores(r.hazards as HazardRow[], bands);
@@ -74,7 +74,9 @@ export async function packDetail(productionId: number, userId: number, role: str
     where: { productionId },
     include: { company: { select: { id: true, name: true } }, production: { select: { name: true, isTour: true } }, ras: { where: { status: { not: "archived" } }, orderBy: { ref: "asc" }, select: { ...RA_SELECT, readers: { select: { signedAt: true } } } },
       methods: { orderBy: { number: "asc" }, select: { id: true, number: true, title: true, summary: true, steps: true, raIds: true, ppe: true, writtenAt: true, reviewedAt: true, counterAt: true } },
-      cpps: { orderBy: { id: "asc" }, select: { id: true, tourStopId: true, venueName: true, version: true, clientAt: true, reviewedAt: true, counterAt: true } } },
+      cpps: { orderBy: { id: "asc" }, select: { id: true, tourStopId: true, venueName: true, version: true, clientAt: true, reviewedAt: true, counterAt: true } },
+      files: { orderBy: { id: "asc" }, select: { id: true, name: true, size: true, uploadedName: true, createdAt: true } },
+      readers: { orderBy: [{ signedAt: "asc" }, { name: "asc" }], select: { id: true, name: true, role: true, userId: true, crewId: true, signedAt: true, via: true } } },
   });
   if (!pack) return null;
   const [access, bands] = await Promise.all([hsAccess(userId, role), hsBands()]);
@@ -86,9 +88,9 @@ export async function packDetail(productionId: number, userId: number, role: str
     prisma.user.findMany({ where: { role: { in: ["admin", "member"] }, deactivatedAt: null }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }),
   ]);
   const methods = pack.methods.map(m => ({ ...m, steps: readSteps(m.steps), raIds: readIds(m.raIds) }));
-  const venues = await venueOptions(productionId);
-  const { ras, methods: _m, cpps, ...rest } = pack;
-  void _m;
+  const venues = await packVenues(pack);
+  const { ras: _r, methods: _m, cpps, files, readers, ...rest } = pack;
+  void _m; void _r;
   return {
     pack: { ...rest, counterSignature: undefined, signedWithSignature: !!pack.counterSignature, status: packStatus(pack) },
     bands,
@@ -102,13 +104,12 @@ export async function packDetail(productionId: number, userId: number, role: str
         }),
       };
     }),
-    counts: { ras: forChecks.length, high: high.length, read: ras.reduce((n, r) => n + r.readers.filter(x => x.signedAt).length, 0), readers: ras.reduce((n, r) => n + r.readers.length, 0) },
-    problems: writeProblems(forChecks.map(r => ({ ...r })), bands, methods),
-    // One Construction Phase Plan per venue the show plays
-    venues: venues.map(v => {
-      const c = cpps.find(x => (x.tourStopId ?? 0) === (v.tourStopId ?? 0));
-      return { tourStopId: v.tourStopId, venueName: v.venueName, getIn: v.getIn, cpp: c ? { id: c.id, version: c.version, status: cppStatus(c) } : null };
-    }),
+    counts: { ras: forChecks.length, high: high.length, read: readers.filter(x => x.signedAt).length, readers: readers.length },
+    problems: writeProblems(forChecks.map(r => ({ ...r })), bands, methods, pack.consultant ? files.length : null),
+    // One Construction Phase Plan per venue the show plays; each venue's own RAMS, and the pack sent to it
+    venues,
+    files: files.map(f => ({ ...f, createdAt: f.createdAt.toISOString() })),
+    readers: readers.map(r => ({ ...r, signedAt: r.signedAt?.toISOString() ?? null })),
     otherPlans: cpps.filter(c => !venues.some(v => (v.tourStopId ?? 0) === (c.tourStopId ?? 0))).map(c => ({ id: c.id, venueName: c.venueName, version: c.version, status: cppStatus(c) })),
     methods: methods.map(m => ({ id: m.id, number: m.number, title: m.title, summary: m.summary, linked: forChecks.filter(r => m.raIds.includes(r.id)).map(r => shortRef(r.ref)), status: packStatus(m) })),
     high: high.map(r => ({ id: r.id, ref: r.ref, title: r.title })),
@@ -129,8 +130,11 @@ export async function createPack(productionId: number, userId: number) {
   return { id: p.id } as const;
 }
 
-/** Any change to the pack's content takes its sign-off off: it's written, reviewed and countersigned as it stands. */
+/** Any change to the pack's content takes its sign-off off: it's written, reviewed and countersigned as it stands.
+ *  If it had been countersigned, everyone reads and signs the new one too. */
 export async function resetPackSignoff(packId: number) {
+  const was = await prisma.hsShowPack.findUnique({ where: { id: packId }, select: { counterAt: true } });
+  if (was?.counterAt) await prisma.hsPackReader.updateMany({ where: { packId }, data: { signedAt: null, via: null } });
   await prisma.hsShowPack.update({ where: { id: packId }, data: { writtenById: null, writtenName: null, writtenAt: null, reviewedById: null, reviewedName: null, reviewedAt: null, counterById: null, counterName: null, counterSignature: null, counterAt: null, highAgreed: false } });
 }
 

@@ -7266,6 +7266,9 @@ model HsShowPack {
   ras              HsRiskAssessment[]
   methods          HsMethodStatement[]
   cpps             HsCpp[]
+  venueLinks       HsPackVenue[]
+  files            HsPackFile[]
+  readers          HsPackReader[]
 }
 
 // Group H&S stage 7: a CDM 2015 Construction Phase Plan, one per venue, on PSG's CPP template (board 11):
@@ -7330,6 +7333,69 @@ model HsMethodStatement {
   updatedAt        DateTime   @updatedAt
 
   @@unique([packId, number])
+}
+
+// Group H&S stage 7 part 2: each venue on a show's pack: the venue's own RAMS asked for and kept, and the
+// pack sent to the venue before its get-in. One row per tour stop (tourStopId null: the production's venue).
+model HsPackVenue {
+  id            Int        @id @default(autoincrement())
+  packId        Int
+  pack          HsShowPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+  tourStopId    Int?
+  venueName     String
+  askedAt       DateTime? // when we asked the venue for its RAMS
+  askedTo       String? // the email address it was asked from (or "by hand")
+  receivedAt    DateTime? // when their RAMS came in (uploaded below)
+  fileName      String?
+  fileMime      String?
+  fileKey       String? // object key in R2 (files/…); when set the bytes live there
+  fileData      String? // base64, when R2 isn't set up
+  sentAt        DateTime? // when the pack went to the venue
+  sentTo        String? // the email address, or null when sent by hand
+  sentById      Int?
+  sentName      String?
+  sentCounterAt DateTime? // the pack's countersign date when it was sent: a newer sign-off means send it again
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([packId])
+}
+
+// Group H&S stage 7 part 2: an outside H&S consultant's RAMS, uploaded instead of writing the pack in the
+// Hub. The pack is then reviewed, countersigned, sent and read the same way.
+model HsPackFile {
+  id           Int        @id @default(autoincrement())
+  packId       Int
+  pack         HsShowPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+  name         String
+  mime         String
+  size         Int        @default(0)
+  fileKey      String? // object key in R2; when set the bytes live there and data is ""
+  data         String     @default("") // base64, when R2 isn't set up
+  uploadedById Int?
+  uploadedName String?
+  createdAt    DateTime   @default(now())
+
+  @@index([packId])
+}
+
+// Group H&S stage 7 part 2: step 4 of a show pack's sign-off, read and signed by the company and crew.
+// Crew booked on the show and the show's team come in by themselves; others (the company) are added by name.
+model HsPackReader {
+  id        Int        @id @default(autoincrement())
+  packId    Int
+  pack      HsShowPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+  userId    Int? // their Hub login, so they can sign it themselves
+  crewId    Int? // the crew record it came from
+  name      String
+  role      String?
+  signedAt  DateTime?
+  via       String? // hub | paper
+  createdAt DateTime   @default(now())
+
+  @@unique([packId, userId])
+  @@unique([packId, crewId])
+  @@index([packId])
 }
 
 // Recruitment stage 4: comments on an applicant (staff only, never sent to them)

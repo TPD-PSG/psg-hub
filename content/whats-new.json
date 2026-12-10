@@ -24,6 +24,14 @@
    "access": "staff"
  },
  {
+   "key": "hs-show-packs-part2",
+   "shippedAt": "2026-12-12T17:00:00Z",
+   "area": "hub",
+   "title": "Health & Safety: venue RAMS, sending the pack, and read and sign",
+   "summary": "A show's H&S pack now lists every venue on the tour. For each one you can ask for the venue's own RAMS by email or note that you asked another way, upload them when they come back, and send the pack before the get-in. The email carries the pack as a PDF for that venue. Export whole pack gives one PDF: a cover with the sign-off, a contents page, then the risk assessments by phase, the method statements, each venue's Construction Phase Plan and the read list. If an outside H&S consultant writes the RAMS, upload their files and the pack is signed off in the same way. Once a director countersigns, the crew booked on the show and the production team are asked to read and sign it, in My H&S or the crew app. You can tick anyone who signed a paper copy. If the pack changes after that, everyone signs again and venues show Send again.",
+   "access": "staff"
+ },
+ {
    "key": "hs-show-rams",
    "shippedAt": "2026-12-12T16:00:00Z",
    "area": "hub",

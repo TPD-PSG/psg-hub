@@ -3,7 +3,8 @@
 // Group H&S stage 7 (11 Dec 2026): a show's H&S pack on Productions › H&S (board 10). Risk assessments by
 // phase (copied from the library or show-specific), then sign-off: written by the production manager →
 // reviewed by PSG's competent person → countersigned by a director → read and signed by the company and
-// crew. The same pack shows in Health & Safety › Show RAMS and CPPs.
+// crew. The same pack shows in Health & Safety › Show RAMS and CPPs. Part 2: the venues (their own RAMS,
+// the pack sent to each), an outside consultant's uploaded RAMS, the whole pack as one PDF and the read list.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,6 +15,7 @@ import { BAND_COLOUR, BAND_LABEL, bandOf } from "@/lib/hsCore";
 import { DISPLAY_LABEL, type DisplayStatus } from "@/lib/hsRaCore";
 import { PACK_STATUS_LABEL, PHASES } from "@/lib/hsShowCore";
 import type { PackDetail } from "@/lib/hsShow";
+import { ConsultantFiles, PackActions, ReadList, VenuesCard } from "@/components/ShowPackParts";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -226,6 +228,7 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
   const [newMs, setNewMs] = useState(false);
   const [countersign, setCountersign] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [readOpen, setReadOpen] = useState(false);
   const load = useCallback(() => fetch(`/api/productions/${productionId}/hs-pack`).then(r => (r.ok ? r.json() : null)).then(j => setD(j && "pack" in j && j.pack ? j : null)).catch(() => setD(null)), [productionId]);
   useEffect(() => { load(); }, [load]);
   const router = useRouter();
@@ -277,7 +280,10 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
           <h2 className="text-base font-semibold text-white m-0">H&amp;S pack</h2>
           <p className="text-sm m-0 mt-1" style={muted}>{productionName} · {p.consultant ? `outside H&S consultant: ${p.consultant}` : "no outside H&S consultant on this show"} · {p.company.name} · <Link href="/health-safety/show-rams" className="text-blue-300 hover:underline">Show RAMS and CPPs</Link></p>
         </div>
-        <span className="text-xs font-bold px-2 py-1" style={st === "signed" ? good : st === "draft" ? draft : wait}>{PACK_STATUS_LABEL[st]}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <PackActions d={d} onChanged={load} />
+          <span className="text-xs font-bold px-2 py-1" style={st === "signed" ? good : st === "draft" ? draft : wait}>{PACK_STATUS_LABEL[st]}</span>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -294,14 +300,16 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
         <div className="rounded-lg border p-3" style={card}>
           <p className="text-xs font-bold uppercase m-0" style={muted}>CPP</p>
           <p className="text-2xl font-bold text-white m-0">{d.venues.filter(v => v.cpp).length} / {d.venues.length}</p>
-          <p className="text-xs m-0" style={muted}>{d.venues.length ? `venues with a plan · ${d.venues.filter(v => v.cpp?.status === "signed").length} signed` : "Add the venue or tour stops"}</p>
+          <p className="text-xs m-0" style={muted}>{d.venues.length ? `venues with a plan · ${d.venues.filter(v => v.cpp?.status === "signed").length} signed · ${d.venues.filter(v => v.sent === "sent").length} sent` : "Add the venue or tour stops"}</p>
         </div>
         <div className="rounded-lg border p-3" style={card}>
           <p className="text-xs font-bold uppercase m-0" style={muted}>Read and signed</p>
           <p className="text-2xl font-bold text-white m-0">{d.counts.read} / {d.counts.readers}</p>
-          <p className="text-xs m-0" style={muted}>across the pack&apos;s RAs</p>
+          <p className="text-xs m-0" style={muted}>company and crew</p>
         </div>
       </div>
+
+      {p.consultant && <ConsultantFiles d={d} onChanged={load} />}
 
       <div className="rounded-lg border p-4" style={card}>
         <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -368,33 +376,7 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
         )}
       </div>
 
-      <div className="rounded-lg border p-4" style={card}>
-        <div className="flex flex-wrap items-start gap-2 mb-2">
-          <div className="mr-auto">
-            <h3 className="text-sm font-bold text-white m-0">CDM Construction Phase Plans</h3>
-            <p className="text-xs m-0 mt-0.5" style={muted}>One per venue, on PSG&apos;s CPP template. The producer is usually client, principal designer and principal contractor; PSG&apos;s production managers carry out functions of the client.</p>
-          </div>
-        </div>
-        {d.venues.length === 0 ? <p className="text-sm m-0" style={muted}>No venue yet: set the production&apos;s venue, or add tour stops on the Tour tab.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-xs uppercase" style={muted}><th className="py-2 pr-3">Venue</th><th className="py-2 pr-3">Get-in</th><th className="py-2">CPP</th></tr></thead>
-              <tbody>
-                {d.venues.map(v => (
-                  <tr key={v.tourStopId ?? "own"} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
-                    <td className="py-2 pr-3 text-white">{v.venueName}</td>
-                    <td className="py-2 pr-3" style={muted}>{v.getIn || "—"}</td>
-                    <td className="py-2">{v.cpp
-                      ? <Link href={`/health-safety/cpps/${v.cpp.id}`} className="text-xs font-bold px-2 py-0.5 no-underline" style={v.cpp.status === "signed" ? good : v.cpp.status === "draft" ? draft : wait}>v{v.cpp.version} · {v.cpp.status === "draft" ? "Draft" : v.cpp.status === "review" ? "With reviewer" : PACK_STATUS_LABEL[v.cpp.status]}</Link>
-                      : <button type="button" onClick={() => startCpp(v.tourStopId)} disabled={busy} className="px-2 py-0.5 text-xs font-bold" style={outline}>{d.venues.some(x => x.cpp) ? "Copy a plan for this venue" : "Start the plan"}</button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {d.otherPlans.length > 0 && <p className="text-xs m-0 mt-2" style={muted}>Plans for venues no longer on the show: {d.otherPlans.map((o, i) => <span key={o.id}>{i ? ", " : ""}<Link href={`/health-safety/cpps/${o.id}`} className="text-blue-300 hover:underline">{o.venueName} v{o.version}</Link></span>)}</p>}
-      </div>
+      <VenuesCard d={d} busy={busy} startCpp={startCpp} onChanged={load} />
 
       <div className="rounded-lg border p-4" style={card}>
         <h3 className="text-sm font-bold text-white m-0">Sign-off</h3>
@@ -416,10 +398,13 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
             state={p.counterAt ? { label: "Done", style: good } : p.reviewedAt ? { label: "Waiting", style: wait } : { label: "Not yet", style: draft }}>
             {p.reviewedAt && !p.counterAt && d.me.admin && <button type="button" onClick={() => setCountersign(true)} className="px-3 py-1 text-xs font-bold" style={primary}>Countersign</button>}
           </Step>
-          <Step n={4} title="Read and signed by the company and crew" who={`${d.counts.read} of ${d.counts.readers} signed (each RA's read list)`}
-            state={p.counterAt ? { label: "Open", style: wait } : { label: "Not yet", style: draft }} />
+          <Step n={4} title="Read and signed by the company and crew" who={`${d.counts.read} of ${d.counts.readers} signed${d.counts.readers ? "" : " · crew booked on the show and the show's team come in when it's countersigned"}`}
+            state={!p.counterAt ? { label: "Not yet", style: draft } : d.counts.readers && d.counts.read === d.counts.readers ? { label: "Done", style: good } : { label: "Open", style: wait }}>
+            <button type="button" aria-expanded={readOpen} onClick={() => setReadOpen(o => !o)} className="px-3 py-1 text-xs font-bold" style={outline}>{readOpen ? "Close" : "Read list"}</button>
+          </Step>
         </ol>
-        <p className="text-xs m-0 mt-3" style={muted}>Changing any of the pack&apos;s risk assessments or method statements takes the sign-off off: it&apos;s written, reviewed and countersigned again as it stands.</p>
+        {readOpen && <ReadList d={d} onChanged={load} />}
+        <p className="text-xs m-0 mt-3" style={muted}>Changing any of the pack&apos;s risk assessments, method statements or uploaded RAMS takes the sign-off off: it&apos;s written, reviewed and countersigned again as it stands, then read and signed again.</p>
       </div>
 
       {d.me.hsEditor && <p className="text-xs m-0 text-right"><button type="button" onClick={remove} className="text-red-300 hover:underline bg-transparent">Remove the H&amp;S pack</button></p>}

@@ -1,13 +1,15 @@
 // Group H&S stage 7: a show pack's sign-off. 1 the production manager marks it written (every RA
 // complete) → 2 PSG's competent person reviews it (or sends it back with what to check) → 3 a director
 // countersigns with Hub e-sign; anything still High after controls needs the director to agree the
-// extra actions first. 4, read and signed by the company and crew, follows.
+// extra actions first. 4, read and signed by the company and crew, follows: countersigning brings the
+// crew booked and the show's team onto the read list and asks everyone with a login to read and sign it.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
 import { hsLeadIds } from "@/lib/incidents";
 import { okSignature } from "@/lib/hsRa";
 import { packDetail } from "@/lib/hsShow";
+import { syncReaders, tellReaders } from "@/lib/hsPackParts";
 import { canStep } from "@/lib/hsShowCore";
 import { loadPack } from "../../load";
 
@@ -56,6 +58,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!okSignature(b.signature)) return NextResponse.json({ error: "Sign it first" }, { status: 400 });
     await prisma.hsShowPack.update({ where: { id: pack.id }, data: { counterById: me.userId, counterName: me.name || null, counterSignature: b.signature, counterAt: now, highAgreed: d.high.length > 0 } });
     await notify([pack.writtenById, pack.reviewedById].filter(id => id && id !== me.userId), { kind: "hs_ra", title: `${show}: H&S pack countersigned`, body: null, link }).catch(() => null);
+    await syncReaders({ ...pack, counterAt: null }, show);
+    const unsigned = await prisma.hsPackReader.findMany({ where: { packId: pack.id, signedAt: null, userId: { not: null } }, select: { userId: true } });
+    await tellReaders(unsigned.map(u => u.userId!), show, pack.id);
     return NextResponse.json({ ok: true });
   }
 

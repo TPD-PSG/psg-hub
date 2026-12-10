@@ -3,6 +3,7 @@
 //    due for review now, says why, and a review action goes on the incident.
 //  - Toolbox talks with attendance.
 //  - "My H&S" on a phone (board 7): report something, what to read and sign, my tickets, who's on site.
+import { myPacksToRead } from "@/lib/hsPackParts";
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
 import { incidentPath, incidentRef } from "@/lib/incidentsCore";
@@ -97,10 +98,12 @@ export async function myHs(userId: number, role: string, limit: number[] | null,
     prisma.hsRaReader.findMany({ where: { userId, assessment: { status: "current" } }, select: { signedAt: true, assessment: { select: { id: true, ref: true, title: true } } } }),
     prisma.hsToolboxAttendee.findMany({ where: { userId, talk: { givenOn: { gte: new Date(now.getTime() - 90 * DAY) } } }, select: { id: true, signedAt: true, talk: { select: { id: true, topic: true, givenOn: true } } }, orderBy: { talk: { givenOn: "desc" } } }),
   ]);
+  const packs = await myPacksToRead(userId); // stage 7: show H&S packs I'm on the read list for
   const policyRead = policy ? await prisma.hsPolicyRead.findUnique({ where: { versionId_userId: { versionId: policy.id, userId } }, select: { signedAt: true } }) : null;
   const toSign = [
     ...(policy ? [{ key: `policy${policy.id}`, what: `Group H&S policy (version ${policy.number})`, status: policyRead ? "signed" : "sign", href: "/health-safety/policy", talkId: null as number | null }] : []),
     ...raReads.map(r => ({ key: `ra${r.assessment.id}`, what: `${r.assessment.ref} ${r.assessment.title}`, status: r.signedAt ? "signed" : "sign", href: `/health-safety/risk-assessments/${r.assessment.id}`, talkId: null })),
+    ...packs.map(p => ({ key: `pack${p.packId}`, what: `${p.show}: show H&S pack`, status: p.signedAt ? "signed" : "sign", href: `/health-safety/show-rams/read/${p.packId}`, talkId: null })),
     ...talks.map(t => ({ key: `tb${t.id}`, what: `Toolbox talk, ${t.talk.givenOn.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}: ${t.talk.topic}`, status: t.signedAt ? "signed" : "sign", href: "/health-safety/toolbox", talkId: t.talk.id })),
   ].sort((a, b) => (a.status === b.status ? 0 : a.status === "sign" ? -1 : 1));
 

@@ -1,11 +1,13 @@
-import { run } from "./lib.mjs";
+import { BASE, run } from "./lib.mjs";
 import { RISK_LIBRARY, blankCpp, copyForVenue, cppProblems, cppStatus, readCpp } from "../lib/hsCppCore.ts";
-import { PHASES, canStep, highRas, msProblems, nextShowRef, packStatus, readSteps, shortRef, writeProblems } from "../lib/hsShowCore.ts";
+import { PHASES, canStep, highRas, msProblems, nextShowRef, packStatus, ramsFileProblem, readSteps, readersToAdd, sendProblems, sendWarnings, shortRef, venueRams, venueSent, writeProblems } from "../lib/hsShowCore.ts";
 
 // Group Health & Safety, stage 7 (11 Dec 2026): show RAMS. A show's H&S pack holds risk assessments by
 // phase, copied from the library or show-specific; it's written by the show's team, reviewed by PSG's
 // competent person, countersigned by a director (who must agree the extra actions on anything still
-// High), and any change takes the sign-off off. Own test data ("ZZ SP"), removed at the end.
+// High), and any change takes the sign-off off. Part 2: each venue's own RAMS, the pack sent to venues,
+// an outside consultant's uploaded RAMS, the whole-pack export and the read list (crew sign in the crew
+// app). No email is sent: only refusals and "by hand". Own test data ("ZZ SP"), removed at the end.
 export default () => run("hs-show-packs", async ({ db, users, login, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [free, , member, admin] = users;
@@ -41,7 +43,17 @@ export default () => run("hs-show-packs", async ({ db, users, login, results }) 
   ok(copied.location === "[Venue 2]" && copied.getIn === "Mon 26 Jan" && copied.venueNotes === "" && copied.risks.length === 1 && copied.team[0].who === "[PM]", "copied to the next venue: its own place and dates, the rest kept");
   ok(cppStatus({ clientAt: null }) === "draft" && cppStatus({ clientAt: 1 }) === "review" && cppStatus({ clientAt: 1, reviewedAt: 1, counterAt: 1 }) === "signed", "plan status follows its sign-off");
 
-  const made = { prod: null, venues: [] };
+  // Part 2 rules
+  ok(venueRams({ askedAt: null, receivedAt: null }) === "not_asked" && venueRams({ askedAt: 1, receivedAt: null }) === "asked" && venueRams({ askedAt: null, receivedAt: 1 }) === "received", "a venue's RAMS: not asked, asked, received");
+  const t1 = "2027-01-01T10:00:00Z", t2 = "2027-01-05T10:00:00Z";
+  ok(venueSent({ sentAt: null, sentCounterAt: null }, t1) === "not_sent" && venueSent({ sentAt: t1, sentCounterAt: t1 }, t1) === "sent" && venueSent({ sentAt: t1, sentCounterAt: t1 }, t2) === "resend" && venueSent({ sentAt: t1, sentCounterAt: t1 }, null) === "resend", "sent, or changed since it went: send again");
+  ok(sendProblems({ writtenAt: 1, reviewedAt: 1, counterAt: null }).length === 1 && sendProblems({ writtenAt: 1, reviewedAt: 1, counterAt: 1 }).length === 0, "only a countersigned pack goes to venues");
+  ok(sendWarnings(null).length === 1 && sendWarnings({ status: "review" })[0].includes("isn't signed") && sendWarnings({ status: "signed" }).length === 0, "a venue's unsigned plan is a warning, not a stop");
+  ok(readersToAdd([{ userId: 5, crewId: null }, { userId: null, crewId: 9 }], [{ userId: 5, crewId: 1, name: "A" }, { userId: null, crewId: 9, name: "B" }, { userId: 7, crewId: null, name: "C" }, { userId: 7, crewId: null, name: "C again" }]).map(x => x.name).join() === "C", "the read list adds each person once");
+  ok(ramsFileProblem({ type: "application/pdf", size: 10 }) === null && ramsFileProblem({ type: "text/html", size: 10 }) && ramsFileProblem({ type: "application/pdf", size: 16 * 1024 * 1024 }) && ramsFileProblem({ type: "image/png", size: 0 }), "RAMS uploads: PDF, Word or a photo, up to 15 MB");
+  ok(writeProblems([], undefined, [], 0)[0].includes("consultant") && writeProblems([], undefined, [], 1).length === 0 && writeProblems([{ ...full, status: "to_write" }], undefined, [], 1).length === 1, "with an outside consultant their uploaded RAMS stand in for the RAs");
+
+  const made = { prod: null, venues: [], crewUser: null, crew: null };
   try {
     const a = await login(admin.email), m = await login(member.email), f = await login(free.email);
     made.prod = await db.production.create({ data: { name: "ZZ SP Show", type: "musical", isTour: true } });
@@ -168,6 +180,93 @@ export default () => run("hs-show-packs", async ({ db, users, login, results }) 
     ok(d.venues.every(v => v.cpp) && d.venues[0].cpp.version === 2, "the pack shows both venues' plans");
     ok((await f(`/api/hs/cpps/${cpp1.id}`)).status === 403, "plans are for Hub staff");
 
+    // ── Part 2: venues ──
+    const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+    const up = (who, url, fields, type = "application/pdf", name = "zz-sp.pdf") => { const fd = new FormData(); fd.set("file", new File([type === "application/pdf" ? PDF : Buffer.from("hello")], name, { type })); for (const [k, v] of Object.entries(fields)) fd.set(k, v); return fetch(BASE + url, { method: "POST", body: fd, headers: { cookie: who.cookie } }); };
+    d = await json(await m(`/api/productions/${pid}/hs-pack`));
+    ok(d.venues[0].rams === "not_asked" && d.venues[0].sent === "not_sent", "each venue starts with nothing asked or sent");
+    ok((await send(m, `/api/hs/show-packs/${packId}/venues`, "POST", { tourStopId: s1, action: "ask", to: "not an email", message: "Hi" })).status === 400, "asking a venue needs its email address");
+    ok((await send(m, `/api/hs/show-packs/${packId}/venues`, "POST", { tourStopId: 999999, action: "asked_by_hand" })).status === 400, "only the show's venues");
+    ok((await send(m, `/api/hs/show-packs/${packId}/venues`, "POST", { tourStopId: s1, action: "asked_by_hand" })).status === 200, "the production manager records asking the venue another way");
+    d = await json(await m(`/api/productions/${pid}/hs-pack`));
+    ok(d.venues[0].rams === "asked" && d.venues[0].askedTo === "by hand" && d.venues[1].rams === "not_asked", "venue 1 shows Asked");
+    ok((await up(m, `/api/hs/show-packs/${packId}/venues/rams`, { tourStopId: String(s1) }, "text/html", "x.html")).status === 400, "a venue's RAMS must be a PDF, Word file or photo");
+    ok((await up(m, `/api/hs/show-packs/${packId}/venues/rams`, { tourStopId: String(s1) })).status === 201, "the venue's RAMS are uploaded");
+    d = await json(await m(`/api/productions/${pid}/hs-pack`));
+    ok(d.venues[0].rams === "received" && d.venues[0].fileName === "zz-sp.pdf", "venue 1 shows Received");
+    r = await m(`/api/hs/show-packs/${packId}/venues/rams?tourStopId=${s1}`);
+    ok(r.status === 200 && Buffer.from(await r.arrayBuffer()).toString("latin1").startsWith("%PDF"), "and opens");
+    ok((await f(`/api/hs/show-packs/${packId}/venues/rams?tourStopId=${s1}`)).status === 403, "venue RAMS are for Hub staff");
+    ok((await send(m, `/api/hs/show-packs/${packId}/venues/rams?tourStopId=${s1}`, "DELETE")).status === 200 && (await json(await m(`/api/productions/${pid}/hs-pack`))).venues[0].rams === "asked", "taking them off goes back to Asked");
+    ok((await send(m, `/api/hs/show-packs/${packId}/send`, "POST", { tourStopId: s1, to: "venue@example.test", message: "Hi", pdf: "x" })).status === 409 && (await send(m, `/api/hs/show-packs/${packId}/venues`, "POST", { tourStopId: s1, action: "sent_by_hand" })).status === 409, "the pack can't go to a venue before it's countersigned");
+
+    // ── Part 2: an outside consultant's RAMS ──
+    ok((await up(m, `/api/hs/show-packs/${packId}/files`, {})).status === 400, "consultant RAMS need the consultant named first");
+    await send(m, `/api/hs/show-packs/${packId}`, "PATCH", { consultant: "ZZ SP Consultants Ltd" });
+    d = await json(await m(`/api/productions/${pid}/hs-pack`));
+    ok(d.problems[0]?.includes("consultant"), "with a consultant named, the pack waits for their RAMS");
+    r = await up(m, `/api/hs/show-packs/${packId}/files`, {});
+    const cf = await json(r);
+    ok(r.status === 201 && cf.id, "the consultant's RAMS are uploaded");
+    d = await json(await m(`/api/productions/${pid}/hs-pack`));
+    ok(d.files.length === 1 && d.problems.length === 0, "the pack lists the file and can be marked written");
+    page = await json(await a("/api/hs/show-packs"));
+    ok(page.packs.find(p => p.id === packId)?.who === "ZZ SP Consultants Ltd, uploaded", "Show RAMS and CPPs shows who wrote it, uploaded");
+    r = await m(`/api/hs/show-packs/${packId}/files?fileId=${cf.id}`);
+    ok(r.status === 200 && Buffer.from(await r.arrayBuffer()).toString("latin1").startsWith("%PDF"), "the consultant's file opens");
+
+    // ── Part 2: the read list, then sign the pack off ──
+    const pw = (await db.user.findUnique({ where: { id: admin.id }, select: { passwordHash: true } })).passwordHash;
+    made.crewUser = await db.user.create({ data: { email: "zz-sp-crew@example.test", name: "ZZ SP Crew", role: "crew", passwordHash: pw } });
+    made.crew = await db.crew.create({ data: { name: "ZZ SP Crew", discipline: "Carpenter", userId: made.crewUser.id } });
+    await db.productionCrew.create({ data: { crewId: made.crew.id, productionId: pid, role: "Carpenter" } });
+    r = await send(m, `/api/hs/show-packs/${packId}/readers`, "POST", { action: "sync" });
+    const syncJ = await json(r);
+    ok(r.status === 200 && syncJ.added === 1 && (await db.hsPackReader.count({ where: { packId, OR: [{ userId: member.id }, { crewId: made.crew.id }] } })) === 2, "the read list brings in the crew booked (the show's team came in at the first countersign)");
+    ok((await json(await send(m, `/api/hs/show-packs/${packId}/readers`, "POST", { action: "sync" }))).added === 0, "once each");
+    ok((await send(m, `/api/hs/show-packs/${packId}/readers`, "POST", { action: "add", name: "ZZ SP Swing", role: "Company" })).status === 201, "someone without a login is added by name");
+    d = await json(await m(`/api/productions/${pid}/hs-pack`));
+    const swing = d.readers.find(x => x.name === "ZZ SP Swing");
+    ok(d.readers.length === 3 && d.counts.readers === 3 && d.counts.read === 0, "three on the list, none signed");
+    ok((await send(m, `/api/hs/show-packs/${packId}/readers`, "POST", { action: "paper", readerId: swing.id })).status === 409, "nobody signs before it's countersigned");
+    await send(m, `/api/hs/show-packs/${packId}/sign`, "POST", { step: "written" });
+    await send(a, `/api/hs/show-packs/${packId}/sign`, "POST", { step: "reviewed" });
+    ok((await send(a, `/api/hs/show-packs/${packId}/sign`, "POST", { step: "countersign", signature: SIG })).status === 200, "the consultant's pack is written, reviewed and countersigned the same way");
+    ok((await db.notification.count({ where: { userId: made.crewUser.id, title: { contains: "read and sign" } } })) === 1 && (await db.notification.count({ where: { userId: member.id, title: { contains: "ZZ SP Show: read and sign" } } })) >= 1, "countersigning asks everyone with a login to read and sign it");
+
+    const cr = await login("zz-sp-crew@example.test");
+    const mine = await json(await cr("/api/crew-app/hs-packs"));
+    ok(mine.packs?.some(p => p.packId === packId && !p.signedAt), "the crew app lists it to read and sign");
+    const view = await json(await cr(`/api/crew-app/hs-packs/${packId}`));
+    ok(view.pack?.show === "ZZ SP Show" && view.pack.counts.ras === 2 && view.me.signedAt === null && view.pack.counterName !== undefined, "the crew member sees who signed it off");
+    const ex = await json(await cr(`/api/crew-app/hs-packs/${packId}?export=1`));
+    ok(ex.ras?.length === 2 && ex.methods.length === 1 && ex.cpps.length === 2 && ex.files.length === 1, "and gets the whole pack to read");
+    ok((await f(`/api/crew-app/hs-packs/${packId}`)).status === 404 && (await send(f, `/api/crew-app/hs-packs/${packId}`, "POST")).status === 404, "someone not on the list can't see or sign it");
+    ok((await send(cr, `/api/crew-app/hs-packs/${packId}`, "POST")).status === 200, "the crew member signs it in the crew app");
+    ok((await send(cr, `/api/crew-app/hs-packs/${packId}`, "POST")).status === 409, "once");
+    ok((await cr(`/api/hs/show-packs/${packId}/export`)).status === 403, "crew logins don't reach the staff pages");
+    const myhs = await json(await m("/api/hs/me"));
+    ok(myhs.toSign?.some(t => t.key === `pack${packId}` && t.status === "sign" && t.href === `/health-safety/show-rams/read/${packId}`), "My H&S lists it for the show's team");
+    ok((await send(m, `/api/hs/show-packs/${packId}/readers`, "POST", { action: "paper", readerId: swing.id })).status === 200, "a paper copy is ticked off");
+    d = await json(await m(`/api/productions/${pid}/hs-pack`));
+    ok(d.counts.read === 2 && d.readers.find(x => x.name === "ZZ SP Crew").via === "hub", "two of three signed");
+
+    // ── Part 2: export and send ──
+    let x = await json(await m(`/api/hs/show-packs/${packId}/export?venue=${s1}`));
+    ok(x.cpps.length === 1 && x.cpps[0].cpp.venueName === "ZZ SP Venue 1" && x.venues.length === 1 && x.ras.length === 2 && x.ras[0].ra.phase === "get_in" && x.pack.status === "signed", "one venue's pack: the RAs by phase, the method statement and that venue's plan");
+    x = await json(await m(`/api/hs/show-packs/${packId}/export?venue=all`));
+    ok(x.cpps.length === 2 && x.readers.length === 3, "the whole pack has every plan and the read list");
+    ok((await f(`/api/hs/show-packs/${packId}/export`)).status === 403, "the export is for the show's staff");
+    ok((await send(m, `/api/hs/show-packs/${packId}/send`, "POST", { tourStopId: s1, to: "nope", message: "Hi", pdf: "x" })).status === 400 && (await send(m, `/api/hs/show-packs/${packId}/send`, "POST", { tourStopId: s1, to: "venue@example.test", message: "Hi", pdf: "bm90IGEgcGRm" })).status === 400, "sending needs a real address and the pack's PDF");
+    ok((await send(m, `/api/hs/show-packs/${packId}/venues`, "POST", { tourStopId: s1, action: "sent_by_hand" })).status === 200, "the production manager records sending it by hand");
+    d = await json(await m(`/api/productions/${pid}/hs-pack`));
+    ok(d.venues[0].sent === "sent" && d.venues[0].sentTo === null && d.venues[1].sent === "not_sent", "venue 1 shows Sent");
+
+    // A change after it's signed: read and sent again
+    ok((await send(m, `/api/hs/show-packs/${packId}/files?fileId=${cf.id}`, "DELETE")).status === 200, "a consultant file is removed");
+    d = await json(await m(`/api/productions/${pid}/hs-pack`));
+    ok(d.pack.status === "draft" && d.counts.read === 0 && d.venues[0].sent === "resend", "the sign-off comes off, everyone reads it again and venue 1 needs it again");
+
     ok((await send(m, `/api/hs/show-packs/${packId}`, "DELETE")).status === 403, "only admins and the H&S leads remove a pack");
     ok((await send(m, "/api/hs/show-packs/library", "POST", { title: "ZZ SP Lib" })).status === 403, "only admins and the H&S leads add to the library");
     r = await send(a, "/api/hs/show-packs/library", "POST", { title: "ZZ SP Fly floor", phases: "Get-in, tech", toWrite: true });
@@ -179,5 +278,7 @@ export default () => run("hs-show-packs", async ({ db, users, login, results }) 
     for (const v of made.venues) await db.venue.delete({ where: { id: v.id } }).catch(() => {});
     await db.hsRiskAssessment.deleteMany({ where: { OR: [{ ref: "LIB 98.01" }, { title: { startsWith: "ZZ SP" } }] } }).catch(() => {});
     await db.notification.deleteMany({ where: { title: { contains: "ZZ SP" } } }).catch(() => {});
+    if (made.crew) await db.crew.delete({ where: { id: made.crew.id } }).catch(() => {});
+    if (made.crewUser) { await db.notification.deleteMany({ where: { userId: made.crewUser.id } }).catch(() => {}); await db.user.delete({ where: { id: made.crewUser.id } }).catch(() => {}); }
   }
 });

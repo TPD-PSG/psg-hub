@@ -17,17 +17,25 @@ export function dateRange(a: Date | null, b: Date | null): string {
   return `${x.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "Europe/London" })} – ${dayFmt(y)}`;
 }
 
+const VENUE_SELECT = { name: true, address: true, city: true, postcode: true, email: true, contacts: { select: { role: true, email: true }, orderBy: { id: "asc" as const } } } as const;
+type VenueBits = { name: string; address: string | null; city: string | null; postcode: string | null; email: string | null; contacts: { role: string | null; email: string | null }[] };
+/** Who at a venue gets the H&S pack: a technical or production contact, else the venue's own address. */
+function venueEmail(v: VenueBits): string | null {
+  const tech = v.contacts.find(c => c.email && /tech|production|stage|operations|h&s|safety/i.test(c.role ?? ""));
+  return tech?.email ?? v.email ?? v.contacts.find(c => c.email)?.email ?? null;
+}
+
 /** The venues a show plays: its tour stops, or its own venue. */
 export async function venueOptions(productionId: number) {
-  const p = await prisma.production.findUnique({ where: { id: productionId }, select: { isTour: true, startDate: true, endDate: true, venue: true, venueRef: { select: { name: true, address: true, city: true, postcode: true } } } });
+  const p = await prisma.production.findUnique({ where: { id: productionId }, select: { isTour: true, startDate: true, endDate: true, venue: true, venueRef: { select: VENUE_SELECT } } });
   if (!p) return [];
-  const loc = (v: { name: string; address: string | null; city: string | null; postcode: string | null }) => [v.name, v.address, v.city, v.postcode].filter(Boolean).join(", ");
+  const loc = (v: VenueBits) => [v.name, v.address, v.city, v.postcode].filter(Boolean).join(", ");
   if (p.isTour) {
-    const stops = await prisma.tourStop.findMany({ where: { productionId }, orderBy: [{ stopNumber: "asc" }, { startDate: "asc" }], select: { id: true, loadInDate: true, startDate: true, endDate: true, venue: { select: { name: true, address: true, city: true, postcode: true } } } });
-    return stops.map(s => ({ tourStopId: s.id as number | null, venueName: s.venue.name, location: loc(s.venue), getIn: dateRange(s.loadInDate ?? s.startDate, s.loadInDate && s.startDate && s.startDate > s.loadInDate ? s.startDate : null), getOut: s.endDate ? dayFmt(s.endDate) : "", getInAt: s.loadInDate ?? s.startDate }));
+    const stops = await prisma.tourStop.findMany({ where: { productionId }, orderBy: [{ stopNumber: "asc" }, { startDate: "asc" }], select: { id: true, loadInDate: true, startDate: true, endDate: true, venue: { select: VENUE_SELECT } } });
+    return stops.map(s => ({ tourStopId: s.id as number | null, venueName: s.venue.name, location: loc(s.venue), email: venueEmail(s.venue), getIn: dateRange(s.loadInDate ?? s.startDate, s.loadInDate && s.startDate && s.startDate > s.loadInDate ? s.startDate : null), getOut: s.endDate ? dayFmt(s.endDate) : "", getInAt: s.loadInDate ?? s.startDate }));
   }
   const name = p.venueRef?.name ?? p.venue ?? "";
-  return name ? [{ tourStopId: null as number | null, venueName: name, location: p.venueRef ? loc(p.venueRef) : name, getIn: p.startDate ? dayFmt(p.startDate) : "", getOut: p.endDate ? dayFmt(p.endDate) : "", getInAt: p.startDate }] : [];
+  return name ? [{ tourStopId: null as number | null, venueName: name, location: p.venueRef ? loc(p.venueRef) : name, email: p.venueRef ? venueEmail(p.venueRef) : null, getIn: p.startDate ? dayFmt(p.startDate) : "", getOut: p.endDate ? dayFmt(p.endDate) : "", getInAt: p.startDate }] : [];
 }
 
 export async function cppDetail(id: number, userId: number, role: string) {

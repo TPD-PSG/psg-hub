@@ -6932,3 +6932,63 @@ model HsTicket {
   @@index([staffProfileId])
   @@index([expiresAt])
 }
+
+// ── Group H&S stage 5: inspections and checks (10 Dec 2026) ─────────────────────────────────────
+// A regular check on a site (fire alarm test weekly, first aid kits monthly, yard and containers
+// monthly…). TWS machine checks (LOLER, PAT…) and Rentals kit inspections stay where they are and
+// feed the same due list. Next due = last done + every × unit, or firstDue if it's never been done.
+model HsCheck {
+  id        Int             @id @default(autoincrement())
+  companyId Int
+  name      String
+  place     String? // where, e.g. "Cockshute yard", "All vans"
+  every     Int             @default(1)
+  unit      String          @default("month") // day | week | month | year
+  doneBy    String? // who does it, e.g. "Site team", "Contractor", "Driver"
+  items     String          @default("[]") // JSON list of things to look at, each passed or failed
+  ownerId   Int? // who it's down to: reminders, and failed-check actions by default
+  firstDue  DateTime
+  archived  Boolean         @default(false)
+  createdAt DateTime        @default(now())
+  records   HsCheckRecord[]
+
+  @@index([companyId])
+}
+
+// One time a check was done. A failed one raises an action (what, who, by when) that stays open
+// until it's marked done; until then the check shows as failed.
+model HsCheckRecord {
+  id             Int            @id @default(autoincrement())
+  checkId        Int
+  check          HsCheck        @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  doneAt         DateTime
+  byId           Int?
+  byName         String
+  passed         Boolean
+  answers        String         @default("[]") // JSON [{ item, ok, note }]
+  notes          String?
+  nextDue        DateTime
+  actionText     String?
+  actionOwnerId  Int?
+  actionDue      DateTime?
+  actionDoneAt   DateTime?
+  actionDoneById Int?
+  actionNote     String?
+  createdAt      DateTime       @default(now())
+  photos         HsCheckPhoto[]
+
+  @@index([checkId, doneAt])
+  @@index([actionOwnerId, actionDoneAt])
+}
+
+model HsCheckPhoto {
+  id       Int           @id @default(autoincrement())
+  recordId Int
+  record   HsCheckRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  name     String
+  mime     String
+  data     String        @default("")
+  fileKey  String?
+
+  @@index([recordId])
+}

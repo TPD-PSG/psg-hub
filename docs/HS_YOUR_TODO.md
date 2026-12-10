@@ -24,3 +24,9 @@ Things the Hub can't do for you. Tick them off as you go.
 - [ ] Needed tickets: set which skill needs which ticket (e.g. a Telehandler operator skill needs Telehandler and Manual handling). The skill has to be on Crew › Skills list. A crew booking role must name that skill for the check to apply. Once set, crew without the ticket in date can't be booked on that role; there's no booking them anyway.
 - [ ] Optionally, set tickets everyone at a company needs (e.g. Manual handling for Cockshute and Storage). These show as Need on the matrix but don't block bookings.
 - [ ] Add staff tickets for people who aren't in the crew directory (Add a ticket). Anyone in the crew directory keeps their tickets on their crew record, as before.
+
+## After stage 5 (inspections and checks)
+- [ ] Health and safety › Inspections and checks: three Cockshute checks are set up to start with (fire alarm test weekly, first aid kits monthly, yard and containers monthly), each first due a week after the update goes live. Open each one, pick who it's down to (they get the reminders) and fix the next due date.
+- [ ] Set up the rest with "Set up a check": fire extinguishers (yearly, contractor), the TWS workshop walk-round (weekly), ladders and towers, first aid kits in the vans, and anything else on your list. Add "things to look at" where you want each one answered on its own.
+- [ ] LOLER, PAT and other machine checks stay in the TWS space (Safety); Rentals kit inspections stay on each product. They show on this list read-only, so add any that are missing there.
+- [ ] Try logging a check from your phone (open the check and tap "Log this check"). If you want, put the check's page on a QR code by the alarm panel or the first aid box.

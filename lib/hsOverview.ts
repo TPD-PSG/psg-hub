@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { checkState } from "@/lib/equipmentCore";
 import { incidentPath, incidentRef, KIND_LABEL } from "@/lib/incidentsCore";
 import { checkName } from "@/lib/rentalChecks";
+import { checkStatus as siteCheckStatus } from "@/lib/hsChecksCore";
 import { hsLeadIds } from "@/lib/incidents";
 import {
   BANDS_SETTING, CHECK_DAYS, COMING_UP_DAYS, INCIDENT_DAYS, TICKET_DAYS,
@@ -215,6 +216,39 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
         else if (r.nextDue && r.nextDue < today) noteCheck(code, name, r.nextDue, "overdue", href);
         else if (r.nextDue && r.nextDue <= checkEnd) noteCheck(code, name, r.nextDue, "due", href);
       }
+    }
+  }
+
+  // Stage 5: the group's site checks (Inspections and checks), and failed checks' actions
+  {
+    const site = await prisma.hsCheck.findMany({
+      where: { companyId: { in: companies.map(c => c.id) }, archived: false },
+      select: { id: true, name: true, place: true, unit: true, firstDue: true, companyId: true, records: { orderBy: [{ doneAt: "desc" }, { id: "desc" }], take: 1, select: { passed: true, nextDue: true, actionDoneAt: true } } },
+    });
+    const codeOfCompany = new Map(companies.map(c => [c.id, c.code]));
+    for (const c of site) {
+      const code = codeOfCompany.get(c.companyId)!;
+      const st = siteCheckStatus(c, c.records[0] ?? null, now);
+      const href = `/health-safety/checks/${c.id}`;
+      const name = `${c.name}${c.place ? ` (${c.place})` : ""}`;
+      if (st.status === "failed") noteCheck(code, name, null, "failed", href);
+      else if (st.status === "overdue") noteCheck(code, name, st.due, "overdue", href);
+      else if (st.status === "due" || st.due <= checkEnd) noteCheck(code, name, st.due, "due", href);
+      if (st.status !== "failed" && st.due >= now && st.due <= comingEnd && inPicked(code)) coming.push({ at: st.due.toISOString(), what: name, where: code, href });
+    }
+    const acts = await prisma.hsCheckRecord.findMany({
+      where: { passed: false, actionDoneAt: null, check: { companyId: { in: companies.map(c => c.id) }, archived: false } },
+      select: { actionText: true, actionOwnerId: true, actionDue: true, check: { select: { id: true, name: true, companyId: true } } },
+    });
+    for (const a of acts) {
+      const code = codeOfCompany.get(a.check.companyId)!;
+      const late = a.actionDue != null && a.actionDue < today;
+      byCompany[code].actions.open++;
+      if (late) byCompany[code].actions.overdue++;
+      if (!inPicked(code)) continue;
+      const href = `/health-safety/checks/${a.check.id}`;
+      if (a.actionOwnerId === opts.userId) needs.push({ what: `Your action: ${a.check.name} failed`, detail: `${a.actionText ?? ""}${a.actionDue ? ` · due ${fmt(a.actionDue)}` : ""}`, href, tone: late ? "red" : "amber", at: iso(a.actionDue), company: code });
+      else if (late && lead) needs.push({ what: `Action: ${a.check.name} failed`, detail: `Overdue since ${fmt(a.actionDue!)}: ${a.actionText ?? ""}`, href, tone: "red", at: iso(a.actionDue), company: code });
     }
   }
 

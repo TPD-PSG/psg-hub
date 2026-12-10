@@ -8,6 +8,7 @@ import { allLeads, hsLeadIds, incidentPath, localStaff } from "@/lib/incidents";
 import { checkState, KIND_LABEL as CHECK_LABEL } from "@/lib/equipmentCore";
 import { REMIND_DAYS } from "@/lib/complianceCore";
 import { crewReminders, type Expiring } from "@/lib/crewRemindCore";
+import { checkStatus as hsCheckStatus } from "@/lib/hsChecksCore";
 import { QUAL_KINDS, isQualKind } from "@/lib/crewCore";
 import { ir35ReviewDue } from "@/lib/crewPayCardCore";
 import { canAccess, parsePerms } from "@/lib/permissions";
@@ -35,7 +36,7 @@ import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
 // notification settings. Others (RIDDOR, kit checks, compliance, refreshers, tenders) show in the Hub.
-const DAILY_KINDS: [string, NotifyKind][] = [["task-", "task_due"], ["signoff-", "signoff_needed"], ["kd-", "key_date"], ["todo-", "invoice_due"], ["meeting-actions-", "meeting_actions"], ["closed-", "show_closed"], ["incident-action-", "incident_action"], ["digest-", "weekly_digest"], ["crew-expiry-", "crew_expiry"], ["hs-ticket-", "hs_ticket"]];
+const DAILY_KINDS: [string, NotifyKind][] = [["task-", "task_due"], ["signoff-", "signoff_needed"], ["kd-", "key_date"], ["todo-", "invoice_due"], ["meeting-actions-", "meeting_actions"], ["closed-", "show_closed"], ["incident-action-", "incident_action"], ["digest-", "weekly_digest"], ["crew-expiry-", "crew_expiry"], ["hs-ticket-", "hs_ticket"], ["hs-check-", "hs_check"]];
 
 export const dynamic = "force-dynamic";
 
@@ -438,6 +439,27 @@ async function runDaily(req: NextRequest): Promise<Response> {
       const link = `/health-safety/training?${query(r.link)}`;
       if (it.userId && live.has(it.userId)) sendOnce({ userId: it.userId, title: `Your ${it.what} ${r.title.slice(`${it.crewName}: ${it.what} `.length)}`, body: "Book the refresher, and send the new card to an H&S lead to update.", link }, `hs-ticket-own-${it.ref}-${it.userId}`);
       for (const userId of new Set([...leads.filter(id => live.has(id)), ...admins.map(a => a.id)])) if (userId !== it.userId) sendOnce({ userId, title: r.title, body: "Update it on Health & safety › Training and tickets once it's renewed.", link }, `hs-ticket-${it.ref}-${userId}`);
+    }
+  });
+
+  // ── 4l. Group H&S stage 5 (10 Dec 2026): a site check falling due goes to who it's down to, once per
+  //        due date; while it's overdue, a Monday nudge to them and the group H&S leads.
+  await section("hs checks", async () => {
+    const checks = await prisma.hsCheck.findMany({
+      where: { archived: false },
+      select: { id: true, name: true, place: true, unit: true, firstDue: true, ownerId: true, records: { orderBy: [{ doneAt: "desc" }, { id: "desc" }], take: 1, select: { passed: true, nextDue: true, actionDoneAt: true } } },
+    });
+    const leads = await hsLeadIds();
+    const live = new Set((await prisma.user.findMany({ where: { id: { in: [...leads, ...checks.map(c => c.ownerId ?? 0)] }, deactivatedAt: null }, select: { id: true } })).map(u => u.id));
+    for (const c of checks) {
+      const st = hsCheckStatus(c, c.records[0] ?? null, now);
+      const due = ukDay(st.due);
+      const what = `${c.name}${c.place ? ` (${c.place})` : ""}`;
+      const link = `/health-safety/checks/${c.id}?log=1&r=${due}`;
+      if (st.status === "due" && c.ownerId && live.has(c.ownerId)) sendOnce({ userId: c.ownerId, title: `Check due: ${what}`, body: `Due ${due === todayUk ? "today" : due}. Log it from your phone when it's done.`, link }, `hs-check-${c.id}-${due}`);
+      if (st.status === "overdue" && isMondayUk) {
+        for (const userId of new Set([...(c.ownerId ? [c.ownerId] : []), ...leads])) if (live.has(userId)) sendOnce({ userId, title: `Check overdue: ${what}`, body: `It was due ${due}.`, link: `${link}-late-${todayUk}` }, `hs-check-late-${c.id}-${todayUk}-${userId}`);
+      }
     }
   });
 

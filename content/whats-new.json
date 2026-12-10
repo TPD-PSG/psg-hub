@@ -1,5 +1,12 @@
 [
  {
+   "key": "hs-checks",
+   "shippedAt": "2026-12-12T09:00:00Z",
+   "area": "safety",
+   "title": "Inspections and checks: every site check on one list, logged from a phone",
+   "summary": "Health and safety › Inspections and checks lists every check due across the group, worst first: site checks such as the fire alarm test, first aid kits and the yard, plus TWS machine checks and Rentals kit inspections. Switch to Calendar to see the month. Anyone on staff can log a check from their phone, line by line, with photos. If it fails, they say what needs doing, who and by when, and it stays open until that person marks it done. Overdue and failed checks show on the H&S overview, and whoever a check is down to is reminded when it falls due."
+  },
+ {
   "key": "hs-training",
   "shippedAt": "2026-12-12T08:00:00Z",
   "area": "safety",

@@ -1,5 +1,13 @@
 [
  {
+   "key": "recruitment-offers",
+   "shippedAt": "2026-12-12T17:00:00Z",
+   "area": "hub",
+   "title": "Recruitment: offers, onboarding and new starters",
+   "summary": "You can now make an offer from an applicant's record, starting from the company's offer letter and contract templates. You type in the probation period each time. A director approves the offer before it's sent. The person reads it on their own link and signs with their name and a drawn signature, or declines. Signing starts onboarding: a copy of their right to work documents (checked before they start), two references asked for by email, a new starter form for bank details, NI number and an emergency contact, policies to read and sign, kit and PPE, and induction. On their start date they become a staff record with a Hub login and a staff file of their signed documents, and Finance is sent their payroll details to add to Sage. New starters lists everyone in progress. Offer templates and policies are in Templates and approvers.",
+   "access": "staff"
+ },
+ {
    "key": "hs-show-rams",
    "shippedAt": "2026-12-12T16:00:00Z",
    "area": "hub",

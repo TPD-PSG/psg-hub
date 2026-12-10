@@ -36,6 +36,7 @@ export const NOTIFY_KINDS = [
   { key: "rec_approval", label: "Recruitment: a job or offer for you to approve, or your job approved or sent back", area: "Recruitment", audience: "staff", email: true },
   { key: "rec_applicant", label: "Recruitment: a new applicant for a job you're hiring for", area: "Recruitment", audience: "staff" },
   { key: "rec_team", label: "Recruitment: an applicant reached a stage, a scorecard to add, or an interview booked", area: "Recruitment", audience: "staff", email: true },
+  { key: "rec_payroll", label: "Recruitment: a new starter's payroll details to add to Sage (Finance)", area: "Recruitment", audience: "staff", email: true },
   { key: "equipment_failed", label: "A machine fails its check (out of use)", area: "Health & safety", audience: "staff", needs: { space: "workshop" }, locked: true },
   { key: "task_assigned", label: "A task assigned to you", area: "Tasks & meetings", audience: "staff" },
   { key: "signoff_needed", label: "A task needs your sign-off", area: "Tasks & meetings", audience: "staff" },

@@ -17,6 +17,12 @@ export async function register() {
     .catch(e => console.error("[storage deposits]", e instanceof Error ? e.message : e));
   setTimeout(storageCheck, 120e3);
   setInterval(storageCheck, 3600e3);
+  // Recruitment stage 5 (10 Dec 2026): once an hour, new starters whose start date has come become staff records
+  const starters = () => import("./lib/recruitmentOffers").then(m => m.runStarters())
+    .then(r => { if (r.made) console.log(`[recruitment] ${r.made} new starter(s) made staff records`); })
+    .catch(e => console.error("[recruitment starters]", e instanceof Error ? e.message : e));
+  setTimeout(starters, 150e3);
+  setInterval(starters, 3600e3);
   if (process.env.MARKETING_POSTING === "off") return;
   const { runDuePosts } = await import("./lib/marketingPosting");
   const { runAds } = await import("./lib/marketingAds");

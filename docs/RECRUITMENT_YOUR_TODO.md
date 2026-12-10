@@ -15,3 +15,12 @@ Things the Hub can't do for you. Tick them off as you go.
 - [ ] Say "push it" for the two websites (psg-website and tws-website). Their careers links now go to /careers and /jobs instead of Sage HR.
 - [ ] Tell me the TWS freelancer join form address. Until then, the TWS yellow band links to the Hub's /join-freelancers form.
 - [ ] Once live: publish a test job, check it shows on both websites, apply with a CV, and check the application lands on the job in the Hub. Then close the test job.
+
+## After stages 3 and 4 (board, applicant record, interviews)
+- [ ] On each live job's board, use **Hiring team and stage actions** to add the hiring team and choose what each stage does (email, tell the team, scorecard). Add the practical task brief for jobs that have one.
+
+## After stage 5 (offers and onboarding)
+- [ ] Recruitment › Templates and approvers › Offer letters and contracts: replace every [square bracket] in the starter templates for Production Solutions Group and The Workshop Stoke with your own wording (holiday, notice, pension, sick pay, who signs). An offer can't be saved while any are left.
+- [ ] In the same place, add each company's policies for new starters to read and sign (health and safety, IT and phones, conduct…).
+- [ ] Check Finance have the Finance area in their Hub permissions: they get the "new starter for payroll" alert and the page with bank and NI details to add to Sage.
+- [ ] Probation is typed in on every offer (no default), as you asked.

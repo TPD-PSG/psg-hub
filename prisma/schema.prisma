@@ -7064,6 +7064,8 @@ model RecCompany {
   sortOrder   Int      @default(0)
   jobs        RecJob[]
   templates   RecAdvertTemplate[]
+  docTemplates RecDocTemplate[]
+  policies    RecPolicy[]
   createdAt   DateTime @default(now())
 }
 
@@ -7171,6 +7173,10 @@ model RecApplicant {
   tasks       RecTask[]
   interviews  RecInterview[]
   scorecards  RecScorecard[]
+  // Stage 5: offers, references and onboarding
+  offers      RecOffer[]
+  references  RecReference[]
+  onboarding  RecOnboarding?
 
   @@index([jobId, stage])
   @@index([email])
@@ -7395,4 +7401,130 @@ model RecScorecard {
   at          DateTime     @default(now())
 
   @@unique([applicantId, stage, userId])
+}
+
+// Recruitment stage 5: the company's offer letter and contract summary (kind offer | contract).
+// {braces} fill in from the offer; [square brackets] are left for HR's own wording.
+model RecDocTemplate {
+  id        Int        @id @default(autoincrement())
+  companyId Int
+  company   RecCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kind      String // offer | contract
+  name      String
+  body      String
+  updatedAt DateTime   @default(now()) @updatedAt
+
+  @@index([companyId, kind])
+}
+
+// Stage 5: policies a new starter reads and signs on the new starter form. A change to the wording
+// makes a new version, so earlier signatures still say which version they signed.
+model RecPolicy {
+  id        Int        @id @default(autoincrement())
+  companyId Int
+  company   RecCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  version   Int        @default(1)
+  active    Boolean    @default(true)
+  sortOrder Int        @default(0)
+  updatedAt DateTime   @default(now()) @updatedAt
+
+  @@index([companyId])
+}
+
+// Stage 5: an offer. draft → pending (a director approves) → approved | sent_back → sent (their link)
+// → accepted (signed) | declined; or withdrawn. The letter and contract are the exact words they see.
+model RecOffer {
+  id           Int          @id @default(autoincrement())
+  applicantId  Int
+  applicant    RecApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  status       String       @default("draft")
+  jobTitle     String
+  salary       String
+  hours        String?
+  startDate    DateTime
+  probation    String // no default: depends on the person and the role (Toby, 10 Dec)
+  letter       String
+  contract     String
+  code         String       @unique // the applicant's link to read and sign
+  createdById  Int?
+  askedById    Int?
+  askedAt      DateTime?
+  decidedById  Int?
+  decidedAt    DateTime?
+  decisionNote String?
+  sentAt       DateTime?
+  signedName   String?
+  signature    String? // data:image/png
+  signedAt     DateTime?
+  signedIp     String?
+  declinedAt   DateTime?
+  declineNote  String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @default(now()) @updatedAt
+
+  @@index([applicantId])
+  @@index([status])
+}
+
+// Stage 5: onboarding once an offer is signed. items: JSON { key: { done, at, by, note } } for the
+// checklist; the new starter form (bank, NI, address, emergency contact) is sealed; policySigns lists
+// each policy version they signed. On the start date they become a Hub staff login with a staff file.
+model RecOnboarding {
+  applicantId     Int          @id
+  applicant       RecApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  offerId         Int
+  code            String       @unique // the new starter form link
+  items           String       @default("{}")
+  starterSealed   String?
+  starterAt       DateTime?
+  policySigns     String       @default("[]")
+  formSentAt      DateTime?
+  staffUserId     Int?
+  staffAt         DateTime?
+  financeSentAt   DateTime?
+  financeDoneAt   DateTime?
+  financeDoneById Int?
+  createdAt       DateTime     @default(now())
+}
+
+// Stage 5: a referee, asked by email to write a reference on their own link
+model RecReference {
+  id           Int          @id @default(autoincrement())
+  applicantId  Int
+  applicant    RecApplicant @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  name         String
+  email        String
+  relationship String?
+  code         String       @unique
+  requestedAt  DateTime?
+  reply        String?
+  replierName  String?
+  repliedAt    DateTime?
+  createdById  Int?
+  createdAt    DateTime     @default(now())
+
+  @@index([applicantId])
+}
+
+// Recruitment stage 5: a staff member's file (signed offer, right to work, references, policies…),
+// filed on their start date. Kept by email as well, as their Hub login may not be set up yet.
+model StaffFile {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  email       String
+  personName  String
+  entityId    Int?
+  kind        String // offer | right_to_work | reference | starter_form | policies | document
+  name        String
+  mime        String
+  size        Int
+  fileKey     String?
+  fileData    String   @default("")
+  applicantId Int?
+  createdAt   DateTime @default(now())
+
+  @@index([email])
+  @@index([userId])
 }

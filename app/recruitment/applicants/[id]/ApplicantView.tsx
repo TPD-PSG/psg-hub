@@ -10,6 +10,7 @@ import type { RecApplicantFull } from "@/lib/recruitmentRecord";
 import { Badge, Btn, Panel, day, field, fieldStyle, muted, shortDay } from "../../recUi";
 import InterviewPanel from "./InterviewPanel";
 import ScorePanel from "./ScorePanel";
+import OfferPanel from "./OfferPanel";
 
 type Exp = RecApplicantFull["experience"][number];
 const blankExp: Exp = { role: "", company: "", from: "", to: "", note: "" };
@@ -157,6 +158,7 @@ export default function ApplicantView({ initial, meId }: { initial: RecApplicant
         </div>
 
         <div className="space-y-4 min-w-0">
+          {a.status === "active" || a.status === "hired" ? <OfferPanel applicantId={a.id} onChange={reload} /> : null}
           <InterviewPanel a={a} busy={busy} meId={meId} act={act} />
           <ScorePanel key={`${a.stage}-${a.myStageScored}`} a={a} busy={busy} act={async b => !!(await act(b))} />
 

@@ -402,3 +402,97 @@ export function parseExperience(raw: unknown): { role: string; company: string; 
     .map(x => ({ role: s(x.role, 120), company: s(x.company, 120), from: s(x.from, 20), to: s(x.to, 20), note: s(x.note, 1000) }))
     .filter(x => x.role || x.company).slice(0, 20);
 }
+
+// ── Stage 5: offers and onboarding ────────────────────────────────────────────────────────────
+
+export const OFFER_STATUS: Record<string, string> = {
+  draft: "Draft", pending: "Waiting for approval", sent_back: "Sent back", approved: "Approved, not sent", sent: "Sent to them",
+  accepted: "Signed", declined: "Declined", withdrawn: "Withdrawn",
+};
+/** Offers still in play: only one at a time per applicant. */
+export const LIVE_OFFER = ["draft", "pending", "sent_back", "approved", "sent"];
+
+export const longUkDate = (d: Date | string) => new Date(d).toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+export type OfferVars = { name: string; jobTitle: string; company: string; salary: string; hours: string | null; startDate: Date | string; probation: string; location: string | null; employmentType: string | null };
+
+/** Fills an offer or contract template's {braces}. [Square brackets] are left for HR's own words. */
+export function fillOffer(text: string, v: OfferVars) {
+  const map: Record<string, string> = {
+    first_name: v.name.trim().split(/\s+/)[0] ?? v.name, name: v.name.trim(), job_title: v.jobTitle, company: v.company, salary: v.salary,
+    hours: v.hours || "[hours]", start_date: longUkDate(v.startDate), probation: v.probation, location: v.location || "[place of work]", employment_type: v.employmentType || "[employment type]",
+  };
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in map ? map[k] : m));
+}
+
+/** Offer fields from the form. Probation has no default: it depends on the person and the role. */
+export function checkOffer(b: Record<string, unknown>, today: string): { ok: { jobTitle: string; salary: string; hours: string | null; startDate: Date; probation: string; letter: string; contract: string } } | { error: string } {
+  const s = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+  const jobTitle = s(b.jobTitle, 120), salary = s(b.salary, 120), probation = s(b.probation, 120), letter = s(b.letter, 20000), contract = s(b.contract, 20000);
+  const day = s(b.startDate, 10);
+  if (!jobTitle) return { error: "Add the job title" };
+  if (!salary) return { error: "Add the salary" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T12:00:00Z`))) return { error: "Choose a start date" };
+  if (day < today) return { error: "The start date has passed" };
+  if (!probation) return { error: "Add the probation period for this person and role (for example 3 months, 6 months, or none)" };
+  if (!letter) return { error: "The offer letter is empty" };
+  if (!contract) return { error: "The contract summary is empty" };
+  if (/\[[^\]\n]{2,80}\]/.test(letter) || /\[[^\]\n]{2,80}\]/.test(contract)) return { error: "Replace every [square bracket] in the letter and contract with your own wording first" };
+  return { ok: { jobTitle, salary, hours: s(b.hours, 120) || null, startDate: new Date(`${day}T12:00:00Z`), probation, letter, contract } };
+}
+
+export const ONBOARD_ITEMS = [
+  { key: "right_to_work", label: "Right to work checked", note: "See their original documents (or a share code check) before they start, and add a copy" },
+  { key: "references", label: "Two references", note: "Asked for by email; or add one you've had another way" },
+  { key: "contract", label: "Contract signed", note: "Done when they sign the offer and contract summary" },
+  { key: "starter_form", label: "New starter form", note: "Bank, NI number, address and emergency contact, filled in by them" },
+  { key: "policies", label: "Policies read and signed", note: "On the new starter form" },
+  { key: "kit", label: "Kit and PPE", note: "What they need on day one, sizes and who's sorting it" },
+  { key: "induction", label: "Induction booked", note: "Who and when" },
+] as const;
+export type OnboardKey = (typeof ONBOARD_ITEMS)[number]["key"];
+export const isOnboardKey = (k: unknown): k is OnboardKey => ONBOARD_ITEMS.some(i => i.key === k);
+/** Ticked automatically, never by hand */
+export const AUTO_ITEMS: OnboardKey[] = ["contract", "starter_form", "policies"];
+export type OnboardItem = { done: boolean; at?: string; by?: number | null; note?: string };
+
+export function parseItems(raw: string | null | undefined): Partial<Record<OnboardKey, OnboardItem>> {
+  try {
+    const v = JSON.parse(raw ?? "{}");
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    const out: Partial<Record<OnboardKey, OnboardItem>> = {};
+    for (const i of ONBOARD_ITEMS) {
+      const x = (v as Record<string, unknown>)[i.key] as Record<string, unknown> | undefined;
+      if (x && typeof x === "object") out[i.key] = { done: x.done === true, at: typeof x.at === "string" ? x.at : undefined, by: typeof x.by === "number" ? x.by : null, note: typeof x.note === "string" ? x.note.slice(0, 1000) : undefined };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export type StarterForm = {
+  address: string; dateOfBirth: string; niNumber: string; bankName: string; sortCode: string; accountNumber: string;
+  emergencyName: string; emergencyRelationship: string; emergencyPhone: string;
+};
+
+/** The new starter form: every field needed for payroll and an emergency. */
+export function checkStarterForm(b: Record<string, unknown>, today: string): { ok: StarterForm } | { error: string; field: string } {
+  const s = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+  const f = {
+    address: s(b.address, 400), dateOfBirth: s(b.dateOfBirth, 10), niNumber: s(b.niNumber, 20).toUpperCase().replace(/\s+/g, ""),
+    bankName: s(b.bankName, 120), sortCode: s(b.sortCode, 12).replace(/[\s-]/g, ""), accountNumber: s(b.accountNumber, 12).replace(/\s/g, ""),
+    emergencyName: s(b.emergencyName, 120), emergencyRelationship: s(b.emergencyRelationship, 60), emergencyPhone: s(b.emergencyPhone, 30),
+  };
+  if (!f.address) return { error: "Add your home address", field: "address" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dateOfBirth) || f.dateOfBirth >= today || f.dateOfBirth < "1900-01-01") return { error: "Add your date of birth", field: "dateOfBirth" };
+  if (!/^(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z]\d{6}[A-D]$/.test(f.niNumber)) return { error: "That National Insurance number doesn't look right (two letters, six numbers and a letter, like AB 12 34 56 C)", field: "niNumber" };
+  if (!f.bankName) return { error: "Add the name on your bank account", field: "bankName" };
+  if (!/^\d{6}$/.test(f.sortCode)) return { error: "A sort code is 6 numbers", field: "sortCode" };
+  if (!/^\d{8}$/.test(f.accountNumber)) return { error: "An account number is 8 numbers", field: "accountNumber" };
+  if (!f.emergencyName) return { error: "Add an emergency contact", field: "emergencyName" };
+  if (!f.emergencyRelationship) return { error: "Say who they are to you", field: "emergencyRelationship" };
+  if (!/^[+\d][\d\s()-]{6,}$/.test(f.emergencyPhone)) return { error: "Add your emergency contact's phone number", field: "emergencyPhone" };
+  return { ok: f };
+}
+export const maskEnd = (v: string, keep = 4) => (v.length <= keep ? v : `${"•".repeat(v.length - keep)}${v.slice(-keep)}`);

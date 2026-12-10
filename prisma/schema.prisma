@@ -7124,6 +7124,8 @@ model RecJob {
   stageActions   String     @default("{}")
   taskBrief      String?
   scoreCriteria  String?
+  // Stage 6: the Sage HR position it was moved across from
+  sageId         String?    @unique
 
   @@index([companyId, status])
 }
@@ -7177,6 +7179,10 @@ model RecApplicant {
   offers      RecOffer[]
   references  RecReference[]
   onboarding  RecOnboarding?
+  // Stage 6: the link to agree again to stay in the talent pool, and their Sage HR id when moved across
+  consentCode    String?  @unique
+  consentAskedAt DateTime?
+  sageId         String?  @unique
 
   @@index([jobId, stage])
   @@index([email])
@@ -7527,4 +7533,25 @@ model StaffFile {
 
   @@index([email])
   @@index([userId])
+}
+
+// Recruitment stage 6: applicants deleted on the keeping rules (no names: only how many, and when)
+model RecDeletionLog {
+  id    Int      @id @default(autoincrement())
+  at    DateTime @default(now())
+  rule  String // job_only | talent_pool
+  count Int
+  files Int      @default(0)
+}
+
+// Recruitment stage 6: the one-off move from Sage HR. "Check" reads Sage (read-only) into data (JSON);
+// "Import" moves the chosen jobs and applicants across, once.
+model RecSageImport {
+  id         Int       @id @default(autoincrement())
+  createdAt  DateTime  @default(now())
+  byId       Int?
+  status     String    @default("checked") // checked | imported
+  data       String
+  summary    String?
+  importedAt DateTime?
 }

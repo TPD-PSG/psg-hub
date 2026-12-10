@@ -1,5 +1,13 @@
 [
  {
+   "key": "recruitment-pool",
+   "shippedAt": "2026-12-12T18:00:00Z",
+   "area": "hub",
+   "title": "Recruitment: job boards, talent pool, reports and the move from Sage",
+   "summary": "Published jobs now go to Indeed and LinkedIn as free listings, and you can see which board each applicant came from. The new Talent pool page shows everyone who said we could keep their details: put them forward for another job, or ask them to agree again. Reports show applicants by stage and source, and days to hire. Applicants' details are deleted on the keeping rules (6 months after a job closes, 12 months for the talent pool). Admins can move Sage's open jobs and talent pool across once, from Recruitment › Job boards.",
+   "access": "staff"
+ },
+ {
    "key": "recruitment-offers",
    "shippedAt": "2026-12-12T17:00:00Z",
    "area": "hub",

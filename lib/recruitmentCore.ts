@@ -140,7 +140,7 @@ export function parseApplyForm(raw: string | null | undefined, code = "PSG"): Ap
 // Where an application came from: the careers pages say which; anything else is "Hub"
 export const SOURCES: Record<string, string> = {
   psg_site: "Production Solutions Group careers page", tws_site: "TWS careers page", hub: "Added in the Hub",
-  indeed: "Indeed", linkedin: "LinkedIn", referral: "Referral", sage: "Sage (moved across)",
+  indeed: "Indeed", linkedin: "LinkedIn", referral: "Referral", sage: "Sage (moved across)", talent_pool: "Talent pool",
 };
 export const sourceLabel = (s: string) => SOURCES[s] ?? s;
 
@@ -496,3 +496,117 @@ export function checkStarterForm(b: Record<string, unknown>, today: string): { o
   return { ok: f };
 }
 export const maskEnd = (v: string, keep = 4) => (v.length <= keep ? v : `${"•".repeat(v.length - keep)}${v.slice(-keep)}`);
+
+// ── Stage 6: keeping rules, job boards, reports, the move from Sage ──────────────────────────
+
+export type Keep = { jobOnlyMonths: number; talentPoolMonths: number };
+export function parseKeep(raw: string | null | undefined): Keep {
+  try {
+    const v = JSON.parse(raw ?? "{}") as Partial<Keep>;
+    const n = (x: unknown, d: number) => (Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 60 ? (x as number) : d);
+    return { jobOnlyMonths: n(v.jobOnlyMonths, DEFAULT_KEEP.jobOnlyMonths), talentPoolMonths: n(v.talentPoolMonths, DEFAULT_KEEP.talentPoolMonths) };
+  } catch {
+    return { ...DEFAULT_KEEP };
+  }
+}
+export function addMonths(d: Date, months: number) {
+  const x = new Date(d);
+  const day = x.getUTCDate();
+  x.setUTCDate(1);
+  x.setUTCMonth(x.getUTCMonth() + months);
+  x.setUTCDate(Math.min(day, new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate()));
+  return x;
+}
+
+type KeepApplicant = { consent: string; consentAt: Date; status: string; job: { status: string; closedAt: Date | null } };
+/** When an applicant's details are due to be deleted, and by which rule; null = kept (hired, or their job is still open). */
+export function deleteDue(a: KeepApplicant, keep: Keep): { at: Date; rule: "job_only" | "talent_pool" } | null {
+  if (a.status === "hired") return null;
+  const jobOpen = a.job.status === "open";
+  if (a.consent === "any") {
+    if (jobOpen && a.status === "active") return null; // still in the running: the pool rule waits until they're not
+    return { at: addMonths(a.consentAt, keep.talentPoolMonths), rule: "talent_pool" };
+  }
+  if (jobOpen || !a.job.closedAt) return null;
+  return { at: addMonths(a.job.closedAt, keep.jobOnlyMonths), rule: "job_only" };
+}
+
+const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+const cdata = (s: string) => `<![CDATA[${s.replace(/]]>/g, "]]]]><![CDATA[>").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")}]]>`;
+export type FeedItem = { slug: string; title: string; company: string; code: string; location: string | null; employmentType: string | null; salary: string | null; advert: string; postedAt: string | null; closingDate: string | null; url: string };
+/** "Full time", "Part time", "Fixed term"… as job boards want it. */
+export function feedJobType(t: string | null): { indeed: string; linkedin: string } {
+  const s = (t ?? "").toLowerCase();
+  if (/part/.test(s)) return { indeed: "parttime", linkedin: "PART_TIME" };
+  if (/fixed|contract|temp/.test(s)) return { indeed: "contract", linkedin: "CONTRACT" };
+  if (/apprentice|intern/.test(s)) return { indeed: "internship", linkedin: "INTERNSHIP" };
+  return { indeed: "fulltime", linkedin: "FULL_TIME" };
+}
+const textAdvert = (s: string) => s.split("\n").map(l => l.trimEnd()).join("\n").trim();
+
+/** Indeed's XML job feed (organic, free listings). */
+export function indeedXml(jobs: FeedItem[], publisherUrl: string, now = new Date()) {
+  const rows = jobs.map(j => `  <job>
+    <title>${cdata(j.title)}</title>
+    <date>${cdata(new Date(j.postedAt ?? now).toUTCString())}</date>
+    <referencenumber>${cdata(`${j.code}-${j.slug}`)}</referencenumber>
+    <url>${cdata(j.url)}</url>
+    <company>${cdata(j.company)}</company>
+    <city>${cdata(j.location ?? "Stoke-on-Trent")}</city>
+    <country>${cdata("GB")}</country>
+    <description>${cdata(textAdvert(j.advert).replace(/\n/g, "<br>"))}</description>
+    <salary>${cdata(j.salary ?? "")}</salary>
+    <jobtype>${cdata(feedJobType(j.employmentType).indeed)}</jobtype>${j.closingDate ? `\n    <expirationdate>${cdata(j.closingDate)}</expirationdate>` : ""}
+  </job>`);
+  return `<?xml version="1.0" encoding="utf-8"?>\n<source>\n  <publisher>Production Solutions Group</publisher>\n  <publisherurl>${xml(publisherUrl)}</publisherurl>\n  <lastBuildDate>${xml(now.toUTCString())}</lastBuildDate>\n${rows.join("\n")}\n</source>\n`;
+}
+
+/** LinkedIn's XML job feed (free "limited listings"). companyId is each company's LinkedIn page id. */
+export function linkedinXml(jobs: FeedItem[], companyIds: Record<string, string>, publisherUrl: string, now = new Date()) {
+  const rows = jobs.map(j => `  <job>
+    <partnerJobId>${cdata(`${j.code}-${j.slug}`)}</partnerJobId>
+    <company>${cdata(j.company)}</company>${companyIds[j.code] ? `\n    <companyId>${cdata(companyIds[j.code])}</companyId>` : ""}
+    <title>${cdata(j.title)}</title>
+    <description>${cdata(`${j.salary ? `Salary: ${j.salary}<br><br>` : ""}${textAdvert(j.advert).replace(/\n/g, "<br>")}`)}</description>
+    <applyUrl>${cdata(j.url)}</applyUrl>
+    <location>${cdata(`${j.location ?? "Stoke-on-Trent"}, United Kingdom`)}</location>
+    <country>${cdata("GB")}</country>
+    <jobtype>${cdata(feedJobType(j.employmentType).linkedin)}</jobtype>
+    <listDate>${cdata(new Date(j.postedAt ?? now).toISOString().slice(0, 10))}</listDate>${j.closingDate ? `\n    <expirationDate>${cdata(j.closingDate)}</expirationDate>` : ""}
+  </job>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<source>\n  <lastBuildDate>${xml(now.toUTCString())}</lastBuildDate>\n  <publisherUrl>${xml(publisherUrl)}</publisherUrl>\n  <publisher>Production Solutions Group</publisher>\n${rows.join("\n")}\n</source>\n`;
+}
+
+/** Applications that came through a job board say so (the websites pass ?via= on). */
+export const VIA = ["indeed", "linkedin", "referral"] as const;
+export const isVia = (v: unknown): v is (typeof VIA)[number] => typeof v === "string" && (VIA as readonly string[]).includes(v);
+
+export function median(xs: number[]): number | null {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : Math.round(((s[m - 1] + s[m]) / 2) * 10) / 10;
+}
+export const daysBetween = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 86400e3));
+
+// The move from Sage HR: Sage's stage names onto ours, and "any position" consent onto the talent pool.
+export function sageStage(name: unknown): StageKey {
+  const s = String(name ?? "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+  const exact = DEFAULT_STAGES.find(x => x.label.toLowerCase().replace(/[^a-z]+/g, " ").trim() === s);
+  if (exact) return exact.key;
+  if (/hired|employed/.test(s)) return "hired";
+  if (/accept/.test(s)) return "offer_accepted";
+  if (/offer/.test(s)) return "offer";
+  if (/culture/.test(s)) return "culture_fit";
+  if (/reference/.test(s)) return "references";
+  if (/task|test|practical/.test(s)) return "task";
+  if (/interview/.test(s)) return "interview";
+  if (/phone|screen/.test(s)) return "phone_screen";
+  if (/review|cv/.test(s)) return "cv_review";
+  return "new";
+}
+export function sageConsent(v: unknown): "any" | "job" {
+  const s = typeof v === "string" ? v.toLowerCase() : v === true ? "any" : "";
+  return /any|all|future|talent|pool/.test(s) ? "any" : "job";
+}
+/** A first guess at which company a Sage job belongs to (all sit under PSG in Sage); the import page lets you change each. */
+export const sageGuessCompany = (title: string, dept: string | null) => (/workshop|tws|carpent|scenic|fabricat|joiner|metal|weld|paint|cnc/i.test(`${title} ${dept ?? ""}`) ? "TWS" : "PSG");

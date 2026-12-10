@@ -9,6 +9,9 @@ export const REC_PAGES = [
   { href: "/recruitment/jobs", label: "Jobs" },
   { href: "/recruitment/applicants", label: "Applicants" },
   { href: "/recruitment/starters", label: "New starters" },
+  { href: "/recruitment/pool", label: "Talent pool" },
+  { href: "/recruitment/reports", label: "Reports" },
+  { href: "/recruitment/boards", label: "Job boards" },
   { href: "/recruitment/settings", label: "Templates and approvers" },
 ];
 

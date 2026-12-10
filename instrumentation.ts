@@ -23,6 +23,12 @@ export async function register() {
     .catch(e => console.error("[recruitment starters]", e instanceof Error ? e.message : e));
   setTimeout(starters, 150e3);
   setInterval(starters, 3600e3);
+  // Recruitment stage 6: delete applicants on the keeping rules (this job only / talent pool), hourly
+  const retention = () => import("./lib/recruitmentPool").then(m => m.runRetention())
+    .then(r => { if (r.jobOnly || r.talentPool) console.log(`[recruitment] deleted ${r.jobOnly} job-only and ${r.talentPool} talent-pool applicant(s) on the keeping rules`); })
+    .catch(e => console.error("[recruitment retention]", e instanceof Error ? e.message : e));
+  setTimeout(retention, 170e3);
+  setInterval(retention, 3600e3);
   if (process.env.MARKETING_POSTING === "off") return;
   const { runDuePosts } = await import("./lib/marketingPosting");
   const { runAds } = await import("./lib/marketingAds");

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { mailConfigured, sendEmail } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
 import { saveFile } from "@/lib/storage";
-import { checkApplication, checkFiles, onCareersPages, parseApplyForm, type IncomingFile } from "@/lib/recruitmentCore";
+import { checkApplication, checkFiles, isVia, onCareersPages, parseApplyForm, sourceLabel, type IncomingFile } from "@/lib/recruitmentCore";
 
 export const REC_FROM = () => process.env.REC_FROM_EMAIL || "recruitment@production-solutions.group";
 
@@ -64,7 +64,8 @@ export async function applyToJob(slug: string, fields: Record<string, unknown>, 
     const { key, base64 } = await saveFile("recruitment", f.name, f.buffer, f.type);
     saved.push({ kind: f.kind, name: f.name.slice(0, 200), mime: f.type, size: f.size, fileKey: key, fileData: base64 });
   }
-  const source = SITE_SOURCE[String(fields.site ?? "")] ?? "hub";
+  // Stage 6: came from a job board? The websites pass on ?via=indeed|linkedin|referral from the job link
+  const source = isVia(fields.via) ? fields.via : SITE_SOURCE[String(fields.site ?? "")] ?? "hub";
   const applicant = await prisma.recApplicant.create({
     data: {
       jobId: job.id, name: a.name, email: a.email, phone: a.phone, address: a.address, portfolio: a.portfolio, rightToWork: true,
@@ -72,7 +73,7 @@ export async function applyToJob(slug: string, fields: Record<string, unknown>, 
       // Talent pool: kept 12 months from today unless they agree again (stage 6 deletes on the rules)
       deleteAfter: a.consent === "any" ? new Date(Date.now() + 365 * 86400e3) : null,
       files: { create: saved },
-      events: { create: { kind: "applied", toStage: "new", text: `Applied through the ${source === "tws_site" ? "TWS" : source === "psg_site" ? "Production Solutions Group" : "Hub"} careers page` } },
+      events: { create: { kind: "applied", toStage: "new", text: `Applied through the ${source === "tws_site" ? "TWS" : source === "psg_site" ? "Production Solutions Group" : isVia(source) ? `website from ${sourceLabel(source)}: the` : "Hub"} careers page` } },
     },
     select: { id: true },
   });

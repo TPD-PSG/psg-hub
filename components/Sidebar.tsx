@@ -173,7 +173,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
   },
   "/recruitment": {
     title: "Recruitment",
-    items: [{ label: "Overview", href: "/recruitment" }, { label: "Jobs", href: "/recruitment/jobs" }, { label: "Applicants", href: "/recruitment/applicants" }, { label: "Templates and approvers", href: "/recruitment/settings" }],
+    items: [{ label: "Overview", href: "/recruitment" }, { label: "Jobs", href: "/recruitment/jobs" }, { label: "Applicants", href: "/recruitment/applicants" }, { label: "Talent pool", href: "/recruitment/pool" }, { label: "Reports", href: "/recruitment/reports" }, { label: "Job boards", href: "/recruitment/boards" }, { label: "Templates and approvers", href: "/recruitment/settings" }],
   },
   "/director": {
     title: "Director Dashboard",

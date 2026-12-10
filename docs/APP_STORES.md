@@ -126,8 +126,7 @@ after the pilot, signed in as the review login (sample data only, never real sho
 (precise, optional), photos, files and docs, financial info (bank details), app activity (in-app
 actions), device or other IDs.
 
-**Privacy page:** fill in the highlighted gaps at the top of `app/privacy/page.tsx` (company name and
-number, address, privacy email, how long records are kept, where the Hub's data is hosted).
+**Privacy page:** filled in 10 Dec 2026 (company, address, privacy@production-solutions.group, 6-year pay and tax records, hosting). The Hub is hosted on Railway in the **United States (Virginia)**, so the page says so. Moving the Hub to Railway's EU region would keep data in Europe.
 
 ## 7. Publish
 

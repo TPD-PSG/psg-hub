@@ -7,12 +7,12 @@ export const metadata = { title: "Privacy · PSG Hub and TWS Hub apps" };
 
 // To fill in before the apps go in the stores (docs/APP_PLAN.md, stage 9)
 const FILL = {
-  company: "", // the registered company name and number, e.g. "Production Solutions Group Ltd (company 01234567)"
-  address: "", // registered office address
-  contact: "", // the email address for privacy questions
-  keep: "", // how long records are kept after someone stops working with PSG, e.g. "as long as the law needs: pay and tax records for six years"
-  hosting: "", // where the Hub's data is kept, e.g. "Railway's servers in the EU (Amsterdam)"
-  updated: "9 December 2026",
+  company: "Production Solutions Group Limited (company number 15942797)",
+  address: "Unit 2, Cockshute Industrial Estate, Stoke on Trent, ST4 7AW",
+  contact: "privacy@production-solutions.group", // as in the x-over privacy policy
+  keep: "as long as the law needs: pay, billing and tax records for 6 years, as UK law requires", // as in the x-over privacy policy
+  hosting: "Railway, on servers in the United States (Virginia)", // the Hub's Railway region (us-east, \"iad\"), checked 10 Dec 2026
+  updated: "10 December 2026",
 };
 
 const blank = (v: string, what: string) => v || <mark style={{ background: "#fde68a", color: "#000", padding: "0 4px" }}>[{what}]</mark>;

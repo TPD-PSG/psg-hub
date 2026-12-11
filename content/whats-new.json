@@ -4,7 +4,7 @@
   "shippedAt": "2026-12-15T04:00:00Z",
   "area": "business",
   "title": "PO choices say what each PO is for",
-  "summary": "When you match an emailed invoice to a purchase order, each PO now shows what it's for next to its number: the crew booking and the days it covers (the booking name, then e.g. \"(Mon 3 Nov – Fri 7 Nov)\"), or the show or job. So a freelancer with several POs for the same amount is easy to tell apart. You can also search for a PO by its booking name."
+  "summary": "When you match an emailed invoice to a purchase order, each PO now shows what it's for next to its number: the crew booking's name, or the show or job. So a freelancer with several POs for the same amount is easy to tell apart. You can also search for a PO by its booking name."
  },
  {
   "key": "crew-po-quoted-days-cancel-pdf",

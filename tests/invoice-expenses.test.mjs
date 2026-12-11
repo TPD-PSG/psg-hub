@@ -61,7 +61,7 @@ export default () => run("invoice-expenses", async ({ db, users, login, results 
     let d = await json(r);
     ok(r.status === 200 && d.expenses?.read === true && d.expenses.lines.length === 3 && d.expenses.lines[1].pay === 50.6 && d.expenses.lines[1].differs === -9.2, "the invoice panel lists the expense lines read from it, with mileage at 55p");
     { const mine = [...(d.suggestedPos ?? []), ...(d.pos ?? [])].find(x => x.id === po.id);
-      ok(mine?.forLabel === "ZZ Invexp plan (3 days LX)", "the PO choices say what each PO is for: its crew booking and the days on it (11 Dec 2026)"); }
+      ok(mine?.forLabel === "ZZ Invexp plan", "the PO choices say what each PO is for: its crew booking's name (11 Dec 2026)"); }
     r = await c(`/api/emailed-invoices/${em.id}`);
     ok(r.status === 403 || r.status === 401, "clients can't see it");
     const before = (d.pos ?? []).find(p => p.id === po.id);

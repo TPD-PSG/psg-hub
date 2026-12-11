@@ -45,24 +45,17 @@ export async function poOptions(): Promise<PoOption[]> {
     where: { status: { not: "cancelled" }, createdAt: { gte: new Date(Date.now() - 548 * 86400e3) } },
     select: {
       id: true, number: true, status: true, jobId: true, supplierName: true, supplier: { select: { name: true } }, crewPlanId: true,
-      job: { select: { number: true, title: true } }, production: { select: { name: true } }, lines: { orderBy: { sortOrder: "asc" }, select: { quantity: true, unitCost: true, description: true } },
+      job: { select: { number: true, title: true } }, production: { select: { name: true } }, lines: { select: { quantity: true, unitCost: true } },
       // the expense part (crew expense claims paid on it) isn't on the PO: labour only (11 Dec 2026)
       emailedInvoices: { where: { status: "filed" }, select: { net: true, gross: true, vat: true, crewExpenses: { select: { amount: true } } } },
     },
     orderBy: { id: "desc" }, take: 1500,
   });
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  // What each PO is for (11 Dec 2026): its crew booking with the days it covers, its show or its job
+  // What each PO is for (11 Dec 2026): its crew booking's name, its show or its job
   const plans = await prisma.crewPlan.findMany({ where: { id: { in: [...new Set(pos.map(p => p.crewPlanId).filter((x): x is number => !!x))] } }, select: { id: true, name: true } });
-  const dayOf = (d: string) => d.split(" · ")[0];
-  const forLabel = (p: (typeof pos)[number]) => {
-    const plan = p.crewPlanId ? plans.find(x => x.id === p.crewPlanId) : null;
-    if (plan) {
-      const a = p.lines[0] ? dayOf(p.lines[0].description) : null, b = p.lines.at(-1) ? dayOf(p.lines.at(-1)!.description) : null;
-      return `${plan.name}${a ? ` (${a === b ? a : `${a} – ${b}`})` : ""}`;
-    }
-    return p.production?.name ?? (p.job ? `${p.job.number} ${p.job.title}` : null);
-  };
+  const forLabel = (p: (typeof pos)[number]) =>
+    (p.crewPlanId ? plans.find(x => x.id === p.crewPlanId)?.name : null) ?? p.production?.name ?? (p.job ? `${p.job.number} ${p.job.title}` : null);
   return pos.map(p => ({
     id: p.id, number: p.number, status: p.status, jobId: p.jobId, jobLabel: p.job ? `${p.job.number} ${p.job.title}` : null, forLabel: forLabel(p),
     supplier: p.supplier?.name ?? p.supplierName ?? null,

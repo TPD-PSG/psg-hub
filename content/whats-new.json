@@ -1,5 +1,14 @@
 [
  {
+  "key": "rentals-show-on-website",
+  "shippedAt": "2026-12-14T03:00:00Z",
+  "area": "quotes_crew",
+  "title": "Tick kit to show it on the website",
+  "summary": "Each item on Kit has a Show on the website tick, with a short spec, what's in the box and a website photo. The kit list has a Website column and filter, and you can tick several items and Show or Hide them on the website at once. New kit starts unticked. This is the first step towards Rentals pages on the PSG website, where people pick dates, see what's free and send a basket for a final price. The website shows the day rate, and the week rate where an item has one, as a guide; the office always sets the final price. Hidden kit can still go on office quotes.",
+  "link": "@rentals/kit",
+  "access": "space:rentals"
+ },
+ {
   "key": "approvals-submitted-and-asked",
   "shippedAt": "2026-12-14T02:00:00Z",
   "area": "hub",

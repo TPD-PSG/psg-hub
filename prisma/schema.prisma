@@ -4011,6 +4011,16 @@ model RentalProduct {
   isCase          Boolean             @default(false) // a case or rack whose units hold other units
   notes           String?
   archived        Boolean             @default(false)
+  // The PSG website's Rentals pages (11 Dec 2026): only ticked kit shows there and in the Friday email
+  onWebsite       Boolean             @default(false)
+  webSlug         String?             @unique // its web address: /rentals/item/<webSlug>
+  webSpec         String? // short spec for the website
+  inTheBox        String? // what comes with it, one per line
+  photoName       String? // the website photo
+  photoMime       String?
+  photoKey        String? // object key in R2
+  photoData       String? // base64 when there's no object storage
+  photoAt         DateTime?
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   units           RentalUnit[]

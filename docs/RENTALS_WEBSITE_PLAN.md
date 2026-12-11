@@ -1,0 +1,26 @@
+# Rentals: weekly offers and website (build plan)
+
+Toby's plan: https://claude.ai/artifact/982ypJn15huNdPHWPkeLVm (mock-ups: https://claude.ai/artifact/1etkrT54SwstbvmYSHTGQk).
+Hub side here; website side in the `psg-website` repo (built like /careers).
+
+## Decided (11 Dec 2026)
+- Guide prices on the website; the office sets the final price in the Hub.
+- A week costs the item's own week rate in the Hub. Items with no week rate are priced by the day (no "3 days" rule).
+- Toby / the rentals team tick kit for the website themselves. Nothing is ticked to start with.
+- Keep both Shop and Rentals in the website menu.
+- Email sending service: decide before stage 5.
+
+## Still to decide
+- Delivery prices by area, and the vans-going-your-way discount (30%?). Needed by stage 6.
+- Who approves the Friday email (plan says rentals manager or a director). Needed by stage 5.
+
+## Stages
+
+| # | Stage | Done when | Commits |
+|---|-------|-----------|---------|
+| 1 | "Show on the website" tick on kit, rentals feed, availability API | the feed returns the ticked kit with prices and availability for any dates | |
+| 2 | Rentals pages on the PSG site | a visitor can pick dates, add kit and send a request that appears in the Hub | |
+| 3 | Website baskets as draft quotes | a website basket appears as a draft quote within a minute and can be priced and sent from there | |
+| 4 | Offers: Thursday auto-fill, % off, offer dates | an offer set in the Hub shows on the website for those dates only | |
+| 5 | The Friday email | the email goes out on a Friday after approval and quotes from it are counted | |
+| 6 | Vans already going your way (Night Run) | a booked Night Run trip appears as a cheaper delivery option | |

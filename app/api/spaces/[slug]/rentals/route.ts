@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const { space, user } = s;
   const now = new Date();
   const [products, unitRows, packages, hires, productions] = await Promise.all([
-    prisma.rentalProduct.findMany({ where: { entityId: space.id, archived: false }, orderBy: { name: "asc" }, include: { accessories: { where: { accessory: { archived: false } }, orderBy: { sortOrder: "asc" }, select: { accessoryId: true, quantity: true } } } }),
+    prisma.rentalProduct.findMany({ where: { entityId: space.id, archived: false }, orderBy: { name: "asc" }, omit: { photoData: true }, include: { accessories: { where: { accessory: { archived: false } }, orderBy: { sortOrder: "asc" }, select: { accessoryId: true, quantity: true } } } }),
     prisma.rentalUnit.groupBy({ by: ["productId", "status"], where: { product: { entityId: space.id } }, _count: true }),
     prisma.rentalPackage.findMany({ where: { entityId: space.id, archived: false }, include: { items: { include: { product: { select: { id: true, name: true } } } } }, orderBy: { name: "asc" } }),
     prisma.rentalHire.findMany({

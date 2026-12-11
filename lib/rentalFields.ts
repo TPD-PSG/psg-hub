@@ -29,6 +29,10 @@ export function productFields(b: Record<string, unknown>, creating: boolean): R<
   }
   if ("isCase" in b) d.isCase = b.isCase === true;
   if ("archived" in b) d.archived = b.archived === true;
+  // The website (11 Dec 2026): the tick, a short spec and what's in the box
+  if ("onWebsite" in b) d.onWebsite = b.onWebsite === true;
+  if ("webSpec" in b) d.webSpec = typeof b.webSpec === "string" && b.webSpec.trim() ? b.webSpec.trim().slice(0, 1000) : null;
+  if ("inTheBox" in b) d.inTheBox = typeof b.inTheBox === "string" && b.inTheBox.trim() ? b.inTheBox.trim().slice(0, 1500) : null;
   return { data: d };
 }
 

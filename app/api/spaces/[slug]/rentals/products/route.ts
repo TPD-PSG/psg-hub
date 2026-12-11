@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffInRentals, bad } from "@/lib/rentalAccess";
 import { productFields, unitBarcodes } from "@/lib/rentalFields";
+import { ensureWebSlugs, pingRentalsSites } from "@/lib/rentalsWeb";
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const s = await staffInRentals((await params).slug);
@@ -15,7 +16,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if ("error" in codes) return bad(codes.error, codes.status);
   const product = await prisma.rentalProduct.create({
     data: { ...(f.data as { name: string }), entityId: s.space.id, units: { create: codes.list.map(barcode => ({ barcode })) } },
-    include: { units: true },
+    include: { units: true }, omit: { photoData: true },
   });
+  if (product.onWebsite) { await ensureWebSlugs(s.space.id, [product.id]); pingRentalsSites(); }
   return NextResponse.json(product, { status: 201 });
 }

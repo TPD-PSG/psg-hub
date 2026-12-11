@@ -19,11 +19,14 @@ type Unit = { id: number; barcode: string; serial: string | null; status: string
   container: { id: number; barcode: string; product: { name: string } } | null; contents: { id: number; barcode: string; product: { name: string } }[];
   hireUnits?: { hire: { id: number; number: string; title: string } }[]; checks?: CheckState[]; repair?: { id: number; fault: string } | null };
 type Detail = Omit<Product, "accessories"> & { units: Unit[]; checks: Check[]; accessories?: Acc[]; accessoryOf?: { quantity: number; product: { id: number; name: string } }[]; hireLines: { id: number; quantity: number; hire: { id: number; number: string; title: string; status: string; outDate: string; returnDate: string } }[] };
-type Form = { id?: number; name: string; category: string; folder: string; manufacturer: string; model: string; dayRate: string; weekRate: string; replacementCost: string; weightKg: string; powerW: string; isCase: boolean; notes: string; count: string; barcodes: string };
+type Form = { id?: number; name: string; category: string; folder: string; manufacturer: string; model: string; dayRate: string; weekRate: string; replacementCost: string; weightKg: string; powerW: string; isCase: boolean; notes: string; count: string; barcodes: string; onWebsite: boolean; webSpec: string; inTheBox: string };
+/** Where ticked kit shows on the PSG website */
+const SITE = "https://production-solutions.group/rentals/item/";
 
 // api() throws if the connection drops; treat that as a failure so busy is always cleared.
 const offline = () => { void alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; };
-const blank = (): Form => ({ name: "", category: "", folder: "", manufacturer: "", model: "", dayRate: "", weekRate: "", replacementCost: "", weightKg: "", powerW: "", isCase: false, notes: "", count: "1", barcodes: "" });
+const blank = (): Form => ({ name: "", category: "", folder: "", manufacturer: "", model: "", dayRate: "", weekRate: "", replacementCost: "", weightKg: "", powerW: "", isCase: false, notes: "", count: "1", barcodes: "", onWebsite: false, webSpec: "", inTheBox: "" });
+const readDataUrl = (f: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(f); });
 const num = (v: number | null) => (v == null ? "" : String(v));
 type Sites = { id: number; name: string; archived: boolean; locations: { id: number; name: string; archived: boolean }[] }[];
 
@@ -37,6 +40,8 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
   const [hit, setHit] = useState<string | null>(null); // barcode found by a scan
   const [addUnits, setAddUnits] = useState({ count: "1", barcodes: "" });
   const [busy, setBusy] = useState(false);
+  const [web, setWeb] = useState<"" | "on" | "off">(""); // Website filter
+  const [picked, setPicked] = useState<Set<number>>(new Set()); // ticked for Show / Hide on the website
   const S = `/api/spaces/${space.slug}/rentals`;
   const [sites, setSites] = useState<Sites>([]); // set places for units (stock locations)
   useEffect(() => { api<{ sites: Sites }>(`${S}/locations`).then(d => d && setSites(d.sites)); }, [S]);
@@ -52,8 +57,12 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
     // A search looks through all the kit, whichever folder is picked
-    return data.products.filter(p => (t ? [p.name, p.manufacturer, p.model, p.category, p.folder].some(x => x?.toLowerCase().includes(t)) : inFolder(p, folder)));
-  }, [data.products, q, folder]);
+    return data.products.filter(p => (t ? [p.name, p.manufacturer, p.model, p.category, p.folder].some(x => x?.toLowerCase().includes(t)) : inFolder(p, folder))
+      && (web === "" || (web === "on") === !!p.onWebsite));
+  }, [data.products, q, folder, web]);
+  const onSite = data.products.filter(p => p.onWebsite).length;
+  const pickedShown = shown.filter(p => picked.has(p.id));
+  const togglePick = (id: number) => setPicked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const groups = byFolder(shown);
   const folderName = useMemo(() => {
     let at = kitTree(data.products), name = "";
@@ -71,11 +80,32 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
     if (r.ok) { const u = await r.json(); setQ(""); openProduct(u.product.id, u.barcode); }
   }
 
+  async function showOnSite(on: boolean) {
+    if (!pickedShown.length) return;
+    setBusy(true);
+    const r = await api<{ changed: number }>(`${S}/products/website`, "POST", { ids: pickedShown.map(p => p.id), on }).catch(offline);
+    setBusy(false);
+    if (r) { setPicked(new Set()); await reload(); if (open) openProduct(open.id); }
+  }
+
+  async function photo(file: File | undefined) {
+    if (!file || !open) return;
+    if (file.size > 6 * 1024 * 1024) { void alertDialog("That photo is too big (6 MB at most)."); return; }
+    setBusy(true);
+    const r = await api(`/api/rentals/products/${open.id}/photo`, "POST", { photo: { name: file.name, dataUrl: await readDataUrl(file) } }).catch(offline);
+    setBusy(false);
+    if (r) { await openProduct(open.id); reload(); }
+  }
+  async function removePhoto() {
+    if (!open || !(await confirmDialog(`Take the website photo off ${open.name}?`, { confirmLabel: "Remove" }))) return;
+    if (await api(`/api/rentals/products/${open.id}/photo`, "DELETE")) { await openProduct(open.id); reload(); }
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!form) return;
     setBusy(true);
-    const body = { name: form.name, category: form.category, folder: form.folder, manufacturer: form.manufacturer, model: form.model, dayRate: form.dayRate, weekRate: form.weekRate, replacementCost: form.replacementCost, weightKg: form.weightKg, powerW: form.powerW, isCase: form.isCase, notes: form.notes,
+    const body = { name: form.name, category: form.category, folder: form.folder, manufacturer: form.manufacturer, model: form.model, dayRate: form.dayRate, weekRate: form.weekRate, replacementCost: form.replacementCost, weightKg: form.weightKg, powerW: form.powerW, isCase: form.isCase, notes: form.notes, onWebsite: form.onWebsite, webSpec: form.webSpec, inTheBox: form.inTheBox,
       ...(form.id ? {} : form.barcodes.trim() ? { barcodes: form.barcodes } : { count: form.count }) };
     const r = await api<{ id: number }>(form.id ? `/api/rentals/products/${form.id}` : `${S}/products`, form.id ? "PATCH" : "POST", body).catch(offline);
     setBusy(false);
@@ -124,21 +154,37 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
             <input id="kit-q" style={input} value={q} onChange={e => setQ(e.target.value)} placeholder="Search products, or scan a barcode" autoComplete="off" />
             <button type="submit" style={btnLine}>Find</button>
           </form>
+          {data.products.length > 0 && (
+            <div className="flex gap-2 items-center flex-wrap text-sm -mt-1">
+              <label htmlFor="kit-web" className="font-semibold">Website</label>
+              <select id="kit-web" style={{ ...input, width: "auto", padding: "4px 8px" }} value={web} onChange={e => setWeb(e.target.value as "" | "on" | "off")}>
+                <option value="">All kit</option><option value="on">On the website ({onSite})</option><option value="off">Not on the website ({data.products.length - onSite})</option>
+              </select>
+              {pickedShown.length > 0 && <>
+                <span className="font-semibold">{pickedShown.length} ticked:</span>
+                <button type="button" disabled={busy} style={btnSolid} onClick={() => showOnSite(true)}>Show on website</button>
+                <button type="button" disabled={busy} style={btnLine} onClick={() => showOnSite(false)}>Hide from website</button>
+                <button type="button" className="font-semibold underline" onClick={() => setPicked(new Set())}>Clear</button>
+              </>}
+            </div>
+          )}
           {data.products.length > 0 && <p className="text-sm font-semibold -mt-1">{q.trim() ? `Searching all the kit: ${shown.length} found` : folderName ? `${folderName} · ${shown.length} product${shown.length === 1 ? "" : "s"}` : `All kit · ${shown.length} product${shown.length === 1 ? "" : "s"}`}</p>}
           {data.products.length === 0 ? (
             <p className="text-sm" style={muted}>No kit yet. Add your first product: give it a name and how many units you have, and each unit gets its own barcode (or type in the barcodes already on the stickers).</p>
           ) : shown.length === 0 ? <p className="text-sm" style={muted}>Nothing matches “{q}”. Press Enter to look it up as a barcode.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full" style={{ borderCollapse: "collapse" }}>
-                <thead><tr><th style={th}>Product</th><th style={th}>Day rate</th><th style={{ ...th, textAlign: "right" }}>Units</th><th style={{ ...th, textAlign: "right" }}>Ready</th><th style={{ ...th, textAlign: "right" }}>Out today</th></tr></thead>
+                <thead><tr><th style={{ ...th, width: 28 }}><input type="checkbox" aria-label="Tick all kit shown" checked={shown.length > 0 && pickedShown.length === shown.length} onChange={e => setPicked(e.target.checked ? new Set(shown.map(p => p.id)) : new Set())} /></th><th style={th}>Product</th><th style={th}>Day rate</th><th style={th}>Website</th><th style={{ ...th, textAlign: "right" }}>Units</th><th style={{ ...th, textAlign: "right" }}>Ready</th><th style={{ ...th, textAlign: "right" }}>Out today</th></tr></thead>
                 {groups.map(g => (
                   <tbody key={g.label}>
-                    <tr><td colSpan={5} style={{ ...td, background: "var(--tws-tint)", fontWeight: 800, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase" }}>{g.label}</td></tr>
+                    <tr><td colSpan={7} style={{ ...td, background: "var(--tws-tint)", fontWeight: 800, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase" }}>{g.label}</td></tr>
                     {g.items.map(p => (
                       <tr key={p.id} style={open?.id === p.id ? { background: "var(--tws-accent-light)" } : undefined}>
+                        <td style={td}><input type="checkbox" aria-label={`Tick ${p.name}`} checked={picked.has(p.id)} onChange={() => togglePick(p.id)} /></td>
                         <td style={td}><button type="button" onClick={() => openProduct(p.id)} className="text-left font-semibold underline-offset-2 hover:underline" style={{ color: "var(--tws-ink)" }}>{p.name}</button>
                           <div className="text-xs" style={muted}>{[p.manufacturer, p.model].filter(Boolean).join(" ")}{p.isCase ? (p.manufacturer || p.model ? " · " : "") + "Case" : ""}</div></td>
                         <td style={td}>{gbp(p.dayRate)}</td>
+                        <td style={td}>{p.onWebsite ? <span className="text-[11px] font-bold px-2 py-0.5" style={{ background: "var(--tws-ok-bg, #dcfce7)", color: "var(--tws-ok-ink, #166534)" }}>On</span> : <span className="text-xs" style={muted}>Off</span>}</td>
                         <td style={{ ...td, textAlign: "right" }}>{p.units.total}</td>
                         <td style={{ ...td, textAlign: "right" }}>{p.units.available}{p.units.repair ? <span className="block text-xs" style={{ color: "var(--tws-warn-ink)" }}>{p.units.repair} in repair</span> : null}</td>
                         <td style={{ ...td, textAlign: "right" }}>{p.outToday || "—"}</td>
@@ -179,6 +225,12 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
                   <div><label style={lbl} htmlFor="p-codes">…or the barcodes already on them, one per line (scan them in)</label><textarea id="p-codes" style={input} rows={3} {...f("barcodes")} /></div>
                 </div>
               )}
+              <div className="flex flex-col gap-2 p-3" style={{ background: "var(--tws-tint)" }}>
+                <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.onWebsite} onChange={e => setForm({ ...form, onWebsite: e.target.checked })} /> Show on the website</label>
+                <p className="text-xs -mt-1" style={muted}>Ticked kit shows on the PSG website&apos;s Rentals pages and can go in the Friday offers email, with its day rate (and week rate, if it has one) as a guide price. Hidden kit can still go on office quotes.</p>
+                <div><label style={lbl} htmlFor="p-spec">Short spec for the website</label><textarea id="p-spec" style={input} rows={2} maxLength={1000} {...f("webSpec")} placeholder="e.g. 470W LED spot, 3.5°–50° zoom, 30 kg" /></div>
+                <div><label style={lbl} htmlFor="p-box">In the box <span className="font-normal" style={muted}>(one per line)</span></label><textarea id="p-box" style={input} rows={3} maxLength={1500} {...f("inTheBox")} placeholder={"Fixture\nPowercon True1 lead\nOmega bracket and safety"} /></div>
+              </div>
               <div><label style={lbl} htmlFor="p-notes">Notes</label><textarea id="p-notes" style={input} rows={2} maxLength={2000} {...f("notes")} /></div>
               <div className="flex gap-2"><button type="submit" disabled={busy} style={btnSolid}>{form.id ? "Save" : "Add product"}</button><button type="button" style={btnLine} onClick={() => setForm(null)}>Cancel</button></div>
             </form>
@@ -189,13 +241,30 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
               <div className="flex justify-between gap-3 items-start">
                 <div className="min-w-0"><h2 style={h2}>{open.name}</h2>
                   <p className="text-sm" style={muted}>{[[open.category, open.folder].filter(Boolean).join(" › ").replace(/ \/ /g, " › "), [open.manufacturer, open.model].filter(Boolean).join(" "), open.isCase ? "Case" : null].filter(Boolean).join(" · ")}</p></div>
-                <button type="button" style={btnLine} onClick={() => setForm({ id: open.id, name: open.name, category: open.category ?? "", folder: open.folder ?? "", manufacturer: open.manufacturer ?? "", model: open.model ?? "", dayRate: num(open.dayRate), weekRate: num(open.weekRate), replacementCost: num(open.replacementCost), weightKg: num(open.weightKg), powerW: num(open.powerW), isCase: open.isCase, notes: open.notes ?? "", count: "", barcodes: "" })}>Edit</button>
+                <button type="button" style={btnLine} onClick={() => setForm({ id: open.id, name: open.name, category: open.category ?? "", folder: open.folder ?? "", manufacturer: open.manufacturer ?? "", model: open.model ?? "", dayRate: num(open.dayRate), weekRate: num(open.weekRate), replacementCost: num(open.replacementCost), weightKg: num(open.weightKg), powerW: num(open.powerW), isCase: open.isCase, notes: open.notes ?? "", count: "", barcodes: "", onWebsite: !!open.onWebsite, webSpec: open.webSpec ?? "", inTheBox: open.inTheBox ?? "" })}>Edit</button>
               </div>
               <dl className="grid grid-cols-3 gap-2 text-sm">
                 {[["Day", gbp(open.dayRate)], ["Week", gbp(open.weekRate)], ["Replacement", gbp(open.replacementCost)], ["Weight", open.weightKg != null ? `${open.weightKg} kg` : "—"], ["Power", open.powerW != null ? `${open.powerW} W` : "—"]].map(([k, v]) => (
                   <div key={k}><dt className="text-xs" style={muted}>{k}</dt><dd className="font-semibold">{v}</dd></div>))}
               </dl>
               {open.notes && <p className="text-sm whitespace-pre-wrap">{open.notes}</p>}
+              <div className="flex flex-col gap-2 p-3" style={{ background: "var(--tws-tint)" }} aria-label="Website">
+                <div className="flex gap-2 items-baseline flex-wrap">
+                  <h3 className="font-bold text-sm">Website</h3>
+                  {open.onWebsite ? <><span className="text-sm font-semibold">Shown on the website</span>{open.webSlug && <a href={`${SITE}${open.webSlug}`} target="_blank" rel="noreferrer" className="text-[13px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Its page</a>}</>
+                    : <span className="text-sm" style={muted}>Not on the website. Edit it and tick Show on the website.</span>}
+                </div>
+                {open.webSpec && <p className="text-sm whitespace-pre-wrap">{open.webSpec}</p>}
+                {open.inTheBox && <p className="text-sm"><span className="font-semibold">In the box: </span>{open.inTheBox.split("\n").map(l => l.trim()).filter(Boolean).join(" · ")}</p>}
+                <div className="flex gap-3 items-center flex-wrap">
+                  {open.photoAt ? /* eslint-disable-next-line @next/next/no-img-element -- a stored photo, not a static asset */
+                    <img src={`/api/rentals/products/${open.id}/photo?v=${new Date(open.photoAt).getTime()}`} alt={`Website photo of ${open.name}`} style={{ width: 120, height: 90, objectFit: "contain", background: "#fff", border: "1px solid var(--tws-line, #ddd)" }} />
+                    : <span className="text-sm" style={muted}>No photo yet.</span>}
+                  <label className="text-[13px] font-semibold cursor-pointer" style={{ color: "var(--tws-accent-ink)" }}>{open.photoAt ? "Change photo" : "Add a photo"}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={e => { photo(e.target.files?.[0]); e.target.value = ""; }} /></label>
+                  {open.photoAt && <button type="button" onClick={removePhoto} className="text-[13px] font-semibold" style={{ color: "var(--tws-bad-ink)" }}>Remove photo</button>}
+                </div>
+              </div>
               <ProductChecks productId={open.id} checks={open.checks ?? []} onSaved={() => openProduct(open.id)} />
               <ProductAccessories key={open.id} productId={open.id} productName={open.name} initial={open.accessories ?? []} products={data.products} usedBy={open.accessoryOf ?? []} onSaved={reload} />
 

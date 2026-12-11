@@ -52,6 +52,16 @@ Tick **This is a case or rack** on a product (for example "MegaPointe 2-way case
 
 The search box on **Kit** finds products by name. It also takes a barcode: scan it with a handheld scanner (which types the code and presses Enter), or type it and press **Find**. The unit's product opens with that unit highlighted. If a unit is out on a hire, Kit says which one.
 
+## Showing kit on the website
+
+Kit can show on the **Rentals** pages of the PSG website (production-solutions.group/rentals), where people pick dates, see what's free and send a basket for a final price. Only kit you tick shows there; new kit starts unticked.
+
+- **One item:** open it on **Kit**, press **Edit** and tick **Show on the website**. Add a **short spec** and what's **in the box** (one thing per line) while you're there. Then **Add a photo** in its **Website** box (JPEG, PNG or WebP, up to 6 MB).
+- **Several at once:** tick them in the kit list (or the box at the top to tick everything shown) and press **Show on website** or **Hide from website**.
+- **Website** filter: see only the kit on the website, or only the kit that isn't.
+
+The website shows the day rate, and the week rate if the item has one, as a guide price: a week costs the week rate; kit with no week rate is priced by the day. The office always sets the final price. It shows how many are free for the chosen dates: confirmed and out hires hold kit, quotes don't. Hidden kit can still go on office quotes. The website updates within a minute or so of a change.
+
 ## Packages
 
 A package is a group of products you often send out together, such as "Small PA": 4 tops, a desk and 10 cables. Make one on **Packages** with **+ New package**. On a hire, **+ Add a package…** adds all its products as lines, which you can then change for that hire. Changing or deleting a package never changes hires it was already added to.

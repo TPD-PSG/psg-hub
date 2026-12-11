@@ -62,6 +62,7 @@ Every day comes across with its rows, crew numbers, notes and the box underneath
 - **Copy to next day** adds the next day as a copy of this one, which is often the quickest start.
 - Tick **No calls** for a day off, and add a label such as "Bank holiday - no calls".
 - Change the date at the top to move a day.
+- Drag a day along the row of days to move its schedule to another date. The dates stay where they are: the day you drag takes the date where you drop it, and the days in between move one place along.
 - **Delete day** removes it.
 
 ## Crew columns

@@ -137,6 +137,16 @@ export default () => run("production-schedules", async ({ db, users, login, resu
     r = await a(`/api/production-schedule-days/${d1.id}`, { method: "PUT", body: JSON.stringify({ date: "2099-08-27" }) });
     ok(r.status === 409, "moving a day onto another day's date is refused");
 
+    // Dragging days: contents move, dates stay put (on the second schedule, so versions below aren't touched)
+    const m1 = await (await a(`/api/production-schedules/${s2.id}/days`, { method: "POST", body: JSON.stringify({ date: "2099-09-01" }) })).json();
+    const m2 = await (await a(`/api/production-schedules/${s2.id}/days`, { method: "POST", body: JSON.stringify({ date: "2099-09-02" }) })).json();
+    const m3 = await (await a(`/api/production-schedules/${s2.id}/days`, { method: "POST", body: JSON.stringify({ date: "2099-09-03" }) })).json();
+    r = await a(`/api/production-schedules/${s2.id}/days`, { method: "PUT", body: JSON.stringify({ order: [m3.id, m1.id, m2.id] }) });
+    const s2days = (await (await a("/api/productions/1/production-schedules")).json()).find(x => x.id === s2.id).days;
+    ok(r.ok && s2days.map(d => `${d.id}@${d.date}`).join() === `${m3.id}@2099-09-01,${m1.id}@2099-09-02,${m2.id}@2099-09-03`, "dragging the last day first: it takes the first date and the others move one along");
+    r = await a(`/api/production-schedules/${s2.id}/days`, { method: "PUT", body: JSON.stringify({ order: [m3.id, m1.id] }) });
+    ok(r.status === 409, "a reorder that leaves a day out is refused");
+
     // Versions: only a change after sending makes the next send a new version
     await db.productionSchedule.update({ where: { id: s1.id }, data: { sentAt: new Date(Date.now() + 5_000), version: 3 } });
     s1now = (await (await a("/api/productions/1/production-schedules")).json()).find(x => x.id === s1.id);

@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-drag-days",
+  "shippedAt": "2026-12-13T17:45:00Z",
+  "area": "productions",
+  "title": "Production schedules: drag days into a new order",
+  "summary": "In a production schedule, drag a day along the row of days to move its schedule to another date. The dates stay where they are: the day you drag takes the date where you drop it, and the days in between move one place along.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "production-schedules-date-order",
   "shippedAt": "2026-12-13T16:45:00Z",
   "area": "productions",

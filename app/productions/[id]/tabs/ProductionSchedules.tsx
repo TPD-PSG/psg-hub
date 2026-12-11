@@ -70,6 +70,8 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
   const staff = role === "admin" || role === "member";
 
   const active = list?.find(s => s.id === activeId) ?? null;
+  const [dragDay, setDragDay] = useState<number | null>(null);
+  const [overDay, setOverDay] = useState<{ i: number; after: boolean } | null>(null);
   // The picked day, else the schedule's first
   const day = active?.days.find(d => d.id === dayId) ?? active?.days[0] ?? null;
 
@@ -174,6 +176,20 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
     } catch { alertDialog(OFFLINE); } finally { setBusy(null); }
   }
 
+  /** Drag a day chip: its contents take the date where it's dropped; the dates themselves stay put. */
+  async function moveDay(from: number, to: number, after: boolean) {
+    if (!active) return;
+    const days = active.days;
+    const rest = days.filter((_, j) => j !== from);
+    let at = rest.findIndex(x => x.id === days[to].id);
+    if (after) at++;
+    const order = [...rest.slice(0, at), days[from], ...rest.slice(at)];
+    if (order.every((x, j) => x.id === days[j].id)) return;
+    const res = await sendJson(`/api/production-schedules/${active.id}/days`, "PUT", { order: order.map(x => x.id) });
+    if (!res.ok) alertDialog(await errorOf(res, "The days didn't move"));
+    await reload({ schedule: active.id, day: days[from].id });
+  }
+
   async function download(kind: "pdf" | "xlsx", onlyDay?: number) {
     if (!active) return;
     try {
@@ -251,9 +267,24 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
 
           {/* Days */}
           <div className="flex flex-wrap items-center gap-1.5">
-            {active.days.map(d => (
+            {active.days.map((d, i) => (
               <button key={d.id} onClick={() => setDayId(d.id)} className="px-2.5 py-1 rounded text-xs transition-colors"
-                style={d.id === day?.id ? { backgroundColor: "var(--psg-blue)", color: "#fff" } : { border: "1px solid var(--psg-card-border)", color: d.noCalls ? "var(--psg-muted)" : "var(--psg-text)" }}>
+                draggable={active.days.length > 1} title={active.days.length > 1 ? "Drag to move this day's schedule to another date" : undefined}
+                onDragStart={e => { setDragDay(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(d.id)); }}
+                onDragOver={e => {
+                  if (dragDay == null) return;
+                  e.preventDefault();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const after = e.clientX > r.left + r.width / 2;
+                  if (overDay?.i !== i || overDay.after !== after) setOverDay({ i, after });
+                }}
+                onDrop={e => { e.preventDefault(); if (dragDay != null && overDay) void moveDay(dragDay, overDay.i, overDay.after); setDragDay(null); setOverDay(null); }}
+                onDragEnd={() => { setDragDay(null); setOverDay(null); }}
+                style={{
+                  ...(d.id === day?.id ? { backgroundColor: "var(--psg-blue)", color: "#fff" } : { border: "1px solid var(--psg-card-border)", color: d.noCalls ? "var(--psg-muted)" : "var(--psg-text)" }),
+                  opacity: dragDay === i ? 0.4 : 1,
+                  boxShadow: overDay?.i === i && dragDay !== i ? (overDay.after ? "3px 0 0 0 var(--psg-blue)" : "-3px 0 0 0 var(--psg-blue)") : undefined,
+                }}>
                 {shortDay(d.date)}{d.noCalls ? " · no calls" : ""}
               </button>
             ))}
@@ -261,7 +292,7 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
           </div>
 
           {day ? (
-            <DayEditor key={day.id} day={day} columns={active.columns} onSaved={patchDay} busy={busy === "day"}
+            <DayEditor key={`${day.id}-${day.date}`} day={day} columns={active.columns} onSaved={patchDay} busy={busy === "day"}
               onCopyNext={() => {
                 // The day after this one if it's free, else after the schedule's last day
                 const next = new Date(Date.parse(`${day.date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

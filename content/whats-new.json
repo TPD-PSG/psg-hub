@@ -1,5 +1,14 @@
 [
  {
+  "key": "intercompany-rules",
+  "shippedAt": "2026-12-14T11:00:00Z",
+  "area": "business",
+  "title": "Inter-company charges: the rules",
+  "summary": "Finance › Money › Inter-company is where we set what PSG and The Workshop Stoke charge each other each month: shared people (a % of their monthly cost), directors' management time, rent and storage (fixed amounts), bills split by % (electricity, water, insurance, internet and phones, matched by supplier) and marketing (TWS ad spend at cost, the marketing person and tools at 30% to TWS until changed). Each rule has its VAT rate (20% unless changed) and Sage nominal codes for both companies. Every change is dated with who made it. An admin names who approves for each company, the finance person and the pay-by days. The monthly statement, approvals and the finance steps follow in the next updates.",
+  "access": "module:finance",
+  "link": "/finance?tab=intercompany"
+ },
+ {
   "key": "phone-app-recruit-reports",
   "shippedAt": "2026-12-14T10:00:00Z",
   "area": "hub",

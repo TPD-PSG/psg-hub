@@ -7797,3 +7797,61 @@ model UserSignature {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// Inter-company charges, stage 1 (11 Dec 2026): Finance › Inter-company › Rules. What PSG and TWS charge
+// each other each month. from = the company that charges ("PSG" | "TWS"); the other one pays.
+// kind: staff (amount = the person's monthly cost: salary, NI, pension; percent = the share charged),
+// mgmt (directors' management time, amount a month), fixed (rent and the like) and storage (amount a
+// month), bill (percent of each matching bill: supplierId and/or matchText), ads (actual spend of
+// brandId in Marketing), mkt_team (amount = the marketing person's monthly cost, percent charged),
+// mkt_tool (percent of each matching tool bill). Removing a rule keeps it (archived) for past months.
+model IcRule {
+  id              Int       @id @default(autoincrement())
+  kind            String
+  name            String
+  detail          String?
+  from            String    @default("PSG")
+  amount          Float?
+  percent         Float?
+  supplierId      Int?
+  matchText       String?
+  brandId         Int?
+  vatRate         Float     @default(20)
+  salesNominal    String? // in the charging company's Sage
+  purchaseNominal String? // in the paying company's Sage
+  sortOrder       Int       @default(0)
+  archived        Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  changes         IcRuleChange[]
+
+  @@index([archived, kind])
+}
+
+// Every change to a rule or the settings, dated and by whom (ruleId null = the settings)
+model IcRuleChange {
+  id      Int      @id @default(autoincrement())
+  ruleId  Int?
+  rule    IcRule?  @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  at      DateTime @default(now())
+  byId    Int?
+  byName  String?
+  text    String
+
+  @@index([ruleId, at])
+}
+
+// The one row of settings: which Hub companies are PSG and TWS, who approves for each (JSON lists of
+// user ids), the finance person who gets the task, pay-by days after both approve, and whether
+// purchase invoices with no company count as PSG's bills
+model IcSettings {
+  id             Int      @id @default(1)
+  psgEntityId    Int?
+  twsEntityId    Int?
+  psgApprovers   String   @default("[]")
+  twsApprovers   String   @default("[]")
+  financeUserId  Int?
+  payByDays      Int      @default(30)
+  noCompanyIsPsg Boolean  @default(true)
+  updatedAt      DateTime @updatedAt
+}

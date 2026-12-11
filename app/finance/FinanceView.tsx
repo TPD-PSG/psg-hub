@@ -19,15 +19,16 @@ import PurchaseOrdersTab from "./PurchaseOrdersTab";
 import SelfBillsTab from "./SelfBillsTab";
 import SageExportTab from "./SageExportTab";
 import AgedTab from "./AgedTab";
+import IntercompanyTab from "./IntercompanyTab";
 import { alertDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
-const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos"]);
+const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany"]);
 // The tabs, grouped: what comes in and goes out on invoices, what's been spent, and money overall
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string }[] }[] = [
   { label: "Invoices", tabs: [{ key: "sales", label: "Sales" }, { key: "purchase", label: "Purchase" }, { key: "payruns", label: "Payment runs" }, { key: "selfbills", label: "Crew self-bills" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "todo", label: "To-do" }] },
   { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }, { key: "rentals", label: "Rentals & Crew" }] },
-  { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "debtors", label: "Aged debtors" }, { key: "creditors", label: "Aged creditors" }, { key: "cashflow", label: "Cash flow" }, { key: "sage", label: "Sage 50 export" }] },
+  { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "debtors", label: "Aged debtors" }, { key: "creditors", label: "Aged creditors" }, { key: "cashflow", label: "Cash flow" }, { key: "intercompany", label: "Inter-company" }, { key: "sage", label: "Sage 50 export" }] },
 ];
 import InvoicesTable from "./InvoicesTable";
 import ExpensesTable from "./ExpensesTable";
@@ -320,6 +321,7 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       {tab === "debtors" && <AgedTab key="debtors" side="debtors" />}
       {tab === "creditors" && <AgedTab key="creditors" side="creditors" />}
       {tab === "cashflow" && <CashFlowTab />}
+      {tab === "intercompany" && <IntercompanyTab />}
 
       {/* Invoice details: under its row in the Sales and Purchase tables (above); a side panel anywhere else */}
       {selectedInv && tab !== "sales" && tab !== "purchase" && (

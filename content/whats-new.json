@@ -1,5 +1,12 @@
 [
  {
+   "key": "needs-you-approved-invoices",
+   "shippedAt": "2026-12-13T01:30:00Z",
+   "area": "hub",
+   "title": "Needs you: approved invoices drop off",
+   "summary": "Needs you on your home page used to list every purchase invoice that hadn't been paid, including ones you'd already approved. It now only lists invoices still waiting for your approval: ones named to you, ones for shows you're on, and, for people with Finance, ones that fall to Finance. Clicking one opens Approve invoices."
+ },
+ {
    "key": "emailed-in-company-required",
    "shippedAt": "2026-12-13T00:30:00Z",
    "area": "finance",

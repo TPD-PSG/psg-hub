@@ -38,11 +38,22 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
   if (limit) prodWhere.entityId = { in: limit };
   const seeBudget = !hiddenSectionsFor(viewer.role, viewer.permissions).has("budget");
 
+  const myShows = staff ? (await prisma.productionTeam.findMany({ where: { userId: viewer.id }, select: { productionId: true } })).map(t => t.productionId) : [];
   const [productions, myTasks, expenses, purchases, salesTasks, overBudget, attention] = await Promise.all([
     can("productions") ? prisma.production.findMany({ where: prodWhere, select: { id: true, name: true, status: true, color: true, venue: true, venueRef: { select: { name: true, city: true } }, team: { select: { userId: true } } }, orderBy: { startDate: "asc" } }) : [],
     can("tasks") ? prisma.task.findMany({ where: { assigneeUserId: viewer.id, status: { not: "done" } }, select: { id: true, title: true, dueDate: true, status: true, production: { select: { name: true } } }, orderBy: [{ dueDate: "asc" }, { id: "asc" }], take: 50 }) : [],
     can("finance") ? prisma.productionExpense.findMany({ where: { status: "pending" }, select: { id: true, description: true, netAmount: true, createdAt: true, submittedByUser: { select: { name: true } }, productionLink: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 20 }) : [],
-    can("finance") ? prisma.companyInvoice.findMany({ where: { type: "purchase", status: "received" }, select: { id: true, party: true, reference: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 10 }) : [],
+    // Purchase invoices still waiting for THIS person's approval (11 Dec 2026: was every unpaid one, so
+    // approved invoices stayed here until paid). Theirs by name, their shows' team ones, and those that
+    // fall to Finance (no owner) for people with Finance.
+    staff ? prisma.companyInvoice.findMany({
+      where: { type: "purchase", approval: "waiting", voidedAt: null, OR: [
+        { approverId: viewer.id },
+        { approveProductionId: { in: myShows } },
+        ...(can("finance") ? [{ approverId: null, approveProductionId: null }] : []),
+      ] },
+      select: { id: true, party: true, reference: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 10,
+    }) : [],
     can("sales") ? prisma.salesTask.findMany({ where: { completedAt: null, dueDate: { lte: endOfToday } }, select: { id: true, title: true, dueDate: true }, orderBy: { dueDate: "asc" }, take: 10 }) : [],
     can("productions") && seeBudget ? prisma.budgetLine.findMany({ where: { alertLevel: 100, production: { archived: false, team: { some: { userId: viewer.id } }, ...(limit ? { entityId: { in: limit } } : {}) } }, select: { id: true, department: true, description: true, updatedAt: true, production: { select: { id: true, name: true } } }, take: 10 }) : [],
     viewer.role === "admin" ? readAttention(prisma).catch(() => null) : null,
@@ -56,7 +67,7 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
   const all: NeedsItem[] = [
     ...expenses.map(e => ({ key: `expense:${e.id}`, version: e.createdAt.toISOString(), href: "/finance?tab=expenses", text: `Approve expense: ${e.description}${e.submittedByUser ? ` (${e.submittedByUser.name})` : ""}${e.productionLink ? ` · ${e.productionLink.name}` : ""}`, at: e.createdAt.toISOString(), when: ago(e.createdAt, now) })),
     ...leave.map(l => ({ key: `leave:${l.id}`, version: l.createdAt.toISOString(), href: "/leave?tab=approve", text: `Approve ${LEAVE_KIND[l.kind as LeaveKind]?.toLowerCase() ?? "leave"}: ${l.user.name}, ${leaveWhen({ startDate: l.startDate.toISOString(), endDate: l.endDate.toISOString(), startHalf: l.startHalf, endHalf: l.endHalf })} (${daysText(l.days)})`, at: l.createdAt.toISOString(), when: ago(l.createdAt, now) })),
-    ...purchases.map(p => ({ key: `purchase:${p.id}`, version: p.createdAt.toISOString(), href: "/finance?tab=purchase", text: `Approve purchase invoice: ${p.party}${p.reference ? ` ${p.reference}` : ""}`, at: p.createdAt.toISOString(), when: ago(p.createdAt, now) })),
+    ...purchases.map(p => ({ key: `purchase:${p.id}`, version: p.createdAt.toISOString(), href: "/approve-invoices", text: `Approve purchase invoice: ${p.party}${p.reference ? ` ${p.reference}` : ""}`, at: p.createdAt.toISOString(), when: ago(p.createdAt, now) })),
     ...myTasks.filter(t => t.dueDate && t.dueDate <= endOfToday).map(t => {
       const overdue = t.dueDate! < new Date(now.getFullYear(), now.getMonth(), now.getDate());
       return { key: `task:${t.id}`, version: `${t.dueDate!.toISOString()}${overdue ? ":late" : ""}`, href: `/tasks?highlight=${t.id}`, text: `${overdue ? "Task overdue" : "Task due today"}: ${t.title}${t.production ? ` · ${t.production.name}` : ""}`, at: t.dueDate!.toISOString(), when: ago(t.dueDate!, now) };

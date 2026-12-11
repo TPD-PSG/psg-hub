@@ -6204,6 +6204,7 @@ model CrewPlan {
   content      String      @default("{}")
   quoted       Float? // what the crew was quoted at, to compare with the rate card
   startedFrom  String? // e.g. "the confirmed quote's crew lines"
+  quoteGaps    String? // JSON [{ role, date }]: on the booking with people on it, but no longer on its crew quote (11 Dec 2026)
   notes        String? // for the crew
   wear         String?
   briefing     String? // stage 5c: this booking's extras to the standard briefing, signed at clock-in

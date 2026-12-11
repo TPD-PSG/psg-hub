@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-quote-to-bookings-early",
+  "shippedAt": "2026-12-15T12:00:00Z",
+  "area": "quotes_crew",
+  "title": "Send a crew quote to Crew bookings before it's confirmed",
+  "summary": "A crew quote now has Send to Crew bookings, so you can start pencilling people before the client says yes. The booking then follows the quote: changes to days, crew, numbers and times come over when you save the quote, and people only hear when you press Send on the booking. If a day or role someone is pencilled on comes off the quote, the booking keeps it and both say so. Confirming the quote sets the booking to Confirmed, and cancelling the job cancels the booking."
+ },
+ {
   "key": "crew-booking-venue-from-quote",
   "shippedAt": "2026-12-15T11:00:00Z",
   "area": "quotes_crew",

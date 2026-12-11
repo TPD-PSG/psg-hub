@@ -11,7 +11,10 @@ import { DEFAULT_SAFE, type SafeRules } from "@/lib/crewPayRules";
 import { rateCard } from "@/lib/crewPayCard";
 import { overnightUplift, safeRules } from "@/lib/crewPay";
 import { parseContent as parseCoster } from "@/lib/staffingCosterServer";
-import { fromCoster, fromCrewLines, planChecks, planSummary, readPlan, type PlanContent, type RoleRate } from "@/lib/crewPlanCore";
+import { fromCoster, fromCrewLines, mergeQuoteIntoPlan, planChecks, planSummary, readPlan, type PlanContent, type RoleRate } from "@/lib/crewPlanCore";
+import { FILLS } from "@/lib/crewPickCore";
+import { readDayIds } from "@/lib/crewAvailCore";
+import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 
 export const PLAN_INCLUDE = {
   production: { select: { id: true, name: true, entityId: true, job: { select: { number: true } } } },
@@ -51,6 +54,8 @@ export async function roleRates() {
 
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 
+const readGaps = (raw: string | null) => { try { const v = raw ? JSON.parse(raw) : []; return Array.isArray(v) ? (v as { role: string; date: string | null }[]) : []; } catch { return []; } };
+
 export function planView(p: PlanRow, rates: (role: string) => RoleRate | null, uplift = 0, safe: SafeRules = DEFAULT_SAFE) {
   const content = readPlan(p.content);
   const dates = content.days.map(d => d.date).filter(Boolean) as string[];
@@ -61,6 +66,7 @@ export function planView(p: PlanRow, rates: (role: string) => RoleRate | null, u
     job: p.job ? { id: p.job.id, number: p.job.number, title: p.job.title } : null,
     venue: p.venue, venueText: p.venueText, entity: p.entity, pm: p.pm,
     notes: p.notes, wear: p.wear, briefing: p.briefing ?? null, quoted: p.quoted, startedFrom: p.startedFrom,
+    quoteGaps: readGaps(p.quoteGaps), // on the booking with people on it, but off its crew quote (11 Dec 2026)
     content, summary: planSummary(content, rates, p.quoted, uplift, safe), checks: planChecks(content, safe),
     firstDay: dates[0] ?? null, lastDay: dates[dates.length - 1] ?? null,
     updatedAt: p.updatedAt.toISOString(), updatedBy: p.updatedBy?.name ?? null,
@@ -92,7 +98,7 @@ export async function planInScope(p: PlanRow) {
 }
 
 /** Where a new booking can start from: a show's signed-off coster or a confirmed hire's crew lines, with what was quoted. */
-export async function quoteStart(kind: "coster" | "hire", id: number): Promise<{ content: PlanContent; quoted: number; productionId?: number; hireId?: number; name: string; entityId: number | null; venueId: number | null; venueText?: string | null } | { error: string }> {
+export async function quoteStart(kind: "coster" | "hire", id: number, opts: { early?: boolean } = {}): Promise<{ content: PlanContent; quoted: number; productionId?: number; hireId?: number; name: string; entityId: number | null; venueId: number | null; venueText?: string | null } | { error: string }> {
   if (kind === "coster") {
     const c = await prisma.staffingCoster.findUnique({ where: { id }, select: { status: true, content: true, signedTotal: true, name: true, productionId: true, production: { select: { name: true, entityId: true, venueId: true } } } });
     if (!c) return { error: "That staffing coster isn't there" };
@@ -106,7 +112,7 @@ export async function quoteStart(kind: "coster" | "hire", id: number): Promise<{
     select: { status: true, number: true, title: true, entityId: true, outDate: true, deliveryTo: true, sections: { select: { id: true, outDate: true } }, charges: { where: { crewRole: { not: null } }, select: { crewRole: true, crewPeople: true, crewDays: true, crewDate: true, crewStart: true, crewEnd: true, sectionId: true, unitPrice: true, quantity: true } } },
   });
   if (!h) return { error: "That hire isn't there" };
-  if (!["confirmed", "out"].includes(h.status)) return { error: "Only a confirmed hire's crew lines can start a booking" };
+  if (!["confirmed", "out"].includes(h.status) && !(opts.early && h.status === "quote")) return { error: "Only a confirmed hire's crew lines can start a booking" };
   if (!h.charges.length) return { error: "That hire has no crew lines" };
   const lines = h.charges.map(c => {
     const sec = c.sectionId != null ? h.sections.find(s => s.id === c.sectionId) : null;
@@ -137,18 +143,58 @@ export async function venueFromSite(site: string | null | undefined): Promise<{ 
  * Confirming a crew quote (8 Dec 2026, Toby): its crew lines start a booking in Crew › Bookings on their
  * own, at Quote (nobody's told), linked to the hire. Only once: a hire that already has a booking keeps
  * it, and a hire with no crew lines gets none. Returns the new booking's id, or null.
+ * 11 Dec 2026: `early` sends a crew quote over before it's confirmed (Send to Crew bookings), so people
+ * can be pencilled. Confirming later sets that booking to Confirmed (`confirmed` in the result).
  */
-export async function bookingFromHire(hireId: number, userId: number | null): Promise<number | null> {
-  if (await prisma.crewPlan.count({ where: { hireId } })) return null;
-  const q = await quoteStart("hire", hireId);
-  if ("error" in q) return null;
+export async function bookingFromHire(hireId: number, userId: number | null, opts: { early?: boolean } = {}): Promise<number | null> {
+  return (await bookingForHire(hireId, userId, opts)).id;
+}
+export async function bookingForHire(hireId: number, userId: number | null, opts: { early?: boolean } = {}): Promise<{ id: number | null; confirmed: boolean; error?: string }> {
+  const had = await prisma.crewPlan.findFirst({ where: { hireId, isTemplate: false }, orderBy: { id: "asc" }, select: { id: true, status: true } });
+  if (had) {
+    if (opts.early) return { id: had.id, confirmed: false };
+    await syncBookingsFromHire(hireId, userId);
+    if (had.status === "quote" || had.status === "pencil") {
+      await prisma.crewPlan.update({ where: { id: had.id }, data: { status: "confirmed", updatedById: userId || null } });
+      return { id: had.id, confirmed: true };
+    }
+    return { id: null, confirmed: false };
+  }
+  const q = await quoteStart("hire", hireId, opts);
+  if ("error" in q) return { id: null, confirmed: false, error: q.error };
   const made = await prisma.crewPlan.create({
     data: {
-      name: q.name.slice(0, 120), content: JSON.stringify(q.content), quoted: q.quoted, startedFrom: "the confirmed quote's crew lines (made when it was confirmed)",
+      name: q.name.slice(0, 120), content: JSON.stringify(q.content), quoted: q.quoted,
+      startedFrom: opts.early ? "the crew quote, before it was confirmed (it follows the quote's changes)" : "the confirmed quote's crew lines (made when it was confirmed)",
       status: "quote", hireId, entityId: q.entityId, venueId: q.venueId, venueText: q.venueText ?? null, pmId: userId || null, createdById: userId || null, updatedById: userId || null,
     },
   });
-  return made.id;
+  return { id: made.id, confirmed: false };
+}
+
+/**
+ * The crew quote changed (11 Dec 2026, Toby): its booking follows it, quietly (people hear when someone
+ * presses Send). Days, roles, numbers, times, the quoted total and a blank venue come from the quote; a
+ * role and day someone is still on stays and is listed in quoteGaps. A cancelled booking is left alone.
+ */
+export async function syncBookingsFromHire(hireId: number, userId: number | null) {
+  const plans = await prisma.crewPlan.findMany({ where: { hireId, isTemplate: false, status: { not: "cancelled" } }, select: { id: true, content: true, venueId: true, venueText: true } });
+  if (!plans.length) return;
+  const q = await quoteStart("hire", hireId, { early: true });
+  if ("error" in q) return;
+  for (const p of plans) {
+    const picks = await prisma.crewPlanPick.findMany({ where: { planId: p.id, status: { in: FILLS } }, select: { roleId: true, dayIds: true } });
+    const held = picks.map(k => ({ roleId: k.roleId, dayIds: readDayIds(k.dayIds) }));
+    const { content, gone } = mergeQuoteIntoPlan(readPlan(p.content), q.content, held);
+    const venue = !p.venueId && !p.venueText?.trim() ? { venueId: q.venueId, venueText: q.venueText ?? null } : {};
+    await prisma.crewPlan.update({ where: { id: p.id }, data: { content: JSON.stringify(content), quoted: q.quoted, quoteGaps: gone.length ? JSON.stringify(gone) : null, ...venue, updatedById: userId || null } });
+    await syncFreelancerPosQuietly(p.id);
+  }
+}
+
+/** The crew quote was cancelled: so is its booking (11 Dec 2026). People on it are released and told from the booking, as now. */
+export async function cancelBookingsForHire(hireId: number, userId: number | null) {
+  await prisma.crewPlan.updateMany({ where: { hireId, isTemplate: false, status: { not: "cancelled" } }, data: { status: "cancelled", updatedById: userId || null } });
 }
 
 /** What the details form can pick from: shows, confirmed hires, builds, venues, companies and PMs. */

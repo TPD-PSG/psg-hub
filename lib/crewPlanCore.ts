@@ -259,3 +259,39 @@ export function fromCrewLines(lines: { role: string; people: number; days: numbe
   }
   return { days, roles, cells };
 }
+
+/**
+ * A crew quote's lines brought over to its booking again after the quote changed (11 Dec 2026, Toby).
+ * The quote decides the days, roles, numbers and times: days are matched by date and roles by name, so
+ * their ids (and the people picked on them) stay put, and a cell's split, notes and kit are kept. A role
+ * and day the quote no longer has is dropped, unless someone is still on it (`held`): that stays, and is
+ * listed in `gone` so the booking can say "the quote no longer has this".
+ */
+export function mergeQuoteIntoPlan(before: PlanContent, quote: PlanContent, held: { roleId: string; dayIds: string[] }[]): { content: PlanContent; gone: { role: string; date: string | null }[] } {
+  const dayByDate = new Map(before.days.filter(d => d.date).map(d => [d.date!, d]));
+  const roleByName = new Map(before.roles.map(r => [r.role.trim().toLowerCase(), r]));
+  const dayId = new Map<string, string>(), roleId = new Map<string, string>(); // quote id → booking id
+  const days: PlanDay[] = quote.days.map(d => { const was = d.date ? dayByDate.get(d.date) : undefined; dayId.set(d.id, was?.id ?? d.id); return was ? { ...was } : { ...d }; });
+  const roles: PlanRole[] = quote.roles.map(r => { const was = roleByName.get(r.role.trim().toLowerCase()); roleId.set(r.id, was?.id ?? r.id); return was ? { ...was } : { ...r }; });
+  const cells: Record<string, Cell> = {};
+  for (const [k, c] of Object.entries(quote.cells)) {
+    const [qr, qd] = k.split(":");
+    const key = cellKey(roleId.get(qr) ?? qr, dayId.get(qd) ?? qd);
+    const was = before.cells[key];
+    cells[key] = { ...c, split: was?.split ?? c.split, notes: was?.notes ?? c.notes, kit: was?.kit ?? c.kit };
+  }
+  // Someone still on a role and day the quote no longer has: keep it on the booking, and say so
+  const gone: { role: string; date: string | null }[] = [];
+  for (const h of held) for (const d of h.dayIds) {
+    const key = cellKey(h.roleId, d);
+    if (cells[key]) continue;
+    const role = before.roles.find(r => r.id === h.roleId), day = before.days.find(x => x.id === d);
+    if (!role || !day) continue;
+    if (!roles.some(r => r.id === role.id)) roles.push({ ...role });
+    if (!days.some(x => x.id === day.id)) days.push({ ...day });
+    cells[key] = before.cells[key] ?? { count: 1, call: null, end: null, split: null, notes: null, kit: null };
+    if (!gone.some(g => g.role === role.role && g.date === day.date)) gone.push({ role: role.role, date: day.date });
+  }
+  days.sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
+  return { content: { days, roles, cells }, gone };
+}

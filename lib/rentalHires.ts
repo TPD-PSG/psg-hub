@@ -27,6 +27,7 @@ export const HIRE_INCLUDE = {
   entity: { select: { name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true, rentalTerms: true } },
   production: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
+  crewPlans: { where: { isTemplate: false }, orderBy: { id: "asc" as const }, select: { id: true, status: true, quoteGaps: true } }, // its crew booking (11 Dec 2026)
 };
 
 /** What a hire is short of over its dates, after what's sub-hired for it. Lines may carry their section's dates. */

@@ -8,6 +8,7 @@ import { crewUser } from "@/lib/crewPeople";
 import { myCompanyLimit, inScope } from "@/lib/companyScope";
 import { cleanPlan, isPlanStatus, readPlan } from "@/lib/crewPlanCore";
 import { FILLS } from "@/lib/crewPickCore";
+import { readDayIds } from "@/lib/crewAvailCore";
 import { loadPlan, planEntity, planInScope, planView, rateMap, roleRates } from "@/lib/crewPlans";
 import { syncFreelancerPosQuietly } from "@/lib/freelancerPos";
 import { overnightUplift, safeRules, standardBriefing } from "@/lib/crewPay";
@@ -27,7 +28,13 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const p = await find(ctx);
   if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const [uplift, safe, briefing] = await Promise.all([overnightUplift(), safeRules(), standardBriefing()]);
-  return NextResponse.json({ plan: planView(p, await roleRates(), uplift, safe), rates: await rateMap(), uplift, safe, standardBriefing: briefing, canEdit: u.canEdit });
+  const plan = planView(p, await roleRates(), uplift, safe);
+  // Off the crew quote but people on it (11 Dec 2026): only while someone still is
+  if (plan.quoteGaps.length) {
+    const picks = await prisma.crewPlanPick.findMany({ where: { planId: p.id, status: { in: FILLS } }, select: { roleId: true, dayIds: true } });
+    plan.quoteGaps = plan.quoteGaps.filter(g => picks.some(k => plan.content.roles.find(r => r.id === k.roleId)?.role === g.role && readDayIds(k.dayIds).some(d => plan.content.days.find(x => x.id === d)?.date === g.date)));
+  }
+  return NextResponse.json({ plan, rates: await rateMap(), uplift, safe, standardBriefing: briefing, canEdit: u.canEdit });
 }
 
 const optId = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);

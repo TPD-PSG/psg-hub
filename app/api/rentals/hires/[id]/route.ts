@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
 import { saveVersion } from "@/lib/rentalQuoteVersions";
 import { crewLinesToJobs } from "@/lib/crewOffers";
-import { bookingFromHire } from "@/lib/crewPlans";
+import { bookingForHire, cancelBookingsForHire, syncBookingsFromHire } from "@/lib/crewPlans";
 import { hireFields, HIRE_INCLUDE, shortFor, holdsKit, hireOut, sectionsFor, datedFor, writeContents } from "@/lib/rentalHires";
 
 const load = (id: number) => prisma.rentalHire.findUnique({ where: { id }, select: { id: true, entityId: true, status: true, outDate: true, returnDate: true } });
@@ -50,12 +50,18 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   await writeContents(h.id, f);
   // Confirmed (or out): the quote's crew lines become crew jobs to fill
   const crewMade = holdsKit(status) ? await crewLinesToJobs(h.id, a.user.userId) : 0;
-  // Just confirmed: its crew lines also start a booking in Crew › Bookings, at Quote (8 Dec 2026)
-  const bookingId = holdsKit(status) && !holdsKit(h.status) ? await bookingFromHire(h.id, a.user.userId).catch(() => null) : null;
+  // Just confirmed: its crew lines also start a booking in Crew › Bookings, at Quote (8 Dec 2026), or the
+  // booking it was sent to early is brought up to date and set to Confirmed (11 Dec 2026)
+  let bookingId: number | null = null, bookingConfirmed = false;
+  if (holdsKit(status) && !holdsKit(h.status)) {
+    const r = await bookingForHire(h.id, a.user.userId).catch(() => null);
+    bookingId = r?.id ?? null; bookingConfirmed = !!r?.confirmed;
+  } else if (status === "cancelled" && h.status !== "cancelled") await cancelBookingsForHire(h.id, a.user.userId);
+  else if (status !== "cancelled") await syncBookingsFromHire(h.id, a.user.userId).catch(() => null); // the booking follows the quote
   if (b.quoteSent === true) await saveVersion(h.id, a.user.userId, { sent: true }); // marked as sent: kept as a quote version
   // A cancelled hire isn't invoiced or paid: its open Finance flags are withdrawn (done ones stay)
   if (status === "cancelled" && h.status !== "cancelled") await prisma.financeFlag.deleteMany({ where: { hireId: h.id, status: "open" } });
-  return NextResponse.json({ ...(await hireOut((await prisma.rentalHire.findUnique({ where: { id: h.id }, include: HIRE_INCLUDE }))!)), crewMade, bookingId });
+  return NextResponse.json({ ...(await hireOut((await prisma.rentalHire.findUnique({ where: { id: h.id }, include: HIRE_INCLUDE }))!)), crewMade, bookingId, bookingConfirmed });
 }
 
 /** Only quotes and cancelled hires can be deleted; anything that went out stays on record. */

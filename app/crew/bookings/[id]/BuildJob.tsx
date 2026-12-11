@@ -31,7 +31,7 @@ type Plan = {
   id: number; name: string; status: PlanStatus; isTemplate: boolean; number: string | null;
   production: Ref; hire: { id: number; number: string; title: string } | null; job: { id: number; number: string; title: string } | null;
   venue: { id: number; name: string; city: string | null } | null; venueText: string | null; entity: { id: number; name: string; shortName: string | null } | null; pm: { id: number; name: string | null } | null;
-  notes: string | null; wear: string | null; briefing?: string | null; quoted: number | null; startedFrom: string | null; content: PlanContent; updatedAt: string; updatedBy: string | null;
+  notes: string | null; wear: string | null; briefing?: string | null; quoted: number | null; startedFrom: string | null; quoteGaps?: { role: string; date: string | null }[]; content: PlanContent; updatedAt: string; updatedBy: string | null;
 };
 export type PlanData = { plan: Plan; rates: Record<string, RoleRate>; uplift?: number; safe?: SafeRules; standardBriefing?: string; canEdit: boolean };
 type Options = {
@@ -205,6 +205,12 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
       </div>
       <Steps template={tpl} />
       {plan.startedFrom && <p className="rounded border px-3 py-2 text-sm m-0" style={card}><strong className="text-white">Started from:</strong> <span style={muted}>{plan.startedFrom}</span></p>}
+      {plan.hire && <p className="text-xs m-0" style={muted}>Its days, crew, numbers and times follow crew quote {plan.hire.number}: change them on the quote and they come over here. People only hear when you press Send.</p>}
+      {!!plan.quoteGaps?.length && (
+        <p role="alert" className="rounded px-3 py-2 text-sm m-0" style={{ backgroundColor: "rgba(251,191,36,0.12)", color: "#fde68a" }}>
+          The quote no longer has {plan.quoteGaps.map(g => `${g.role}${g.date ? ` on ${new Date(`${g.date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`).join(", ")}, but people are still on {plan.quoteGaps.length === 1 ? "it" : "them"}. Release them here, or put {plan.quoteGaps.length === 1 ? "it" : "them"} back on the quote.
+        </p>
+      )}
       {tplOpen && (
         <div className="rounded border p-3 flex flex-wrap gap-2 items-end" style={card}>
           <label className="block text-xs flex-1 min-w-[12rem]" style={muted}>Template name<input autoFocus value={tplName} maxLength={120} onChange={e => setTplName(e.target.value)} placeholder="e.g. Tour get-in and get-out" className={inp} style={field} /></label>

@@ -27,9 +27,12 @@ import FinanceFlag, { type Flag } from "@/components/rentals/FinanceFlag";
 import DamagePhotos, { type PhotoRow } from "@/components/rentals/DamagePhotos";
 
 type Short = { productId: number; name: string; wanted: number; free: number; short: number };
+const BOOKING_STATUS: Record<string, string> = { quote: "Quote", pencil: "Pencil", confirmed: "Confirmed", cancelled: "Cancelled" };
+const gapsOf = (raw: string | null | undefined): { role: string; date: string | null }[] => { try { const v = raw ? JSON.parse(raw) : []; return Array.isArray(v) ? v : []; } catch { return []; } };
 type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDetail"> & { lines: (HireForPdf["lines"][number] & { productId: number })[]; shortages: Short[]; totals?: { net: number; gross: number };
   invoice: { id: number; status: string; reference: string | null; netAmount: number; vatAmount: number; dueDate: string | null } | null;
   financeFlags: Flag[]; // its "ready to invoice" flag
+  crewPlans?: { id: number; status: string; quoteGaps: string | null }[]; // its crew booking (11 Dec 2026)
   flexNumber?: string | null; // for crew expenses
   photos: PhotoRow[]; // damage photos from its check-in
   versions: Version[]; quoteChanged: boolean | null; copiedFrom: string | null; acceptedVersion: number | null;
@@ -204,11 +207,24 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     loaded(j);
     // Confirmed with crew lines: a booking is started in Crew › Bookings too, at Quote (8 Dec 2026)
     if (j.bookingId) {
-      const open = await confirmDialog(`The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade || "its"} crew jobs`} to fill, and a booking has been started in Crew › Bookings at Quote (nobody's told yet).`, { confirmLabel: "Open the booking", cancelLabel: "Stay here" });
+      const open = await confirmDialog(j.bookingConfirmed
+        ? "Its crew booking is now Confirmed, with the quote's latest days and crew. People pencilled on it are still pencilled: open the booking and press Send as confirmed to tell them."
+        : `The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade || "its"} crew jobs`} to fill, and a booking has been started in Crew › Bookings at Quote (nobody's told yet).`, { confirmLabel: "Open the booking", cancelLabel: "Stay here" });
       if (open) { router.push(`/spaces/${space.slug}/crew/bookings/${j.bookingId}`); return true; }
     } else if (j.crewMade) await alertDialog(`The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade} crew jobs`} to fill. Ask people and book them under Crew, below the charges.`);
     await reload();
     return true;
+  }
+  // Send to Crew bookings (11 Dec 2026): a crew quote's booking before it's confirmed, to pencil people
+  async function toBookings() {
+    if (!form?.id || !(await save())) return;
+    setBusy(true);
+    const r = await fetch(`/api/rentals/hires/${form.id}/crew-booking`, { method: "POST" }).catch(() => null);
+    const j = await r?.json().catch(() => ({}));
+    setBusy(false);
+    if (!r?.ok) { await alertDialog(j?.error ?? OFFLINE); return; }
+    if (await confirmDialog("A booking has been started in Crew › Bookings at Quote, so you can pencil people (nobody's told until you send). It follows this quote's changes, and confirming the quote sets it to Confirmed.", { confirmLabel: "Open the booking", cancelLabel: "Stay here" })) { router.push(`/spaces/${space.slug}/crew/bookings/${j.bookingId}`); return; }
+    open(form.id);
   }
   async function confirmNew() {
     // New hire: save as a quote first, then confirm it (so the kit check runs against a saved hire)
@@ -579,6 +595,9 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                       {full?.versions?.some(v => v.sentAt) ? `Mark changed quote as sent (v${(full.versions[0]?.number ?? 0) + (full.quoteChanged || backTo != null ? 1 : 0)})` : "Mark quote as sent"}</button>
                   : <span style={muted}>v{full.versions.find(v => v.sentAt)!.number} sent {fmtDate(full.versions.find(v => v.sentAt)!.sentAt!)}</span>)}
                 <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setDup({ title: `${form.title} (copy)`, outDate: form.outDate })}>Duplicate</button>
+                {full?.crewPlans?.[0]
+                  ? <a href={`/spaces/${space.slug}/crew/bookings/${full.crewPlans[0].id}`} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Crew booking ({BOOKING_STATUS[full.crewPlans[0].status] ?? full.crewPlans[0].status})</a>
+                  : form.status === "quote" && form.charges.some(c => c.crew) && <button type="button" disabled={busy} className="font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={toBookings}>Send to Crew bookings</button>}
                 {["confirmed", "out", "returned"].includes(form.status) && (full?.invoice && !full.financeFlags?.length
                   // Hires invoiced before 3 Dec 2026 keep their link to the invoice raised in Finance
                   ? <a href="/finance?tab=sales" className="font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Invoice in Finance ({full.invoice.status})</a>
@@ -586,6 +605,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               </div>
             )}
 
+            {(() => { const g = gapsOf(full?.crewPlans?.[0]?.quoteGaps); return g.length ? <p role="status" className="px-3 py-2 text-sm" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>The crew booking still has people on {g.map(x => `${x.role}${x.date ? ` on ${fmtDate(x.date)}` : ""}`).join(", ")}, which this quote no longer has. Release them on the booking, or put {g.length === 1 ? "it" : "them"} back here.</p> : null; })()}
             {dup && (
               <div className="flex gap-2 items-end flex-wrap p-3" style={{ background: "var(--tws-tint)" }} aria-label="Duplicate">
                 <div className="flex-1 min-w-[200px]"><label style={lbl} htmlFor="dup-t">Name of the new hire</label><input id="dup-t" style={input} maxLength={160} value={dup.title} onChange={e => setDup({ ...dup, title: e.target.value })} /></div>

@@ -7932,6 +7932,22 @@ model IcMonth {
   approvedAt      DateTime?
   dueDate         DateTime?
   events          IcEvent[]
+  // Stage 5 (11 Dec 2026): sent to finance (a task for the finance person), invoiced in both Sages
+  // (the invoice numbers), net paid; late once dueDate passes unpaid (finance told once)
+  sentAt          DateTime?
+  sentBy          String?
+  taskId          Int?
+  psgSalesNo      String? // PSG's sales invoice to TWS (in PSG's Sage)
+  twsPurchaseNo   String? // the same, as TWS's purchase invoice
+  twsSalesNo      String? // TWS's sales invoice to PSG
+  psgPurchaseNo   String?
+  contraRef       String? // the contra that sets them against each other
+  invoicedAt      DateTime?
+  invoicedBy      String?
+  paidAt          DateTime?
+  paidBy          String?
+  paidNote        String?
+  lateToldAt      DateTime?
 }
 
 // Every step on a month, dated, with who did it (drafted, approved, approval reset, sent, invoiced, paid)

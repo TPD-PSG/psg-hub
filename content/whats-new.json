@@ -1,5 +1,14 @@
 [
  {
+  "key": "intercompany-finance",
+  "shippedAt": "2026-12-14T19:00:00Z",
+  "area": "business",
+  "title": "Inter-company charges: send to finance, invoiced and paid",
+  "summary": "Once both companies have approved a month's inter-company charges, finance or an approver chooses Send to finance. The finance person named on the Rules page gets a task with the breakdown, what to raise in each company's Sage, the net and its due date, and a link to the month and its statement. Finance then ticks Invoiced with the invoice numbers (the sales and purchase invoice each way, and the contra) and, once the money has moved, Net paid. That closes the task. A month still unpaid after its due date shows Late, and the finance person is told once. Every step from draft to paid is in the month's History, and the statement PDF shows the invoice numbers.",
+  "access": "module:finance",
+  "link": "/finance?tab=intercompany"
+ },
+ {
   "key": "rentals-friday-email",
   "shippedAt": "2026-12-14T18:00:00Z",
   "area": "quotes_crew",

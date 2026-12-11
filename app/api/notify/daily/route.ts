@@ -33,7 +33,7 @@ import { runAwardReminders } from "@/lib/marketingAwards";
 import { checkSwitchOver } from "@/lib/marketingSwitch";
 import { thursdayOffers } from "@/lib/rentalOffers";
 import { thursdayEmails } from "@/lib/rentalEmail";
-import { dailyDraft } from "@/lib/intercompanyMonths";
+import { dailyDraft, dailyLate } from "@/lib/intercompanyMonths";
 import { settledWeek } from "@/lib/marketingSeoCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
@@ -520,6 +520,7 @@ async function runDaily(req: NextRequest): Promise<Response> {
   // Inter-company charges (stage 2, 11 Dec 2026): this month's PSG ↔ TWS draft from the rules, on the 1st
   // (or the first run after, if one was missed)
   await section("inter-company draft", async () => { await dailyDraft(now); });
+  await section("inter-company late", async () => { await dailyLate(now); });
   await section("marketing connections", () => markExpiredChannels(now));
   // Stage 2a: yesterday's figures from LinkedIn and Meta, then the weekly summary (Mondays) and the
   // monthly report (the 1st), emailed to the people set on Marketing › Reports

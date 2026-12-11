@@ -13,6 +13,7 @@ export type IcStatementData = {
   lines: { from: string; name: string; detail: string | null; base: number | null; percent: number | null; net: number; vatRate: number; vat: number; excluded?: boolean; note?: string | null }[];
   approvals: Record<Co, { by: string | null; at: string } | null>;
   dueDate: string | null;
+  numbers?: { psgSalesNo: string | null; twsPurchaseNo: string | null; twsSalesNo: string | null; psgPurchaseNo: string | null; contraRef: string | null };
 };
 
 const num = (n: number) => new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
@@ -117,6 +118,16 @@ export function buildIcStatement(d: IcStatementData, logo?: LogoAsset, fonts?: I
   for (const c of ["PSG", "TWS"] as Co[]) {
     const a = d.approvals[c];
     doc.text(`${d.parties[c].name}: ${a ? `${a.by ?? "?"}, ${day(a.at)}` : "not yet"}`, L, y); y += 4.2;
+  }
+
+  const nums = d.numbers;
+  if (nums && Object.values(nums).some(Boolean)) {
+    y += 3; ensure(30);
+    font(true, 9); ink(); doc.text("Invoiced in Sage", L, y); y += 4.6;
+    font(false, 8.5);
+    for (const [k, label] of [["psgSalesNo", "PSG sales invoice to TWS"], ["twsPurchaseNo", "TWS purchase invoice"], ["twsSalesNo", "TWS sales invoice to PSG"], ["psgPurchaseNo", "PSG purchase invoice"], ["contraRef", "Contra"]] as const) {
+      if (nums[k]) { doc.text(`${label}: ${nums[k]}`, L, y); y += 4.2; }
+    }
   }
 
   // Page numbers

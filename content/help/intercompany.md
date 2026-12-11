@@ -47,7 +47,17 @@ One director from each company approves the month. They're named on the Rules pa
 
 **Preview statement** (or **Statement PDF** once approved) makes the statement: both companies' details, each way's lines with VAT, the totals, the net and who pays whom, and who approved it. Before both approve it says DRAFT.
 
-Every step (drafted, changes, approvals, approvals taken off) is in the month's **History**, dated, with who did it.
+## Finance: invoicing and paying
+
+Once both have approved, finance or an approver chooses **Send to finance**. The finance person named on the Rules page gets a task (and a notification) with the breakdown, what to raise in each Sage, the net and its due date, and a link to the month and its statement.
+
+- **Tick invoiced…**: type the numbers of what was raised. That's PSG's sales invoice to TWS and TWS's matching purchase invoice, TWS's sales invoice to PSG and PSG's matching purchase invoice, and the contra. Only the ones the month needs are asked for (no invoice for a way with no charges). **Change invoice numbers** corrects them until it's paid.
+- **Tick net paid…** (or **Tick settled…** when the two cancel out): add a note such as the bank reference if you like. This closes the finance task and finishes the month.
+- A month still unpaid after its due date shows **Late**, and the finance person is told once.
+
+Only Finance (not view-only) ticks invoiced and paid. The statement PDF shows the invoice numbers once they're in.
+
+Every step, from drafted to paid, is in the month's **History**, dated, with who did it.
 
 ## The rules
 

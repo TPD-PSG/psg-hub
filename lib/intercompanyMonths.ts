@@ -1,10 +1,11 @@
 // Inter-company charges, stage 2 (11 Dec 2026): each month's charges. Drafted from the rules on the 1st
 // by the daily job (or by hand); one-off lines typed in with a note; lines say where they came from.
 import { prisma } from "@/lib/prisma";
-import { EDITABLE, calcLine, goodMonth, ruleLine, totals, ukMonth, COS, type Co } from "@/lib/intercompanyCore";
+import { EDITABLE, calcLine, goodMonth, monthName, other, ruleLine, totals, ukMonth, COS, type Co } from "@/lib/intercompanyCore";
 import { syncFeeds } from "@/lib/intercompanyFeeds";
 import { changed, logEvent } from "@/lib/intercompanyEvents";
 import { icSettings } from "@/lib/intercompany";
+import { notify } from "@/lib/clientPortal";
 
 export { EDITABLE };
 
@@ -80,7 +81,7 @@ export async function addOneOff(month: string, b: Record<string, unknown>, by: s
       source: "oneoff", sourceKey: `oneoff:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`, createdBy: by,
     },
   });
-  await logEvent(m.id, `One-off added: ${name}, ${from} charges £${c.net.toFixed(2)}`, { name: by });
+  await logEvent(m.id, `One-off added: ${name}, ${from} charges ${money(c.net)}`, { name: by });
   await changed(m.id, `one-off "${name}" added`, by);
   return { line };
 }
@@ -129,6 +130,12 @@ export async function monthView(month: string) {
       TWS: m.twsApprovedAt ? { by: m.twsApprovedBy, byId: m.twsApprovedById, at: m.twsApprovedAt } : null,
     },
     approvedAt: m.approvedAt, dueDate: m.dueDate,
+    finance: {
+      sentAt: m.sentAt, sentBy: m.sentBy, taskId: m.taskId,
+      numbers: { psgSalesNo: m.psgSalesNo, twsPurchaseNo: m.twsPurchaseNo, twsSalesNo: m.twsSalesNo, psgPurchaseNo: m.psgPurchaseNo, contraRef: m.contraRef },
+      invoicedAt: m.invoicedAt, invoicedBy: m.invoicedBy, paidAt: m.paidAt, paidBy: m.paidBy, paidNote: m.paidNote,
+      late: isLate(m),
+    },
     approvers: await approverNames(),
     events: m.events.map(e => ({ id: e.id, at: e.at, by: e.byName, text: e.text })),
   };
@@ -170,7 +177,7 @@ export async function approve(month: string, co: Co, userId: number) {
     data: { ...data, ...(both ? { status: "approved", approvedAt: now, dueDate: due } : {}) },
   });
   if (!done.count) return { error: "The month changed while you were approving: have another look", status: 409 };
-  await logEvent(m.id, `Approved for ${co} (net ${t.owes ? `${t.owes} owes ${t.owes === "PSG" ? "TWS" : "PSG"} £${t.netDue.toFixed(2)}` : "nil"})`, { id: userId, name });
+  await logEvent(m.id, `Approved for ${co} (net ${t.owes ? `${t.owes} owes ${other(t.owes)} ${money(t.netDue)}` : "nil"})`, { id: userId, name });
   if (both) await logEvent(m.id, `Approved by both companies: locked. Net due by ${due.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" })}`, { id: userId, name });
   return { ok: true, approved: both };
 }
@@ -237,4 +244,132 @@ export async function icToApprove(userId: number) {
     }
   }
   return out;
+}
+
+// ── Send to finance, invoiced, paid (stage 5) ────────────────────────────────
+
+const money = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const longDay = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+
+/** Unpaid after its due date (the due date's whole day counts). */
+export function isLate(m: { status: string; dueDate: Date | null; paidAt: Date | null }, now = new Date()) {
+  if (!m.dueDate || m.paidAt || m.status === "paid" || m.status === "draft") return false;
+  return ukMonthDay(now) > ukMonthDay(m.dueDate);
+}
+const ukMonthDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+
+/** Which invoices a month needs: one each way only if that way has charges; a contra if both do. */
+export function needs(lines: { from: string; net: number; vat: number; excluded?: boolean }[]) {
+  const t = totals(lines);
+  return { psg: t.psg.count > 0, tws: t.tws.count > 0, contra: t.psg.count > 0 && t.tws.count > 0 };
+}
+
+/** Both approved → a task for the named finance person with the breakdown and a link to the month
+ *  and its statement. Finance editors or the named approvers. */
+export async function sendToFinance(month: string, userId: number) {
+  const s = await icSettings();
+  const m = await prisma.icMonth.findUnique({ where: { month }, include: { lines: true } });
+  if (!m) return { error: "That month hasn't been drafted", status: 404 };
+  if (m.status === "draft") return { error: "Both companies have to approve it first", status: 409 };
+  if (m.status !== "approved") return { error: "It's already with finance", status: 409 };
+  if (!s.financeUserId) return { error: "No finance person is set: an admin picks one on the Rules page", status: 400 };
+  const name = await personName(userId);
+  const lines = m.lines.filter(l => !l.excluded);
+  const t = totals(lines);
+  const n = needs(lines);
+  const side = (c: Co) => {
+    const ls = lines.filter(l => l.from === c);
+    const tt = c === "PSG" ? t.psg : t.tws;
+    return [`${c} charges ${other(c)}: ${money(tt.net)} + VAT ${money(tt.vat)} = ${money(tt.gross)}`, ...ls.map(l => `  · ${l.name}${l.detail ? ` (${l.detail})` : ""}: ${money(l.net)} + VAT ${money(l.vat)}`)].join("\n");
+  };
+  const link = `/intercompany?month=${month}`;
+  const raise = [
+    n.psg && `- In PSG's Sage: a sales invoice to TWS for ${money(t.psg.gross)}. In TWS's Sage: the same as a purchase invoice.`,
+    n.tws && `- In TWS's Sage: a sales invoice to PSG for ${money(t.tws.gross)}. In PSG's Sage: the same as a purchase invoice.`,
+    n.contra && "- A contra in each Sage so only the net is paid.",
+  ].filter(Boolean).join("\n");
+  const description = [
+    `Inter-company charges for ${monthName(month)}, approved by ${m.psgApprovedBy} (PSG) and ${m.twsApprovedBy} (TWS).`,
+    "", side("PSG"), "", side("TWS"), "",
+    t.owes ? `Net: ${t.owes} pays ${other(t.owes)} ${money(t.netDue)}${m.dueDate ? `, by ${longDay(m.dueDate)}` : ""}.` : "Net: nothing to pay.",
+    "", "Raise:", raise, "",
+    `The statement PDF and every line are on the month: ${link}. Tick Invoiced there with the invoice numbers, then Net paid.`,
+  ].join("\n");
+  const now = new Date();
+  // only once, even if pressed twice
+  const done = await prisma.icMonth.updateMany({ where: { id: m.id, status: "approved" }, data: { status: "sent", sentAt: now, sentBy: name } });
+  if (!done.count) return { error: "It's already with finance", status: 409 };
+  const task = await prisma.task.create({
+    data: {
+      title: `Invoice the inter-company charges for ${monthName(month)}`.slice(0, 200), description,
+      assigneeUserId: s.financeUserId, priority: "high", dueDate: m.dueDate, createdByUserId: userId,
+    },
+  });
+  await prisma.icMonth.update({ where: { id: m.id }, data: { taskId: task.id } });
+  const fin = await personName(s.financeUserId);
+  await logEvent(m.id, `Sent to finance: a task for ${fin}`, { id: userId, name });
+  await notify([s.financeUserId], { title: `Invoice the inter-company charges for ${monthName(month)}`, body: t.owes ? `Net ${money(t.netDue)}, ${t.owes} pays ${other(t.owes)}` : "Nothing to pay", link, kind: "task_assigned" });
+  return { ok: true, taskId: task.id };
+}
+
+type Numbers = Record<string, unknown>;
+const clean = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 60) : "");
+
+/** Finance ticks Invoiced with the numbers of what was raised (only the ones the month needs).
+ *  Can be done again to correct a number, until it's paid. */
+export async function markInvoiced(month: string, b: Numbers, userId: number) {
+  const m = await prisma.icMonth.findUnique({ where: { month }, include: { lines: true } });
+  if (!m) return { error: "That month hasn't been drafted", status: 404 };
+  if (m.status !== "sent" && m.status !== "invoiced") return { error: m.status === "paid" ? "It's already paid" : "Send it to finance first", status: 409 };
+  const n = needs(m.lines.filter(l => !l.excluded));
+  const v = { psgSalesNo: clean(b.psgSalesNo), twsPurchaseNo: clean(b.twsPurchaseNo), twsSalesNo: clean(b.twsSalesNo), psgPurchaseNo: clean(b.psgPurchaseNo), contraRef: clean(b.contraRef) };
+  const missing = [
+    n.psg && !v.psgSalesNo && "PSG's sales invoice", n.psg && !v.twsPurchaseNo && "TWS's purchase invoice",
+    n.tws && !v.twsSalesNo && "TWS's sales invoice", n.tws && !v.psgPurchaseNo && "PSG's purchase invoice",
+    n.contra && !v.contraRef && "the contra",
+  ].filter(Boolean);
+  if (missing.length) return { error: `Add the number for ${missing.join(", ")}`, status: 400 };
+  const name = await personName(userId);
+  const again = m.status === "invoiced";
+  await prisma.icMonth.update({
+    where: { id: m.id },
+    data: {
+      psgSalesNo: n.psg ? v.psgSalesNo : null, twsPurchaseNo: n.psg ? v.twsPurchaseNo : null,
+      twsSalesNo: n.tws ? v.twsSalesNo : null, psgPurchaseNo: n.tws ? v.psgPurchaseNo : null, contraRef: n.contra ? v.contraRef : null,
+      status: "invoiced", ...(again ? {} : { invoicedAt: new Date(), invoicedBy: name }),
+    },
+  });
+  const nums = [n.psg && `PSG sales ${v.psgSalesNo}, TWS purchase ${v.twsPurchaseNo}`, n.tws && `TWS sales ${v.twsSalesNo}, PSG purchase ${v.psgPurchaseNo}`, n.contra && `contra ${v.contraRef}`].filter(Boolean).join("; ");
+  await logEvent(m.id, `${again ? "Invoice numbers changed" : "Invoiced"}: ${nums}`, { id: userId, name });
+  return { ok: true };
+}
+
+/** Finance ticks the net paid (or settled, when nothing moves). Closes the finance task. */
+export async function markPaid(month: string, note: unknown, userId: number) {
+  const m = await prisma.icMonth.findUnique({ where: { month }, include: { lines: true } });
+  if (!m) return { error: "That month hasn't been drafted", status: 404 };
+  if (m.status !== "invoiced") return { error: m.status === "paid" ? "It's already paid" : "Tick it invoiced first", status: 409 };
+  const name = await personName(userId);
+  const now = new Date();
+  const t = totals(m.lines.filter(l => !l.excluded));
+  const late = isLate(m, now);
+  await prisma.icMonth.update({ where: { id: m.id }, data: { status: "paid", paidAt: now, paidBy: name, paidNote: clean(note) || null } });
+  if (m.taskId) await prisma.task.updateMany({ where: { id: m.taskId, status: { not: "done" } }, data: { status: "done", doneAt: now, doneByName: name } });
+  await logEvent(m.id, `${t.owes ? `Net paid: ${t.owes} paid ${other(t.owes)} ${money(t.netDue)}` : "Settled: nothing to pay"}${late ? " (late)" : ""}${clean(note) ? `. ${clean(note)}` : ""}`, { id: userId, name });
+  return { ok: true };
+}
+
+/** Daily: tell the finance person (once) about each month now past its due date unpaid. */
+export async function dailyLate(now = new Date()) {
+  const s = await icSettings();
+  const months = await prisma.icMonth.findMany({ where: { status: { in: ["approved", "sent", "invoiced"] }, dueDate: { not: null }, lateToldAt: null } });
+  let told = 0;
+  for (const m of months) {
+    if (!isLate(m, now)) continue;
+    await prisma.icMonth.update({ where: { id: m.id }, data: { lateToldAt: now } });
+    await logEvent(m.id, `Late: the net was due by ${longDay(m.dueDate!)}`);
+    if (s.financeUserId) await notify([s.financeUserId], { title: `Inter-company ${monthName(m.month)} is late`, body: `The net was due by ${longDay(m.dueDate!)}`, link: `/intercompany?month=${m.month}`, kind: "invoice_due" });
+    told++;
+  }
+  return { told };
 }

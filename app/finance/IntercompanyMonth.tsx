@@ -8,6 +8,7 @@ import { Modal } from "@/components/Modal";
 import { monthName, other, type Co, type Totals } from "@/lib/intercompanyCore";
 
 export type IcLine = { id: number; ruleId: number | null; kind: string; from: Co; name: string; detail: string | null; base: number | null; percent: number | null; net: number; vatRate: number; vat: number; salesNominal: string | null; purchaseNominal: string | null; source: string; sourceId: number | null; sourceRef: string | null; sourceDate: string | null; excluded: boolean; note: string | null; createdBy: string | null; createdAt: string };
+type Numbers = { psgSalesNo: string | null; twsPurchaseNo: string | null; twsSalesNo: string | null; psgPurchaseNo: string | null; contraRef: string | null };
 type Approval = { by: string | null; byId: number | null; at: string } | null;
 type Party = { name: string; shortName: string | null; address: string | null; companyNumber: string | null; vatNumber: string | null; logoUrl: string | null };
 export type MonthView = { month: string; current: string; months: { month: string; status: string }[]; canEdit: boolean; me: { id: number; approverFor: Co[] }; parties: Record<Co, Party> } & (
@@ -16,6 +17,10 @@ export type MonthView = { month: string; current: string; months: { month: strin
     drafted: true; id: number; status: string; draftedAt: string; draftedBy: string | null; editable: boolean; lines: IcLine[]; totals: Totals;
     approvals: Record<Co, Approval>; approvedAt: string | null; dueDate: string | null; approvers: Record<Co, string[]>;
     events: { id: number; at: string; by: string | null; text: string }[];
+    finance: {
+      sentAt: string | null; sentBy: string | null; taskId: number | null; numbers: Numbers;
+      invoicedAt: string | null; invoicedBy: string | null; paidAt: string | null; paidBy: string | null; paidNote: string | null; late: boolean;
+    };
   }
 );
 
@@ -203,6 +208,9 @@ const STATUS: Record<string, string> = { draft: "Draft", approved: "Approved", s
 
 function Steps({ v, busy, act, month }: { v: MonthView & { drafted: true }; busy: boolean; act: (url: string, init: RequestInit) => Promise<boolean>; month: string }) {
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [invoicing, setInvoicing] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const f = v.finance;
   const badge = (state: "done" | "waiting" | "next") => (
     <span className="text-xs font-semibold px-2 py-0.5 rounded whitespace-nowrap" style={state === "done" ? { backgroundColor: "#123B2C", color: "#7FE0A8" } : state === "waiting" ? { backgroundColor: "#2A2410", color: "#F2C46B" } : { backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-muted)" }}>
       {state === "done" ? "Done" : state === "waiting" ? "Waiting" : "Next"}
@@ -218,7 +226,7 @@ function Steps({ v, busy, act, month }: { v: MonthView & { drafted: true }; busy
     setPdfBusy(true);
     try {
       const { makeIcStatement, icStatementName } = await import("@/lib/intercompanyPdf");
-      const data = { month: v.month, status: v.status, parties: v.parties, lines: v.lines, approvals: v.approvals, dueDate: v.dueDate };
+      const data = { month: v.month, status: v.status, parties: v.parties, lines: v.lines, approvals: v.approvals, dueDate: v.dueDate, numbers: v.finance.numbers };
       (await makeIcStatement(data)).save(icStatementName(data));
     } finally { setPdfBusy(false); }
   };
@@ -234,7 +242,15 @@ function Steps({ v, busy, act, month }: { v: MonthView & { drafted: true }; busy
         const names = v.approvers[c];
         return <div key={c}>{step(`Approved for ${c}`, a ? `${a.by} · ${fmtDateTime(a.at)}` : names.length ? `by ${names.join(" or ")}` : "no approvers set: an admin sets them on Rules", a ? "done" : "waiting")}</div>;
       })}
-      {step("Sent to finance to invoice", draft ? "after both approve" : v.dueDate ? `net due by ${fmtDate(v.dueDate)}` : null, "next")}
+      {step("Sent to finance", f.sentAt ? `${fmtDateTime(f.sentAt)}${f.sentBy ? ` · ${f.sentBy}` : ""}${f.taskId ? " · task made" : ""}` : draft ? "after both approve" : "ready to send", f.sentAt ? "done" : draft ? "next" : "waiting")}
+      {step("Invoiced in Sage", f.invoicedAt ? `${fmtDateTime(f.invoicedAt)}${f.invoicedBy ? ` · ${f.invoicedBy}` : ""}` : "PSG and TWS invoices, and the contra", f.invoicedAt ? "done" : f.sentAt ? "waiting" : "next")}
+      {step("Net paid", f.paidAt ? `${fmtDateTime(f.paidAt)}${f.paidBy ? ` · ${f.paidBy}` : ""}${f.paidNote ? ` · ${f.paidNote}` : ""}` : v.dueDate ? `due by ${fmtDate(v.dueDate)}` : "due the pay-by days after both approve", f.paidAt ? "done" : f.invoicedAt ? "waiting" : "next")}
+      {f.late && <p className="text-sm font-semibold mt-2" style={{ color: "#F28B82" }} role="status">Late: the net was due by {fmtDate(v.dueDate)}.</p>}
+      {f.invoicedAt && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs mt-2" style={muted}>
+          {NUMBERS.filter(([k]) => f.numbers[k]).map(([k, label]) => <div key={k} className="contents"><dt>{label}</dt><dd className="text-white">{f.numbers[k]}</dd></div>)}
+        </dl>
+      )}
       <div className="flex flex-wrap gap-2 mt-3">
         <button type="button" className={btn} style={quiet} disabled={pdfBusy} onClick={preview}>{pdfBusy ? "Making…" : draft ? "Preview statement" : "Statement PDF"}</button>
         {draft && v.me.approverFor.map(c => {
@@ -243,10 +259,76 @@ function Steps({ v, busy, act, month }: { v: MonthView & { drafted: true }; busy
           if (a) return null;
           return <button key={c} type="button" className={btn} style={primary} disabled={busy} onClick={async () => { if (await confirmDialog(`Approve ${monthName(month)} for ${c}? Net: ${v.totals.owes ? `${v.totals.owes} owes ${other(v.totals.owes)} ${fmtMoney(v.totals.netDue)}` : "nothing to pay"}. Any change after this takes the approval off.`, { confirmLabel: `Approve for ${c}` })) act(`/api/intercompany/months/${month}`, { method: "POST", body: JSON.stringify({ action: "approve", company: c }) }); }}>Approve for {c}</button>;
         })}
+        {v.status === "approved" && (v.canEdit || v.me.approverFor.length > 0) && (
+          <button type="button" className={btn} style={primary} disabled={busy} onClick={() => act(`/api/intercompany/months/${month}`, { method: "POST", body: JSON.stringify({ action: "send" }) })}>Send to finance</button>
+        )}
+        {v.canEdit && (v.status === "sent" || v.status === "invoiced") && (
+          <button type="button" className={btn} style={v.status === "sent" ? primary : quiet} disabled={busy} onClick={() => setInvoicing(true)}>{v.status === "sent" ? "Tick invoiced…" : "Change invoice numbers"}</button>
+        )}
+        {v.canEdit && v.status === "invoiced" && (
+          <button type="button" className={btn} style={primary} disabled={busy} onClick={() => setPaying(true)}>{v.totals.owes ? "Tick net paid…" : "Tick settled…"}</button>
+        )}
       </div>
       {draft && (v.approvals.PSG || v.approvals.TWS) && <p className="text-xs mt-2" style={muted}>Any change to the month now takes the approval off, and it needs approving again.</p>}
       {!draft && <p className="text-xs mt-2" style={muted}>Approved by both companies on {fmtDateTime(v.approvedAt ?? v.draftedAt)}: it can&apos;t change now.</p>}
+      {invoicing && <InvoicedForm v={v} month={month} busy={busy} act={act} onClose={() => setInvoicing(false)} />}
+      {paying && <PaidForm v={v} month={month} busy={busy} act={act} onClose={() => setPaying(false)} />}
     </section>
+  );
+}
+
+const NUMBERS: [keyof Numbers, string][] = [["psgSalesNo", "PSG sales invoice"], ["twsPurchaseNo", "TWS purchase invoice"], ["twsSalesNo", "TWS sales invoice"], ["psgPurchaseNo", "PSG purchase invoice"], ["contraRef", "Contra"]];
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block text-sm"><span className="block mb-1" style={muted}>{label}</span>{children}</label>;
+}
+
+type FormProps = { v: MonthView & { drafted: true }; month: string; busy: boolean; act: (url: string, init: RequestInit) => Promise<boolean>; onClose: () => void };
+
+function InvoicedForm({ v, month, busy, act, onClose }: FormProps) {
+  const psg = v.totals.psg.count > 0, tws = v.totals.tws.count > 0;
+  const [n, setN] = useState<Record<string, string>>(() => Object.fromEntries(NUMBERS.map(([k]) => [k, v.finance.numbers[k] ?? ""])));
+  const show = NUMBERS.filter(([k]) => (k === "psgSalesNo" || k === "twsPurchaseNo" ? psg : k === "contraRef" ? psg && tws : tws));
+  const hint: Record<string, string> = {
+    psgSalesNo: `PSG's Sage: sales invoice to TWS, ${fmtMoney(v.totals.psg.gross)}`, twsPurchaseNo: `TWS's Sage: the same, as a purchase invoice`,
+    twsSalesNo: `TWS's Sage: sales invoice to PSG, ${fmtMoney(v.totals.tws.gross)}`, psgPurchaseNo: `PSG's Sage: the same, as a purchase invoice`,
+    contraRef: "The contra that sets them against each other",
+  };
+  return (
+    <Modal title={`Invoiced: ${monthName(month)}`} onClose={onClose}>
+      <form className="space-y-3" onSubmit={async e => { e.preventDefault(); if (await act(`/api/finance/intercompany/months/${month}`, { method: "POST", body: JSON.stringify({ action: "invoiced", ...n }) })) onClose(); }}>
+        <p className="text-sm" style={muted}>The numbers of what you raised in each company&apos;s Sage.</p>
+        {show.map(([k, label]) => (
+          <Field key={k} label={`${label} (${hint[k]})`}>
+            <input className={inp} style={inpStyle} value={n[k]} maxLength={60} required onChange={e => setN({ ...n, [k]: e.target.value })} />
+          </Field>
+        ))}
+        <div className="flex justify-end gap-2">
+          <button type="button" className={btn} style={quiet} onClick={onClose}>Cancel</button>
+          <button type="submit" className={btn} style={primary} disabled={busy}>Save</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function PaidForm({ v, month, busy, act, onClose }: FormProps) {
+  const [note, setNote] = useState("");
+  const t = v.totals;
+  return (
+    <Modal title={t.owes ? `Net paid: ${monthName(month)}` : `Settled: ${monthName(month)}`} onClose={onClose}>
+      <form className="space-y-3" onSubmit={async e => { e.preventDefault(); if (await act(`/api/finance/intercompany/months/${month}`, { method: "POST", body: JSON.stringify({ action: "paid", note }) })) onClose(); }}>
+        <p className="text-sm text-white">{t.owes ? `${FULL[t.owes]} paid ${FULL[other(t.owes)]} ${fmtMoney(t.netDue)}.` : "The two invoices cancel out: nothing moves."}</p>
+        <Field label="Note (optional), for example the bank reference">
+          <input className={inp} style={inpStyle} value={note} maxLength={60} onChange={e => setNote(e.target.value)} />
+        </Field>
+        <p className="text-xs" style={muted}>This closes the finance task and the month.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={btn} style={quiet} onClick={onClose}>Cancel</button>
+          <button type="submit" className={btn} style={primary} disabled={busy}>{t.owes ? "Net paid" : "Settled"}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

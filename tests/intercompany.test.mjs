@@ -217,7 +217,47 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     r = await ap(m, BM, "TWS", "unapprove");
     d = await view(a, BM);
     ok(r.status === 200 && d.approvals.TWS === null, "they can take it back before the other side approves");
+
+    // ── Stage 5: send to finance, invoiced, paid ─────────────────────────────
+    const fin = (body) => send(a, `/api/finance/intercompany/months/${AM}`, "POST", body);
+    ok((await fin({ action: "invoiced", psgSalesNo: "1" })).status === 409, "it can't be ticked invoiced before it's sent");
+    ok((await send(f, `/api/intercompany/months/${AM}`, "POST", { action: "send" })).status === 403, "a freelancer can't send it");
+    ok((await send(a, `/api/intercompany/months/${BM}`, "POST", { action: "send" })).status === 409, "a month both haven't approved can't be sent");
+    await send(a, "/api/finance/intercompany/settings", "PUT", { financeUserId: null });
+    ok((await send(m, `/api/intercompany/months/${AM}`, "POST", { action: "send" })).status === 400, "it says when no finance person is set");
+    await send(a, "/api/finance/intercompany/settings", "PUT", { financeUserId: admin.id });
+    r = await send(m, `/api/intercompany/months/${AM}`, "POST", { action: "send" });
+    const sent = await json(r);
+    made.tasks = [sent.taskId];
+    const task = sent.taskId && await db.task.findUnique({ where: { id: sent.taskId } });
+    ok(r.status === 200 && task?.assigneeUserId === admin.id && task.description.includes(`/intercompany?month=${AM}`) && task.description.includes("Net:") && task.description.includes("Paint"), "an approver sends it: a task for the finance person with the breakdown and a link to the month and statement");
+    ok((await send(m, `/api/intercompany/months/${AM}`, "POST", { action: "send" })).status === 409, "it's only sent once");
+    d = await view(a, AM);
+    ok(d.status === "sent" && d.finance.sentBy && d.finance.taskId === sent.taskId, "the month shows it's with finance");
+    ok((await send(m, `/api/finance/intercompany/months/${AM}`, "POST", { action: "invoiced", psgSalesNo: "1" })).status === 403, "only Finance ticks it invoiced");
+    const both = d.totals.psg.count > 0 && d.totals.tws.count > 0;
+    r = await fin({ action: "invoiced", psgSalesNo: "SI-101" });
+    ok(r.status === 400 && (await json(r)).error.includes("TWS's purchase invoice"), "Invoiced needs every number the month needs");
+    const nums = { psgSalesNo: "SI-101", twsPurchaseNo: "PI-55", twsSalesNo: "TSI-7", psgPurchaseNo: "PI-900", contraRef: "CONTRA-1" };
+    r = await fin({ action: "invoiced", ...nums });
+    d = await view(a, AM);
+    ok(r.status === 200 && d.status === "invoiced" && d.finance.numbers.psgSalesNo === "SI-101" && (!both || d.finance.numbers.contraRef === "CONTRA-1"), "finance ticks invoiced with the invoice numbers");
+    await fin({ action: "invoiced", ...nums, psgSalesNo: "SI-102" });
+    d = await view(a, AM);
+    ok(d.finance.numbers.psgSalesNo === "SI-102" && d.events.some(e => e.text.startsWith("Invoice numbers changed")), "a number can be corrected before it's paid, and that's in the history");
+    // late
+    ok(d.finance.late === false, "not late before the due date");
+    await db.icMonth.update({ where: { month: AM }, data: { dueDate: new Date(Date.now() - 3 * 86400e3) } });
+    d = await view(a, AM);
+    ok(d.finance.late === true, "flagged late once the due date has passed unpaid");
+    r = await fin({ action: "paid", note: "BACS 11/12" });
+    d = await view(a, AM);
+    ok(r.status === 200 && d.status === "paid" && d.finance.paidNote === "BACS 11/12" && d.finance.late === false, "finance ticks the net paid; it's no longer late");
+    ok((await db.task.findUnique({ where: { id: sent.taskId } }))?.status === "done", "that closes the finance task");
+    ok((await fin({ action: "paid" })).status === 409 && (await fin({ action: "invoiced", ...nums })).status === 409, "a paid month is finished");
+    ok(["Drafted", "Approved for PSG", "Approved for TWS", "Approved by both", "Sent to finance", "Invoiced", "Net paid"].every(t => d.events.some(e => e.text.startsWith(t) || (t === "Net paid" && e.text.startsWith("Settled")))) && d.events.some(e => e.text.includes("(late)")), "every step from draft to paid is recorded");
   } finally {
+    if (made.tasks?.length) await db.task.deleteMany({ where: { id: { in: made.tasks.filter(Boolean) } } });
     if (made.more) await db.icMonth.deleteMany({ where: { month: { in: made.more } } });
     if (made.ci?.length) await db.companyInvoice.deleteMany({ where: { id: { in: made.ci } } });
     if (made.sup) await db.supplier.delete({ where: { id: made.sup } }).catch(() => {});

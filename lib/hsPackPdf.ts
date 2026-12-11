@@ -20,15 +20,18 @@ const pageCount = (doc: jsPDF) => (doc.internal as typeof doc.internal & { getNu
 
 /** What goes in (11 Dec): some phases only (e.g. just the rehearsal RAs), with or without the method
  *  statements, CPPs and read list. Left out, everything goes in. */
-export type PackPdfOptions = { readList?: boolean; phases?: string[]; methods?: boolean; methodIds?: number[]; cpps?: boolean };
+export type PackPdfOptions = { readList?: boolean; phases?: string[]; methods?: boolean; methodIds?: number[]; cpps?: boolean; cppIds?: number[] };
 
 export async function buildPackPdf(x: PackExport, opts: PackPdfOptions = {}): Promise<jsPDF> {
   const p = x.pack;
   const phases = opts.phases ? x.phases.filter(ph => opts.phases!.includes(ph.key)) : x.phases;
-  const withCpps = opts.cpps !== false;
+  // Construction Phase Plans: the venues picked (11 Dec), or all / none
+  const cppList = opts.cpps === false ? [] : opts.cppIds ? x.cpps.filter(c => opts.cppIds!.includes(c.cpp.id)) : x.cpps;
+  const withCpps = cppList.length > 0;
+  const venues = opts.cppIds && cppList.length ? x.venues.filter(v => v.cpp && opts.cppIds!.includes(v.cpp.id)) : x.venues;
   // Method statements: the ones picked (e.g. those for the phases ticked), or all / none
   const msList = opts.methods === false ? [] : opts.methodIds ? x.methods.filter(m => opts.methodIds!.includes(m.ms.id)) : x.methods;
-  const partial = phases.length < x.phases.filter(ph => x.ras.some(r => r.ra.phase === ph.key)).length || msList.length < x.methods.length || (!withCpps && x.cpps.length > 0);
+  const partial = phases.length < x.phases.filter(ph => x.ras.some(r => r.ra.phase === ph.key)).length || msList.length < x.methods.length || cppList.length < x.cpps.length;
   const onlyRehearsals = phases.length > 0 && phases.every(ph => ph.key === "rehearsals") && !withCpps;
   const [logo, showLogo] = await Promise.all([fetchLogoAsset(), showLogoAsset(x.showLogoUrl)]);
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
@@ -63,9 +66,9 @@ export async function buildPackPdf(x: PackExport, opts: PackPdfOptions = {}): Pr
     doc.setFontSize(9.5); const ln = doc.splitTextToSize(p.rehearsalRoom, W - 2 * M) as string[]; doc.text(ln, M, y + 4);
     y += 6 + ln.length * 4.5;
   }
-  if (x.venues.length && !onlyRehearsals) {
-    y = heading(x.venues.length === 1 ? "Venue" : "Venues", y);
-    autoTable(doc, { ...base, startY: y, head: [["Venue", "Get-in", "Venue's RAMS", "Construction Phase Plan"]], body: x.venues.map(v => [v.venueName, v.getIn || "", VENUE_RAMS_LABEL[v.rams] + (v.receivedAt ? ` ${dmy(v.receivedAt)}` : v.askedAt ? ` ${dmy(v.askedAt)}` : ""), v.cpp ? `Version ${v.cpp.version}${v.cpp.status === "signed" ? ", signed" : ", not signed yet"}` : "None"]) });
+  if (venues.length && !onlyRehearsals) {
+    y = heading(venues.length === 1 ? "Venue" : "Venues", y);
+    autoTable(doc, { ...base, startY: y, head: [["Venue", "Get-in", "Venue's RAMS", "Construction Phase Plan"]], body: venues.map(v => [v.venueName, v.getIn || "", VENUE_RAMS_LABEL[v.rams] + (v.receivedAt ? ` ${dmy(v.receivedAt)}` : v.askedAt ? ` ${dmy(v.askedAt)}` : ""), v.cpp ? `Version ${v.cpp.version}${v.cpp.status === "signed" ? ", signed" : ", not signed yet"}` : "None"]) });
     y = lastY() + 8;
   }
   if (x.files.length) {
@@ -87,7 +90,7 @@ export async function buildPackPdf(x: PackExport, opts: PackPdfOptions = {}): Pr
     parts.push({ what: `Risk assessments, ${ph.label.toLowerCase()}${ph.key === "rehearsals" && p.rehearsalRoom ? ` (${p.rehearsalRoom.split(/\n|,/)[0].trim()})` : ""}: ${ras.map(r => r.ra.ref).join(", ")}`, page: at });
   }
   for (const m of msList) { const at = startOf(); await buildMsPdf(m, p.show, { doc, logo, showLogo }); parts.push({ what: `Method statement ${m.ms.number}: ${m.ms.title}`, page: at }); }
-  for (const c of withCpps ? x.cpps : []) { const at = startOf(); await buildCppPdf(c, { doc, logo, showLogo }); parts.push({ what: `Construction Phase Plan: ${c.cpp.venueName} (version ${c.cpp.version})`, page: at }); }
+  for (const c of cppList) { const at = startOf(); await buildCppPdf(c, { doc, logo, showLogo }); parts.push({ what: `Construction Phase Plan: ${c.cpp.venueName} (version ${c.cpp.version})`, page: at }); }
 
   const own = [1, contentsPage];
   if (opts.readList) {

@@ -42,7 +42,7 @@ async function upload(url: string, file: File, extra: Record<string, string> = {
 }
 
 /** The whole pack (or one venue's) as a PDF, made here in the browser. */
-export async function packPdf(exportUrl: string, readList: boolean, venueName?: string, pick?: { phases: string[]; methodIds: number[]; cpps: boolean; label?: string }) {
+export async function packPdf(exportUrl: string, readList: boolean, venueName?: string, pick?: { phases: string[]; methodIds: number[]; cpps: boolean; cppIds?: number[]; label?: string }) {
   const r = await fetch(exportUrl);
   if (!r.ok) { await alertDialog("Couldn't get the pack. Try again."); return null; }
   const x = (await r.json()) as PackExport;
@@ -62,20 +62,24 @@ function ExportPick({ d, onClose }: { d: PackDetail; onClose: () => void }) {
     setPhasesRaw(now);
     setMethodIds(ids => d.methods.filter(m => (m.phases.length ? m.phases.some(k => now.includes(k)) : ids.includes(m.id))).map(m => m.id));
   }
-  const [cpps, setCpps] = useState(d.venues.some(v => v.cpp));
+  // One Construction Phase Plan per venue: tick the venues wanted (11 Dec)
+  const plans = d.venues.flatMap(v => (v.cpp ? [{ id: v.cpp.id, venue: v.venueName, version: v.cpp.version }] : []));
+  const [cppIds, setCppIds] = useState<number[]>(plans.map(c => c.id));
+  const cpps = cppIds.length > 0, allCpps = cppIds.length === plans.length;
   const [readList, setReadList] = useState(true);
   const [busy, setBusy] = useState(false);
-  const everything = phases.length === withRas.length && methodIds.length === d.methods.length && cpps === d.venues.some(v => v.cpp);
+  const everything = phases.length === withRas.length && methodIds.length === d.methods.length && allCpps;
   async function go() {
     if (!phases.length && !methods && !cpps) return alertDialog("Tick something to export");
     setBusy(true);
-    const label = everything ? undefined : phases.length ? withRas.filter(ph => phases.includes(ph.key)).map(ph => ph.label).join(", ") : "part";
-    const p = await packPdf(`/api/hs/show-packs/${d.pack.id}/export?venue=all`, readList, undefined, { phases, methodIds, cpps, label });
+    const venueLabel = !allCpps && cppIds.length ? plans.filter(c => cppIds.includes(c.id)).map(c => c.venue).join(", ") : "";
+    const label = everything ? undefined : [phases.length ? withRas.filter(ph => phases.includes(ph.key)).map(ph => ph.label).join(", ") : "", venueLabel].filter(Boolean).join(", ") || "part";
+    const p = await packPdf(`/api/hs/show-packs/${d.pack.id}/export?venue=all`, readList, undefined, { phases, methodIds, cpps, cppIds: allCpps ? undefined : cppIds, label });
     setBusy(false);
     if (p) { p.doc.save(`${p.name}.pdf`); onClose(); }
   }
-  const box = (on: boolean, set: (v: boolean) => void, label: string, note?: string) => (
-    <label key={label} className="flex items-start gap-2 text-sm text-white"><input type="checkbox" className="mt-1" checked={on} onChange={e => set(e.target.checked)} /><span>{label}{note && <span className="block text-xs" style={muted}>{note}</span>}</span></label>
+  const box = (on: boolean, set: (v: boolean) => void, label: string, note?: string, key: string = label) => (
+    <label key={key} className="flex items-start gap-2 text-sm text-white"><input type="checkbox" className="mt-1" checked={on} onChange={e => set(e.target.checked)} /><span>{label}{note && <span className="block text-xs" style={muted}>{note}</span>}</span></label>
   );
   return (
     <Modal title="Export the H&S pack" onClose={onClose}>
@@ -93,9 +97,14 @@ function ExportPick({ d, onClose }: { d: PackDetail; onClose: () => void }) {
               m.phases.length ? PHASES.filter(p => m.phases.includes(p.key)).map(p => p.label).join(", ") : "No phase: not linked to any RAs"))}
           </fieldset>
         )}
+        {plans.length > 0 && (
+          <fieldset className="m-0 p-0 border-0 space-y-1.5">
+            <legend className="text-xs font-semibold mb-1" style={muted}>Construction Phase Plans, by venue</legend>
+            {plans.map(c => box(cppIds.includes(c.id), v => setCppIds(x => (v ? plans.map(y => y.id).filter(id => id === c.id || x.includes(id)) : x.filter(id => id !== c.id))), c.venue, `Version ${c.version}`, `cpp-${c.id}`))}
+          </fieldset>
+        )}
         <fieldset className="m-0 p-0 border-0 space-y-1.5">
           <legend className="text-xs font-semibold mb-1" style={muted}>Also in the pack</legend>
-          {d.venues.some(v => v.cpp) && box(cpps, setCpps, "Construction Phase Plans", "One per venue")}
           {box(readList, setReadList, "Read and signed list")}
         </fieldset>
         <p className="text-xs m-0" style={muted}>The cover, sign-off and contents always go in.{everything ? "" : " The cover says which part it is."}</p>

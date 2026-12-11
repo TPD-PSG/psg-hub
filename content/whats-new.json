@@ -1,5 +1,14 @@
 [
  {
+  "key": "hs-pack-export-cpp-venues",
+  "shippedAt": "2026-12-13T11:15:00Z",
+  "area": "hub",
+  "title": "Health & Safety: export Construction Phase Plans by venue",
+  "summary": "When you export a show's H&S pack, each venue's Construction Phase Plan now has its own tick, so you can export just one venue's plan or a few. When you pick only some venues, the cover lists only those venues.",
+  "link": "/health-safety/show-rams",
+  "access": "staff"
+ },
+ {
   "key": "hs-pack-export-ms-phases",
   "shippedAt": "2026-12-13T11:00:00Z",
   "area": "hub",

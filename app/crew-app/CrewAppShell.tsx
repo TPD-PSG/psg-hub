@@ -4,6 +4,11 @@
 // the foot of the screen (clear of the phone's home bar).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import AppButtons from "@/components/AppButtons";
+import type { AppName, StoreLinks } from "@/lib/appSwitchoverCore";
+
+type Switchover = { mode: "warn" | "off"; offFrom: string | null; apps: AppName[]; links: StoreLinks };
+const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 export const crewUi = {
   page: { minHeight: "100vh", background: "#f4f5f7", color: "#1a1d21", fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif" } as React.CSSProperties,
@@ -20,7 +25,7 @@ const TABS = [
   { href: "/crew-app/me", label: "Me", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0" },
 ];
 
-export default function CrewAppShell({ children }: { children: React.ReactNode }) {
+export default function CrewAppShell({ children, switchover }: { children: React.ReactNode; switchover?: Switchover | null }) {
   const path = usePathname() ?? "";
   return (
     <div style={crewUi.page}>
@@ -29,8 +34,27 @@ export default function CrewAppShell({ children }: { children: React.ReactNode }
         <img src="/psg-logo.png" alt="Production Solutions Group" style={{ height: 32, width: "auto" }} />
         <span style={{ fontWeight: 700, fontSize: 15, color: crewUi.navy }}>Crew</span>
       </header>
-      <main style={{ maxWidth: 520, margin: "0 auto", padding: "16px max(16px, env(safe-area-inset-left, 0px)) calc(88px + env(safe-area-inset-bottom, 0px))" }}>{children}</main>
-      <nav aria-label="Crew app" style={{ position: "fixed", left: 0, right: 0, bottom: 0, background: "#fff", borderTop: "1px solid #dfe2e7", display: "flex", justifyContent: "center", paddingBottom: "env(safe-area-inset-bottom, 0px)", zIndex: 10 }}>
+      <main style={{ maxWidth: 520, margin: "0 auto", padding: "16px max(16px, env(safe-area-inset-left, 0px)) calc(88px + env(safe-area-inset-bottom, 0px))" }}>
+        {switchover?.mode === "off" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <h1 style={{ margin: 0, fontSize: 22, color: crewUi.navy }}>Use the app</h1>
+            <p style={{ margin: 0 }}>The crew pages have moved to the {switchover.apps.includes("tws") && !switchover.apps.includes("psg") ? "TWS Hub" : "PSG Hub"} app on your phone: your shifts, offers, hotels, times, expenses and pay. Sign in with your Hub email; we email you a code.</p>
+            <AppButtons apps={switchover.apps} links={switchover.links} light />
+          </div>
+        ) : (
+          <>
+            {switchover?.mode === "warn" && (
+              <div role="status" style={{ ...crewUi.card, borderColor: crewUi.navy, marginBottom: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+                <strong style={{ color: crewUi.navy }}>Use the app</strong>
+                <span style={{ fontSize: 14 }}>{`Everything here is now in the app on your phone${switchover.offFrom ? `, and these pages stop working on ${longDay(switchover.offFrom)}` : ""}.`}</span>
+                <AppButtons apps={switchover.apps} links={switchover.links} light />
+              </div>
+            )}
+            {children}
+          </>
+        )}
+      </main>
+      {switchover?.mode !== "off" && <nav aria-label="Crew app" style={{ position: "fixed", left: 0, right: 0, bottom: 0, background: "#fff", borderTop: "1px solid #dfe2e7", display: "flex", justifyContent: "center", paddingBottom: "env(safe-area-inset-bottom, 0px)", zIndex: 10 }}>
         {TABS.map(t => {
           const on = t.href === "/crew-app" ? path === "/crew-app" || path.startsWith("/crew-app/shift") : path.startsWith(t.href);
           return (
@@ -40,7 +64,7 @@ export default function CrewAppShell({ children }: { children: React.ReactNode }
             </Link>
           );
         })}
-      </nav>
+      </nav>}
     </div>
   );
 }

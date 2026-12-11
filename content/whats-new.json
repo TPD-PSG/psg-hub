@@ -1,5 +1,13 @@
 [
  {
+  "key": "phone-app-switchover",
+  "shippedAt": "2026-12-15T02:00:00Z",
+  "area": "hub",
+  "title": "Getting everyone onto the phone app",
+  "summary": "Admins: Hub Settings has a new Phone app switch-over panel for when PSG Hub and TWS Hub are in the stores. Add the App Store and Google Play links, see who has which app on a phone and who hasn't, and send \"Get the app\" to everyone who hasn't got theirs (or one person at a time). It goes by email, by WhatsApp to people who chose WhatsApp, and into their Hub notifications, linking to a new public Get the app page. Pick a date for the web crew app to start saying \"Use the app\" and a date for it to switch off; the app itself and crew booking links carry on.",
+  "access": "staff"
+ },
+ {
   "key": "crew-day-lines-reorder",
   "shippedAt": "2026-12-15T01:00:00Z",
   "area": "quotes_crew",

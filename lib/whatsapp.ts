@@ -39,7 +39,7 @@ async function send(to: string, params: string[]) {
 const origin = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
 
 /** Send a notification by WhatsApp to those of these people who've switched WhatsApp on. Returns how many went. */
-export async function whatsappFor(userIds: number[], n: { kind: NotifyKind | "test"; title: string; body?: string | null; link?: string | null }) {
+export async function whatsappFor(userIds: number[], n: { kind: NotifyKind | "test" | "app_invite"; title: string; body?: string | null; link?: string | null }) {
   try {
     if (!whatsappConfigured() || !userIds.length) return 0;
     const settings = await whatsappSettings();

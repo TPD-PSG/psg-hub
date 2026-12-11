@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-booking-venue-from-quote",
+  "shippedAt": "2026-12-15T11:00:00Z",
+  "area": "quotes_crew",
+  "title": "Confirmed crew quotes bring their venue to the booking",
+  "summary": "When a crew quote is confirmed, the booking it starts in Crew › Bookings now has the quote's Venue / site as its venue, so you no longer type it in again. A venue picked from Venues is linked to that venue; one typed by hand goes in as written. Bookings already made from a confirmed quote with no venue have been filled in the same way."
+ },
+ {
   "key": "crew-home-postcode-from-supplier",
   "shippedAt": "2026-12-15T10:00:00Z",
   "area": "quotes_crew",

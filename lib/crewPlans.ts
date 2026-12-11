@@ -92,7 +92,7 @@ export async function planInScope(p: PlanRow) {
 }
 
 /** Where a new booking can start from: a show's signed-off coster or a confirmed hire's crew lines, with what was quoted. */
-export async function quoteStart(kind: "coster" | "hire", id: number): Promise<{ content: PlanContent; quoted: number; productionId?: number; hireId?: number; name: string; entityId: number | null; venueId: number | null } | { error: string }> {
+export async function quoteStart(kind: "coster" | "hire", id: number): Promise<{ content: PlanContent; quoted: number; productionId?: number; hireId?: number; name: string; entityId: number | null; venueId: number | null; venueText?: string | null } | { error: string }> {
   if (kind === "coster") {
     const c = await prisma.staffingCoster.findUnique({ where: { id }, select: { status: true, content: true, signedTotal: true, name: true, productionId: true, production: { select: { name: true, entityId: true, venueId: true } } } });
     if (!c) return { error: "That staffing coster isn't there" };
@@ -103,7 +103,7 @@ export async function quoteStart(kind: "coster" | "hire", id: number): Promise<{
   }
   const h = await prisma.rentalHire.findUnique({
     where: { id },
-    select: { status: true, number: true, title: true, entityId: true, outDate: true, sections: { select: { id: true, outDate: true } }, charges: { where: { crewRole: { not: null } }, select: { crewRole: true, crewPeople: true, crewDays: true, crewDate: true, crewStart: true, crewEnd: true, sectionId: true, unitPrice: true, quantity: true } } },
+    select: { status: true, number: true, title: true, entityId: true, outDate: true, deliveryTo: true, sections: { select: { id: true, outDate: true } }, charges: { where: { crewRole: { not: null } }, select: { crewRole: true, crewPeople: true, crewDays: true, crewDate: true, crewStart: true, crewEnd: true, sectionId: true, unitPrice: true, quantity: true } } },
   });
   if (!h) return { error: "That hire isn't there" };
   if (!["confirmed", "out"].includes(h.status)) return { error: "Only a confirmed hire's crew lines can start a booking" };
@@ -113,7 +113,24 @@ export async function quoteStart(kind: "coster" | "hire", id: number): Promise<{
     return { role: c.crewRole!, people: c.crewPeople ?? 1, days: c.crewDays ?? 1, first: day(c.crewDate ?? sec?.outDate ?? h.outDate)!, call: c.crewStart, end: c.crewEnd };
   });
   const quoted = Math.round(h.charges.reduce((s, c) => s + c.unitPrice * c.quantity, 0) * 100) / 100;
-  return { content: fromCrewLines(lines), quoted, hireId: id, name: `${h.number} ${h.title}`, entityId: h.entityId, venueId: null };
+  return { content: fromCrewLines(lines), quoted, hireId: id, name: `${h.number} ${h.title}`, entityId: h.entityId, ...(await venueFromSite(h.deliveryTo)) };
+}
+
+/**
+ * The hire's "Venue / site" as the booking's venue (11 Dec 2026, Toby: it wasn't coming over). Picked from
+ * Venues it starts with the venue's name, so a venue of that name (the one whose town or postcode is in the
+ * text, when there are several) is linked; otherwise the text itself goes in as the venue.
+ */
+export async function venueFromSite(site: string | null | undefined): Promise<{ venueId: number | null; venueText: string | null }> {
+  const text = (site ?? "").trim();
+  if (!text) return { venueId: null, venueText: null };
+  const first = text.split(/\n/)[0].trim();
+  const named = await prisma.venue.findMany({ where: { name: first }, select: { id: true, city: true, postcode: true } });
+  const all = named.length ? named : (await prisma.venue.findMany({ select: { id: true, name: true, city: true, postcode: true }, take: 5000 })).filter(v => v.name.trim().toLowerCase() === first.toLowerCase());
+  const low = text.toLowerCase();
+  const fits = all.length > 1 ? all.filter(v => (v.postcode && low.includes(v.postcode.toLowerCase())) || (v.city && low.includes(v.city.toLowerCase()))) : all;
+  if (fits.length === 1) return { venueId: fits[0].id, venueText: null };
+  return { venueId: null, venueText: text.split(/\n/).map(l => l.trim()).filter(Boolean).join(", ").slice(0, 200) };
 }
 
 /**
@@ -128,7 +145,7 @@ export async function bookingFromHire(hireId: number, userId: number | null): Pr
   const made = await prisma.crewPlan.create({
     data: {
       name: q.name.slice(0, 120), content: JSON.stringify(q.content), quoted: q.quoted, startedFrom: "the confirmed quote's crew lines (made when it was confirmed)",
-      status: "quote", hireId, entityId: q.entityId, pmId: userId || null, createdById: userId || null, updatedById: userId || null,
+      status: "quote", hireId, entityId: q.entityId, venueId: q.venueId, venueText: q.venueText ?? null, pmId: userId || null, createdById: userId || null, updatedById: userId || null,
     },
   });
   return made.id;

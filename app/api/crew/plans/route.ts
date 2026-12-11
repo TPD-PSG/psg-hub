@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   const sourceId = Number(b.sourceId);
   let content: PlanContent, name = typeof b.name === "string" && b.name.trim() ? b.name.trim().slice(0, 120) : "";
   let quoted: number | null = null, startedFrom: string | null = null;
-  const link: { productionId?: number | null; hireId?: number | null; jobId?: number | null; venueId?: number | null; entityId?: number | null } = {};
+  const link: { productionId?: number | null; hireId?: number | null; jobId?: number | null; venueId?: number | null; venueText?: string | null; entityId?: number | null } = {};
 
   if (from === "template" || from === "copy") {
     const src = Number.isInteger(sourceId) ? await loadPlan(sourceId) : null;
@@ -36,14 +36,14 @@ export async function POST(req: NextRequest) {
     content = onDates(readPlan(src.content), start);
     name ||= from === "copy" ? `${src.name} (copy)` : src.name;
     startedFrom = from === "template" ? `template "${src.name}"` : `a copy of "${src.name}"`;
-    if (from === "copy") Object.assign(link, { productionId: src.productionId, hireId: src.hireId, jobId: src.jobId, venueId: src.venueId, entityId: src.entityId });
+    if (from === "copy") Object.assign(link, { productionId: src.productionId, hireId: src.hireId, jobId: src.jobId, venueId: src.venueId, venueText: src.venueText, entityId: src.entityId });
   } else if (from === "coster" || from === "hire") {
     if (!Number.isInteger(sourceId)) return NextResponse.json({ error: "Pick where to start from" }, { status: 400 });
     const q = await quoteStart(from, sourceId);
     if ("error" in q) return NextResponse.json({ error: q.error }, { status: 400 });
     content = q.content; quoted = q.quoted; name ||= q.name;
     startedFrom = from === "coster" ? "the signed-off staffing coster" : "the confirmed quote's crew lines";
-    Object.assign(link, { productionId: q.productionId ?? null, hireId: q.hireId ?? null, venueId: q.venueId, entityId: q.entityId });
+    Object.assign(link, { productionId: q.productionId ?? null, hireId: q.hireId ?? null, venueId: q.venueId, venueText: q.venueText ?? null, entityId: q.entityId });
   } else {
     content = blankPlan(start);
   }
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   const made = await prisma.crewPlan.create({
     data: {
       name, content: JSON.stringify(content), quoted, startedFrom, status: "quote",
-      productionId: link.productionId ?? null, hireId: link.hireId ?? null, jobId: link.jobId ?? null, venueId: link.venueId ?? null, entityId: scoped.entityId,
+      productionId: link.productionId ?? null, hireId: link.hireId ?? null, jobId: link.jobId ?? null, venueId: link.venueId ?? null, venueText: link.venueText ?? null, entityId: scoped.entityId,
       pmId: u.userId || null, createdById: u.userId || null, updatedById: u.userId || null,
     },
   });

@@ -14,7 +14,7 @@ export default () => run("app-crew-bookings", async ({ db, results }) => {
 
   const tag = crypto.randomBytes(3).toString("hex").toUpperCase();
   const emails = ["adm", "fre"].map(x => `app-cb-${x}-${tag.toLowerCase()}@example.test`);
-  const made = { users: [], entity: null, crew: [] };
+  const made = { users: [], entity: null, crew: [], venue: null };
   try {
     const user = (email, name, role) => db.user.create({ data: { email, name, role, passwordHash: "x", permissions: JSON.stringify({ modules: [], allProductions: false }) } });
     const adm = await user(emails[0], `ZZ CB Adm ${tag}`, "admin"), fre = await user(emails[1], `ZZ CB Fre ${tag}`, "freelancer");
@@ -38,7 +38,10 @@ export default () => run("app-crew-bookings", async ({ db, results }) => {
     // A crew quote with two days of riggers, as the phone saves it
     const q = await json(await a(`/api/spaces/${rentals.slug}/rentals/hires`, { title: `ZZ Arena ${tag}`, kind: "crew", outDate: iso(20), returnDate: iso(21), vatRate: 20, clientName: `ZZ Client ${tag}` }));
     const line = date => ({ crewRole: role, crewPeople: 2, crewDays: 1, crewDate: date, crewStart: "08:00", crewEnd: "18:00", crewUnit: null, crewDayUnits: 1, crewActivity: "Load in", unitPrice: 250, unitCost: null });
-    let r = await a(`/api/rentals/hires/${q.id}`, { outDate: iso(20), returnDate: iso(21), charges: [line(iso(20)), line(iso(21))] }, "PATCH");
+    // Its Venue / site picked from Venues (11 Dec 2026: the venue now comes over to the booking)
+    const venue = await db.venue.create({ data: { name: `ZZ CB Venue ${tag}`, type: "theatre", city: "York", postcode: "YO1 7HD" } });
+    made.venue = venue.id;
+    let r = await a(`/api/rentals/hires/${q.id}`, { outDate: iso(20), returnDate: iso(21), deliveryTo: `ZZ CB Venue ${tag}\nYork\nYO1 7HD`, charges: [line(iso(20)), line(iso(21))] }, "PATCH");
     ok(r.status === 200, "the crew quote is saved");
 
     // Before it's confirmed: no bookings yet
@@ -50,6 +53,7 @@ export default () => run("app-crew-bookings", async ({ db, results }) => {
     g = await json(r);
     ok(r.status === 200 && g.status === "confirmed" && g.crewMade === 2 && Number.isInteger(g.bookingId), "confirming makes its crew jobs and starts a booking");
     const bookingId = g.bookingId;
+    ok((await db.crewPlan.findUnique({ where: { id: bookingId }, select: { venueId: true } }))?.venueId === venue.id, "the booking gets the quote's venue");
     g = await json(await a(`/api/staff-app/hire-quotes/${q.id}/crew`));
     const b = g.bookings?.[0];
     ok(g.bookings?.length === 1 && b.id === bookingId && b.status === "quote" && b.needed === 4 && b.open === 4 && b.poWaiting === 0, "the phone finds the booking from the quote, with 4 places to fill");
@@ -103,5 +107,6 @@ export default () => run("app-crew-bookings", async ({ db, results }) => {
     await db.appSignInCode.deleteMany({ where: { email: { in: emails } } }).catch(() => {});
     await db.notification.deleteMany({ where: { userId: { in: made.users } } }).catch(() => {});
     await db.user.deleteMany({ where: { id: { in: made.users } } }).catch(() => {});
+    if (made.venue) await db.venue.deleteMany({ where: { id: made.venue } }).catch(() => {});
   }
 });

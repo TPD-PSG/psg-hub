@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   const project = typeof b.project === "string" && b.project.trim() ? b.project.trim() : null;
   const rows = await prisma.crewExpense.findMany({
     where: { status: "approved", hireCostId: null, salesInvoiceId: null },
-    include: { ...EXPENSE_INCLUDE, production: { select: { id: true, name: true, entityId: true, bdClient: { select: { id: true, name: true, paymentTermsDays: true } }, job: { select: { number: true } } } } },
+    include: { ...EXPENSE_INCLUDE, production: { select: { id: true, name: true, entityId: true, bdClient: { select: { id: true, name: true, paymentTermsDays: true } }, job: { select: { number: true } }, venueRef: { select: { name: true, city: true, postcode: true } } } } },
     orderBy: { createdAt: "asc" },
   });
   const mine = rows.filter(r => expenseView(r).project === project);

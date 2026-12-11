@@ -10,7 +10,7 @@ import MyDaysOff from "./MyDaysOff";
 import MyBank from "./MyBank";
 import MyInsurance from "./MyInsurance";
 
-type Me = { name: string; email: string | null; phone: string | null; discipline: string | null; type: string };
+type Me = { name: string; email: string | null; phone: string | null; discipline: string | null; type: string; homePostcode: string | null };
 const TYPE: Record<string, string> = { freelancer: "Freelancer (you invoice us)", crew: "Crew (we self-bill you)" };
 
 export default function MePage() {
@@ -30,11 +30,41 @@ export default function MePage() {
           <p style={{ margin: 0, fontSize: 14, ...crewUi.muted }}>Something wrong? Tell the office and they&apos;ll change it.</p>
         </div>
       )}
+      {me && <HomePostcode initial={me.homePostcode} />}
       {me && <MyInsurance />}
       {me && <MyBank />}
       {me && <MyTickets />}
       {me && <MyDaysOff />}
       <button onClick={() => signOut({ callbackUrl: "/login" })} style={{ minHeight: 48, borderRadius: 8, border: "1px solid #c9cdd4", background: "#fff", color: "#1a1d21", fontSize: 16, fontWeight: 600, cursor: "pointer" }}>Sign out</button>
+    </div>
+  );
+}
+
+/** Their home postcode (11 Dec 2026): the office uses it on expenses sheets, e.g. "Home (SW19) to York". */
+function HomePostcode({ initial }: { initial: string | null }) {
+  const [v, setV] = useState(initial ?? "");
+  const [saved, setSaved] = useState(initial ?? "");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true); setMsg(null);
+    const r = await fetch("/api/crew-app/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ homePostcode: v }) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return setMsg({ ok: false, text: j?.error ?? "Couldn't save it. Try again." });
+    setV(j.homePostcode ?? ""); setSaved(j.homePostcode ?? ""); setMsg({ ok: true, text: "Saved" });
+  }
+  return (
+    <div style={{ ...crewUi.card, display: "flex", flexDirection: "column", gap: 8 }}>
+      <label htmlFor="home-pc" style={crewUi.label}>Home postcode</label>
+      <p style={{ margin: 0, fontSize: 14, ...crewUi.muted }}>Used on your expenses for mileage from home.</p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input id="home-pc" value={v} onChange={e => setV(e.target.value)} maxLength={10} placeholder="e.g. SW19 1AA" autoComplete="postal-code"
+          style={{ flex: 1, minHeight: 44, borderRadius: 8, border: "1px solid #c9cdd4", padding: "0 12px", fontSize: 16, textTransform: "uppercase" }} />
+        <button type="button" disabled={busy || v.trim().toUpperCase() === saved} onClick={() => void save()}
+          style={{ minHeight: 44, borderRadius: 8, border: "none", background: crewUi.navy, color: "#fff", fontSize: 16, fontWeight: 600, padding: "0 16px", opacity: busy || v.trim().toUpperCase() === saved ? 0.5 : 1 }}>Save</button>
+      </div>
+      {msg && <p role={msg.ok ? "status" : "alert"} style={{ margin: 0, fontSize: 14, color: msg.ok ? "#15803d" : "#b91c1c" }}>{msg.text}</p>}
     </div>
   );
 }

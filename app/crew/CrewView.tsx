@@ -25,6 +25,7 @@ export type CrewMember = {
   phone: string | null;
   email: string | null;
   company: string | null;
+  homePostcode?: string | null;
   isFreelance: boolean;
   userId?: number | null; // their crew app login, once they have one
   appInvitedAt?: string | null; // invited to the crew app, link still open (11 Dec 2026)
@@ -56,7 +57,7 @@ const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--ps
 
 const BLANK = {
   name: "", discipline: "Production Manager", phone: "", email: "",
-  company: "", isFreelance: true, workerType: "freelancer" as DirectoryType, worksFor: "psg" as WorksFor,
+  company: "", homePostcode: "", isFreelance: true, workerType: "freelancer" as DirectoryType, worksFor: "psg" as WorksFor,
   insuranceProvider: "", insurancePolicyNo: "", insuranceExpiry: "", insuranceCoverType: "",
   notes: "",
 };
@@ -145,6 +146,7 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
       phone: m.phone ?? "",
       email: m.email ?? "",
       company: m.company ?? "",
+      homePostcode: m.homePostcode ?? "",
       insuranceProvider: m.insuranceProvider ?? "",
       insurancePolicyNo: m.insurancePolicyNo ?? "",
       insuranceExpiry: m.insuranceExpiry ? m.insuranceExpiry.slice(0, 10) : "",
@@ -391,6 +393,9 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
                   </F>
                   <F label="Company">
                     <input className={inp} style={inpStyle} value={form.company} onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))} placeholder="If they work through a company" />
+                  </F>
+                  <F label="Home postcode">
+                    <input className={inp} style={inpStyle} value={form.homePostcode ?? ""} maxLength={10} onChange={(e) => setForm((f) => ({ ...f, homePostcode: e.target.value }))} placeholder="For mileage on expenses, e.g. SW19 1AA" />
                   </F>
                   <F label="Type">
                     <select aria-label="Type" className={inp} style={inpStyle} value={form.workerType} onChange={(e) => setForm((f) => ({ ...f, workerType: e.target.value as DirectoryType, isFreelance: e.target.value === "freelancer" }))}>

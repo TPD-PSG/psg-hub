@@ -513,6 +513,7 @@ model Crew {
   phone                 String?
   email                 String?
   company               String?
+  homePostcode          String? // for the expenses sheet's "Home (SW19)" (11 Dec 2026): set by the office or in the crew app
   isFreelance           Boolean                 @default(true)
   insuranceProvider     String?
   insurancePolicyNo     String?
@@ -5493,6 +5494,8 @@ model CrewExpense {
   fromPlace      String? // mileage
   toPlace        String?
   miles          Float? // one way
+  fromPostcode   String? // typed on the claim (11 Dec 2026) when it isn't their home or the booking's venue
+  toPostcode     String?
   returnTrip     Boolean         @default(false)
   mileRate       Float? // the rate when it was claimed (55p)
   amount         Float // what they're paid back

@@ -24,6 +24,38 @@ export function mileageAmount(miles: number, returnTrip: boolean, rate: number) 
 }
 
 /** What the client is charged for a total: plus the recharge percentage. */
+/** The first part of a UK postcode ("SW19 1AA" → "SW19"; "sw19" → "SW19"), or null. */
+export function outwardCode(pc?: string | null): string | null {
+  const s = (pc ?? "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  if (!s) return null;
+  const full = s.replace(/ /g, "").match(/^([A-Z]{1,2}\d[A-Z\d]?)(\d[A-Z]{2})$/);
+  if (full) return full[1];
+  const first = s.split(" ")[0];
+  return /^[A-Z]{1,2}\d[A-Z\d]?$/.test(first) ? first : null;
+}
+/** Tidy a postcode typed in (full or just the first part): upper case, one space; "" for none; null if it isn't one. */
+export function readPostcode(v: unknown): string | null | "" {
+  const s = String(v ?? "").toUpperCase().replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  const full = s.replace(/ /g, "").match(/^([A-Z]{1,2}\d[A-Z\d]?)(\d[A-Z]{2})$/);
+  if (full) return `${full[1]} ${full[2]}`;
+  return /^[A-Z]{1,2}\d[A-Z\d]?$/.test(s) ? s : null;
+}
+export const isHomePlace = (p?: string | null) => /^\s*home\b/i.test(p ?? "");
+export type PlaceVenue = { name: string; city: string | null; postcode: string | null };
+/** A place's postcode area for the expenses sheet (11 Dec 2026): what was typed on the claim, else their
+ *  home postcode for "Home", else the booking's venue when the place names it or its town. */
+export function placeCode(place: string | null | undefined, typed: string | null | undefined, ctx: { home: string | null; venues: PlaceVenue[] }): string | null {
+  if (typed) return outwardCode(typed);
+  if (!place) return null;
+  if (/\(\s*[A-Z]{1,2}\d[A-Z\d]?\b/i.test(place)) return null; // already written in, e.g. "Home (NG7)"
+  if (isHomePlace(place)) return outwardCode(ctx.home);
+  const p = place.trim().toLowerCase();
+  const codes = new Set(ctx.venues.filter(v => v.postcode && ((v.city && (p.includes(v.city.toLowerCase()) || v.city.toLowerCase().includes(p))) || v.name.toLowerCase().includes(p) || p.includes(v.name.toLowerCase())))
+    .map(v => outwardCode(v.postcode)).filter((c): c is string => !!c));
+  return codes.size === 1 ? [...codes][0] : null;
+}
+
 /** What a claim is charged to the client before the recharge (11 Dec 2026): mileage at the Hub's rate
  *  (a freelancer may invoice it at less, and is paid what they invoiced), anything else as paid. */
 export function chargeOf(e: { kind: string; amount: number; miles?: number | null; returnTrip?: boolean | null; mileRate?: number | null }) {

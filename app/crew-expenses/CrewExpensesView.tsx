@@ -14,6 +14,7 @@ type Claim = {
   job: { role: string; date: string } | null;
   onBill: { kind: "hire" | "invoice"; label: string; link: string | null } | null; crewInvoice: string | null;
   fromPlace: string | null; toPlace: string | null;
+  fromCode?: string | null; toCode?: string | null; fromPostcode?: string | null; toPostcode?: string | null;
 };
 type Group = { project: string | null; for: string | null; items: Claim[]; waiting: number; approved: number; recharge: number; toBill: number };
 type Data = { groups: Group[]; rates: { mileRate: number; rechargePct: number }; canEditRates: boolean; counts: Record<string, number> };
@@ -116,7 +117,8 @@ function GroupActions({ g, pct, onDone }: { g: Group; pct: number; onDone: () =>
 }
 
 function ClaimRow({ c, onChanged }: { c: Claim; onChanged: () => void }) {
-  const [mode, setMode] = useState<null | "queried" | "rejected" | "number">(null);
+  const [mode, setMode] = useState<null | "queried" | "rejected" | "number" | "shift" | "postcodes">(null);
+  const [pcs, setPcs] = useState({ from: "", to: "" });
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -141,6 +143,7 @@ function ClaimRow({ c, onChanged }: { c: Claim; onChanged: () => void }) {
       <div className="flex flex-wrap justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm text-white"><span className="font-semibold">{c.crew}</span> · {c.kindLabel}: {c.description}</p>
+          {c.kind === "mileage" && (c.fromPlace || c.toPlace) && <p className="text-xs" style={muted}>{c.fromPlace ?? "?"}{c.fromCode ? ` (${c.fromCode})` : ""} to {c.toPlace ?? "?"}{c.toCode ? ` (${c.toCode})` : ""}{c.miles ? ` · ${c.miles} miles${c.returnTrip ? " each way" : ""}` : ""}</p>}
           <p className="text-xs" style={muted}>
             {[c.shift, c.date ? fmtDate(c.date) : null, c.job ? `${c.job.role}, ${fmtDate(c.job.date)}` : null, c.kind === "mileage" && c.mileRate ? `${Math.round(c.mileRate * 100)}p a mile` : null].filter(Boolean).join(" · ")}
             {c.source !== "crew" && ` · added by ${c.addedBy ?? "staff"}${c.source === "invoice" ? " from their invoice" : ""}`}
@@ -166,13 +169,30 @@ function ClaimRow({ c, onChanged }: { c: Claim; onChanged: () => void }) {
         {c.status !== "queried" && <button type="button" disabled={busy} onClick={() => setMode("queried")} className={btn} style={{ borderColor: "#d97706", color: "#fde68a" }}>Query</button>}
         {c.status !== "rejected" && <button type="button" disabled={busy} onClick={() => setMode("rejected")} className={btn} style={{ borderColor: "#dc2626", color: "#fecaca" }}>Reject</button>}
         <button type="button" disabled={busy} onClick={() => { setMode("number"); setNote(c.flexNumber ?? ""); }} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Job number</button>
+        <button type="button" disabled={busy} onClick={() => { setMode("shift"); setNote(c.shift ?? ""); }} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Shift</button>
+        {c.kind === "mileage" && <button type="button" disabled={busy} onClick={() => { setMode("postcodes"); setPcs({ from: c.fromPostcode ?? "", to: c.toPostcode ?? "" }); }} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Postcodes</button>}
         {c.source !== "crew" && <button type="button" disabled={busy} onClick={remove} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Remove</button>}
       </div>
-      {mode && (
-        <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); void patch(mode === "number" ? { flexNumber: note } : { status: mode, note }); }}>
+      {mode === "postcodes" && (
+        <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); void patch({ fromPostcode: pcs.from, toPostcode: pcs.to }); }}>
+          <label className="min-w-36 flex-1">
+            <span className="block text-xs mb-1" style={muted}>{c.fromPlace ?? "From"} postcode</span>
+            <input autoFocus value={pcs.from} maxLength={10} onChange={e => setPcs({ ...pcs, from: e.target.value })} className={inp} style={inpStyle} placeholder={c.fromCode ? `${c.fromCode} (found)` : "e.g. SW19"} />
+          </label>
+          <label className="min-w-36 flex-1">
+            <span className="block text-xs mb-1" style={muted}>{c.toPlace ?? "To"} postcode</span>
+            <input value={pcs.to} maxLength={10} onChange={e => setPcs({ ...pcs, to: e.target.value })} className={inp} style={inpStyle} placeholder={c.toCode ? `${c.toCode} (found)` : "e.g. YO1"} />
+          </label>
+          <button type="submit" disabled={busy} className={btn} style={{ borderColor: "var(--psg-blue)", color: "#fff" }}>Save</button>
+          <button type="button" onClick={() => { setMode(null); setErr(""); }} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Cancel</button>
+          <p className="w-full text-xs m-0" style={muted}>Leave a box empty to use their home postcode (for Home) or the booking&apos;s venue.</p>
+        </form>
+      )}
+      {mode && mode !== "postcodes" && (
+        <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); void patch(mode === "number" ? { flexNumber: note } : mode === "shift" ? { shift: note } : { status: mode, note }); }}>
           <label className="flex-1 min-w-48">
-            <span className="block text-xs mb-1" style={muted}>{mode === "queried" ? "Your question (crew see it)" : mode === "rejected" ? "Why (crew see it)" : "Job number for this claim (blank = its booking's)"}</span>
-            <input autoFocus value={note} maxLength={mode === "number" ? 20 : 500} onChange={e => setNote(e.target.value)} className={inp} style={inpStyle} placeholder={mode === "number" ? "e.g. 26-3300" : ""} />
+            <span className="block text-xs mb-1" style={muted}>{mode === "queried" ? "Your question (crew see it)" : mode === "rejected" ? "Why (crew see it)" : mode === "shift" ? "Shift (on the expenses sheet)" : "Job number for this claim (blank = its booking's)"}</span>
+            <input autoFocus value={note} maxLength={mode === "number" ? 20 : mode === "shift" ? 80 : 500} onChange={e => setNote(e.target.value)} className={inp} style={inpStyle} placeholder={mode === "number" ? "e.g. 26-3300" : mode === "shift" ? "e.g. Load in" : ""} />
           </label>
           <button type="submit" disabled={busy} className={btn} style={{ borderColor: "var(--psg-blue)", color: "#fff" }}>Save</button>
           <button type="button" onClick={() => { setMode(null); setErr(""); }} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Cancel</button>

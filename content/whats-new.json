@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-expenses-sheet-postcodes-shift",
+  "shippedAt": "2026-12-15T08:00:00Z",
+  "area": "quotes_crew",
+  "title": "Expenses sheet: postcodes by each place, and Shift on each claim",
+  "summary": "The crew expenses sheet now shows the first part of the postcode by each place on a mileage trip, for example Home (SW19) to York (YO1). Home comes from a new Home postcode on each person: the office sets it in the crew directory, and crew can set it in the crew app under Me. The other end comes from the booking's venue, or press Postcodes on the claim to type it. Each claim now has a Shift button to fill in the Shift column. The \"Total … + 2.5% recharge\" line has gone from the PDF."
+ },
+ {
   "key": "freelancer-invoice-mileage-fee-split",
   "shippedAt": "2026-12-15T07:00:00Z",
   "area": "business",

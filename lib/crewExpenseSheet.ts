@@ -9,6 +9,7 @@ import { chargeOf, recharge } from "./crewExpensesCore.ts";
 export type SheetClaim = {
   crew: string; shift: string | null; date?: string | null; kind: string; amount: number; description?: string | null;
   fromPlace?: string | null; toPlace?: string | null; miles?: number | null; returnTrip?: boolean; mileRate?: number | null;
+  fromCode?: string | null; toCode?: string | null; // postcode areas, e.g. SW19 (11 Dec 2026)
   job?: { role: string; date: string } | null; status: string;
 };
 export type SheetRow = {
@@ -21,11 +22,12 @@ export type Sheet = { rows: SheetRow[]; totals: { train: number; mileage: number
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** "Home to LE1 (179 miles/way) Return", as Crewing write it. */
+/** "Home (SW19) to York (YO1) (179 Miles/way) Return", as Crewing write it, with each place's postcode area when known. */
 export function mileageNote(c: SheetClaim): string {
   if (c.kind !== "mileage") return "";
   const way = c.miles ? ` (${c.miles} Miles/way)` : "";
-  return `${c.fromPlace ?? "?"} to ${c.toPlace ?? "?"}${way}${c.returnTrip ? "\nReturn" : ""}`;
+  const at = (place: string | null | undefined, code: string | null | undefined) => `${place ?? "?"}${code ? ` (${code})` : ""}`;
+  return `${at(c.fromPlace, c.fromCode)} to ${at(c.toPlace, c.toCode)}${way}${c.returnTrip ? "\nReturn" : ""}`;
 }
 
 /** The sheet: approved claims, a row per person and shift (in the order they come), with totals. */

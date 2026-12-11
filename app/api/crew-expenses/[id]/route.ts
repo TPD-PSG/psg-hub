@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { removeFile } from "@/lib/storage";
-import { readFlexNumber, STATUSES, type ExpenseStatus } from "@/lib/crewExpensesCore";
+import { readFlexNumber, readPostcode, STATUSES, type ExpenseStatus } from "@/lib/crewExpensesCore";
 import { requireExpenseChecker, expenseView, loadExpense } from "@/lib/crewExpenseStaff";
 
 const idOf = async (params: Promise<{ id: string }>) => { const id = Number((await params).id); return Number.isInteger(id) ? id : null; };
@@ -26,6 +26,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   if ("flexNumber" in b) { const fx = readFlexNumber(b.flexNumber); if ("error" in fx) return NextResponse.json({ error: fx.error }, { status: 400 }); data.flexNumber = fx.value; }
   if ("shift" in b) data.shift = typeof b.shift === "string" && b.shift.trim() ? b.shift.trim().slice(0, 80) : null;
+  // Postcodes for each end of a mileage claim (11 Dec 2026), when it isn't their home or the venue
+  for (const k of ["fromPostcode", "toPostcode"] as const) {
+    if (!(k in b)) continue;
+    const pc = readPostcode(b[k]);
+    if (pc === null) return NextResponse.json({ error: `"${String(b[k]).slice(0, 12)}" isn't a postcode: put it like SW19 or SW19 1AA` }, { status: 400 });
+    data[k] = pc || null;
+  }
   if (!Object.keys(data).length) return NextResponse.json({ error: "Nothing to change" }, { status: 400 });
   await prisma.crewExpense.update({ where: { id: e.id }, data });
   return NextResponse.json(expenseView((await loadExpense(e.id))!));

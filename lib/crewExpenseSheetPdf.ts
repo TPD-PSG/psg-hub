@@ -56,7 +56,6 @@ export async function downloadExpenseSheetPDF(g: SheetGroup, rechargePct: number
   doc.setFont("helvetica", "bold"); doc.setFontSize(12);
   doc.text(gbp(sheet.totals.recharge), x + 16.5, y + 6.6, { align: "center" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90, 90, 90);
-  doc.text(`Total ${gbp(sheet.totals.total)} + ${rechargePct}% recharge`, x - 3, y + 6.3, { align: "right" });
   addFooters(doc);
   doc.save(fileName(g, "pdf"));
 }

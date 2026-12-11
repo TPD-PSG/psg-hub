@@ -1,3 +1,4 @@
+import { readPostcode } from "@/lib/crewExpensesCore";
 import { NextRequest, NextResponse } from "next/server";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -37,6 +38,7 @@ export async function PUT(req: NextRequest, {
       phone:               body.phone || null,
       email:               body.email || null,
       company:             body.company || null,
+      ...("homePostcode" in body ? { homePostcode: (() => { const pc = readPostcode(body.homePostcode); return pc === null ? String(body.homePostcode).toUpperCase().trim().slice(0, 10) : pc || null; })() } : {}),
       ...types,
       insuranceProvider:   body.insuranceProvider || null,
       insurancePolicyNo:   body.insurancePolicyNo || null,

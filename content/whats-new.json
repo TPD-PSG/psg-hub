@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-expenses-fold-jobs",
+  "shippedAt": "2026-12-15T13:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew expenses: fold each job's claims away",
+  "summary": "On the Crew expenses page, each job's claims now fold away under its heading, leaving the job number, totals, Expenses sheet and client's bill buttons. On Approved, Rejected and All they start folded; on Waiting and Queried they start open. Click a job's heading to show or fold its claims, or use Show all claims / Fold them all."
+ },
+ {
   "key": "crew-quote-to-bookings-early",
   "shippedAt": "2026-12-15T12:00:00Z",
   "area": "quotes_crew",

@@ -30,6 +30,11 @@ const sbtn = "px-2 py-0.5 rounded text-xs font-semibold border"; // small, on ea
 
 export default function CrewExpensesView({ addCrewId = null }: { addCrewId?: number | null }) {
   const [show, setShow] = useState<(typeof SHOWS)[number][0]>("waiting");
+  // Each job's claims fold away to its top section (11 Dec 2026): folded to start with except on Waiting and Queried
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const startOpen = show === "waiting" || show === "queried";
+  const keyOf = (g: { project: string | null }) => `${show}:${g.project ?? "none"}`;
+  const isOpen = (g: { project: string | null }) => opened[keyOf(g)] ?? startOpen;
   const [q, setQ] = useState("");
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState("");
@@ -73,17 +78,31 @@ export default function CrewExpensesView({ addCrewId = null }: { addCrewId?: num
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
       {data && !data.groups.length && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>{show === "waiting" ? "Nothing waiting to be checked." : "Nothing here."}</p>}
 
+      {!!data?.groups.length && (
+        <div className="flex justify-end gap-3 text-xs">
+          <button type="button" className="underline" style={muted} onClick={() => setOpened(o => ({ ...o, ...Object.fromEntries(data.groups.map(g => [keyOf(g), true])) }))}>Show all claims</button>
+          <button type="button" className="underline" style={muted} onClick={() => setOpened(o => ({ ...o, ...Object.fromEntries(data.groups.map(g => [keyOf(g), false])) }))}>Fold them all</button>
+        </div>
+      )}
       {data?.groups.map(g => (
         <section key={g.project ?? "none"} className="rounded-lg border" style={card} aria-label={`Job ${g.project ?? "with no number"}`}>
           <header className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
-            <h2 className="font-semibold text-white">{g.project ?? "No job number yet"}{g.for && <span className="font-normal text-sm" style={muted}> · {g.for}</span>}</h2>
+            <h2 className="font-semibold text-white">
+              <button type="button" aria-expanded={isOpen(g)} onClick={() => setOpened(o => ({ ...o, [keyOf(g)]: !isOpen(g) }))} className="text-left">
+                <span aria-hidden className="inline-block w-4 text-xs" style={muted}>{isOpen(g) ? "▾" : "▸"}</span>{g.project ?? "No job number yet"}{g.for && <span className="font-normal text-sm" style={muted}> · {g.for}</span>}
+                <span className="font-normal text-xs" style={muted}> · {g.items.length} claim{g.items.length === 1 ? "" : "s"}{isOpen(g) ? "" : " (show)"}</span>
+              </button>
+            </h2>
             <span className="text-xs" style={muted}>Approved {fmtMoney(g.approved)} · recharge {fmtMoney(g.recharge)} (+{data.rates.rechargePct}%)</span>
           </header>
           <GroupActions g={g} pct={data.rates.rechargePct} onDone={load} />
-          {!g.project && <p className="px-4 pt-3 text-xs" style={muted}>Give these a job number (below, or the Flex job no. on the hire or crew job) so they can go on a sheet.</p>}
-          <ul className="divide-y" style={{ borderColor: "var(--psg-card-border)" }}>
-            {g.items.map(c => <ClaimRow key={c.id} c={c} onChanged={load} />)}
-          </ul>
+          {isOpen(g) && <>
+            {!g.project && <p className="px-4 pt-3 text-xs" style={muted}>Give these a job number (below, or the Flex job no. on the hire or crew job) so they can go on a sheet.</p>}
+            <ul className="divide-y" style={{ borderColor: "var(--psg-card-border)" }}>
+              {g.items.map(c => <ClaimRow key={c.id} c={c} onChanged={load} />)}
+            </ul>
+          </>}
+          {!isOpen(g) && <div className="pb-3" />}
         </section>
       ))}
 

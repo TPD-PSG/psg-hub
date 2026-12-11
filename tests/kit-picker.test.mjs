@@ -26,7 +26,7 @@ export default async () => {
   const { cleanFolder, kitTree, folderPaths, pathOf } = await import("../lib/kitFolders.ts");
   ok(cleanFolder("moving heads > spots") === "moving heads / spots" && cleanFolder(" Moving heads › Spots ") === "Moving heads / Spots", "a folder can be typed with /, > or ›");
   ok(cleanFolder("  ") === null && cleanFolder(null) === null && cleanFolder(" / / ") === null, "a blank folder is no folder");
-  ok(cleanFolder("a/b/c/d/e") === "a / b / c / d", "at most 4 folders deep");
+  ok(cleanFolder("a/b/c/d/e/f/g") === "a / b / c / d / e / f", "at most 6 folders deep (Flex goes 5 deep inside a category)");
   ok(eq(pathOf({ name: "x", category: null, folder: null }), ["Other"]), "no category is Other");
   const stock = [
     { id: 1, name: "Robe Spiider", category: "Lighting", folder: "Moving heads / Washes" },

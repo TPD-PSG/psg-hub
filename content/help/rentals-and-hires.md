@@ -34,6 +34,8 @@ Click **+ Add product** and fill in:
 - **Day rate** and **week rate** (ex VAT), **replacement cost**, **weight** and **power**.
 - **Units**: either say **how many**, and each one gets a new barcode (for example RC000001), or type or scan in **the barcodes already on the stickers**, one per line. Use the second way for kit that already has Flex barcodes.
 
+**Bringing kit in from Flex.** On the Kit page, press **Import from Flex** and choose Flex's **Inventory Count** report saved as a PDF. The Hub lists every product in it under its category, with Flex's folders inside (for example Cable › Power Cable › 13A), and makes those categories and folders for you. Tick the products to bring in: a whole category at once, or one by one. Workshop materials, workshop tools, office kit and storage containers start unticked, and **Untick everything with a count of 0** clears the products Flex has none of. Each unit keeps its Flex barcode, serial number, purchase date and cost, so the stickers already on the kit still scan. Kit that Flex counts without a barcode for each one gets new Hub barcodes, ready for labels. Nothing is added until you press **Import**. Importing the same PDF again adds only what's new. Hire prices aren't in Flex's report, so add day and week rates on each product after.
+
 Click a product to see its units. For each unit you can set:
 
 - **Status**: Available, In repair, Lost or Retired. Only available units count towards what can go out.

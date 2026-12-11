@@ -1,5 +1,12 @@
 [
  {
+  "key": "rental-flex-pdf-import",
+  "shippedAt": "2026-12-13T06:45:00Z",
+  "area": "quotes_crew",
+  "title": "Bring rental kit in from Flex's stock PDF",
+  "summary": "On the Rentals Kit page, press Import from Flex and choose Flex's Inventory Count report saved as a PDF. The Hub lists every product with its category and Flex's folders, and makes those for you. Tick what to bring in: a whole category or one product at a time. Workshop materials, office kit and storage containers start unticked, and one button unticks everything with a count of 0. Units keep their Flex barcodes, serial numbers, purchase dates and costs, so existing stickers still scan. Kit counted without barcodes gets new Hub barcodes for labels. Nothing is added until you press Import, and importing again only adds what's new. Hire prices aren't in the report, so add rates after."
+ },
+ {
   "key": "whats-new-full-notes",
   "shippedAt": "2026-12-13T05:45:00Z",
   "area": "hub",

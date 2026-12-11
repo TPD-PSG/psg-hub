@@ -4,6 +4,7 @@
 // cables included). Search finds products by name, or a unit by its barcode: a handheld
 // scanner types the code and presses Enter.
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { RENTAL_CATEGORIES, UNIT_STATUS } from "@/lib/rentals";
 import { folderPaths, inFolder, byFolder, kitTree } from "@/lib/kitFolders";
@@ -109,6 +110,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
     <>
       <RentalsHeader space={space} title="Kit" line={`${data.products.length} product${data.products.length === 1 ? "" : "s"} · ${units} unit${units === 1 ? "" : "s"}, each with its own barcode`}>
         <button type="button" style={btnSolid} onClick={() => { setForm(blank()); setOpen(null); }}>+ Add product</button>
+        <Link href={`/spaces/${space.slug}/kit/flex-import`} style={btnLine}>Import from Flex</Link>
       </RentalsHeader>
       <div className="px-4 sm:px-10 pt-6 pb-10 grid gap-6 items-start lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,3fr)_minmax(0,2fr)]">
         {data.products.length > 0 && (
@@ -157,7 +159,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
               <div className="grid grid-cols-2 gap-3">
                 <div><label style={lbl} htmlFor="p-cat">Category</label><input id="p-cat" style={input} list="rental-cats" maxLength={40} {...f("category")} /></div>
                 <div><label style={lbl} htmlFor="p-folder">Folder <span className="font-normal" style={muted}>(optional)</span></label>
-                  <input id="p-folder" style={input} list="rental-folders" maxLength={120} placeholder="e.g. Moving heads / Spots" {...f("folder")} /></div>
+                  <input id="p-folder" style={input} list="rental-folders" maxLength={160} placeholder="e.g. Moving heads / Spots" {...f("folder")} /></div>
                 <div><label style={lbl} htmlFor="p-man">Make</label><input id="p-man" style={input} maxLength={80} {...f("manufacturer")} /></div>
                 <div><label style={lbl} htmlFor="p-model">Model</label><input id="p-model" style={input} maxLength={80} {...f("model")} /></div>
                 <div><label style={lbl} htmlFor="p-day">Day rate £ (ex VAT)</label><input id="p-day" style={input} inputMode="decimal" {...f("dayRate")} /></div>

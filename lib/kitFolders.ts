@@ -5,11 +5,11 @@
 const SEP = /\s*(?:\/|›|>|\\)\s*/;
 const NO_CATEGORY = "Other";
 
-/** Tidy a typed folder: "moving heads > spots" → "moving heads / spots"; at most 4 deep, 120 characters. */
+/** Tidy a typed folder: "moving heads > spots" → "moving heads / spots"; at most 6 deep, 160 characters. */
 export function cleanFolder(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  const parts = v.split(SEP).map(p => p.replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean).slice(0, 4);
-  const s = parts.join(" / ").slice(0, 120);
+  const parts = v.split(SEP).map(p => p.replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean).slice(0, 6);
+  const s = parts.join(" / ").slice(0, 160);
   return s || null;
 }
 

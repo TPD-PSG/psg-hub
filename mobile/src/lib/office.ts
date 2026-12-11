@@ -1,3 +1,4 @@
+import type { HireUnit } from "@/lib/kit";
 // Phone apps stage 7 (9 Dec 2026): PMs and the office, from More. Ask the Hub, contacts, scanning a hire,
 // snapping a supplier invoice, meetings and marketing sign-off. Lists from /api/staff-app/…; the rest uses
 // the Hub's own routes, with the same checks as the website.
@@ -28,7 +29,7 @@ export const CHANNEL: Record<string, string> = { linkedin: "LinkedIn", facebook:
 export type HireRow = { id: number; number: string; title: string; status: string; client: string | null; outDate: string | null; returnDate: string | null; toScan: number; outNow: number };
 export type Rentals = { spaces: { slug: string; name: string; hires: HireRow[] }[] };
 export type HireView = {
-  hire: { id: number; number: string; title: string; status: string; clientName: string | null; outDate: string | null; returnDate: string | null };
+  hire: { id: number; number: string; title: string; status: string; clientName: string | null; outDate: string | null; returnDate: string | null; units?: HireUnit[] };
   progress: { toScan: number; ready: boolean; outNow: number; allBack: boolean; rows: { productId: number; name: string; fromUs: number; scanned: number; toScan: number; back: number; shelves: string[] }[] };
 };
 

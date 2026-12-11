@@ -1,5 +1,14 @@
 [
  {
+  "key": "phone-app-kit-repairs",
+  "shippedAt": "2026-12-14T06:00:00Z",
+  "area": "hub",
+  "title": "Kit damage, repairs and PAT tests on the phone app",
+  "summary": "On the PSG Hub phone app, checking a hire in now lists what's come back: tap a unit to mark it damaged (say what's wrong, add photos, and an optional charge on the hire) or missing. Damaged kit goes into repair and can't go out until it's fixed. More › Kit repairs and checks lists open repairs and the units whose PAT tests or inspections are failed, overdue, never done or due soon. Scan or type a barcode to see a unit, record a pass or fail (a fail puts it into repair) or report a fault with photos. On a repair you can add photos, send it to a supplier and mark it back, mark it fixed (with the cost and who retested it, which records a pass) or write it off. Charging the client and Finance flags stay on the Hub.",
+  "link": "@rentals/repairs",
+  "access": "space:rentals"
+ },
+ {
   "key": "rentals-website-requests",
   "shippedAt": "2026-12-14T05:00:00Z",
   "area": "quotes_crew",

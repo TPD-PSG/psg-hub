@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, Vibration, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { BackHeader, Body, Button, Card, Chip, Divider, Empty, ErrorText, Field, Label, Segments, T } from "@/components/ui";
+import { BackHeader, Body, Button, Card, Chip, Divider, Empty, ErrorText, Field, Label, Row, Segments, T } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import type { HireView } from "@/lib/office";
 
 // Scanning a hire (stage 7): point the camera at a kit barcode (or type it) to scan it out or check it in.
 // The Hub's own scan route does the checking (a case brings its contents, nothing goes out twice, and the
-// hire closes once everything's back). Needs a signal: each scan is checked as it happens.
+// hire closes once everything's back). Needs a signal: each scan is checked as it happens. Checking in
+// (stage 7l): a unit that came back damaged or missing is marked from the Checked in list, with photos.
 type Mode = "out" | "in";
 type Line = { ok: boolean; text: string; warn?: string | null };
 
@@ -32,6 +33,9 @@ export default function ScanHire() {
     } catch (e) { setError(errorText(e)); }
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  // Back from marking a unit damaged or missing: show its new state
+  const seen = useRef(false);
+  useFocusEffect(useCallback(() => { if (seen.current) load(); seen.current = true; }, [load]));
 
   const scan = async (raw: string) => {
     const barcode = raw.trim();
@@ -59,6 +63,7 @@ export default function ScanHire() {
   };
 
   const h = view?.hire, p = view?.progress;
+  const back = (h?.units ?? []).filter((u) => u.backAt);
   return (
     <>
       <BackHeader title={h ? h.number : "Scan"} />
@@ -115,6 +120,21 @@ export default function ScanHire() {
                         <T bold>{mode === "in" ? `${r.back} of ${r.scanned} back` : `${r.scanned} of ${r.fromUs}`}</T>
                       </View>
                       {mode === "out" && r.toScan > 0 && r.shelves.length > 0 && <T muted small>On {r.shelves.join(", ")}</T>}
+                    </View>
+                  ))}
+                </Card>
+              </>
+            )}
+            {mode === "in" && back.length > 0 && (
+              <>
+                <Label>{`Checked in (${back.length})`}</Label>
+                <Card>
+                  <T small muted>Tap one to mark it damaged (with photos) or missing.</T>
+                  {back.map((u, i) => (
+                    <View key={u.id}>
+                      {i > 0 && <Divider />}
+                      <Row icon="package" title={`${u.unit.product.name} ${u.unit.barcode}`} sub={u.note} onPress={() => router.push(`/scan/unit/${u.id}?hire=${id}`)}
+                        right={u.condition === "damaged" ? <Chip tone="danger">Damaged</Chip> : u.condition === "missing" ? <Chip tone="danger">Missing</Chip> : <Chip tone="ok">OK</Chip>} />
                     </View>
                   ))}
                 </Card>

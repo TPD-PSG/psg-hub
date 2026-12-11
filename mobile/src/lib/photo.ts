@@ -1,4 +1,4 @@
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -11,6 +11,8 @@ export function pickPhoto(pdf = false): Promise<Photo | null> {
     const go = async (camera: boolean) => {
       const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) { resolve(null); return; }
+      // iOS won't show the picker while the "Add a photo" box is still closing
+      if (Platform.OS === "ios") await new Promise((r) => setTimeout(r, 450));
       const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.7 };
       const r = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
       const a = r.canceled ? null : r.assets[0];

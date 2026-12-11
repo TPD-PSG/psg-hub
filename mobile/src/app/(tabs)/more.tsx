@@ -64,7 +64,9 @@ export default function More() {
             <Card>
               <Row icon="file-text" title="Snap a supplier invoice" sub="Photograph it and put it on a show's budget" onPress={() => router.push("/invoice-snap")} />
               <Divider />
-              <Row icon="maximize" title="Scan a hire out or in" sub="Rentals kit, with the camera" onPress={() => router.push("/scan")} />
+              <Row icon="maximize" title="Scan a hire out or in" sub="Rentals kit, with the camera; mark damage at check-in" onPress={() => router.push("/scan")} />
+              <Divider />
+              <Row icon="tool" title="Kit repairs and checks" sub="Repairs, PAT tests and inspections; look up a unit" onPress={() => router.push("/kit")} />
               <Divider />
               <Row icon="file-text" title="Kit quotes" sub="Make, change, copy and send rental quotes" onPress={() => router.push("/quotes")} />
               <Divider />

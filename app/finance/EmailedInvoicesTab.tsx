@@ -418,7 +418,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                           <label key={p.id} className="flex items-start gap-2 text-sm cursor-pointer rounded px-2 py-1.5" style={{ backgroundColor: poId === p.id ? "rgba(91,141,239,0.12)" : undefined }}>
                             <input type="radio" name={`po-${id}`} checked={poId === p.id} onChange={() => setPoId(p.id)} className="mt-1" />
                             <span className="min-w-0"><span className="text-white">{p.number}{p.forLabel ? ` · ${p.forLabel}` : ""}</span> <span style={muted}>· {p.supplier ?? "no supplier"} · {fmtMoney(p.total)}{p.invoiced ? ` (${fmtMoney(p.invoiced)} invoiced)` : ""}</span>
-                              <span className="block text-xs" style={{ color: "rgb(74,222,128)" }}>{p.why}</span></span>
+                              <span className="block text-xs" style={{ color: /already invoiced in full/.test(p.why) ? "rgb(251,191,36)" : "rgb(74,222,128)" }}>{p.why}</span></span>
                           </label>
                         ))}
                       </div>

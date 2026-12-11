@@ -1,5 +1,12 @@
 [
  {
+  "key": "emailed-invoices-hide-full-pos",
+  "shippedAt": "2026-12-15T05:00:00Z",
+  "area": "business",
+  "title": "Fully invoiced POs no longer offered",
+  "summary": "When you match an emailed invoice to a purchase order, POs that have already been invoiced in full are no longer listed or found by the search, so only POs with something left to invoice show. A PO with part of it left still shows, with how much has been invoiced. If an invoice quotes the number of a PO that's already invoiced in full, it's still shown, marked in amber, so you can spot a duplicate."
+ },
+ {
   "key": "emailed-invoices-po-for",
   "shippedAt": "2026-12-15T04:00:00Z",
   "area": "business",

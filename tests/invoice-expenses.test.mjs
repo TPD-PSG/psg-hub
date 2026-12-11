@@ -42,7 +42,7 @@ export default () => run("invoice-expenses", async ({ db, users, login, results 
     const plan = await db.crewPlan.create({ data: { name: "ZZ Invexp plan", status: "confirmed", hireId: hire.id } });
     made.planId = plan.id;
     const pick = await db.crewPlanPick.create({ data: { planId: plan.id, roleId: "r1", crewId: crew.id, status: "confirmed", token: `invexpTok_${Date.now().toString(36)}`.padEnd(24, "z") } });
-    const po = await db.purchaseOrder.create({ data: { number: `PO-TEST-${Date.now().toString(36)}`, entityId: ent.id, status: "approved", supplierName: crew.name, crewPlanId: plan.id, crewId: crew.id, lines: { create: [{ description: "3 days LX", quantity: 3, unitCost: 200 }] } } });
+    const po = await db.purchaseOrder.create({ data: { number: `PO-TEST-${Date.now().toString(36)}`, entityId: ent.id, status: "approved", supplierName: crew.name, crewPlanId: plan.id, crewId: crew.id, lines: { create: [{ description: "4 days LX", quantity: 4, unitCost: 200 }] } } });
     made.poId = po.id;
     // A parking claim they already sent themselves
     const own = await db.crewExpense.create({ data: { crewId: crew.id, pickId: pick.id, kind: "other", description: "Parking at the venue", amount: 12, status: "approved", source: "crew" } });
@@ -65,7 +65,7 @@ export default () => run("invoice-expenses", async ({ db, users, login, results 
     r = await c(`/api/emailed-invoices/${em.id}`);
     ok(r.status === 403 || r.status === 401, "clients can't see it");
     const before = (d.pos ?? []).find(p => p.id === po.id);
-    ok(before && before.total === 600 && before.invoiced === 0, "their PO is £600, nothing invoiced yet");
+    ok(before && before.total === 800 && before.invoiced === 0, "their PO is £800, nothing invoiced yet");
 
     r = await a(`/api/emailed-invoices/${em.id}/file-it`, { method: "POST", body: JSON.stringify({ entityId: ent.id, as: "po", purchaseOrderId: po.id }) });
     d = await json(r);

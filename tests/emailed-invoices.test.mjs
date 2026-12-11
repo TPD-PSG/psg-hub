@@ -38,6 +38,11 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     ok(picks[0]?.id === 3 && picks[0].why === "PO number on the invoice", "the PO number on the invoice comes first");
     ok(picks.slice(1).map(p => p.id).join() === "2,1", "then the same supplier's POs, closest in value first");
     ok(!picks.some(p => p.id === 4), "a cancelled PO is never offered");
+    const full = [...pos, { id: 5, number: "PO-2026-404", supplier: "Timber Co", status: "approved", jobId: null, jobLabel: null, total: 100, invoiced: 100 }, { id: 6, number: "PO-2026-405", supplier: "Timber Co", status: "approved", jobId: null, jobLabel: null, total: 100, invoiced: 40 }];
+    picks = R.rankPos({ supplier: "Timber Co", net: 60 }, full);
+    ok(!picks.some(p => p.id === 5) && picks[0]?.id === 6, "a PO already invoiced in full isn't offered; one with some left still is (11 Dec 2026)");
+    picks = R.rankPos({ poNumber: "PO-2026-404", supplier: "Timber Co", net: 60 }, full);
+    ok(picks[0]?.id === 5 && /already invoiced in full/.test(picks[0].why), "…unless the invoice quotes its number, when it says it's already invoiced in full");
     ok(R.jobNumberIn(null, "Re: J 2026/41 lights") === "J-2026-041" && R.jobNumberIn("no job here") === null, "a job number on the invoice is spotted");
     ok(R.jobNumberIn("Ref PM-26-4821") === "PM-26-4821" && R.jobNumberIn(null, "tws 26 2614 timber") === "TWS-26-2614" && R.jobNumberIn("NR-26-1050") === "NR-26-1050" && R.jobNumberIn("J-2026-412") === "J-2026-412", "new job numbers are spotted too, and the older style still is");
     ok(R.suggestFileAs("project", { crew: true, job: true, po: true }) === "po" && R.suggestFileAs("project", { crew: true, job: true, po: false }) === "freelancer", "project.invoices@: our PO number on it goes on the PO (a freelancer's too); else someone on the crew list is a freelancer");
@@ -111,11 +116,11 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     // Workshop: against a PO, and onto its job's costs
     made.entity = await db.entity.create({ data: { name: "EI test workshop", slug: "ei-test-shop", hasSpace: true } });
     made.job = await db.job.create({ data: { number: "J-2099-951", title: "EI test build", jobType: "workshop", entityId: made.entity.id } });
-    made.po = await db.purchaseOrder.create({ data: { number: "PO-2099-951", entityId: made.entity.id, jobId: made.job.id, supplierName: "EI Test Timber", status: "ordered", lines: { create: [{ description: "Ply", quantity: 10, unit: "sheets", unitCost: 40 }] } } });
+    made.po = await db.purchaseOrder.create({ data: { number: "PO-2099-951", entityId: made.entity.id, jobId: made.job.id, supplierName: "EI Test Timber", status: "ordered", lines: { create: [{ description: "Ply", quantity: 12, unit: "sheets", unitCost: 40 }] } } });
     const wk = await mk({ mailbox: "workshop", supplier: "EI Test Timber Ltd", invoiceNumber: "T-55", poNumber: "PO-2099-951", net: 400, vat: 80, gross: 480 });
     made.inv.push(wk.id);
     d = await json(await a(`/api/emailed-invoices/${wk.id}`));
-    ok(d.suggestedPos?.[0]?.id === made.po.id && d.suggestedPos[0].total === 400, "its PO is suggested first, with the PO's value");
+    ok(d.suggestedPos?.[0]?.id === made.po.id && d.suggestedPos[0].total === 480, "its PO is suggested first, with the PO's value");
     ok((await send(a, `/api/emailed-invoices/${wk.id}/file-it`, "POST", { entityId: ENT, as: "po" })).status === 400, "filing on a PO needs the PO");
     r = await send(a, `/api/emailed-invoices/${wk.id}/file-it`, "POST", { entityId: ENT, as: "po", purchaseOrderId: made.po.id });
     const fw = await db.emailedInvoice.findUnique({ where: { id: wk.id }, include: { jobCost: true } });
@@ -123,6 +128,9 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     ok(fw.jobCost?.jobId === made.job.id && fw.jobCost.amount === 400 && fw.jobCost.description.includes("PO-2099-951"), "its net is on the job's costs");
     d = await json(await a(`/api/emailed-invoices/${again.id}`));
     ok(d.pos.find(p => p.id === made.po.id)?.invoiced === 400, "the PO shows what's been invoiced on it");
+    await db.purchaseOrderLine.updateMany({ where: { poId: made.po.id }, data: { quantity: 10 } });
+    d = await json(await a(`/api/emailed-invoices/${again.id}`));
+    ok(!d.pos.some(p => p.id === made.po.id) && !d.suggestedPos.some(p => p.id === made.po.id && !/already invoiced in full/.test(p.why)), "once it's invoiced in full, it's no longer offered (11 Dec 2026)");
     d = await json(await a("/api/spaces/ei-test-shop/materials"));
     const mpo = d.pos?.find(p => p.id === made.po.id);
     ok(mpo?.emailedInvoices?.length === 1 && mpo.emailedInvoices[0].invoiceNumber === "T-55", "the workshop's PO list shows the invoice filed on it");

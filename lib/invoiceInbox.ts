@@ -54,15 +54,19 @@ export type PoOption = { id: number; number: string; supplier: string | null; st
 export type PoPick = PoOption & { why: string };
 /** Purchase orders the invoice could be for: its PO number first, then the same supplier's open POs,
  *  closest in value first. Cancelled POs are never offered. */
+/** Is there any of the PO left to invoice? (A £0 PO, its rate still to agree, counts as open.) */
+export const hasRoom = (p: { total: number; invoiced: number }) => p.total <= 0.01 || p.total - p.invoiced > 0.01;
+
 export function rankPos(inv: { poNumber?: string | null; supplier?: string | null; net?: number | null }, pos: PoOption[], limit = 5): PoPick[] {
   const want = normPo(inv.poNumber);
   const live = pos.filter(p => p.status !== "cancelled");
   const exact = want ? live.filter(p => p.number.toUpperCase() === want) : [];
-  const same = live.filter(p => !exact.includes(p) && sameSupplier(inv.supplier, p.supplier));
+  // A PO already invoiced in full isn't offered (11 Dec 2026), unless the invoice quotes its number
+  const same = live.filter(p => !exact.includes(p) && hasRoom(p) && sameSupplier(inv.supplier, p.supplier));
   const net = inv.net ?? null;
   same.sort((a, b) => (net == null ? 0 : Math.abs(a.total - a.invoiced - net) - Math.abs(b.total - b.invoiced - net)) || b.id - a.id);
   return [
-    ...exact.map(p => ({ ...p, why: "PO number on the invoice" })),
+    ...exact.map(p => ({ ...p, why: hasRoom(p) ? "PO number on the invoice" : "PO number on the invoice, but it's already invoiced in full" })),
     ...same.map(p => ({ ...p, why: net != null && Math.abs(p.total - p.invoiced - net) < 0.01 ? "Same supplier and the same amount" : "Same supplier" })),
   ].slice(0, limit);
 }

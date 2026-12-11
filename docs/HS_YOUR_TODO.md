@@ -50,3 +50,8 @@ Things the Hub can't do for you. Tick them off as you go.
 - [ ] Emails go out through the Hub's Microsoft 365 mail, which is already set up on the live site. If it ever stops, use "I asked them another way" or "Sent it myself" and the Hub still records it.
 - [ ] Crew sign the pack in the crew app, so they need a crew-app login. Anyone without one is shown as "no login". Tick "Signed on paper" when they sign a printed copy.
 - [ ] Not built yet: CDM appointment letters, for when a contract makes PSG the principal designer or principal contractor. Say if you want these next.
+
+## After the Excel import (risk assessments from PSG's RAMS workbooks)
+- [ ] Import GENERIC PRODUCTION RAs (Projects › 2. PSG PROD MANAGEMENT TEMPLATE DOCS › 2026 NEW MASTER SHEETS) into the library of show RAs, then have the competent person read each one through. They arrive as drafts with the workbook's placeholders (PM NAME, ROLE) left blank.
+- [ ] Some workbook hazards have no scores (for example 2.4 Counterweight Flying Systems and 2.8 First Aid). The import flags them; fill them in before signing.
+- [ ] Still to come: PDF risk assessments read by the AI reader, and training records. Send an example of how training records are kept now (a spreadsheet, or certificate PDFs) so the import can match it.

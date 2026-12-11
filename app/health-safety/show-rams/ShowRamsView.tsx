@@ -12,6 +12,7 @@ import { BAND_COLOUR, BAND_LABEL, bandOf } from "@/lib/hsCore";
 import { DISPLAY_LABEL } from "@/lib/hsRaCore";
 import { PACK_STATUS_LABEL, PHASES, type PackStatus } from "@/lib/hsShowCore";
 import type { ShowRamsPage } from "@/lib/hsShow";
+import { RaImportExcel } from "@/components/RaImportExcel";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -140,6 +141,8 @@ function AddToShow({ data, lib, onClose }: { data: ShowRamsPage; lib: ShowRamsPa
 export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
   const [newPack, setNewPack] = useState(false);
   const [newLib, setNewLib] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const router = useRouter();
   const [adding, setAdding] = useState<ShowRamsPage["library"][number] | null>(null);
   const packs = data.packs.filter(p => !p.archived);
   return (
@@ -182,6 +185,7 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
               <h3 id="lib-h" className="text-sm font-bold text-white m-0">Library of show risk assessments</h3>
               <p className="text-xs m-0 mt-1" style={muted}>Written once in the group layout, reviewed by the competent person, then copied into a show and changed for it.</p>
             </div>
+            {data.me.editLibrary && <button type="button" onClick={() => setImporting(true)} className="px-3 py-1 text-xs font-bold" style={outline}>Import from Excel</button>}
             {data.me.editLibrary && <button type="button" onClick={() => setNewLib(true)} className="px-3 py-1 text-xs font-bold" style={outline}>+ Library RA</button>}
           </div>
           <div className="overflow-x-auto">
@@ -225,6 +229,7 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
 
       {newPack && <NewPack data={data} onClose={() => setNewPack(false)} />}
       {newLib && <NewLibraryRa onClose={() => setNewLib(false)} />}
+      {importing && <RaImportExcel target="library" onClose={() => setImporting(false)} onDone={() => router.refresh()} />}
       {adding && <AddToShow data={data} lib={adding} onClose={() => setAdding(null)} />}
     </div>
   );

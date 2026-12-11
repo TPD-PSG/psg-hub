@@ -1,5 +1,13 @@
 [
  {
+  "key": "hs-ra-excel-import",
+  "shippedAt": "2026-12-13T08:00:00Z",
+  "area": "hub",
+  "title": "Health & Safety: import risk assessments from PSG's Excel RAMS",
+  "summary": "Risk assessments can now come in from PSG's Excel RAMS workbooks, such as GENERIC PRODUCTION RAs or a show's RAMS workbook. Each sheet becomes one risk assessment, with its hazards, scores before and after, control measures (one a line), who is affected and who assessed it. Press Import from Excel on the risk assessment register, on a show's H&S pack or on the library of show RAs. You check what was read before anything is added: untick any you don't want, and for a show or the library, pick the phase of each. Blanks in the workbook stay blank, and one already there with the same title is left alone. Ones signed in the workbook come into the register in force, waiting for a countersign in the Hub; everything else comes in as a draft.",
+  "access": "staff"
+ },
+ {
   "key": "rental-flex-pdf-import",
   "shippedAt": "2026-12-13T06:45:00Z",
   "area": "quotes_crew",

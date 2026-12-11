@@ -16,6 +16,7 @@ import { DISPLAY_LABEL, type DisplayStatus } from "@/lib/hsRaCore";
 import { PACK_STATUS_LABEL, PHASES } from "@/lib/hsShowCore";
 import type { PackDetail } from "@/lib/hsShow";
 import { ConsultantFiles, PackActions, ReadList, VenuesCard } from "@/components/ShowPackParts";
+import { RaImportExcel } from "@/components/RaImportExcel";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -229,6 +230,7 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
   const [countersign, setCountersign] = useState(false);
   const [busy, setBusy] = useState(false);
   const [readOpen, setReadOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
   const load = useCallback(() => fetch(`/api/productions/${productionId}/hs-pack`).then(r => (r.ok ? r.json() : null)).then(j => setD(j && "pack" in j && j.pack ? j : null)).catch(() => setD(null)), [productionId]);
   useEffect(() => { load(); }, [load]);
   const router = useRouter();
@@ -316,6 +318,7 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
           <h3 className="text-sm font-bold text-white m-0 mr-auto">Risk assessments by phase</h3>
           <button type="button" onClick={() => setAdding({ phase: "get_in", lib: true })} className="px-3 py-1 text-xs font-bold" style={outline}>+ Add from library</button>
           <button type="button" onClick={() => setAdding({ phase: "get_in", lib: false })} className="px-3 py-1 text-xs font-bold" style={outline}>+ Show-specific RA</button>
+          <button type="button" onClick={() => setImporting(true)} className="px-3 py-1 text-xs font-bold" style={outline}>Import from Excel</button>
         </div>
         <ul className="list-none m-0 p-0">
           {d.phases.map(ph => {
@@ -410,6 +413,7 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
       {d.me.hsEditor && <p className="text-xs m-0 text-right"><button type="button" onClick={remove} className="text-red-300 hover:underline bg-transparent">Remove the H&amp;S pack</button></p>}
 
       {adding && <AddRa d={d} phase={adding.phase} fromLibrary={adding.lib} onClose={() => setAdding(null)} onDone={go} />}
+      {importing && <RaImportExcel target="pack" packId={p.id} onClose={() => setImporting(false)} onDone={load} />}
       {newMs && <NewMs packId={p.id} onClose={() => setNewMs(false)} onDone={id => router.push(`/health-safety/method-statements/${id}`)} />}
       {sendBack && <SendBack packId={p.id} onClose={() => setSendBack(false)} onDone={() => { setSendBack(false); load(); }} />}
       {countersign && <Countersign d={d} onClose={() => setCountersign(false)} onDone={() => { setCountersign(false); load(); }} />}

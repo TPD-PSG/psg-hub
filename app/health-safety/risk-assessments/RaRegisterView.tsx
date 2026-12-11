@@ -11,6 +11,7 @@ import { alertDialog } from "@/components/Dialogs";
 import { bandOf, BAND_COLOUR, BAND_LABEL } from "@/lib/hsCore";
 import { DISPLAY_LABEL, type DisplayStatus } from "@/lib/hsRaCore";
 import type { RaRegister } from "@/lib/hsRa";
+import { RaImportExcel } from "@/components/RaImportExcel";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -37,6 +38,7 @@ export default function RaRegisterView({ data, code }: { data: RaRegister; code:
   const [showArchived, setShowArchived] = useState(false);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [importingXlsx, setImportingXlsx] = useState(false);
   const inCompany = useMemo(() => data.ras.filter(r => !code || r.company.code === code), [data.ras, code]);
   const live = inCompany.filter(r => r.status !== "archived");
   const counts = { all: live.length, review: live.filter(r => r.display === "review_due").length, to_write: live.filter(r => r.status === "to_write").length, high: live.filter(r => r.display === "still_high").length };
@@ -49,6 +51,7 @@ export default function RaRegisterView({ data, code }: { data: RaRegister; code:
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm m-0 mr-auto" style={muted}>Every risk assessment in the group, in one format and one scale: likelihood × severity, before and after the control measures.</p>
         {canAdd && <button type="button" onClick={() => setImporting(true)} className="text-sm font-bold px-3 py-1.5" style={outline}>Import from Word</button>}
+        {canAdd && <button type="button" onClick={() => setImportingXlsx(true)} className="text-sm font-bold px-3 py-1.5" style={outline}>Import from Excel</button>}
         {canAdd && <button type="button" onClick={() => setAdding(true)} className="text-sm font-bold px-3 py-1.5" style={primary}>New risk assessment</button>}
       </div>
 
@@ -91,6 +94,7 @@ export default function RaRegisterView({ data, code }: { data: RaRegister; code:
 
       {adding && <AddRa data={data} code={code} onClose={() => setAdding(false)} onDone={id => { setAdding(false); if (id) router.push(`/health-safety/risk-assessments/${id}`); else router.refresh(); }} />}
       {importing && <ImportRas data={data} code={code} onClose={() => { setImporting(false); router.refresh(); }} />}
+      {importingXlsx && <RaImportExcel target="register" companies={data.companies.filter(c => data.me.editCompanyIds.includes(c.id))} startCompanyId={startCompany(data, code, "PSG")} onClose={() => setImportingXlsx(false)} onDone={() => router.refresh()} />}
     </div>
   );
 }

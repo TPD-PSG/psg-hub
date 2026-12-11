@@ -4,8 +4,9 @@
 // (RENTALS_REVALIDATE_URLS, comma separated, with RENTALS_REVALIDATE_SECRET), like the careers feed.
 import { prisma } from "@/lib/prisma";
 import { ownedFor, hiresAround } from "@/lib/rentalAccess";
-import { availability } from "@/lib/rentals";
-import { boxLines, guideBasis, guidePrice, isNewKit, uniqueSlug, webHireDays } from "@/lib/rentalsWebCore";
+import { availability, hireNumberPrefix, nextHireNumber } from "@/lib/rentals";
+import { tellRentalStaff } from "@/lib/rentalClients";
+import { WEB_DELIVERY, basketTitle, boxLines, guideBasis, guidePrice, isNewKit, uniqueSlug, webHireDays, type WebBasket } from "@/lib/rentalsWebCore";
 
 /** The rentals space the website shows: ?space=<slug>, else RENTALS_WEB_SPACE, else the first rentals space. */
 export async function webSpace(slug?: string | null) {
@@ -92,4 +93,63 @@ export function pingRentalsSites() {
     fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` }, body: "{}", signal: AbortSignal.timeout(5000) })
       .catch(err => console.error("[rentals] website refresh failed", url, err?.message ?? err));
   }
+}
+
+const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * A basket sent from the website becomes a quote in the rentals space, marked as requested and From
+ * the website, with each line at the item's rates (so its price matches the site's guide price) for
+ * the office to check and price. Kit no longer on the website is refused. The rentals team is told.
+ */
+export async function createWebRequest(k: WebBasket, spaceSlug?: string | null) {
+  const space = await webSpace(spaceSlug);
+  if (!space) return { error: "Rentals aren't taking requests online just now", status: 503 as const };
+  const products = await prisma.rentalProduct.findMany({
+    where: { entityId: space.id, archived: false, onWebsite: true, webSlug: { in: k.items.map(i => i.slug) } },
+    select: { id: true, name: true, webSlug: true, dayRate: true, weekRate: true },
+  });
+  const missing = k.items.filter(i => !products.some(p => p.webSlug === i.slug));
+  if (missing.length) return { error: "Something in your basket is no longer on the website: remove it and send again", field: "items", status: 409 as const };
+  const outDate = new Date(`${k.from}T00:00:00.000Z`), returnDate = new Date(`${k.to}T00:00:00.000Z`);
+  const days = webHireDays(outDate, returnDate);
+  const lines = k.items.map((i, n) => { const p = products.find(x => x.webSlug === i.slug)!; return { p, quantity: i.quantity, sortOrder: n, guide: guidePrice(days, p.dayRate, p.weekRate) }; });
+  const guideTotal = lines.reduce((a, l) => a + (l.guide ?? 0) * l.quantity, 0);
+  const onRequest = lines.filter(l => l.guide == null).map(l => l.p.name);
+  // What they told us goes in our notes (never on the PDF): the office decides what's on the quote
+  const notes = [
+    `From the website${k.fromEmail ? " (Friday offers email)" : ""}: ${k.name}${k.company ? `, ${k.company}` : ""} · ${k.email}${k.phone ? ` · ${k.phone}` : ""}.`,
+    k.show || k.venue ? `Show: ${k.show ?? "—"} · Venue: ${k.venue ?? "—"}.` : null,
+    `Delivery: ${WEB_DELIVERY[k.delivery]}${k.deliveryTo ? ` to ${k.deliveryTo}` : ""}.`,
+    `Guide price shown on the website: ${gbp(guideTotal)} ex VAT for ${days} day${days === 1 ? "" : "s"}${onRequest.length ? ` (price on request: ${onRequest.join(", ")})` : ""}. Check availability and set the final price.`,
+    k.offersOptIn ? "Ticked: send me the Friday offers." : null,
+    k.notes ? `Their notes:\n${k.notes}` : null,
+  ].filter(Boolean).join("\n\n");
+  // The client company, if their email is one we know
+  const client = await prisma.client.findFirst({ where: { billingEmail: k.email }, select: { id: true, name: true } }).catch(() => null);
+  const year = outDate.getUTCFullYear();
+  let hire: { id: number; entityId: number; createdById: number | null; number: string } | null = null;
+  // Numbered like the team's own hires, trying the next number if one is taken at the same moment
+  for (let attempt = 0; attempt < 3 && !hire; attempt++) {
+    const existing = (await prisma.rentalHire.findMany({ where: { number: { startsWith: hireNumberPrefix(year) } }, select: { number: true } })).map(h => h.number);
+    try {
+      hire = await prisma.rentalHire.create({
+        data: {
+          entityId: space.id, number: nextHireNumber(year, existing), title: basketTitle(k), status: "quote", requestedAt: new Date(),
+          source: k.fromEmail ? "friday_email" : "website", contactPhone: k.phone, offersOptIn: k.offersOptIn,
+          clientId: client?.id ?? null, clientName: client?.name ?? k.company ?? k.name, clientEmail: k.email, outDate, returnDate,
+          // The site's guide price uses full weeks then days, as hires did before the week/day switch
+          rateBasis: null,
+          delivery: k.delivery === "collect" ? "collection" : "delivery", deliveryTo: k.deliveryTo, notes,
+          lines: { create: lines.map(l => ({ productId: l.p.id, quantity: l.quantity, dayRate: l.p.dayRate, weekRate: l.p.weekRate, sortOrder: l.sortOrder })) },
+        },
+        select: { id: true, entityId: true, createdById: true, number: true },
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code !== "P2002") throw e;
+    }
+  }
+  if (!hire) return { error: "We couldn't log your request just now. Please try again in a moment.", status: 503 as const };
+  await tellRentalStaff(hire, `Website quote request from ${k.company ?? k.name}`, `${hire.number} · ${k.from} to ${k.to} · guide ${gbp(guideTotal)}`).catch(() => null);
+  return { number: hire.number };
 }

@@ -62,6 +62,12 @@ Kit can show on the **Rentals** pages of the PSG website (production-solutions.g
 
 The website shows the day rate, and the week rate if the item has one, as a guide price: a week costs the week rate; kit with no week rate is priced by the day. The office always sets the final price. It shows how many are free for the chosen dates: confirmed and out hires hold kit, quotes don't. Hidden kit can still go on office quotes. The website updates within a minute or so of a change.
 
+### Quote requests from the website
+
+On the website people pick their dates, see what's free, add kit to a **quote basket** and press **Send for a final price**. The basket arrives on **Hires** as a requested quote and the rentals team gets a notification. Its notes start **From the website** (or **Friday offers email**) and give the person's name, email, phone and company, the show and venue, the delivery they chose (collect or timed delivery), the guide price they saw, and anything they wrote. If they ticked **Send me the Friday offers**, the notes say so.
+
+The kit is on the quote at its own rates for those dates, so the quote starts at the price the website showed. Check what's free, add delivery, crew or anything else, set the final price and send it as usual. Nothing is booked until the hire is confirmed.
+
 ## Packages
 
 A package is a group of products you often send out together, such as "Small PA": 4 tops, a desk and 10 cables. Make one on **Packages** with **+ New package**. On a hire, **+ Add a package…** adds all its products as lines, which you can then change for that hire. Changing or deleting a package never changes hires it was already added to.

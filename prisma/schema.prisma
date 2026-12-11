@@ -4120,6 +4120,9 @@ model RentalHire {
   clientId        Int? // the client company: its client logins see this hire (stage 5)
   client          Client?              @relation(fields: [clientId], references: [id], onDelete: SetNull)
   requestedAt     DateTime? // asked for by the client from their login
+  source          String? // website | friday_email: a basket sent from the PSG website's Rentals pages (11 Dec 2026)
+  contactPhone    String? // the website visitor's phone
+  offersOptIn     Boolean              @default(false) // ticked "send me the Friday offers" on the website
   acceptedAt      DateTime? // the client accepted the quote from their login (the team still confirms)
   acceptedBy      String?
   acceptedVersion Int? // the quote version the client had been sent when they accepted (3 Dec 2026)

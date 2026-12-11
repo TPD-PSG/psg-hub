@@ -56,3 +56,50 @@ export const MAX_WEB_DAYS = 92;
 
 /** "Kit added this month": added in the last 31 days. */
 export const isNewKit = (createdAt: Date | string, now = new Date()) => now.getTime() - new Date(createdAt).getTime() < 31 * 86_400_000;
+
+// ── Baskets sent from the website (stage 2) ─────────────────────────────────────────────────────
+export const WEB_DELIVERY = { collect: "Collect from us", van: "Van already going your way", timed: "Timed delivery" } as const;
+export type WebDelivery = keyof typeof WEB_DELIVERY;
+
+export type WebBasket = {
+  from: string; to: string; items: { slug: string; quantity: number }[];
+  name: string; email: string; phone: string | null; company: string | null; show: string | null; venue: string | null;
+  delivery: WebDelivery; deliveryTo: string | null; notes: string | null; offersOptIn: boolean; fromEmail: boolean;
+};
+
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().replace(/[\u0000-\u0009\u000b-\u001f]/g, "").slice(0, max) : null);
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(`${v}T00:00:00Z`).getTime());
+
+/** Check what the website's basket sent. Returns the basket or an error to show (with the field). */
+export function parseBasket(b: Record<string, unknown>, today: Date = new Date()): { ok: WebBasket } | { error: string; field?: string } {
+  if (!isDay(b.from) || !isDay(b.to)) return { error: "Pick the dates you need the kit", field: "dates" };
+  if (b.to < b.from) return { error: "The return date is before the start", field: "dates" };
+  if (b.from < today.toISOString().slice(0, 10)) return { error: "Pick dates from today on", field: "dates" };
+  if (webHireDays(b.from, b.to) > 365) return { error: "For hires over a year, please email us", field: "dates" };
+  const raw = Array.isArray(b.items) ? b.items : [];
+  if (raw.length > 100) return { error: "Up to 100 different items in one basket", field: "items" };
+  const seen = new Map<string, number>();
+  for (const i of raw) {
+    const slug = str((i as Record<string, unknown>)?.slug, 100), q = Number((i as Record<string, unknown>)?.quantity);
+    if (!slug || !Number.isInteger(q) || q < 1 || q > 1000) return { error: "Something in the basket didn't come through: check the quantities", field: "items" };
+    seen.set(slug, (seen.get(slug) ?? 0) + q);
+  }
+  const notes = str(b.notes, 2000);
+  if (!seen.size && !notes) return { error: "Add some kit, or tell us what you need", field: "items" };
+  const name = str(b.name, 120);
+  if (!name) return { error: "Give your name", field: "name" };
+  const email = str(b.email, 200)?.toLowerCase() ?? null;
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Give an email address we can send the price to", field: "email" };
+  const delivery = (typeof b.delivery === "string" && b.delivery in WEB_DELIVERY ? b.delivery : "collect") as WebDelivery;
+  const deliveryTo = delivery === "collect" ? null : str(b.deliveryTo, 500);
+  if (delivery !== "collect" && !deliveryTo) return { error: "Where should we deliver to?", field: "deliveryTo" };
+  return { ok: {
+    from: b.from, to: b.to, items: [...seen].map(([slug, quantity]) => ({ slug, quantity })),
+    name, email, phone: str(b.phone, 40), company: str(b.company, 160), show: str(b.show, 160), venue: str(b.venue, 160),
+    delivery, deliveryTo, notes, offersOptIn: b.offersOptIn === true || b.offersOptIn === "true", fromEmail: b.source === "friday_email",
+  } };
+}
+
+/** The quote's title: the show (and venue), else who it's for. */
+export const basketTitle = (k: Pick<WebBasket, "show" | "venue" | "company" | "name">) =>
+  (k.show ? [k.show, k.venue].filter(Boolean).join(" · ") : `Website request: ${k.company ?? k.name}`).slice(0, 160);

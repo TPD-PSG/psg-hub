@@ -18,7 +18,7 @@ Hub side here; website side in the `psg-website` repo (built like /careers).
 
 | # | Stage | Done when | Commits |
 |---|-------|-----------|---------|
-| 1 | "Show on the website" tick on kit, rentals feed, availability API | the feed returns the ticked kit with prices and availability for any dates | |
+| 1 | "Show on the website" tick on kit, rentals feed, availability API | the feed returns the ticked kit with prices and availability for any dates | f4a1dba3 (built, tested, not pushed) |
 | 2 | Rentals pages on the PSG site | a visitor can pick dates, add kit and send a request that appears in the Hub | |
 | 3 | Website baskets as draft quotes | a website basket appears as a draft quote within a minute and can be priced and sent from there | |
 | 4 | Offers: Thursday auto-fill, % off, offer dates | an offer set in the Hub shows on the website for those dates only | |

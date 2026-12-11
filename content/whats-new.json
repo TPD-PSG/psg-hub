@@ -1,5 +1,14 @@
 [
  {
+  "key": "rentals-website-requests",
+  "shippedAt": "2026-12-14T05:00:00Z",
+  "area": "quotes_crew",
+  "title": "Quote requests from the website's Rentals pages",
+  "summary": "The PSG website has Rentals pages: people pick their dates, see what's free, add kit to a basket and send it for a final price. Each basket arrives on Hires as a requested quote, with the kit at its rates for those dates, and the rentals team gets a notification. The notes say it came from the website and give the person's name, email, phone and company, the show and venue, the delivery they chose, the guide price they saw and anything they wrote. Check the kit and send the quote as usual. Nothing is booked until it's confirmed.",
+  "link": "@rentals/hires",
+  "access": "space:rentals"
+ },
+ {
   "key": "phone-app-site-checks",
   "shippedAt": "2026-12-14T04:00:00Z",
   "area": "hub",

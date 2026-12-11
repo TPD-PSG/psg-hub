@@ -66,7 +66,7 @@ Every day comes across with its rows, crew numbers, notes and the box underneath
 
 ## Crew columns
 
-Click **Crew columns** to add, rename, regroup, reorder or remove roles for this schedule. Other schedules on the show keep their own columns. **Use the standard set** puts back PSG's standard columns.
+Click **Crew columns** to add, rename, regroup, reorder or remove roles for this schedule. Drag a role by its handle (⠿) to move it. Drop it among another group's roles and it joins that group. The ↑ and ↓ buttons move a role one place at a time. Other schedules on the show keep their own columns. **Use the standard set** puts back PSG's standard columns.
 
 ## Downloading
 

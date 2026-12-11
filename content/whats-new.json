@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-drag-columns",
+  "shippedAt": "2026-12-13T12:45:00Z",
+  "area": "productions",
+  "title": "Production schedules: drag crew columns into order",
+  "summary": "In a production schedule's Crew columns window, drag a role by its handle to move it. Drop it among another group's roles, such as Show Staff, and it joins that group. The window now shows a heading for each group.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "hs-ms-library-signoff",
   "shippedAt": "2026-12-13T10:30:00Z",
   "area": "hub",

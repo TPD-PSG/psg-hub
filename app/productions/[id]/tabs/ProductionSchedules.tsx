@@ -547,33 +547,70 @@ function CountCell({ value, label, onChange }: { value: number | undefined; labe
 
 // ── Crew columns ──
 
-function ColumnsEditor({ cols, setCols, used, onCancel, onSave }: {
+function ColumnsEditor({ cols: raw, setCols: setRaw, used, onCancel, onSave }: {
   cols: ScheduleColumn[]; setCols: (c: ScheduleColumn[]) => void; used: Set<string>; onCancel: () => void; onSave: (cols: ScheduleColumn[]) => void;
 }) {
-  const groups = [...new Set([...COLUMN_GROUPS, ...cols.map(c => c.group)])];
+  const groups = [...new Set([...COLUMN_GROUPS, ...raw.map(c => c.group)])];
+  // Each group kept together, in the standard group order, so the list reads as it prints
+  const byGroup = (list: ScheduleColumn[]) => groups.flatMap(g => list.filter(c => c.group === g));
+  const cols = byGroup(raw);
+  const setCols = (next: ScheduleColumn[]) => setRaw(byGroup(next));
+  const [armed, setArmed] = useState<number | null>(null); // the row whose handle is held
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [over, setOver] = useState<{ i: number; after: boolean } | null>(null);
+
   function edit(i: number, patch: Partial<ScheduleColumn>) { setCols(cols.map((c, j) => (j === i ? { ...c, ...patch } : c))); }
   function move(i: number, by: number) {
     const j = i + by;
     if (j < 0 || j >= cols.length) return;
     const next = [...cols];
-    [next[i], next[j]] = [next[j], next[i]];
+    // At the edge of a group it steps into the next group, as its first (or last) role
+    if (next[j].group !== next[i].group) next[i] = { ...next[i], group: next[j].group };
+    else [next[i], next[j]] = [next[j], next[i]];
     setCols(next);
   }
+  /** Drops the dragged row before or after row `to`, into that row's group. */
+  function drop(from: number, to: number, after: boolean) {
+    if (from === to) return;
+    const moving = { ...cols[from], group: cols[to].group };
+    const rest = cols.filter((_, j) => j !== from);
+    let at = rest.findIndex(c => c.id === cols[to].id);
+    if (after) at++;
+    setCols([...rest.slice(0, at), moving, ...rest.slice(at)]);
+  }
+  function endDrag() { setDragging(null); setOver(null); setArmed(null); }
   async function remove(i: number) {
     const c = cols[i];
     if (used.has(c.id) && !(await confirmDialog(`${c.group}: ${c.label} has numbers on some days. Remove the column and those numbers?`, { confirmLabel: "Remove", danger: true }))) return;
     setCols(cols.filter((_, j) => j !== i));
   }
-  // Keeps each group together, in the order groups first appear
-  const ordered = groups.flatMap(g => cols.filter(c => c.group === g));
   return (
     <Modal title="Crew columns" onClose={onCancel}>
-      <form onSubmit={e => { e.preventDefault(); onSave(ordered.filter(c => c.label.trim())); }} className="space-y-3">
-        <p className="text-xs" style={muted}>These are the roles across the top of every day of this schedule. Other schedules on the show keep their own. Columns with no numbers on a day are left off that day&apos;s PDF.</p>
-        <div className="max-h-[55vh] overflow-y-auto space-y-1 pr-1">
+      <form onSubmit={e => { e.preventDefault(); onSave(cols.filter(c => c.label.trim())); }} className="space-y-3">
+        <p className="text-xs" style={muted}>These are the roles across the top of every day of this schedule. Other schedules on the show keep their own. Drag a role by <span aria-hidden>⠿</span> to move it; dropped among another group&apos;s roles, it joins that group. Columns with no numbers on a day are left off that day&apos;s PDF.</p>
+        <div className="max-h-[55vh] overflow-y-auto pr-1">
           {cols.map((c, i) => (
             <Fragment key={c.id}>
-              <div className="flex items-center gap-2">
+              {(i === 0 || cols[i - 1].group !== c.group) && <div className="text-xs font-semibold pt-2 pb-1" style={muted}>{c.group}</div>}
+              <div
+                draggable={armed === i}
+                onDragStart={e => { setDragging(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); }}
+                onDragOver={e => {
+                  if (dragging == null) return;
+                  e.preventDefault();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  const after = e.clientY > r.top + r.height / 2;
+                  if (over?.i !== i || over.after !== after) setOver({ i, after });
+                }}
+                onDrop={e => { e.preventDefault(); if (dragging != null && over) drop(dragging, over.i, over.after); endDrag(); }}
+                onDragEnd={endDrag}
+                className="flex items-center gap-2 py-0.5"
+                style={{
+                  opacity: dragging === i ? 0.4 : 1,
+                  boxShadow: over?.i === i && dragging !== i ? (over.after ? "0 2px 0 0 var(--psg-blue)" : "0 -2px 0 0 var(--psg-blue)") : undefined,
+                }}>
+                <span aria-label={`Drag ${c.label || "role"} to move it`} title="Drag to move" className="cursor-grab select-none px-1 text-base leading-none" style={muted}
+                  onMouseDown={() => setArmed(i)} onMouseUp={() => { if (dragging == null) setArmed(null); }}>⠿</span>
                 <select aria-label="Group" className="rounded px-2 py-1 text-sm text-white border w-44" style={inpStyle} value={c.group} onChange={e => edit(i, { group: e.target.value })}>
                   {groups.map(g => <option key={g}>{g}</option>)}
                 </select>

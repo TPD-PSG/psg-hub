@@ -2,7 +2,8 @@
 // look (light blue band, PSG logo): what it covers, the numbered sequence with who does each step, the
 // RAs it follows, PPE, equipment and tickets, and the sign-off. Footer on every page.
 import jsPDF from "jspdf";
-import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
+import { autoTable, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
+import { drawBandLogos, showLogoAsset } from "@/lib/hsPdfLogo";
 import type { MsDetail } from "@/lib/hsShowMs";
 
 const W = 210, H = 297, M = 12;
@@ -10,9 +11,10 @@ const BLUE: [number, number, number] = [31, 78, 160];
 const dmy = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("en-GB") : "");
 
 /** `into`: draw it on new pages at the end of another document (the whole show pack). */
-export async function buildMsPdf(d: MsDetail, show: string, into?: { doc: jsPDF; logo: LogoAsset }): Promise<jsPDF> {
+export async function buildMsPdf(d: MsDetail, show: string, into?: { doc: jsPDF; logo: LogoAsset; showLogo?: LogoAsset }): Promise<jsPDF> {
   const { ms } = d;
   const logo = into ? into.logo : await fetchLogoAsset();
+  const showLogo = into ? into.showLogo ?? null : await showLogoAsset(d.showLogoUrl);
   const doc = into?.doc ?? pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
   if (into) doc.addPage("a4", "portrait");
   const first = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
@@ -20,7 +22,7 @@ export async function buildMsPdf(d: MsDetail, show: string, into?: { doc: jsPDF;
     doc.setFillColor(197, 217, 241); doc.rect(0, 0, W, 18, "F");
     doc.setTextColor(20, 30, 60); doc.setFont("helvetica", "bolditalic"); doc.setFontSize(14); doc.text(show, M, 9);
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("Production Solutions Group", M, 14.5);
-    if (logo) { const h = 13, w = Math.min(40, (logo.w / logo.h) * h); drawPsgLogo(doc, logo, W - M - w, 2.5, w, w / (logo.w / logo.h)); }
+    drawBandLogos(doc, logo, showLogo, W - M, 2.5, 13, 40);
     doc.setTextColor(0, 0, 0);
   };
   header();

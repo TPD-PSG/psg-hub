@@ -108,7 +108,7 @@ export async function packExport(packId: number, userId: number, role: string, t
   const pack = await prisma.hsShowPack.findUnique({
     where: { id: packId },
     select: { id: true, productionId: true, consultant: true, competentName: true, competentQual: true, writtenName: true, writtenAt: true, reviewedName: true, reviewedAt: true, counterName: true, counterSignature: true, counterAt: true, highAgreed: true,
-      production: { select: { name: true } }, company: { select: { name: true } },
+      production: { select: { name: true, logoUrl: true } }, company: { select: { name: true } },
       ras: { where: { status: { not: "archived" } }, select: { id: true, ref: true, phase: true } },
       methods: { orderBy: { number: "asc" }, select: { id: true } },
       cpps: { orderBy: { id: "asc" }, select: { id: true, tourStopId: true } },
@@ -126,6 +126,7 @@ export async function packExport(packId: number, userId: number, role: string, t
     packVenues(pack),
   ]);
   return {
+    showLogoUrl: pack.production.logoUrl,
     pack: { id: pack.id, show: pack.production.name, company: pack.company.name, consultant: pack.consultant, competentName: pack.competentName, competentQual: pack.competentQual,
       writtenName: pack.writtenName, writtenAt: pack.writtenAt?.toISOString() ?? null, reviewedName: pack.reviewedName, reviewedAt: pack.reviewedAt?.toISOString() ?? null,
       counterName: pack.counterName, counterSignature: pack.counterSignature, counterAt: pack.counterAt?.toISOString() ?? null, highAgreed: pack.highAgreed, status: packStatus(pack) },

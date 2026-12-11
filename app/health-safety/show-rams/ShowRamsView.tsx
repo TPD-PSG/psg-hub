@@ -137,10 +137,41 @@ function AddToShow({ data, lib, onClose }: { data: ShowRamsPage; lib: ShowRamsPa
     </Modal>
   );
 }
+function NewLibraryMs({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [phases, setPhases] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    if (!title.trim()) return alertDialog("What's the activity?");
+    setBusy(true);
+    const j = await send("/api/hs/ms-library", "POST", { title, phases });
+    setBusy(false);
+    if (j) router.push(`/health-safety/method-statements/library/${j.id}`);
+  }
+  return (
+    <Modal title="Add a method statement to the library" onClose={onClose}>
+      <div className="space-y-3">
+        <label className="block text-xs font-semibold" style={muted}>Activity
+          <input className={field + " mt-1"} style={fieldStyle} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Get-in and fit-up" />
+        </label>
+        <label className="block text-xs font-semibold" style={muted}>Usually used in
+          <input className={field + " mt-1"} style={fieldStyle} value={phases} onChange={e => setPhases(e.target.value)} placeholder="e.g. Get-in, get-out" />
+        </label>
+        <p className="text-xs m-0" style={muted}>Next you write the steps, PPE and equipment. Shows tick it to copy it into their pack.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
+          <button type="button" onClick={go} disabled={busy} className="px-3 py-1.5 text-sm font-bold" style={primary}>{busy ? "Adding…" : "Add and write it"}</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
 export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
   const [newPack, setNewPack] = useState(false);
   const [newLib, setNewLib] = useState(false);
+  const [newMsLib, setNewMsLib] = useState(false);
   const [importing, setImporting] = useState(false);
   const router = useRouter();
   const [adding, setAdding] = useState<ShowRamsPage["library"][number] | null>(null);
@@ -185,7 +216,7 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
               <h3 id="lib-h" className="text-sm font-bold text-white m-0">Library of show risk assessments</h3>
               <p className="text-xs m-0 mt-1" style={muted}>Written once in the group layout, reviewed by the competent person, then copied into a show and changed for it.</p>
             </div>
-            {data.me.editLibrary && <button type="button" onClick={() => setImporting(true)} className="px-3 py-1 text-xs font-bold" style={outline}>Import from Excel</button>}
+            {data.me.editLibrary && <button type="button" onClick={() => setImporting(true)} className="px-3 py-1 text-xs font-bold" style={outline}>Import Excel or PDF</button>}
             {data.me.editLibrary && <button type="button" onClick={() => setNewLib(true)} className="px-3 py-1 text-xs font-bold" style={outline}>+ Library RA</button>}
           </div>
           <div className="overflow-x-auto">
@@ -207,6 +238,23 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
         </section>
 
         <div className="space-y-5">
+          <section className="rounded-lg border p-4" style={card} aria-labelledby="mslib-h">
+            <div className="flex items-start gap-2 mb-2">
+              <h3 id="mslib-h" className="text-sm font-bold text-white m-0 mr-auto">Library of method statements</h3>
+              {data.me.editLibrary && <button type="button" onClick={() => setNewMsLib(true)} className="px-2 py-1 text-xs font-bold whitespace-nowrap" style={outline}>+ Library MS</button>}
+            </div>
+            <p className="text-xs m-0 mb-2" style={muted}>Ticked on a show&apos;s H&amp;S tab to copy them in, then changed for the show.</p>
+            {data.msLibrary.length === 0 ? <p className="text-sm m-0" style={muted}>None yet.{data.me.editLibrary ? " Add one, or save a show's method statement to the library." : ""}</p> : (
+              <ul className="m-0 p-0 list-none">
+                {data.msLibrary.map(l => (
+                  <li key={l.id} className="py-1.5 border-t first:border-t-0 text-sm" style={{ borderColor: "var(--psg-card-border)" }}>
+                    <Link href={`/health-safety/method-statements/library/${l.id}`} className="text-white hover:underline">{l.title}</Link>
+                    {(l.phases || l.summary) && <span className="block text-xs" style={muted}>{[l.phases, l.summary].filter(Boolean).join(" · ")}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
           <section className="rounded-lg border p-4" style={card} aria-labelledby="sign-h">
             <h3 id="sign-h" className="text-sm font-bold text-white m-0 mb-2">Who can sign</h3>
             <dl className="text-sm m-0 space-y-2">
@@ -229,6 +277,7 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
 
       {newPack && <NewPack data={data} onClose={() => setNewPack(false)} />}
       {newLib && <NewLibraryRa onClose={() => setNewLib(false)} />}
+      {newMsLib && <NewLibraryMs onClose={() => setNewMsLib(false)} />}
       {importing && <RaImportExcel target="library" onClose={() => setImporting(false)} onDone={() => router.refresh()} />}
       {adding && <AddToShow data={data} lib={adding} onClose={() => setAdding(null)} />}
     </div>

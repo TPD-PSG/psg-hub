@@ -7331,6 +7331,7 @@ model HsMethodStatement {
   counterSignature String?
   counterAt        DateTime?
   createdById      Int?
+  fromLibraryId    Int? // the library method statement it was copied from (11 Dec)
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
@@ -7624,4 +7625,38 @@ model RecSageImport {
   data       String
   summary    String?
   importedAt DateTime?
+}
+
+// ── Group H&S import (11 Dec 2026): a PDF of risk assessments being read by the AI reader ──────────────
+// The read runs after the upload returns (long RAMS files take more than a minute); the page asks for it
+// until it's done, then the person checks what was read before anything is saved.
+model HsImportRead {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  fileName  String
+  status    String   @default("reading") // reading | done | failed
+  result    String? // JSON: the risk assessments read, for the check screen
+  error     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// Group H&S (11 Dec 2026): the library of method statements, written once (admins and PSG's H&S leads),
+// then ticked and copied into a show's pack, where the copy is changed for the show and signed off.
+model HsMsLibrary {
+  id          Int      @id @default(autoincrement())
+  title       String // the activity, e.g. Get-in and fit-up
+  summary     String?
+  phases      String? // when it's usually used, e.g. Get-in, get-out
+  steps       String   @default("[]") // JSON [{title, detail, who}]
+  ppe         String?
+  equipment   String?
+  tickets     String?
+  archived    Boolean  @default(false)
+  createdById Int?
+  updatedName String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

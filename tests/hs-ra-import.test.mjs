@@ -1,11 +1,12 @@
 import ExcelJS from "exceljs";
 import { BASE, run } from "./lib.mjs";
-import { blankish, cleanImported, guessPhase, importProblems, refFromNumber, splitNumber } from "../lib/hsRaImportCore.ts";
+import { PDF_MAX_PAGES, blankish, cleanImported, fromAiAnswer, guessPhase, importProblems, refFromNumber, splitNumber } from "../lib/hsRaImportCore.ts";
 import { readRaWorkbook } from "../lib/hsRaXlsx.ts";
 
 // Group H&S import (11 Dec 2026): risk assessments from PSG's Excel RAMS workbook, one sheet each, to the
 // register, a show's H&S pack or the library of show RAs. The workbook is built here in PSG's layout.
-// Own test data ("ZZ RI"), removed at the end.
+// Part 2: PDFs read by the AI reader in the background. The AI is never called here: only the rules for
+// its answer, PDFs refused before reading, and reads already stored. Own test data ("ZZ RI"), removed at the end.
 
 /** One sheet in PSG's template layout. */
 function sheet(wb, name, { title, location, desc, hazards, by, position, date }) {
@@ -79,7 +80,24 @@ export default () => run("hs-ra-import", async ({ db, users, login, results }) =
   let threw = false; try { await readRaWorkbook(Buffer.from("not a workbook")); } catch { threw = true; }
   ok(threw, "something that isn't Excel is refused");
 
+  // ── Part 2: what the AI reader sends back ──
+  const ai = fromAiAnswer({ isRiskAssessment: true, note: "Pages 1–2 are a cover and contents", ras: [
+    { pages: "3–4", number: "4.1", title: "ZZ RI Fight scenes", location: "PM NAME", description: "Stage combat in Act 2",
+      affected: { employees: true, contractors: null, public: false, visitors: null, pregnant: null, young: null },
+      hazards: [{ hazard: "Strikes landing", effects: "Bruising", likelihood: 3, severity: 7, controls: "• Fight call before each show\n• Fight captain", furtherAction: null, revisedLikelihood: 1, revisedSeverity: 3 }],
+      assessedName: "PM NAME", assessedPosition: "Fight director", assessedDate: "2026-10-02" },
+    { pages: null, number: null, title: "", location: null, description: null, affected: {}, hazards: [], assessedName: null, assessedPosition: null, assessedDate: "2 Oct" },
+  ] });
+  const r1 = ai.ras[0];
+  ok(ai.ras.length === 1 && ai.note.startsWith("Pages 1–2"), "the reader's note is kept; an entry with no title is dropped");
+  ok(r1.source === "PDF pages 3–4" && r1.number === "4.1" && r1.location === null && r1.assessedName === null && r1.assessedPosition === "Fight director" && r1.assessedAt?.startsWith("2026-10-02"), "pages shown as the source; placeholders stay blank");
+  ok(r1.hazards[0].severity === null && r1.hazards[0].likelihood === 3 && r1.hazards[0].controls === "• Fight call before each show\n• Fight captain", "a score off the 1–5 scale is dropped, not changed; controls one a line");
+  ok(r1.affected.employees === true && r1.affected.public === false && !("contractors" in r1.affected), "who is affected only where the PDF says");
+  ok(fromAiAnswer({ isRiskAssessment: false, note: null, ras: [{ title: "X", hazards: [{ hazard: "Y" }] }] }).ras.length === 0 && fromAiAnswer("rubbish").ras.length === 0, "not a risk assessment, nothing comes in");
+  ok(PDF_MAX_PAGES === 60, "PDFs up to 60 pages");
+
   const made = { prod: null };
+  let sv;
   try {
     const a = await login(admin.email), m = await login(member.email), f = await login(free.email);
     const up = (who, name, body, type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") => { const fd = new FormData(); fd.set("file", new File([body], name, { type })); return fetch(BASE + "/api/hs/ras/import/read", { method: "POST", body: fd, headers: { cookie: who.cookie } }); };
@@ -90,12 +108,28 @@ export default () => run("hs-ra-import", async ({ db, users, login, results }) =
     const rd = await json(r);
     ok(r.status === 200 && rd.ras.length === 2 && rd.ras[1].phase === "get_in" && rd.ras[0].phase === "performances" && rd.ras[1].problems.length === 1 && rd.fileName === "ZZ RI RAMS.xlsx", "the check screen gets what was read, a phase guess and any problems");
 
+    // PDFs: refused before the AI reader is ever asked
+    ok((await up(a, "zz.pdf", Buffer.from("hello"), "application/pdf")).status === 400, "a file called .pdf that isn't a PDF is refused");
+    r = await up(a, "zz.pdf", Buffer.from("%PDF-1.4\nnot really a pdf"), "application/pdf");
+    ok(r.status === 400 && (await json(r)).error.includes("doesn't open"), "a PDF that doesn't open is refused");
+    const done = await db.hsImportRead.create({ data: { userId: admin.id, fileName: "ZZ RI Fight RA.pdf", status: "done", result: JSON.stringify(ai) } });
+    const stale = await db.hsImportRead.create({ data: { userId: admin.id, fileName: "ZZ RI stuck.pdf", createdAt: new Date(Date.now() - 20 * 60_000) } });
+    const failed = await db.hsImportRead.create({ data: { userId: admin.id, fileName: "ZZ RI bad.pdf", status: "failed", error: "Claude declined to process this document." } });
+    const reading = await db.hsImportRead.create({ data: { userId: admin.id, fileName: "ZZ RI reading.pdf" } });
+    const pr = await json(await a(`/api/hs/ras/import/read?readId=${done.id}`));
+    ok(pr.status === "done" && pr.fromPdf === true && pr.fileName === "ZZ RI Fight RA.pdf" && pr.ras.length === 1 && pr.ras[0].phase === "rehearsals" && pr.ras[0].problems.length === 1 && pr.note.startsWith("Pages"), "a finished read comes back for the check screen, with a phase guess and problems");
+    ok((await json(await a(`/api/hs/ras/import/read?readId=${reading.id}`))).status === "reading" && (await json(await a(`/api/hs/ras/import/read?readId=${stale.id}`))).status === "failed" && (await json(await a(`/api/hs/ras/import/read?readId=${failed.id}`))).error.includes("declined"), "still reading, stuck for 15 minutes (given up), or failed with why");
+    ok((await m(`/api/hs/ras/import/read?readId=${done.id}`)).status === 404 && (await f(`/api/hs/ras/import/read?readId=${done.id}`)).status === 403, "only the person who started a read sees it");
+    sv = await json(await send(a, "/api/hs/ras/import/save", { target: "register", companyId: (await db.hsCompany.findFirst({ where: { code: "PSG" } })).id, fileName: pr.fileName, ras: pr.ras }));
+    const fromPdf = await db.hsRiskAssessment.findUnique({ where: { id: sv.results[0].id }, include: { hazards: true } });
+    ok(sv.added === 1 && fromPdf.importedFrom === "ZZ RI Fight RA.pdf › PDF pages 3–4" && fromPdf.status === "draft" && fromPdf.hazards[0].severity === 0, "what was read from a PDF is saved the same way, as a draft with the missing score left to fill in");
+
     // To the register
     const psg = await db.hsCompany.findFirst({ where: { code: "PSG" } });
     ok((await send(m, "/api/hs/ras/import/save", { target: "register", companyId: psg.id, fileName: "ZZ RI RAMS.xlsx", ras: rd.ras })).status === 403, "only admins and the H&S leads import to the register");
     ok((await send(a, "/api/hs/ras/import/save", { target: "nowhere", ras: rd.ras })).status === 400 && (await send(a, "/api/hs/ras/import/save", { target: "register", companyId: psg.id, ras: [] })).status === 400, "where they go and what's ticked are checked");
     r = await send(a, "/api/hs/ras/import/save", { target: "register", companyId: psg.id, fileName: "ZZ RI RAMS.xlsx", ras: rd.ras });
-    let sv = await json(r);
+    sv = await json(r);
     ok(r.status === 200 && sv.added === 2, "both added to the register");
     const reg1 = await db.hsRiskAssessment.findUnique({ where: { id: sv.results[0].id }, include: { hazards: { orderBy: { sortOrder: "asc" } } } });
     const reg2 = await db.hsRiskAssessment.findUnique({ where: { id: sv.results[1].id } });
@@ -124,8 +158,49 @@ export default () => run("hs-ra-import", async ({ db, users, login, results }) =
     ok((await json(await send(m, "/api/hs/ras/import/save", { target: "pack", packId, ras: rd.ras }))).added === 0, "not twice");
     const d = await json(await m(`/api/productions/${made.prod.id}/hs-pack`));
     ok(d.counts?.ras === 2, "the pack shows them");
+
+    // Several library RAs ticked and copied in at once (11 Dec)
+    const libA = await db.hsRiskAssessment.create({ data: { companyId: psg.id, library: true, libraryPhases: "Tech, show", ref: "LIB 96.01", title: "ZZ RI Lib haze", status: "current", hazards: { create: [{ sortOrder: 1, hazard: "Haze", likelihood: 3, severity: 3 }] } } });
+    const libB = await db.hsRiskAssessment.create({ data: { companyId: psg.id, library: true, ref: "LIB 96.02", title: "ZZ RI Lib ladders", status: "draft", hazards: { create: [{ sortOrder: 1, hazard: "Falls", likelihood: 3, severity: 4 }] } } });
+    ok((await send(m, `/api/hs/show-packs/${packId}/ras`, { items: [] })).status === 400 && (await send(m, `/api/hs/show-packs/${packId}/ras`, { items: [{ libraryId: libA.id, phase: "nope" }] })).status === 400, "ticked ones need a phase each");
+    r = await send(m, `/api/hs/show-packs/${packId}/ras`, { items: [{ libraryId: libA.id, phase: "tech" }, { libraryId: libB.id, phase: "get_out" }] });
+    const many = await json(r);
+    const copies = await db.hsRiskAssessment.findMany({ where: { id: { in: many.ids ?? [] } } });
+    ok(r.status === 201 && many.added === 2 && copies.some(x => x.fromLibraryId === libA.id && x.phase === "tech" && x.ref === `SP${packId} 3.02`) && copies.some(x => x.fromLibraryId === libB.id && x.phase === "get_out" && x.status === "draft"), "two library RAs copied in at once, each in its own phase");
+    const d2 = await json(await m(`/api/productions/${made.prod.id}/hs-pack`));
+    ok(d2.library.find(l => l.id === libA.id)?.inPack === true && d2.counts.ras === 4, "the library list marks them as already in this show");
+
+    // The show's logo goes on its H&S exports (11 Dec)
+    await db.production.update({ where: { id: made.prod.id }, data: { logoUrl: "/production-logos/zz-ri.png" } });
+    const ex = await json(await m(`/api/hs/show-packs/${packId}/export?venue=all`));
+    ok(ex.showLogoUrl === "/production-logos/zz-ri.png" && ex.ras[0]?.showLogoUrl === "/production-logos/zz-ri.png", "the whole pack and each show RA carry the show's logo for the PDF");
+
+    // The library of method statements (11 Dec): written once, ticked into shows
+    ok((await send(m, "/api/hs/ms-library", { title: "ZZ RI MS nope" })).status === 403, "only admins and H&S leads add to the MS library");
+    r = await send(a, "/api/hs/ms-library", { title: "ZZ RI MS Get-in", phases: "Get-in", steps: [{ title: "Unload", detail: "Tail-lift, two people", who: "Crew chief" }, { title: "", detail: "", who: "" }], ppe: "Boots, gloves" });
+    const msLib = await json(r);
+    ok(r.status === 201 && msLib.id > 0, "an admin adds one");
+    ok((await a(`/api/hs/ms-library/${msLib.id}`, { method: "PUT", body: JSON.stringify({ title: "ZZ RI MS Get-in and fit-up", phases: "Get-in", steps: [{ title: "Unload", detail: "Tail-lift", who: "Crew chief" }, { title: "Fit-up", detail: "Flats then trucks", who: "Production carpenter" }], ppe: "Boots, gloves" }) })).status === 200, "and changes it");
+    const mlist = await json(await m("/api/hs/ms-library"));
+    ok(mlist.edit === false && mlist.library.some(l => l.id === msLib.id && l.steps === 2), "staff see the library (blank steps dropped), read-only");
+    ok((await m(`/api/hs/ms-library/${msLib.id}`, { method: "PUT", body: JSON.stringify({ title: "x" }) })).status === 403, "and can't change it");
+    const msLib2 = await db.hsMsLibrary.create({ data: { title: "ZZ RI MS Get-out", steps: "[]" } });
+    ok((await send(m, `/api/hs/show-packs/${packId}/methods`, { libraryIds: [] })).status === 400, "ticking none is refused");
+    r = await send(m, `/api/hs/show-packs/${packId}/methods`, { libraryIds: [msLib.id, msLib2.id] });
+    const msCopy = await json(r);
+    const msRows = await db.hsMethodStatement.findMany({ where: { id: { in: msCopy.ids ?? [] } }, orderBy: { number: "asc" } });
+    ok(r.status === 201 && msCopy.added === 2 && msRows[0].fromLibraryId === msLib.id && msRows[0].title === "ZZ RI MS Get-in and fit-up" && JSON.parse(msRows[0].steps).length === 2 && msRows[0].ppe === "Boots, gloves" && msRows[0].raIds === "[]" && msRows[1].number === msRows[0].number + 1 && !msRows[0].writtenAt, "the show's team ticks two and they're copied in as drafts, numbered on");
+    const d3 = await json(await m(`/api/productions/${made.prod.id}/hs-pack`));
+    ok(d3.msLibrary.find(l => l.id === msLib.id)?.inPack === true && d3.methods.length === 2, "the pack's library list marks them as already in this show");
+    ok((await send(m, `/api/hs/method-statements/${msRows[1].id}/to-library`, {})).status === 403, "only admins and H&S leads save a show's MS to the library");
+    r = await send(a, `/api/hs/method-statements/${msRows[0].id}/to-library`, {});
+    const back = await db.hsMsLibrary.findUnique({ where: { id: (await json(r)).id ?? 0 } });
+    ok(r.status === 201 && back?.title === "ZZ RI MS Get-in and fit-up" && JSON.parse(back.steps).length === 2, "an admin saves a show's method statement to the library");
+    ok((await a(`/api/hs/ms-library/${msLib.id}`, { method: "DELETE" })).status === 200 && (await m(`/api/hs/ms-library/${msLib.id}`)).status === 404 && (await db.hsMethodStatement.count({ where: { fromLibraryId: msLib.id } })) === 1, "taking it out of the library leaves the show's copy");
   } finally {
     if (made.prod) await db.production.delete({ where: { id: made.prod.id } }).catch(() => {});
     await db.hsRiskAssessment.deleteMany({ where: { title: { startsWith: "ZZ RI" } } }).catch(() => {});
+    await db.hsImportRead.deleteMany({ where: { fileName: { startsWith: "ZZ RI" } } }).catch(() => {});
+    await db.hsMsLibrary.deleteMany({ where: { title: { startsWith: "ZZ RI" } } }).catch(() => {});
   }
 });

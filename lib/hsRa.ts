@@ -49,7 +49,7 @@ export async function raDetail(id: number, userId: number, role: string) {
       // Stage 6: incidents that reopened it (newest first)
       incidents: { orderBy: { occurredAt: "desc" }, take: 20, select: { id: true, year: true, number: true, kind: true, occurredAt: true, productionId: true, hsCompanyId: true, entity: { select: { slug: true } } } },
       // Stage 7: the show pack it's in (show RAs are written by the show's team)
-      pack: { select: { id: true, productionId: true, production: { select: { name: true } } } } },
+      pack: { select: { id: true, productionId: true, production: { select: { name: true, logoUrl: true } } } } },
   });
   if (!ra) return null;
   const [access, bands, profile] = await Promise.all([
@@ -63,6 +63,7 @@ export async function raDetail(id: number, userId: number, role: string) {
   return {
     ra: { ...ra, affected: parseAffected(ra.affected) },
     bands,
+    showLogoUrl: ra.pack?.production.logoUrl ?? null,
     footer: { legalName: profile?.legalName ?? null, companyNumber: profile?.companyNumber ?? null },
     me: { id: userId, name: me?.name ?? "", admin: access.admin, edit, reader: ra.readers.find(r => r.userId === userId) ?? null },
     staff: staff?.map(u => ({ id: u.id, name: u.name || u.email })) ?? null,

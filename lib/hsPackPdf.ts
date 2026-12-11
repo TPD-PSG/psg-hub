@@ -5,7 +5,8 @@
 // page gives where each starts in the whole file. Sending to a venue uses the same file with only that
 // venue's plan.
 import jsPDF from "jspdf";
-import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe } from "@/lib/exports";
+import { autoTable, fetchLogoAsset, pdfSafe } from "@/lib/exports";
+import { drawBandLogos, showLogoAsset } from "@/lib/hsPdfLogo";
 import { buildRaPdf } from "@/lib/hsRaPdf";
 import { buildMsPdf } from "@/lib/hsMsPdf";
 import { buildCppPdf } from "@/lib/hsCppPdf";
@@ -19,14 +20,14 @@ const pageCount = (doc: jsPDF) => (doc.internal as typeof doc.internal & { getNu
 
 export async function buildPackPdf(x: PackExport, opts: { readList?: boolean } = {}): Promise<jsPDF> {
   const p = x.pack;
-  const logo = await fetchLogoAsset();
+  const [logo, showLogo] = await Promise.all([fetchLogoAsset(), showLogoAsset(x.showLogoUrl)]);
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
   const lastY = () => (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 40;
   const band = () => {
     doc.setFillColor(197, 217, 241); doc.rect(0, 0, W, 18, "F");
     doc.setTextColor(20, 30, 60); doc.setFont("helvetica", "bolditalic"); doc.setFontSize(14); doc.text(p.show, M, 9);
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("Production Solutions Group", M, 14.5);
-    if (logo) { const h = 13, w = Math.min(40, (logo.w / logo.h) * h); drawPsgLogo(doc, logo, W - M - w, 2.5, w, w / (logo.w / logo.h)); }
+    drawBandLogos(doc, logo, showLogo, W - M, 2.5, 13, 40);
     doc.setTextColor(0, 0, 0);
   };
   const base = { theme: "grid" as const, margin: { left: M, right: M, top: 26, bottom: 16 }, rowPageBreak: "avoid" as const, styles: { fontSize: 9, cellPadding: 2, lineColor: [150, 150, 160] as [number, number, number], lineWidth: 0.2, textColor: [0, 0, 0] as [number, number, number] }, headStyles: { fillColor: [237, 241, 249] as [number, number, number], textColor: [0, 0, 0] as [number, number, number], fontStyle: "bold" as const } };
@@ -67,11 +68,11 @@ export async function buildPackPdf(x: PackExport, opts: { readList?: boolean } =
     const ras = x.ras.filter(r => r.ra.phase === ph.key);
     if (!ras.length) continue;
     const at = startOf();
-    for (const r of ras) await buildRaPdf(r, { doc, logo });
+    for (const r of ras) await buildRaPdf(r, { doc, logo, showLogo });
     parts.push({ what: `Risk assessments, ${ph.label.toLowerCase()}: ${ras.map(r => r.ra.ref).join(", ")}`, page: at });
   }
-  for (const m of x.methods) { const at = startOf(); await buildMsPdf(m, p.show, { doc, logo }); parts.push({ what: `Method statement ${m.ms.number}: ${m.ms.title}`, page: at }); }
-  for (const c of x.cpps) { const at = startOf(); await buildCppPdf(c, { doc, logo }); parts.push({ what: `Construction Phase Plan: ${c.cpp.venueName} (version ${c.cpp.version})`, page: at }); }
+  for (const m of x.methods) { const at = startOf(); await buildMsPdf(m, p.show, { doc, logo, showLogo }); parts.push({ what: `Method statement ${m.ms.number}: ${m.ms.title}`, page: at }); }
+  for (const c of x.cpps) { const at = startOf(); await buildCppPdf(c, { doc, logo, showLogo }); parts.push({ what: `Construction Phase Plan: ${c.cpp.venueName} (version ${c.cpp.version})`, page: at }); }
 
   const own = [1, contentsPage];
   if (opts.readList) {

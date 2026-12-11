@@ -7,11 +7,12 @@ import { hsAccess } from "@/lib/hsPolicy";
 import { canEdit } from "@/lib/hsRa";
 import { resetPackSignoff } from "@/lib/hsShow";
 import { msProblems, packStatus, readIds, readSteps, shortRef } from "@/lib/hsShowCore";
+import { psgHsCompany } from "@/lib/hsShow";
 
 export async function msDetail(id: number, userId: number, role: string) {
   const ms = await prisma.hsMethodStatement.findUnique({
     where: { id },
-    include: { pack: { select: { id: true, companyId: true, productionId: true, competentUserId: true, competentName: true, competentQual: true, production: { select: { name: true } }, company: { select: { name: true } }, ras: { where: { status: { not: "archived" } }, orderBy: { ref: "asc" }, select: { id: true, ref: true, title: true, phase: true } } } } },
+    include: { pack: { select: { id: true, companyId: true, productionId: true, competentUserId: true, competentName: true, competentQual: true, production: { select: { name: true, logoUrl: true } }, company: { select: { name: true } }, ras: { where: { status: { not: "archived" } }, orderBy: { ref: "asc" }, select: { id: true, ref: true, title: true, phase: true } } } } },
   });
   if (!ms) return null;
   const access = await hsAccess(userId, role);
@@ -20,9 +21,10 @@ export async function msDetail(id: number, userId: number, role: string) {
   const { counterSignature, ...rest } = ms;
   return {
     ms: { ...rest, steps, raIds, status: packStatus(ms), signedWithSignature: !!counterSignature },
+    showLogoUrl: ms.pack.production.logoUrl,
     ras: ms.pack.ras.map(r => ({ id: r.id, ref: r.ref, short: shortRef(r.ref), title: r.title, phase: r.phase })),
     problems: msProblems({ title: ms.title, steps, raIds, ppe: ms.ppe }),
-    me: { id: userId, admin: access.admin, hsEditor, review: hsEditor || ms.pack.competentUserId === userId },
+    me: { id: userId, admin: access.admin, hsEditor, review: hsEditor || ms.pack.competentUserId === userId, editLibrary: canEdit(access, (await psgHsCompany())?.id ?? 0) },
   };
 }
 export type MsDetail = NonNullable<Awaited<ReturnType<typeof msDetail>>>;

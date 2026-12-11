@@ -54,4 +54,12 @@ Things the Hub can't do for you. Tick them off as you go.
 ## After the Excel import (risk assessments from PSG's RAMS workbooks)
 - [ ] Import GENERIC PRODUCTION RAs (Projects › 2. PSG PROD MANAGEMENT TEMPLATE DOCS › 2026 NEW MASTER SHEETS) into the library of show RAs, then have the competent person read each one through. They arrive as drafts with the workbook's placeholders (PM NAME, ROLE) left blank.
 - [ ] Some workbook hazards have no scores (for example 2.4 Counterweight Flying Systems and 2.8 First Aid). The import flags them; fill them in before signing.
-- [ ] Still to come: PDF risk assessments read by the AI reader, and training records. Send an example of how training records are kept now (a spreadsheet, or certificate PDFs) so the import can match it.
+- [ ] Still to come: training records. Send an example of how training records are kept now (a spreadsheet, or certificate PDFs) so the import can match it.
+
+## After the PDF import (risk assessments read by the AI reader)
+- [ ] The AI reader needs ANTHROPIC_API_KEY on the live site (Railway › Variables). It's already used by other Hub AI features, so it should be there. If it isn't, the import says "The PDF reader isn't set up".
+- [ ] Try one real PDF risk assessment on the live site (for example a venue's or a supplier's RA) and check what the reader took out against the PDF before saving. It only fills in what the PDF says; anything missing is flagged for you to fill in.
+
+## After the method statement library and show logos (11 Dec)
+- [ ] Add PSG's usual method statements to the library (Health & Safety › Show RAMS and CPPs › Library of method statements, "+ Library MS"), for example get-in and fit-up, get-out, flying and focus. Or open a good one on a show and use "Save to library".
+- [ ] Give each production a logo (on the production's page) so its H&S PDFs carry it. Without one, the PDFs show only PSG's logo as before.

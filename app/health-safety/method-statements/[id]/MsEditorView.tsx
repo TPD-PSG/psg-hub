@@ -28,7 +28,7 @@ async function send(url: string, method: string, body?: unknown) {
   return j;
 }
 
-function StepRow({ s, i, last, onChange, onMove, onRemove }: { s: MsStep; i: number; last: boolean; onChange: (s: MsStep) => void; onMove: (d: -1 | 1) => void; onRemove: () => void }) {
+export function StepRow({ s, i, last, onChange, onMove, onRemove }: { s: MsStep; i: number; last: boolean; onChange: (s: MsStep) => void; onMove: (d: -1 | 1) => void; onRemove: () => void }) {
   return (
     <li className="flex gap-3 py-3 border-t first:border-t-0" style={{ borderColor: "var(--psg-card-border)" }}>
       <span className="w-6 h-6 shrink-0 rounded-full grid place-items-center text-xs font-bold mt-1" style={primary}>{i + 1}</span>
@@ -126,6 +126,12 @@ export default function MsEditorView({ data }: { data: MsDetail }) {
     if (!await confirmDialog(`Remove MS ${m.number} ${m.title}? This can't be undone.`)) return;
     if (await send(`/api/hs/method-statements/${m.id}`, "DELETE")) router.push(back);
   }
+  async function toLibrary() {
+    if (dirty) return alertDialog("Save your changes first");
+    if (!await confirmDialog(`Save "${m.title}" to the library of method statements? Its steps, PPE, equipment and tickets go in; the links to this show's RAs and its sign-off don't.`)) return;
+    const j = await send(`/api/hs/method-statements/${m.id}/to-library`, "POST");
+    if (j) router.push(`/health-safety/method-statements/library/${j.id}`);
+  }
   async function pdf() {
     const { buildMsPdf } = await import("@/lib/hsMsPdf");
     const doc = await buildMsPdf({ ...data, ms: { ...m, ...f, summary: f.summary || null, ppe: f.ppe || null, equipment: f.equipment || null, tickets: f.tickets || null } }, m.pack.production.name);
@@ -140,6 +146,7 @@ export default function MsEditorView({ data }: { data: MsDetail }) {
           <h2 className="text-xl font-bold text-white m-0 mt-1">Method statement · {f.title || "Untitled"}</h2>
           <p className="text-sm m-0 mt-1" style={muted}>{m.pack.production.name} · MS {m.number} · <span className="text-xs font-bold px-2 py-0.5" style={m.status === "signed" ? good : m.status === "draft" ? draft : wait}>{PACK_STATUS_LABEL[m.status]}</span></p>
         </div>
+        {data.me.editLibrary && <button type="button" onClick={toLibrary} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Save to library</button>}
         <button type="button" onClick={pdf} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Export PDF</button>
         <button type="button" onClick={save} disabled={busy || !dirty} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Saving…" : dirty ? "Save" : "Saved"}</button>
       </div>

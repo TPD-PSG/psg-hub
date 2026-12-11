@@ -98,3 +98,38 @@ export function importProblems(ra: ImportedRa): string[] {
 
 export const isTarget = (v: unknown): v is ImportTarget => v === "register" || v === "pack" || v === "library";
 export const phaseOrGuess = (v: unknown, title: string): PhaseKey => (isPhase(v) ? v : guessPhase(title));
+
+// ── Part 2: PDFs read by the AI reader ──
+export const PDF_MAX_BYTES = 20 * 1024 * 1024;
+export const PDF_MAX_PAGES = 60;
+
+/** What the AI reader sends back for each risk assessment in a PDF (nulls where the PDF doesn't say). */
+export type AiRa = {
+  pages: string | null; number: string | null; title: string | null; location: string | null; description: string | null;
+  affected: { employees: boolean | null; contractors: boolean | null; public: boolean | null; visitors: boolean | null; pregnant: boolean | null; young: boolean | null };
+  hazards: { hazard: string | null; effects: string | null; likelihood: number | null; severity: number | null; controls: string | null; furtherAction: string | null; revisedLikelihood: number | null; revisedSeverity: number | null }[];
+  assessedName: string | null; assessedPosition: string | null; assessedDate: string | null;
+};
+export type AiAnswer = { isRiskAssessment: boolean; note: string | null; ras: AiRa[] };
+
+/** The AI's answer as risk assessments for the check screen: only well-formed ones, blanks left blank. */
+export function fromAiAnswer(a: unknown): { ras: ImportedRa[]; note: string | null } {
+  const o = (a && typeof a === "object" ? a : {}) as Partial<AiAnswer>;
+  const note = typeof o.note === "string" && o.note.trim() ? o.note.trim().slice(0, 600) : null;
+  if (o.isRiskAssessment === false) return { ras: [], note: note ?? "This PDF doesn't look like a risk assessment" };
+  const ras: ImportedRa[] = [];
+  for (const r of Array.isArray(o.ras) ? o.ras.slice(0, 120) : []) {
+    if (!r || typeof r !== "object") continue;
+    const affected: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(r.affected ?? {})) if (typeof v === "boolean") affected[k] = v;
+    const date = typeof r.assessedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.assessedDate) ? `${r.assessedDate}T12:00:00.000Z` : null;
+    const clean = cleanImported({
+      source: r.pages ? `PDF page${/[-–,]/.test(r.pages) ? "s" : ""} ${r.pages}` : "PDF", number: r.number, title: r.title,
+      location: blankish(r.location), description: blankish(r.description), affected,
+      hazards: (r.hazards ?? []).map(h => ({ ...h, hazard: blankish(h?.hazard), effects: blankish(h?.effects), controls: blankish(h?.controls), furtherAction: blankish(h?.furtherAction) })),
+      assessedName: blankish(r.assessedName), assessedPosition: blankish(r.assessedPosition), assessedAt: date,
+    });
+    if (clean) ras.push(clean);
+  }
+  return { ras, note };
+}

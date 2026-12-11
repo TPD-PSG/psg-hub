@@ -14,6 +14,7 @@ import SignaturePad from "@/components/SignaturePad";
 import { BAND_COLOUR, BAND_LABEL, bandOf } from "@/lib/hsCore";
 import { DISPLAY_LABEL, type DisplayStatus } from "@/lib/hsRaCore";
 import { PACK_STATUS_LABEL, PHASES } from "@/lib/hsShowCore";
+import { guessPhase } from "@/lib/hsRaImportCore";
 import type { PackDetail } from "@/lib/hsShow";
 import { ConsultantFiles, PackActions, ReadList, VenuesCard } from "@/components/ShowPackParts";
 import { RaImportExcel } from "@/components/RaImportExcel";
@@ -48,45 +49,137 @@ function Score({ n, bands }: { n: number | null; bands: PackDetail["bands"] }) {
   return <span className="inline-block text-center font-bold text-[11px] px-1.5 py-0.5" style={{ background: c.bg, color: c.fg }}>{n} {BAND_LABEL[b].toUpperCase()}</span>;
 }
 
-function AddRa({ d, phase, fromLibrary, onClose, onDone }: { d: PackDetail; phase: string; fromLibrary: boolean; onClose: () => void; onDone: (id: number) => void }) {
+/** Show-specific: one new RA in a phase, opened to write. */
+function AddRa({ d, phase, onClose, onDone }: { d: PackDetail; phase: string; onClose: () => void; onDone: (id: number) => void }) {
   const [ph, setPh] = useState(phase);
-  const [lib, setLib] = useState(d.library[0] ? String(d.library[0].id) : "");
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   async function go() {
-    if (fromLibrary && !lib) return alertDialog("Pick a risk assessment from the library");
-    if (!fromLibrary && !title.trim()) return alertDialog("What's the activity?");
+    if (!title.trim()) return alertDialog("What's the activity?");
     setBusy(true);
-    const j = await send(`/api/hs/show-packs/${d.pack.id}/ras`, "POST", fromLibrary ? { phase: ph, libraryId: Number(lib) } : { phase: ph, title });
+    const j = await send(`/api/hs/show-packs/${d.pack.id}/ras`, "POST", { phase: ph, title });
     setBusy(false);
     if (j) onDone(j.id);
   }
-  const picked = d.library.find(l => String(l.id) === lib);
   return (
-    <Modal title={fromLibrary ? "Add from the library" : "Show-specific risk assessment"} onClose={onClose}>
+    <Modal title="Show-specific risk assessment" onClose={onClose}>
       <div className="space-y-3">
         <label className="block text-xs font-semibold" style={muted}>Phase
           <select className={field + " mt-1"} style={fieldStyle} value={ph} onChange={e => setPh(e.target.value)}>
             {PHASES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
           </select>
         </label>
-        {fromLibrary ? (
-          <label className="block text-xs font-semibold" style={muted}>Library risk assessment
-            <select className={field + " mt-1"} style={fieldStyle} value={lib} onChange={e => setLib(e.target.value)}>
-              {d.library.length === 0 && <option value="">The library is empty</option>}
-              {d.library.map(l => <option key={l.id} value={l.id}>{l.title}{l.phases ? ` (${l.phases})` : ""}{l.ready ? "" : " · not signed yet"}</option>)}
-            </select>
-          </label>
-        ) : (
-          <label className="block text-xs font-semibold" style={muted}>Activity
-            <input className={field + " mt-1"} style={fieldStyle} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Quick change under the stage" />
-          </label>
-        )}
-        {fromLibrary && picked && !picked.ready && <p className="text-xs m-0" style={{ color: "#F2C46B" }}>That library RA isn&apos;t signed yet: the copy starts as it stands.</p>}
-        <p className="text-xs m-0" style={muted}>It starts as a draft with the show&apos;s own ref. Change it for the show, then the pack goes for review.</p>
+        <label className="block text-xs font-semibold" style={muted}>Activity
+          <input className={field + " mt-1"} style={fieldStyle} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Quick change under the stage" />
+        </label>
+        <p className="text-xs m-0" style={muted}>It starts as a draft with the show&apos;s own ref. Write it for the show, then the pack goes for review.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
-          <button type="button" onClick={go} disabled={busy} className="px-3 py-1.5 text-sm font-bold" style={primary}>{busy ? "Adding…" : fromLibrary ? "Copy into the show" : "Add and write it"}</button>
+          <button type="button" onClick={go} disabled={busy} className="px-3 py-1.5 text-sm font-bold" style={primary}>{busy ? "Adding…" : "Add and write it"}</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** The library's first phase for a show ("Get-in, get-out" → get-in), or the phase it was opened from. */
+const libraryPhase = (phases: string | null, fallback: string) => (phases ? guessPhase(phases) : fallback);
+
+/** Tick any number of library RAs, each into a phase, and copy them all in at once. */
+function AddFromLibrary({ d, phase, onClose, onDone }: { d: PackDetail; phase: string; onClose: () => void; onDone: () => void }) {
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [phases, setPhases] = useState<Record<number, string>>(() => Object.fromEntries(d.library.map(l => [l.id, libraryPhase(l.phases, phase)])));
+  const [busy, setBusy] = useState(false);
+  const toggle = (id: number) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const open = d.library.filter(l => !l.inPack);
+  async function go() {
+    if (!picked.size) return alertDialog("Tick at least one risk assessment");
+    setBusy(true);
+    const j = await send(`/api/hs/show-packs/${d.pack.id}/ras`, "POST", { items: d.library.filter(l => picked.has(l.id)).map(l => ({ libraryId: l.id, phase: phases[l.id] })) });
+    setBusy(false);
+    if (j) onDone();
+  }
+  return (
+    <Modal title="Add from the library" onClose={onClose}>
+      <div className="space-y-3">
+        {d.library.length === 0 ? <p className="text-sm m-0" style={muted}>The library is empty.</p> : (
+          <>
+            <div className="flex gap-3 text-xs">
+              <button type="button" className="text-blue-300 hover:underline bg-transparent" onClick={() => setPicked(new Set(open.map(l => l.id)))}>Tick all</button>
+              <button type="button" className="text-blue-300 hover:underline bg-transparent" onClick={() => setPicked(new Set())}>Untick all</button>
+            </div>
+            <ul className="m-0 p-0 list-none max-h-96 overflow-y-auto">
+              {d.library.map(l => (
+                <li key={l.id} className="py-2 text-sm" style={{ borderTop: "1px solid var(--psg-card-border)" }}>
+                  <label className="flex gap-2 items-start text-white">
+                    <input type="checkbox" className="mt-1" checked={picked.has(l.id)} disabled={l.inPack} onChange={() => toggle(l.id)} />
+                    <span className="flex-1" style={l.inPack ? muted : undefined}>
+                      {l.title}
+                      <span className="block text-xs" style={muted}>{l.ref}{l.phases ? ` · ${l.phases}` : ""}{l.inPack ? " · already in this show" : l.ready ? "" : " · not signed yet"}</span>
+                    </span>
+                  </label>
+                  {picked.has(l.id) && (
+                    <label className="flex items-center gap-2 text-xs mt-1 ml-6" style={muted}>Phase
+                      <select className="text-xs rounded px-1.5 py-1 border" style={fieldStyle} value={phases[l.id]} onChange={e => setPhases(p => ({ ...p, [l.id]: e.target.value }))}>
+                        {PHASES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="text-xs m-0" style={muted}>Each is copied in as a draft with the show&apos;s own ref, to change for the show. Ones not signed in the library start as they stand.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
+          <button type="button" onClick={go} disabled={busy || !picked.size} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Copying…" : `Copy ${picked.size || ""} into the show`.replace("  ", " ")}</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Tick any number of library method statements and copy them all into the show at once. */
+function AddMsFromLibrary({ d, onClose, onDone }: { d: PackDetail; onClose: () => void; onDone: () => void }) {
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const toggle = (id: number) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  async function go() {
+    if (!picked.size) return alertDialog("Tick at least one method statement");
+    setBusy(true);
+    const j = await send(`/api/hs/show-packs/${d.pack.id}/methods`, "POST", { libraryIds: d.msLibrary.filter(l => picked.has(l.id)).map(l => l.id) });
+    setBusy(false);
+    if (j) onDone();
+  }
+  return (
+    <Modal title="Method statements from the library" onClose={onClose}>
+      <div className="space-y-3">
+        {d.msLibrary.length === 0 ? <p className="text-sm m-0" style={muted}>The library has no method statements yet. Admins and the H&amp;S leads add them on Health &amp; Safety › Show RAMS and CPPs.</p> : (
+          <>
+            <div className="flex gap-3 text-xs">
+              <button type="button" className="text-blue-300 hover:underline bg-transparent" onClick={() => setPicked(new Set(d.msLibrary.filter(l => !l.inPack).map(l => l.id)))}>Tick all</button>
+              <button type="button" className="text-blue-300 hover:underline bg-transparent" onClick={() => setPicked(new Set())}>Untick all</button>
+            </div>
+            <ul className="m-0 p-0 list-none max-h-96 overflow-y-auto">
+              {d.msLibrary.map(l => (
+                <li key={l.id} className="py-2 text-sm" style={{ borderTop: "1px solid var(--psg-card-border)" }}>
+                  <label className="flex gap-2 items-start text-white">
+                    <input type="checkbox" className="mt-1" checked={picked.has(l.id)} disabled={l.inPack} onChange={() => toggle(l.id)} />
+                    <span className="flex-1" style={l.inPack ? muted : undefined}>
+                      {l.title}
+                      <span className="block text-xs" style={muted}>{[l.phases, l.summary, l.inPack ? "already in this show" : null].filter(Boolean).join(" · ") || "\u00a0"}</span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="text-xs m-0" style={muted}>Each is copied in as a draft (MS 1, MS 2… on from the last). Change it for the show and link the show&apos;s risk assessments, then it&apos;s signed off with the pack.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
+          <button type="button" onClick={go} disabled={busy || !picked.size} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Copying…" : `Copy ${picked.size || ""} into the show`.replace("  ", " ")}</button>
         </div>
       </div>
     </Modal>
@@ -227,6 +320,7 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
   const [adding, setAdding] = useState<{ phase: string; lib: boolean } | null>(null);
   const [sendBack, setSendBack] = useState(false);
   const [newMs, setNewMs] = useState(false);
+  const [msLib, setMsLib] = useState(false);
   const [countersign, setCountersign] = useState(false);
   const [busy, setBusy] = useState(false);
   const [readOpen, setReadOpen] = useState(false);
@@ -318,7 +412,7 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
           <h3 className="text-sm font-bold text-white m-0 mr-auto">Risk assessments by phase</h3>
           <button type="button" onClick={() => setAdding({ phase: "get_in", lib: true })} className="px-3 py-1 text-xs font-bold" style={outline}>+ Add from library</button>
           <button type="button" onClick={() => setAdding({ phase: "get_in", lib: false })} className="px-3 py-1 text-xs font-bold" style={outline}>+ Show-specific RA</button>
-          <button type="button" onClick={() => setImporting(true)} className="px-3 py-1 text-xs font-bold" style={outline}>Import from Excel</button>
+          <button type="button" onClick={() => setImporting(true)} className="px-3 py-1 text-xs font-bold" style={outline}>Import Excel or PDF</button>
         </div>
         <ul className="list-none m-0 p-0">
           {d.phases.map(ph => {
@@ -359,6 +453,7 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
       <div className="rounded-lg border p-4" style={card}>
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <h3 className="text-sm font-bold text-white m-0 mr-auto">Method statements</h3>
+          <button type="button" onClick={() => setMsLib(true)} className="px-3 py-1 text-xs font-bold" style={outline}>+ From library</button>
           <button type="button" onClick={() => setNewMs(true)} className="px-3 py-1 text-xs font-bold" style={outline}>+ Method statement</button>
         </div>
         {d.methods.length === 0 ? <p className="text-sm m-0" style={muted}>None yet: add one for each sequence of work (get-in and fit-up, flying, get-out…).</p> : (
@@ -412,8 +507,10 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
 
       {d.me.hsEditor && <p className="text-xs m-0 text-right"><button type="button" onClick={remove} className="text-red-300 hover:underline bg-transparent">Remove the H&amp;S pack</button></p>}
 
-      {adding && <AddRa d={d} phase={adding.phase} fromLibrary={adding.lib} onClose={() => setAdding(null)} onDone={go} />}
+      {adding && !adding.lib && <AddRa d={d} phase={adding.phase} onClose={() => setAdding(null)} onDone={go} />}
+      {adding?.lib && <AddFromLibrary d={d} phase={adding.phase} onClose={() => setAdding(null)} onDone={() => { setAdding(null); load(); }} />}
       {importing && <RaImportExcel target="pack" packId={p.id} onClose={() => setImporting(false)} onDone={load} />}
+      {msLib && <AddMsFromLibrary d={d} onClose={() => setMsLib(false)} onDone={() => { setMsLib(false); load(); }} />}
       {newMs && <NewMs packId={p.id} onClose={() => setNewMs(false)} onDone={id => router.push(`/health-safety/method-statements/${id}`)} />}
       {sendBack && <SendBack packId={p.id} onClose={() => setSendBack(false)} onDone={() => { setSendBack(false); load(); }} />}
       {countersign && <Countersign d={d} onClose={() => setCountersign(false)} onDone={() => { setCountersign(false); load(); }} />}

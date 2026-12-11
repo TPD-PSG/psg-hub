@@ -4,7 +4,8 @@
 // description, the 12-column hazard table (never splitting a row; header and band repeat on every
 // page), sign-off with Hub signatures, the key, and the read-and-signed list. Footer on every page.
 import jsPDF from "jspdf";
-import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
+import { autoTable, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
+import { drawBandLogos, showLogoAsset } from "@/lib/hsPdfLogo";
 import { bandOf, BAND_LABEL, firstScoreAbove, type Band, type Bands } from "@/lib/hsCore";
 import { AFFECTED, LIKELIHOOD, LIKELIHOOD_SHORT, REVIEW_NOTE, SEVERITY, SEVERITY_SHORT, lines, rowScores, type HazardRow } from "@/lib/hsRaCore";
 import type { RaDetail } from "@/lib/hsRa";
@@ -17,9 +18,10 @@ const monthYear = (d: Date | string | null) => (d ? new Date(d).toLocaleDateStri
 
 /** `into`: draw it on new pages at the end of another document (the whole show pack), page numbers counted
  *  from its first page. In the pack it has no sign-off or read list of its own: the pack's cover and read list cover it. */
-export async function buildRaPdf(data: RaDetail, into?: { doc: jsPDF; logo: LogoAsset }): Promise<jsPDF> {
+export async function buildRaPdf(data: RaDetail, into?: { doc: jsPDF; logo: LogoAsset; showLogo?: LogoAsset }): Promise<jsPDF> {
   const { ra, bands, footer } = data;
   const logo = into ? into.logo : await fetchLogoAsset();
+  const showLogo = into ? into.showLogo ?? null : await showLogoAsset(data.showLogoUrl);
   const doc = into?.doc ?? pdfSafe(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }));
   if (into) doc.addPage("a4", "landscape");
   const first = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
@@ -30,7 +32,7 @@ export async function buildRaPdf(data: RaDetail, into?: { doc: jsPDF; logo: Logo
     doc.setTextColor(20, 30, 60); doc.setFont("helvetica", "bolditalic"); doc.setFontSize(16);
     doc.text(ra.company.name, M, 9);
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text("Production Solutions Group", M, 14.5);
-    if (logo) { const h = 13, w = Math.min(40, (logo.w / logo.h) * h); drawPsgLogo(doc, logo, W - M - w, 2.5, w, w / (logo.w / logo.h)); }
+    drawBandLogos(doc, logo, showLogo, W - M, 2.5, 13, 40);
     doc.setTextColor(0, 0, 0); doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text("Risk Assessment", M, 25);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8);
     const x = M + 34; doc.text(REVIEW_NOTE, x, 25);

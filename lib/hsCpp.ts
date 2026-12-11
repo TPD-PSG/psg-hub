@@ -41,7 +41,7 @@ export async function venueOptions(productionId: number) {
 export async function cppDetail(id: number, userId: number, role: string) {
   const cpp = await prisma.hsCpp.findUnique({
     where: { id },
-    include: { pack: { select: { id: true, companyId: true, productionId: true, consultant: true, competentUserId: true, competentName: true, competentQual: true, production: { select: { name: true } }, company: { select: { entityId: true } }, cpps: { orderBy: { id: "asc" }, select: { id: true, venueName: true, tourStopId: true, version: true, clientAt: true, reviewedAt: true, counterAt: true } } } } },
+    include: { pack: { select: { id: true, companyId: true, productionId: true, consultant: true, competentUserId: true, competentName: true, competentQual: true, production: { select: { name: true, logoUrl: true } }, company: { select: { entityId: true } }, cpps: { orderBy: { id: "asc" }, select: { id: true, venueName: true, tourStopId: true, version: true, clientAt: true, reviewedAt: true, counterAt: true } } } } },
   });
   if (!cpp) return null;
   const [access, venues, profile] = await Promise.all([
@@ -57,6 +57,7 @@ export async function cppDetail(id: number, userId: number, role: string) {
     cpp: { ...rest, data, status: cppStatus(cpp) },
     // Signatures go to the editor only for the PDF (they're the people's own marks on their own plan)
     signatures: sigs,
+    showLogoUrl: pack.production.logoUrl,
     pack: { id: pack.id, productionId: pack.productionId, show: pack.production.name, consultant: pack.consultant, competentUserId: pack.competentUserId, competentName: pack.competentName, competentQual: pack.competentQual },
     plans: pack.cpps.map(c => ({ id: c.id, venueName: c.venueName, version: c.version, status: cppStatus(c), getIn: venues.find(v => (v.tourStopId ?? 0) === (c.tourStopId ?? 0))?.getIn ?? "" })),
     venuesLeft: venues.filter(v => !used.has(v.tourStopId ?? 0)).map(v => ({ tourStopId: v.tourStopId, venueName: v.venueName, getIn: v.getIn })),

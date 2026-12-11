@@ -4,7 +4,8 @@
 // risk management (health and safety risks, each as activity, risk and what you need to do) and the
 // sign-off. The company's name, address and number on every page.
 import jsPDF from "jspdf";
-import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
+import { autoTable, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
+import { drawBandLogos, showLogoAsset } from "@/lib/hsPdfLogo";
 import { F10_RULE } from "@/lib/hsCppCore";
 import type { CppDetail } from "@/lib/hsCpp";
 
@@ -14,9 +15,10 @@ const dmy = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("en
 const INTRO = "The Construction (Design and Management) Regulations 2015 require a Construction Phase Plan for the period of construction work. It sets out how the get-in, fit-up and get-out will be managed safely, and who is responsible. Everyone on the job should know what's expected of them; the plan is updated as the job changes.";
 
 /** `into`: draw it on new pages at the end of another document (the whole show pack). */
-export async function buildCppPdf(data: CppDetail, into?: { doc: jsPDF; logo: LogoAsset }): Promise<jsPDF> {
+export async function buildCppPdf(data: CppDetail, into?: { doc: jsPDF; logo: LogoAsset; showLogo?: LogoAsset }): Promise<jsPDF> {
   const c = data.cpp, d = c.data;
   const logo = into ? into.logo : await fetchLogoAsset();
+  const showLogo = into ? into.showLogo ?? null : await showLogoAsset(data.showLogoUrl);
   const doc = into?.doc ?? pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
   if (into) doc.addPage("a4", "portrait");
   const first = (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
@@ -24,7 +26,7 @@ export async function buildCppPdf(data: CppDetail, into?: { doc: jsPDF; logo: Lo
     doc.setFillColor(...NAVY); doc.rect(0, 0, W, 16, "F");
     doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(10);
     doc.text("CDM 2015 – CONSTRUCTION PHASE PLAN (CPP)", M, 10);
-    if (logo) { const h = 10, w = Math.min(34, (logo.w / logo.h) * h); drawPsgLogo(doc, logo, W - M - w, 3, w, w / (logo.w / logo.h)); }
+    drawBandLogos(doc, logo, showLogo, W - M, 3, 10, 34);
     doc.setTextColor(0, 0, 0);
   };
   const lastY = () => (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? TOP;

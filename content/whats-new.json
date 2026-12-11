@@ -1,5 +1,32 @@
 [
  {
+  "key": "hs-ms-library",
+  "shippedAt": "2026-12-13T09:00:00Z",
+  "area": "hub",
+  "title": "Health & Safety: a library of method statements, and tick several to add",
+  "summary": "Show RAMS and CPPs now has a library of method statements as well as risk assessments. On a production's H&S tab, \"From library\" opens a tick list, so you can copy several risk assessments or method statements into the show at once. Each risk assessment goes in its own phase. Admins and H&S leads can also save a show's method statement to the library.",
+  "link": "/health-safety/show-rams",
+  "access": "staff"
+ },
+ {
+  "key": "hs-show-logo-exports",
+  "shippedAt": "2026-12-13T09:00:00Z",
+  "area": "hub",
+  "title": "Health & Safety: the show's logo on its H&S PDFs",
+  "summary": "A production's risk assessments, method statements, Construction Phase Plans and whole H&S pack now carry the show's logo next to PSG's at the top of each page.",
+  "link": "/health-safety/show-rams",
+  "access": "staff"
+ },
+ {
+  "key": "hs-ra-pdf-import",
+  "shippedAt": "2026-12-13T08:30:00Z",
+  "area": "hub",
+  "title": "Health & Safety: import risk assessments from a PDF",
+  "summary": "\"Import Excel or PDF\" now takes PDF risk assessments too, up to 60 pages. The AI reader takes out each risk assessment with its hazards and scores, using only what the PDF says, and you check everything before it's saved. They can go to the group register, a show's H&S pack or the show library.",
+  "link": "/health-safety/risk-assessments",
+  "access": "staff"
+ },
+ {
   "key": "hs-ra-excel-import",
   "shippedAt": "2026-12-13T08:00:00Z",
   "area": "hub",

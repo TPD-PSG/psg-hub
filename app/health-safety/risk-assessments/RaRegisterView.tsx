@@ -51,7 +51,7 @@ export default function RaRegisterView({ data, code }: { data: RaRegister; code:
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm m-0 mr-auto" style={muted}>Every risk assessment in the group, in one format and one scale: likelihood × severity, before and after the control measures.</p>
         {canAdd && <button type="button" onClick={() => setImporting(true)} className="text-sm font-bold px-3 py-1.5" style={outline}>Import from Word</button>}
-        {canAdd && <button type="button" onClick={() => setImportingXlsx(true)} className="text-sm font-bold px-3 py-1.5" style={outline}>Import from Excel</button>}
+        {canAdd && <button type="button" onClick={() => setImportingXlsx(true)} className="text-sm font-bold px-3 py-1.5" style={outline}>Import Excel or PDF</button>}
         {canAdd && <button type="button" onClick={() => setAdding(true)} className="text-sm font-bold px-3 py-1.5" style={primary}>New risk assessment</button>}
       </div>
 

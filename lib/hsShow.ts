@@ -62,6 +62,7 @@ export async function showRamsPage(userId: number, role: string, limit: number[]
       const s = raScores(r.hazards as HazardRow[], bands);
       return { id: r.id, ref: r.ref, title: r.title, status: r.status, phases: r.libraryPhases, after: s.after, display: displayStatus(r as never, bands) };
     }),
+    msLibrary: await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true } }),
     productions: without,
     directors,
   };
@@ -73,7 +74,7 @@ export async function packDetail(productionId: number, userId: number, role: str
   const pack = await prisma.hsShowPack.findUnique({
     where: { productionId },
     include: { company: { select: { id: true, name: true } }, production: { select: { name: true, isTour: true } }, ras: { where: { status: { not: "archived" } }, orderBy: { ref: "asc" }, select: { ...RA_SELECT, readers: { select: { signedAt: true } } } },
-      methods: { orderBy: { number: "asc" }, select: { id: true, number: true, title: true, summary: true, steps: true, raIds: true, ppe: true, writtenAt: true, reviewedAt: true, counterAt: true } },
+      methods: { orderBy: { number: "asc" }, select: { id: true, number: true, title: true, summary: true, steps: true, raIds: true, ppe: true, writtenAt: true, reviewedAt: true, counterAt: true, fromLibraryId: true } },
       cpps: { orderBy: { id: "asc" }, select: { id: true, tourStopId: true, venueName: true, version: true, clientAt: true, reviewedAt: true, counterAt: true } },
       files: { orderBy: { id: "asc" }, select: { id: true, name: true, size: true, uploadedName: true, createdAt: true } },
       readers: { orderBy: [{ signedAt: "asc" }, { name: "asc" }], select: { id: true, name: true, role: true, userId: true, crewId: true, signedAt: true, via: true } } },
@@ -113,7 +114,8 @@ export async function packDetail(productionId: number, userId: number, role: str
     otherPlans: cpps.filter(c => !venues.some(v => (v.tourStopId ?? 0) === (c.tourStopId ?? 0))).map(c => ({ id: c.id, venueName: c.venueName, version: c.version, status: cppStatus(c) })),
     methods: methods.map(m => ({ id: m.id, number: m.number, title: m.title, summary: m.summary, linked: forChecks.filter(r => m.raIds.includes(r.id)).map(r => shortRef(r.ref)), status: packStatus(m) })),
     high: high.map(r => ({ id: r.id, ref: r.ref, title: r.title })),
-    library: library.map(l => ({ id: l.id, ref: l.ref, title: l.title, phases: l.libraryPhases, ready: l.status === "current" })),
+    library: library.map(l => ({ id: l.id, ref: l.ref, title: l.title, phases: l.libraryPhases, ready: l.status === "current", inPack: forChecks.some(r => r.fromLibraryId === l.id) })),
+    msLibrary: (await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true } })).map(l => ({ ...l, inPack: methods.some(m => m.fromLibraryId === l.id) })),
     staff: staff.map(u => ({ id: u.id, name: u.name || u.email })),
     me: { id: userId, admin: access.admin, hsEditor, review: hsEditor || pack.competentUserId === userId },
   };

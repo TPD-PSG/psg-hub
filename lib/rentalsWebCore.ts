@@ -43,9 +43,11 @@ export function guideBasis(days: number, dayRate: number | null, weekRate: numbe
   if (!week) return plural(d, "day");
   if (!day) return plural(Math.ceil(d / 7), "week");
   const weeks = Math.floor(d / 7), rest = d - weeks * 7;
-  if (!weeks) return rest * dayRate! >= weekRate! ? "1 week" : plural(rest, "day");
+  // Leftover days that would cost more than a week cost the week rate instead
+  const capped = rest * dayRate! >= weekRate!;
+  if (!weeks) return capped && rest < 7 ? `${plural(rest, "day")} (week rate)` : plural(rest, "day");
   if (!rest) return plural(weeks, "week");
-  return rest * dayRate! >= weekRate! ? plural(weeks + 1, "week") : `${plural(weeks, "week")} + ${plural(rest, "day")}`;
+  return capped ? `${plural(weeks, "week")} + ${plural(rest, "day")} (week rate)` : `${plural(weeks, "week")} + ${plural(rest, "day")}`;
 }
 
 /** Days of a hire from the website's dates (both days count, as on office hires). */

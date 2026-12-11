@@ -17,7 +17,8 @@ export default () => run("rentals-website", async ({ db, users, login, anon, res
     ok(W.guidePrice(3, 85, null) === 255 && W.guideBasis(3, 85, null) === "3 days", "no week rate: priced by the day (no 3-day rule)");
     ok(W.guidePrice(7, 85, 255) === 255 && W.guideBasis(7, 85, 255) === "1 week", "a week costs the Hub's week rate");
     ok(W.guidePrice(9, 85, 255) === 425 && W.guideBasis(9, 85, 255) === "1 week + 2 days", "9 days: a week and 2 days");
-    ok(W.guidePrice(4, 85, 255) === 255 && W.guideBasis(4, 85, 255) === "1 week", "days never cost more than a week");
+    ok(W.guidePrice(4, 85, 255) === 255 && W.guideBasis(4, 85, 255) === "4 days (week rate)" && W.guideBasis(2, 85, 255) === "2 days", "days never cost more than a week");
+    ok(W.guideBasis(14, 85, 255) === "2 weeks" && W.guideBasis(11, 85, 255) === "1 week + 4 days (week rate)", "weeks, and leftover days at the week rate");
     ok(W.guidePrice(9, null, 100) === 200 && W.guidePrice(3, null, null) === null, "week rate only: whole weeks; no rates: price on request");
     ok(JSON.stringify(W.boxLines("- Fixture\n\n• Lead \n")) === '["Fixture","Lead"]', "in the box: one per line, bullets dropped");
 
@@ -74,7 +75,7 @@ export default () => run("rentals-website", async ({ db, users, login, anon, res
     ok(item?.guide === 255 && item?.basis === "1 week", "the guide price for those dates");
     ok(!av.items.some(i => i.slug === "test-cable-10m") && !JSON.stringify(av).match(/Held|RW-T/), "hidden kit and hire names stay out");
     av = await json(await anon(`/api/rentals-web/availability${Q}&from=2027-05-06&to=2027-05-08&items=test-spot-470`));
-    ok(av.items.length === 1 && av.items[0].free === 4 && av.items[0].guide === 255 && av.items[0].basis === "1 week", "other dates: all free; one item asked for");
+    ok(av.items.length === 1 && av.items[0].free === 4 && av.items[0].guide === 255 && av.items[0].basis === "3 days (week rate)", "other dates: all free; one item asked for");
     ok((await anon(`/api/rentals-web/availability${Q}&from=2027-05-08&to=2027-05-01`)).status === 400, "return before start is refused");
     ok((await anon(`/api/rentals-web/availability${Q}&from=2020-01-01&to=2020-01-02`)).status === 400, "past dates are refused");
     ok((await anon(`/api/rentals-web/availability${Q}&from=2027-01-01&to=2027-06-01`)).status === 400, "more than 92 days is refused");

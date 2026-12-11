@@ -67,7 +67,7 @@ export type WebDelivery = keyof typeof WEB_DELIVERY;
 export type WebBasket = {
   from: string; to: string; items: { slug: string; quantity: number }[];
   name: string; email: string; phone: string | null; company: string | null; show: string | null; venue: string | null;
-  delivery: WebDelivery; deliveryTo: string | null; notes: string | null; offersOptIn: boolean; fromEmail: boolean; emailToken: string | null;
+  delivery: WebDelivery; deliveryTo: string | null; notes: string | null; offersOptIn: boolean; fromEmail: boolean; emailToken: string | null; vanTripId: number | null;
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().replace(/[\u0000-\u0009\u000b-\u001f]/g, "").slice(0, max) : null);
@@ -96,10 +96,14 @@ export function parseBasket(b: Record<string, unknown>, today: Date = new Date()
   const delivery = (typeof b.delivery === "string" && b.delivery in WEB_DELIVERY ? b.delivery : "collect") as WebDelivery;
   const deliveryTo = delivery === "collect" ? null : str(b.deliveryTo, 500);
   if (delivery !== "collect" && !deliveryTo) return { error: "Where should we deliver to?", field: "deliveryTo" };
+  // Stage 6: the van already going their way they picked
+  const vanTripId = delivery === "van" ? Number(b.vanTripId) : null;
+  if (delivery === "van" && !(Number.isInteger(vanTripId) && vanTripId! > 0)) return { error: "Pick the van going your way, or choose another delivery", field: "vanTripId" };
   return { ok: {
     from: b.from, to: b.to, items: [...seen].map(([slug, quantity]) => ({ slug, quantity })),
     name, email, phone: str(b.phone, 40), company: str(b.company, 160), show: str(b.show, 160), venue: str(b.venue, 160),
     delivery, deliveryTo, notes, offersOptIn: b.offersOptIn === true || b.offersOptIn === "true", fromEmail: b.source === "friday_email", emailToken: b.source === "friday_email" && typeof b.emailToken === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(b.emailToken) ? b.emailToken : null,
+    vanTripId,
   } };
 }
 

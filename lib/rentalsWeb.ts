@@ -7,6 +7,8 @@ import { ownedFor, hiresAround } from "@/lib/rentalAccess";
 import { availability, hireNumberPrefix, nextHireNumber } from "@/lib/rentals";
 import { tellRentalStaff } from "@/lib/rentalClients";
 import { liveOffers } from "@/lib/rentalOffers";
+import { vanPct } from "@/lib/rentalVans";
+import { vanFits, vanLine } from "@/lib/rentalVansCore";
 import { offerPctFor, offerPrice, showingOffer, ukToday } from "@/lib/rentalOffersCore";
 import { WEB_DELIVERY, basketTitle, boxLines, guideBasis, guidePrice, isNewKit, uniqueSlug, webHireDays, type WebBasket } from "@/lib/rentalsWebCore";
 
@@ -132,13 +134,21 @@ export async function createWebRequest(k: WebBasket, spaceSlug?: string | null) 
     return { p, quantity: i.quantity, sortOrder: n, pct, guide: full != null ? offerPrice(full, pct) : null };
   });
   const offered = lines.filter(l => l.pct);
+  // Stage 6: a van already going their way, at the delivery discount (the office prices delivery)
+  let van: { id: number; line: string } | null = null;
+  if (k.delivery === "van" && k.vanTripId) {
+    const t = await prisma.rentalVanTrip.findFirst({ where: { id: k.vanTripId, active: true, day: { gte: ukToday() } } });
+    if (!t) return { error: "That van isn't going any more. Pick another, or choose timed delivery.", status: 400 as const, field: "vanTripId" };
+    if (!vanFits(t.day, k.from)) return { error: "That van gets there too early or too late for your dates. Pick another, or choose timed delivery.", status: 400 as const, field: "vanTripId" };
+    van = { id: t.id, line: vanLine(t, await vanPct(space.id)) };
+  }
   const guideTotal = lines.reduce((a, l) => a + (l.guide ?? 0) * l.quantity, 0);
   const onRequest = lines.filter(l => l.guide == null).map(l => l.p.name);
   // What they told us goes in our notes (never on the PDF): the office decides what's on the quote
   const notes = [
     `From the website${k.fromEmail ? " (Friday offers email)" : ""}: ${k.name}${k.company ? `, ${k.company}` : ""} · ${k.email}${k.phone ? ` · ${k.phone}` : ""}.`,
     k.show || k.venue ? `Show: ${k.show ?? "—"} · Venue: ${k.venue ?? "—"}.` : null,
-    `Delivery: ${WEB_DELIVERY[k.delivery]}${k.deliveryTo ? ` to ${k.deliveryTo}` : ""}.`,
+    `Delivery: ${WEB_DELIVERY[k.delivery]}${van ? ` (${van.line})` : ""}${k.deliveryTo ? ` to ${k.deliveryTo.replace(/[.\s]+$/, "")}` : ""}.`,
     `Guide price shown on the website: ${gbp(guideTotal)} ex VAT for ${days} day${days === 1 ? "" : "s"}${onRequest.length ? ` (price on request: ${onRequest.join(", ")})` : ""}. Check availability and set the final price.`,
     offered.length ? `Weekly offer prices used: ${offered.map(l => `${l.p.name} ${l.pct}% off`).join(", ")}.` : null,
     k.offersOptIn ? "Ticked: send me the Friday offers." : null,
@@ -159,7 +169,7 @@ export async function createWebRequest(k: WebBasket, spaceSlug?: string | null) 
       hire = await prisma.rentalHire.create({
         data: {
           entityId: space.id, number: nextHireNumber(year, existing), title: basketTitle(k), status: "quote", requestedAt: new Date(),
-          source: k.fromEmail ? "friday_email" : "website", offerEmailId, contactPhone: k.phone, offersOptIn: k.offersOptIn,
+          source: k.fromEmail ? "friday_email" : "website", offerEmailId, vanTripId: van?.id ?? null, contactPhone: k.phone, offersOptIn: k.offersOptIn,
           clientId: client?.id ?? null, clientName: client?.name ?? k.company ?? k.name, clientEmail: k.email, outDate, returnDate,
           // The site's guide price uses full weeks then days, as hires did before the week/day switch
           rateBasis: null,

@@ -135,7 +135,7 @@ export default function FridayEmail({ space, want }: { space: SpaceTheme; want: 
 
             <div><label style={lbl} htmlFor="fe-subject">Subject</label><input id="fe-subject" style={input} maxLength={150} disabled={!editable} value={form.subject} onChange={e => setEdit({ ...form, subject: e.target.value })} /></div>
             <div><label style={lbl} htmlFor="fe-intro">Opening lines</label><textarea id="fe-intro" style={input} rows={4} maxLength={4000} disabled={!editable} value={form.intro} onChange={e => setEdit({ ...form, intro: e.target.value })} />
-              <p className="text-xs mt-1" style={muted}>Below this come this week&apos;s offers (from Weekly offers: approve the offer first), kit each person hired before that&apos;s free over the next 4 weeks, what&apos;s popular and what&apos;s new. They&apos;re filled in as they stand when it goes.</p></div>
+              <p className="text-xs mt-1" style={muted}>Below this come this week&apos;s offers (from Weekly offers: approve the offer first), kit each person hired before that&apos;s free over the next 4 weeks, vans already going somewhere (from Night Run), what&apos;s popular and what&apos;s new. They&apos;re filled in as they stand when it goes.</p></div>
 
             {email.status === "draft" && (
               <div className="flex gap-2 flex-wrap items-center">

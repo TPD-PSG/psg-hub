@@ -1,5 +1,14 @@
 [
  {
+  "key": "rentals-vans",
+  "shippedAt": "2026-12-14T21:00:00Z",
+  "area": "quotes_crew",
+  "title": "Rentals: vans already going your way",
+  "summary": "When a Night Run van is booked to go somewhere with room to spare, tick This trip has room for rental kit on the job in Night Run. The trip then shows at the bottom of Rentals › Weekly offers, on the website's Rentals pages (only the day, the town and the postcode area) and in the Friday email. A client can pick that van in their website basket when their hire starts the day it gets there or up to 3 days after, and their quote arrives with the van and the delivery discount in the notes. You price the delivery as usual, less the discount (30% to start: change it on the Weekly offers page).",
+  "link": "@rentals/offers",
+  "access": "space:rentals"
+ },
+ {
   "key": "intercompany-past",
   "shippedAt": "2026-12-14T20:00:00Z",
   "area": "business",

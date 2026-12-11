@@ -19,3 +19,8 @@ Build plan: docs/RENTALS_WEBSITE_PLAN.md.
 - [ ] The same "send as rentals@" permission as above: without it the email goes from the Hub's usual address, replying to rentals@.
 - [ ] Before the first real one goes out: send yourself a test from the page and check it on your phone.
 - [ ] Optional: in the Hub's Railway service, `RENTALS_SITE_URL` if the website isn't at https://production-solutions.group (the email's links go there).
+
+## Vans already going your way (stage 6)
+- [ ] Nothing new on Railway: Night Run uses the venue directory link it already has (VENUE_SYNC_URL and VENUE_SYNC_TOKEN on Night Run; NIGHT_RUN_SYNC_TOKEN on the Hub).
+- [ ] Once Night Run's change is live: on a confirmed job with room to spare, tick **This trip has room for rental kit** (Spare space for PSG Rentals) and add a note if you like.
+- [ ] Check the discount on the Weekly offers page (30% to start).

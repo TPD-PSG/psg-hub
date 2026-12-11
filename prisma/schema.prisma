@@ -4113,6 +4113,7 @@ model RentalOfferSettings {
   autoFill     Boolean @default(true)
   emailApprovers String @default("[]") // user ids who can approve the Friday email (stage 5)
   emailAutoDraft Boolean @default(true) // draft the Friday email on Thursdays
+  vanPct         Float   @default(30) // % off delivery on a van already going their way (stage 6)
 }
 
 // Rentals website stage 5 (11 Dec 2026): the Friday offers email. Drafted on Thursday, approved by a
@@ -4155,6 +4156,25 @@ model RentalEmailSend {
   clicks    Int         @default(0)
 
   @@unique([emailId, to])
+}
+
+// Rentals website stage 6 (11 Dec 2026): vans already going somewhere, with space for rental kit.
+// Night Run sends its booked trips that the office ticked as having spare space (Toby: Night Run sends
+// them). Only the day, the town and the postcode area are shown on the website: never the client.
+model RentalVanTrip {
+  id         Int      @id @default(autoincrement())
+  source     String   @default("night_run")
+  externalId String // the trip's id in Night Run
+  day        String // YYYY-MM-DD, the day it goes
+  town       String
+  postcode   String? // the area only (e.g. M3), never a full postcode
+  fromTown   String?
+  note       String? // e.g. "half a Luton free"
+  active     Boolean  @default(true) // false once it's gone from Night Run's list (cancelled, or no space)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([source, externalId])
+  @@index([day])
 }
 
 // People who unsubscribed from the Friday offers (quote and hire emails carry on)
@@ -4224,6 +4244,7 @@ model RentalHire {
   offersOptIn     Boolean              @default(false) // ticked "send me the Friday offers" on the website
   quoteToken      String?              @unique // the client's final-price link (/hire-quote/<token>): view and accept with no login
   offerEmailId    Int? // the Friday offers email it came from (rentals website stage 5)
+  vanTripId       Int? // the van already going their way they picked on the website (stage 6)
   acceptedAt      DateTime? // the client accepted the quote from their login (the team still confirms)
   acceptedBy      String?
   acceptedVersion Int? // the quote version the client had been sent when they accepted (3 Dec 2026)

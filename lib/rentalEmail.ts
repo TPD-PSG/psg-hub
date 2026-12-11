@@ -8,7 +8,8 @@ import { hiresAround, ownedFor } from "@/lib/rentalAccess";
 import { notify } from "@/lib/clientPortal";
 import { rentalStaff } from "@/lib/rentalClients";
 import { RENTALS_FROM } from "@/lib/rentalWebQuotes";
-import { rentalsFeed } from "@/lib/rentalsWeb";
+import { rentalsFeed, webSpace } from "@/lib/rentalsWeb";
+import { upcomingVans, vanPct } from "@/lib/rentalVans";
 import { addDaysYmd, ukToday } from "@/lib/rentalOffersCore";
 import {
   DEFAULT_INTRO, defaultSubject, fridayEmailHtml, fridaySendAt, isDue, isThursday, mergeRecipients, reasonFor, yearAgo,
@@ -52,6 +53,8 @@ export async function emailContent(spaceSlug: string): Promise<EmailContent & { 
   const today = ukToday();
   const toKit = (i: (typeof feed)[number]): EmailKit => ({ slug: i.slug, name: i.name, photo: i.photo, dayRate: i.dayRate, offerPct: i.offer?.pct ?? null, offerTo: i.offer?.to ?? null });
   const on = feed.filter(i => i.offer && i.offer.to >= today).sort((a, b) => b.offer!.pct - a.offer!.pct);
+  const space = await webSpace(spaceSlug);
+  const vans = (await upcomingVans()).filter(v => v.day <= addDaysYmd(today, 27));
   return {
     feed,
     offers: on.map(toKit),
@@ -60,6 +63,8 @@ export async function emailContent(spaceSlug: string): Promise<EmailContent & { 
     maxPct: on.length ? on[0].offer!.pct : null,
     popular: feed.filter(i => i.popular && !i.offer).slice(0, 4).map(toKit),
     newKit: feed.filter(i => i.isNew && !i.offer && !i.popular).slice(0, 4).map(toKit),
+    vans: vans.map(v => ({ day: v.day, town: v.town, postcode: v.postcode })),
+    vanPct: space ? await vanPct(space.id) : 30,
   };
 }
 

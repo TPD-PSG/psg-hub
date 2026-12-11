@@ -5,7 +5,7 @@
 //   through the Hub's Microsoft 365 a little at a time (Toby, 11 Dec 2026).
 // - Who gets it: clients who hired in the last 12 months, plus people who ticked "send me the Friday
 //   offers" on the website, less anyone who unsubscribed. Quote and hire emails carry on regardless.
-// - Sections: this week's offers, kit they hired before, popular, new (vans come in stage 6).
+// - Sections: this week's offers, kit they hired before, vans already going your way (stage 6), popular, new.
 // - Every link goes through the Hub (to count clicks) and only ever to the PSG website, which then
 //   marks a quote sent from it as coming from the email.
 import { PRIVACY_EMAIL, ICO_NUMBER, bodyHtml } from "./marketingEmailCore.ts";
@@ -64,7 +64,8 @@ export function markedLink(u: URL, token: string) {
 }
 
 export type EmailKit = { slug: string; name: string; photo: string | null; dayRate: number | null; offerPct?: number | null; offerTo?: string | null };
-export type EmailContent = { offers: EmailKit[]; popular: EmailKit[]; newKit: EmailKit[]; offerFrom: string | null; offerTo: string | null; maxPct: number | null };
+export type EmailVan = { day: string; town: string; postcode: string | null };
+export type EmailContent = { offers: EmailKit[]; popular: EmailKit[]; newKit: EmailKit[]; offerFrom: string | null; offerTo: string | null; maxPct: number | null; vans?: EmailVan[]; vanPct?: number };
 
 const shortDay = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -94,6 +95,10 @@ export function fridayEmailHtml(o: {
   ];
   if (o.c.offers.length) parts.push(section("This week's offers", `For hires from ${esc(shortDay(o.c.offerFrom!))} to ${esc(shortDay(o.c.offerTo!))}. <a href="${esc(o.link(`${SITE()}/rentals/offers`))}" style="color:#3d63ff">See all the offers</a>`, kitCards(o.c.offers, o.link)));
   if (o.hiredBefore.length) parts.push(section("You've hired before", "Free over the next 4 weeks.", kitCards(o.hiredBefore, o.link)));
+  // Stage 6: vans already going somewhere, with the delivery discount
+  if (o.c.vans?.length) parts.push(section("Vans already going your way", `${o.c.vanPct ?? 30}% off delivery when your kit can go on one. Pick "Van already going your way" in your basket when your hire starts that day or up to 3 days after.`,
+    `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:14px">${o.c.vans.slice(0, 8).map(v => `<tr><td style="padding:6px 0;border-bottom:1px solid #e1e3e8;width:110px;font-weight:bold">${esc(shortDay(v.day))}</td><td style="padding:6px 0;border-bottom:1px solid #e1e3e8">${esc(v.town)}${v.postcode ? ` (${esc(v.postcode)})` : ""}</td></tr>`).join("")}</table>
+<p style="margin:8px 0 0"><a href="${esc(o.link(`${SITE()}/rentals/quote`))}" style="color:#3d63ff">Start a basket</a></p>`));
   if (o.c.popular.length) parts.push(section("What everyone's hiring", "", kitCards(o.c.popular, o.link)));
   if (o.c.newKit.length) parts.push(section("New in stock", "", kitCards(o.c.newKit, o.link)));
   parts.push(`<div style="padding:8px 18px 18px"><a href="${esc(o.link(`${SITE()}/rentals`))}" style="display:inline-block;background:#3d63ff;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Browse all the kit</a>

@@ -15,7 +15,10 @@ export async function GET() {
     omit: { insuranceData: true, detailsToken: true }, // the certificate copy's file, and the private details link (8 Dec 2026)
     include: { productions: { where: productionWhere(await myCompanyLimit()), include: { production: true } } }, // only bookings on shows of companies they can see
   });
-  return NextResponse.json(crew);
+  // Crew app: who has been invited and not set up yet (link still open), for the list (11 Dec 2026)
+  const invites = await prisma.userInvite.findMany({ where: { crewId: { in: crew.filter(c => !c.userId).map(c => c.id) }, usedAt: null, expiresAt: { gt: new Date() } }, select: { crewId: true, createdAt: true }, orderBy: { createdAt: "asc" } });
+  const invited = new Map(invites.map(i => [i.crewId, i.createdAt.toISOString()]));
+  return NextResponse.json(crew.map(c => ({ ...c, appInvitedAt: c.userId ? null : invited.get(c.id) ?? null })));
 }
 
 export async function POST(req: NextRequest) {

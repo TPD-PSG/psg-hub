@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-list-app-invites",
+  "shippedAt": "2026-12-13T21:45:00Z",
+  "area": "quotes_crew",
+  "title": "Invite crew and freelancers to the app from the crew list",
+  "summary": "The crew directory now has a Crew app column showing who has the app, who's been invited (and when), who hasn't, and who has no email. Tick people, or press Tick everyone shown not yet invited, then Invite to the crew app. Each gets an email with a link to set their password. Anyone who can't be invited is listed with the reason."
+ },
+ {
   "key": "production-schedules-venue-bold",
   "shippedAt": "2026-12-13T20:45:00Z",
   "area": "productions",

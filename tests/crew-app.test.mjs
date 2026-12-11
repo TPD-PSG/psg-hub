@@ -21,6 +21,7 @@ export default () => run("crew-app", async ({ db, users, login, anon, results })
   // ── On the Hub ──────────────────────────────────────────────────────────
   const tag = crypto.randomBytes(4).toString("hex");
   const email = `crew-app-${tag}@example.test`;
+  const catEmail = `crew-app-cat-${tag}@example.test`;
   const made = { crew: [], plans: [], users: [] };
   try {
     const a = await login(admin.email), m = await login(member.email), f = await login(free.email);
@@ -34,6 +35,19 @@ export default () => run("crew-app", async ({ db, users, login, anon, results })
     const staffClash = await db.crew.create({ data: { name: "ZZ App Staff", discipline: "LX", worksFor: "psg", email: admin.email } });
     made.crew.push(staffClash.id);
     ok((await a(`/api/crew/${staffClash.id}/app-invite`, { method: "POST" })).status === 409, "an email that's already a staff login is refused");
+
+    // Several at once from the crew directory list (11 Dec 2026)
+    const cat = await db.crew.create({ data: { name: "ZZ App Cat", discipline: "LX", worksFor: "psg", workerType: "freelancer", email: catEmail } });
+    made.crew.push(cat.id);
+    const bulk = (who, ids) => who("/api/crew/app-invite", { method: "POST", body: JSON.stringify({ ids }) });
+    ok((await bulk(m, [cat.id])).status === 403, "staff without Crew can't invite from the list");
+    ok((await bulk(a, [])).status === 400, "inviting nobody is turned away");
+    const many = await json(await bulk(a, [cat.id, noEmail.id, staffClash.id]));
+    const res = id => many.results?.find(x => x.id === id);
+    ok(res(cat.id)?.ok && res(cat.id)?.link?.startsWith("/invite/"), "the list invites someone with an email");
+    ok(res(noEmail.id)?.ok === false && /email/i.test(res(noEmail.id)?.error ?? "") && res(staffClash.id)?.ok === false, "no email or a staff email: skipped with the reason, the rest still go");
+    const listed = (await json(await a("/api/crew"))).find(x => x.id === cat.id);
+    ok(listed?.appInvitedAt && !listed.userId, "the crew list shows they've been invited");
 
     const inv = await json(await a(`/api/crew/${c.id}/app-invite`, { method: "POST" }));
     ok(inv.link?.startsWith("/invite/") && inv.invitedAt && !inv.hasApp, "the invite (link to copy when email can't go)");
@@ -89,7 +103,7 @@ export default () => run("crew-app", async ({ db, users, login, anon, results })
   } finally {
     await db.crewPlan.deleteMany({ where: { OR: [{ id: { in: made.plans } }, { name: { startsWith: "ZZ App " } }] } }).catch(() => {});
     await db.crew.deleteMany({ where: { id: { in: made.crew } } }).catch(() => {});
-    await db.userInvite.deleteMany({ where: { email } }).catch(() => {});
+    await db.userInvite.deleteMany({ where: { email: { in: [email, catEmail] } } }).catch(() => {});
     await db.termsAcceptance.deleteMany({ where: { userId: { in: made.users } } }).catch(() => {});
     await db.user.deleteMany({ where: { id: { in: made.users } } }).catch(() => {});
   }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import ExportMenu from "@/components/ExportMenu";
 import { exportCrewPDF, exportCrewXLSX } from "@/lib/exports";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
 import CrewPayDays from "@/components/CrewPayDays";
 import CrewPrivateViewers from "@/components/CrewPrivateViewers";
@@ -12,6 +12,11 @@ import CrewSignups from "@/components/CrewSignups";
 import { WORKER_TYPES, WORKS_FOR, readSkills, type DirectoryType, type WorksFor } from "@/lib/crewCore";
 import { LEVELS } from "@/lib/skillsCore";
 import { useCrewHref } from "@/components/CrewBase";
+
+type InviteResult = { id: number; name: string; ok: boolean; error?: string; linked?: boolean; emailed?: boolean; link?: string | null };
+/** Where someone is with the crew app: has it, invited, can be invited, or no email to invite. */
+const appState = (m: { userId?: number | null; appInvitedAt?: string | null; email: string | null }) =>
+  m.userId ? "has" : m.appInvitedAt ? "invited" : m.email?.includes("@") ? "none" : "noEmail";
 
 export type CrewMember = {
   id: number;
@@ -21,6 +26,8 @@ export type CrewMember = {
   email: string | null;
   company: string | null;
   isFreelance: boolean;
+  userId?: number | null; // their crew app login, once they have one
+  appInvitedAt?: string | null; // invited to the crew app, link still open (11 Dec 2026)
   workerType?: string; // freelancer | crew (replacing TeamTrack, stage 0)
   worksFor?: string; // psg | tws | both
   skills?: string; // JSON list of other jobs they can do (stage 1a)
@@ -84,6 +91,10 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
   const [showForm, setShowForm] = useState(false);
   const [editMember, setEditMember] = useState<CrewMember | null>(null);
   const [form, setForm] = useState<typeof BLANK & { id?: number }>(BLANK);
+  // Crew app invites from the list (11 Dec 2026): tick people, invite them all
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [inviting, setInviting] = useState(false);
+  const [sent, setSent] = useState<InviteResult[] | null>(null);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!initial) reload(); }, []);
@@ -103,6 +114,20 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
     setShowForm(false);
     setEditMember(null);
     setForm(BLANK);
+    reload();
+  }
+
+  async function inviteTicked() {
+    const ids = [...picked];
+    if (!ids.length) return;
+    if (!await confirmDialog(`Invite ${ids.length} ${ids.length === 1 ? "person" : "people"} to the crew app? Each gets an email with a link to set their password (it lasts 7 days).`, { confirmLabel: "Invite" })) return;
+    setInviting(true);
+    const r = await fetch("/api/crew/app-invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setInviting(false);
+    if (!r || !r.ok) { await alertDialog(j.error ?? "Couldn't reach the Hub. Check your connection and try again."); return; }
+    setSent(j.results);
+    setPicked(new Set());
     reload();
   }
 
@@ -238,6 +263,31 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
         )}
       </div>
 
+      {/* Crew app invites (11 Dec 2026) */}
+      {sent && (
+        <div className="rounded-lg border p-4 space-y-2 text-sm" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }} aria-label="Invites sent">
+          <div className="flex justify-between gap-3"><span className="font-semibold text-white">Crew app invites</span><button onClick={() => setSent(null)} className="text-xs" style={{ color: "var(--psg-muted)" }}>Close</button></div>
+          <ul className="space-y-1">
+            {sent.map(x => (
+              <li key={x.id} style={{ color: x.ok ? undefined : "var(--psg-muted)" }}>
+                <span className="text-white">{x.name}</span>: {!x.ok ? `not invited. ${x.error}` : x.linked ? "linked to the login they already have, so they can open the app now" : x.emailed ? "invite emailed" : <>the email couldn&apos;t go from here. Send them this link: <span className="select-all break-all">{`${window.location.origin}${x.link}`}</span></>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {filtered.length > 0 && (
+        <div className="flex items-center gap-3 flex-wrap text-sm">
+          <button onClick={() => setPicked(new Set(filtered.filter(m => appState(m) === "none").map(m => m.id)))} className="px-3 py-1.5 rounded border" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Tick everyone shown not yet invited</button>
+          {picked.size > 0 && (
+            <>
+              <button disabled={inviting} onClick={inviteTicked} className="px-3 py-1.5 rounded font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{inviting ? "Inviting…" : `Invite ${picked.size} to the crew app`}</button>
+              <button onClick={() => setPicked(new Set())} className="text-xs" style={{ color: "var(--psg-muted)" }}>Clear ticks</button>
+            </>
+          )}
+        </div>
+      )}
+
       {/* Crew table */}
       {filtered.length === 0 ? (
         <p className="text-center py-16" style={{ color: "var(--psg-muted)" }}>
@@ -248,9 +298,11 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
           <table className="w-full text-sm">
             <thead>
               <tr style={{ borderBottom: "1px solid var(--psg-card-border)", backgroundColor: "rgba(255,255,255,0.03)" }}>
+                <th className="pl-4 py-3 w-8"><span className="sr-only">Pick</span></th>
                 <th className="px-4 py-3 text-left font-medium text-white">Name</th>
                 <th className="px-4 py-3 text-left font-medium text-white">Discipline</th>
                 <th className="px-4 py-3 text-left font-medium text-white">Contact</th>
+                <th className="px-4 py-3 text-left font-medium text-white">Crew app</th>
                 <th className="px-4 py-3 text-left font-medium text-white">Company</th>
                 <th className="px-4 py-3 text-left font-medium text-white">Insurance</th>
                 <th className="px-4 py-3 text-left font-medium text-white">Productions</th>
@@ -263,6 +315,10 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
                 const expiringSoon = !expired && isExpiringSoon(m.insuranceExpiry);
                 return (
                   <tr key={m.id} className="border-t hover:bg-white/5 transition-colors group" style={{ borderColor: "var(--psg-card-border)" }}>
+                    <td className="pl-4 py-3">
+                      <input type="checkbox" aria-label={`Pick ${m.name}`} disabled={appState(m) === "has" || appState(m) === "noEmail"} checked={picked.has(m.id)}
+                        onChange={e => setPicked(p => { const n = new Set(p); if (e.target.checked) n.add(m.id); else n.delete(m.id); return n; })} />
+                    </td>
                     <td className="px-4 py-3">
                       <Link href={h(`/crew/${m.id}`)} className="font-medium text-white hover:underline">{m.name}</Link>
                       <span className={`ml-2 text-xs px-1.5 py-0.5 rounded ${typeOf(m) === "crew" ? "bg-teal-900/50 text-teal-300" : "bg-white/10"}`} style={typeOf(m) === "crew" ? undefined : { color: "var(--psg-muted)" }}>{WORKER_TYPES[typeOf(m)]}</span>
@@ -272,6 +328,12 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
                     <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>
                       {m.email && <div>{m.email}</div>}
                       {m.phone && <div>{m.phone}</div>}
+                    </td>
+                    <td className="px-4 py-3 text-xs whitespace-nowrap">
+                      {appState(m) === "has" ? <span className="px-2 py-0.5 rounded-full font-medium bg-green-900/40 text-green-400">Has the app</span>
+                        : appState(m) === "invited" ? <span className="px-2 py-0.5 rounded-full font-medium bg-yellow-900/60 text-yellow-300">Invited {fmtDate(m.appInvitedAt!)}</span>
+                        : appState(m) === "none" ? <span style={{ color: "var(--psg-muted)" }}>Not invited</span>
+                        : <span style={{ color: "var(--psg-muted)" }}>No email</span>}
                     </td>
                     <td className="px-4 py-3 text-sm" style={{ color: "var(--psg-muted)" }}>{m.company || "—"}</td>
                     <td className="px-4 py-3 text-xs">

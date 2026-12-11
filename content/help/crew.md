@@ -20,6 +20,10 @@ Search by name, discipline or company, or pick a discipline from the list to nar
 
 Hover over a row and click **Edit** to change someone, or **Delete** to remove them from the database.
 
+### Inviting people to the crew app
+
+The **Crew app** column shows where each person is: **Has the app**, **Invited** (with the date), **Not invited**, or **No email**. To invite several at once, tick them (or press **Tick everyone shown not yet invited**, which works with the filters), then press **Invite to the crew app**. Each gets an email with a link to set their password, which lasts 7 days. Anyone who can't be invited is listed with the reason, and if an email can't go from here you get the link to send yourself. You can still invite one person from the **Crew app** box on their profile.
+
 ### Standard pay rates
 
 **Standard pay rates**, at the top of the directory, lists what PSG pays someone booked via PSG for each position, per day. Only PSG staff see it. Admins, and staff who can edit production settings, change it: click **+ Position**, fill in the position, day rate and any notes, then click **Save**.

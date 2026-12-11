@@ -7711,6 +7711,16 @@ model HsMsLibrary {
   archived    Boolean  @default(false)
   createdById Int?
   updatedName String?
+  // Its own sign-off (11 Dec): written (an admin or H&S lead) → countersigned by a director; review in
+  // 12 months. Signed and in date, it goes into shows signed. Changing it takes the sign-off off.
+  writtenById      Int?
+  writtenName      String?
+  writtenAt        DateTime?
+  counterById      Int?
+  counterName      String?
+  counterSignature String?
+  counterAt        DateTime?
+  reviewDue        DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }

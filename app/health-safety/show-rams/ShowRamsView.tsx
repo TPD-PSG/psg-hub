@@ -10,7 +10,7 @@ import { Modal } from "@/components/Modal";
 import { alertDialog } from "@/components/Dialogs";
 import { BAND_COLOUR, BAND_LABEL, bandOf } from "@/lib/hsCore";
 import { DISPLAY_LABEL } from "@/lib/hsRaCore";
-import { PACK_STATUS_LABEL, type PackStatus } from "@/lib/hsShowCore";
+import { MS_LIB_STATUS_LABEL, PACK_STATUS_LABEL, type PackStatus } from "@/lib/hsShowCore";
 import type { ShowRamsPage } from "@/lib/hsShow";
 import { RaImportExcel } from "@/components/RaImportExcel";
 import { PhaseTicks } from "@/components/PhaseTicks";
@@ -187,7 +187,8 @@ function AddMsToShows({ data, lib, onClose }: { data: ShowRamsPage; lib: ShowRam
             </>
           )}
         </fieldset>
-        <p className="text-xs m-0" style={muted}>One draft copy in each show ticked, numbered on from that show&apos;s last method statement. Change it for the show and link its risk assessments there.</p>
+        {lib.status === "signed" ? <p className="text-sm m-0 px-3 py-2 rounded" style={{ background: "#123B2C", color: "#7FE0A8" }}>Signed and in date in the library: it goes into each show signed.</p> : <p className="text-sm m-0 px-3 py-2 rounded" style={{ background: "#2A2410", color: "#F2C46B" }}>{lib.status === "review_due" ? "Its review is due in the library" : "It isn't signed in the library yet"}: it goes in as a draft to change for the show and sign off with the pack.</p>}
+        <p className="text-xs m-0" style={muted}>One copy in each show ticked, numbered on from that show&apos;s last method statement.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
           <button type="button" onClick={go} disabled={busy || !picked.length} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Copying…" : picked.length > 1 ? `Copy into ${picked.length} shows` : "Copy into the show"}</button>
@@ -312,7 +313,7 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
                     <div className="flex items-start gap-2">
                       <div className="mr-auto min-w-0">
                         <Link href={`/health-safety/method-statements/library/${l.id}`} className="text-white hover:underline">{l.title}</Link>
-                        {(l.phases || l.summary) && <span className="block text-xs" style={muted}>{[l.phases, l.summary].filter(Boolean).join(" · ")}</span>}
+                        <span className="block text-xs" style={muted}>{[l.phases, l.summary].filter(Boolean).join(" · ")}{l.phases || l.summary ? " · " : ""}<span style={{ color: l.status === "signed" ? "#7FE0A8" : "#F2C46B" }}>{MS_LIB_STATUS_LABEL[l.status]}</span></span>
                       </div>
                       <button type="button" onClick={() => setAddingMs(l)} className="px-2 py-0.5 text-xs font-bold whitespace-nowrap" style={outline}>Add to shows</button>
                     </div>

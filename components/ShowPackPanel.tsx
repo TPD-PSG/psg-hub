@@ -164,7 +164,7 @@ function AddMsFromLibrary({ d, onClose, onDone }: { d: PackDetail; onClose: () =
                     <input type="checkbox" className="mt-1" checked={picked.has(l.id)} disabled={l.inPack} onChange={() => toggle(l.id)} />
                     <span className="flex-1" style={l.inPack ? muted : undefined}>
                       {l.title}
-                      <span className="block text-xs" style={muted}>{[l.phases, l.summary, l.inPack ? "already in this show" : null].filter(Boolean).join(" · ") || "\u00a0"}</span>
+                      <span className="block text-xs" style={muted}>{[l.phases, l.summary, l.inPack ? "already in this show" : null, l.status === "signed" ? "signed, goes in signed" : l.status === "review_due" ? "review due: goes in as a draft" : "not signed yet"].filter(Boolean).join(" · ")}</span>
                     </span>
                   </label>
                 </li>
@@ -172,7 +172,7 @@ function AddMsFromLibrary({ d, onClose, onDone }: { d: PackDetail; onClose: () =
             </ul>
           </>
         )}
-        <p className="text-xs m-0" style={muted}>Each is copied in as a draft (MS 1, MS 2… on from the last). Change it for the show and link the show&apos;s risk assessments, then it&apos;s signed off with the pack.</p>
+        <p className="text-xs m-0" style={muted}>Each is copied in on from the last (MS 2, MS 3…). Ones signed and in date in the library go in signed; the rest go in as drafts to change for the show, link to its risk assessments and sign off with the pack.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
           <button type="button" onClick={go} disabled={busy || !picked.size} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Copying…" : `Copy ${picked.size || ""} into the show`.replace("  ", " ")}</button>

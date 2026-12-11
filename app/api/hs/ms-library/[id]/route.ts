@@ -2,7 +2,7 @@
 // change or remove it. Shows that copied it keep their own copy.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { canEditMsLibrary, msLibraryDetail, msLibraryFields } from "@/lib/hsMsLibrary";
+import { MS_LIB_SIGNOFF_OFF, canEditMsLibrary, msLibraryDetail, msLibraryFields } from "@/lib/hsMsLibrary";
 import { hsStaff } from "../../staff";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (r instanceof NextResponse) return r;
   const f = msLibraryFields(await req.json().catch(() => ({})));
   if (!f.title) return NextResponse.json({ error: "What's the activity?" }, { status: 400 });
-  await prisma.hsMsLibrary.update({ where: { id: r.m.id }, data: { ...f, title: f.title, updatedName: r.me.name || null } });
+  await prisma.hsMsLibrary.update({ where: { id: r.m.id }, data: { ...f, title: f.title, updatedName: r.me.name || null, ...MS_LIB_SIGNOFF_OFF } });
   return NextResponse.json({ ok: true });
 }
 

@@ -2,12 +2,16 @@
 
 // Group H&S (11 Dec 2026): a library method statement. The sequence and what it usually needs, written
 // once; shows copy it into their pack (Productions › H&S › Method statements › From library) and change
-// it there, where it's linked to the show's RAs and signed off. No sign-off here.
+// it there, where it's linked to the show's RAs. Its own sign-off (11 Dec): written → countersigned by a
+// director, review in 12 months; signed and in date, it goes into shows signed.
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import type { MsStep } from "@/lib/hsShowCore";
+import { Modal } from "@/components/Modal";
+import SignaturePad from "@/components/SignaturePad";
+import { MS_LIB_STATUS_LABEL } from "@/lib/hsShowCore";
+import { msLibraryProblems, type MsStep } from "@/lib/hsShowCore";
 import type { MsLibraryDetail } from "@/lib/hsMsLibrary";
 import { StepRow } from "../../[id]/MsEditorView";
 
@@ -25,6 +29,54 @@ async function send(url: string, method: string, body?: unknown) {
   return j;
 }
 
+const good = { background: "#123B2C", color: "#7FE0A8" }, wait = { background: "#2A2410", color: "#F2C46B" }, draft = { background: "#1E2A55", color: "#C9D2F0" };
+const day = (s: string | Date | null) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+
+function Signoff({ d, saved, problems, onDone }: { d: MsLibraryDetail; saved: boolean; problems: string[]; onDone: () => void }) {
+  const m = d.ms;
+  const [busy, setBusy] = useState(false);
+  const [signing, setSigning] = useState(false);
+  const [sig, setSig] = useState<string | null>(null);
+  async function step(body: Record<string, unknown>) {
+    setBusy(true);
+    const j = await send(`/api/hs/ms-library/${m.id}/sign`, "POST", body);
+    setBusy(false);
+    if (j) { setSigning(false); onDone(); }
+  }
+  const rows = [
+    { n: 1, title: "Written", who: m.writtenAt ? `${m.writtenName ?? "—"} · ${day(m.writtenAt)}` : problems.length ? `To finish: ${problems[0]}` : "An admin or H&S lead marks it written",
+      state: m.writtenAt ? { label: "Done", style: good } : { label: "Open", style: draft },
+      action: !m.writtenAt && d.me.edit && <button type="button" disabled={busy || !saved || problems.length > 0} onClick={() => step({ step: "written" })} className="px-3 py-1 text-xs font-bold disabled:opacity-50" style={primary}>Mark written</button> },
+    { n: 2, title: "Countersigned", who: m.counterAt ? `${m.counterName ?? "—"} · ${day(m.counterAt)}${m.reviewDue ? ` · review by ${day(m.reviewDue)}` : ""}` : "A director (an admin)",
+      state: m.status === "review_due" ? { label: "Review due", style: wait } : m.counterAt ? { label: "Done", style: good } : m.writtenAt ? { label: "Waiting", style: wait } : { label: "Not yet", style: draft },
+      action: m.writtenAt && !m.counterAt && d.me.admin && <button type="button" disabled={!saved} onClick={() => setSigning(true)} className="px-3 py-1 text-xs font-bold disabled:opacity-50" style={primary}>Countersign</button> },
+  ];
+  return (
+    <section className="rounded-lg border p-4" style={card} aria-labelledby="msl-sign">
+      <h3 id="msl-sign" className="text-sm font-bold text-white m-0">Sign-off</h3>
+      <p className="text-xs m-0 mt-1" style={muted}>Signed and in date, it goes into shows already signed. Changing it takes the sign-off off.</p>
+      {!saved && <p className="text-xs m-0 mt-2" style={{ color: "#F2C46B" }}>Save your changes first.</p>}
+      <ol className="list-none m-0 p-0 mt-2">
+        {rows.map(r => (
+          <li key={r.n} className="flex flex-wrap items-start gap-3 py-2.5 border-t first:border-t-0" style={{ borderColor: "var(--psg-card-border)" }}>
+            <span className="w-6 h-6 shrink-0 rounded-full grid place-items-center text-xs font-bold" style={primary}>{r.n}</span>
+            <div className="mr-auto min-w-[140px]"><p className="m-0 text-sm font-semibold text-white">{r.title}</p><p className="m-0 text-xs mt-0.5" style={muted}>{r.who}</p></div>
+            <div className="flex flex-wrap items-center gap-2">{r.action}<span className="text-xs font-bold px-2 py-0.5" style={r.state.style}>{r.state.label}</span></div>
+          </li>
+        ))}
+      </ol>
+      {signing && (
+        <Modal title="Countersign the library method statement" onClose={() => setSigning(false)}>
+          <div className="space-y-3">
+            <SignaturePad label="Director's signature" onChange={setSig} mine />
+            <div className="flex justify-end gap-2"><button type="button" onClick={() => setSigning(false)} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button><button type="button" disabled={busy || !sig} onClick={() => step({ step: "countersign", signature: sig })} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Signing…" : "Countersign"}</button></div>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
 export default function MsLibraryView({ data }: { data: MsLibraryDetail }) {
   const router = useRouter();
   const m = data.ms, edit = data.me.edit;
@@ -37,6 +89,7 @@ export default function MsLibraryView({ data }: { data: MsLibraryDetail }) {
   const move = (i: number, dir: -1 | 1) => setF(x => { const s = [...x.steps]; [s[i], s[i + dir]] = [s[i + dir], s[i]]; return { ...x, steps: s }; });
 
   async function save() {
+    if (m.writtenAt && !await confirmDialog("Saving a change takes its sign-off off: it's marked written and countersigned again. Shows that already copied it keep their copy. Save?")) return;
     setBusy(true);
     const j = await send(`/api/hs/ms-library/${m.id}`, "PUT", f);
     setBusy(false);
@@ -53,11 +106,11 @@ export default function MsLibraryView({ data }: { data: MsLibraryDetail }) {
         <div className="mr-auto min-w-0">
           <p className="text-xs m-0" style={muted}><Link href={back} className="text-blue-300 hover:underline">Show RAMS and CPPs</Link> › Library of method statements</p>
           <h2 className="text-xl font-bold text-white m-0 mt-1">Library method statement · {f.title || "Untitled"}</h2>
-          <p className="text-sm m-0 mt-1" style={muted}>{data.used ? `Copied into ${data.used} show${data.used === 1 ? "" : "s"}` : "Not copied into a show yet"}{m.updatedName ? ` · last changed by ${m.updatedName}` : ""}</p>
+          <p className="text-sm m-0 mt-1" style={muted}><span className="text-xs font-bold px-2 py-0.5 mr-2" style={m.status === "signed" ? good : m.status === "draft" ? draft : wait}>{MS_LIB_STATUS_LABEL[m.status]}</span>{data.used ? `Copied into ${data.used} show${data.used === 1 ? "" : "s"}` : "Not copied into a show yet"}{m.updatedName ? ` · last changed by ${m.updatedName}` : ""}</p>
         </div>
         {edit && <button type="button" onClick={save} disabled={busy || !dirty} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Saving…" : dirty ? "Save" : "Saved"}</button>}
       </div>
-      <p className="text-xs m-0 px-3 py-2 rounded" style={{ background: "#1E2A55", color: "#C9D2F0" }}>Shows copy this into their pack and change it there: that&apos;s where it&apos;s linked to the show&apos;s risk assessments and signed off. Changing it here doesn&apos;t change copies already made.</p>
+      <p className="text-xs m-0 px-3 py-2 rounded" style={{ background: "#1E2A55", color: "#C9D2F0" }}>Shows copy this into their pack, where it&apos;s linked to the show&apos;s risk assessments. Signed and in date, it goes in signed; otherwise as a draft to sign off with the show. Changing it here doesn&apos;t change copies already made.</p>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <section className="rounded-lg border p-4" style={card} aria-labelledby="msl-seq">
@@ -85,6 +138,7 @@ export default function MsLibraryView({ data }: { data: MsLibraryDetail }) {
             <label className="block text-xs font-semibold" style={muted}>Equipment<input readOnly={ro} className={field + " mt-1"} style={fieldStyle} value={f.equipment} onChange={e => setF({ ...f, equipment: e.target.value })} placeholder="e.g. Tower, pallet truck, tail-lift" /></label>
             <label className="block text-xs font-semibold" style={muted}>Tickets needed<input readOnly={ro} className={field + " mt-1"} style={fieldStyle} value={f.tickets} onChange={e => setF({ ...f, tickets: e.target.value })} placeholder="e.g. PASMA for towers" /></label>
           </section>
+          <Signoff key={`${m.writtenAt}-${m.counterAt}`} d={data} saved={!dirty} problems={msLibraryProblems({ title: f.title, steps: f.steps.filter(s => s.title || s.detail || s.who), ppe: f.ppe })} onDone={() => router.refresh()} />
           {edit && <p className="text-xs m-0 text-right"><button type="button" onClick={remove} className="text-red-300 hover:underline bg-transparent">Take it out of the library</button></p>}
         </div>
       </div>

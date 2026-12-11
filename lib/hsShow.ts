@@ -9,7 +9,7 @@ import { hsBands } from "@/lib/hsOverview";
 import { displayStatus, parseAffected, raScores, type HazardRow } from "@/lib/hsRaCore";
 import { cppStatus } from "@/lib/hsCppCore";
 import { packVenues } from "@/lib/hsPackParts";
-import { PHASES, highRas, libraryInDate, nextLibraryRef, nextShowRef, packStatus, readIds, readSteps, shortRef, writeProblems, type PhaseKey } from "@/lib/hsShowCore";
+import { PHASES, highRas, libraryInDate, msLibStatus, nextLibraryRef, nextShowRef, packStatus, readIds, readSteps, shortRef, writeProblems, type PhaseKey } from "@/lib/hsShowCore";
 
 const HAZARDS = { select: { hazard: true, effects: true, likelihood: true, severity: true, controls: true, furtherAction: true, revisedLikelihood: true, revisedSeverity: true, actionOwner: true, actionDue: true, severityReason: true }, orderBy: [{ sortOrder: "asc" as const }, { id: "asc" as const }] };
 const RA_SELECT = { id: true, ref: true, title: true, status: true, phase: true, location: true, description: true, affected: true, reviewDue: true, assessedAt: true, counterAt: true, fromLibraryId: true, libraryPhases: true, hazards: HAZARDS } as const;
@@ -62,7 +62,7 @@ export async function showRamsPage(userId: number, role: string, limit: number[]
       const s = raScores(r.hazards as HazardRow[], bands);
       return { id: r.id, ref: r.ref, title: r.title, status: r.status, phases: r.libraryPhases, after: s.after, display: displayStatus(r as never, bands), inDate: libraryInDate(r) };
     }),
-    msLibrary: await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true } }),
+    msLibrary: (await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true, writtenAt: true, counterAt: true, reviewDue: true } })).map(({ writtenAt, counterAt, reviewDue, ...l }) => ({ ...l, status: msLibStatus({ writtenAt, counterAt, reviewDue }) })),
     productions: without,
     directors,
   };
@@ -115,7 +115,7 @@ export async function packDetail(productionId: number, userId: number, role: str
     methods: methods.map(m => ({ id: m.id, number: m.number, title: m.title, summary: m.summary, linked: forChecks.filter(r => m.raIds.includes(r.id)).map(r => shortRef(r.ref)), status: packStatus(m) })),
     high: high.map(r => ({ id: r.id, ref: r.ref, title: r.title })),
     library: library.map(l => ({ id: l.id, ref: l.ref, title: l.title, phases: l.libraryPhases, ready: l.status === "current", inDate: libraryInDate(l), inPack: forChecks.some(r => r.fromLibraryId === l.id) })),
-    msLibrary: (await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true } })).map(l => ({ ...l, inPack: methods.some(m => m.fromLibraryId === l.id) })),
+    msLibrary: (await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true, writtenAt: true, counterAt: true, reviewDue: true } })).map(({ writtenAt, counterAt, reviewDue, ...l }) => ({ ...l, status: msLibStatus({ writtenAt, counterAt, reviewDue }), inPack: methods.some(m => m.fromLibraryId === l.id) })),
     staff: staff.map(u => ({ id: u.id, name: u.name || u.email })),
     me: { id: userId, admin: access.admin, hsEditor, review: hsEditor || pack.competentUserId === userId },
   };

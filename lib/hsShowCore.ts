@@ -43,13 +43,14 @@ export function packStatus(p: PackSignoff): PackStatus {
 export type PackRa = RaForChecks & { ref: string; status: string };
 /** What stops the production manager marking it written: at least one RA, every RA complete (the RA editor's own checks), and every method statement complete.
  *  With an outside consultant (consultantFiles not null) their uploaded RAMS stand in for the RAs: at least one file, and any RAs added in the Hub still complete. */
-export function writeProblems(ras: PackRa[], bands: Bands = DEFAULT_BANDS, methods: { number: number; title: string; steps: MsStep[]; raIds: number[]; ppe: string | null }[] = [], consultantFiles: number | null = null): string[] {
+export function writeProblems(ras: PackRa[], bands: Bands = DEFAULT_BANDS, methods: { number: number; title: string; steps: MsStep[]; raIds: number[]; ppe: string | null; counterAt?: Date | string | null }[] = [], consultantFiles: number | null = null): string[] {
   const live = ras.filter(r => r.status !== "archived");
   if (consultantFiles != null && consultantFiles < 1) return ["Upload the consultant's RAMS"];
   if (consultantFiles == null && !live.length) return ["Add at least one risk assessment"];
   const out: string[] = [];
   // Method statements must be complete too (their own sign-off runs alongside)
-  for (const m of methods) { const p = msProblems(m); if (p.length) out.push(`MS ${m.number} ${m.title}: ${p[0]}`); }
+  // (one already countersigned, e.g. copied signed from the library, is covered by its own sign-off)
+  for (const m of methods) { if (m.counterAt) continue; const p = msProblems(m); if (p.length) out.push(`MS ${m.number} ${m.title}: ${p[0]}`); }
   for (const r of live) {
     if (r.status === "to_write") { out.push(`${r.ref} ${r.title}: still to write`); continue; }
     const p = signOffProblems(r, bands);
@@ -147,3 +148,14 @@ export function ramsFileProblem(f: { type: string; size: number }): string | nul
 export function libraryInDate(ra: { status: string; counterAt: Date | string | null; reviewDue: Date | string | null; reviewReason?: string | null }, now = new Date()) {
   return ra.status === "current" && !!ra.counterAt && !ra.reviewReason && (!ra.reviewDue || new Date(ra.reviewDue) >= now);
 }
+
+// ── Library method statements' own sign-off (11 Dec) ──
+export type MsLibStatus = "draft" | "countersign" | "signed" | "review_due";
+export const MS_LIB_STATUS_LABEL: Record<MsLibStatus, string> = { draft: "Draft", countersign: "To countersign", signed: "Signed", review_due: "Review due" };
+export function msLibStatus(m: { writtenAt: Date | string | null; counterAt: Date | string | null; reviewDue: Date | string | null }, now = new Date()): MsLibStatus {
+  if (!m.writtenAt) return "draft";
+  if (!m.counterAt) return "countersign";
+  return m.reviewDue && new Date(m.reviewDue) < now ? "review_due" : "signed";
+}
+/** What stops a library method statement being marked written (no RAs to link: that's done in the show). */
+export const msLibraryProblems = (m: { title: string; steps: MsStep[]; ppe: string | null }) => msProblems({ ...m, raIds: [0] });

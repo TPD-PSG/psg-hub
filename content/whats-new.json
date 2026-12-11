@@ -1,5 +1,14 @@
 [
  {
+  "key": "hs-ms-library-signoff",
+  "shippedAt": "2026-12-13T10:30:00Z",
+  "area": "hub",
+  "title": "Health & Safety: sign off library method statements",
+  "summary": "Method statements in the library now have their own sign-off: an admin or H&S lead marks one written, then a director countersigns it, with a review a year on. Signed and in date, it goes into shows already signed. Changing it in the library takes the sign-off off.",
+  "link": "/health-safety/show-rams",
+  "access": "staff"
+ },
+ {
   "key": "production-schedules-duplicate",
   "shippedAt": "2026-12-13T11:45:00Z",
   "area": "productions",

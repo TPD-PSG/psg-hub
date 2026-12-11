@@ -10,7 +10,9 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
   const json = r => r.json().catch(() => ({}));
   const send = (who, url, method, body) => who(url, { method, body: JSON.stringify(body) });
   const made = { inv: [], ci: [], po: null, job: null, entity: null, prod: null, crew: null, hire: null, prod2: null, sup: null };
+  let ENT = null;
   try {
+    ENT = (await db.entity.create({ data: { name: `ZZ Filing Co ${Math.random().toString(36).slice(2, 8)}`, slug: `zz-filing-${Math.random().toString(36).slice(2, 8)}` }, select: { id: true } })).id; // filing needs a company (10 Dec 2026)
     // ── The rules, on their own ──────────────────────────────────────────────
     const R = await import("../lib/invoiceInbox.ts");
     ok(R.mailboxesOn({}).length === 0, "no addresses set: no mailbox is read");
@@ -70,22 +72,23 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     ok((await send(a, `/api/emailed-invoices/${ov.id}/file-it`, "POST", { as: "nowhere" })).status === 400, "it has to go somewhere real");
 
     // Overheads: onto Purchase invoices
-    r = await send(a, `/api/emailed-invoices/${ov.id}/file-it`, "POST", { as: "overhead" });
+    ok((await send(a, `/api/emailed-invoices/${ov.id}/file-it`, "POST", { as: "overhead" })).status === 400, "it has to say which company it's for");
+    r = await send(a, `/api/emailed-invoices/${ov.id}/file-it`, "POST", { entityId: ENT, as: "overhead" });
     d = await json(r);
     const filedOv = await db.emailedInvoice.findUnique({ where: { id: ov.id }, include: { companyInvoice: true } });
     if (filedOv?.companyInvoiceId) made.ci.push(filedOv.companyInvoiceId);
     ok(r.status === 201 && filedOv.status === "filed" && filedOv.filedAs === "overhead", "an overhead is filed");
     ok(filedOv.companyInvoice?.type === "purchase" && filedOv.companyInvoice.netAmount === 1000 && filedOv.companyInvoice.vatAmount === 200 && filedOv.companyInvoice.party === "EI Test Power Co" && filedOv.companyInvoice.status === "received", "it's on Purchase invoices with its amounts");
-    ok((await send(a, `/api/emailed-invoices/${ov.id}/file-it`, "POST", { as: "overhead" })).status === 409, "it can't be filed twice");
+    ok((await send(a, `/api/emailed-invoices/${ov.id}/file-it`, "POST", { entityId: ENT, as: "overhead" })).status === 409, "it can't be filed twice");
     ok((await send(a, `/api/emailed-invoices/${ov.id}`, "PATCH", { gross: 5 })).status === 400, "a filed invoice can't be changed here");
 
     // The same invoice again from the same supplier: warned, then allowed
     const again = await mk({ supplier: "EI Test Power Co Ltd", invoiceNumber: "ei-100", net: 1000, vat: 200, gross: 1200 });
     made.inv.push(again.id);
-    r = await send(a, `/api/emailed-invoices/${again.id}/file-it`, "POST", { as: "overhead" });
+    r = await send(a, `/api/emailed-invoices/${again.id}/file-it`, "POST", { entityId: ENT, as: "overhead" });
     d = await json(r);
     ok(r.status === 409 && d.duplicate === true, "the same invoice number from the same supplier is warned about");
-    r = await send(a, `/api/emailed-invoices/${again.id}/file-it`, "POST", { as: "overhead", confirmDuplicate: true });
+    r = await send(a, `/api/emailed-invoices/${again.id}/file-it`, "POST", { entityId: ENT, as: "overhead", confirmDuplicate: true });
     const ag = await db.emailedInvoice.findUnique({ where: { id: again.id } });
     if (ag?.companyInvoiceId) made.ci.push(ag.companyInvoiceId);
     ok(r.status === 201, "and can still be filed when confirmed");
@@ -97,11 +100,11 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     made.inv.push(nc1.id, nc2.id);
     d = await json(await a(`/api/emailed-invoices/${nc1.id}`));
     ok(d.supplierNominal === "7700", "the panel is told the supplier's code");
-    ok((await send(a, `/api/emailed-invoices/${nc1.id}/file-it`, "POST", { as: "overhead", nominalCode: "4321" })).status === 400, "a code not on the nominal list is refused");
-    r = await send(a, `/api/emailed-invoices/${nc1.id}/file-it`, "POST", { as: "overhead", nominalCode: "7400" });
+    ok((await send(a, `/api/emailed-invoices/${nc1.id}/file-it`, "POST", { entityId: ENT, as: "overhead", nominalCode: "4321" })).status === 400, "a code not on the nominal list is refused");
+    r = await send(a, `/api/emailed-invoices/${nc1.id}/file-it`, "POST", { entityId: ENT, as: "overhead", nominalCode: "7400" });
     let filedNc = await db.emailedInvoice.findUnique({ where: { id: nc1.id }, include: { companyInvoice: true } });
     ok(r.status === 201 && filedNc.companyInvoice?.nominalCode === "7400", "a code picked when filing goes on the purchase invoice");
-    r = await send(a, `/api/emailed-invoices/${nc2.id}/file-it`, "POST", { as: "overhead", nominalCode: null });
+    r = await send(a, `/api/emailed-invoices/${nc2.id}/file-it`, "POST", { entityId: ENT, as: "overhead", nominalCode: null });
     filedNc = await db.emailedInvoice.findUnique({ where: { id: nc2.id }, include: { companyInvoice: true } });
     ok(r.status === 201 && filedNc.companyInvoice?.nominalCode === "7700" && filedNc.companyInvoice?.supplierId === made.sup.id, "with none picked, the supplier's code is used");
 
@@ -113,8 +116,8 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     made.inv.push(wk.id);
     d = await json(await a(`/api/emailed-invoices/${wk.id}`));
     ok(d.suggestedPos?.[0]?.id === made.po.id && d.suggestedPos[0].total === 400, "its PO is suggested first, with the PO's value");
-    ok((await send(a, `/api/emailed-invoices/${wk.id}/file-it`, "POST", { as: "po" })).status === 400, "filing on a PO needs the PO");
-    r = await send(a, `/api/emailed-invoices/${wk.id}/file-it`, "POST", { as: "po", purchaseOrderId: made.po.id });
+    ok((await send(a, `/api/emailed-invoices/${wk.id}/file-it`, "POST", { entityId: ENT, as: "po" })).status === 400, "filing on a PO needs the PO");
+    r = await send(a, `/api/emailed-invoices/${wk.id}/file-it`, "POST", { entityId: ENT, as: "po", purchaseOrderId: made.po.id });
     const fw = await db.emailedInvoice.findUnique({ where: { id: wk.id }, include: { jobCost: true } });
     ok(r.status === 201 && fw.purchaseOrderId === made.po.id, "it's filed against the PO");
     ok(fw.jobCost?.jobId === made.job.id && fw.jobCost.amount === 400 && fw.jobCost.description.includes("PO-2099-951"), "its net is on the job's costs");
@@ -127,8 +130,8 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     // A job without a PO
     const jb = await mk({ mailbox: "workshop", supplier: "EI Test Courier", invoiceNumber: "C-1", gross: 60, vat: 10 });
     made.inv.push(jb.id);
-    ok((await send(a, `/api/emailed-invoices/${jb.id}/file-it`, "POST", { as: "job" })).status === 400, "filing on a job needs the job");
-    r = await send(a, `/api/emailed-invoices/${jb.id}/file-it`, "POST", { as: "job", jobId: made.job.id });
+    ok((await send(a, `/api/emailed-invoices/${jb.id}/file-it`, "POST", { entityId: ENT, as: "job" })).status === 400, "filing on a job needs the job");
+    r = await send(a, `/api/emailed-invoices/${jb.id}/file-it`, "POST", { entityId: ENT, as: "job", jobId: made.job.id });
     const fj = await db.emailedInvoice.findUnique({ where: { id: jb.id }, include: { jobCost: true } });
     ok(r.status === 201 && fj.jobCost?.amount === 50, "a job's cost is the net (gross less VAT)");
 
@@ -138,10 +141,10 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     const exp = await db.expense.create({ data: { budgetLineId: line.id, description: "Moving lights" } });
     const pj = await mk({ mailbox: "project", supplier: "EI Test Lighting", invoiceNumber: "L-9", gross: 240 });
     made.inv.push(pj.id);
-    ok((await send(a, `/api/emailed-invoices/${pj.id}/file-it`, "POST", { as: "budget" })).status === 400, "a show budget filing needs the spend item");
-    r = await send(a, `/api/emailed-invoices/${pj.id}/file-it`, "POST", { as: "budget", expenseId: exp.id });
+    ok((await send(a, `/api/emailed-invoices/${pj.id}/file-it`, "POST", { entityId: ENT, as: "budget" })).status === 400, "a show budget filing needs the spend item");
+    r = await send(a, `/api/emailed-invoices/${pj.id}/file-it`, "POST", { entityId: ENT, as: "budget", expenseId: exp.id });
     d = await json(r);
-    ok(r.status === 201 && d.invoice.filedNote === "EI test show › LX: Hire › Moving lights", "it records which show, line and item it went on");
+    ok(r.status === 201 && d.invoice.filedNote.startsWith("EI test show › LX: Hire › Moving lights"), "it records which show, line and item it went on");
 
     // Freelancers (project.invoices@): matched to the crew list, filed against a booking
     made.crew = await db.crew.create({ data: { name: "EI Test Freelancer", discipline: "LX", email: "ei-freelancer@example.test" } });
@@ -163,14 +166,14 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     ok(d.crewList?.some(c => c.id === made.crew.id), "the crew list is there to choose someone else");
     d = await json(await a(`/api/emailed-invoices/crew-bookings?crewId=${made.crew.id}`));
     ok(d.bookings?.length === 2, "bookings can be looked up for whoever is chosen");
-    ok((await send(a, `/api/emailed-invoices/${fl.id}/file-it`, "POST", { as: "freelancer", crewId: made.crew.id })).status === 400, "filing for a freelancer needs the booking");
-    ok((await send(a, `/api/emailed-invoices/${fl.id}/file-it`, "POST", { as: "freelancer", crewId: made.crew.id, booking: `pcrew:${pc.id}`, expenseId: exp.id })).status === 400, "a show booking has to go on that show's budget");
-    r = await send(a, `/api/emailed-invoices/${fl.id}/file-it`, "POST", { as: "freelancer", crewId: made.crew.id, booking: `pcrew:${pc.id}`, expenseId: tourExp.id });
+    ok((await send(a, `/api/emailed-invoices/${fl.id}/file-it`, "POST", { entityId: ENT, as: "freelancer", crewId: made.crew.id })).status === 400, "filing for a freelancer needs the booking");
+    ok((await send(a, `/api/emailed-invoices/${fl.id}/file-it`, "POST", { entityId: ENT, as: "freelancer", crewId: made.crew.id, booking: `pcrew:${pc.id}`, expenseId: exp.id })).status === 400, "a show booking has to go on that show's budget");
+    r = await send(a, `/api/emailed-invoices/${fl.id}/file-it`, "POST", { entityId: ENT, as: "freelancer", crewId: made.crew.id, booking: `pcrew:${pc.id}`, expenseId: tourExp.id });
     const ffs = await db.emailedInvoice.findUnique({ where: { id: fl.id } });
     ok(r.status === 201 && ffs.crewId === made.crew.id && ffs.productionCrewId === pc.id && ffs.expenseId === tourExp.id && ffs.filedNote.includes("EI test tour"), "a show booking is recorded against the show's budget item");
     const fh = await mk({ mailbox: "project", fromAddress: "ei-freelancer@example.test", supplier: "EI Test Freelancer", invoiceNumber: "F-2", net: 220 });
     made.inv.push(fh.id);
-    r = await send(a, `/api/emailed-invoices/${fh.id}/file-it`, "POST", { as: "freelancer", crewId: made.crew.id, booking: `offer:${off.id}` });
+    r = await send(a, `/api/emailed-invoices/${fh.id}/file-it`, "POST", { entityId: ENT, as: "freelancer", crewId: made.crew.id, booking: `offer:${off.id}` });
     const ffh = await db.emailedInvoice.findUnique({ where: { id: fh.id } }), fflag = await db.financeFlag.findUnique({ where: { id: flag.id } });
     ok(r.status === 201 && ffh.crewOfferId === off.id && ffh.financeFlagId === flag.id && ffh.filedNote.includes("ticked off"), "a hire booking is filed against their crew pay");
     ok(fflag.status === "done" && fflag.reference === "F-2", "and their crew pay is ticked off in Rentals & Crew, with the invoice number");
@@ -179,7 +182,7 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     made.inv.push(ij.id);
     d = await json(await a(`/api/emailed-invoices/${ij.id}`));
     ok(d.suggestedAs === "job" && d.suggestedJobId === made.job.id && !d.crew, "an internal job's invoice is suggested for that job");
-    r = await send(a, `/api/emailed-invoices/${ij.id}/file-it`, "POST", { as: "job", jobId: made.job.id, category: "Hire" });
+    r = await send(a, `/api/emailed-invoices/${ij.id}/file-it`, "POST", { entityId: ENT, as: "job", jobId: made.job.id, category: "Hire" });
     const fij = await db.emailedInvoice.findUnique({ where: { id: ij.id }, include: { jobCost: true } });
     ok(r.status === 201 && fij.jobCost?.category === "Hire" && fij.jobCost.amount === 90, "it goes on the job's costs under the cost type chosen");
 
@@ -210,5 +213,6 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     if (made.job) await db.job.delete({ where: { id: made.job.id } });
     if (made.entity) await db.entity.delete({ where: { id: made.entity.id } });
     if (made.prod) await db.production.delete({ where: { id: made.prod.id } });
+    if (ENT) await db.entity.delete({ where: { id: ENT } }).catch(() => {});
   }
 });

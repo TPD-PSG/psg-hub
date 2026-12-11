@@ -1,5 +1,12 @@
 [
  {
+   "key": "emailed-in-company-required",
+   "shippedAt": "2026-12-13T00:30:00Z",
+   "area": "finance",
+   "title": "Emailed in: say which company each invoice is for",
+   "summary": "Before you file an emailed or uploaded invoice, you now have to choose which of our companies it's for, in the new Which company is it for? box. Check who the invoice is made out to. File it stays greyed out until you've chosen. The purchase invoice is put under that company, so it shows in the right company's figures and Sage export, and the filed line says which company it went to."
+ },
+ {
    "key": "emailed-in-check-now-upload",
    "shippedAt": "2026-12-12T23:30:00Z",
    "area": "finance",

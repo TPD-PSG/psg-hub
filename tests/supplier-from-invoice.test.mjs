@@ -12,7 +12,9 @@ export default () => run("supplier-from-invoice", async ({ db, users, login, res
   const json = r => r.json().catch(() => ({}));
   const tag = crypto.randomBytes(3).toString("hex");
   const made = { inv: [], sup: [] };
+  let ENT = null;
   try {
+    ENT = (await db.entity.create({ data: { name: `ZZ Filing Co ${Math.random().toString(36).slice(2, 8)}`, slug: `zz-filing-${Math.random().toString(36).slice(2, 8)}` }, select: { id: true } })).id; // filing needs a company (10 Dec 2026)
     // ── The rules ─────────────────────────────────────────────────────────
     ok(termsFrom("2026-09-30", "2026-10-30") === 30 && termsFrom("2026-09-30", "2026-09-30") === null && termsFrom(null, "2026-10-01") === null, "payment terms come from the invoice and due dates");
     const p = tidyProposal({ name: " Example Boxes Ltd ", email: "Accounts@Example-Boxes.test", website: "www.example-boxes.test", category: "Equipment", sortCode: "123456", accountNumber: "12345678", vatNumber: "GB 123 4567 89" }, { supplier: "Example Boxes", fromAddress: "amy@example-boxes.test", issueDate: "2026-09-30", dueDate: "2026-10-30" });
@@ -37,19 +39,20 @@ export default () => run("supplier-from-invoice", async ({ db, users, login, res
     let r = await a(`/api/emailed-invoices/${known.id}/supplier`);
     let j = await json(r);
     ok(r.status === 200 && j.match?.id === old.id, "an invoice from a register supplier's domain is matched to them");
-    r = await a(`/api/emailed-invoices/${known.id}/file-it`, { method: "POST", body: JSON.stringify({ as: "overhead" }) });
-    let ci = (await db.emailedInvoice.findUnique({ where: { id: known.id }, select: { companyInvoice: { select: { supplierId: true, dueDate: true } } } })).companyInvoice;
+    r = await a(`/api/emailed-invoices/${known.id}/file-it`, { method: "POST", body: JSON.stringify({ entityId: ENT, as: "overhead" }) });
+    let ci = (await db.emailedInvoice.findUnique({ where: { id: known.id }, select: { companyInvoice: { select: { supplierId: true, dueDate: true, entityId: true } }, filedNote: true } })); const note = ci.filedNote; ci = ci.companyInvoice;
     ok(r.status === 201 && ci?.supplierId === old.id, "and filing links it to them without being asked");
     ok(ci?.dueDate?.toISOString().slice(0, 10) === "2026-10-14", "using their payment terms");
+    ok(ci?.entityId === ENT && /· for /.test(note ?? ""), "and it's for the company chosen, which the filed line says");
 
     const fresh = await mk({ supplier: `SFI Test Boxes ${tag}`, fromAddress: `amy@sfi-boxes-${tag}.test`, invoiceNumber: `SFI-2-${tag}`, dueDate: new Date("2026-10-30") });
     made.inv.push(fresh.id);
     r = await a(`/api/emailed-invoices/${fresh.id}/supplier`);
     j = await json(r);
     ok(r.status === 200 && !j.match && j.proposal?.name === `SFI Test Boxes ${tag}` && j.proposal.termsDays === 30 && j.proposal.email === `amy@sfi-boxes-${tag}.test`, "someone new gets a new supplier ready to check");
-    r = await a(`/api/emailed-invoices/${fresh.id}/file-it`, { method: "POST", body: JSON.stringify({ as: "po", newSupplier: { name: `SFI Test Boxes ${tag}`, category: "equipment", termsDays: "30" } }) });
+    r = await a(`/api/emailed-invoices/${fresh.id}/file-it`, { method: "POST", body: JSON.stringify({ entityId: ENT, as: "po", newSupplier: { name: `SFI Test Boxes ${tag}`, category: "equipment", termsDays: "30" } }) });
     ok(r.status === 400 && !(await db.supplier.findFirst({ where: { name: `SFI Test Boxes ${tag}` } })), "if filing is refused (no PO picked), nobody is added");
-    r = await a(`/api/emailed-invoices/${fresh.id}/file-it`, { method: "POST", body: JSON.stringify({ as: "overhead", newSupplier: { name: `SFI Test Boxes ${tag}`, category: "equipment", termsDays: "30", email: `accounts@sfi-boxes-${tag}.test`, vatNumber: "GB123456789", companyNumber: "01234567", address: "1 Example Road, Testtown", bank: { accountName: "SFI Test Boxes", sortCode: "12-34-56", accountNumber: "12345678" } } }) });
+    r = await a(`/api/emailed-invoices/${fresh.id}/file-it`, { method: "POST", body: JSON.stringify({ entityId: ENT, as: "overhead", newSupplier: { name: `SFI Test Boxes ${tag}`, category: "equipment", termsDays: "30", email: `accounts@sfi-boxes-${tag}.test`, vatNumber: "GB123456789", companyNumber: "01234567", address: "1 Example Road, Testtown", bank: { accountName: "SFI Test Boxes", sortCode: "12-34-56", accountNumber: "12345678" } } }) });
     j = await json(r);
     const added = await db.supplier.findFirst({ where: { name: `SFI Test Boxes ${tag}` }, include: { bank: true } });
     if (added) made.sup.push(added.id);
@@ -72,5 +75,6 @@ export default () => run("supplier-from-invoice", async ({ db, users, login, res
       await db.supplierBank.deleteMany({ where: { supplierId: { in: made.sup } } });
       await db.supplier.deleteMany({ where: { id: { in: made.sup } } });
     }
+    if (ENT) await db.entity.delete({ where: { id: ENT } }).catch(() => {});
   }
 });

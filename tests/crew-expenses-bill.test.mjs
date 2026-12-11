@@ -7,7 +7,9 @@ export default () => run("crew-expenses-bill", async ({ db, users, login, result
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [, client, , admin] = users;
   const made = { crewIds: [], jobIds: [], hireId: null, entityId: null, invoiceIds: [], emailedId: null, settings: null };
+  let ENT = null;
   try {
+    ENT = (await db.entity.create({ data: { name: `ZZ Filing Co ${Math.random().toString(36).slice(2, 8)}`, slug: `zz-filing-${Math.random().toString(36).slice(2, 8)}` }, select: { id: true } })).id; // filing needs a company (10 Dec 2026)
     made.settings = await db.setting.findMany({ where: { key: { in: ["crewExpenseMileRate", "crewExpenseRechargePct"] } } });
     await db.setting.deleteMany({ where: { key: { in: ["crewExpenseMileRate", "crewExpenseRechargePct"] } } }); // the defaults: 55p, 2.5%
 
@@ -82,7 +84,7 @@ export default () => run("crew-expenses-bill", async ({ db, users, login, result
     ok(hb?.expected === 200 && hb.expenses?.approved === 61 && hb.expenses.waiting === 7, "their booking shows its pay and the expenses on it (approved, and still to check)");
     const em = await db.emailedInvoice.create({ data: { mailbox: "project", messageId: `test-bill-${Date.now()}`, attachmentName: "inv.pdf", receivedAt: new Date(), name: "inv.pdf", mime: "application/pdf", size: 10, file: "", supplier: "Billme Testcrew", invoiceNumber: "BT-1", net: 261, vat: 0, gross: 261 } });
     made.emailedId = em.id;
-    r = await a(`/api/emailed-invoices/${em.id}/file-it`, { method: "POST", body: JSON.stringify({ as: "freelancer", crewId: crew.id, booking: `offer:${hoff.id}` }) });
+    r = await a(`/api/emailed-invoices/${em.id}/file-it`, { method: "POST", body: JSON.stringify({ entityId: ENT, as: "freelancer", crewId: crew.id, booking: `offer:${hoff.id}` }) });
     ok(r.status === 201, "their invoice is filed against the booking");
     const after = await db.crewExpense.findMany({ where: { offerId: hoff.id }, orderBy: { id: "asc" } });
     ok(after.filter(x => x.crewInvoiceId === em.id).length === 2 && after.find(x => x.id === h3.id).crewInvoiceId === null, "…and their approved claims are marked as paid on it");
@@ -106,5 +108,6 @@ export default () => run("crew-expenses-bill", async ({ db, users, login, result
     await db.setting.deleteMany({ where: { key: { in: ["crewExpenseMileRate", "crewExpenseRechargePct"] } } });
     for (const s of made.settings ?? []) await db.setting.create({ data: { key: s.key, value: s.value } });
     ok((await db.crewExpense.count({ where: { crewId: { in: made.crewIds } } })) === 0 && !(await db.rentalHire.findFirst({ where: { title: "Bill test hire" } })), "test records cleaned up");
+    if (ENT) await db.entity.delete({ where: { id: ENT } }).catch(() => {});
   }
 });

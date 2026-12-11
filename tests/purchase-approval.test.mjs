@@ -14,14 +14,16 @@ export default () => run("purchase-approval", async ({ db, users, login, results
   const pdf = Buffer.from("%PDF-1.4\n% purchase approval test\n").toString("base64");
   const mk = (over) => db.emailedInvoice.create({ data: { mailbox: "workshop", messageId: `pa-test-${Math.random()}`, attachmentName: "inv.pdf", receivedAt: new Date(), name: "inv.pdf", mime: "application/pdf", size: 30, file: pdf, ...over } });
   const billOf = async id => (await db.emailedInvoice.findUnique({ where: { id }, include: { companyInvoice: true } })).companyInvoice;
+  let ENT = null;
   try {
+    ENT = (await db.entity.create({ data: { name: `ZZ Filing Co ${Math.random().toString(36).slice(2, 8)}`, slug: `zz-filing-${Math.random().toString(36).slice(2, 8)}` }, select: { id: true } })).id; // filing needs a company (10 Dec 2026)
     // ── Filed on a PO: its raiser approves it ────────────────────────────────
     made.entity = await db.entity.create({ data: { name: "PA test workshop", slug: "pa-test-shop" } });
     made.job = await db.job.create({ data: { number: "J-2099-961", title: "PA test build", jobType: "workshop", entityId: made.entity.id } });
     made.po = await db.purchaseOrder.create({ data: { number: "PO-2099-961", entityId: made.entity.id, jobId: made.job.id, supplierName: "PA Test Timber", status: "ordered", raisedById: member.id, lines: { create: [{ description: "Ply", quantity: 10, unit: "sheets", unitCost: 40 }] } } });
     const e1 = await mk({ supplier: "PA Test Timber", invoiceNumber: "PA-1", net: 400, vat: 80, gross: 480 });
     made.inv.push(e1.id);
-    let r = await send(a, `/api/emailed-invoices/${e1.id}/file-it`, "POST", { as: "po", purchaseOrderId: made.po.id });
+    let r = await send(a, `/api/emailed-invoices/${e1.id}/file-it`, "POST", { entityId: ENT, as: "po", purchaseOrderId: made.po.id });
     const b1 = await billOf(e1.id);
     if (b1) made.ci.push(b1.id);
     ok(r.status === 201 && b1?.type === "purchase" && b1.netAmount === 400 && b1.vatAmount === 80, "filing it on a PO puts it on Purchase invoices");
@@ -67,7 +69,7 @@ export default () => run("purchase-approval", async ({ db, users, login, results
     // ── An overhead: nobody named, so Finance approves it ────────────────────
     const e2 = await mk({ mailbox: "finance", supplier: "PA Test Power", invoiceNumber: "PA-2", net: 100, vat: 20, gross: 120 });
     made.inv.push(e2.id);
-    await send(a, `/api/emailed-invoices/${e2.id}/file-it`, "POST", { as: "overhead" });
+    await send(a, `/api/emailed-invoices/${e2.id}/file-it`, "POST", { entityId: ENT, as: "overhead" });
     const b2 = await billOf(e2.id);
     if (b2) made.ci.push(b2.id);
     ok(b2?.approval === "waiting" && b2.approverId === null && b2.approveProductionId === null, "an overhead waits on Finance");
@@ -87,7 +89,7 @@ export default () => run("purchase-approval", async ({ db, users, login, results
     const exp = await db.expense.create({ data: { budgetLineId: line.id, description: "PA moving lights" } });
     const e3 = await mk({ mailbox: "project", supplier: "PA Test Lighting", invoiceNumber: "PA-3", net: 200, vat: 40, gross: 240 });
     made.inv.push(e3.id);
-    r = await send(a, `/api/emailed-invoices/${e3.id}/file-it`, "POST", { as: "budget", expenseId: exp.id });
+    r = await send(a, `/api/emailed-invoices/${e3.id}/file-it`, "POST", { entityId: ENT, as: "budget", expenseId: exp.id });
     const b3 = await billOf(e3.id);
     if (b3) made.ci.push(b3.id);
     ok(r.status === 201 && b3?.approval === "waiting" && b3.approveProductionId === made.prod.id && b3.expenseId === exp.id && b3.productionId === made.prod.id, "a show-budget invoice waits on the show's team");
@@ -121,5 +123,6 @@ export default () => run("purchase-approval", async ({ db, users, login, results
     if (made.job) await db.job.delete({ where: { id: made.job.id } });
     if (made.entity) await db.entity.delete({ where: { id: made.entity.id } });
     if (made.prod) await db.production.delete({ where: { id: made.prod.id } });
+    if (ENT) await db.entity.delete({ where: { id: ENT } }).catch(() => {});
   }
 });

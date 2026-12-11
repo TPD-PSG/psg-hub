@@ -44,6 +44,10 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const gross = inv.gross ?? r2(net + (inv.vat ?? 0));
   const vat = inv.vat ?? r2(gross - net);
   if (!inv.supplier?.trim()) return NextResponse.json({ error: "Fill in who it's from first" }, { status: 400 });
+  // Which of our companies it's for (10 Dec 2026): always chosen by a person, never guessed
+  const entityId = intOf(b.entityId);
+  const entity = entityId ? await prisma.entity.findUnique({ where: { id: entityId }, select: { id: true, name: true, archived: true } }) : null;
+  if (!entity || entity.archived) return NextResponse.json({ error: "Choose which company it's for" }, { status: 400 });
 
   // The same invoice from the same supplier already filed (budget filing checks its own)
   if (as !== "budget" && inv.invoiceNumber && b.confirmDuplicate !== true) {
@@ -96,7 +100,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     data: {
       type: "purchase", reference: inv.invoiceNumber, description: (inv.summary ?? `Invoice from ${inv.supplier}`).slice(0, 300), party: inv.supplier!,
       netAmount: net, vatAmount: vat, issueDate: inv.issueDate, dueDate: inv.dueDate ?? dueFrom(inv.issueDate, sup?.termsDays), status: "received", notes: "From an emailed invoice",
-      supplierId: sup?.supplierId ?? null, nominalCode, approval: "waiting", ...l, forWhat: l.forWhat.slice(0, 200),
+      supplierId: sup?.supplierId ?? null, entityId: entity.id, nominalCode, approval: "waiting", ...l, forWhat: l.forWhat.slice(0, 200),
     },
     select: { id: true },
   })).id;
@@ -189,6 +193,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (e instanceof Error && e.message === "taken") return NextResponse.json({ error: "Someone else has just dealt with it. Reload the list." }, { status: 409 });
     throw e;
   }
+  // Say which company on the filed line
+  const filed = await prisma.emailedInvoice.findUnique({ where: { id: inv.id }, select: { filedNote: true } });
+  if (filed?.filedNote && !filed.filedNote.includes(`for ${entity.name}`)) await prisma.emailedInvoice.update({ where: { id: inv.id }, data: { filedNote: `${filed.filedNote} · for ${entity.name}`.slice(0, 300) } });
   // The new supplier's bank details, read off this invoice and checked by Finance: logged and Finance told
   let added: { id: number; name: string } | null = null;
   if (newSup && sup?.supplierId && billId) {

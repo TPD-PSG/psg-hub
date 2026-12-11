@@ -228,6 +228,14 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
   const [error, setError] = useState("");
   const [aside, setAside] = useState<string | null>(null);
   const [supplierChoice, setSupplierChoice] = useState<SupplierChoice>({}); // 10 Dec 2026: who it's from in the register
+  // Which of our companies it's for (10 Dec 2026): has to be chosen before filing
+  const [entities, setEntities] = useState<{ id: number; name: string }[]>([]);
+  const [entityId, setEntityId] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then((l: { id: number; name: string; archived?: boolean }[]) => { if (live && Array.isArray(l)) setEntities(l.filter(e => !e.archived)); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
   // The file is shown from memory: the Hub's pages can't be framed, even by the Hub
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -282,7 +290,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
     setBusy("filing"); setError("");
     try {
       if (!(await save())) return;
-      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, category, crewId, booking: bookingKey, nominalCode, ...(as === "freelancer" ? {} : supplierChoice), ...extra, confirmDuplicate }) });
+      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, category, crewId, booking: bookingKey, nominalCode, ...(as === "freelancer" ? {} : supplierChoice), entityId, ...extra, confirmDuplicate }) });
       const j = await res.json().catch(() => ({}));
       if (res.status === 409 && j.duplicate) {
         setBusy("");
@@ -369,6 +377,14 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
 
             {waiting && !matchFile && (
               <div className="space-y-3">
+                <label className="block">
+                  <span className="block text-xs mb-1" style={muted}>Which company is it for? <span style={{ color: "#f87171" }}>*</span></span>
+                  <select className={inp} style={{ ...inpStyle, ...(entityId ? {} : { borderColor: "#fbbf24" }) }} value={entityId ?? ""} aria-required="true" onChange={e => setEntityId(e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">Choose the company…</option>
+                    {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                  </select>
+                  {!entityId && <span className="block text-xs mt-1" style={{ color: "#fbbf24" }}>Choose this before filing: check who the invoice is made out to.</span>}
+                </label>
                 <fieldset className="space-y-1.5">
                   <legend className="text-xs mb-1" style={muted}>File it as</legend>
                   <div className="flex flex-wrap gap-1.5">
@@ -466,8 +482,8 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
 
                 <div className="flex flex-wrap gap-2 items-center">
                   {as === "budget" || (as === "freelancer" && booking?.kind === "show")
-                    ? <button type="button" disabled={!!busy || (as === "freelancer" && !booking)} onClick={startMatch} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Loading…" : as === "freelancer" && booking ? `Match to ${booking.label}'s budget` : "Match to a show budget"}</button>
-                    : <button type="button" disabled={!!busy || (as === "po" && !poId) || (as === "job" && !jobId) || (as === "freelancer" && !booking)} onClick={() => fileIt()} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy === "filing" ? "Filing…" : "File it"}</button>}
+                    ? <button type="button" disabled={!!busy || !entityId || (as === "freelancer" && !booking)} onClick={startMatch} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Loading…" : as === "freelancer" && booking ? `Match to ${booking.label}'s budget` : "Match to a show budget"}</button>
+                    : <button type="button" disabled={!!busy || !entityId || (as === "po" && !poId) || (as === "job" && !jobId) || (as === "freelancer" && !booking)} onClick={() => fileIt()} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy === "filing" ? "Filing…" : "File it"}</button>}
                   {dirty && <button type="button" onClick={() => void save()} className="text-xs px-3 py-1.5 rounded border text-white" style={{ borderColor: "var(--psg-card-border)" }}>Save details</button>}
                   {aside == null
                     ? <button type="button" onClick={() => setAside("")} className="text-xs ml-auto" style={muted}>Set aside…</button>

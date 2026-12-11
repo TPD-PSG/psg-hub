@@ -62,6 +62,10 @@ export default () => run("rentals", async ({ db, users, login, results }) => {
     ok((await send(m, `${S}/products`, "POST", { name: "Bad", barcodes: "a b<c>" })).status === 400, "a barcode with odd characters is refused");
     ok((await send(m, `/api/rentals/products/${mega.id}/units`, "POST", { count: 2 })).status === 201, "two more MegaPointes added");
     ok((await send(m, `/api/rentals/products/${mega.id}`, "PATCH", { dayRate: -5 })).status === 400, "a day rate can't be negative");
+    r = await send(m, `/api/rentals/products/${mega.id}`, "PATCH", { folder: "moving heads > spots" });
+    ok(r.status === 200 && (await json(r)).folder === "moving heads / spots", "a product goes in a folder inside its category, like Flex");
+    r = await send(m, `/api/rentals/products/${mega.id}`, "PATCH", { folder: "" });
+    ok(r.status === 200 && (await json(r)).folder === null, "and can come out of it");
     let detail = await json(await m(`/api/rentals/products/${mega.id}`));
     ok(detail.units.length === 6, "the product now has 6 units");
     const [u1] = detail.units;

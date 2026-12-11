@@ -55,7 +55,7 @@ A package is a group of products you often send out together, such as "Small PA"
 
 ## Hires
 
-Click **+ New quote** (on the Hires page or the space's home) and choose **Kit hire**, then fill in its name, the client (picking the client company fills in their billing address for the quote; change it if you need to), when the kit **goes out** and when it **comes back**, and (if it's for one of our shows) the production. Add kit with **+ Add a product…** or **+ Add a package…**.
+Click **+ New quote** (on the Hires page or the space's home) and choose **Kit hire**, then fill in its name, the client (picking the client company fills in their billing address for the quote; change it if you need to), when the kit **goes out** and when it **comes back**, and (if it's for one of our shows) the production. Add kit from the **Kit** list down the left: it's laid out in folders, like Flex's Inventory panel (each category, then any folders set on the Kit page, such as Lighting › Moving heads › Spots), with a search box at the top. Drag a product or package onto the hire (or onto a section of an event quote) to add one, or press **+** or double-click it. The number beside each product is how many are still free on the hire's dates. You can also type in the search box above the kit ("12 source 4" adds 12).
 
 A hire moves through these steps:
 

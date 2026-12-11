@@ -9,6 +9,7 @@ import { hireDays, overlaps, weeksFor } from "@/lib/rentals";
 import { input, label as lbl, muted } from "@/lib/twsUi";
 import LineEditor, { type EditLine } from "./LineEditor";
 import KitPicker from "./KitPicker";
+import KitBrowser, { isKitDrag, readKitDrop } from "./KitBrowser";
 import { addWithAccessories, setMainQuantity, withItsAccessories, type AccessoriesOf } from "@/lib/rentalAccessories";
 import { gbp, type Product, type Pkg } from "./format";
 import CrewLineRow, { blankCrewLine, type CrewLineForm, type CrewRatePick } from "./CrewLineRow";
@@ -96,10 +97,22 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
   };
   const [over, setOver] = useState<number | null>(null);
   const dropProps = (i: number) => ({
-    onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes("application/x-kit-line")) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== i) setOver(i); } },
+    onDragOver: (e: React.DragEvent) => {
+      const line = e.dataTransfer.types.includes("application/x-kit-line"), kit = isKitDrag(e);
+      if (line || kit) { e.preventDefault(); e.dataTransfer.dropEffect = line ? "move" : "copy"; if (over !== i) setOver(i); }
+    },
     onDragLeave: (e: React.DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setOver(null); },
     onDrop: (e: React.DragEvent) => {
       setOver(null);
+      // From the kit list down the side: add it here
+      const kit = readKitDrop(e);
+      if (kit) {
+        e.preventDefault();
+        if ("productId" in kit) addInto(i, [{ productId: kit.productId, quantity: 1 }]);
+        else { const k = packages.find(x => x.id === kit.packageId); if (k) addInto(i, k.items); }
+        setTarget(i);
+        return;
+      }
       const raw = e.dataTransfer.getData("application/x-kit-line");
       if (!raw) return;
       e.preventDefault();
@@ -157,13 +170,22 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
 
   const loose = charges.some(c => c.section == null) || crewCharges.some(c => c.section == null);
   const looseGroup = groups.find(g => g.sectionId == null);
+  const side = !closed && sections.length > 0;
+  const addPkg = packages.length ? (id: number) => { const k = packages.find(x => x.id === id); if (k) addInto(tgt, k.items); } : undefined;
   return (
-    <div className="flex flex-col gap-4" aria-label="Sections">
-      {!closed && sections.length > 0 && (
+    <div className={side ? "grid gap-4 items-start lg:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]" : ""}>
+    {side && (
+      <div className="lg:sticky lg:top-2 min-w-0">
+        <KitBrowser products={products} packages={packages} free={freeFor(tgt)} usedOf={needOf(tgt)}
+          onAdd={(pid, n) => addInto(tgt, [{ productId: pid, quantity: n }])} onAddPackage={addPkg} into={names[tgt]} />
+      </div>
+    )}
+    <div className="flex flex-col gap-4 min-w-0" aria-label="Sections">
+      {side && (
         <div className="sticky z-10" style={{ top: 0 }}>
           <KitPicker products={products} packages={packages} free={freeFor(tgt)} usedOf={needOf(tgt)}
             onAdd={(pid, n) => addInto(tgt, [{ productId: pid, quantity: n }])}
-            onAddPackage={packages.length ? id => { const k = packages.find(x => x.id === id); if (k) addInto(tgt, k.items); } : undefined}
+            onAddPackage={addPkg} noBrowse
             sections={names} target={tgt} onTarget={setTarget} withAccessories />
         </div>
       )}
@@ -229,6 +251,7 @@ export default function SectionsEditor({ S, hireId, closed, hire, products, pack
         </section>
       )}
       <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => onChange({ sections: [...sections, blankSection("")] })}>+ Add a section</button>
+    </div>
     </div>
   );
 }

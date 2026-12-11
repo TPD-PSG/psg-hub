@@ -4,6 +4,8 @@ import { input } from "@/lib/twsUi";
 import { linePrice, chargeText } from "@/lib/rentals";
 import { gbp, type Product, type Pkg } from "./format";
 import KitPicker from "./KitPicker";
+import KitBrowser, { isKitDrag, readKitDrop } from "./KitBrowser";
+import { useState } from "react";
 import { addWithAccessories, setMainQuantity, removeLine, displayOrder, type AccessoriesOf } from "@/lib/rentalAccessories";
 
 export type EditLine = { productId: number; quantity: number; dayRate?: number | null; weekRate?: number | null; unitPrice?: number | null; discountPct?: number | null; note?: string | null; accessoryOf?: number | null; rateBasis?: string | null };
@@ -38,10 +40,25 @@ export default function LineEditor({ products, packages, lines, onChange, free, 
     for (const it of p.items) next = addWithAccessories(next, it.productId, it.quantity, accOf);
     onChange(next);
   };
-  return (
-    <div className="flex flex-col gap-2">
+  // With its own picker, the kit list sits down the side and kit can be dragged onto the lines (11 Dec 2026)
+  const side = !noPicker;
+  const usedOf = (pid: number) => (needOf ? needOf(pid) : need.get(pid) ?? 0);
+  const [over, setOver] = useState(false);
+  const drop = side ? {
+    onDragOver: (e: React.DragEvent) => { if (isKitDrag(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setOver(true); } },
+    onDragLeave: (e: React.DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setOver(false); },
+    onDrop: (e: React.DragEvent) => {
+      setOver(false);
+      const k = readKitDrop(e);
+      if (!k) return;
+      e.preventDefault();
+      if ("productId" in k) add(k.productId, 1); else addPackage(k.packageId);
+    },
+  } : {};
+  const list = (
+    <div className="flex flex-col gap-2 min-w-0 p-1" {...drop} style={over ? { outline: "2px dashed var(--tws-accent)", outlineOffset: 2 } : undefined}>
       <span className="text-sm font-semibold">{label}</span>
-      {lines.length === 0 && <p className="text-sm" style={{ color: "var(--tws-muted)" }}>Nothing added yet.</p>}
+      {lines.length === 0 && <p className="text-sm" style={{ color: "var(--tws-muted)" }}>Nothing added yet.{side ? " Drag kit here from the list, or press +." : ""}</p>}
       {displayOrder(lines).map(({ line: l, index: i, under }) => {
         const f = free?.get(l.productId);
         const short = f != null && (needOf ? needOf(l.productId) : need.get(l.productId) ?? 0) > f;
@@ -97,7 +114,16 @@ export default function LineEditor({ products, packages, lines, onChange, free, 
           </div>
         );
       })}
-      {!noPicker && <KitPicker products={products} packages={packages} free={free} usedOf={pid => (needOf ? needOf(pid) : need.get(pid) ?? 0)} onAdd={add} onAddPackage={packages?.length ? addPackage : undefined} compact={!pricing} withAccessories={accessories} />}
+      {side && <KitPicker products={products} packages={packages} free={free} usedOf={usedOf} onAdd={add} onAddPackage={packages?.length ? addPackage : undefined} compact={!pricing} withAccessories={accessories} noBrowse />}
+    </div>
+  );
+  if (!side) return list;
+  return (
+    <div className="grid gap-4 items-start lg:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]">
+      <div className="lg:sticky lg:top-2 min-w-0">
+        <KitBrowser products={products} packages={packages} free={free} usedOf={usedOf} onAdd={add} onAddPackage={packages?.length ? addPackage : undefined} />
+      </div>
+      {list}
     </div>
   );
 }

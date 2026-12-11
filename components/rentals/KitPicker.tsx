@@ -17,7 +17,7 @@ const catName = (c: string | null) => (c ? c.charAt(0).toUpperCase() + c.slice(1
 
 type Hit = { kind: "product"; p: Product } | { kind: "package"; k: Pkg };
 
-export default function KitPicker({ products, packages, free, usedOf, onAdd, onAddPackage, sections, target, onTarget, compact, withAccessories }: {
+export default function KitPicker({ products, packages, free, usedOf, onAdd, onAddPackage, sections, target, onTarget, compact, withAccessories, noBrowse }: {
   products: Product[]; packages?: Pkg[];
   /** What's free on the dates in play (null when there are no dates, or for a package). */
   free?: Map<number, number> | null;
@@ -28,6 +28,8 @@ export default function KitPicker({ products, packages, free, usedOf, onAdd, onA
   /** Sections to add into, and which one is chosen. */
   sections?: string[]; target?: number; onTarget?: (i: number) => void;
   compact?: boolean;
+  /** The kit list down the side does the browsing (11 Dec 2026): just the search box here. */
+  noBrowse?: boolean;
   /** Adding a product adds its accessories too: say so beside it. */
   withAccessories?: boolean;
 }) {
@@ -146,11 +148,11 @@ export default function KitPicker({ products, packages, free, usedOf, onAdd, onA
           )}
           {open && text && !hits.length && <p className="text-xs mt-1" style={muted}>Nothing matches “{text}”. Add it under Kit first, or sub-hire it.</p>}
         </div>
-        <button type="button" onClick={() => setBrowse(b => !b)} aria-expanded={browse} className="text-sm font-semibold px-3 py-2 min-h-[36px]"
-          style={{ background: "var(--tws-card)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{browse ? "Hide categories" : "Browse by category"}</button>
+        {!noBrowse && <button type="button" onClick={() => setBrowse(b => !b)} aria-expanded={browse} className="text-sm font-semibold px-3 py-2 min-h-[36px]"
+          style={{ background: "var(--tws-card)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{browse ? "Hide categories" : "Browse by category"}</button>}
       </div>
       <p className="text-xs" role="status" aria-live="polite" style={muted}>{note || "Type to search, use ↑ ↓ to choose, Enter to add. Start with a number to set how many."}</p>
-      {browse && (
+      {browse && !noBrowse && (
         <div className="flex flex-col gap-2 pt-1">
           <input aria-label="Filter categories" style={{ ...input, maxWidth: 320 }} placeholder="Filter the list" value={filter} onChange={e => setFilter(e.target.value)} />
           <div className="flex flex-col gap-1 max-h-[28rem] overflow-auto pr-1">

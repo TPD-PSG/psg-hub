@@ -21,5 +21,30 @@ export default async () => {
   ok(eq(searchKit(kit, "lighting robe").map(p => p.name), ["Robe MegaPointe"]), "category and make count too");
   ok(searchKit(kit, "  ").length === 0, "an empty search shows nothing");
   ok(searchKit(kit, "cable", 2).length === 2, "the list is capped");
+
+  // Kit folders, like Flex (11 Dec 2026)
+  const { cleanFolder, kitTree, folderPaths, pathOf } = await import("../lib/kitFolders.ts");
+  ok(cleanFolder("moving heads > spots") === "moving heads / spots" && cleanFolder(" Moving heads › Spots ") === "Moving heads / Spots", "a folder can be typed with /, > or ›");
+  ok(cleanFolder("  ") === null && cleanFolder(null) === null && cleanFolder(" / / ") === null, "a blank folder is no folder");
+  ok(cleanFolder("a/b/c/d/e") === "a / b / c / d", "at most 4 folders deep");
+  ok(eq(pathOf({ name: "x", category: null, folder: null }), ["Other"]), "no category is Other");
+  const stock = [
+    { id: 1, name: "Robe Spiider", category: "Lighting", folder: "Moving heads / Washes" },
+    { id: 2, name: "Robe Pointe", category: "Lighting", folder: "Moving heads / Spots" },
+    { id: 3, name: "Source 4 26°", category: "Lighting", folder: "Generics" },
+    { id: 4, name: "Lamp oil", category: null },
+    { id: 5, name: "16A cable 10m", category: "Cable", folder: "16A" },
+    { id: 6, name: "Hazer", category: "Atmospherics" },
+    { id: 7, name: "ETC Ion", category: "lighting" },
+  ];
+  const tree = kitTree(stock);
+  ok(eq(tree.map(f => f.name), ["Atmospherics", "Cable", "Lighting", "Other"]), "categories run A to Z, with Other last");
+  const light = tree.find(f => f.name === "Lighting");
+  ok(light.count === 4 && light.items.map(p => p.name).join() === "ETC Ion", "a category counts all its kit, and 'lighting' joins 'Lighting'");
+  ok(eq(light.folders.map(f => f.name), ["Generics", "Moving heads"]), "folders inside run A to Z");
+  const heads = light.folders.find(f => f.name === "Moving heads");
+  ok(heads.count === 2 && eq(heads.folders.map(f => f.name), ["Spots", "Washes"]) && heads.folders[0].items[0].name === "Robe Pointe", "folders inside folders hold their own kit");
+  ok(eq(folderPaths(stock, "Lighting"), ["Generics", "Moving heads", "Moving heads / Spots", "Moving heads / Washes"]), "the Kit page suggests every folder in use in that category");
+  ok(searchKit(stock, "spots").map(p => p.name).join() === "Robe Pointe", "search finds kit by its folder too");
   return results;
 };

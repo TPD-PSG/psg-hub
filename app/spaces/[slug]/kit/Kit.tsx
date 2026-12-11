@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { groupByCategory, RENTAL_CATEGORIES, UNIT_STATUS } from "@/lib/rentals";
+import { folderPaths } from "@/lib/kitFolders";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip, api, th, td } from "@/components/rentals/shared";
 import { gbp, day, HIRE_TONE, HIRE_LABEL, type RentalsData, type Product } from "@/components/rentals/format";
@@ -16,11 +17,11 @@ type Unit = { id: number; barcode: string; serial: string | null; status: string
   container: { id: number; barcode: string; product: { name: string } } | null; contents: { id: number; barcode: string; product: { name: string } }[];
   hireUnits?: { hire: { id: number; number: string; title: string } }[]; checks?: CheckState[]; repair?: { id: number; fault: string } | null };
 type Detail = Omit<Product, "accessories"> & { units: Unit[]; checks: Check[]; accessories?: Acc[]; accessoryOf?: { quantity: number; product: { id: number; name: string } }[]; hireLines: { id: number; quantity: number; hire: { id: number; number: string; title: string; status: string; outDate: string; returnDate: string } }[] };
-type Form = { id?: number; name: string; category: string; manufacturer: string; model: string; dayRate: string; weekRate: string; replacementCost: string; weightKg: string; powerW: string; isCase: boolean; notes: string; count: string; barcodes: string };
+type Form = { id?: number; name: string; category: string; folder: string; manufacturer: string; model: string; dayRate: string; weekRate: string; replacementCost: string; weightKg: string; powerW: string; isCase: boolean; notes: string; count: string; barcodes: string };
 
 // api() throws if the connection drops; treat that as a failure so busy is always cleared.
 const offline = () => { void alertDialog("Couldn't reach the Hub. Check your connection and try again."); return null; };
-const blank = (): Form => ({ name: "", category: "", manufacturer: "", model: "", dayRate: "", weekRate: "", replacementCost: "", weightKg: "", powerW: "", isCase: false, notes: "", count: "1", barcodes: "" });
+const blank = (): Form => ({ name: "", category: "", folder: "", manufacturer: "", model: "", dayRate: "", weekRate: "", replacementCost: "", weightKg: "", powerW: "", isCase: false, notes: "", count: "1", barcodes: "" });
 const num = (v: number | null) => (v == null ? "" : String(v));
 type Sites = { id: number; name: string; archived: boolean; locations: { id: number; name: string; archived: boolean }[] }[];
 
@@ -67,7 +68,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
     e.preventDefault();
     if (!form) return;
     setBusy(true);
-    const body = { name: form.name, category: form.category, manufacturer: form.manufacturer, model: form.model, dayRate: form.dayRate, weekRate: form.weekRate, replacementCost: form.replacementCost, weightKg: form.weightKg, powerW: form.powerW, isCase: form.isCase, notes: form.notes,
+    const body = { name: form.name, category: form.category, folder: form.folder, manufacturer: form.manufacturer, model: form.model, dayRate: form.dayRate, weekRate: form.weekRate, replacementCost: form.replacementCost, weightKg: form.weightKg, powerW: form.powerW, isCase: form.isCase, notes: form.notes,
       ...(form.id ? {} : form.barcodes.trim() ? { barcodes: form.barcodes } : { count: form.count }) };
     const r = await api<{ id: number }>(form.id ? `/api/rentals/products/${form.id}` : `${S}/products`, form.id ? "PATCH" : "POST", body).catch(offline);
     setBusy(false);
@@ -147,6 +148,8 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
               <div><label style={lbl} htmlFor="p-name">Name</label><input id="p-name" style={input} required maxLength={120} {...f("name")} placeholder="e.g. Robe MegaPointe, 16A 10m cable" /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label style={lbl} htmlFor="p-cat">Category</label><input id="p-cat" style={input} list="rental-cats" maxLength={40} {...f("category")} /></div>
+                <div><label style={lbl} htmlFor="p-folder">Folder <span className="font-normal" style={muted}>(optional)</span></label>
+                  <input id="p-folder" style={input} list="rental-folders" maxLength={120} placeholder="e.g. Moving heads / Spots" {...f("folder")} /></div>
                 <div><label style={lbl} htmlFor="p-man">Make</label><input id="p-man" style={input} maxLength={80} {...f("manufacturer")} /></div>
                 <div><label style={lbl} htmlFor="p-model">Model</label><input id="p-model" style={input} maxLength={80} {...f("model")} /></div>
                 <div><label style={lbl} htmlFor="p-day">Day rate £ (ex VAT)</label><input id="p-day" style={input} inputMode="decimal" {...f("dayRate")} /></div>
@@ -156,6 +159,8 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
                 <div><label style={lbl} htmlFor="p-w">Power W</label><input id="p-w" style={input} inputMode="decimal" {...f("powerW")} /></div>
               </div>
               <datalist id="rental-cats">{RENTAL_CATEGORIES.map(c => <option key={c} value={c} />)}</datalist>
+              <datalist id="rental-folders">{folderPaths(data.products, form.category || null).map(c => <option key={c} value={c} />)}</datalist>
+              <p className="text-xs -mt-1" style={muted}>Folders sit inside the category, like Flex: put a / between them for a folder inside a folder. They&apos;re how the kit list on a quote is laid out.</p>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isCase} onChange={e => setForm({ ...form, isCase: e.target.checked })} /> This is a case or rack that other units are packed in</label>
               {!form.id && (
                 <div className="flex flex-col gap-2 p-3" style={{ background: "var(--tws-tint)" }}>
@@ -173,8 +178,8 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
             <section style={card} className="flex flex-col gap-4 min-w-0" aria-label={open.name}>
               <div className="flex justify-between gap-3 items-start">
                 <div className="min-w-0"><h2 style={h2}>{open.name}</h2>
-                  <p className="text-sm" style={muted}>{[open.category, [open.manufacturer, open.model].filter(Boolean).join(" "), open.isCase ? "Case" : null].filter(Boolean).join(" · ")}</p></div>
-                <button type="button" style={btnLine} onClick={() => setForm({ id: open.id, name: open.name, category: open.category ?? "", manufacturer: open.manufacturer ?? "", model: open.model ?? "", dayRate: num(open.dayRate), weekRate: num(open.weekRate), replacementCost: num(open.replacementCost), weightKg: num(open.weightKg), powerW: num(open.powerW), isCase: open.isCase, notes: open.notes ?? "", count: "", barcodes: "" })}>Edit</button>
+                  <p className="text-sm" style={muted}>{[[open.category, open.folder].filter(Boolean).join(" › ").replace(/ \/ /g, " › "), [open.manufacturer, open.model].filter(Boolean).join(" "), open.isCase ? "Case" : null].filter(Boolean).join(" · ")}</p></div>
+                <button type="button" style={btnLine} onClick={() => setForm({ id: open.id, name: open.name, category: open.category ?? "", folder: open.folder ?? "", manufacturer: open.manufacturer ?? "", model: open.model ?? "", dayRate: num(open.dayRate), weekRate: num(open.weekRate), replacementCost: num(open.replacementCost), weightKg: num(open.weightKg), powerW: num(open.powerW), isCase: open.isCase, notes: open.notes ?? "", count: "", barcodes: "" })}>Edit</button>
               </div>
               <dl className="grid grid-cols-3 gap-2 text-sm">
                 {[["Day", gbp(open.dayRate)], ["Week", gbp(open.weekRate)], ["Replacement", gbp(open.replacementCost)], ["Weight", open.weightKg != null ? `${open.weightKg} kg` : "—"], ["Power", open.powerW != null ? `${open.powerW} W` : "—"]].map(([k, v]) => (

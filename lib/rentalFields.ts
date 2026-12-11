@@ -1,5 +1,6 @@
 // Checking what's sent for a rental product, unit, package or hire.
 import { prisma } from "@/lib/prisma";
+import { cleanFolder } from "@/lib/kitFolders";
 import { RENTAL_CATEGORIES, UNIT_STATUS, cleanBarcode, validBarcode, nextBarcodes } from "@/lib/rentals";
 import { money, text } from "@/lib/rentalAccess";
 
@@ -17,6 +18,7 @@ export function productFields(b: Record<string, unknown>, creating: boolean): R<
     const known = (RENTAL_CATEGORIES as readonly string[]).find(k => k.toLowerCase() === c?.toLowerCase());
     d.category = known ?? c;
   }
+  if ("folder" in b) d.folder = cleanFolder(b.folder);
   for (const k of ["manufacturer", "model"] as const) if (k in b) d[k] = text(b[k], 80);
   if ("notes" in b) d.notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim().slice(0, 2000) : null;
   for (const k of ["dayRate", "weekRate", "replacementCost", "weightKg", "powerW"] as const) {

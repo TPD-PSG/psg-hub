@@ -3944,6 +3944,7 @@ model RentalProduct {
   entity          Entity              @relation(fields: [entityId], references: [id], onDelete: Cascade)
   name            String
   category        String? // Lighting, Sound, Video, Rigging, Power, Cable, Cases… (null = Other)
+  folder          String? // folders inside the category, Flex-style: "Moving heads" or "Moving heads / Spots" (11 Dec 2026)
   manufacturer    String?
   model           String?
   dayRate         Float? // ex VAT

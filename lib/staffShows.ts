@@ -79,6 +79,8 @@ export async function showsList(v: ShowViewer) {
   return { shows, budget };
 }
 
+const flagList = (raw: string | null) => { try { const v = JSON.parse(raw ?? "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } };
+
 /** A show's home: dates, team, budget, the next few things on the schedule, call sheets, crew and H&S at a glance. */
 export async function showHome(v: ShowViewer, id: number) {
   const a = await access(id);
@@ -94,13 +96,15 @@ export async function showHome(v: ShowViewer, id: number) {
   });
   const h = a.hidden;
   const r = h.has("budget") ? null : report(p);
-  const [events, sheets, crew, bookings, asks, signs] = await Promise.all([
+  const [events, sheets, crew, bookings, asks, signs, reports] = await Promise.all([
     prisma.event.findMany({ where: { productionId: id, endAt: { gte: new Date(`${today}T00:00:00Z`) } }, orderBy: { startAt: "asc" }, take: 4, select: { id: true, title: true, type: true, startAt: true, endAt: true, location: true } }),
     h.has("callsheets") ? [] : prisma.callSheet.findMany({ where: { productionId: id }, orderBy: { date: "asc" }, select: { id: true, date: true, title: true, sentAt: true, changedAt: true } }),
     h.has("crew") ? 0 : prisma.productionCrew.count({ where: { productionId: id } }),
     h.has("crew") ? 0 : prisma.crewPlan.count({ where: { productionId: id, isTemplate: false, status: { not: "cancelled" } } }),
     h.has("crew") ? 0 : prisma.showCrewAccess.count({ where: { productionId: id, status: "asked" } }),
     h.has("hs") ? [] : pmSignsView(id),
+    // Show reports (phone app stage 7m): how many, and the latest with its flagged sections
+    h.has("reports") ? [] : prisma.showReport.findMany({ where: { productionId: id }, orderBy: [{ reportDate: "desc" }, { id: "desc" }], select: { id: true, reportDate: true, performanceNumber: true, flags: true } }),
   ]);
   const next = sheets.find(s => day(s.date)! >= today) ?? null;
   return {
@@ -111,6 +115,10 @@ export async function showHome(v: ShowViewer, id: number) {
     callSheets: h.has("callsheets") ? null : { count: sheets.length, next: next ? { id: next.id, date: day(next.date), title: next.title, sent: !!next.sentAt, changed: !!(next.sentAt && next.changedAt && next.changedAt > next.sentAt) } : null },
     crew: h.has("crew") ? null : { people: crew, bookings, asks },
     hs: h.has("hs") ? null : { toSign: signs.filter(d => d.crewSign).length, waiting: signs.reduce((n, d) => n + d.waiting.length, 0) },
+    reports: h.has("reports") ? null : {
+      count: reports.length,
+      latest: reports[0] ? { id: reports[0].id, date: day(reports[0].reportDate), number: reports[0].performanceNumber, flags: flagList(reports[0].flags).length } : null,
+    },
   };
 }
 

@@ -6,11 +6,12 @@ import { dayLabel, dayRange, fromIso, timeLabel } from "@/lib/format";
 import { budgetTone, pounds, showKey, type ShowHome } from "@/lib/pmShows";
 
 // A show's home (stage 6): dates, venue and team, how the budget stands (and lines nearly spent or over),
-// what's next on the schedule, the next call sheet, crew and H&S, each opening its own screen.
+// what's next on the schedule, the next call sheet, show reports (7m), crew and H&S, each opening its own screen.
 export default function Show() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useSaved<ShowHome>(showKey(id), `/api/staff-app/shows/${id}`);
-  const d = s.data;
+  // A copy saved by an older version of the app (or for an old show with the same number) is ignored
+  const d = s.data && Array.isArray(s.data.team) ? s.data : null;
   const go = (part: string) => router.push(`/production/${id}/${part}`);
   return (
     <>
@@ -58,6 +59,17 @@ export default function Show() {
               )}
               <Row icon="calendar" title={d.callSheets ? "Schedule and call sheets" : "Schedule"} onPress={() => go("schedule")} />
             </Card>
+
+            {d.reports && (
+              <>
+                <Label>Show reports</Label>
+                <Card>
+                  <Row icon="file-text" title={d.reports.count ? `${d.reports.count} show report${d.reports.count === 1 ? "" : "s"}` : "Show reports"}
+                    sub={d.reports.latest ? `Latest: ${[d.reports.latest.number != null ? `#${d.reports.latest.number}` : null, d.reports.latest.date ? dayLabel(fromIso(d.reports.latest.date)) : null].filter(Boolean).join(" · ")}` : "None yet"}
+                    right={d.reports.latest?.flags ? <Chip tone="warn">{`${d.reports.latest.flags} flagged`}</Chip> : null} onPress={() => go("reports")} />
+                </Card>
+              </>
+            )}
 
             {(d.crew || d.hs) && <Label>Crew and H&amp;S</Label>}
             {(d.crew || d.hs) && (

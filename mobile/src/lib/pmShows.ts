@@ -13,6 +13,8 @@ export type ShowHome = {
   callSheets: { count: number; next: { id: number; date: string; title: string | null; sent: boolean; changed: boolean } | null } | null;
   crew: { people: number; bookings: number; asks: number } | null;
   hs: { toSign: number; waiting: number } | null;
+  // Stage 7m: show reports (older Hubs don't send this)
+  reports?: { count: number; latest: { id: number; date: string | null; number: number | null; flags: number } | null } | null;
 };
 
 export type Fig = BudgetStatus & { gross: number; pm: number };

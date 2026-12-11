@@ -47,6 +47,7 @@ export default function More() {
                 <Row icon="credit-card" title="Pay and invoices" sub="Confirmed days, make an invoice" onPress={() => router.push("/tws/pay")} />
               </>)}
               {staff && (<><Divider /><Row icon="sun" title="Holiday" sub="Days left, book time off, your requests" onPress={() => router.push("/holiday")} /></>)}
+              {staff && (<><Divider /><Row icon="user-plus" title="Recruitment" sub="Applicants for open jobs: CVs, move them on, score, comment" onPress={() => router.push("/recruit")} /></>)}
             </Card>
           </>
         ) : (
@@ -75,6 +76,8 @@ export default function More() {
               <Row icon="package" title="Kit availability" sub="What's free in rentals for your dates, day by day" onPress={() => router.push("/availability/kit")} />
               <Divider />
               <Row icon="archive" title="Storage" sub="Find, scan or add stored items, with photos and condition; see what's free" onPress={() => router.push("/storage")} />
+              <Divider />
+              <Row icon="user-plus" title="Recruitment" sub="Applicants for open jobs: CVs, move them on, score, comment" onPress={() => router.push("/recruit")} />
               <Divider />
               <Row icon="thumbs-up" title="Marketing sign-off" sub="Posts, press releases and newsletters waiting for you" onPress={() => router.push("/marketing")} />
             </Card>

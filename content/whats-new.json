@@ -1,5 +1,13 @@
 [
  {
+  "key": "phone-app-recruit-reports",
+  "shippedAt": "2026-12-14T10:00:00Z",
+  "area": "hub",
+  "title": "Phone app: show reports and recruitment",
+  "summary": "In the PSG Hub app, each show now has Show reports: read each night's report in sections, flag a section for follow-up (or clear the flag), open the original PDF, and write a quick report from the phone. Recruitment is under More (for anyone with recruitment access): your open recruitment tasks to tick off, and each open job with its applicants by stage. Open an applicant to read their CV, answers and experience, move them to another stage (the app warns you first if that stage emails them), disqualify them without an email, fill in your scorecard, comment, or message the hiring team. Interviews, offers and new jobs stay on the Hub.",
+  "access": "staff"
+ },
+ {
   "key": "guide-adding-freelancers-to-a-show",
   "shippedAt": "2026-12-14T08:00:00Z",
   "area": "quotes_crew",

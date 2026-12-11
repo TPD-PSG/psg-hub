@@ -30,6 +30,7 @@ A **product** is a kind of thing you hire out, such as a Robe MegaPointe or a 16
 Click **+ Add product** and fill in:
 
 - **Name**, **category** (Lighting, Sound, Cable and so on, or your own), make and model.
+- **Folder** (optional): folders inside the category, like Flex, such as Moving heads, or Moving heads / Spots for a folder inside a folder. The Kit page lists every category and folder down the left: click one to see its kit, or search to look through all of it.
 - **Day rate** and **week rate** (ex VAT), **replacement cost**, **weight** and **power**.
 - **Units**: either say **how many**, and each one gets a new barcode (for example RC000001), or type or scan in **the barcodes already on the stickers**, one per line. Use the second way for kit that already has Flex barcodes.
 

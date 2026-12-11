@@ -46,5 +46,11 @@ export default async () => {
   ok(heads.count === 2 && eq(heads.folders.map(f => f.name), ["Spots", "Washes"]) && heads.folders[0].items[0].name === "Robe Pointe", "folders inside folders hold their own kit");
   ok(eq(folderPaths(stock, "Lighting"), ["Generics", "Moving heads", "Moving heads / Spots", "Moving heads / Washes"]), "the Kit page suggests every folder in use in that category");
   ok(searchKit(stock, "spots").map(p => p.name).join() === "Robe Pointe", "search finds kit by its folder too");
+  const { keyOf, inFolder, byFolder } = await import("../lib/kitFolders.ts");
+  const pointe = stock[1];
+  ok(keyOf(pointe) === heads.folders[0].key, "a product's folder key matches the tree's");
+  ok(inFolder(pointe, "/lighting") && inFolder(pointe, "/lighting/moving heads") && !inFolder(pointe, "/lighting/generics") && inFolder(pointe, ""), "picking a folder shows its kit and the kit in the folders inside it");
+  ok(!inFolder({ name: "x", category: "Lighting stands" }, "/lighting"), "a folder whose name starts the same isn't inside it");
+  ok(eq(byFolder(stock).map(g => g.label), ["Atmospherics", "Cable › 16A", "Lighting", "Lighting › Generics", "Lighting › Moving heads › Spots", "Lighting › Moving heads › Washes", "Other"]), "the Kit page's headings are the full folder names, in the tree's order");
   return results;
 };

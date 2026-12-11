@@ -54,3 +54,21 @@ export function folderPaths(items: KitItem[], category?: string | null): string[
   }
   return [...out].sort((a, b) => a.localeCompare(b));
 }
+
+/** A product's folder key, the same as kitTree's: "/lighting/moving heads/spots". */
+export const keyOf = (p: KitItem) => pathOf(p).map(s => `/${s.toLowerCase()}`).join("");
+/** Is the product in this folder, or a folder inside it? ("" is all kit.) */
+export const inFolder = (p: KitItem, key: string) => !key || keyOf(p) === key || keyOf(p).startsWith(`${key}/`);
+
+/** Products grouped under their full folder name ("Lighting › Moving heads › Spots"), in the tree's
+ *  order (categories A–Z, Other last; a folder's own kit before the folders inside it). */
+export function byFolder<T extends KitItem>(items: T[]): { label: string; items: T[] }[] {
+  const out: { label: string; items: T[] }[] = [];
+  const walk = (f: Folder<T>, trail: string[]) => {
+    const here = [...trail, f.name];
+    if (f.items.length) out.push({ label: here.join(" › "), items: f.items });
+    f.folders.forEach(x => walk(x, here));
+  };
+  kitTree(items).forEach(f => walk(f, []));
+  return out;
+}

@@ -4,7 +4,7 @@
   "shippedAt": "2026-12-13T04:45:00Z",
   "area": "quotes_crew",
   "title": "Rental quotes: a kit list down the side, in folders, to drag from",
-  "summary": "Rental and event quotes now have a Flex-style kit list down the left: folders, a search box, and how many are left on the hire's dates. Drag an item onto the quote or a section, or press +. Put products in folders inside their category (e.g. Lighting › Moving heads) on the Kit page."
+  "summary": "Rental and event quotes now have a Flex-style kit list down the left: folders, a search box, and how many are left on the hire's dates. Drag an item onto the quote or a section, or press +. The Kit page lists the same folders down the left. Set a product's Folder on the Kit page."
  },
  {
   "key": "payment-run-add-invoices",

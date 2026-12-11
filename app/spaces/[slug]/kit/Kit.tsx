@@ -5,10 +5,11 @@
 // scanner types the code and presses Enter.
 import { useEffect, useMemo, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { groupByCategory, RENTAL_CATEGORIES, UNIT_STATUS } from "@/lib/rentals";
-import { folderPaths } from "@/lib/kitFolders";
+import { RENTAL_CATEGORIES, UNIT_STATUS } from "@/lib/rentals";
+import { folderPaths, inFolder, byFolder, kitTree } from "@/lib/kitFolders";
+import KitFolderNav from "@/components/rentals/KitFolderNav";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
-import { RentalsHeader, Chip, api, th, td } from "@/components/rentals/shared";
+import { RentalsHeader, api, th, td } from "@/components/rentals/shared";
 import { gbp, day, HIRE_TONE, HIRE_LABEL, type RentalsData, type Product } from "@/components/rentals/format";
 import { ProductChecks, CheckChips, type Check, type CheckState } from "@/components/rentals/Inspections";
 import ProductAccessories, { type Acc } from "@/components/rentals/ProductAccessories";
@@ -29,7 +30,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
   const [data, setData] = useState(initial);
   const { space } = data;
   const [q, setQ] = useState(q0);
-  const [cat, setCat] = useState("all");
+  const [folder, setFolder] = useState(""); // the folder picked down the side ("" is all kit)
   const [form, setForm] = useState<Form | null>(null);
   const [open, setOpen] = useState<Detail | null>(null);
   const [hit, setHit] = useState<string | null>(null); // barcode found by a scan
@@ -49,10 +50,15 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return data.products.filter(p => (cat === "all" || (p.category || "Other") === cat) && (!t || [p.name, p.manufacturer, p.model, p.category].some(x => x?.toLowerCase().includes(t))));
-  }, [data.products, q, cat]);
-  const groups = groupByCategory(shown);
-  const cats = groupByCategory(data.products).map(g => g.category);
+    // A search looks through all the kit, whichever folder is picked
+    return data.products.filter(p => (t ? [p.name, p.manufacturer, p.model, p.category, p.folder].some(x => x?.toLowerCase().includes(t)) : inFolder(p, folder)));
+  }, [data.products, q, folder]);
+  const groups = byFolder(shown);
+  const folderName = useMemo(() => {
+    let at = kitTree(data.products), name = "";
+    for (const part of folder.split("/").filter(Boolean)) { const f = at.find(x => x.name.toLowerCase() === part); if (!f) break; name = name ? `${name} › ${f.name}` : f.name; at = f.folders; }
+    return name;
+  }, [data.products, folder]);
   const units = data.products.reduce((a, p) => a + p.units.total, 0);
 
   // Enter in the search box: a barcode opens its unit's product
@@ -104,17 +110,19 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
       <RentalsHeader space={space} title="Kit" line={`${data.products.length} product${data.products.length === 1 ? "" : "s"} · ${units} unit${units === 1 ? "" : "s"}, each with its own barcode`}>
         <button type="button" style={btnSolid} onClick={() => { setForm(blank()); setOpen(null); }}>+ Add product</button>
       </RentalsHeader>
-      <div className="px-4 sm:px-10 pt-6 pb-10 grid gap-6 xl:grid-cols-5 items-start">
-        <section style={card} className="xl:col-span-3 flex flex-col gap-4 min-w-0" aria-label="Products">
+      <div className="px-4 sm:px-10 pt-6 pb-10 grid gap-6 items-start lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,3fr)_minmax(0,2fr)]">
+        {data.products.length > 0 && (
+          <div style={{ ...card, padding: 8 }} className="lg:sticky lg:top-2 min-w-0">
+            <KitFolderNav items={data.products} selected={folder} onSelect={k => { setFolder(k); setQ(""); }} />
+          </div>
+        )}
+        <section style={card} className={`${data.products.length ? "" : "lg:col-span-2 xl:col-span-2 "}flex flex-col gap-4 min-w-0`} aria-label="Products">
           <form onSubmit={scan} className="flex gap-2">
             <label htmlFor="kit-q" className="sr-only">Search or scan</label>
             <input id="kit-q" style={input} value={q} onChange={e => setQ(e.target.value)} placeholder="Search products, or scan a barcode" autoComplete="off" />
             <button type="submit" style={btnLine}>Find</button>
           </form>
-          {cats.length > 1 && <div className="flex flex-wrap gap-1.5">
-            <Chip on={cat === "all"} onClick={() => setCat("all")}>All</Chip>
-            {cats.map(c => <Chip key={c} on={cat === c} onClick={() => setCat(c)}>{c}</Chip>)}
-          </div>}
+          {data.products.length > 0 && <p className="text-sm font-semibold -mt-1">{q.trim() ? `Searching all the kit: ${shown.length} found` : folderName ? `${folderName} · ${shown.length} product${shown.length === 1 ? "" : "s"}` : `All kit · ${shown.length} product${shown.length === 1 ? "" : "s"}`}</p>}
           {data.products.length === 0 ? (
             <p className="text-sm" style={muted}>No kit yet. Add your first product: give it a name and how many units you have, and each unit gets its own barcode (or type in the barcodes already on the stickers).</p>
           ) : shown.length === 0 ? <p className="text-sm" style={muted}>Nothing matches “{q}”. Press Enter to look it up as a barcode.</p> : (
@@ -122,8 +130,8 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
               <table className="w-full" style={{ borderCollapse: "collapse" }}>
                 <thead><tr><th style={th}>Product</th><th style={th}>Day rate</th><th style={{ ...th, textAlign: "right" }}>Units</th><th style={{ ...th, textAlign: "right" }}>Ready</th><th style={{ ...th, textAlign: "right" }}>Out today</th></tr></thead>
                 {groups.map(g => (
-                  <tbody key={g.category}>
-                    <tr><td colSpan={5} style={{ ...td, background: "var(--tws-tint)", fontWeight: 800, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase" }}>{g.category}</td></tr>
+                  <tbody key={g.label}>
+                    <tr><td colSpan={5} style={{ ...td, background: "var(--tws-tint)", fontWeight: 800, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase" }}>{g.label}</td></tr>
                     {g.items.map(p => (
                       <tr key={p.id} style={open?.id === p.id ? { background: "var(--tws-accent-light)" } : undefined}>
                         <td style={td}><button type="button" onClick={() => openProduct(p.id)} className="text-left font-semibold underline-offset-2 hover:underline" style={{ color: "var(--tws-ink)" }}>{p.name}</button>
@@ -141,7 +149,7 @@ export default function Kit({ initial, openId, q: q0 }: { initial: RentalsData; 
           )}
         </section>
 
-        <div className="xl:col-span-2 flex flex-col gap-6 min-w-0">
+        <div className="lg:col-span-2 xl:col-span-1 flex flex-col gap-6 min-w-0">
           {form && (
             <form onSubmit={save} style={{ ...card, borderTop: "6px solid var(--tws-accent)" }} className="flex flex-col gap-3" aria-label={form.id ? "Edit product" : "Add product"}>
               <h2 style={h2}>{form.id ? `Edit ${form.name}` : "Add a product"}</h2>

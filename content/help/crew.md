@@ -138,6 +138,8 @@ Untick anything you don't want to send yet, then click **Send**.
 
 Open the production and choose **Crew**. By default, clients and freelancers do not see this section.
 
+**[Download the step-by-step guide to adding freelancers to a show, with screenshots](/guides/psg-adding-freelancers-to-a-show.pdf)** (4 pages, A4).
+
 ### Booking someone onto the show
 
 1. Click **+ Add Crew Member**.
@@ -151,6 +153,10 @@ Open the production and choose **Crew**. By default, clients and freelancers do 
 6. Check the **Day Rate (£)**, add any **Notes**, then click **Add to Production**.
 
 The table shows each person's role, dates, how they're booked, day rate, contact details and insurance status. Hover over a row and click **Edit** to change their booking, or **Remove** to take them off the show. Removing someone does not delete them from the directory.
+
+### Letting them see the show in the crew app
+
+Booking someone puts them on the show's H&S read list, but they only see the show in the crew app once you give them access. At the top of the **Crew** tab, in **Crew app: who can see this show**, pick them in **Add someone by hand…** and click **Give access**. Only people who have set up the crew app are listed, so [invite them](#inviting-people-to-the-crew-app) first if needed. People booked through a crew booking or a crew offer appear under **Waiting for you** instead: click **Give access** or **Not this time**. Access ends a week after the get-out; **Take away** ends it sooner.
 
 ### Where bookings are used
 

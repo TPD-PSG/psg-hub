@@ -1,5 +1,14 @@
 [
  {
+  "key": "hs-pack-export-parts",
+  "shippedAt": "2026-12-13T10:45:00Z",
+  "area": "hub",
+  "title": "Health & Safety: export part of a show pack, and say where the rehearsal room is",
+  "summary": "\"Export pack\" on a production's H&S tab now lets you tick the phases to include, such as just the rehearsal risk assessments, and whether the method statements, CPPs and read list go in. The cover says which part it is. The Rehearsals phase now has a rehearsal room box (name and address), which also shows on the pack's cover.",
+  "link": "/health-safety/show-rams",
+  "access": "staff"
+ },
+ {
   "key": "production-schedules-excel-logos",
   "shippedAt": "2026-12-13T15:45:00Z",
   "area": "productions",

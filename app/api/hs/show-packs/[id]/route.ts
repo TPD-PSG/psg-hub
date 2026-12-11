@@ -24,6 +24,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if ("consultant" in b) data.consultant = text(b.consultant, 120);
   if ("competentName" in b) data.competentName = text(b.competentName, 120);
   if ("competentQual" in b) data.competentQual = text(b.competentQual, 160);
+  if ("rehearsalRoom" in b) data.rehearsalRoom = text(b.rehearsalRoom, 300); // where rehearsals are (11 Dec)
   if ("competentUserId" in b) {
     const id = b.competentUserId == null || b.competentUserId === "" ? null : Number(b.competentUserId);
     if (id !== null) {

@@ -18,8 +18,16 @@ const BLUE: [number, number, number] = [31, 78, 160];
 const dmy = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("en-GB") : "");
 const pageCount = (doc: jsPDF) => (doc.internal as typeof doc.internal & { getNumberOfPages(): number }).getNumberOfPages();
 
-export async function buildPackPdf(x: PackExport, opts: { readList?: boolean } = {}): Promise<jsPDF> {
+/** What goes in (11 Dec): some phases only (e.g. just the rehearsal RAs), with or without the method
+ *  statements, CPPs and read list. Left out, everything goes in. */
+export type PackPdfOptions = { readList?: boolean; phases?: string[]; methods?: boolean; cpps?: boolean };
+
+export async function buildPackPdf(x: PackExport, opts: PackPdfOptions = {}): Promise<jsPDF> {
   const p = x.pack;
+  const phases = opts.phases ? x.phases.filter(ph => opts.phases!.includes(ph.key)) : x.phases;
+  const withMs = opts.methods !== false, withCpps = opts.cpps !== false;
+  const partial = phases.length < x.phases.filter(ph => x.ras.some(r => r.ra.phase === ph.key)).length || (!withMs && x.methods.length > 0) || (!withCpps && x.cpps.length > 0);
+  const onlyRehearsals = phases.length > 0 && phases.every(ph => ph.key === "rehearsals") && !withCpps;
   const [logo, showLogo] = await Promise.all([fetchLogoAsset(), showLogoAsset(x.showLogoUrl)]);
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
   const lastY = () => (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 40;
@@ -35,7 +43,7 @@ export async function buildPackPdf(x: PackExport, opts: { readList?: boolean } =
 
   // ── Cover ──
   band();
-  doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.setTextColor(...BLUE); doc.text("Show H&S pack", M, 36);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.setTextColor(...BLUE); doc.text(partial ? `Show H&S pack: ${phases.length ? phases.map(ph => ph.label.toLowerCase()).join(", ") : "part"}` : "Show H&S pack", M, 36);
   doc.setFontSize(11); doc.setTextColor(60, 60, 70); doc.setFont("helvetica", "normal");
   doc.text(doc.splitTextToSize(`${p.show} · ${p.company} · ${p.consultant ? `RAMS by an outside H&S consultant, ${p.consultant}` : "written by PSG, no outside H&S consultant"}`, W - 2 * M) as string[], M, 44);
   let y = heading("Sign-off", 58);
@@ -48,7 +56,12 @@ export async function buildPackPdf(x: PackExport, opts: { readList?: boolean } =
   if (p.counterSignature) { try { doc.addImage(p.counterSignature, "PNG", W - M - 50, y, 50, 15); doc.setFontSize(7.5); doc.setTextColor(90, 90, 100); doc.text("Director's signature", W - M - 50, y + 18); doc.setTextColor(0, 0, 0); } catch { /* the date shows it was signed */ } }
   if (p.status !== "signed") { doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(180, 40, 40); doc.text("DRAFT: not yet signed off. Don't use on site until a director has countersigned it.", M, y + 6); doc.setTextColor(0, 0, 0); doc.setFont("helvetica", "normal"); }
   y += 26;
-  if (x.venues.length) {
+  if (p.rehearsalRoom && (!opts.phases || phases.some(ph => ph.key === "rehearsals"))) {
+    y = heading("Rehearsal room", y);
+    doc.setFontSize(9.5); const ln = doc.splitTextToSize(p.rehearsalRoom, W - 2 * M) as string[]; doc.text(ln, M, y + 4);
+    y += 6 + ln.length * 4.5;
+  }
+  if (x.venues.length && !onlyRehearsals) {
     y = heading(x.venues.length === 1 ? "Venue" : "Venues", y);
     autoTable(doc, { ...base, startY: y, head: [["Venue", "Get-in", "Venue's RAMS", "Construction Phase Plan"]], body: x.venues.map(v => [v.venueName, v.getIn || "", VENUE_RAMS_LABEL[v.rams] + (v.receivedAt ? ` ${dmy(v.receivedAt)}` : v.askedAt ? ` ${dmy(v.askedAt)}` : ""), v.cpp ? `Version ${v.cpp.version}${v.cpp.status === "signed" ? ", signed" : ", not signed yet"}` : "None"]) });
     y = lastY() + 8;
@@ -64,15 +77,15 @@ export async function buildPackPdf(x: PackExport, opts: { readList?: boolean } =
   const parts: { what: string; page: number }[] = [];
   const startOf = () => pageCount(doc) + 1;
 
-  for (const ph of x.phases) {
+  for (const ph of phases) {
     const ras = x.ras.filter(r => r.ra.phase === ph.key);
     if (!ras.length) continue;
     const at = startOf();
     for (const r of ras) await buildRaPdf(r, { doc, logo, showLogo });
-    parts.push({ what: `Risk assessments, ${ph.label.toLowerCase()}: ${ras.map(r => r.ra.ref).join(", ")}`, page: at });
+    parts.push({ what: `Risk assessments, ${ph.label.toLowerCase()}${ph.key === "rehearsals" && p.rehearsalRoom ? ` (${p.rehearsalRoom.split(/\n|,/)[0].trim()})` : ""}: ${ras.map(r => r.ra.ref).join(", ")}`, page: at });
   }
-  for (const m of x.methods) { const at = startOf(); await buildMsPdf(m, p.show, { doc, logo, showLogo }); parts.push({ what: `Method statement ${m.ms.number}: ${m.ms.title}`, page: at }); }
-  for (const c of x.cpps) { const at = startOf(); await buildCppPdf(c, { doc, logo, showLogo }); parts.push({ what: `Construction Phase Plan: ${c.cpp.venueName} (version ${c.cpp.version})`, page: at }); }
+  for (const m of withMs ? x.methods : []) { const at = startOf(); await buildMsPdf(m, p.show, { doc, logo, showLogo }); parts.push({ what: `Method statement ${m.ms.number}: ${m.ms.title}`, page: at }); }
+  for (const c of withCpps ? x.cpps : []) { const at = startOf(); await buildCppPdf(c, { doc, logo, showLogo }); parts.push({ what: `Construction Phase Plan: ${c.cpp.venueName} (version ${c.cpp.version})`, page: at }); }
 
   const own = [1, contentsPage];
   if (opts.readList) {

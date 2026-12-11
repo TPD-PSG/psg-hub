@@ -182,6 +182,27 @@ function AddMsFromLibrary({ d, onClose, onDone }: { d: PackDetail; onClose: () =
   );
 }
 
+/** Where rehearsals are (name and address): on the Rehearsals phase and the pack's cover. */
+function RehearsalRoom({ d, onDone }: { d: PackDetail; onDone: () => void }) {
+  const [v, setV] = useState(d.pack.rehearsalRoom ?? "");
+  const [busy, setBusy] = useState(false);
+  const changed = v.trim() !== (d.pack.rehearsalRoom ?? "");
+  async function save() {
+    setBusy(true);
+    const j = await send(`/api/hs/show-packs/${d.pack.id}`, "PATCH", { rehearsalRoom: v });
+    setBusy(false);
+    if (j) onDone();
+  }
+  return (
+    <div className="flex flex-wrap items-end gap-2 pb-1">
+      <label className="block text-xs font-semibold flex-1 min-w-[220px]" style={muted}>Rehearsal room
+        <input className={field + " mt-1"} style={fieldStyle} value={v} maxLength={300} onChange={e => setV(e.target.value)} placeholder="Where rehearsals are: name and address, e.g. [Rehearsal studio], [Street], [Town]" />
+      </label>
+      {changed && <button type="button" onClick={save} disabled={busy} className="px-3 py-1.5 text-xs font-bold" style={primary}>{busy ? "Saving…" : "Save"}</button>}
+    </div>
+  );
+}
+
 function NewMs({ packId, onClose, onDone }: { packId: number; onClose: () => void; onDone: (id: number) => void }) {
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -419,13 +440,14 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
               <li key={ph.key} className="border-t first:border-t-0" style={{ borderColor: "var(--psg-card-border)" }}>
                 <button type="button" aria-expanded={isOpen} onClick={() => setOpen(o => { const n = new Set(o); if (n.has(ph.key)) n.delete(ph.key); else n.add(ph.key); return n; })}
                   className="w-full flex flex-wrap items-center gap-3 py-2.5 text-left bg-transparent">
-                  <span className="text-sm font-semibold text-white mr-auto">{ph.label}{ph.note && <span className="block text-xs font-normal" style={muted}>{ph.note}</span>}</span>
+                  <span className="text-sm font-semibold text-white mr-auto">{ph.label}{ph.key === "rehearsals" ? <span className="block text-xs font-normal" style={muted}>{d.pack.rehearsalRoom ? `At ${d.pack.rehearsalRoom}` : "Rehearsal room not given yet"}</span> : ph.note && <span className="block text-xs font-normal" style={muted}>{ph.note}</span>}</span>
                   <span className="text-xs" style={muted}>{ph.ras.length} RA{ph.ras.length === 1 ? "" : "s"}{kinds ? ` · ${kinds.charAt(0).toUpperCase()}${kinds.slice(1)}` : ""}</span>
                   {s && <span className="text-xs font-bold px-2 py-0.5" style={statusStyle(s)}>{DISPLAY_LABEL[s]}</span>}
                   <span aria-hidden className="text-xs" style={muted}>{isOpen ? "▲" : "▼"}</span>
                 </button>
                 {isOpen && (
                   <div className="pb-3 pl-2 space-y-1.5">
+                    {ph.key === "rehearsals" && <RehearsalRoom key={d.pack.rehearsalRoom ?? ""} d={d} onDone={load} />}
                     {ph.ras.length === 0 && <p className="text-xs m-0" style={muted}>None yet.</p>}
                     {ph.ras.map(r => (
                       <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">

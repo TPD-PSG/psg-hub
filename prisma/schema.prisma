@@ -7304,6 +7304,7 @@ model HsShowPack {
   competentUserId  Int? // PSG's competent person for this pack (may review it)
   competentName    String?
   competentQual    String? // e.g. NEBOSH General Certificate
+  rehearsalRoom    String? // where rehearsals are (name and address), on the pack and its cover (11 Dec)
   writtenById      Int?
   writtenName      String?
   writtenAt        DateTime?

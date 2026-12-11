@@ -186,6 +186,11 @@ export default () => run("hs-ra-import", async ({ db, users, login, results }) =
     const ex = await json(await m(`/api/hs/show-packs/${packId}/export?venue=all`));
     ok(ex.showLogoUrl === "/production-logos/zz-ri.png" && ex.ras[0]?.showLogoUrl === "/production-logos/zz-ri.png", "the whole pack and each show RA carry the show's logo for the PDF");
 
+    // Where rehearsals are (11 Dec): on the pack and its export
+    ok((await m(`/api/hs/show-packs/${packId}`, { method: "PATCH", body: JSON.stringify({ rehearsalRoom: "  [Rehearsal studio], [Street], [Town]  " }) })).status === 200, "the show's team says where the rehearsal room is");
+    const rr = await json(await m(`/api/productions/${made.prod.id}/hs-pack`)), rx = await json(await m(`/api/hs/show-packs/${packId}/export?venue=all`));
+    ok(rr.pack.rehearsalRoom === "[Rehearsal studio], [Street], [Town]" && rx.pack.rehearsalRoom === "[Rehearsal studio], [Street], [Town]", "it's on the pack and in its export");
+
     // The library of method statements (11 Dec): written once, ticked into shows
     ok((await send(m, "/api/hs/ms-library", { title: "ZZ RI MS nope" })).status === 403, "only admins and H&S leads add to the MS library");
     r = await send(a, "/api/hs/ms-library", { title: "ZZ RI MS Get-in", phases: "Get-in", steps: [{ title: "Unload", detail: "Tail-lift, two people", who: "Crew chief" }, { title: "", detail: "", who: "" }], ppe: "Boots, gloves" });

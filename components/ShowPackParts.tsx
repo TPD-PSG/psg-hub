@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { Modal } from "@/components/Modal";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { PACK_STATUS_LABEL, RAMS_TYPES, VENUE_RAMS_LABEL, ramsFileProblem, sendWarnings } from "@/lib/hsShowCore";
+import { PACK_STATUS_LABEL, PHASES, RAMS_TYPES, VENUE_RAMS_LABEL, ramsFileProblem, sendWarnings } from "@/lib/hsShowCore";
 import type { PackDetail } from "@/lib/hsShow";
 import type { PackExport } from "@/lib/hsPackParts";
 
@@ -42,12 +42,57 @@ async function upload(url: string, file: File, extra: Record<string, string> = {
 }
 
 /** The whole pack (or one venue's) as a PDF, made here in the browser. */
-export async function packPdf(exportUrl: string, readList: boolean, venueName?: string) {
+export async function packPdf(exportUrl: string, readList: boolean, venueName?: string, pick?: { phases: string[]; methods: boolean; cpps: boolean; label?: string }) {
   const r = await fetch(exportUrl);
   if (!r.ok) { await alertDialog("Couldn't get the pack. Try again."); return null; }
   const x = (await r.json()) as PackExport;
   const { buildPackPdf } = await import("@/lib/hsPackPdf");
-  return { doc: await buildPackPdf(x, { readList }), name: `${x.pack.show} H&S pack${venueName ? ` ${venueName}` : ""}`.replace(/[\\/:*?"<>|]+/g, "-") };
+  return { doc: await buildPackPdf(x, { readList, ...(pick ?? {}) }), name: `${x.pack.show} H&S pack${venueName ? ` ${venueName}` : ""}${pick?.label ? ` (${pick.label})` : ""}`.replace(/[\\/:*?"<>|]+/g, "-") };
+}
+
+/** Export: tick the phases (just the rehearsal RAs, say) and the other parts that go in. */
+function ExportPick({ d, onClose }: { d: PackDetail; onClose: () => void }) {
+  const withRas = d.phases.filter(ph => ph.ras.length > 0);
+  const [phases, setPhases] = useState<string[]>(withRas.map(ph => ph.key));
+  const [methods, setMethods] = useState(d.methods.length > 0);
+  const [cpps, setCpps] = useState(d.venues.some(v => v.cpp));
+  const [readList, setReadList] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const everything = phases.length === withRas.length && methods === d.methods.length > 0 && cpps === d.venues.some(v => v.cpp);
+  async function go() {
+    if (!phases.length && !methods && !cpps) return alertDialog("Tick something to export");
+    setBusy(true);
+    const label = everything ? undefined : phases.length ? withRas.filter(ph => phases.includes(ph.key)).map(ph => ph.label).join(", ") : "part";
+    const p = await packPdf(`/api/hs/show-packs/${d.pack.id}/export?venue=all`, readList, undefined, { phases, methods, cpps, label });
+    setBusy(false);
+    if (p) { p.doc.save(`${p.name}.pdf`); onClose(); }
+  }
+  const box = (on: boolean, set: (v: boolean) => void, label: string, note?: string) => (
+    <label key={label} className="flex items-start gap-2 text-sm text-white"><input type="checkbox" className="mt-1" checked={on} onChange={e => set(e.target.checked)} /><span>{label}{note && <span className="block text-xs" style={muted}>{note}</span>}</span></label>
+  );
+  return (
+    <Modal title="Export the H&S pack" onClose={onClose}>
+      <div className="space-y-3">
+        <fieldset className="m-0 p-0 border-0 space-y-1.5">
+          <legend className="text-xs font-semibold mb-1" style={muted}>Risk assessments by phase</legend>
+          {withRas.length === 0 && <p className="text-sm m-0" style={muted}>No risk assessments yet.</p>}
+          {withRas.map(ph => box(phases.includes(ph.key), v => setPhases(x => (v ? PHASES.map(p => p.key).filter(k => k === ph.key || x.includes(k)) : x.filter(k => k !== ph.key))), ph.label,
+            `${ph.ras.length} RA${ph.ras.length === 1 ? "" : "s"}${ph.key === "rehearsals" && d.pack.rehearsalRoom ? ` · ${d.pack.rehearsalRoom}` : ""}`))}
+        </fieldset>
+        <fieldset className="m-0 p-0 border-0 space-y-1.5">
+          <legend className="text-xs font-semibold mb-1" style={muted}>Also in the pack</legend>
+          {d.methods.length > 0 && box(methods, setMethods, "Method statements", `${d.methods.length}`)}
+          {d.venues.some(v => v.cpp) && box(cpps, setCpps, "Construction Phase Plans", "One per venue")}
+          {box(readList, setReadList, "Read and signed list")}
+        </fieldset>
+        <p className="text-xs m-0" style={muted}>The cover, sign-off and contents always go in.{everything ? "" : " The cover says which part it is."}</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
+          <button type="button" onClick={go} disabled={busy} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Making…" : everything ? "Export whole pack" : "Export"}</button>
+        </div>
+      </div>
+    </Modal>
+  );
 }
 
 function myName(d: PackDetail) { return d.staff.find(s => s.id === d.me.id)?.name ?? "[Your name]"; }
@@ -149,15 +194,9 @@ function SendToVenue({ d, first, onClose, onDone }: { d: PackDetail; first: Venu
 
 /** The buttons at the top of the pack: the whole pack as one PDF, and send it to a venue. */
 export function PackActions({ d, onChanged }: { d: PackDetail; onChanged: () => void }) {
-  const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const signed = d.pack.status === "signed";
-  async function exportAll() {
-    setBusy(true);
-    const p = await packPdf(`/api/hs/show-packs/${d.pack.id}/export?venue=all`, true);
-    setBusy(false);
-    p?.doc.save(`${p.name}.pdf`);
-  }
+  const [picking, setPicking] = useState(false);
   async function openSend() {
     if (!signed) return alertDialog("The pack goes to venues once a director has countersigned it.");
     if (!d.venues.length) return alertDialog("Add the production's venue, or its tour stops, first.");
@@ -166,7 +205,8 @@ export function PackActions({ d, onChanged }: { d: PackDetail; onChanged: () => 
   const first = d.venues.find(v => v.sent !== "sent") ?? d.venues[0];
   return (
     <>
-      <button type="button" onClick={exportAll} disabled={busy} className="px-3 py-1 text-xs font-bold" style={outline}>{busy ? "Making…" : "Export whole pack"}</button>
+      <button type="button" onClick={() => setPicking(true)} className="px-3 py-1 text-xs font-bold" style={outline}>Export pack</button>
+      {picking && <ExportPick d={d} onClose={() => setPicking(false)} />}
       <button type="button" onClick={openSend} className="px-3 py-1 text-xs font-bold disabled:opacity-50" style={signed ? primary : outline} title={signed ? "" : "Once a director has countersigned it"}>Send to venue</button>
       {sending && first && <SendToVenue d={d} first={first} onClose={() => setSending(false)} onDone={() => { setSending(false); onChanged(); }} />}
     </>

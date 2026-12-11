@@ -1,5 +1,12 @@
 [
  {
+  "key": "whats-new-full-notes",
+  "shippedAt": "2026-12-13T05:45:00Z",
+  "area": "hub",
+  "title": "What's new shows each note in full",
+  "summary": "Notes on this page were cut off at 300 characters, often mid-sentence. They now show in full, including the older ones. About 45 notes that never appeared at all (mostly Finance, Storage and Rentals) are now listed too. In Admin › What's new the summary box is bigger."
+ },
+ {
   "key": "rental-kit-list-folders",
   "shippedAt": "2026-12-13T04:45:00Z",
   "area": "quotes_crew",

@@ -5,7 +5,7 @@
 // reaches the most people). Preview a week's email as anyone, or email it to yourself.
 import { useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { ACCESS_CHOICES, AREAS, weekLabel } from "@/lib/whatsNewCore";
+import { ACCESS_CHOICES, AREAS, SUMMARY_MAX, weekLabel } from "@/lib/whatsNewCore";
 import { londonToday } from "@/lib/today";
 
 type Note = { id: number; key: string | null; title: string; summary: string; area: string; link: string | null; access: string; screenshotUrl: string | null; highlight: boolean; published: boolean; shippedAt: string; week: string };
@@ -81,8 +81,8 @@ export default function WhatsNewAdmin({ initial }: { initial: AdminData }) {
       <div className="grid gap-3 md:grid-cols-2">
         <label className="block text-xs space-y-1 md:col-span-2"><span style={muted}>TITLE</span>
           <input className={field} style={fieldStyle} maxLength={120} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} placeholder="e.g. Pick the production manager from a list" /></label>
-        <label className="block text-xs space-y-1 md:col-span-2"><span style={muted}>ONE-LINE SUMMARY (PLAIN ENGLISH, FOR STAFF)</span>
-          <input className={field} style={fieldStyle} maxLength={300} value={draft.summary} onChange={e => setDraft({ ...draft, summary: e.target.value })} /></label>
+        <label className="block text-xs space-y-1 md:col-span-2"><span style={muted}>SUMMARY (PLAIN ENGLISH, FOR STAFF)</span>
+          <textarea className={field} style={fieldStyle} rows={3} maxLength={SUMMARY_MAX} value={draft.summary} onChange={e => setDraft({ ...draft, summary: e.target.value })} /></label>
         <label className="block text-xs space-y-1"><span style={muted}>AREA</span>
           <select className={field} style={fieldStyle} value={draft.area} onChange={e => setDraft({ ...draft, area: e.target.value, access: AREAS.find(a => a.key === e.target.value)?.access ?? draft.access })}>
             {AREAS.map(a => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>

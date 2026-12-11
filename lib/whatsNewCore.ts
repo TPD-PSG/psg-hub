@@ -20,6 +20,13 @@ export const AREAS = [
 ] as const;
 export type AreaKey = (typeof AREAS)[number]["key"];
 export const areaOf = (k: string) => AREAS.find(a => a.key === k);
+/** How long a note's summary can be (was 300 until 11 Dec 2026, which cut most notes off mid-sentence). */
+export const SUMMARY_MAX = 1200;
+/** The full summary to put back on a note saved cut off at 300 characters, or null to leave it (it
+ *  wasn't cut, or someone has edited it since). */
+export function uncut(saved: string, inFile: unknown): string | null {
+  return typeof inFile === "string" && saved.length === 300 && inFile.length > 300 && inFile.startsWith(saved) ? inFile.slice(0, SUMMARY_MAX) : null;
+}
 export const isArea = (k: unknown): k is AreaKey => AREAS.some(a => a.key === k);
 /** Other names notes have been written with in content/whats-new.json (11 Dec 2026: ~45 notes were
  *  never shown because their area wasn't one of the keys above). Matched ignoring case. */

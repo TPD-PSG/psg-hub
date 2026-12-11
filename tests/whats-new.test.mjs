@@ -2,7 +2,7 @@ import { run, BASE } from "./lib.mjs";
 import { unlink } from "fs/promises";
 import { join } from "path";
 import { readFileSync } from "fs";
-import { areaKey, canSeeNote, notesForViewer, mondayOfUk, weekSpan, lastWeek, nextEmailWeek, weekLabel, pickHighlight, resolveLink, whatsNewEmail, sectionsOf, openLabel } from "../lib/whatsNewCore.ts";
+import { areaKey, uncut, canSeeNote, notesForViewer, mondayOfUk, weekSpan, lastWeek, nextEmailWeek, weekLabel, pickHighlight, resolveLink, whatsNewEmail, sectionsOf, openLabel } from "../lib/whatsNewCore.ts";
 
 // What's new (Dec 2026): release notes, who sees which, the Monday email (PSG and TWS-only
 // versions), the What's new page, the dot on Help, and Admin › What's new.
@@ -14,6 +14,8 @@ export default () => run("whats-new", async ({ db, users, login, anon, results }
   const file = JSON.parse(readFileSync(join(process.cwd(), "content", "whats-new.json"), "utf8"));
   const lost = file.filter(n => !areaKey(n.area)).map(n => `${n.key} (${n.area})`);
   ok(!lost.length, `every note in content/whats-new.json has an area the Hub knows${lost.length ? `: not ${lost.slice(0, 5).join(", ")}` : ""}`);
+  const long = "x".repeat(450), cut = long.slice(0, 300);
+  ok(uncut(cut, long) === long && uncut(cut, "y" + long) === null && uncut("short", long) === null && uncut(cut, cut) === null, "a note cut off at 300 characters gets the rest back, unless it's been edited since");
   ok(areaKey("finance") === "business" && areaKey("Rentals") === "quotes_crew" && areaKey("TWS") === "tws" && areaKey("nonsense") === null, "an area written another way (Finance, Rentals, TWS) is still placed");
   const v = (role, mods = [], spaces = [], twsOnly = false) => ({ role, modules: m => mods.includes(m), spaces: new Set(spaces), twsOnly });
   const member = v("member", ["productions"], ["workshop"]);
@@ -73,6 +75,9 @@ export default () => run("whats-new", async ({ db, users, login, anon, results }
     ok((await a(`/api/admin/whats-new/${K.id}`, { method: "DELETE" })).status === 409 && (await a(`/api/admin/whats-new/${H.id}`, { method: "DELETE" })).status === 200, "notes from Hub updates can be hidden but not deleted (they'd come back); ones added by hand can");
     j = await (await a(`/api/admin/whats-new/${C.id}`, { method: "PATCH", body: JSON.stringify({ summary: "Workshop thing, reworded" }) })).json();
     ok(j.note?.summary === "Workshop thing, reworded", "notes can be edited");
+    const longer = "A longer summary. ".repeat(30).trim();
+    j = await (await a(`/api/admin/whats-new/${C.id}`, { method: "PATCH", body: JSON.stringify({ summary: longer }) })).json();
+    ok(j.note?.summary === longer && longer.length > 300, "a summary can be longer than 300 characters");
 
     // Screenshots
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");

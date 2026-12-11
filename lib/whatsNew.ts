@@ -10,7 +10,7 @@ import { spacesFor, homeSpaceFor } from "@/lib/spaces";
 import { companyLimit } from "@/lib/companyScope";
 import { mailConfigured, sendEmail } from "@/lib/mail";
 import { wantsEmail } from "@/lib/notifyPrefs";
-import { AREAS, areaKey, isAccess, notesForViewer, pickHighlight, resolveLink, weekSpan, whatsNewEmail, emailSubject, lastWeek, type Viewer, type EmailNote } from "@/lib/whatsNewCore";
+import { AREAS, SUMMARY_MAX, areaKey, uncut, isAccess, notesForViewer, pickHighlight, resolveLink, weekSpan, whatsNewEmail, emailSubject, lastWeek, type Viewer, type EmailNote } from "@/lib/whatsNewCore";
 
 export const SHOT_DIR = process.env.NODE_ENV === "production" ? "/data/release-notes" : join(process.cwd(), "public", "release-notes");
 const ORIGIN = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
@@ -26,12 +26,16 @@ export async function syncReleaseNotes(file = join(process.cwd(), "content", "wh
   const m = await stat(file).then(s => s.mtimeMs, () => 0);
   if (!m || m === syncedMtime) return 0;
   const list = JSON.parse(await readFile(file, "utf8")) as FileNote[];
-  const have = new Set((await prisma.releaseNote.findMany({ where: { key: { not: null } }, select: { key: true } })).map(n => n.key));
+  const stored = new Map((await prisma.releaseNote.findMany({ where: { key: { not: null } }, select: { id: true, key: true, summary: true } })).map(n => [n.key!, n]));
   let added = 0;
   for (const n of list) {
     const area = areaKey(n.area);
-    if (!n.key || have.has(n.key) || !n.title || !n.summary || !area || isNaN(Date.parse(n.shippedAt))) continue;
-    await prisma.releaseNote.create({ data: { key: n.key, title: n.title.slice(0, 120), summary: n.summary.slice(0, 300), area, link: n.link ?? null,
+    const was = n.key ? stored.get(n.key) : undefined;
+    // A note saved before 11 Dec 2026 was cut off at 300 characters: put the rest back, unless it's been edited since
+    const full = was ? uncut(was.summary, n.summary) : null;
+    if (was && full) await prisma.releaseNote.update({ where: { id: was.id }, data: { summary: full } }).catch(() => null);
+    if (!n.key || was || !n.title || !n.summary || !area || isNaN(Date.parse(n.shippedAt))) continue;
+    await prisma.releaseNote.create({ data: { key: n.key, title: n.title.slice(0, 120), summary: n.summary.slice(0, SUMMARY_MAX), area, link: n.link ?? null,
       access: isAccess(n.access) ? n.access : AREAS.find(a => a.key === area)!.access, shippedAt: new Date(n.shippedAt), highlight: n.highlight === true } }).then(() => added++, () => null);
   }
   syncedMtime = m;

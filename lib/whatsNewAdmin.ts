@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { AREAS, isAccess, isArea, mondayOfUk } from "@/lib/whatsNewCore";
+import { AREAS, SUMMARY_MAX, isAccess, isArea, mondayOfUk } from "@/lib/whatsNewCore";
 import { shotUrl } from "@/lib/whatsNew";
 
 export async function adminOnly() {
@@ -21,7 +21,7 @@ export function noteFields(b: Record<string, unknown>, partial = false): { error
   const d: Record<string, unknown> = {};
   const text = (k: string, max: number) => (typeof b[k] === "string" ? (b[k] as string).trim().slice(0, max) : undefined);
   if (!partial || "title" in b) { const t = text("title", 120); if (!t) return { error: "Give it a title" }; d.title = t; }
-  if (!partial || "summary" in b) { const s = text("summary", 300); if (!s) return { error: "Give it a one-line summary" }; d.summary = s; }
+  if (!partial || "summary" in b) { const s = text("summary", SUMMARY_MAX); if (!s) return { error: "Give it a summary" }; d.summary = s; }
   if (!partial || "area" in b) { if (!isArea(b.area)) return { error: "Pick an area" }; d.area = b.area; }
   if (!partial || "access" in b) d.access = isAccess(b.access) ? b.access : AREAS.find(a => a.key === (d.area ?? b.area))?.access ?? "everyone";
   if ("link" in b) { const l = text("link", 300) ?? ""; if (l && (!/^(\/|@workshop|@rentals)/.test(l) || /^\/[\/\\]/.test(l))) return { error: "The link must be a Hub page, starting with /" }; d.link = l || null; }

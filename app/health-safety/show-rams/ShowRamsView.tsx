@@ -10,9 +10,11 @@ import { Modal } from "@/components/Modal";
 import { alertDialog } from "@/components/Dialogs";
 import { BAND_COLOUR, BAND_LABEL, bandOf } from "@/lib/hsCore";
 import { DISPLAY_LABEL } from "@/lib/hsRaCore";
-import { PACK_STATUS_LABEL, PHASES, type PackStatus } from "@/lib/hsShowCore";
+import { PACK_STATUS_LABEL, type PackStatus } from "@/lib/hsShowCore";
 import type { ShowRamsPage } from "@/lib/hsShow";
 import { RaImportExcel } from "@/components/RaImportExcel";
+import { PhaseTicks } from "@/components/PhaseTicks";
+import { phasesFrom } from "@/lib/hsRaImportCore";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -103,35 +105,45 @@ function NewLibraryRa({ onClose }: { onClose: () => void }) {
 function AddToShow({ data, lib, onClose }: { data: ShowRamsPage; lib: ShowRamsPage["library"][number]; onClose: () => void }) {
   const router = useRouter();
   const packs = data.packs.filter(p => !p.archived);
-  const [pack, setPack] = useState(packs[0] ? String(packs[0].id) : "");
-  const [phase, setPhase] = useState<string>(PHASES[0].key);
+  const [picked, setPicked] = useState<number[]>(packs.length === 1 ? [packs[0].id] : []);
+  const [phases, setPhases] = useState<string[]>(() => phasesFrom(lib.phases, "get_in"));
   const [busy, setBusy] = useState(false);
+  const copies = picked.length * phases.length;
   async function go() {
-    if (!pack) return alertDialog("Pick the show");
+    if (!picked.length) return alertDialog("Tick at least one show");
+    if (!phases.length) return alertDialog("Tick at least one phase");
     setBusy(true);
-    const j = await send(`/api/hs/show-packs/${pack}/ras`, "POST", { phase, libraryId: lib.id });
+    const ids: number[] = [];
+    for (const pack of picked) {
+      const j = await send(`/api/hs/show-packs/${pack}/ras`, "POST", { items: phases.map(phase => ({ libraryId: lib.id, phase })) });
+      if (!j) break;
+      ids.push(...(j.ids ?? []));
+    }
     setBusy(false);
-    if (j) router.push(`/health-safety/risk-assessments/${j.id}`);
+    if (ids.length === 1) return router.push(`/health-safety/risk-assessments/${ids[0]}`);
+    if (ids.length) { onClose(); router.refresh(); await alertDialog(`Copied ${ids.length} times. Each is a draft in its show's pack, to change for the show.`); }
   }
+  const toggle = (id: number) => setPicked(x => (x.includes(id) ? x.filter(y => y !== id) : [...x, id]));
   return (
-    <Modal title={`Add "${lib.title}" to a show`} onClose={onClose}>
+    <Modal title={`Add "${lib.title}" to shows`} onClose={onClose}>
       <div className="space-y-3">
         {lib.status !== "current" && <p className="text-sm m-0 px-3 py-2 rounded" style={{ background: "#2A2410", color: "#F2C46B" }}>This library RA isn&apos;t signed yet{lib.status === "to_write" ? " (it's still to write)" : ""}: the copy starts as it stands.</p>}
-        <label className="block text-xs font-semibold" style={muted}>Show
-          <select className={field + " mt-1"} style={fieldStyle} value={pack} onChange={e => setPack(e.target.value)}>
-            {packs.length === 0 && <option value="">No show packs yet</option>}
-            {packs.map(p => <option key={p.id} value={p.id}>{p.show}</option>)}
-          </select>
-        </label>
-        <label className="block text-xs font-semibold" style={muted}>Phase
-          <select className={field + " mt-1"} style={fieldStyle} value={phase} onChange={e => setPhase(e.target.value)}>
-            {PHASES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-        </label>
-        <p className="text-xs m-0" style={muted}>It&apos;s copied as a draft with the show&apos;s own ref; change it for the show, then sign it.</p>
+        <fieldset className="m-0 p-0 border-0">
+          <legend className="text-xs font-semibold" style={muted}>Shows</legend>
+          {packs.length === 0 ? <p className="text-sm m-0 mt-1" style={muted}>No show packs yet.</p> : (
+            <div className="mt-1 max-h-48 overflow-y-auto space-y-1">
+              {packs.map(p => <label key={p.id} className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} /> {p.show}</label>)}
+            </div>
+          )}
+        </fieldset>
+        <div>
+          <p className="text-xs font-semibold m-0" style={muted}>Phases</p>
+          <PhaseTicks value={phases} onChange={setPhases} />
+        </div>
+        <p className="text-xs m-0" style={muted}>One copy for each show and phase ticked{copies > 1 ? ` (${copies} copies)` : ""}, each a draft with the show&apos;s own ref; change it for the show, then sign it.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
-          <button type="button" onClick={go} disabled={busy || !pack} className="px-3 py-1.5 text-sm font-bold" style={primary}>{busy ? "Copying…" : "Copy into the show"}</button>
+          <button type="button" onClick={go} disabled={busy || !copies} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Copying…" : copies > 1 ? `Copy ${copies} times` : "Copy into the show"}</button>
         </div>
       </div>
     </Modal>

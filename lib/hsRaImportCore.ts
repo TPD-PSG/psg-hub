@@ -2,7 +2,7 @@
 // part 2, PDFs). The plain rules, safe for the browser and the tests: the shape one imported risk
 // assessment takes, checking what comes back from the page before it's saved, and a first guess at a
 // show phase. Only what the file says is taken: blanks stay blank for whoever reviews it.
-import { isPhase, type PhaseKey } from "./hsShowCore.ts";
+import { PHASES, isPhase, type PhaseKey } from "./hsShowCore.ts";
 import { AFFECTED } from "./hsRaCore.ts";
 
 export type ImportedHazard = {
@@ -57,6 +57,16 @@ export function guessPhase(title: string): PhaseKey {
   if (/rehears|choreograph|fight|workshop/.test(t)) return "rehearsals";
   if (/tour|transport|travel|driv|hotel|digs|vehicle|haulage/.test(t)) return "touring";
   return "performances";
+}
+
+/** Every phase a library RA's "phases" text names ("Get-in, rehearsals" → get-in and rehearsals; "All" → every
+ *  phase), in the pack's order, to tick when it's added to a show. Nothing named: the fallback. */
+export function phasesFrom(text: string | null | undefined, fallback: PhaseKey): PhaseKey[] {
+  const t = (text ?? "").trim();
+  if (!t) return [fallback];
+  if (/^all\b/i.test(t)) return PHASES.map(p => p.key);
+  const got = new Set(t.split(/,|;|\/|&|\band\b/i).map(s => s.trim()).filter(Boolean).map(guessPhase));
+  return PHASES.map(p => p.key).filter(k => got.has(k));
 }
 
 const str = (v: unknown, max: number) => typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;

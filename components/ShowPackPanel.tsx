@@ -13,8 +13,9 @@ import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import SignaturePad from "@/components/SignaturePad";
 import { BAND_COLOUR, BAND_LABEL, bandOf } from "@/lib/hsCore";
 import { DISPLAY_LABEL, type DisplayStatus } from "@/lib/hsRaCore";
-import { PACK_STATUS_LABEL, PHASES } from "@/lib/hsShowCore";
-import { guessPhase } from "@/lib/hsRaImportCore";
+import { PACK_STATUS_LABEL, PHASES, type PhaseKey } from "@/lib/hsShowCore";
+import { phasesFrom } from "@/lib/hsRaImportCore";
+import { PhaseTicks } from "@/components/PhaseTicks";
 import type { PackDetail } from "@/lib/hsShow";
 import { ConsultantFiles, PackActions, ReadList, VenuesCard } from "@/components/ShowPackParts";
 import { RaImportExcel } from "@/components/RaImportExcel";
@@ -82,20 +83,19 @@ function AddRa({ d, phase, onClose, onDone }: { d: PackDetail; phase: string; on
   );
 }
 
-/** The library's first phase for a show ("Get-in, get-out" → get-in), or the phase it was opened from. */
-const libraryPhase = (phases: string | null, fallback: string) => (phases ? guessPhase(phases) : fallback);
-
-/** Tick any number of library RAs, each into a phase, and copy them all in at once. */
+/** Tick any number of library RAs, each into one or more phases (one copy per phase), and copy them all in at once. */
 function AddFromLibrary({ d, phase, onClose, onDone }: { d: PackDetail; phase: string; onClose: () => void; onDone: () => void }) {
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [phases, setPhases] = useState<Record<number, string>>(() => Object.fromEntries(d.library.map(l => [l.id, libraryPhase(l.phases, phase)])));
+  const [phases, setPhases] = useState<Record<number, string[]>>(() => Object.fromEntries(d.library.map(l => [l.id, phasesFrom(l.phases, phase as PhaseKey)])));
   const [busy, setBusy] = useState(false);
   const toggle = (id: number) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const open = d.library.filter(l => !l.inPack);
   async function go() {
     if (!picked.size) return alertDialog("Tick at least one risk assessment");
+    const none = d.library.find(l => picked.has(l.id) && !phases[l.id]?.length);
+    if (none) return alertDialog(`Pick at least one phase for ${none.title}`);
     setBusy(true);
-    const j = await send(`/api/hs/show-packs/${d.pack.id}/ras`, "POST", { items: d.library.filter(l => picked.has(l.id)).map(l => ({ libraryId: l.id, phase: phases[l.id] })) });
+    const j = await send(`/api/hs/show-packs/${d.pack.id}/ras`, "POST", { items: d.library.filter(l => picked.has(l.id)).flatMap(l => phases[l.id].map(ph => ({ libraryId: l.id, phase: ph }))) });
     setBusy(false);
     if (j) onDone();
   }
@@ -112,25 +112,21 @@ function AddFromLibrary({ d, phase, onClose, onDone }: { d: PackDetail; phase: s
               {d.library.map(l => (
                 <li key={l.id} className="py-2 text-sm" style={{ borderTop: "1px solid var(--psg-card-border)" }}>
                   <label className="flex gap-2 items-start text-white">
-                    <input type="checkbox" className="mt-1" checked={picked.has(l.id)} disabled={l.inPack} onChange={() => toggle(l.id)} />
-                    <span className="flex-1" style={l.inPack ? muted : undefined}>
+                    <input type="checkbox" className="mt-1" checked={picked.has(l.id)} onChange={() => toggle(l.id)} />
+                    <span className="flex-1">
                       {l.title}
-                      <span className="block text-xs" style={muted}>{l.ref}{l.phases ? ` · ${l.phases}` : ""}{l.inPack ? " · already in this show" : l.ready ? "" : " · not signed yet"}</span>
+                      <span className="block text-xs" style={muted}>{l.ref}{l.phases ? ` · ${l.phases}` : ""}{l.inPack ? " · already in this show (tick to add it to another phase)" : l.ready ? "" : " · not signed yet"}</span>
                     </span>
                   </label>
                   {picked.has(l.id) && (
-                    <label className="flex items-center gap-2 text-xs mt-1 ml-6" style={muted}>Phase
-                      <select className="text-xs rounded px-1.5 py-1 border" style={fieldStyle} value={phases[l.id]} onChange={e => setPhases(p => ({ ...p, [l.id]: e.target.value }))}>
-                        {PHASES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-                      </select>
-                    </label>
+                    <div className="mt-1.5 ml-6"><PhaseTicks compact value={phases[l.id] ?? []} onChange={v => setPhases(p => ({ ...p, [l.id]: v }))} /></div>
                   )}
                 </li>
               ))}
             </ul>
           </>
         )}
-        <p className="text-xs m-0" style={muted}>Each is copied in as a draft with the show&apos;s own ref, to change for the show. Ones not signed in the library start as they stand.</p>
+        <p className="text-xs m-0" style={muted}>Each is copied in as a draft with the show&apos;s own ref, once for every phase ticked, to change for the show. Ones not signed in the library start as they stand.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
           <button type="button" onClick={go} disabled={busy || !picked.size} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Copying…" : `Copy ${picked.size || ""} into the show`.replace("  ", " ")}</button>

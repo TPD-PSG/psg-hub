@@ -1,5 +1,14 @@
 [
  {
+  "key": "hs-ra-several-phases",
+  "shippedAt": "2026-12-13T09:30:00Z",
+  "area": "hub",
+  "title": "Health & Safety: add a library risk assessment to several phases at once",
+  "summary": "When you add a library risk assessment to a show, tick every phase it belongs in, such as get-in and get-out, and you get one copy in each. The library's own phases come ticked to start with. From Show RAMS and CPPs you can also tick several shows at once.",
+  "link": "/health-safety/show-rams",
+  "access": "staff"
+ },
+ {
   "key": "hs-ms-library",
   "shippedAt": "2026-12-13T09:00:00Z",
   "area": "hub",

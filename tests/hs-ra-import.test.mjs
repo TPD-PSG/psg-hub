@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { BASE, run } from "./lib.mjs";
-import { PDF_MAX_PAGES, blankish, cleanImported, fromAiAnswer, guessPhase, importProblems, refFromNumber, splitNumber } from "../lib/hsRaImportCore.ts";
+import { PDF_MAX_PAGES, blankish, cleanImported, fromAiAnswer, guessPhase, importProblems, phasesFrom, refFromNumber, splitNumber } from "../lib/hsRaImportCore.ts";
 import { readRaWorkbook } from "../lib/hsRaXlsx.ts";
 
 // Group H&S import (11 Dec 2026): risk assessments from PSG's Excel RAMS workbook, one sheet each, to the
@@ -50,6 +50,7 @@ export default () => run("hs-ra-import", async ({ db, users, login, results }) =
   ok(splitNumber("2.1 - Alcohol and Drugs").number === "2.1" && splitNumber("2.1 - Alcohol and Drugs").title === "Alcohol and Drugs" && splitNumber("1A. COVID-19: Protocols").number === "1A" && splitNumber("Housekeeping").number === null, "the file's number comes off the title");
   ok(refFromNumber("PSG", "2.1") === "PSG 02.01" && refFromNumber("PSG", "1A") === null, "a register ref from the file's number when it fits");
   ok(guessPhase("Get-in / Fit-up / Get-out (General)") === "get_in" && guessPhase("Get-out and strike") === "get_out" && guessPhase("Fight choreography") === "rehearsals" && guessPhase("Driving hours") === "touring" && guessPhase("Haze / Smoke") === "performances", "a first guess at each one's phase");
+  ok(phasesFrom("Get-in, Rehearsals", "tech").join() === "get_in,rehearsals" && phasesFrom("Tech, show", "get_in").join() === "tech,performances" && phasesFrom("All", "get_in").length === 6 && phasesFrom(null, "tech").join() === "tech" && phasesFrom("Get-in, get-out", "tech").join() === "get_in,get_out", "the library's phases are all ticked when it's added to a show");
   ok(blankish("PM NAME") === null && blankish(" • x ") === null && blankish("Stage") === "Stage", "the template's own words count as blank");
   ok(blankish("• Hard hats\n• Hi-vis worn\nat all times\n\n• Briefing") === "• Hard hats\n• Hi-vis worn at all times\n• Briefing" && blankish("Line one\nLine two") === "Line one\nLine two", "one control measure a line: wrapped bullets joined back up");
   const c = cleanImported({ title: " ZZ ", hazards: [{ hazard: "Trip", likelihood: 9, severity: "3" }, { hazard: "" }], affected: { employees: true, bogus: true }, assessedAt: "1899-12-30" });
@@ -163,12 +164,12 @@ export default () => run("hs-ra-import", async ({ db, users, login, results }) =
     const libA = await db.hsRiskAssessment.create({ data: { companyId: psg.id, library: true, libraryPhases: "Tech, show", ref: "LIB 96.01", title: "ZZ RI Lib haze", status: "current", hazards: { create: [{ sortOrder: 1, hazard: "Haze", likelihood: 3, severity: 3 }] } } });
     const libB = await db.hsRiskAssessment.create({ data: { companyId: psg.id, library: true, ref: "LIB 96.02", title: "ZZ RI Lib ladders", status: "draft", hazards: { create: [{ sortOrder: 1, hazard: "Falls", likelihood: 3, severity: 4 }] } } });
     ok((await send(m, `/api/hs/show-packs/${packId}/ras`, { items: [] })).status === 400 && (await send(m, `/api/hs/show-packs/${packId}/ras`, { items: [{ libraryId: libA.id, phase: "nope" }] })).status === 400, "ticked ones need a phase each");
-    r = await send(m, `/api/hs/show-packs/${packId}/ras`, { items: [{ libraryId: libA.id, phase: "tech" }, { libraryId: libB.id, phase: "get_out" }] });
+    r = await send(m, `/api/hs/show-packs/${packId}/ras`, { items: [{ libraryId: libA.id, phase: "tech" }, { libraryId: libB.id, phase: "get_out" }, { libraryId: libB.id, phase: "get_in" }] });
     const many = await json(r);
     const copies = await db.hsRiskAssessment.findMany({ where: { id: { in: many.ids ?? [] } } });
-    ok(r.status === 201 && many.added === 2 && copies.some(x => x.fromLibraryId === libA.id && x.phase === "tech" && x.ref === `SP${packId} 3.02`) && copies.some(x => x.fromLibraryId === libB.id && x.phase === "get_out" && x.status === "draft"), "two library RAs copied in at once, each in its own phase");
+    ok(r.status === 201 && many.added === 3 && copies.filter(x => x.fromLibraryId === libB.id).map(x => x.phase).sort().join() === "get_in,get_out" && copies.some(x => x.fromLibraryId === libA.id && x.phase === "tech" && x.ref === `SP${packId} 3.02`) && copies.some(x => x.fromLibraryId === libB.id && x.phase === "get_out" && x.status === "draft"), "two library RAs copied in at once, one of them into two phases");
     const d2 = await json(await m(`/api/productions/${made.prod.id}/hs-pack`));
-    ok(d2.library.find(l => l.id === libA.id)?.inPack === true && d2.counts.ras === 4, "the library list marks them as already in this show");
+    ok(d2.library.find(l => l.id === libA.id)?.inPack === true && d2.counts.ras === 5, "the library list marks them as already in this show");
 
     // The show's logo goes on its H&S exports (11 Dec)
     await db.production.update({ where: { id: made.prod.id }, data: { logoUrl: "/production-logos/zz-ri.png" } });

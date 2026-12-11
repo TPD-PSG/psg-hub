@@ -50,7 +50,7 @@ export function cleanColumns(v: unknown): ScheduleColumn[] | null {
     const id = str(o.id, 40) || newId("c"), label = str(o.label, 40);
     if (!label || seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, group: str(o.group, 40) || "Other", label });
+    out.push({ id, group: str(o.group, 60) || "Other", label }); // 60: room for "Local Crew (supplier name)"
   }
   return out;
 }

@@ -67,7 +67,7 @@ Every day comes across with its rows, crew numbers, notes and the box underneath
 
 ## Crew columns
 
-Click **Crew columns** to add, rename, regroup, reorder or remove roles for this schedule. Drag a role by its handle (⠿) to move it. Drop it among another group's roles and it joins that group. The ↑ and ↓ buttons move a role one place at a time. Other schedules on the show keep their own columns. **Use the standard set** puts back PSG's standard columns.
+Click **Crew columns** to add, rename, regroup, reorder or remove roles for this schedule. Drag a role by its handle (⠿) to move it. Drop it among another group's roles and it joins that group. The ↑ and ↓ buttons move a role one place at a time. Click a group's name, such as Venue Staff, to rename it. Beside Local Crew, type the local crew supplier or pick one from the Hub's suppliers: the heading then reads, for example, "Local Crew (Stage Crew Ltd)" on screen, in the PDF and in the Excel file. Other schedules on the show keep their own columns. **Use the standard set** puts back PSG's standard columns.
 
 ## Downloading
 

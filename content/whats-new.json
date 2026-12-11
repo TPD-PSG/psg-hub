@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-local-crew-supplier",
+  "shippedAt": "2026-12-13T19:45:00Z",
+  "area": "productions",
+  "title": "Production schedules: name the local crew supplier",
+  "summary": "In a production schedule's Crew columns window, set the local crew supplier beside Local Crew. Type a name or pick one from the Hub's suppliers, and the heading reads, for example, \"Local Crew (Stage Crew Ltd)\" on screen, in the PDF and in the Excel file. You can also click any group's name to rename it.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "production-schedules-wider-notes",
   "shippedAt": "2026-12-13T18:45:00Z",
   "area": "productions",

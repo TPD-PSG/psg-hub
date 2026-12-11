@@ -592,11 +592,18 @@ function CountCell({ value, label, onChange }: { value: number | undefined; labe
 function ColumnsEditor({ cols: raw, setCols: setRaw, used, onCancel, onSave }: {
   cols: ScheduleColumn[]; setCols: (c: ScheduleColumn[]) => void; used: Set<string>; onCancel: () => void; onSave: (cols: ScheduleColumn[]) => void;
 }) {
-  const groups = [...new Set([...COLUMN_GROUPS, ...raw.map(c => c.group)])];
-  // Each group kept together, in the standard group order, so the list reads as it prints
-  const byGroup = (list: ScheduleColumn[]) => groups.flatMap(g => list.filter(c => c.group === g));
+  // Each group kept together, in the order the groups first come, so the list reads as it prints
+  const byGroup = (list: ScheduleColumn[]) => [...new Set(list.map(c => c.group))].flatMap(g => list.filter(c => c.group === g));
   const cols = byGroup(raw);
   const setCols = (next: ScheduleColumn[]) => setRaw(byGroup(next));
+  const groups = [...new Set([...cols.map(c => c.group), ...COLUMN_GROUPS])];
+  // Supplier names to pick from for the local crew group (Toby, 11 Dec)
+  const [suppliers, setSuppliers] = useState<string[]>([]);
+  useEffect(() => {
+    fetch("/api/suppliers").then(r => (r.ok ? r.json() : [])).then((l: { name: string }[]) => setSuppliers([...new Set(l.map(x => x.name).filter(Boolean))])).catch(() => {});
+  }, []);
+  /** Renames a group for every role in it. */
+  function renameGroup(from: string, to: string) { setCols(cols.map(c => (c.group === from ? { ...c, group: to } : c))); }
   const [armed, setArmed] = useState<number | null>(null); // the row whose handle is held
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<{ i: number; after: boolean } | null>(null);
@@ -629,11 +636,12 @@ function ColumnsEditor({ cols: raw, setCols: setRaw, used, onCancel, onSave }: {
   return (
     <Modal title="Crew columns" onClose={onCancel}>
       <form onSubmit={e => { e.preventDefault(); onSave(cols.filter(c => c.label.trim())); }} className="space-y-3">
-        <p className="text-xs" style={muted}>These are the roles across the top of every day of this schedule. Other schedules on the show keep their own. Drag a role by <span aria-hidden>⠿</span> to move it; dropped among another group&apos;s roles, it joins that group. Downloads show every role with a number on any day of the schedule, the same on every page.</p>
+        <p className="text-xs" style={muted}>These are the roles across the top of every day of this schedule. Other schedules on the show keep their own. Drag a role by <span aria-hidden>⠿</span> to move it; dropped among another group&apos;s roles, it joins that group. Click a group&apos;s name to rename it, and set the local crew supplier beside Local Crew. Downloads show every role with a number on any day of the schedule, the same on every page.</p>
+        <datalist id="ps-suppliers">{suppliers.map(n => <option key={n} value={n} />)}</datalist>
         <div className="max-h-[55vh] overflow-y-auto pr-1">
           {cols.map((c, i) => (
             <Fragment key={c.id}>
-              {(i === 0 || cols[i - 1].group !== c.group) && <div className="text-xs font-semibold pt-2 pb-1" style={muted}>{c.group}</div>}
+              {(i === 0 || cols[i - 1].group !== c.group) && <GroupHeading group={c.group} onRename={to => renameGroup(c.group, to)} />}
               <div
                 draggable={armed === i}
                 onDragStart={e => { setDragging(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); }}
@@ -671,6 +679,36 @@ function ColumnsEditor({ cols: raw, setCols: setRaw, used, onCancel, onSave }: {
         <Btns onCancel={onCancel} />
       </form>
     </Modal>
+  );
+}
+
+const LOCAL_CREW = /^local crew\s*(\((.*)\))?\s*$/i;
+
+/** A group's name in the Crew columns window: click to rename; the local crew group also takes its supplier. */
+function GroupHeading({ group, onRename }: { group: string; onRename: (to: string) => void }) {
+  const local = group.match(LOCAL_CREW);
+  const supplier = local && local[2] && local[2].toLowerCase() !== "supplier" ? local[2] : "";
+  const [name, setName] = useState(group);
+  const [sup, setSup] = useState(supplier);
+  const [prev, setPrev] = useState(group);
+  if (prev !== group) { setPrev(group); setName(group); setSup(supplier); }
+  const commitName = () => { const t = name.trim(); if (t && t !== group) onRename(t.slice(0, 60)); else setName(group); };
+  const commitSup = () => { const t = sup.trim().slice(0, 45); const to = `Local Crew (${t || "Supplier"})`; if (to !== group) onRename(to); };
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-3 pb-1">
+      {local ? (
+        <>
+          <span className="text-xs font-semibold" style={muted}>Local Crew, supplier:</span>
+          <input aria-label="Local crew supplier" list="ps-suppliers" placeholder="Supplier" className="rounded px-2 py-0.5 text-xs text-white border w-56" style={inpStyle}
+            value={sup} onChange={e => setSup(e.target.value)} onBlur={commitSup}
+            onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); commitSup(); } }} />
+        </>
+      ) : (
+        <input aria-label={`Group name: ${group}`} title="Click to rename this group" className="rounded px-1 py-0.5 text-xs font-semibold bg-transparent border border-transparent hover:border-white/20 focus:border-white/30 w-64" style={muted}
+          value={name} onChange={e => setName(e.target.value)} onBlur={commitName}
+          onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); commitName(); } }} />
+      )}
+    </div>
   );
 }
 

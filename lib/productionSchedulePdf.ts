@@ -5,10 +5,11 @@
 // and hours stay on screen only (Toby, 11 Dec). Made in the
 // browser, then downloaded or handed to the server to email.
 import ExcelJS from "exceljs";
-import { addFooters, autoTable, basePDF, drawHeaderBar, fetchLogoAsset, saveXlsx } from "@/lib/exports";
+import jsPDF from "jspdf";
+import { addFooters, autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, saveXlsx, type LogoAsset } from "@/lib/exports";
 import { usedColumns, type ScheduleColumn, type ScheduleRow } from "@/lib/scheduleGrid";
 
-type WithAutoTable = ReturnType<typeof basePDF> & { lastAutoTable: { finalY: number } };
+type WithAutoTable = jsPDF & { lastAutoTable: { finalY: number } };
 
 export type ScheduleForExport = {
   name: string; venue: string | null; managerName: string | null; version: number; headerNotes: string | null; columns: ScheduleColumn[];
@@ -35,19 +36,49 @@ function spans(cols: ScheduleColumn[]) {
   return out;
 }
 
+/** The navy bar for production schedules (Toby, 11 Dec): the show's logo and name on the left, PSG's logo alone on the right. */
+function drawScheduleBar(doc: jsPDF, showName: string, logo: LogoAsset, prodLogo: LogoAsset) {
+  doc.setFillColor(...NAVY);
+  doc.rect(0, 0, 297, 20, "F");
+  const fit = (a: NonNullable<LogoAsset>, maxW: number, maxH: number) => {
+    let h = maxH, w = h * (a.w / a.h);
+    if (w > maxW) { w = maxW; h = w / (a.w / a.h); }
+    return { w, h };
+  };
+  let textX = 10;
+  if (prodLogo) {
+    const { w, h } = fit(prodLogo, 40, 16);
+    doc.addImage(prodLogo.dataUrl, "PNG", 4, 2 + (16 - h) / 2, w, h, undefined, "FAST");
+    textX = 4 + w + 4;
+  }
+  let right = 297 - 4;
+  if (logo) {
+    const { w, h } = fit(logo, 40, 16);
+    right -= w;
+    drawPsgLogo(doc, logo, right, 2 + (16 - h) / 2, w, h);
+  }
+  doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold");
+  let size = 14;
+  doc.setFontSize(size);
+  while (size > 9 && doc.getTextWidth(showName) > right - 6 - textX) doc.setFontSize(--size); // long titles shrink to fit
+  doc.text(showName, textX, 13);
+  doc.setFont("helvetica", "normal"); doc.setTextColor(0, 0, 0);
+}
+
 async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: string | null) {
   const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), logoUrl ? fetchLogoAsset(logoUrl) : Promise.resolve(null)]);
-  const title = `Production schedule V${s.version}`;
-  const doc = basePDF(title, undefined, logo, prodLogo ?? undefined) as WithAutoTable;
+  const doc = pdfSafe(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" })) as WithAutoTable;
+  const bar = () => drawScheduleBar(doc, productionName, logo, prodLogo);
+  bar();
   const notes = notesOf(s);
   const scheduleCols = exportColumns(s);
   s.days.forEach((day, n) => {
-    if (n > 0) { doc.addPage(); drawHeaderBar(doc, title, logo, prodLogo ?? undefined); }
+    if (n > 0) { doc.addPage(); bar(); }
     // The show on the left, the standing notes on the right
     let y = 28;
     doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.text(longDay(day.date), 10, y);
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(60, 60, 80);
-    const left = [productionName, [s.name, s.venue].filter(Boolean).join(" · "), [`Version ${s.version}`, s.managerName && `Production Manager: ${s.managerName}`].filter(Boolean).join(" · "), day.label && !day.noCalls ? day.label : ""].filter(Boolean) as string[];
+    const left = [`Production schedule · ${s.name}`, [s.venue].filter(Boolean).join(" · "), [`Version ${s.version}`, s.managerName && `Production Manager: ${s.managerName}`].filter(Boolean).join(" · "), day.label && !day.noCalls ? day.label : ""].filter(Boolean) as string[];
     left.forEach((l, i) => doc.text(l, 10, y + 5 + i * 4.2));
     let noteY = 25;
     if (notes.length) {
@@ -92,11 +123,11 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
       },
       margin: { left: 10, right: 10, top: 25 },
       // A long day runs onto another page: that page gets the bar too
-      didDrawPage: d => { if (d.pageNumber > 1) drawHeaderBar(doc, title, logo, prodLogo ?? undefined); },
+      didDrawPage: d => { if (d.pageNumber > 1) bar(); },
     });
     if (day.extra?.trim()) {
       let ey = doc.lastAutoTable.finalY + 6;
-      if (ey > 185) { doc.addPage(); drawHeaderBar(doc, title, logo, prodLogo ?? undefined); ey = 30; }
+      if (ey > 185) { doc.addPage(); bar(); ey = 30; }
       doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("Also on the day", 10, ey);
       doc.setFont("helvetica", "normal"); doc.setFontSize(8);
       doc.text(doc.splitTextToSize(day.extra.trim(), 277), 10, ey + 4.5);

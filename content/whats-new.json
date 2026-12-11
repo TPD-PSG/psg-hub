@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-pdf-header",
+  "shippedAt": "2026-12-13T14:45:00Z",
+  "area": "productions",
+  "title": "Production schedule PDFs: the show's logo and name across the top",
+  "summary": "The bar across the top of a production schedule PDF now shows the show's logo and name on the left and the PSG logo on the right. \"Production schedule\", the schedule's name and its version are underneath, beside the date.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "production-schedules-same-columns",
   "shippedAt": "2026-12-13T13:45:00Z",
   "area": "productions",

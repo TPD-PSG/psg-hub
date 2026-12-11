@@ -20,6 +20,9 @@ const tabName = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString
 const notesOf = (s: ScheduleForExport) => (s.headerNotes ?? "").split("\n").map(l => l.trim()).filter(Boolean);
 const NAVY: [number, number, number] = [10, 25, 65];
 
+/** A schedule named after its venue: the name isn't printed twice (Toby, 11 Dec). */
+const sameAsVenue = (s: Pick<ScheduleForExport, "name" | "venue">) => !!s.venue && s.name.trim().toLowerCase() === s.venue.trim().toLowerCase();
+
 /** The roles every page or tab shows: any with a number on any day of the schedule. */
 export function exportColumns(s: Pick<ScheduleForExport, "columns" | "days">) {
   return usedColumns(s.days.flatMap(d => (d.noCalls ? [] : d.rows)), s.columns);
@@ -79,7 +82,7 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(60, 60, 80);
     // The venue stands out: bold and a little bigger (Toby, 11 Dec)
     const left = ([
-      [`Production schedule · ${s.name}`, false],
+      [sameAsVenue(s) ? "" : `Production schedule · ${s.name}`, false],
       [s.venue ?? "", true],
       [[`Version ${s.version}`, s.managerName && `Production Manager: ${s.managerName}`].filter(Boolean).join(" · "), false],
       [day.label && !day.noCalls ? day.label : "", false],
@@ -218,10 +221,10 @@ export async function downloadScheduleXLSX(productionName: string, s: ScheduleFo
     cols.forEach((_, i) => { ws.getColumn(4 + i).width = 7; });
     ws.getColumn(last).width = 60;
 
-    const head: [string, string][] = [[productionName, ""], [s.name, ""], [s.venue ?? "", ""], ["PRODUCTION SCHEDULE", `V ${s.version}.0`], ["PRODUCTION MANAGER", s.managerName ?? ""]];
-    head.forEach(([a, b], i) => {
+    const head: [string, string, number][] = [[productionName, "", 12], ...(sameAsVenue(s) ? [] : [[s.name, "", 0] as [string, string, number]]), [s.venue ?? "", "", 12], ["PRODUCTION SCHEDULE", `V ${s.version}.0`, 10], ["PRODUCTION MANAGER", s.managerName ?? "", 10]];
+    head.forEach(([a, b, size], i) => {
       ws.getCell(2 + i, 2).value = a; ws.getCell(2 + i, 3).value = b;
-      ws.getCell(2 + i, 2).font = { bold: i === 0 || i === 2 || i >= 3, name: "Arial", size: i === 0 || i === 2 ? 12 : 10 }; // show and venue stand out
+      ws.getCell(2 + i, 2).font = { bold: size > 0, name: "Arial", size: size || 10 }; // show and venue stand out
     });
     // Standing notes beside the header, across the role columns
     notesOf(s).slice(0, 6).forEach((l, i) => {

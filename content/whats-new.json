@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-app-my-hs",
+  "shippedAt": "2026-12-13T22:00:00Z",
+  "area": "hub",
+  "title": "Phone app: My H&S",
+  "summary": "Staff have a new My H&S screen in the PSG Hub app (More, then My H&S). Report a near miss, accident, hazard or damaged equipment from your phone, with photos and the risk assessment it touches. Read and sign the group H&S policy, risk assessments, show H&S packs and toolbox talks you were at. It also shows your tickets with expiry dates and who the first aiders are on site today."
+ },
+ {
   "key": "crew-list-app-invites",
   "shippedAt": "2026-12-13T21:45:00Z",
   "area": "quotes_crew",

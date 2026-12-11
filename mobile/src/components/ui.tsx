@@ -255,7 +255,7 @@ export const s = StyleSheet.create({
   badge: { position: "absolute", top: 5, right: 4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: t.tint, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
   card: { backgroundColor: t.panel, borderWidth: 1, borderColor: t.border, padding: 16, gap: 10 },
   button: { borderWidth: 2, minHeight: 48, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
-  input: { borderWidth: 1, borderColor: t.border, backgroundColor: t.panel, color: t.text, borderRadius: 4, minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
+  input: { borderWidth: 1, borderColor: t.border, backgroundColor: t.panel, color: t.text, borderRadius: 4, minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, letterSpacing: 0 }, // letterSpacing: iOS can carry the sign-in code box's wide spacing into later boxes
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 8 },
   banner: { padding: 12, gap: 2 },
 });

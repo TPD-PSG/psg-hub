@@ -14,6 +14,7 @@ export default function More() {
           <Row icon="user" title="Me" sub="Your details, notifications and this phone" onPress={() => router.push("/me")} />
           <Divider />
           <Row icon="bell" title="Notifications" sub="Everything the Hub has sent you" onPress={() => router.push("/inbox")} />
+          {staff && (<><Divider /><Row icon="shield" title="My H&S" sub="Report something, read and sign, my tickets, first aider today" onPress={() => router.push("/hs")} /></>)}
         </Card>
         {APP !== "tws" && (
           <Card>

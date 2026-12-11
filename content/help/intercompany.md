@@ -25,6 +25,17 @@ The Hub drafts each month on the 1st from the rules (once there are some). If a 
 - **Remove** takes a one-off off the month. A line from a rule changes with the rule.
 - **Redraft from the rules** puts the rule lines back as the rules now say, for example after you've changed a rule. One-offs and bills stay.
 
+## Bills and ad spend
+
+The Hub adds these to this month's draft by itself, each time the month is opened (and every morning):
+
+- **Bills filed in the Hub**: PSG's supplier bills under Finance › Purchase (and bills with no company set, unless the box on the Rules page is unticked) that match a **Bill split by %** or **Marketing tools** rule. The other company's share goes on straight away. Bills dated from the start of last month on are picked up, each bill only once.
+- **Ad spend**: for each **Ads** rule, the brand's whole ad spend last month from the Marketing section, at cost. While the month is a draft it keeps up to date with the latest figures.
+
+For bills that only went into Sage, choose **Upload bills from Sage** on the month and pick a CSV exported from Sage 50 (for example the audit trail or a supplier activity report). It needs a net amount column and a supplier column (account reference or name). Only purchase invoices and credits are read; credits count as minus. Rows are matched to the bill rules by supplier name or Sage account code. The Hub tells you what went on, what was already on a month (same reference) and which rows matched no rule. Uploading the same file twice adds nothing.
+
+To leave a bill or ad spend out, choose **Remove**. It stays on the month crossed out, isn't counted, and isn't added again. **Put back** puts it back.
+
 ## The rules
 
 Open **Inter-company › Rules**. Each rule says who charges (PSG charges TWS, or TWS charges PSG) and how the amount is worked out:

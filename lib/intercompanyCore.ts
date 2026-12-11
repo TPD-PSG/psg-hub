@@ -128,6 +128,9 @@ export function idList(raw: unknown): number[] {
 
 // ── Months (stage 2) ─────────────────────────────────────────────────────────
 
+/** Month statuses that can still change. */
+export const EDITABLE = new Set(["draft"]);
+
 const ukYm = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit" });
 /** The UK month a moment falls in, "YYYY-MM". */
 export const ukMonth = (now: Date = new Date()) => ukYm.format(now).slice(0, 7);
@@ -156,13 +159,78 @@ export function ruleLine(r: Pick<RuleInput, "kind" | "name" | "detail" | "from" 
 export type Side = { net: number; vat: number; gross: number; count: number };
 export type Totals = { psg: Side; tws: Side; owes: Co | null; netDue: number };
 /** Both ways' totals and the net: who owes whom, after the two invoices are set against each other. */
-export function totals(lines: { from: string; net: number; vat: number }[]): Totals {
+export function totals(lines: { from: string; net: number; vat: number; excluded?: boolean }[]): Totals {
   const side = (c: Co): Side => {
-    const ls = lines.filter(l => l.from === c);
+    const ls = lines.filter(l => l.from === c && !l.excluded);
     const net = r2(ls.reduce((s, l) => s + l.net, 0)), vat = r2(ls.reduce((s, l) => s + l.vat, 0));
     return { net, vat, gross: r2(net + vat), count: ls.length };
   };
   const psg = side("PSG"), tws = side("TWS");
   const diff = r2(psg.gross - tws.gross);
   return { psg, tws, owes: diff > 0 ? "TWS" : diff < 0 ? "PSG" : null, netDue: Math.abs(diff) };
+}
+
+// ── Feeds (stage 3) ──────────────────────────────────────────────────────────
+
+/** "2026-12" → "2026-11". */
+export function prevMonth(m: string) {
+  const [y, mo] = m.split("-").map(Number);
+  return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
+}
+
+const key = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/&/g, "and").replace(/\b(ltd|limited|plc|llp|the)\b/g, "").replace(/[^a-z0-9]/g, "");
+/** Does a bill belong to a bill rule? Its supplier is the rule's, or its supplier name (or Sage account
+ *  code) starts with the name the rule's bills come under, ignoring case, "Ltd" and punctuation. */
+export function billMatches(rule: { supplierId: number | null; matchText: string | null }, bill: { supplierId?: number | null; name?: string | null; account?: string | null }) {
+  if (rule.supplierId != null && bill.supplierId === rule.supplierId) return true;
+  const m = key(rule.matchText);
+  if (!m) return false;
+  return key(bill.name).startsWith(m) || (!!bill.account && key(bill.account) === m);
+}
+
+export type SageBill = { line: number; type: string | null; account: string | null; name: string | null; date: string | null; reference: string | null; details: string | null; net: number };
+const ALIASES: Record<string, string[]> = {
+  type: ["type", "tran type", "transaction type"],
+  account: ["account reference", "account ref", "a/c ref", "a/c", "account", "supplier account", "account code"],
+  name: ["account name", "supplier name", "supplier", "name", "company"],
+  date: ["date", "invoice date", "transaction date"],
+  reference: ["reference", "ref", "invoice number", "invoice no", "inv ref"],
+  details: ["details", "description", "narrative"],
+  net: ["net amount", "net", "amount", "net value"],
+};
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Reads a CSV of bills exported from Sage (e.g. the audit trail, or a supplier activity report). Only
+ *  purchase invoices and credits are kept when there's a Type column; credits count as minus. */
+export function readSageBills(rows: string[][]): { bills: SageBill[]; skipped: number } | { error: string } {
+  if (rows.length < 2) return { error: "That file has no bills in it. Export them from Sage as a CSV, with the headings row." };
+  const head = rows[0].map(h => squash(h));
+  const col: Partial<Record<keyof typeof ALIASES, number>> = {};
+  for (const [k, names] of Object.entries(ALIASES)) {
+    const i = names.map(squash).map(n => head.indexOf(n)).find(i => i >= 0);
+    if (i != null) col[k] = i;
+  }
+  if (col.net == null) return { error: "That file has no net amount column. It needs one called Net Amount (or Net)." };
+  if (col.account == null && col.name == null) return { error: "That file has no supplier column. It needs Account Reference or Supplier." };
+  const bills: SageBill[] = [];
+  let skipped = 0;
+  rows.slice(1).forEach((r, i) => {
+    const get = (k: keyof typeof ALIASES) => (col[k] == null ? null : (r[col[k]!] ?? "").trim() || null);
+    if (r.every(c => !c.trim())) return;
+    const type = get("type")?.toUpperCase() ?? null;
+    if (type && !["PI", "PC"].includes(type)) { skipped++; return; }
+    const n = Number((get("net") ?? "").replace(/[£,\s]/g, "").replace(/^\((.*)\)$/, "-$1"));
+    if (!Number.isFinite(n) || n === 0) { skipped++; return; }
+    bills.push({ line: i + 2, type, account: get("account"), name: get("name"), date: get("date"), reference: get("reference"), details: get("details"), net: r2(type === "PC" ? -Math.abs(n) : n) });
+  });
+  return { bills, skipped };
+}
+
+/** "01/12/2026" or "2026-12-01" → a Date (noon UTC), else null. */
+export function readDay(s: string | null) {
+  if (!s) return null;
+  let m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
+  if (m) { const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]); return new Date(Date.UTC(y, Number(m[2]) - 1, Number(m[1]), 12)); }
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12)) : null;
 }

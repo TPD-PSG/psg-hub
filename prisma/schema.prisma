@@ -7896,7 +7896,13 @@ model IcLine {
   note            String?
   createdBy       String?
   createdAt       DateTime @default(now())
+  // Stage 3 (11 Dec 2026): a bill's or Sage row's reference (and supplier) and date; a bill or spend
+  // taken off a month is kept, excluded, so the feeds don't add it again
+  sourceRef       String?
+  sourceDate      DateTime?
+  excluded        Boolean  @default(false)
 
   @@unique([monthId, sourceKey])
   @@index([ruleId])
+  @@index([source, sourceId])
 }

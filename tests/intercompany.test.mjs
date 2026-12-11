@@ -109,7 +109,74 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     await db.icMonth.update({ where: { month: TM }, data: { status: "approved" } });
     ok((await send(a, `/api/finance/intercompany/months/${TM}`, "POST", { action: "redraft" })).status === 409, "an approved month can't be redrafted");
     ok((await send(a, `/api/finance/intercompany/months/${TM}/lines`, "POST", { from: "PSG", name: "X", amount: 1, note: "x" })).status === 409, "or have lines added");
+
+    // ── Stage 3: bills and ad spend ──────────────────────────────────────────
+    ok(C.prevMonth("2027-01") === "2026-12" && C.prevMonth("2026-12") === "2026-11", "last month, across a new year");
+    ok(C.billMatches({ supplierId: null, matchText: "British Gas" }, { name: "British Gas Business Ltd" }) && C.billMatches({ supplierId: null, matchText: "BGAS01" }, { name: "x", account: "bgas01" }) && !C.billMatches({ supplierId: null, matchText: "Gas" }, { name: "British Gas" }), "bills match by the start of the supplier name or the Sage account code");
+    ok(C.billMatches({ supplierId: 7, matchText: null }, { supplierId: 7, name: "Anything" }), "or by the supplier picked");
+    const csv = C.readSageBills([["Type", "Account Reference", "Date", "Reference", "Details", "Net Amount"], ["PI", "BGAS01", "05/12/2026", "INV9", "Electric Nov", "1,000.00"], ["SI", "CUST", "05/12/2026", "S1", "", "50"], ["PC", "BGAS01", "06/12/2026", "CR1", "", "100"]]);
+    ok(!("error" in csv) && csv.bills.length === 2 && csv.skipped === 1 && csv.bills[0].net === 1000 && csv.bills[1].net === -100, "a Sage CSV keeps purchase invoices and credits (as minus), skips the rest");
+    ok("error" in C.readSageBills([["Supplier", "Date"], ["x", "y"]]), "a CSV without a net amount says so");
+    ok(C.readDay("05/12/2026")?.toISOString().startsWith("2026-12-05") && C.readDay("2026-12-05")?.getUTCDate() === 5, "Sage dates are read");
+
+    const CM = C.ukMonth();
+    const hadCurrent = await db.icMonth.findUnique({ where: { month: CM } });
+    if (hadCurrent) results.push(`SKIP  ${CM} is already drafted here, so the bill and ad spend checks were skipped`);
+    else {
+      await db.icSettings.update({ where: { id: 1 }, data: { psgEntityId: null, noCompanyIsPsg: true } });
+      const sup = await db.supplier.create({ data: { name: "IC Test Power Ltd", accountRef: "ICTPOW" } });
+      made.sup = sup.id;
+      r = await send(a, "/api/finance/intercompany/rules", "POST", { kind: "bill", name: "IC test electricity", supplierId: sup.id, percent: 60 });
+      const elec = await json(r); made.rules.push(elec.id);
+      r = await send(a, "/api/finance/intercompany/rules", "POST", { kind: "mkt_tool", name: "IC test tools", matchText: "IC Test Social", percent: 30 });
+      made.rules.push((await json(r)).id);
+      const brand = await db.marketingBrand.create({ data: { name: "IC test brand" } });
+      made.brand = brand.id;
+      r = await send(a, "/api/finance/intercompany/rules", "POST", { kind: "ads", name: "IC test ads", brandId: brand.id });
+      made.rules.push((await json(r)).id);
+      const PM = C.prevMonth(CM);
+      await db.marketingAdSpend.createMany({ data: [{ brandId: brand.id, day: `${PM}-03`, cost: 40.5 }, { brandId: brand.id, day: `${PM}-20`, cost: 9.5 }, { brandId: brand.id, day: `${CM}-01`, cost: 999 }] });
+      const bill = o => db.companyInvoice.create({ data: { type: "purchase", kind: "invoice", description: "IC test", status: "received", issueDate: new Date(), ...o } });
+      const b1 = await bill({ party: "IC Test Power Ltd", supplierId: sup.id, reference: "ICP-1", netAmount: 500, vatAmount: 100 });
+      const b2 = await bill({ party: "IC Test Socialpilot", reference: "ICS-1", netAmount: 100, vatAmount: 20 });
+      const b3 = await bill({ party: "IC Test Power Ltd", supplierId: sup.id, reference: "ICP-OLD", netAmount: 777, issueDate: new Date("2020-01-05") });
+      const b4 = await bill({ party: "IC Test Power Ltd", supplierId: sup.id, reference: "ICP-VOID", netAmount: 50, status: "void", voidedAt: new Date() });
+      made.ci = [b1.id, b2.id, b3.id, b4.id];
+      await send(a, "/api/finance/intercompany/months", "POST", { month: CM });
+      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      const by = k => d.lines?.filter(l => l.sourceId === k && l.source === "invoice") ?? [];
+      ok(by(b1.id)[0]?.net === 300 && by(b1.id)[0]?.base === 500 && by(b1.id)[0]?.vat === 60 && by(b1.id)[0]?.sourceRef === "ICP-1", "a bill filed in the Hub shows TWS's share straight away (60% of £500)");
+      ok(by(b2.id)[0]?.net === 30 && by(b2.id)[0]?.kind === "mkt_tool", "a marketing tool bill, matched by name, at its %");
+      ok(!by(b3.id).length && !by(b4.id).length, "old bills and void ones aren't added");
+      const ads = d.lines?.find(l => l.source === "ads" && l.name === "IC test ads");
+      ok(ads?.net === 50 && ads?.vat === 10 && ads?.from === "PSG", "last month's ad spend for the brand, at cost");
+      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      ok(d.lines.filter(l => l.sourceId === b1.id && l.source === "invoice").length === 1, "opening it again doesn't add a bill twice");
+      // leave a bill out; it isn't added again; put it back
+      const l1 = by(b1.id)[0];
+      ok((await a(`/api/finance/intercompany/lines/${l1.id}`, { method: "DELETE" })).status === 200, "a bill is left out");
+      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      ok(d.lines.filter(l => l.sourceId === b1.id && l.source === "invoice").length === 1 && d.lines.find(l => l.id === l1.id)?.excluded === true, "it stays listed as left out, and isn't added again");
+      const before = d.totals.psg.net;
+      ok((await send(a, `/api/finance/intercompany/lines/${l1.id}`, "PATCH", { action: "restore" })).status === 200, "it can be put back");
+      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      ok(d.totals.psg.net === Math.round((before + 300) * 100) / 100, "left-out lines don't count in the totals");
+      // Sage upload
+      const sageCsv = "Type,Account Reference,Account Name,Date,Reference,Details,Net Amount\nPI,ICTPOW,IC Test Power Ltd,02/12/2026,ICP-SAGE,Electric,200.00\nPI,ICTPOW,IC Test Power Ltd,02/12/2026,ICP-1,Electric,500.00\nPI,OTHER,Someone Else,02/12/2026,X1,,80\nSI,C1,Client,02/12/2026,S1,,10";
+      ok((await send(vm, `/api/finance/intercompany/months/${CM}/sage`, "POST", { text: sageCsv })).status === 403, "view-only Finance can't upload");
+      r = await send(a, `/api/finance/intercompany/months/${CM}/sage`, "POST", { text: sageCsv });
+      const up = await json(r);
+      ok(r.status === 200 && up.added === 1 && up.already === 1 && up.unmatched.length === 1 && up.skipped === 1, "a Sage upload adds matched bills, skips ones already on (same reference), lists the unmatched");
+      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      ok(d.lines.find(l => l.source === "sage")?.net === 120, "the Sage bill's share is on the month");
+      r = await send(a, `/api/finance/intercompany/months/${CM}/sage`, "POST", { text: sageCsv });
+      ok((await json(r)).added === 0, "uploading the same file again adds nothing");
+    }
   } finally {
+    if (made.ci?.length) await db.companyInvoice.deleteMany({ where: { id: { in: made.ci } } });
+    if (made.sup) await db.supplier.delete({ where: { id: made.sup } }).catch(() => {});
+    if (made.brand) await db.marketingBrand.delete({ where: { id: made.brand } }).catch(() => {});
+    if (made.ci?.length) await db.icMonth.deleteMany({ where: { month: (await import("../lib/intercompanyCore.ts")).ukMonth() } });
     if (made.month) await db.icMonth.deleteMany({ where: { month: made.month } });
     await db.icRule.deleteMany({ where: { id: { in: made.rules.filter(Boolean) } } });
     await db.icRuleChange.deleteMany({ where: { ruleId: null, byId: admin.id } });

@@ -7,7 +7,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import { Modal } from "@/components/Modal";
 import { monthName, other, type Co, type Totals } from "@/lib/intercompanyCore";
 
-export type IcLine = { id: number; ruleId: number | null; kind: string; from: Co; name: string; detail: string | null; base: number | null; percent: number | null; net: number; vatRate: number; vat: number; salesNominal: string | null; purchaseNominal: string | null; source: string; sourceId: number | null; note: string | null; createdBy: string | null; createdAt: string };
+export type IcLine = { id: number; ruleId: number | null; kind: string; from: Co; name: string; detail: string | null; base: number | null; percent: number | null; net: number; vatRate: number; vat: number; salesNominal: string | null; purchaseNominal: string | null; source: string; sourceId: number | null; sourceRef: string | null; sourceDate: string | null; excluded: boolean; note: string | null; createdBy: string | null; createdAt: string };
 export type MonthView = { month: string; current: string; months: { month: string; status: string }[]; canEdit: boolean } & (
   | { drafted: false }
   | { drafted: true; id: number; status: string; draftedAt: string; draftedBy: string | null; editable: boolean; lines: IcLine[]; totals: Totals }
@@ -29,8 +29,8 @@ const KIND_LABEL: Record<string, string> = { staff: "Shared staff", mgmt: "Manag
 function Source({ l, onRules }: { l: IcLine; onRules: () => void }) {
   if (l.source === "rule") return <button type="button" className="underline" onClick={onRules}>Rule</button>;
   if (l.source === "oneoff") return <span>One-off{l.createdBy ? ` · ${l.createdBy}` : ""}</span>;
-  if (l.source === "invoice" && l.sourceId) return <a className="underline" href={`/finance?tab=purchase&invoice=${l.sourceId}`}>Bill in the Hub</a>;
-  if (l.source === "sage") return <span>Sage upload</span>;
+  if (l.source === "invoice") return <a className="underline" href={`/finance?tab=purchase&q=${encodeURIComponent(l.sourceRef || (l.detail ?? "").split(" · ")[0])}`}>Bill in the Hub</a>;
+  if (l.source === "sage") return <span>Sage upload{l.createdBy ? ` · ${l.createdBy}` : ""}</span>;
   if (l.source === "ads") return <a className="underline" href="/marketing">Marketing</a>;
   return <span>{l.source}</span>;
 }
@@ -40,6 +40,7 @@ export default function IntercompanyMonth({ month, setMonth, onRules, extra }: {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [uploaded, setUploaded] = useState<{ added: number; already: number; skipped: number; unmatched: { line: number; supplier: string; reference: string | null; net: number }[] } | null>(null);
   const load = useCallback(() => {
     fetch(`/api/finance/intercompany/months?month=${month}`).then(async r => { if (!r.ok) setErr(await errOf(r)); else { setErr(""); setV(await r.json()); } }).catch(() => setErr("Couldn't load the month"));
   }, [month]);
@@ -85,7 +86,7 @@ export default function IntercompanyMonth({ month, setMonth, onRules, extra }: {
       <section className="rounded-lg border p-4" style={card} aria-labelledby={`ic-side-${c}`}>
         <div className="flex justify-between items-center gap-2 mb-2">
           <h3 id={`ic-side-${c}`} className="font-semibold text-white">{FULL[c]} → {FULL[other(c)]}</h3>
-          <span className="text-xs px-2 py-0.5 rounded" style={{ backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-muted)" }}>{ls.length} line{ls.length === 1 ? "" : "s"}</span>
+          <span className="text-xs px-2 py-0.5 rounded" style={{ backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-muted)" }}>{s.count} line{s.count === 1 ? "" : "s"}</span>
         </div>
         {ls.length === 0 ? <p className="text-sm" style={muted}>Nothing this month.</p> : (
           <div className="overflow-x-auto">
@@ -93,17 +94,17 @@ export default function IntercompanyMonth({ month, setMonth, onRules, extra }: {
               <thead><tr className="text-left text-xs uppercase tracking-wider" style={muted}><th className="py-1.5 pr-3">Charge</th><th className="py-1.5 pr-3">What</th><th className="py-1.5 pr-3">From</th><th className="py-1.5 pr-3 text-right">Net</th><th className="py-1.5 pr-3 text-right">VAT</th>{canChange && <th />}</tr></thead>
               <tbody>
                 {ls.map(l => (
-                  <tr key={l.id} className="border-t align-top" style={bd}>
-                    <td className="py-2 pr-3"><span className="text-white font-medium">{l.name}</span><span className="block text-xs" style={muted}>{KIND_LABEL[l.kind] ?? l.kind}</span></td>
+                  <tr key={l.id} className={`border-t align-top${l.excluded ? " opacity-50" : ""}`} style={bd}>
+                    <td className="py-2 pr-3"><span className="text-white font-medium">{l.name}</span><span className="block text-xs" style={muted}>{KIND_LABEL[l.kind] ?? l.kind}{l.excluded ? " · left out" : ""}</span></td>
                     <td className="py-2 pr-3" style={muted}>
                       {l.percent != null && l.base != null ? `${l.percent}% of ${fmtMoney(l.base)}` : l.detail ?? ""}
                       {l.percent != null && l.detail && <span className="block text-xs">{l.detail}</span>}
                       {l.note && <span className="block text-xs italic">“{l.note}”</span>}
                     </td>
                     <td className="py-2 pr-3 text-xs whitespace-nowrap" style={muted}><Source l={l} onRules={onRules} /></td>
-                    <td className="py-2 pr-3 text-right text-white whitespace-nowrap">{fmtMoney(l.net)}</td>
+                    <td className={`py-2 pr-3 text-right text-white whitespace-nowrap${l.excluded ? " line-through" : ""}`}>{fmtMoney(l.net)}</td>
                     <td className="py-2 pr-3 text-right whitespace-nowrap" style={muted}>{fmtMoney(l.vat)}</td>
-                    {canChange && <td className="py-2 text-right">{l.source !== "rule" && <button type="button" className="text-xs underline" style={muted} aria-label={`Remove ${l.name}`} onClick={async () => { if (await confirmDialog(`Take "${l.name}" off ${monthName(month)}?`, { confirmLabel: "Take off", danger: true })) act(`/api/finance/intercompany/lines/${l.id}`, { method: "DELETE" }); }}>Remove</button>}</td>}
+                    {canChange && <td className="py-2 text-right">{l.excluded ? <button type="button" className="text-xs underline" style={muted} aria-label={`Put ${l.name} back`} onClick={() => act(`/api/finance/intercompany/lines/${l.id}`, { method: "PATCH", body: JSON.stringify({ action: "restore" }) })}>Put back</button> : l.source !== "rule" && <button type="button" className="text-xs underline" style={muted} aria-label={`Remove ${l.name}`} onClick={async () => { if (await confirmDialog(l.source === "oneoff" ? `Take "${l.name}" off ${monthName(month)}?` : `Leave this ${l.source === "ads" ? "ad spend" : "bill"} out of ${monthName(month)}? It stays listed, crossed out, and isn't added again. You can put it back.`, { confirmLabel: l.source === "oneoff" ? "Take off" : "Leave out", danger: true })) act(`/api/finance/intercompany/lines/${l.id}`, { method: "DELETE" }); }}>Remove</button>}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -128,11 +129,32 @@ export default function IntercompanyMonth({ month, setMonth, onRules, extra }: {
         {canChange && (
           <div className="flex flex-wrap gap-2">
             <button type="button" className={btn} style={quiet} disabled={busy} onClick={async () => { if (await confirmDialog("Redraft from today's rules? Lines from rules are put back as the rules now say. One-offs and bills stay.", { confirmLabel: "Redraft" })) act(`/api/finance/intercompany/months/${month}`, { method: "POST", body: JSON.stringify({ action: "redraft" }) }); }}>Redraft from the rules</button>
+            <label className={btn + " cursor-pointer"} style={quiet}>
+              Upload bills from Sage
+              <input type="file" accept=".csv,text/csv" className="sr-only" onChange={async e => {
+                const file = e.target.files?.[0]; e.target.value = "";
+                if (!file) return;
+                setBusy(true); setErr(""); setUploaded(null);
+                const r = await fetch(`/api/finance/intercompany/months/${month}/sage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: await file.text() }) });
+                setBusy(false);
+                if (!r.ok) setErr(await errOf(r)); else { setUploaded(await r.json()); load(); }
+              }} />
+            </label>
             <button type="button" className={btn} style={primary} onClick={() => setAdding(true)}>+ One-off charge</button>
           </div>
         )}
       </div>
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+      {uploaded && (
+        <div role="status" className="rounded-lg border p-3 text-sm" style={card}>
+          <p className="text-white">From Sage: {uploaded.added} bill{uploaded.added === 1 ? "" : "s"} added{uploaded.already ? `, ${uploaded.already} already on a month` : ""}{uploaded.skipped ? `, ${uploaded.skipped} row${uploaded.skipped === 1 ? "" : "s"} that weren't bills skipped` : ""}.</p>
+          {uploaded.unmatched.length > 0 && <>
+            <p className="mt-1" style={muted}>{uploaded.unmatched.length} matched no bill rule, so weren&apos;t added. Add a rule for the supplier and upload again if any should be shared:</p>
+            <ul className="mt-1 text-xs max-h-40 overflow-y-auto" style={muted}>{uploaded.unmatched.map(u => <li key={u.line}>Row {u.line}: {u.supplier}{u.reference ? ` · ${u.reference}` : ""} · {fmtMoney(u.net)}</li>)}</ul>
+          </>}
+          <button type="button" className="text-xs underline mt-1" style={muted} onClick={() => setUploaded(null)}>Hide</button>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="PSG charges TWS" value={fmtMoney(t.psg.gross)} sub={`${t.psg.count} line${t.psg.count === 1 ? "" : "s"} · inc. VAT`} />
         <Stat label="TWS charges PSG" value={fmtMoney(t.tws.gross)} sub={`${t.tws.count} line${t.tws.count === 1 ? "" : "s"} · inc. VAT`} />

@@ -1,5 +1,14 @@
 [
  {
+  "key": "intercompany-feeds",
+  "shippedAt": "2026-12-14T14:00:00Z",
+  "area": "business",
+  "title": "Inter-company charges: bills and ad spend added by themselves",
+  "summary": "This month's inter-company draft now fills itself in. PSG's supplier bills filed in the Hub that match a bill or marketing-tool rule (by supplier) go on as soon as they're filed, at the other company's share. Last month's ad spend for each brand with an Ads rule comes from the Marketing section at cost. For bills that only went into Sage, Upload bills from Sage takes a CSV exported from Sage 50, matches the rows by supplier name or account code, and says which matched no rule. Each bill goes on once. Remove leaves a bill out (crossed out and not counted), and Put back brings it back.",
+  "access": "module:finance",
+  "link": "/finance?tab=intercompany"
+ },
+ {
   "key": "intercompany-month",
   "shippedAt": "2026-12-14T13:00:00Z",
   "area": "business",

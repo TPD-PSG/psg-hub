@@ -26,7 +26,7 @@ when the net is paid.
 | # | Stage | What | Commit |
 |---|-------|------|--------|
 | 1 | Rules | Finance › Inter-company › Rules: shared people, fixed amounts, bills by supplier and %, marketing, pay-by days, VAT, Sage codes, approvers, finance person; every change dated | 37fe9e12 |
-| 2 | Monthly draft | Daily job drafts the month on the 1st; lines both ways, totals, net; one-off lines; lines link to their source | |
+| 2 | Monthly draft | Daily job drafts the month on the 1st; lines both ways, totals, net; one-off lines; lines link to their source | 21d87d05 |
 | 3 | Sage and Marketing feeds | PSG bills from Hub purchase invoices + Sage CSV upload, matched by supplier; TWS ad spend from Marketing | |
 | 4 | Approval | One approver per company; an edit after one approval resets it; statement PDF | |
 | 5 | Send to finance | Unlocks after both approve; finance task with statement + breakdown; Invoiced (numbers) and Net paid; late flag | |

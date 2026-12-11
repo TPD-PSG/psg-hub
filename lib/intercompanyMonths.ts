@@ -1,9 +1,11 @@
 // Inter-company charges, stage 2 (11 Dec 2026): each month's charges. Drafted from the rules on the 1st
 // by the daily job (or by hand); one-off lines typed in with a note; lines say where they came from.
 import { prisma } from "@/lib/prisma";
-import { calcLine, goodMonth, ruleLine, totals, ukMonth, COS, type Co } from "@/lib/intercompanyCore";
+import { EDITABLE, calcLine, goodMonth, ruleLine, totals, ukMonth, COS, type Co } from "@/lib/intercompanyCore";
+import { syncFeeds } from "@/lib/intercompanyFeeds";
 
-export const EDITABLE = new Set(["draft"]);
+export { EDITABLE };
+
 
 /** Lines from today's rules that make a set amount each month. */
 async function linesFromRules() {
@@ -30,7 +32,9 @@ export async function draftMonth(month: string, by: string | null) {
 export async function dailyDraft(now: Date = new Date()) {
   // nothing set up yet: no empty months
   if (!(await prisma.icRule.count({ where: { archived: false } }))) return null;
-  return draftMonth(ukMonth(now), null);
+  const r = await draftMonth(ukMonth(now), null);
+  await syncFeeds(r.month.month, now);
+  return r;
 }
 
 /** Puts the rule lines back as today's rules say (a draft only). One-offs and bills stay. */
@@ -74,19 +78,32 @@ export async function addOneOff(month: string, b: Record<string, unknown>, by: s
   return { line };
 }
 
-/** Takes a line off a draft. Rule lines come back on a redraft; a bill taken off isn't added again. */
+/** Takes a line off a draft. A one-off is deleted. A bill, Sage row or ad spend is kept, left out of the
+ *  totals, so the feeds don't add it again (and it can be put back). Rule lines change with the rule. */
 export async function removeLine(id: number) {
   const l = await prisma.icLine.findUnique({ where: { id }, include: { month: { select: { status: true } } } });
   if (!l) return { error: "That line isn't there any more", status: 404 };
   if (!EDITABLE.has(l.month.status)) return { error: "This month is approved, so it can't change", status: 409 };
   if (l.source === "rule") return { error: "Lines from a rule change with the rule: change or remove the rule, then redraft", status: 400 };
-  await prisma.icLine.delete({ where: { id } });
+  if (l.source === "oneoff") await prisma.icLine.delete({ where: { id } });
+  else await prisma.icLine.update({ where: { id }, data: { excluded: true } });
+  return { ok: true };
+}
+
+/** Puts a bill, Sage row or ad spend that was left out back on its (draft) month. */
+export async function restoreLine(id: number) {
+  const l = await prisma.icLine.findUnique({ where: { id }, include: { month: { select: { status: true } } } });
+  if (!l) return { error: "That line isn't there any more", status: 404 };
+  if (!EDITABLE.has(l.month.status)) return { error: "This month is approved, so it can't change", status: 409 };
+  await prisma.icLine.update({ where: { id }, data: { excluded: false } });
   return { ok: true };
 }
 
 /** Everything the month page shows. */
 export async function monthView(month: string) {
   if (!goodMonth(month)) return null;
+  // new bills and ad spend first, so what's shown is up to date (this month's draft only)
+  await syncFeeds(month);
   const m = await prisma.icMonth.findUnique({ where: { month }, include: { lines: { orderBy: [{ source: "asc" }, { id: "asc" }] } } });
   const months = await prisma.icMonth.findMany({ orderBy: { month: "desc" }, select: { month: true, status: true } });
   if (!m) return { month, drafted: false as const, months, current: ukMonth() };

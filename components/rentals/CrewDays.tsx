@@ -1,7 +1,7 @@
 "use client";
 // A crew job's crew, day by day (8 Dec 2026), like Flex's subtotals: a heading for each day with its
 // date and times, its crew lines under it, and the day's total. "+ Add day" starts the next day as a
-// copy of the last one (roles, people, times and rates), to change what's different.
+// copy of the last one (roles, people, times and rates), to change what's different. ▲ ▼ reorder a day's lines.
 import { useState, type CSSProperties } from "react";
 import { input, muted } from "@/lib/twsUi";
 import { addDays, gbp } from "./format";
@@ -36,6 +36,15 @@ export default function CrewDays({ charges, rates, firstDay, onChange, capOf }: 
     const copy = linesOn(last).map(({ c }) => ({ ...c, crew: { ...c.crew!, date: next } }));
     onChange([...charges, ...copy]);
   };
+  // Reorder (11 Dec 2026): swap a line with the one above or below it on the same day. The charges are
+  // saved in this order, so the quote and the crew sheet follow it.
+  const move = (d: string, i: number, by: -1 | 1) => {
+    const on = linesOn(d).map(x => x.i), at = on.indexOf(i), j = on[at + by];
+    if (j === undefined) return;
+    const next = [...charges];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+  };
   const removeDay = (d: string) => { const on = new Set(linesOn(d).map(x => x.i)); onChange(charges.filter((_, j) => !on.has(j))); };
   const small = { ...input, padding: "4px 6px" };
   return (
@@ -54,8 +63,18 @@ export default function CrewDays({ charges, rates, firstDay, onChange, capOf }: 
               <label className="flex items-center gap-1 text-xs" style={muted}>doing<DayText label={`${dayHeading(d)}: what they're doing`} list="crew-day-activities" style={{ ...small, width: 130 }} value={ls.every(x => x.c.crew!.activity === first?.activity) ? first?.activity ?? "" : ""} placeholder="e.g. Load in" onSave={v => setDay(d, { activity: v })} /></label>
               <button type="button" className="text-xs font-semibold ml-auto" style={{ color: "var(--tws-bad-ink)" }} onClick={() => removeDay(d)}>Remove day</button>
             </div>
-            {ls.map(({ c, i }) => (
-              <CrewLineRow key={i} c={c} rates={rates} listId={`crew-roles-d-${i}`} showDate={false} showDays={false} showTimes={false} cap={capOf?.(c)} onChange={p => patch(i, p)} onRemove={() => onChange(charges.filter((_, j) => j !== i))} />
+            {ls.map(({ c, i }, n) => (
+              <div key={i} className="flex gap-1.5 items-start">
+                <div className="flex flex-col gap-0.5 pt-1" role="group" aria-label={`Move ${c.crew?.role || "this line"}`}>
+                  <button type="button" aria-label={`Move ${c.crew?.role || "this line"} up`} title="Move up" disabled={n === 0} onClick={() => move(d, i, -1)}
+                    className="text-xs leading-none px-1.5 py-1 disabled:opacity-25" style={{ border: "1px solid var(--tws-line)" }}>▲</button>
+                  <button type="button" aria-label={`Move ${c.crew?.role || "this line"} down`} title="Move down" disabled={n === ls.length - 1} onClick={() => move(d, i, 1)}
+                    className="text-xs leading-none px-1.5 py-1 disabled:opacity-25" style={{ border: "1px solid var(--tws-line)" }}>▼</button>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <CrewLineRow c={c} rates={rates} listId={`crew-roles-d-${i}`} showDate={false} showDays={false} showTimes={false} cap={capOf?.(c)} onChange={p => patch(i, p)} onRemove={() => onChange(charges.filter((_, j) => j !== i))} />
+                </div>
+              </div>
             ))}
             <div className="flex gap-3 items-center">
               <button type="button" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}

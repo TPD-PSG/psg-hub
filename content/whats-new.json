@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-day-lines-reorder",
+  "shippedAt": "2026-12-15T01:00:00Z",
+  "area": "quotes_crew",
+  "title": "Reorder a day's crew on a crew job",
+  "summary": "On a crew job quote, each crew line now has ▲ ▼ arrows beside it to move it up or down within its day, for example to put the Production Manager first. Save the job and the new order is kept, and the Crew Quote PDF follows it."
+ },
+ {
   "key": "emailed-invoices-search",
   "shippedAt": "2026-12-15T00:00:00Z",
   "area": "business",

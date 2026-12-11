@@ -16,7 +16,7 @@ const QUICK = [["near_miss", "Near miss"], ["accident", "Accident"], ["hazard", 
 
 export default function MyHsScreen() {
   const s = useSaved<MyHs>(HS_KEY, "/api/hs/me");
-  const x = s.data;
+  const x = s.data && Array.isArray(s.data.sites) ? s.data : null; // an old saved copy from an earlier app version waits for the fresh one
   const [siteId, setSiteId] = useState<number | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +58,13 @@ export default function MyHsScreen() {
           ))}
         </View>
         <T small muted>Anyone hurt? Get help first: call 999 in an emergency.</T>
+
+        <Label>Checks and talks</Label>
+        <Card>
+          <Row icon="clipboard" title="Site checks" sub="Log an inspection, or scan the QR label on the kit" onPress={() => router.push("/hs/checks")} />
+          <Divider />
+          <Row icon="users" title="Record a toolbox talk" sub="Who was there; staff sign on their phone" onPress={() => router.push("/hs/toolbox")} />
+        </Card>
 
         <Label>{toSign.length ? `To read and sign (${toSign.length})` : "To read and sign"}</Label>
         <Card>

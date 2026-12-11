@@ -40,6 +40,7 @@ export default function ChecksView({ data, code }: { data: ChecksPage; code: str
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm m-0 mr-auto" style={muted}>Every inspection due across the group: <strong className="text-red-300">{counts(["overdue", "failed"])}</strong> overdue or failed, <strong className="text-amber-300">{counts(["due"])}</strong> due soon.</p>
         {siteChecks.length > 0 && <button type="button" onClick={() => setPicking(true)} className="text-sm font-bold px-3 py-1.5" style={outline}>Log a check</button>}
+        {siteChecks.length > 0 && <Link href="/health-safety/check-labels" className="text-sm font-bold px-3 py-1.5" style={outline}>QR labels</Link>}
         {canAdd && <button type="button" onClick={() => setAdding(true)} className="text-sm font-bold px-3 py-1.5" style={primary}>Set up a check</button>}
       </div>
 

@@ -48,6 +48,7 @@ export default function CheckView({ data, startLogging }: { data: CheckDetail; s
       </div>
       <div className="flex flex-wrap gap-2">
         {!c.archived && !logging && <button type="button" onClick={() => setLogging(true)} className="text-sm font-bold px-4 py-2" style={primary}>Log this check</button>}
+        <Link href={`/health-safety/check-labels?ids=${c.id}`} className="text-sm font-bold px-3 py-2" style={outline}>QR label</Link>
         {data.me.edit && <button type="button" onClick={() => setEditing(true)} className="text-sm font-bold px-3 py-2" style={outline}>Change</button>}
         {data.me.edit && <button type="button" onClick={() => archive(!c.archived)} className="text-sm px-3 py-2" style={muted}>{c.archived ? "Put back on the list" : "Archive"}</button>}
       </div>

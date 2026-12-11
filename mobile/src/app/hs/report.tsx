@@ -36,7 +36,7 @@ export default function Report() {
   const me = useMe();
   const params = useLocalSearchParams<{ kind?: string }>();
   const s = useSaved<MyHs>(HS_KEY, "/api/hs/me");
-  const x = s.data;
+  const x = s.data && Array.isArray(s.data.sites) ? s.data : null; // an old saved copy from an earlier app version waits for the fresh one
   const first = REPORT_KINDS.find(([k]) => k === params.kind)?.[0] ?? null;
   const [kind, setKind] = useState<ReportKind | null>(first);
   const [companyId, setCompanyId] = useState<number | null>(null);

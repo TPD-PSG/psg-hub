@@ -1,5 +1,14 @@
 [
  {
+  "key": "phone-app-site-checks",
+  "shippedAt": "2026-12-14T04:00:00Z",
+  "area": "hub",
+  "title": "Site checks and toolbox talks on the phone app",
+  "summary": "My H&S on the PSG Hub phone app now has Site checks and Record a toolbox talk. Scan the QR label on a ladder, fire point or container, or pick the check from the list, then pass or fail each item, add notes and up to four photos. A fail needs an action, who's sorting it and by when; that person is told, and the check shows Failed (don't rely on it) until they mark it done. Toolbox talks record the topic, place, date and risk assessment; staff you add are asked to sign on their phone, and people without a login are listed by name. On the Hub, Health & safety › Checks has a new QR labels button that prints a label for each site check (100×150 mm or A4), and each check has its own QR label button.",
+  "link": "/health-safety/checks",
+  "access": "staff"
+ },
+ {
   "key": "rentals-show-on-website",
   "shippedAt": "2026-12-14T03:00:00Z",
   "area": "quotes_crew",

@@ -11,6 +11,20 @@ Production Solutions Group and The Workshop Stoke share people, a building, bill
 
 Anyone with Finance can see it. Finance staff who aren't view-only can change the rules.
 
+## Each month
+
+**Inter-company › Month** shows one month at a time (pick another from the **Month** list):
+
+- what **PSG charges TWS** and what **TWS charges PSG**, line by line, with VAT
+- the **net**: who owes whom once the two invoices are set against each other. Only this amount moves between the bank accounts.
+- **What finance raises in Sage**: the sales and purchase invoice in each company's Sage, and the contra
+
+The Hub drafts each month on the 1st from the rules (once there are some). If a month isn't drafted yet, **Draft from the rules** makes it now. Each line says where it came from: a rule, a bill, a Sage upload, Marketing, or a one-off.
+
+- **+ One-off charge** adds a charge just for that month. Say who charges, the amount before VAT and a note saying why. The note is required.
+- **Remove** takes a one-off off the month. A line from a rule changes with the rule.
+- **Redraft from the rules** puts the rule lines back as the rules now say, for example after you've changed a rule. One-offs and bills stay.
+
 ## The rules
 
 Open **Inter-company › Rules**. Each rule says who charges (PSG charges TWS, or TWS charges PSG) and how the amount is worked out:

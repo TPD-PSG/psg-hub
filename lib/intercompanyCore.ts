@@ -125,3 +125,44 @@ export function idList(raw: unknown): number[] {
   if (typeof raw === "string") { try { v = JSON.parse(raw); } catch { return []; } }
   return Array.isArray(v) ? [...new Set(v.map(Number).filter(n => Number.isInteger(n) && n > 0))] : [];
 }
+
+// ── Months (stage 2) ─────────────────────────────────────────────────────────
+
+const ukYm = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit" });
+/** The UK month a moment falls in, "YYYY-MM". */
+export const ukMonth = (now: Date = new Date()) => ukYm.format(now).slice(0, 7);
+export const goodMonth = (m: unknown): m is string => typeof m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+/** "2026-12" → "December 2026". */
+export const monthName = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+
+export type LineCalc = { base: number | null; percent: number | null; net: number; vat: number };
+/** A line's money: the share of the base (or the amount itself), and VAT on it, to the penny. */
+export function calcLine(base: number | null, percent: number | null, vatRate: number): LineCalc {
+  const net = r2(percent == null ? base ?? 0 : ((base ?? 0) * percent) / 100);
+  return { base: base == null ? null : r2(base), percent, net, vat: r2((net * vatRate) / 100) };
+}
+
+/** The line a set-amount rule makes on a month (bill and ads rules add lines as bills and spend come in). */
+export function ruleLine(r: Pick<RuleInput, "kind" | "name" | "detail" | "from" | "amount" | "percent" | "vatRate" | "salesNominal" | "purchaseNominal"> & { id: number }) {
+  if (monthlyAmount(r) == null) return null;
+  const pct = r.kind === "staff" || r.kind === "mkt_team" ? r.percent : null;
+  const c = calcLine(r.amount ?? 0, pct, r.vatRate);
+  return {
+    ruleId: r.id, kind: r.kind, from: r.from, name: r.name, detail: r.detail ?? null, ...c, vatRate: r.vatRate,
+    salesNominal: r.salesNominal ?? null, purchaseNominal: r.purchaseNominal ?? null, source: "rule", sourceKey: `rule:${r.id}`, sourceId: r.id,
+  };
+}
+
+export type Side = { net: number; vat: number; gross: number; count: number };
+export type Totals = { psg: Side; tws: Side; owes: Co | null; netDue: number };
+/** Both ways' totals and the net: who owes whom, after the two invoices are set against each other. */
+export function totals(lines: { from: string; net: number; vat: number }[]): Totals {
+  const side = (c: Co): Side => {
+    const ls = lines.filter(l => l.from === c);
+    const net = r2(ls.reduce((s, l) => s + l.net, 0)), vat = r2(ls.reduce((s, l) => s + l.vat, 0));
+    return { net, vat, gross: r2(net + vat), count: ls.length };
+  };
+  const psg = side("PSG"), tws = side("TWS");
+  const diff = r2(psg.gross - tws.gross);
+  return { psg, tws, owes: diff > 0 ? "TWS" : diff < 0 ? "PSG" : null, netDue: Math.abs(diff) };
+}

@@ -1,0 +1,213 @@
+"use client";
+// Inter-company charges, one month (stage 2, 11 Dec 2026): what PSG charges TWS, what TWS charges PSG,
+// and the net. Drafted on the 1st from the rules; one-off lines added here with a note.
+import { useCallback, useEffect, useState } from "react";
+import { fmtDateTime, fmtMoney } from "@/lib/format";
+import { confirmDialog } from "@/components/Dialogs";
+import { Modal } from "@/components/Modal";
+import { monthName, other, type Co, type Totals } from "@/lib/intercompanyCore";
+
+export type IcLine = { id: number; ruleId: number | null; kind: string; from: Co; name: string; detail: string | null; base: number | null; percent: number | null; net: number; vatRate: number; vat: number; salesNominal: string | null; purchaseNominal: string | null; source: string; sourceId: number | null; note: string | null; createdBy: string | null; createdAt: string };
+export type MonthView = { month: string; current: string; months: { month: string; status: string }[]; canEdit: boolean } & (
+  | { drafted: false }
+  | { drafted: true; id: number; status: string; draftedAt: string; draftedBy: string | null; editable: boolean; lines: IcLine[]; totals: Totals }
+);
+
+const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
+const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
+const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
+const muted = { color: "var(--psg-muted)" };
+const btn = "px-3 py-1.5 rounded text-sm font-medium border disabled:opacity-50";
+const primary = { backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" };
+const quiet = { borderColor: "var(--psg-card-border)", color: "#fff" };
+const bd = { borderColor: "var(--psg-card-border)" };
+const errOf = async (r: Response) => (await r.json().catch(() => ({}))).error ?? "That didn't work";
+const FULL: Record<Co, string> = { PSG: "Production Solutions Group", TWS: "The Workshop Stoke" };
+const KIND_LABEL: Record<string, string> = { staff: "Shared staff", mgmt: "Management time", fixed: "Fixed", storage: "Storage", bill: "Bill", ads: "Marketing: ads", mkt_team: "Marketing: team", mkt_tool: "Marketing: tools", oneoff: "One-off" };
+
+/** Where a line came from, in words, with a link where there's somewhere to go. */
+function Source({ l, onRules }: { l: IcLine; onRules: () => void }) {
+  if (l.source === "rule") return <button type="button" className="underline" onClick={onRules}>Rule</button>;
+  if (l.source === "oneoff") return <span>One-off{l.createdBy ? ` · ${l.createdBy}` : ""}</span>;
+  if (l.source === "invoice" && l.sourceId) return <a className="underline" href={`/finance?tab=purchase&invoice=${l.sourceId}`}>Bill in the Hub</a>;
+  if (l.source === "sage") return <span>Sage upload</span>;
+  if (l.source === "ads") return <a className="underline" href="/marketing">Marketing</a>;
+  return <span>{l.source}</span>;
+}
+
+export default function IntercompanyMonth({ month, setMonth, onRules, extra }: { month: string; setMonth: (m: string) => void; onRules: () => void; extra?: (v: MonthView & { drafted: true }, reload: () => void) => React.ReactNode }) {
+  const [v, setV] = useState<MonthView | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const load = useCallback(() => {
+    fetch(`/api/finance/intercompany/months?month=${month}`).then(async r => { if (!r.ok) setErr(await errOf(r)); else { setErr(""); setV(await r.json()); } }).catch(() => setErr("Couldn't load the month"));
+  }, [month]);
+  useEffect(() => { load(); }, [load]);
+
+  const act = async (url: string, init: RequestInit) => {
+    setBusy(true); setErr("");
+    const r = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
+    setBusy(false);
+    if (!r.ok) { setErr(await errOf(r)); return false; }
+    load(); return true;
+  };
+  if (!v) return err ? <p role="alert" className="text-sm text-red-400">{err}</p> : <p className="text-sm" style={muted}>Loading…</p>;
+
+  const picker = (
+    <label className="text-sm flex items-center gap-2" style={muted}>Month
+      <select className={inp + " w-auto"} style={inpStyle} value={month} onChange={e => setMonth(e.target.value)}>
+        {[...new Set([v.current, month, ...v.months.map(m => m.month)])].sort().reverse().map(m => <option key={m} value={m}>{monthName(m)}</option>)}
+      </select>
+    </label>
+  );
+
+  if (!v.drafted) {
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">{picker}</div>
+        {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+        <div className="rounded-lg border p-4 space-y-2" style={card}>
+          <p className="text-sm text-white">{monthName(month)} hasn&apos;t been drafted yet.</p>
+          <p className="text-sm" style={muted}>The Hub drafts each month on the 1st from the rules, once there are some. You can draft it now.</p>
+          {v.canEdit && <button type="button" className={btn} style={primary} disabled={busy} onClick={() => act("/api/finance/intercompany/months", { method: "POST", body: JSON.stringify({ month }) })}>Draft {monthName(month)} from the rules</button>}
+        </div>
+      </div>
+    );
+  }
+
+  const t = v.totals;
+  const canChange = v.canEdit && v.editable;
+  const side = (c: Co) => {
+    const ls = v.lines.filter(l => l.from === c);
+    const s = c === "PSG" ? t.psg : t.tws;
+    return (
+      <section className="rounded-lg border p-4" style={card} aria-labelledby={`ic-side-${c}`}>
+        <div className="flex justify-between items-center gap-2 mb-2">
+          <h3 id={`ic-side-${c}`} className="font-semibold text-white">{FULL[c]} → {FULL[other(c)]}</h3>
+          <span className="text-xs px-2 py-0.5 rounded" style={{ backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-muted)" }}>{ls.length} line{ls.length === 1 ? "" : "s"}</span>
+        </div>
+        {ls.length === 0 ? <p className="text-sm" style={muted}>Nothing this month.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead><tr className="text-left text-xs uppercase tracking-wider" style={muted}><th className="py-1.5 pr-3">Charge</th><th className="py-1.5 pr-3">What</th><th className="py-1.5 pr-3">From</th><th className="py-1.5 pr-3 text-right">Net</th><th className="py-1.5 pr-3 text-right">VAT</th>{canChange && <th />}</tr></thead>
+              <tbody>
+                {ls.map(l => (
+                  <tr key={l.id} className="border-t align-top" style={bd}>
+                    <td className="py-2 pr-3"><span className="text-white font-medium">{l.name}</span><span className="block text-xs" style={muted}>{KIND_LABEL[l.kind] ?? l.kind}</span></td>
+                    <td className="py-2 pr-3" style={muted}>
+                      {l.percent != null && l.base != null ? `${l.percent}% of ${fmtMoney(l.base)}` : l.detail ?? ""}
+                      {l.percent != null && l.detail && <span className="block text-xs">{l.detail}</span>}
+                      {l.note && <span className="block text-xs italic">“{l.note}”</span>}
+                    </td>
+                    <td className="py-2 pr-3 text-xs whitespace-nowrap" style={muted}><Source l={l} onRules={onRules} /></td>
+                    <td className="py-2 pr-3 text-right text-white whitespace-nowrap">{fmtMoney(l.net)}</td>
+                    <td className="py-2 pr-3 text-right whitespace-nowrap" style={muted}>{fmtMoney(l.vat)}</td>
+                    {canChange && <td className="py-2 text-right">{l.source !== "rule" && <button type="button" className="text-xs underline" style={muted} aria-label={`Remove ${l.name}`} onClick={async () => { if (await confirmDialog(`Take "${l.name}" off ${monthName(month)}?`, { confirmLabel: "Take off", danger: true })) act(`/api/finance/intercompany/lines/${l.id}`, { method: "DELETE" }); }}>Remove</button>}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="flex justify-between border-t-2 pt-2 mt-1 text-sm" style={{ borderColor: "var(--psg-blue)" }}>
+          <strong className="text-white">{c} charges {other(c)}</strong>
+          <strong className="text-white">{fmtMoney(s.net)} + VAT {fmtMoney(s.vat)} = {fmtMoney(s.gross)}</strong>
+        </div>
+      </section>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          {picker}
+          <p className="text-xs mt-1" style={muted}>Drafted {fmtDateTime(v.draftedAt)} {v.draftedBy ? `by ${v.draftedBy}` : "by the Hub from the rules"}</p>
+        </div>
+        {canChange && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btn} style={quiet} disabled={busy} onClick={async () => { if (await confirmDialog("Redraft from today's rules? Lines from rules are put back as the rules now say. One-offs and bills stay.", { confirmLabel: "Redraft" })) act(`/api/finance/intercompany/months/${month}`, { method: "POST", body: JSON.stringify({ action: "redraft" }) }); }}>Redraft from the rules</button>
+            <button type="button" className={btn} style={primary} onClick={() => setAdding(true)}>+ One-off charge</button>
+          </div>
+        )}
+      </div>
+      {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat label="PSG charges TWS" value={fmtMoney(t.psg.gross)} sub={`${t.psg.count} line${t.psg.count === 1 ? "" : "s"} · inc. VAT`} />
+        <Stat label="TWS charges PSG" value={fmtMoney(t.tws.gross)} sub={`${t.tws.count} line${t.tws.count === 1 ? "" : "s"} · inc. VAT`} />
+        <Stat label={t.owes ? `Net: ${t.owes} owes ${other(t.owes)}` : "Net"} value={fmtMoney(t.netDue)} sub={t.owes ? "only this moves between the banks" : "nothing to pay"} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start">
+        <div className="space-y-4">
+          {side("PSG")}
+          {side("TWS")}
+        </div>
+        <div className="space-y-4">
+          <section className="rounded-lg border p-4" style={card} aria-labelledby="ic-sage">
+            <h3 id="ic-sage" className="font-semibold text-white mb-2">What finance raises in Sage</h3>
+            <Row k="PSG Sage" v={`Sales invoice to TWS · ${fmtMoney(t.psg.gross)}`} />
+            <Row k="TWS Sage" v={`Purchase invoice from PSG · ${fmtMoney(t.psg.gross)}`} />
+            <Row k="TWS Sage" v={`Sales invoice to PSG · ${fmtMoney(t.tws.gross)}`} />
+            <Row k="PSG Sage" v={`Purchase invoice from TWS · ${fmtMoney(t.tws.gross)}`} />
+            <Row k="Both" v={t.owes ? `Contra, so only ${fmtMoney(t.netDue)} is paid (${t.owes} to ${other(t.owes)})` : "Contra: they cancel out"} />
+          </section>
+          {extra?.(v, load)}
+        </div>
+      </div>
+      {adding && <OneOffForm month={month} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />}
+    </div>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <div className="rounded-lg border px-4 py-3" style={card}>
+      <span className="text-xs uppercase tracking-wider" style={muted}>{label}</span>
+      <strong className="block text-2xl text-white mt-1">{value}</strong>
+      <span className="text-xs" style={muted}>{sub}</span>
+    </div>
+  );
+}
+function Row({ k, v }: { k: string; v: string }) {
+  return <div className="flex justify-between gap-3 border-t py-2 text-sm" style={bd}><span style={muted}>{k}</span><strong className="text-right text-white">{v}</strong></div>;
+}
+
+function L({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block text-xs" style={muted}><span className="block mb-1">{label}</span>{children}</label>;
+}
+
+function OneOffForm({ month, onClose, onSaved }: { month: string; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState({ from: "PSG", name: "", amount: "", vatRate: "20", note: "", salesNominal: "", purchaseNominal: "" });
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF(x => ({ ...x, [k]: e.target.value }));
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr("");
+    const r = await fetch(`/api/finance/intercompany/months/${month}/lines`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, vatRate: Number(f.vatRate) }) });
+    setBusy(false);
+    if (!r.ok) setErr(await errOf(r)); else onSaved();
+  };
+  return (
+    <Modal title={`One-off charge: ${monthName(month)}`} onClose={onClose}>
+      <form onSubmit={save} className="space-y-3">
+        <L label="What it's for"><input className={inp} style={inpStyle} value={f.name} onChange={set("name")} required maxLength={120} /></L>
+        <div className="grid grid-cols-2 gap-2">
+          <L label="Charged by"><select className={inp} style={inpStyle} value={f.from} onChange={set("from")}><option value="PSG">PSG charges TWS</option><option value="TWS">TWS charges PSG</option></select></L>
+          <L label="Amount, before VAT (£)"><input className={inp} style={inpStyle} inputMode="decimal" value={f.amount} onChange={set("amount")} required /></L>
+        </div>
+        <L label="Note (why it's charged)"><textarea className={inp} style={inpStyle} rows={2} value={f.note} onChange={set("note")} required maxLength={500} /></L>
+        <div className="grid grid-cols-3 gap-2">
+          <L label="VAT"><select className={inp} style={inpStyle} value={f.vatRate} onChange={set("vatRate")}><option value="20">20%</option><option value="5">5%</option><option value="0">0%</option></select></L>
+          <L label="Sales code"><input className={inp} style={inpStyle} inputMode="numeric" value={f.salesNominal} onChange={set("salesNominal")} /></L>
+          <L label="Purchase code"><input className={inp} style={inpStyle} inputMode="numeric" value={f.purchaseNominal} onChange={set("purchaseNominal")} /></L>
+        </div>
+        {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className={btn} style={quiet} onClick={onClose}>Cancel</button>
+          <button type="submit" className={btn} style={primary} disabled={busy}>{busy ? "Adding…" : "Add"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

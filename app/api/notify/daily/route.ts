@@ -32,6 +32,7 @@ import { runCompetitors, thisWeek } from "@/lib/marketingCompetitors";
 import { runAwardReminders } from "@/lib/marketingAwards";
 import { checkSwitchOver } from "@/lib/marketingSwitch";
 import { thursdayOffers } from "@/lib/rentalOffers";
+import { dailyDraft } from "@/lib/intercompanyMonths";
 import { settledWeek } from "@/lib/marketingSeoCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
@@ -513,6 +514,9 @@ async function runDaily(req: NextRequest): Promise<Response> {
   // Rentals weekly offers (rentals website stage 4, 11 Dec 2026): on Thursdays each rentals space gets a
   // draft offer for the next 4 weeks from Friday, filled with the quiet kit, for the office to approve
   await section("rentals offers", async () => { await thursdayOffers(now); });
+  // Inter-company charges (stage 2, 11 Dec 2026): this month's PSG ↔ TWS draft from the rules, on the 1st
+  // (or the first run after, if one was missed)
+  await section("inter-company draft", async () => { await dailyDraft(now); });
   await section("marketing connections", () => markExpiredChannels(now));
   // Stage 2a: yesterday's figures from LinkedIn and Meta, then the weekly summary (Mondays) and the
   // monthly report (the 1st), emailed to the people set on Marketing › Reports

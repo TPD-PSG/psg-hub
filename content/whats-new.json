@@ -1,5 +1,14 @@
 [
  {
+  "key": "intercompany-month",
+  "shippedAt": "2026-12-14T13:00:00Z",
+  "area": "business",
+  "title": "Inter-company charges: each month's draft",
+  "summary": "Finance › Money › Inter-company › Month now shows each month's charges between PSG and The Workshop Stoke: what PSG charges TWS and what TWS charges PSG, line by line with VAT, and the net (who owes whom once the two invoices are set against each other; only that amount is paid). The Hub drafts each month on the 1st from the rules, and you can draft one by hand. Add a one-off charge with a note, take one-offs off, or redraft from the rules after changing one. It also lists the invoices finance raises in each company's Sage. Bills, ad spend and approvals come next.",
+  "access": "module:finance",
+  "link": "/finance?tab=intercompany"
+ },
+ {
   "key": "phone-app-crew-pack-pdf",
   "shippedAt": "2026-12-14T12:00:00Z",
   "area": "hub",

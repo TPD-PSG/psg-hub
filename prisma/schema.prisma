@@ -7855,3 +7855,48 @@ model IcSettings {
   noCompanyIsPsg Boolean  @default(true)
   updatedAt      DateTime @updatedAt
 }
+
+// Inter-company charges, stage 2 (11 Dec 2026): one month's charges. Drafted on the 1st (the daily job,
+// catching up if a day is missed) from the rules. month = "YYYY-MM". status: draft (later: approved,
+// sent, invoiced, paid)
+model IcMonth {
+  id          Int      @id @default(autoincrement())
+  month       String   @unique
+  status      String   @default("draft")
+  draftedAt   DateTime @default(now())
+  draftedBy   String? // a person's name, or null = the Hub's daily job
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lines       IcLine[]
+}
+
+// A line on a month: what one company charges the other. from = the company charging. source: rule (from
+// a rule; ruleId), oneoff (typed in, with a note), invoice (a PSG bill filed in the Hub; sourceId = its
+// CompanyInvoice id), sage (a row of a Sage upload), ads (a brand's ad spend). sourceKey stops a source
+// being added to the same month twice. base = what the share is of (a person's cost, a bill's net).
+model IcLine {
+  id              Int      @id @default(autoincrement())
+  monthId         Int
+  month           IcMonth  @relation(fields: [monthId], references: [id], onDelete: Cascade)
+  ruleId          Int?
+  kind            String
+  from            String
+  name            String
+  detail          String?
+  base            Float?
+  percent         Float?
+  net             Float
+  vatRate         Float    @default(20)
+  vat             Float    @default(0)
+  salesNominal    String?
+  purchaseNominal String?
+  source          String
+  sourceKey       String
+  sourceId        Int?
+  note            String?
+  createdBy       String?
+  createdAt       DateTime @default(now())
+
+  @@unique([monthId, sourceKey])
+  @@index([ruleId])
+}

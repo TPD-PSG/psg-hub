@@ -23,6 +23,10 @@ Home shows what needs you, what is on today and where to go next. It only shows 
 
 ## Home in the new look
 
+### Approvals
+
+**Approvals** (in the menu, under My tasks) lists everything waiting for you to approve or sign off, from every part of the Hub, in one place: supplier invoices, purchase orders, staff and crew expenses, crew worked times, holiday and leave, recruitment jobs and offers, and Health & Safety sign-offs (show packs to review or countersign, risk assessments to countersign or read and sign, the policy and toolbox talks). Each kind shows how many are waiting. Click a line to open it where it's approved, with that section's usual checks. You only see what you can approve. When something is waiting, Home shows **N waiting for your approval** with a link to the page.
+
 ### Needs you
 
 Things waiting for you, newest first. Click a line to go where it is done. It can include expenses and purchase invoices to approve (if you have Finance), your tasks due today or overdue, sales tasks due, over-budget lines on your shows, and show reports that didn't import (admins). If nothing needs you, the panel is not shown.

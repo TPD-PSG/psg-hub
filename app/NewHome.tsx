@@ -4,6 +4,7 @@
 // what's happening now, and where do I go next. Full width. The panels follow the person's Home
 // role (director, PM, office; set by admins in Users), never a switch on the page.
 // Built only from the shared components (components/nl). No cash or bank figures for any role.
+import ApprovalsWaiting from "@/components/ApprovalsWaiting";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
@@ -74,6 +75,9 @@ export default function NewHome({ viewer, data }: { viewer: { name: string; role
 
       {/* 2. Needs you (hidden completely when nothing needs the person and nothing's hidden) */}
       <div className="nl-o-1"><NeedsYou items={needs.slice(0, 8).map(n => ({ href: n.href, text: n.text, when: n.when }))} onHide={i => takeOff(i, false)} onDelete={i => takeOff(i, true)} hidden={hiddenNeeds} onShowHidden={() => showHidden()} deleted={deletedNeeds} onBringBack={() => showHidden(true)} /></div>
+
+      {/* Everything waiting for my approval, from every part of the Hub (11 Dec 2026) */}
+      <ApprovalsWaiting />
 
       {/* 3. Space cards */}
       <div className="nl-o-7 grid gap-3 md:grid-cols-3">

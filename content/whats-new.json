@@ -1,5 +1,12 @@
 [
  {
+  "key": "approvals-page",
+  "shippedAt": "2026-12-13T23:00:00Z",
+  "area": "hub",
+  "title": "One place for everything waiting for your approval",
+  "summary": "The new Approvals page (in the menu, under My tasks) gathers everything waiting for you to approve or sign off from across the Hub: supplier invoices, purchase orders, staff and crew expenses, crew worked times, holiday and leave, recruitment jobs and offers, and Health & Safety sign-offs. Each kind shows how many are waiting, and each line opens where you approve it. You only see what you can approve. Home shows how many are waiting, with a link."
+ },
+ {
   "key": "phone-app-my-hs",
   "shippedAt": "2026-12-13T22:00:00Z",
   "area": "hub",

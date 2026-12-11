@@ -57,7 +57,7 @@ export function visibleCompanies(all: HsCompanyRow[], limit: number[] | null) {
   return limit === null ? all : all.filter(c => c.entityId != null && limit.includes(c.entityId));
 }
 
-export async function hsOverview(opts: { userId: number; role: string; limit: number[] | null; code: string | null; now?: Date }): Promise<HsOverview> {
+export async function hsOverview(opts: { userId: number; role: string; limit: number[] | null; code: string | null; now?: Date; allNeeds?: boolean }): Promise<HsOverview> {
   const now = opts.now ?? new Date();
   const today = startOfDay(now);
   const admin = opts.role === "admin";
@@ -297,7 +297,7 @@ export async function hsOverview(opts: { userId: number; role: string; limit: nu
     me: { lead, admin },
     companies, company: picked.length === 1 && opts.code ? picked[0].code : null, bands, totals, byCompany,
     heat: heatMap(heatHazards), highAfter,
-    needs: needs.slice(0, 10), coming: coming.slice(0, 8),
+    needs: opts.allNeeds ? needs : needs.slice(0, 10), coming: coming.slice(0, 8),
     entities: admin ? await prisma.entity.findMany({ where: { archived: false }, select: { id: true, name: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }) : null,
   };
 }

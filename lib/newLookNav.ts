@@ -16,6 +16,7 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
   { label: null, items: [
     { key: "home", label: "Home", href: "/", icon: "Home", match: ["/"], show: () => true },
     { key: "tasks", label: "My tasks", href: "/tasks", icon: "CheckSquare", count: "tasks", keywords: ["tasks", "operations"], show: (v, can) => can("tasks") },
+    { key: "approvals", label: "Approvals", href: "/approvals", icon: "Stamp", keywords: ["approve", "sign off", "waiting for me", "invoices", "holiday", "expenses"], show: v => staff(v) },
     { key: "mine", label: "My productions", href: "/productions?mine=1", icon: "Star", match: [], show: (v, can) => can("productions") },
   ] },
   { label: "Work", items: [

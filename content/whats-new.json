@@ -1,5 +1,13 @@
 [
  {
+  "key": "phone-app-crew-pack-pdf",
+  "shippedAt": "2026-12-14T12:00:00Z",
+  "area": "hub",
+  "title": "Phone app: crew open the info pack as a PDF",
+  "summary": "In the PSG Hub app, crew and freelancers booked on a job now open its info pack (the job sheet) as a PDF on the phone from their shift, instead of in the browser. It's the same pack the office sends: where to go, who to ask, the schedule, who's on, hotels and kit, with no rates. It's saved on the phone once opened, so it opens again with no signal.",
+  "access": "staff"
+ },
+ {
   "key": "intercompany-rules",
   "shippedAt": "2026-12-14T11:00:00Z",
   "area": "business",

@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { Alert, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 import { BackHeader, Body, Button, Card, Chip, Divider, Empty, ErrorText, Field, H2, Label, Row, SavedLine, T, Toggle } from "@/components/ui";
 import { api, ApiError, errorText, isOffline } from "@/lib/api";
 import { enqueue } from "@/lib/outbox";
 import { useSaved } from "@/lib/session";
-import { answerBooking, callNumber, day, hhmm, openHub, openMaps, span, todayIso, whereNow, type Clock, type Job, type Stay } from "@/lib/crew";
+import { packHtml, type InfoPack } from "@/lib/pack";
+import { answerBooking, callNumber, day, hhmm, openMaps, span, todayIso, whereNow, type Clock, type Job, type Stay } from "@/lib/crew";
 
 // One shift (stage 3): clock in and out (works with no signal: the time you pressed is kept), the
 // day's briefing to sign first, your days and calls, where (Directions), who to report to (Call),
 // your hotel, what to wear, kit, notes, who else is on, the info pack, and add an expense.
+// Stage 7n: the info pack (job sheet) opens as a PDF made on the phone, and is saved so it opens with no signal.
 const yesterday = () => new Date(Date.now() - 86400_000).toISOString().slice(0, 10);
 
 export default function ShiftScreen() {
@@ -23,6 +27,19 @@ export default function ShiftScreen() {
   const [note, setNote] = useState("");
   const [brief, setBrief] = useState<{ agree: boolean; name: string } | null>(null);
   const d = s.data;
+  const pk = useSaved<InfoPack>(`crew-shift-pack-${id}`, d?.hasPack && d.token ? `/api/crew-booking/${d.token}/pack` : null);
+  const [making, setMaking] = useState(false);
+  const openPack = async () => {
+    const pack = pk.data && Array.isArray(pk.data.days) ? pk.data : null;
+    if (!pack) { setError(pk.online ? "The info pack isn't ready yet. Try again in a moment." : "The info pack hasn't been saved on this phone yet. Open it once with signal."); return; }
+    setMaking(true); setError(null);
+    try {
+      const { uri } = await Print.printToFileAsync({ html: packHtml(pack) });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: "Crew info pack" });
+      else setError("This phone can't open files.");
+    } catch { setError("Couldn't make the PDF. Try again."); }
+    setMaking(false);
+  };
 
   const setClock = (clock: Clock | null) => d && s.set({ ...d, clock });
 
@@ -154,7 +171,7 @@ export default function ShiftScreen() {
         {j.others.length > 0 && (<><Label>{`Who else is on (${j.others.length})`}</Label><Card>{j.others.map((o, i) => <T key={i}><T bold>{o.name}</T> <T muted>· {o.role}</T></T>)}</Card></>)}
 
         {j.youAreChief && !d.cancelled && <Card><Row icon="star" title="Rate your crew" sub="Only you and the office see your ratings" onPress={() => router.push(`/rate/${d.id}`)} /></Card>}
-        {d.hasPack && <Button kind="secondary" icon="file" label="Crew info pack (opens in the browser)" onPress={() => openHub(`/crew-booking/${d.token}`)} />}
+        {d.hasPack && <Button kind="secondary" icon="file" label="Crew info pack (PDF)" busy={making} onPress={openPack} />}
         {d.hasPack && <Button kind="secondary" icon="plus" label="Add an expense" onPress={() => router.push(`/expense-new?pick=${d.id}`)} />}
       </Body>
     </>

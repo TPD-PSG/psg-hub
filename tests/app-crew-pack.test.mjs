@@ -4,7 +4,8 @@ import { run, BASE } from "./lib.mjs";
 // PSG Hub phone app, stage 7h (10 Dec 2026): a crew booking's info pack from the phone, as the website's.
 // The phone reads the pack, changes what to wear and the notes, and sends the PDF it made to ticked booked
 // people. The test crew have no email or Hub login, so nobody is emailed or notified: sending only logs it
-// and moves them to Sheet sent. Own test data (example.test, ZZ names), removed at the end.
+// and moves them to Sheet sent. Stage 7n: the booked person's own pack, as their shift opens it.
+// Own test data (example.test, ZZ names), removed at the end.
 export default () => run("app-crew-pack", async ({ db, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const json = r => r.json().catch(() => ({}));
@@ -83,6 +84,14 @@ export default () => run("app-crew-pack", async ({ db, results }) => {
     ok(![200, 201].includes((await f(path, { pickIds: [pickOf(hand.id)], pdf })).status), "…nor send it");
     ok(![200, 201].includes((await f(`/api/crew/plans/${bookingId}`, { wear: "Anything" }, "PUT")).status) && (await db.crewPlan.findUnique({ where: { id: bookingId } }))?.wear === "Blacks, steel toe caps", "…nor change what to wear");
     ok((await a(`/api/crew/plans/999999999/pack`)).status === 404, "no such booking");
+
+    // Stage 7n: a booked person's shift opens the same pack on the phone, from their own link (no rates)
+    const tokOf = async id => (await db.crewPlanPick.findUnique({ where: { id }, select: { token: true } }))?.token;
+    const own = await fetch(`${BASE}/api/crew-booking/${await tokOf(pickOf(hand.id))}/pack`), og = await json(own);
+    ok(own.status === 200 && og.title?.endsWith(`ZZ Arena ${tag}`) && og.crew?.length === 1 && og.hotels?.length === 1, "the booked person gets the pack from their own link");
+    ok(!/unitPrice|unitCost|rate|@example\.test/i.test(JSON.stringify(og)), "…with no rates, costs or emails");
+    ok((await fetch(`${BASE}/api/crew-booking/${await tokOf(pickOf(lancer.id))}/pack`)).status === 404, "a pencil doesn't get it yet");
+    ok((await fetch(`${BASE}/api/crew-booking/${"z".repeat(32)}/pack`)).status === 404, "a made-up link gets nothing");
 
     // A cancelled booking: the pack says so, and it can't be sent
     await db.crewPlan.update({ where: { id: bookingId }, data: { status: "cancelled" } });

@@ -85,7 +85,8 @@ export default () => run("app-crew", async ({ db, results }) => {
     const st = d.stays?.[0];
     ok(d.stays?.length === 1 && st.hotel === "ZZ Test Hotel" && st.nights === 2 && st.ref === "ZZREF1" && st.breakfast && st.vanParking && st.notes === "Car park round the back" && st.pickId === mine.id, "Your stay: their own hotel, nights, ref, breakfast, van parking, notes");
     ok(st?.bookedBy === "The client" && st.others.length === 1 && st.others[0].name === "ZZ App Crew Bob" && st.others[0].role === "LX", "…booked by the client; Bob is there too (Cat's nights don't overlap)");
-    ok(!JSON.stringify(d).includes("89") && !("ratePerNight" in (st ?? {})), "…and no rates");
+    // The rate (89) mustn't appear as a value anywhere; ids and dates can contain "89" by chance
+    ok(!/:89(\.0+)?[,}\]]/.test(JSON.stringify(d)) && !("ratePerNight" in (st ?? {})), "…and no rates");
     await db.crewPlanPick.update({ where: { id: bobs.id }, data: { status: "released" } });
     ok((await json(await call("/api/crew-app/stays"))).stays[0].others.length === 0, "someone let go isn't shown as staying");
 

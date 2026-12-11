@@ -1,11 +1,11 @@
 // Production schedule PDF and Excel (11 Dec 2026): a page (or tab) per day, laid out like PSG's own
 // spreadsheet schedules: the show, venue, version and PM, the standing notes, then the day's rows
-// with crew numbers under their groups. A day only shows the roles with numbers on it. The PDF
-// leaves out people on and hours (Toby, 11 Dec); the Excel keeps them. Made in the
+// with crew numbers under their groups. A day only shows the roles with numbers on it. People on
+// and hours stay on screen only (Toby, 11 Dec). Made in the
 // browser, then downloaded or handed to the server to email.
 import ExcelJS from "exceljs";
 import { addFooters, autoTable, basePDF, drawHeaderBar, fetchLogoAsset, saveXlsx } from "@/lib/exports";
-import { dayTotals, usedColumns, type ScheduleColumn, type ScheduleRow } from "@/lib/scheduleGrid";
+import { usedColumns, type ScheduleColumn, type ScheduleRow } from "@/lib/scheduleGrid";
 
 type WithAutoTable = ReturnType<typeof basePDF> & { lastAutoTable: { finalY: number } };
 
@@ -183,15 +183,6 @@ export async function downloadScheduleXLSX(productionName: string, s: ScheduleFo
         cols.forEach((c, i) => { const n = r.counts[c.id]; const cell = ws.getCell(row, 4 + i); if (n != null) { cell.value = n; if (n < 0) cell.font = { color: { argb: "FFC81E1E" }, name: "Arial" }; } cell.alignment = { horizontal: "center" }; });
         ws.getCell(row, last).value = r.note || null;
         row++;
-      }
-      const totals = dayTotals(day.rows, s.columns);
-      if (cols.length && totals.peak) {
-        row++;
-        for (const [label, pick] of [["People on (most at once)", (id: string) => totals.byColumn[id]?.peak || null], ["Hours (breaks included)", (id: string) => totals.byColumn[id]?.hours || null]] as const) {
-          ws.getCell(row, 3).value = label; ws.getCell(row, 3).font = { bold: true, name: "Arial", size: 9 }; ws.getCell(row, 3).alignment = { horizontal: "right" };
-          cols.forEach((c, i) => { const cell = ws.getCell(row, 4 + i); cell.value = pick(c.id); cell.alignment = { horizontal: "center" }; cell.font = { bold: true, name: "Arial", size: 9 }; });
-          row++;
-        }
       }
     }
     if (day.extra?.trim()) {

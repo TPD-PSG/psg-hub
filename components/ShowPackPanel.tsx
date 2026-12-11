@@ -254,7 +254,7 @@ function Countersign({ d, onClose, onDone }: { d: PackDetail; onClose: () => voi
             <label className="flex items-start gap-2 mt-2 text-white"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-1" /> I&apos;ve read the extra actions on these and agree them</label>
           </div>
         )}
-        <SignaturePad label="Director's signature" onChange={setSig} />
+        <SignaturePad label="Director's signature" onChange={setSig} mine />
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
           <button type="button" onClick={go} disabled={busy} className="px-3 py-1.5 text-sm font-bold" style={primary}>{busy ? "Signing…" : "Countersign"}</button>

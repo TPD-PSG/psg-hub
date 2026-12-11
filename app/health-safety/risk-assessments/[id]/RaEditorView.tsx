@@ -281,7 +281,7 @@ function SignDialog({ raId, as, onClose, onDone }: { raId: number; as: "assessor
       <div className="space-y-3">
         <p className="text-sm m-0" style={muted}>{as === "assessor" ? "You're confirming you assessed this activity and the controls are right. Then someone else countersigns it." : "Countersigning puts it in force for a year, and everyone on the read list is asked to read and sign it."}</p>
         <label className="block text-xs" style={muted}>Your position<input className={`${field} mt-1`} style={fieldStyle} value={position} maxLength={120} onChange={e => setPosition(e.target.value)} /></label>
-        <div className="bg-white p-2 rounded"><SignaturePad label="Sign here" onChange={setSignature} /></div>
+        <div className="bg-white p-2 rounded"><SignaturePad label="Sign here" onChange={setSignature} mine /></div>
         <Btn kind="primary" disabled={!signature || !position.trim() || busy} onClick={sign}>{busy ? "Signing…" : as === "assessor" ? "Sign" : "Countersign"}</Btn>
       </div>
     </Modal>

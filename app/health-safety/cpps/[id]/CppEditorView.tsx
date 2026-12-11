@@ -211,7 +211,7 @@ function PartSignoff({ data, rep, setRep, saved, onDone }: { data: CppDetail; re
         <Modal title={signing === "client" ? "Sign for the client" : "Countersign the plan"} onClose={() => setSigning(null)}>
           <div className="space-y-3">
             {signing === "client" && <p className="text-sm m-0" style={muted}>Signing as {rep.name || "the client representative"}. PSG&apos;s production managers carry out functions of the client.</p>}
-            <SignaturePad label={signing === "client" ? "Signature for the client" : "Director's signature"} onChange={setSig} />
+            <SignaturePad label={signing === "client" ? "Signature for the client" : "Director's signature"} onChange={setSig} mine={signing !== "client"} />
             <div className="flex justify-end gap-2"><button type="button" onClick={() => setSigning(null)} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button><button type="button" disabled={busy || !sig} onClick={() => step({ step: signing, signature: sig })} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>Sign</button></div>
           </div>
         </Modal>

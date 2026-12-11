@@ -7714,3 +7714,12 @@ model HsMsLibrary {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
+
+// 11 Dec 2026: a person's saved signature (drawn or uploaded once on My Profile). Signing boxes for the
+// signed-in person's own signature offer "Use my saved signature"; it's still a deliberate click each time.
+model UserSignature {
+  userId    Int      @id
+  png       String // PNG data URL, white or clear background
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

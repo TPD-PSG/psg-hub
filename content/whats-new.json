@@ -1,5 +1,14 @@
 [
  {
+  "key": "my-saved-signature",
+  "shippedAt": "2026-12-13T10:00:00Z",
+  "area": "hub",
+  "title": "Save your signature on My Profile",
+  "summary": "My Profile has a new My signature card. Draw your signature once or upload a photo of it, then sign risk assessments, method statements, H&S packs, CPPs, the H&S policy and machine inductions with one click (\"Use my saved signature\"). Only you can use it, and you still choose to sign each time.",
+  "link": "/profile",
+  "access": "staff"
+ },
+ {
   "key": "production-schedules",
   "shippedAt": "2026-12-13T10:45:00Z",
   "area": "productions",

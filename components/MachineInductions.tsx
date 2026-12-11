@@ -215,7 +215,7 @@ export default function MachineInductions({ slug }: { slug: string }) {
             </p>
             <div className="grid gap-3 sm:grid-cols-2" key={padKey}>
               <SignaturePad label="Trainee signs" onChange={png => setForm(f => f && { ...f, trainee: png })} />
-              <SignaturePad label="Trainer signs" onChange={png => setForm(f => f && { ...f, trainer: png })} />
+              <SignaturePad mine label="Trainer signs" onChange={png => setForm(f => f && { ...f, trainer: png })} />
             </div>
             <div className="flex gap-2"><button type="submit" disabled={busy || !form.trainee || !form.trainer || !form.person} style={{ ...btnSolid, padding: "9px 16px" }}>Save induction</button><button type="button" onClick={() => setForm(null)} style={{ ...btnLine, padding: "9px 16px" }}>Cancel</button></div>
           </form>

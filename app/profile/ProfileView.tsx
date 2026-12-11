@@ -4,6 +4,7 @@ import { useSession } from "next-auth/react";
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import SignatureCard from "./SignatureCard";
 
 export type ProfileUser = { id: number; name: string | null; email: string; avatarUrl: string | null; mobile: string | null; whatsappOptIn: boolean; whatsappAvailable?: boolean };
 
@@ -125,6 +126,8 @@ export default function ProfileView({ initial }: { initial: ProfileUser | null }
           </div>
         </div>
       </div>
+
+      <SignatureCard />
 
       <div className={card} style={cardStyle}>
         <h2 className="text-sm font-semibold text-white mb-1">Notifications</h2>

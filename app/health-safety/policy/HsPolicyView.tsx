@@ -197,7 +197,7 @@ function IssueDialog({ versionId, number, onClose, onDone }: { versionId: number
         <p className="text-sm m-0" style={muted}>Issuing puts this version in force, replaces the one before, and asks every member of staff to read and sign it. The organisation table and site arrangements are kept with it as they stand now.</p>
         <label className="block text-xs" style={muted}>Your position<input className={`${field} mt-1`} style={fieldStyle} value={role} maxLength={120} onChange={e => setRole(e.target.value)} /></label>
         <label className="block text-xs" style={muted}>Review by<input type="date" className={`${field} mt-1`} style={fieldStyle} value={review} onChange={e => setReview(e.target.value)} /></label>
-        <div className="bg-white p-2 rounded"><SignaturePad label="Sign here" onChange={setSignature} /></div>
+        <div className="bg-white p-2 rounded"><SignaturePad label="Sign here" onChange={setSignature} mine /></div>
         <SmallButton kind="primary" disabled={!signature || busy} onClick={issue}>{busy ? "Issuing…" : `Issue version ${number}`}</SmallButton>
       </div>
     </Modal>

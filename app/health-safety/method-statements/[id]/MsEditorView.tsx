@@ -92,7 +92,7 @@ function Signoff({ d, saved, onDone }: { d: MsDetail; saved: boolean; onDone: ()
       {signing && (
         <Modal title="Countersign the method statement" onClose={() => setSigning(false)}>
           <div className="space-y-3">
-            <SignaturePad label="Director's signature" onChange={setSig} />
+            <SignaturePad label="Director's signature" onChange={setSig} mine />
             <div className="flex justify-end gap-2"><button type="button" onClick={() => setSigning(false)} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button><button type="button" disabled={busy || !sig} onClick={() => step({ step: "countersign", signature: sig })} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>Countersign</button></div>
           </div>
         </Modal>

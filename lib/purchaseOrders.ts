@@ -67,6 +67,7 @@ export async function tellFinanceOfPo(poId: number) {
   const { notify } = await import("@/lib/clientPortal");
   const po = await prisma.purchaseOrder.findUnique({ where: { id: poId }, select: { id: true, number: true, status: true, entityId: true, supplierName: true, supplier: { select: { name: true } }, raisedBy: { select: { name: true } }, lines: { select: { quantity: true, unitCost: true } } } });
   if (!po || po.status !== "awaiting_approval") return;
+  await prisma.purchaseOrder.update({ where: { id: po.id }, data: { approvalAskedAt: new Date() } }); // for the Approvals page
   const side = (await isTwsEntity(po.entityId)) ? "tws" : "psg";
   await notify(await financePeople(), {
     kind: "po_approval", title: `Approve PO ${po.number}: £${poTotal(po.lines).toFixed(2)} to ${po.supplier?.name ?? po.supplierName ?? "a supplier"}`,

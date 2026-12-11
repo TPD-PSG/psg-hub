@@ -10,7 +10,8 @@ import { canApprove, parseIds } from "@/lib/recruitmentCore";
 import { companyLimit } from "@/lib/companyScope";
 import { isHsSignOff } from "@/lib/approvalsCore";
 
-export type ApprovalItem = { text: string; detail: string | null; href: string; requestedAt: string | null }; // when it was asked for (ISO), if known
+/** submittedAt: when it was made or sent in; requestedAt: when approval was (last) asked for, if known (ISO). */
+export type ApprovalItem = { text: string; detail: string | null; href: string; submittedAt: string | null; requestedAt: string | null };
 export type ApprovalGroup = { key: string; title: string; href: string; items: ApprovalItem[] };
 
 const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -29,14 +30,20 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
 
   // When each was asked for (the phone app's lists don't carry it)
   const ids = <T extends { id: number }>(xs: T[]) => xs.map(x => x.id);
-  const [invAt, expAt, crewExpAt, leaveAt] = await Promise.all([
-    prisma.companyInvoice.findMany({ where: { id: { in: ids(lists.invoices) } }, select: { id: true, createdAt: true } }),
+  const [invAt, poAt, expAt, crewExpAt, leaveAt] = await Promise.all([
+    prisma.companyInvoice.findMany({ where: { id: { in: ids(lists.invoices) } }, select: { id: true, createdAt: true, approvalAskedAt: true } }),
+    prisma.purchaseOrder.findMany({ where: { id: { in: ids(lists.pos) } }, select: { id: true, createdAt: true, approvalAskedAt: true } }),
     prisma.productionExpense.findMany({ where: { id: { in: ids(lists.expenses) } }, select: { id: true, createdAt: true } }),
     prisma.crewExpense.findMany({ where: { id: { in: ids(lists.crewExpenses) } }, select: { id: true, createdAt: true } }),
     prisma.leaveRequest.findMany({ where: { id: { in: ids(lists.leave) } }, select: { id: true, createdAt: true } }),
   ]);
-  const when = (rows: { id: number; createdAt: Date }[]) => { const m = new Map(rows.map(r => [r.id, r.createdAt.toISOString()])); return (id: number) => m.get(id) ?? null; };
-  const inv = when(invAt), exp = when(expAt), cexp = when(crewExpAt), lv = when(leaveAt);
+  // Each one's two dates: made or sent in, and approval (last) asked for (the same unless it was asked again)
+  const when = (rows: { id: number; createdAt: Date; approvalAskedAt?: Date | null }[]) => {
+    const m = new Map(rows.map(r => [r.id, { submittedAt: r.createdAt.toISOString(), requestedAt: (r.approvalAskedAt ?? r.createdAt).toISOString() }]));
+    return (id: number) => m.get(id) ?? { submittedAt: null, requestedAt: null };
+  };
+  const inv = when(invAt), po = when(poAt), exp = when(expAt), cexp = when(crewExpAt), lv = when(leaveAt);
+  const same = (at: string | null) => ({ submittedAt: at, requestedAt: at });
 
   // Recruitment: jobs and offers waiting for a named approver (admins when none are named)
   const mine = recCompanies.filter(c => (limit === null || (c.entityId != null && limit.includes(c.entityId))) && canApprove({ userId: v.id, role: v.role }, parseIds(c.approverIds)));
@@ -54,8 +61,8 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
   const packItems: ApprovalItem[] = [];
   for (const p of packs) {
     const href = `/productions/${p.production.id}?section=hs`;
-    if (!p.reviewedAt && (canEdit(access, p.companyId) || p.competentUserId === v.id)) packItems.push({ text: `Review the H&S pack: ${p.production.name}`, detail: p.writtenName ? `Written by ${p.writtenName}` : null, href, requestedAt: p.writtenAt?.toISOString() ?? null });
-    else if (p.reviewedAt && v.role === "admin") packItems.push({ text: `Countersign the H&S pack: ${p.production.name}`, detail: "Reviewed, waiting for a director", href, requestedAt: p.reviewedAt.toISOString() });
+    if (!p.reviewedAt && (canEdit(access, p.companyId) || p.competentUserId === v.id)) packItems.push({ text: `Review the H&S pack: ${p.production.name}`, detail: p.writtenName ? `Written by ${p.writtenName}` : null, href, ...same(p.writtenAt?.toISOString() ?? null) });
+    else if (p.reviewedAt && v.role === "admin") packItems.push({ text: `Countersign the H&S pack: ${p.production.name}`, detail: "Reviewed, waiting for a director", href, ...same(p.reviewedAt.toISOString()) });
   }
 
   // H&S sign-offs: a risk assessment's countersign waits from when it was assessed, read-and-sign from when it was countersigned
@@ -70,19 +77,19 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
   };
 
   const groups: ApprovalGroup[] = [
-    { key: "invoices", title: "Supplier invoices", href: "/approve-invoices", items: lists.invoices.map(r => ({ text: `${r.party}${r.reference ? ` ${r.reference}` : ""}: ${gbp(r.gross)}`, detail: join(r.forWhat, r.dueDate && `due ${day(r.dueDate)}`), href: "/approve-invoices", requestedAt: inv(r.id) })) },
-    { key: "pos", title: "Purchase orders", href: "/finance?tab=pos", items: lists.pos.map(p => ({ text: `${p.number}: ${p.supplier}, ${gbp(p.total)}`, detail: join(p.for, p.raisedBy && `raised by ${p.raisedBy}`), href: "/finance?tab=pos", requestedAt: p.createdAt })) },
-    { key: "expenses", title: "Staff expenses", href: "/finance?tab=expenses", items: lists.expenses.map(e => ({ text: `${e.description}: ${gbp(e.gross)}`, detail: join(e.who, e.for), href: "/finance?tab=expenses", requestedAt: exp(e.id) })) },
-    { key: "crewExpenses", title: "Crew expenses", href: "/crew-expenses", items: lists.crewExpenses.map(e => ({ text: `${e.who}: ${e.description}, ${gbp(e.amount)}`, detail: join(e.for, day(e.date)), href: "/crew-expenses", requestedAt: cexp(e.id) })) },
-    { key: "times", title: "Crew worked times", href: "/crew/bookings", items: lists.times.map(t => ({ text: t.name, detail: join(t.queried.length > 0 && `${t.queried.length} queried`, t.agreed > 0 && `${t.agreed} agreed, waiting for you`, t.toCheck > 0 && `${t.toCheck} to check`), href: `/crew/bookings/${t.planId}`, requestedAt: null })) },
-    { key: "leave", title: "Holiday and leave", href: "/leave?tab=approve", items: lists.leave.map(r => ({ text: `${r.who}: ${r.kind.toLowerCase()}, ${r.when}`, detail: `${r.days} day${r.days === 1 ? "" : "s"}${r.left != null ? ` · ${r.left} days left` : ""}`, href: "/leave?tab=approve", requestedAt: lv(r.id) })) },
+    { key: "invoices", title: "Supplier invoices", href: "/approve-invoices", items: lists.invoices.map(r => ({ text: `${r.party}${r.reference ? ` ${r.reference}` : ""}: ${gbp(r.gross)}`, detail: join(r.forWhat, r.dueDate && `due ${day(r.dueDate)}`), href: "/approve-invoices", ...inv(r.id) })) },
+    { key: "pos", title: "Purchase orders", href: "/finance?tab=pos", items: lists.pos.map(p => ({ text: `${p.number}: ${p.supplier}, ${gbp(p.total)}`, detail: join(p.for, p.raisedBy && `raised by ${p.raisedBy}`), href: "/finance?tab=pos", ...po(p.id) })) },
+    { key: "expenses", title: "Staff expenses", href: "/finance?tab=expenses", items: lists.expenses.map(e => ({ text: `${e.description}: ${gbp(e.gross)}`, detail: join(e.who, e.for), href: "/finance?tab=expenses", ...exp(e.id) })) },
+    { key: "crewExpenses", title: "Crew expenses", href: "/crew-expenses", items: lists.crewExpenses.map(e => ({ text: `${e.who}: ${e.description}, ${gbp(e.amount)}`, detail: join(e.for, day(e.date)), href: "/crew-expenses", ...cexp(e.id) })) },
+    { key: "times", title: "Crew worked times", href: "/crew/bookings", items: lists.times.map(t => ({ text: t.name, detail: join(t.queried.length > 0 && `${t.queried.length} queried`, t.agreed > 0 && `${t.agreed} agreed, waiting for you`, t.toCheck > 0 && `${t.toCheck} to check`), href: `/crew/bookings/${t.planId}`, ...same(null) })) },
+    { key: "leave", title: "Holiday and leave", href: "/leave?tab=approve", items: lists.leave.map(r => ({ text: `${r.who}: ${r.kind.toLowerCase()}, ${r.when}`, detail: `${r.days} day${r.days === 1 ? "" : "s"}${r.left != null ? ` · ${r.left} days left` : ""}`, href: "/leave?tab=approve", ...lv(r.id) })) },
     { key: "recruitment", title: "Recruitment", href: "/recruitment", items: [
-      ...jobs.map(j => ({ text: `New job: ${j.title} (${code.get(j.companyId)})`, detail: "Approve it before it's advertised", href: `/recruitment/jobs/${j.id}`, requestedAt: (j.askedAt ?? j.createdAt).toISOString() })),
-      ...offers.map(o => ({ text: `Offer: ${o.applicant.name}, ${o.jobTitle} (${code.get(o.applicant.job.companyId)})`, detail: o.salary, href: `/recruitment/applicants/${o.applicant.id}`, requestedAt: (o.askedAt ?? o.createdAt).toISOString() })),
+      ...jobs.map(j => ({ text: `New job: ${j.title} (${code.get(j.companyId)})`, detail: "Approve it before it's advertised", href: `/recruitment/jobs/${j.id}`, submittedAt: j.createdAt.toISOString(), requestedAt: (j.askedAt ?? j.createdAt).toISOString() })),
+      ...offers.map(o => ({ text: `Offer: ${o.applicant.name}, ${o.jobTitle} (${code.get(o.applicant.job.companyId)})`, detail: o.salary, href: `/recruitment/applicants/${o.applicant.id}`, submittedAt: o.createdAt.toISOString(), requestedAt: (o.askedAt ?? o.createdAt).toISOString() })),
     ] },
     { key: "hs", title: "Health & Safety sign-offs", href: "/health-safety", items: [
       ...packItems,
-      ...hsNeeds.map(n => ({ text: n.what, detail: n.detail || null, href: n.href, requestedAt: hsAt(n) })),
+      ...hsNeeds.map(n => ({ text: n.what, detail: n.detail || null, href: n.href, ...same(hsAt(n)) })),
     ] },
   ];
   // Oldest request first in each kind (ones with no date last)

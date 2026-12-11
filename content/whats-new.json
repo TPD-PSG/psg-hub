@@ -1,5 +1,19 @@
 [
  {
+  "key": "approvals-submitted-and-asked",
+  "shippedAt": "2026-12-14T02:00:00Z",
+  "area": "hub",
+  "title": "Approvals show when it was submitted and when approval was asked",
+  "summary": "On the Approvals page, each line shows when it was submitted. If approval was asked for later, for example an invoice sent back after a query, passed to someone else, or a PO resubmitted after a send-back, it shows that too: Submitted 3 Dec · approval asked 5 Dec (6 days ago). Invoices and POs already waiting show their submitted date only."
+ },
+ {
+  "key": "phone-app-more-approvals",
+  "shippedAt": "2026-12-14T01:00:00Z",
+  "area": "hub",
+  "title": "Approve jobs, offers, staffing costers and H&S sign-offs on the phone",
+  "summary": "The Approve tab in the PSG Hub phone app has three more lists: Jobs (new recruitment jobs and offers, for the named approvers), Costers (staffing costers sent to you to sign off) and H&S (risk assessments, show packs, method statements and CPPs waiting for you). You can approve a job, an offer or a coster, or send it back with a note, and countersign a risk assessment with your saved signature from My Profile. Show packs, method statements and CPPs open in the Hub to sign off there. Today shows how many of each are waiting."
+ },
+ {
   "key": "approvals-requested-date",
   "shippedAt": "2026-12-14T00:00:00Z",
   "area": "hub",

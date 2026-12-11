@@ -70,6 +70,7 @@ export async function askForApproval(invoiceId: number) {
     select: { id: true, party: true, reference: true, netAmount: true, vatAmount: true, forWhat: true, approverId: true, approveProductionId: true, approval: true },
   });
   if (!inv || inv.approval !== "waiting") return;
+  await prisma.companyInvoice.update({ where: { id: inv.id }, data: { approvalAskedAt: new Date() } }); // for the Approvals page
   const { ids } = await approversOf(inv);
   await notify(ids, {
     title: `Approve ${inv.party}'s invoice${inv.reference ? ` ${inv.reference}` : ""} · ${fmtMoney(inv.netAmount + inv.vatAmount)}`,

@@ -9,13 +9,21 @@ export const dynamic = "force-dynamic";
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
 const DAY = 86_400_000;
-/** "Requested 3 Dec (8 days ago)", in UK time. */
-function requested(iso: string) {
+const ymd = (x: Date) => x.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+const dayOf = (iso: string) => {
   const d = new Date(iso);
-  const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric", timeZone: "Europe/London" });
-  const ymd = (x: Date) => x.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
-  const days = Math.round((Date.parse(ymd(new Date())) - Date.parse(ymd(d))) / DAY);
-  return `Requested ${date} (${days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`})`;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric", timeZone: "Europe/London" });
+};
+const ago = (iso: string) => {
+  const days = Math.round((Date.parse(ymd(new Date())) - Date.parse(ymd(new Date(iso)))) / DAY);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+};
+/** "Submitted 3 Dec · approval asked 5 Dec (6 days ago)", or just "Submitted 3 Dec (8 days ago)" when they're the same day. */
+function dates(it: { submittedAt: string | null; requestedAt: string | null }) {
+  const asked = it.requestedAt ?? it.submittedAt;
+  if (!asked) return null;
+  if (!it.submittedAt || ymd(new Date(it.submittedAt)) === ymd(new Date(asked))) return `Submitted ${dayOf(asked)} (${ago(asked)})`;
+  return `Submitted ${dayOf(it.submittedAt)} · approval asked ${dayOf(asked)} (${ago(asked)})`;
 }
 
 export default async function ApprovalsPage() {
@@ -45,7 +53,7 @@ export default async function ApprovalsPage() {
               <li key={i} className="border-t first:border-t-0" style={{ borderColor: "var(--psg-card-border)" }}>
                 <Link href={it.href} className="flex flex-col px-4 py-2.5 hover:bg-white/5">
                   <span className="text-sm text-white">{it.text}</span>
-                  {(it.detail || it.requestedAt) && <span className="text-xs" style={muted}>{[it.requestedAt && requested(it.requestedAt), it.detail].filter(Boolean).join(" · ")}</span>}
+                  {(it.detail || dates(it)) && <span className="text-xs" style={muted}>{[dates(it), it.detail].filter(Boolean).join(" · ")}</span>}
                 </Link>
               </li>
             ))}

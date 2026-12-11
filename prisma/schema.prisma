@@ -1774,6 +1774,7 @@ model CompanyInvoice {
   approvedById        Int?
   approvedBy          User?                @relation("InvoiceApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   approvedAt          DateTime?
+  approvalAskedAt     DateTime? // when approval was last asked for (filed, sent back after a query, passed on), for the Approvals page (11 Dec 2026)
   approvalNote        String?
   forWhat             String?
   // Sage 50 export batch it went in (6 Dec 2026); null = not yet in Sage
@@ -3215,6 +3216,7 @@ model PurchaseOrder {
   approvedById    Int?
   approvedBy      User?               @relation("POApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   approvedAt      DateTime?
+  approvalAskedAt DateTime? // when it was last sent for approval (submitted, or resubmitted after a send-back), for the Approvals page (11 Dec 2026)
   orderedAt       DateTime?
   deliveredAt     DateTime?
   inSage          Boolean             @default(false)

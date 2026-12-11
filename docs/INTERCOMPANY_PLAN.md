@@ -30,7 +30,7 @@ when the net is paid.
 | 3 | Sage and Marketing feeds | PSG bills from Hub purchase invoices + Sage CSV upload, matched by supplier; TWS ad spend from Marketing | 39ab193f (pushed) |
 | 4 | Approval | One approver per company (named on Rules; a different person each side); any change after one approval takes it off; both = approved and locked, net due pay-by days later; statement PDF; history of every step; on the Approvals page; approvers without Finance use /intercompany | cbe1890c (pushed) |
 | 5 | Send to finance | Unlocks after both approve (finance or an approver presses it); task + notification for the finance person with the breakdown and a link to the month and statement; Invoiced with the numbers the month needs (sales + purchase each way, contra if both ways); Net paid (or Settled) closes the task; Late flag + finance told once by the daily job; every step in the history | 1e5d3866 (pushed) |
-| 6 | Past months | Inter-company › Past months (and on /intercompany for approvers): every month newest first with totals each way, net, status + late, approvals, invoice numbers; Open goes to the month (lines, steps, history); Statement saves its PDF | built 11 Dec |
+| 6 | Past months | Inter-company › Past months (and on /intercompany for approvers): every month newest first with totals each way, net, status + late, approvals, invoice numbers; Open goes to the month (lines, steps, history); Statement saves its PDF | 822d8cca (pushed) |
 
 ## Before first use (on the live Hub)
 

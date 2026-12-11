@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-venue-bold",
+  "shippedAt": "2026-12-13T20:45:00Z",
+  "area": "productions",
+  "title": "Production schedules: the venue stands out",
+  "summary": "On production schedule PDFs and Excel files, the venue name is now bold and a little bigger, so it's easy to see which venue a schedule is for.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "production-schedules-local-crew-supplier",
   "shippedAt": "2026-12-13T19:45:00Z",
   "area": "productions",

@@ -77,8 +77,18 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
     let y = 28;
     doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.text(longDay(day.date), 10, y);
     doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(60, 60, 80);
-    const left = [`Production schedule · ${s.name}`, [s.venue].filter(Boolean).join(" · "), [`Version ${s.version}`, s.managerName && `Production Manager: ${s.managerName}`].filter(Boolean).join(" · "), day.label && !day.noCalls ? day.label : ""].filter(Boolean) as string[];
-    left.forEach((l, i) => doc.text(l, 10, y + 5 + i * 4.2));
+    // The venue stands out: bold and a little bigger (Toby, 11 Dec)
+    const left = ([
+      [`Production schedule · ${s.name}`, false],
+      [s.venue ?? "", true],
+      [[`Version ${s.version}`, s.managerName && `Production Manager: ${s.managerName}`].filter(Boolean).join(" · "), false],
+      [day.label && !day.noCalls ? day.label : "", false],
+    ] as [string, boolean][]).filter(([t]) => t);
+    left.forEach(([l, venue], i) => {
+      doc.setFont("helvetica", venue ? "bold" : "normal"); doc.setFontSize(venue ? 11 : 9); if (venue) doc.setTextColor(20, 20, 40); else doc.setTextColor(60, 60, 80);
+      doc.text(l, 10, y + 5 + i * 4.6);
+    });
+    doc.setFont("helvetica", "normal");
     let noteY = 25;
     if (notes.length) {
       doc.setFontSize(7); doc.setTextColor(80, 80, 100);
@@ -89,7 +99,7 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
       }
     }
     doc.setTextColor(0, 0, 0);
-    y = Math.max(y + 5 + left.length * 4.2, noteY) + 3;
+    y = Math.max(y + 5 + left.length * 4.6, noteY) + 3;
 
     if (day.noCalls) {
       doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(120, 120, 140);
@@ -189,7 +199,11 @@ export async function downloadScheduleXLSX(productionName: string, s: ScheduleFo
   info.getColumn(2).width = 22; info.getColumn(3).width = 50;
   placeLogos(info, show, psg, 3, 50);
   [["Production Title", productionName], ["Venue", s.venue ?? ""], [], ["Schedule", s.name], ["Schedule Version", `V ${s.version}.0`], ["Production Manager", s.managerName ?? ""]]
-    .forEach((r, i) => { if (r.length) { info.getCell(i + 3, 2).value = r[0]; info.getCell(i + 3, 2).font = { bold: true, name: "Arial" }; info.getCell(i + 3, 3).value = r[1]; } });
+    .forEach((r, i) => {
+      if (!r.length) return;
+      info.getCell(i + 3, 2).value = r[0]; info.getCell(i + 3, 2).font = { bold: true, name: "Arial" }; info.getCell(i + 3, 3).value = r[1];
+      if (r[0] === "Venue") info.getCell(i + 3, 3).font = { bold: true, name: "Arial", size: 12 };
+    });
 
   const used = new Set<string>();
   const scheduleCols = exportColumns(s);
@@ -207,7 +221,7 @@ export async function downloadScheduleXLSX(productionName: string, s: ScheduleFo
     const head: [string, string][] = [[productionName, ""], [s.name, ""], [s.venue ?? "", ""], ["PRODUCTION SCHEDULE", `V ${s.version}.0`], ["PRODUCTION MANAGER", s.managerName ?? ""]];
     head.forEach(([a, b], i) => {
       ws.getCell(2 + i, 2).value = a; ws.getCell(2 + i, 3).value = b;
-      ws.getCell(2 + i, 2).font = { bold: i === 0 || i >= 3, name: "Arial", size: i === 0 ? 12 : 10 };
+      ws.getCell(2 + i, 2).font = { bold: i === 0 || i === 2 || i >= 3, name: "Arial", size: i === 0 || i === 2 ? 12 : 10 }; // show and venue stand out
     });
     // Standing notes beside the header, across the role columns
     notesOf(s).slice(0, 6).forEach((l, i) => {

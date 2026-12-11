@@ -21,6 +21,20 @@ export const AREAS = [
 export type AreaKey = (typeof AREAS)[number]["key"];
 export const areaOf = (k: string) => AREAS.find(a => a.key === k);
 export const isArea = (k: unknown): k is AreaKey => AREAS.some(a => a.key === k);
+/** Other names notes have been written with in content/whats-new.json (11 Dec 2026: ~45 notes were
+ *  never shown because their area wasn't one of the keys above). Matched ignoring case. */
+const AREA_ALIASES: Record<string, AreaKey> = {
+  finance: "business", storage: "business", "business and finance": "business",
+  rentals: "quotes_crew", "rentals & crew": "quotes_crew", crew: "quotes_crew", quotes: "quotes_crew", "jobs and quotes": "quotes_crew",
+  "show reports": "productions", "the workshop stoke": "tws", tasks: "hub", "help and the hub": "hub",
+  "health and safety": "safety", "calendar and meetings": "calendar", "tenders and bids": "tenders",
+};
+/** A note's area as one of the keys, or null when it can't be placed. */
+export function areaKey(k: unknown): AreaKey | null {
+  if (typeof k !== "string") return null;
+  const low = k.trim().toLowerCase();
+  return AREAS.find(a => a.key === low)?.key ?? AREA_ALIASES[low] ?? null;
+}
 
 /** The access choices offered in Admin › What's new. */
 export const ACCESS_CHOICES: { value: Access; label: string }[] = [

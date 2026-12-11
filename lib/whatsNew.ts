@@ -10,7 +10,7 @@ import { spacesFor, homeSpaceFor } from "@/lib/spaces";
 import { companyLimit } from "@/lib/companyScope";
 import { mailConfigured, sendEmail } from "@/lib/mail";
 import { wantsEmail } from "@/lib/notifyPrefs";
-import { AREAS, isAccess, isArea, notesForViewer, pickHighlight, resolveLink, weekSpan, whatsNewEmail, emailSubject, lastWeek, type Viewer, type EmailNote } from "@/lib/whatsNewCore";
+import { AREAS, areaKey, isAccess, notesForViewer, pickHighlight, resolveLink, weekSpan, whatsNewEmail, emailSubject, lastWeek, type Viewer, type EmailNote } from "@/lib/whatsNewCore";
 
 export const SHOT_DIR = process.env.NODE_ENV === "production" ? "/data/release-notes" : join(process.cwd(), "public", "release-notes");
 const ORIGIN = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";
@@ -29,9 +29,10 @@ export async function syncReleaseNotes(file = join(process.cwd(), "content", "wh
   const have = new Set((await prisma.releaseNote.findMany({ where: { key: { not: null } }, select: { key: true } })).map(n => n.key));
   let added = 0;
   for (const n of list) {
-    if (!n.key || have.has(n.key) || !n.title || !n.summary || !isArea(n.area) || isNaN(Date.parse(n.shippedAt))) continue;
-    await prisma.releaseNote.create({ data: { key: n.key, title: n.title.slice(0, 120), summary: n.summary.slice(0, 300), area: n.area, link: n.link ?? null,
-      access: isAccess(n.access) ? n.access : AREAS.find(a => a.key === n.area)!.access, shippedAt: new Date(n.shippedAt), highlight: n.highlight === true } }).then(() => added++, () => null);
+    const area = areaKey(n.area);
+    if (!n.key || have.has(n.key) || !n.title || !n.summary || !area || isNaN(Date.parse(n.shippedAt))) continue;
+    await prisma.releaseNote.create({ data: { key: n.key, title: n.title.slice(0, 120), summary: n.summary.slice(0, 300), area, link: n.link ?? null,
+      access: isAccess(n.access) ? n.access : AREAS.find(a => a.key === area)!.access, shippedAt: new Date(n.shippedAt), highlight: n.highlight === true } }).then(() => added++, () => null);
   }
   syncedMtime = m;
   return added;

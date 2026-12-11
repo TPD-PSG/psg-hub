@@ -1,7 +1,8 @@
 import { run, BASE } from "./lib.mjs";
 import { unlink } from "fs/promises";
 import { join } from "path";
-import { canSeeNote, notesForViewer, mondayOfUk, weekSpan, lastWeek, nextEmailWeek, weekLabel, pickHighlight, resolveLink, whatsNewEmail, sectionsOf, openLabel } from "../lib/whatsNewCore.ts";
+import { readFileSync } from "fs";
+import { areaKey, canSeeNote, notesForViewer, mondayOfUk, weekSpan, lastWeek, nextEmailWeek, weekLabel, pickHighlight, resolveLink, whatsNewEmail, sectionsOf, openLabel } from "../lib/whatsNewCore.ts";
 
 // What's new (Dec 2026): release notes, who sees which, the Monday email (PSG and TWS-only
 // versions), the What's new page, the dot on Help, and Admin › What's new.
@@ -10,6 +11,10 @@ export default () => run("whats-new", async ({ db, users, login, anon, results }
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
 
   // ── The rules ──────────────────────────────────────────────────────────────
+  const file = JSON.parse(readFileSync(join(process.cwd(), "content", "whats-new.json"), "utf8"));
+  const lost = file.filter(n => !areaKey(n.area)).map(n => `${n.key} (${n.area})`);
+  ok(!lost.length, `every note in content/whats-new.json has an area the Hub knows${lost.length ? `: not ${lost.slice(0, 5).join(", ")}` : ""}`);
+  ok(areaKey("finance") === "business" && areaKey("Rentals") === "quotes_crew" && areaKey("TWS") === "tws" && areaKey("nonsense") === null, "an area written another way (Finance, Rentals, TWS) is still placed");
   const v = (role, mods = [], spaces = [], twsOnly = false) => ({ role, modules: m => mods.includes(m), spaces: new Set(spaces), twsOnly });
   const member = v("member", ["productions"], ["workshop"]);
   ok(canSeeNote("module:productions", member) && !canSeeNote("module:bd", member) && canSeeNote("space:workshop", member) && !canSeeNote("space:rentals", member), "a note shows only to people who can open its part of the Hub");

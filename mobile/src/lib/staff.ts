@@ -19,9 +19,15 @@ export type CrewExpenseItem = { id: number; who: string; kind: string; descripti
 export type ExpenseItem = { id: number; who: string | null; description: string; supplier: string | null; gross: number; date: string | null; for: string | null; category: string; paidBy: string | null; documents: number };
 export type LeaveItem = { id: number; who: string | null; kind: string; when: string; days: number; note: string | null; left: number | null };
 export type TimesItem = { planId: number; name: string; queried: { pickId: number; name: string; role: string; date: string; worked: W | null; booked: W | null; note: string | null }[]; agreed: number; toCheck: number };
+// Stage 7j: recruitment jobs and offers, staffing costers sent to you, H&S sign-offs waiting on you
+export type JobItem = { id: number; title: string; company: string; code: string; details: string | null; salary: string | null; hours: string | null; numberToHire: number; closingDate: string | null; budgeted: boolean | null; advert: string | null; askedBy: string | null; hiringManager: string | null; askedAt: string | null };
+export type OfferItem = { id: number; applicantId: number; name: string; jobTitle: string; job: string; company: string; code: string; salary: string; hours: string | null; startDate: string | null; probation: string; askedBy: string | null; askedAt: string | null };
+export type CosterItem = { id: number; name: string; show: string; productionId: number; sentBy: string | null; sentAt: string | null; total: number; days: number; people: number; from: string | null; to: string | null; departments: { name: string; days: number; total: number }[]; notes: string | null };
+export type HsSignItem = { key: string; kind: "ra" | "pack" | "ms" | "cpp"; id: number; step: "countersign" | "review"; title: string; sub: string; high: boolean; hubPath: string };
 export type ApproveData = {
-  can: { invoices: boolean; pos: boolean; crewExpenses: boolean; expenses: boolean; leave: boolean; times: boolean };
+  can: { invoices: boolean; pos: boolean; crewExpenses: boolean; expenses: boolean; leave: boolean; times: boolean; recruitment?: boolean; costers?: boolean; hs?: boolean };
   invoices: InvoiceItem[]; pos: PoItem[]; crewExpenses: CrewExpenseItem[]; expenses: ExpenseItem[]; leave: LeaveItem[]; times: TimesItem[];
+  jobs?: JobItem[]; offers?: OfferItem[]; costers?: CosterItem[]; hs?: HsSignItem[];
 };
 
 export type Booking = { id: number; name: string; status: string; first: string | null; last: string | null; where: string | null; open: number; answers: number; booked: number; roles: number };

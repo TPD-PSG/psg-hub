@@ -225,12 +225,13 @@ export function Toggle({ label, sub, value, onChange, disabled }: { label: strin
 /** Choose one of a few options. */
 export function Segments<V extends string>({ value, options, onChange }: { value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
   return (
-    <View style={{ flexDirection: "row", borderWidth: 1, borderColor: t.border }}>
+    // More than four wrap onto a second row (four to a row) rather than squashing
+    <View style={{ flexDirection: "row", flexWrap: "wrap", borderWidth: 1, borderColor: t.border }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            style={{ flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", backgroundColor: on ? t.primary : t.panel }}>
+            style={{ flexGrow: 1, flexBasis: options.length > 4 ? "25%" : 0, minHeight: 44, paddingHorizontal: 4, alignItems: "center", justifyContent: "center", backgroundColor: on ? t.primary : t.panel }}>
             <Text style={{ color: on ? t.onPrimary : t.text, fontWeight: on ? "700" : "500", fontSize: 14 }}>{o.label}</Text>
           </Pressable>
         );

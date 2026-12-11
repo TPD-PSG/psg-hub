@@ -62,10 +62,22 @@ export type RaView = {
   ra: {
     id: number; ref: string; title: string; status: string; location: string | null; description: string | null; reviewDue: string | null;
     company: { name: string }; hazards: Hazard[]; assessedName: string | null; assessedAt: string | null; counterName: string | null; counterAt: string | null;
+    assessedById?: number | null; packId?: number | null;
   };
   bands: Bands;
-  me: { name: string; reader: { signedAt: string | null; position: string | null } | null };
+  me: { id?: number; name: string; admin?: boolean; edit?: boolean; reader: { signedAt: string | null; position: string | null } | null };
 };
+
+/** Stage 7j: can I countersign this risk assessment? The same rules as the Hub's sign route, so the
+ *  button only shows when it would work: signed by the assessor, not yet countersigned, not my own,
+ *  and a director (an admin) when anything is still High after controls. */
+export function canCountersign(x: RaView): { ok: boolean; high: boolean } {
+  const ra = x.ra;
+  const high = ra.hazards.some((h) => band(h.revisedLikelihood, h.revisedSeverity, x.bands)?.band === "high");
+  const ok = !!x.me.edit && !!ra.assessedAt && (ra.status === "draft" || ra.status === "current") && !(ra.counterAt && ra.status === "current")
+    && ra.assessedById != null && ra.assessedById !== x.me.id && (!high || !!x.me.admin);
+  return { ok, high };
+}
 
 export type PolicyView = {
   state: string;

@@ -20,7 +20,7 @@ export const addDays = (iso: string, n: number) => isoOf(msOf(iso) + n * DAY);
 export const isMyPlan = (p: { pmId: number | null; createdById: number | null }, me: number) => p.pmId === me || (p.pmId == null && p.createdById === me);
 
 /** What needs you, in the order it shows on Today. */
-export const NEED_ORDER = ["times", "answers", "places", "invoices", "pos", "crewExpenses", "expenses", "leave", "tasks", "signoff"] as const;
+export const NEED_ORDER = ["times", "answers", "places", "invoices", "pos", "crewExpenses", "expenses", "leave", "recruitment", "costers", "hs", "tasks", "signoff"] as const;
 export type NeedKind = (typeof NEED_ORDER)[number];
 export type Need = { kind: NeedKind; count: number; title: string; sub: string | null; to: string };
 
@@ -37,6 +37,9 @@ export function needLine(kind: NeedKind, count: number, sub: string | null = nul
     crewExpenses: [n("1 crew expense to check", "# crew expenses to check"), "/approve?tab=expenses"],
     expenses: [n("1 staff expense to approve", "# staff expenses to approve"), "/approve?tab=expenses"],
     leave: [n("1 holiday request to answer", "# holiday requests to answer"), "/approve?tab=leave"],
+    recruitment: [n("1 job or offer to approve", "# jobs and offers to approve"), "/approve?tab=recruitment"],
+    costers: [n("1 staffing coster to sign off", "# staffing costers to sign off"), "/approve?tab=costers"],
+    hs: [n("1 H&S sign-off waiting on you", "# H&S sign-offs waiting on you"), "/approve?tab=hs"],
     tasks: [n("1 task due today or late", "# tasks due today or late"), "/tasks"],
     signoff: [n("1 task to sign off", "# tasks to sign off"), "/tasks"],
   };

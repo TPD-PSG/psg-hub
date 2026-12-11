@@ -8,7 +8,7 @@ import type { Feather } from "@expo/vector-icons";
 // your tasks due today or late. Saved for no signal.
 const ICON: Record<string, keyof typeof Feather.glyphMap> = {
   times: "clock", answers: "message-circle", places: "user-plus", invoices: "file-text", pos: "shopping-cart",
-  crewExpenses: "credit-card", expenses: "credit-card", leave: "sun", tasks: "check-square", signoff: "check-circle",
+  crewExpenses: "credit-card", expenses: "credit-card", leave: "sun", recruitment: "briefcase", costers: "users", hs: "shield", tasks: "check-square", signoff: "check-circle",
 };
 
 export function StaffToday() {

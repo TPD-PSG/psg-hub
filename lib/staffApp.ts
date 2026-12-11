@@ -17,6 +17,7 @@ import { notify } from "@/lib/clientPortal";
 import { readPlan } from "@/lib/crewPlanCore";
 import { BUSY, FILLS, datesOf, places, readIds, type PickStatus } from "@/lib/crewPickCore";
 import { addDays, dueWords, needLine, weekDays, NEED_ORDER, type Need } from "@/lib/staffAppCore";
+import { moreApprovals } from "@/lib/staffApprove";
 
 export type Viewer = {
   id: number; role: string; name: string | null;
@@ -86,6 +87,7 @@ export async function approveLists(v: Viewer) {
     prisma.leaveRequest.findMany({ where: { status: "pending", userId: { not: v.id } }, include: { user: { select: { id: true, name: true } } }, orderBy: { startDate: "asc" }, take: 200 }),
     prisma.crewPlan.findMany({ where: myPlansWhere(v), select: { id: true, name: true, content: true }, orderBy: { updatedAt: "desc" }, take: 60 }),
   ]);
+  const more = await moreApprovals(v); // stage 7j: recruitment, staffing costers, H&S sign-offs
 
   // Holiday requests I decide (my named people; admins: anyone's)
   const leave = [];
@@ -105,7 +107,8 @@ export async function approveLists(v: Viewer) {
   }
 
   return {
-    can: { invoices: v.invoices, pos: v.pos, crewExpenses: v.crewExpenses, expenses: v.expenses, leave: leave.length > 0 || v.role === "admin" || (await prisma.user.count({ where: { leaveApproverId: v.id } })) > 0, times: v.crew },
+    can: { invoices: v.invoices, pos: v.pos, crewExpenses: v.crewExpenses, expenses: v.expenses, leave: leave.length > 0 || v.role === "admin" || (await prisma.user.count({ where: { leaveApproverId: v.id } })) > 0, times: v.crew, ...more.can },
+    jobs: more.jobs, offers: more.offers, costers: more.costers, hs: more.hs,
     invoices: invoices.map(r => ({
       id: r.id, party: r.party, reference: r.reference, forWhat: r.forWhat ?? r.description, gross: r2(r.netAmount + r.vatAmount), net: r.netAmount,
       dueDate: iso(r.dueDate), note: r.approvalNote, file: r.emailedInvoice?.name ?? r.fileName ?? null,
@@ -247,6 +250,7 @@ export async function needs(v: Viewer) {
     places: b.bookings.filter(x => x.status !== "quote" && (!x.last || x.last >= today) && (!x.first || x.first <= addDays(today, 14))).reduce((n, x) => n + x.open, 0),
     invoices: a.invoices.length, pos: a.pos.length, crewExpenses: a.crewExpenses.length, expenses: a.expenses.length, leave: a.leave.length,
     tasks: t.mine.filter(x => x.dueWords).length, signoff: t.signoff.length,
+    recruitment: a.jobs.length + a.offers.length, costers: a.costers.length, hs: a.hs.length,
   };
   const list = NEED_ORDER.map(k => needLine(k, counts[k])).filter((x): x is Need => !!x);
   return { today, needs: list, todayCrew: b.todayCrew, tasksToday: t.mine.filter(x => x.dueWords).slice(0, 5) };

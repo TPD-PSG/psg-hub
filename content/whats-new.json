@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-same-columns",
+  "shippedAt": "2026-12-13T13:45:00Z",
+  "area": "productions",
+  "title": "Production schedules: the same crew columns on every page",
+  "summary": "Production schedule PDFs and Excel files now show the same crew columns on every day: every role with a number on any day of the schedule. A one-day PDF uses the same columns as the whole schedule, so the pages line up.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "production-schedules-drag-columns",
   "shippedAt": "2026-12-13T12:45:00Z",
   "area": "productions",

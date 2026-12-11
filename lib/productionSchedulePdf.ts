@@ -1,6 +1,7 @@
 // Production schedule PDF and Excel (11 Dec 2026): a page (or tab) per day, laid out like PSG's own
 // spreadsheet schedules: the show, venue, version and PM, the standing notes, then the day's rows
-// with crew numbers under their groups. A day only shows the roles with numbers on it. People on
+// with crew numbers under their groups. Every day shows the same roles: those with a number on
+// any day of the schedule (Toby, 11 Dec). People on
 // and hours stay on screen only (Toby, 11 Dec). Made in the
 // browser, then downloaded or handed to the server to email.
 import ExcelJS from "exceljs";
@@ -19,6 +20,11 @@ const tabName = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString
 const notesOf = (s: ScheduleForExport) => (s.headerNotes ?? "").split("\n").map(l => l.trim()).filter(Boolean);
 const NAVY: [number, number, number] = [10, 25, 65];
 
+/** The roles every page or tab shows: any with a number on any day of the schedule. */
+export function exportColumns(s: Pick<ScheduleForExport, "columns" | "days">) {
+  return usedColumns(s.days.flatMap(d => (d.noCalls ? [] : d.rows)), s.columns);
+}
+
 /** Groups in column order, with how many columns each spans. */
 function spans(cols: ScheduleColumn[]) {
   const out: { group: string; span: number }[] = [];
@@ -34,6 +40,7 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
   const title = `Production schedule V${s.version}`;
   const doc = basePDF(title, undefined, logo, prodLogo ?? undefined) as WithAutoTable;
   const notes = notesOf(s);
+  const scheduleCols = exportColumns(s);
   s.days.forEach((day, n) => {
     if (n > 0) { doc.addPage(); drawHeaderBar(doc, title, logo, prodLogo ?? undefined); }
     // The show on the left, the standing notes on the right
@@ -61,7 +68,7 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
       return;
     }
 
-    const cols = usedColumns(day.rows, s.columns);
+    const cols = scheduleCols;
     const countW = cols.length ? Math.min(14, Math.max(5.5, (277 - 14 - 55 - 35) / cols.length)) : 9;
     const head = cols.length
       ? [
@@ -125,12 +132,13 @@ export async function downloadScheduleXLSX(productionName: string, s: ScheduleFo
     .forEach((r, i) => { if (r.length) { info.getCell(i + 3, 2).value = r[0]; info.getCell(i + 3, 2).font = { bold: true, name: "Arial" }; info.getCell(i + 3, 3).value = r[1]; } });
 
   const used = new Set<string>();
+  const scheduleCols = exportColumns(s);
   for (const day of s.days) {
     let name = tabName(day.date).slice(0, 31);
     for (let i = 2; used.has(name); i++) name = `${tabName(day.date)} (${i})`.slice(0, 31);
     used.add(name);
     const ws = wb.addWorksheet(name, { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
-    const cols = day.noCalls ? [] : usedColumns(day.rows, s.columns);
+    const cols = day.noCalls ? [] : scheduleCols;
     const last = 3 + cols.length + 1; // B time, C action, then roles, then notes
     ws.getColumn(1).width = 3; ws.getColumn(2).width = 22; ws.getColumn(3).width = 60;
     cols.forEach((_, i) => { ws.getColumn(4 + i).width = 7; });

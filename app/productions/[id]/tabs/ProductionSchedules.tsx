@@ -166,9 +166,10 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
 
   async function download(kind: "pdf" | "xlsx", onlyDay?: number) {
     if (!active) return;
-    const s = { ...active, days: onlyDay ? active.days.filter(d => d.id === onlyDay) : active.days };
     try {
       const m = await import("@/lib/productionSchedulePdf");
+      // One day still shows the whole schedule's roles, so every page matches
+      const s = { ...active, columns: m.exportColumns(active), days: onlyDay ? active.days.filter(d => d.id === onlyDay) : active.days };
       if (kind === "pdf") await m.downloadSchedulePDF(prod.name, s, prod.logoUrl);
       else await m.downloadScheduleXLSX(prod.name, s);
     } catch { alertDialog("Couldn't make the file. Try again."); }
@@ -587,7 +588,7 @@ function ColumnsEditor({ cols: raw, setCols: setRaw, used, onCancel, onSave }: {
   return (
     <Modal title="Crew columns" onClose={onCancel}>
       <form onSubmit={e => { e.preventDefault(); onSave(cols.filter(c => c.label.trim())); }} className="space-y-3">
-        <p className="text-xs" style={muted}>These are the roles across the top of every day of this schedule. Other schedules on the show keep their own. Drag a role by <span aria-hidden>⠿</span> to move it; dropped among another group&apos;s roles, it joins that group. Columns with no numbers on a day are left off that day&apos;s PDF.</p>
+        <p className="text-xs" style={muted}>These are the roles across the top of every day of this schedule. Other schedules on the show keep their own. Drag a role by <span aria-hidden>⠿</span> to move it; dropped among another group&apos;s roles, it joins that group. Downloads show every role with a number on any day of the schedule, the same on every page.</p>
         <div className="max-h-[55vh] overflow-y-auto pr-1">
           {cols.map((c, i) => (
             <Fragment key={c.id}>

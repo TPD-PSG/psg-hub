@@ -31,6 +31,7 @@ import { findRequests } from "@/lib/marketingReviewRequests";
 import { runCompetitors, thisWeek } from "@/lib/marketingCompetitors";
 import { runAwardReminders } from "@/lib/marketingAwards";
 import { checkSwitchOver } from "@/lib/marketingSwitch";
+import { thursdayOffers } from "@/lib/rentalOffers";
 import { settledWeek } from "@/lib/marketingSeoCore";
 import type { NotifyKind } from "@/lib/notifyKinds";
 
@@ -509,6 +510,9 @@ async function runDaily(req: NextRequest): Promise<Response> {
   // everything up to Thursday night), then the approvers are emailed. Saturday and Sunday catch up
   // if Friday's run was missed. Drafting takes a while, so it carries on after this job replies.
   // Direct posting (stage 1e): connections that have run out show as "Needs reconnecting"
+  // Rentals weekly offers (rentals website stage 4, 11 Dec 2026): on Thursdays each rentals space gets a
+  // draft offer for the next 4 weeks from Friday, filled with the quiet kit, for the office to approve
+  await section("rentals offers", async () => { await thursdayOffers(now); });
   await section("marketing connections", () => markExpiredChannels(now));
   // Stage 2a: yesterday's figures from LinkedIn and Meta, then the weekly summary (Mondays) and the
   // monthly report (the 1st), emailed to the people set on Marketing › Reports

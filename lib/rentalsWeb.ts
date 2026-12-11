@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { ownedFor, hiresAround } from "@/lib/rentalAccess";
 import { availability, hireNumberPrefix, nextHireNumber } from "@/lib/rentals";
 import { tellRentalStaff } from "@/lib/rentalClients";
+import { liveOffers } from "@/lib/rentalOffers";
+import { offerPctFor, offerPrice, showingOffer, ukToday } from "@/lib/rentalOffersCore";
 import { WEB_DELIVERY, basketTitle, boxLines, guideBasis, guidePrice, isNewKit, uniqueSlug, webHireDays, type WebBasket } from "@/lib/rentalsWebCore";
 
 /** The rentals space the website shows: ?space=<slug>, else RENTALS_WEB_SPACE, else the first rentals space. */
@@ -30,12 +32,14 @@ export async function rentalsFeed(spaceSlug?: string | null, origin?: string) {
   const space = await webSpace(spaceSlug);
   if (!space) return { space: null, items: [] };
   const since = new Date(Date.now() - 30 * 86_400_000);
-  const [rows, owned, hired] = await Promise.all([
+  const [rows, owned, hired, offers] = await Promise.all([
     prisma.rentalProduct.findMany({ where: { entityId: space.id, archived: false, onWebsite: true }, orderBy: [{ category: "asc" }, { name: "asc" }], select: ITEM_SELECT }),
     ownedFor(space.id),
     // What everyone's hiring: kit on confirmed hires that went out in the last 30 days
     prisma.rentalHireLine.groupBy({ by: ["productId"], where: { hire: { entityId: space.id, status: { in: ["confirmed", "out", "returned"] }, outDate: { gte: since } } }, _sum: { quantity: true } }),
+    liveOffers(space.id), // weekly offers (stage 4): approved ones not over yet
   ]);
+  const today = ukToday();
   const ticked = new Set(rows.map(r => r.id));
   const popular = new Set(hired.filter(h => ticked.has(h.productId) && (h._sum.quantity ?? 0) > 0).sort((a, b) => (b._sum.quantity ?? 0) - (a._sum.quantity ?? 0)).slice(0, 8).map(h => h.productId));
   const now = new Date(), base = hubBase(origin);
@@ -45,8 +49,12 @@ export async function rentalsFeed(spaceSlug?: string | null, origin?: string) {
     photo: r.photoKey || r.photoData ? `${base}/api/rentals-web/photo/${r.webSlug}?v=${(r.photoAt ?? r.updatedAt).getTime()}` : null,
     dayRate: r.dayRate, weekRate: r.weekRate != null && r.weekRate > 0 ? r.weekRate : null,
     stock: owned.get(r.id) ?? 0, isNew: isNewKit(r.createdAt, now), popular: popular.has(r.id),
+    // On offer: % off for hires going out and back between from and to (the site checks the dates too, so it ends by itself)
+    offer: showingOffer(offers, r.id, today),
   }));
-  return { space: { name: space.name }, items };
+  const on = items.filter(i => i.offer);
+  const offer = on.length ? { count: on.length, maxPct: Math.max(...on.map(i => i.offer!.pct)), from: on.map(i => i.offer!.from).sort()[0], to: on.map(i => i.offer!.to).sort().reverse()[0] } : null;
+  return { space: { name: space.name }, items, offer };
 }
 export type WebItem = Awaited<ReturnType<typeof rentalsFeed>>["items"][number];
 
@@ -61,14 +69,17 @@ export async function webAvailability(from: Date, to: Date, slugs: string[] | nu
     where: { entityId: space.id, archived: false, onWebsite: true, webSlug: slugs ? { in: slugs } : { not: null } },
     select: { id: true, webSlug: true, dayRate: true, weekRate: true },
   });
-  const [owned, hires] = await Promise.all([ownedFor(space.id), hiresAround(space.id, from, to)]);
+  const [owned, hires, offers] = await Promise.all([ownedFor(space.id), hiresAround(space.id, from, to), liveOffers(space.id)]);
   const av = availability(owned, hires, from, to);
   const days = webHireDays(from, to);
   return rows.map(r => {
     const a = av.get(r.id);
     const stock = owned.get(r.id) ?? 0;
     const free = Math.max(0, a ? Math.min(...a.byDay.map(d => d.free)) : stock);
-    return { slug: r.webSlug!, stock, free, guide: guidePrice(days, r.dayRate, r.weekRate), basis: guideBasis(days, r.dayRate, r.weekRate) };
+    const guide = guidePrice(days, r.dayRate, r.weekRate);
+    // A weekly offer counts when these dates sit within its dates (stage 4)
+    const offerPct = offerPctFor(offers, r.id, from, to);
+    return { slug: r.webSlug!, stock, free, guide, basis: guideBasis(days, r.dayRate, r.weekRate), offerPct, offerGuide: guide != null && offerPct ? offerPrice(guide, offerPct) : null };
   });
 }
 
@@ -113,7 +124,14 @@ export async function createWebRequest(k: WebBasket, spaceSlug?: string | null) 
   if (missing.length) return { error: "Something in your basket is no longer on the website: remove it and send again", field: "items", status: 409 as const };
   const outDate = new Date(`${k.from}T00:00:00.000Z`), returnDate = new Date(`${k.to}T00:00:00.000Z`);
   const days = webHireDays(outDate, returnDate);
-  const lines = k.items.map((i, n) => { const p = products.find(x => x.webSlug === i.slug)!; return { p, quantity: i.quantity, sortOrder: n, guide: guidePrice(days, p.dayRate, p.weekRate) }; });
+  // Weekly offers (stage 4): kit on an approved offer these dates sit within goes on at its % off
+  const offers = await liveOffers(space.id);
+  const lines = k.items.map((i, n) => {
+    const p = products.find(x => x.webSlug === i.slug)!;
+    const pct = offerPctFor(offers, p.id, outDate, returnDate), full = guidePrice(days, p.dayRate, p.weekRate);
+    return { p, quantity: i.quantity, sortOrder: n, pct, guide: full != null ? offerPrice(full, pct) : null };
+  });
+  const offered = lines.filter(l => l.pct);
   const guideTotal = lines.reduce((a, l) => a + (l.guide ?? 0) * l.quantity, 0);
   const onRequest = lines.filter(l => l.guide == null).map(l => l.p.name);
   // What they told us goes in our notes (never on the PDF): the office decides what's on the quote
@@ -122,6 +140,7 @@ export async function createWebRequest(k: WebBasket, spaceSlug?: string | null) 
     k.show || k.venue ? `Show: ${k.show ?? "—"} · Venue: ${k.venue ?? "—"}.` : null,
     `Delivery: ${WEB_DELIVERY[k.delivery]}${k.deliveryTo ? ` to ${k.deliveryTo}` : ""}.`,
     `Guide price shown on the website: ${gbp(guideTotal)} ex VAT for ${days} day${days === 1 ? "" : "s"}${onRequest.length ? ` (price on request: ${onRequest.join(", ")})` : ""}. Check availability and set the final price.`,
+    offered.length ? `Weekly offer prices used: ${offered.map(l => `${l.p.name} ${l.pct}% off`).join(", ")}.` : null,
     k.offersOptIn ? "Ticked: send me the Friday offers." : null,
     k.notes ? `Their notes:\n${k.notes}` : null,
   ].filter(Boolean).join("\n\n");
@@ -141,7 +160,7 @@ export async function createWebRequest(k: WebBasket, spaceSlug?: string | null) 
           // The site's guide price uses full weeks then days, as hires did before the week/day switch
           rateBasis: null,
           delivery: k.delivery === "collect" ? "collection" : "delivery", deliveryTo: k.deliveryTo, notes,
-          lines: { create: lines.map(l => ({ productId: l.p.id, quantity: l.quantity, dayRate: l.p.dayRate, weekRate: l.p.weekRate, sortOrder: l.sortOrder })) },
+          lines: { create: lines.map(l => ({ productId: l.p.id, quantity: l.quantity, dayRate: l.p.dayRate, weekRate: l.p.weekRate, sortOrder: l.sortOrder, ...(l.pct ? { discountPct: l.pct, note: "Weekly offer" } : {}) })) },
         },
         select: { id: true, entityId: true, createdById: true, number: true },
       });

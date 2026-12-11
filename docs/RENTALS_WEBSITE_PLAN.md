@@ -22,7 +22,7 @@ Toby's own to-dos: docs/RENTALS_YOUR_TODO.md.
 |---|-------|-----------|---------|
 | 1 | "Show on the website" tick on kit, rentals feed, availability API | the feed returns the ticked kit with prices and availability for any dates | f4a1dba3 (pushed) |
 | 2 | Rentals pages on the PSG site | a visitor can pick dates, add kit and send a request that appears in the Hub | Hub c8bc954b + 240e0952, website 040eab2 + c44ee57 (pushed) |
-| 3 | Website baskets as draft quotes | a website basket appears as a draft quote within a minute and can be priced and sent from there | committed (not pushed): tags, Needs pricing filter, 1-working-day Overdue, Send final price (email from rentals@ + link), one-click accept confirms if kit is free (Toby, 11 Dec) |
-| 4 | Offers: Thursday auto-fill, % off, offer dates | an offer set in the Hub shows on the website for those dates only | |
+| 3 | Website baskets as draft quotes | a website basket appears as a draft quote within a minute and can be priced and sent from there | pushed 19b2760b: tags, Needs pricing filter, 1-working-day Overdue, Send final price (email from rentals@ + link), one-click accept confirms if kit is free (Toby, 11 Dec) |
+| 4 | Offers: Thursday auto-fill, % off, offer dates | an offer set in the Hub shows on the website for those dates only | committed (not pushed): Weekly offers page, Thursday draft of quiet kit (25%/40% settings), approve, offer prices on site + website quotes + "Apply offer prices" in Hub quotes |
 | 5 | The Friday email | the email goes out on a Friday after approval and quotes from it are counted | |
 | 6 | Vans already going your way (Night Run) | a booked Night Run trip appears as a cheaper delivery option | |

@@ -8,6 +8,15 @@
   "access": "staff"
  },
  {
+  "key": "rentals-weekly-offers",
+  "shippedAt": "2026-12-14T09:00:00Z",
+  "area": "quotes_crew",
+  "title": "Weekly offers: quiet kit at a % off on the website",
+  "summary": "Rentals has a new Weekly offers page. Every Thursday the Hub drafts an offer for the next 4 weeks, filled with ticked kit that's quiet then (40% off if nothing is booked all 4 weeks, 25% if it's quiet on 3 days in 4; both are settings). Add or remove kit, change the % per item or for all, change the dates, then approve it. Approved offers show on the website with the usual price struck through, on an Offers page and on the Rentals home page, for hires within the offer's dates. Website quotes arrive with the % off already on the line, and the quote builder offers to apply offer prices to your own quotes. Offers end by themselves after their last day.",
+  "link": "@rentals/offers",
+  "access": "space:rentals"
+ },
+ {
   "key": "guide-adding-freelancers-to-a-show",
   "shippedAt": "2026-12-14T08:00:00Z",
   "area": "quotes_crew",

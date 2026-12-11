@@ -945,6 +945,8 @@ model Entity {
   rentalSites         RentalSite[]
   rentalCounts        RentalCount[]
   rentalPackages      RentalPackage[]
+  rentalOffers        RentalOffer[]
+  rentalOfferSettings RentalOfferSettings?
   rentalHires         RentalHire[]
   crewRates           CrewRate[]
   staffProfiles       StaffProfile[]
@@ -4026,6 +4028,7 @@ model RentalProduct {
   units           RentalUnit[]
   packageItems    RentalPackageItem[]
   hireLines       RentalHireLine[]
+  offerItems      RentalOfferItem[] // on weekly offers (rentals website, 11 Dec 2026)
   accessories     RentalAccessory[]   @relation("AccessoryMain") // what goes out with it (5 Dec 2026)
   accessoryOf     RentalAccessory[]   @relation("AccessoryItem") // products it goes out with
   subHires        RentalSubHire[]
@@ -4065,6 +4068,50 @@ model RentalUnit {
 }
 
 // A ready-made group of products for quoting (e.g. "Small PA"): adding it to a hire adds its lines
+// Rentals website stage 4 (11 Dec 2026): weekly offers. Quiet kit at a % off for hires within the
+// offer's dates, on the website and in Hub quotes. Filled in on Thursdays, approved by the office,
+// and over by themselves after endsOn.
+model RentalOffer {
+  id           Int               @id @default(autoincrement())
+  entityId     Int
+  entity       Entity            @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  startsOn     DateTime // the first hire day the offer prices count for
+  endsOn       DateTime // the last: a hire must go out and come back within these
+  allPct       Float? // % off for every item without its own
+  status       String            @default("draft") // draft | approved
+  approvedAt   DateTime?
+  approvedById Int?
+  autoFilled   Boolean           @default(false) // made by the Thursday fill
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  items        RentalOfferItem[]
+
+  @@index([entityId, endsOn])
+}
+
+model RentalOfferItem {
+  id        Int           @id @default(autoincrement())
+  offerId   Int
+  offer     RentalOffer   @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  productId Int
+  product   RentalProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  pct       Float? // its own % off (null: the offer's % for all)
+  quietDays Int? // of the 4 weeks looked at, the days it was quiet (Thursday fill)
+
+  @@unique([offerId, productId])
+  @@index([productId])
+}
+
+// The suggested discounts for the Thursday fill (a setting per rentals space)
+model RentalOfferSettings {
+  id           Int     @id @default(autoincrement())
+  entityId     Int     @unique
+  entity       Entity  @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  quietPct     Float   @default(25) // free most of the next 4 weeks
+  veryQuietPct Float   @default(40) // free all 4 weeks
+  autoFill     Boolean @default(true)
+}
+
 model RentalPackage {
   id          Int                 @id @default(autoincrement())
   entityId    Int

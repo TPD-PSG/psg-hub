@@ -74,6 +74,22 @@ To price one, open it: the blue **From the website** box, just above the buttons
 
 When they accept, the hire is **confirmed straight away if the kit is still free**, and you get a notification. If something is now short, it stays a quote marked **Accepted** and the notification tells you what's short, so you can sub-hire or call them before confirming. Changes you make after sending don't show on their link until you send the price again.
 
+## Weekly offers
+
+**Weekly offers** (in the Rentals menu) puts quiet kit on the website at a % off for set hire dates. Offer prices count when a hire goes out on or after the offer's first day and comes back by its last.
+
+Every **Thursday** the Hub drafts an offer for the next 4 weeks, from Friday to the Thursday four weeks later. It's filled with ticked kit that's quiet then. A day counts as quiet when no more than a quarter of the item's units are booked or on quotes. Kit with nothing booked for the whole 4 weeks is suggested at 40% off; kit that's quiet on 3 days in 4 or more at 25%. You're notified when it's ready. Change the suggested discounts, or stop the Thursday draft, under **Suggested discounts** on the same page.
+
+Open the offer to check it. You can:
+- remove kit, or search for any kit and add it (kit not ticked for the website won't show there until you tick it in Kit)
+- set a % off for each item, or one **% off for all** that covers items without their own (up to 90%)
+- change the first and last days
+- press **Add the quiet kit for these dates** to top it up after changing the dates
+
+Nothing shows on the website until you press **Approve: show on the website**. Once approved, the offer shows on the Rentals pages with the usual price struck through, on its own **Offers** page and in a band on the Rentals home page. When a visitor's dates sit within the offer, their guide price and basket use the offer price, and their quote arrives in Hires with the % off already on the line (marked **Weekly offer**). The offer is over by itself after its last day. **Back to draft** takes it off the website straight away.
+
+In a quote you build yourself, if any kit is on an approved offer for the hire's dates, a yellow strip says so, with **Apply offer prices** to put the % off on those lines.
+
 ## Packages
 
 A package is a group of products you often send out together, such as "Small PA": 4 tops, a desk and 10 cables. Make one on **Packages** with **+ New package**. On a hire, **+ Add a package…** adds all its products as lines, which you can then change for that hire. Changing or deleting a package never changes hires it was already added to.

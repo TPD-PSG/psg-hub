@@ -83,6 +83,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   const [busy, setBusy] = useState(false);
   const [full, setFull] = useState<Full | null>(null); // the hire as last saved (for its PDF and invoice)
   const [finalTo, setFinalTo] = useState<string | null>(null); // where a website request's final price goes (null: its client email)
+  // Weekly offers (11 Dec 2026): kit on an approved offer these dates sit within, and its % off
+  const [offerPcts, setOfferPcts] = useState<{ key: string; pcts: Record<number, number> }>({ key: "", pcts: {} });
   const [preview, setPreview] = useState<string | null>(null);
   const [backTo, setBackTo] = useState<number | null>(null); // the version loaded into the form, not saved yet
   const [dup, setDup] = useState<{ title: string; outDate: string } | null>(null);
@@ -131,6 +133,13 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   const toPrice = data.hires.filter(h => needsPricing(h));
   const lateCount = toPrice.filter(h => pricingOverdue(h)).length;
   const row = form?.id ? data.hires.find(h => h.id === form.id) : undefined; // the open hire as listed (website request details)
+  const offerKey = form && form.kind !== "crew" && form.status === "quote" && /^\d{4}-\d{2}-\d{2}$/.test(form.outDate) && /^\d{4}-\d{2}-\d{2}$/.test(form.returnDate) ? `${form.outDate}|${form.returnDate}` : "";
+  useEffect(() => {
+    if (!offerKey) return;
+    const [out, back] = offerKey.split("|");
+    fetch(`${S}/offers/prices?out=${out}&back=${back}`).then(r => (r.ok ? r.json() : null)).then(j => j && setOfferPcts({ key: offerKey, pcts: j.pcts ?? {} })).catch(() => null);
+  }, [S, offerKey]);
+  const onOffer = offerKey && offerPcts.key === offerKey && form ? form.lines.filter(l => offerPcts.pcts[l.productId] && l.discountPct !== offerPcts.pcts[l.productId]) : [];
 
   const days = form && form.outDate && form.returnDate && form.returnDate >= form.outDate ? hireDays(form.outDate, form.returnDate) : 0;
   // Crew charges come from bookings on the hire's crew jobs (read-only here), in their job's section
@@ -533,6 +542,12 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                 <div className="sm:col-span-2"><label style={lbl} htmlFor="h-terms">Terms on the PDF</label><textarea id="h-terms" style={input} rows={3} maxLength={4000} {...set("terms")} placeholder="e.g. Kit is the hirer's responsibility from collection until it's back with us. Damage and losses are charged at replacement cost." /></div>
               </div>
             </details>
+            {onOffer.length > 0 && form && (
+              <div className="flex gap-3 flex-wrap items-center text-sm p-3" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }} aria-label="Weekly offer">
+                <span className="flex-1 min-w-[220px]">On this week&apos;s offer for these dates: {[...new Set(onOffer.map(l => l.productId))].map(id => `${products.find(p => p.id === id)?.name ?? "kit"} (${offerPcts.pcts[id]}% off)`).join(", ")}.</span>
+                <button type="button" style={btnLine} onClick={() => setForm({ ...form, lines: form.lines.map(l => (offerPcts.pcts[l.productId] ? { ...l, discountPct: offerPcts.pcts[l.productId] } : l)) })}>Apply offer prices</button>
+              </div>
+            )}
             <div><label style={lbl} htmlFor="h-notes">Notes (just for us, never on the PDF)</label><textarea id="h-notes" style={input} rows={3} maxLength={4000} {...set("notes")} /></div>
 
             {form.id && row?.source && (

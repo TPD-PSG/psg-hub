@@ -149,6 +149,53 @@ function AddToShow({ data, lib, onClose }: { data: ShowRamsPage; lib: ShowRamsPa
     </Modal>
   );
 }
+/** Tick the shows a library method statement goes into: one draft copy in each show's pack. */
+function AddMsToShows({ data, lib, onClose }: { data: ShowRamsPage; lib: ShowRamsPage["msLibrary"][number]; onClose: () => void }) {
+  const router = useRouter();
+  const packs = data.packs.filter(p => !p.archived);
+  const [picked, setPicked] = useState<number[]>(packs.length === 1 ? [packs[0].id] : []);
+  const [busy, setBusy] = useState(false);
+  const toggle = (id: number) => setPicked(x => (x.includes(id) ? x.filter(y => y !== id) : [...x, id]));
+  async function go() {
+    if (!picked.length) return alertDialog("Tick at least one show");
+    setBusy(true);
+    const ids: number[] = [];
+    for (const pack of picked) {
+      const j = await send(`/api/hs/show-packs/${pack}/methods`, "POST", { libraryIds: [lib.id] });
+      if (!j) break;
+      ids.push(...(j.ids ?? []));
+    }
+    setBusy(false);
+    if (ids.length === 1) return router.push(`/health-safety/method-statements/${ids[0]}`);
+    if (ids.length) { onClose(); router.refresh(); await alertDialog(`Copied into ${ids.length} shows. Each is a draft in its show's pack: link the show's risk assessments, then it's signed off with the pack.`); }
+  }
+  return (
+    <Modal title={`Add "${lib.title}" to shows`} onClose={onClose}>
+      <div className="space-y-3">
+        <fieldset className="m-0 p-0 border-0">
+          <legend className="text-xs font-semibold" style={muted}>Shows</legend>
+          {packs.length === 0 ? <p className="text-sm m-0 mt-1" style={muted}>No show packs yet.</p> : (
+            <>
+              <div className="flex gap-3 text-xs mt-1">
+                <button type="button" className="text-blue-300 hover:underline bg-transparent" onClick={() => setPicked(packs.map(p => p.id))}>Tick all</button>
+                <button type="button" className="text-blue-300 hover:underline bg-transparent" onClick={() => setPicked([])}>Untick all</button>
+              </div>
+              <div className="mt-1 max-h-60 overflow-y-auto space-y-1">
+                {packs.map(p => <label key={p.id} className="flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} /> {p.show}</label>)}
+              </div>
+            </>
+          )}
+        </fieldset>
+        <p className="text-xs m-0" style={muted}>One draft copy in each show ticked, numbered on from that show&apos;s last method statement. Change it for the show and link its risk assessments there.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
+          <button type="button" onClick={go} disabled={busy || !picked.length} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Copying…" : picked.length > 1 ? `Copy into ${picked.length} shows` : "Copy into the show"}</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function NewLibraryMs({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
@@ -184,6 +231,7 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
   const [newPack, setNewPack] = useState(false);
   const [newLib, setNewLib] = useState(false);
   const [newMsLib, setNewMsLib] = useState(false);
+  const [addingMs, setAddingMs] = useState<ShowRamsPage["msLibrary"][number] | null>(null);
   const [importing, setImporting] = useState(false);
   const router = useRouter();
   const [adding, setAdding] = useState<ShowRamsPage["library"][number] | null>(null);
@@ -260,8 +308,13 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
               <ul className="m-0 p-0 list-none">
                 {data.msLibrary.map(l => (
                   <li key={l.id} className="py-1.5 border-t first:border-t-0 text-sm" style={{ borderColor: "var(--psg-card-border)" }}>
-                    <Link href={`/health-safety/method-statements/library/${l.id}`} className="text-white hover:underline">{l.title}</Link>
-                    {(l.phases || l.summary) && <span className="block text-xs" style={muted}>{[l.phases, l.summary].filter(Boolean).join(" · ")}</span>}
+                    <div className="flex items-start gap-2">
+                      <div className="mr-auto min-w-0">
+                        <Link href={`/health-safety/method-statements/library/${l.id}`} className="text-white hover:underline">{l.title}</Link>
+                        {(l.phases || l.summary) && <span className="block text-xs" style={muted}>{[l.phases, l.summary].filter(Boolean).join(" · ")}</span>}
+                      </div>
+                      <button type="button" onClick={() => setAddingMs(l)} className="px-2 py-0.5 text-xs font-bold whitespace-nowrap" style={outline}>Add to shows</button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -290,6 +343,7 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
       {newPack && <NewPack data={data} onClose={() => setNewPack(false)} />}
       {newLib && <NewLibraryRa onClose={() => setNewLib(false)} />}
       {newMsLib && <NewLibraryMs onClose={() => setNewMsLib(false)} />}
+      {addingMs && <AddMsToShows data={data} lib={addingMs} onClose={() => setAddingMs(null)} />}
       {importing && <RaImportExcel target="library" onClose={() => setImporting(false)} onDone={() => router.refresh()} />}
       {adding && <AddToShow data={data} lib={adding} onClose={() => setAdding(null)} />}
     </div>

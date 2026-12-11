@@ -1,5 +1,14 @@
 [
  {
+  "key": "hs-ms-several-shows",
+  "shippedAt": "2026-12-13T09:45:00Z",
+  "area": "hub",
+  "title": "Health & Safety: add a library method statement to several shows at once",
+  "summary": "On Show RAMS and CPPs, each method statement in the library has an \"Add to shows\" button. Tick every show it's for and each gets its own draft copy, numbered on from that show's last method statement.",
+  "link": "/health-safety/show-rams",
+  "access": "staff"
+ },
+ {
   "key": "hs-ra-several-phases",
   "shippedAt": "2026-12-13T09:30:00Z",
   "area": "hub",

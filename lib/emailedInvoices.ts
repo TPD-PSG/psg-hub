@@ -46,7 +46,8 @@ export async function poOptions(): Promise<PoOption[]> {
     select: {
       id: true, number: true, status: true, jobId: true, supplierName: true, supplier: { select: { name: true } },
       job: { select: { number: true, title: true } }, lines: { select: { quantity: true, unitCost: true } },
-      emailedInvoices: { where: { status: "filed" }, select: { net: true, gross: true, vat: true } },
+      // the expense part (crew expense claims paid on it) isn't on the PO: labour only (11 Dec 2026)
+      emailedInvoices: { where: { status: "filed" }, select: { net: true, gross: true, vat: true, crewExpenses: { select: { amount: true } } } },
     },
     orderBy: { id: "desc" }, take: 1500,
   });
@@ -55,7 +56,7 @@ export async function poOptions(): Promise<PoOption[]> {
     id: p.id, number: p.number, status: p.status, jobId: p.jobId, jobLabel: p.job ? `${p.job.number} ${p.job.title}` : null,
     supplier: p.supplier?.name ?? p.supplierName ?? null,
     total: r2(p.lines.reduce((a, l) => a + l.quantity * l.unitCost, 0)),
-    invoiced: r2(p.emailedInvoices.reduce((a, i) => a + (i.net ?? (i.gross != null ? i.gross - (i.vat ?? 0) : 0)), 0)),
+    invoiced: r2(p.emailedInvoices.reduce((a, i) => a + (i.net ?? (i.gross != null ? i.gross - (i.vat ?? 0) : 0)) - i.crewExpenses.reduce((x, c) => x + c.amount, 0), 0)),
   }));
 }
 
@@ -80,7 +81,8 @@ export type Booking = {
   expenses: { approved: number; waiting: number } | null;
 };
 /** A freelancer's bookings PSG pays for, from four months back to a month ahead, latest first. */
-export async function crewBookings(crewId: number): Promise<Booking[]> {
+/** `invoiceId`: claims already marked as paid on this invoice still count in its check (11 Dec 2026). */
+export async function crewBookings(crewId: number, invoiceId?: number | null): Promise<Booking[]> {
   const from = new Date(Date.now() - 122 * 86400e3), to = new Date(Date.now() + 31 * 86400e3);
   const [offers, places] = await Promise.all([
     prisma.crewOffer.findMany({
@@ -96,7 +98,7 @@ export async function crewBookings(crewId: number): Promise<Booking[]> {
     }),
   ]);
   const claims = offers.length ? await prisma.crewExpense.findMany({
-    where: { crewId, offerId: { in: offers.map(o => o.id) }, crewInvoiceId: null, status: { in: ["approved", "submitted"] } },
+    where: { crewId, offerId: { in: offers.map(o => o.id) }, OR: [{ crewInvoiceId: null }, ...(invoiceId ? [{ crewInvoiceId: invoiceId }] : [])], status: { in: ["approved", "submitted"] } },
     select: { offerId: true, status: true, amount: true },
   }) : [];
   const claimsFor = (offerId: number) => {

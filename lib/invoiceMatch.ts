@@ -106,19 +106,53 @@ const factsSchema = {
   showName: nullable("string", "A show, production, event or venue the invoice names"),
 };
 
-/** Just read the invoice (emailed invoices, 5 Dec 2026): the cheaper model, no budget picks. Throws ClaudeOutputError when it can't. */
-export async function readInvoiceFacts(file: { base64: string; mime: string }): Promise<InvoiceFacts> {
-  const doc = file.mime === "application/pdf"
+// Freelancer invoices (11 Dec 2026): the expense lines it lists, as written
+const expensesSchema = {
+  type: "array",
+  description: "Each line on the invoice that is an expense being passed on (train or other fares, mileage, parking, taxis, fuel, tolls, meals, accommodation and the like), not the work itself (days, hours, fees). Empty if there are none.",
+  items: objectSchema({
+    kind: { type: "string", enum: ["train", "mileage", "other"], description: "train for train fares; mileage for miles driven in their own vehicle; other for everything else" },
+    description: { type: "string", description: "The line as the invoice describes it, e.g. 'Train Leeds to London' or 'Parking, Birmingham Rep'" },
+    date: nullable("string", "YYYY-MM-DD, if the line gives one"),
+    fromPlace: nullable("string", "Journeys: where from, if given"),
+    toPlace: nullable("string", "Journeys: where to, if given"),
+    miles: nullable("number", "Mileage: the number of miles charged on the line"),
+    amount: nullable("number", "What the line charges, before VAT"),
+  }),
+};
+const SUPPLIER_INVOICE_SYSTEM = "You read supplier invoices for Production Solutions Group (PSG). Read only what the invoice shows; use null for anything it doesn't. Never invent a figure, reference or name. If this isn't an invoice at all (a statement, remittance, quote or marketing), return null for everything.";
+
+function docBlock(file: { base64: string; mime: string }) {
+  return file.mime === "application/pdf"
     ? pdfBlock(file.base64)
     : { type: "image" as const, source: { type: "base64" as const, media_type: file.mime as "image/jpeg" | "image/png" | "image/gif" | "image/webp", data: file.base64 } };
-  return extractJson<InvoiceFacts>({
+}
+
+/** Just read the invoice (emailed invoices, 5 Dec 2026): the cheaper model, no budget picks. With
+ *  `withExpenses` (freelancer invoices, 11 Dec 2026) it also lists the expense lines, in the same read.
+ *  Throws ClaudeOutputError when it can't. */
+export async function readInvoiceFacts(file: { base64: string; mime: string }, opts: { withExpenses?: boolean } = {}): Promise<InvoiceFacts & { expenses?: unknown }> {
+  return extractJson<InvoiceFacts & { expenses?: unknown }>({
     feature: "invoice-email",
     model: "claude-haiku-5-5",
-    maxTokens: 2000,
-    system: "You read supplier invoices for Production Solutions Group (PSG). Read only what the invoice shows; use null for anything it doesn't. Never invent a figure, reference or name. If this isn't an invoice at all (a statement, remittance, quote or marketing), return null for everything.",
-    content: [doc, { type: "text", text: "Read this supplier invoice." }],
-    schema: objectSchema(factsSchema),
+    maxTokens: opts.withExpenses ? 4000 : 2000,
+    system: SUPPLIER_INVOICE_SYSTEM,
+    content: [docBlock(file), { type: "text", text: opts.withExpenses ? "Read this freelancer's invoice, and list any expense lines on it." : "Read this supplier invoice." }],
+    schema: objectSchema(opts.withExpenses ? { ...factsSchema, expenses: expensesSchema } : factsSchema),
   });
+}
+
+/** Just the expense lines (for an invoice that came in before they were read). Throws ClaudeOutputError when it can't. */
+export async function readInvoiceExpenses(file: { base64: string; mime: string }): Promise<unknown> {
+  const r = await extractJson<{ expenses: unknown }>({
+    feature: "invoice-email",
+    model: "claude-haiku-5-5",
+    maxTokens: 3000,
+    system: SUPPLIER_INVOICE_SYSTEM,
+    content: [docBlock(file), { type: "text", text: "List the expense lines on this freelancer's invoice." }],
+    schema: objectSchema({ expenses: expensesSchema }),
+  });
+  return r.expenses;
 }
 
 /** Claude reads the invoice and picks from the budget lines given. Throws ClaudeOutputError when it can't. */

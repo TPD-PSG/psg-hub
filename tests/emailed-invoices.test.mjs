@@ -40,7 +40,7 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     ok(!picks.some(p => p.id === 4), "a cancelled PO is never offered");
     ok(R.jobNumberIn(null, "Re: J 2026/41 lights") === "J-2026-041" && R.jobNumberIn("no job here") === null, "a job number on the invoice is spotted");
     ok(R.jobNumberIn("Ref PM-26-4821") === "PM-26-4821" && R.jobNumberIn(null, "tws 26 2614 timber") === "TWS-26-2614" && R.jobNumberIn("NR-26-1050") === "NR-26-1050" && R.jobNumberIn("J-2026-412") === "J-2026-412", "new job numbers are spotted too, and the older style still is");
-    ok(R.suggestFileAs("project", { crew: true, job: true, po: true }) === "freelancer", "project.invoices@: someone on the crew list is a freelancer");
+    ok(R.suggestFileAs("project", { crew: true, job: true, po: true }) === "po" && R.suggestFileAs("project", { crew: true, job: true, po: false }) === "freelancer", "project.invoices@: our PO number on it goes on the PO (a freelancer's too); else someone on the crew list is a freelancer");
     ok(R.suggestFileAs("project", { crew: false, job: true, po: true }) === "po" && R.suggestFileAs("project", { crew: false, job: true, po: false }) === "job", "then a PO, then a job number");
     ok(R.suggestFileAs("project", { crew: false, job: false, po: false }) === "budget" && R.suggestFileAs("finance", { crew: true, job: true, po: true }) === "overhead", "else a show budget; other mailboxes keep their own");
     ok(R.expectedPay({ payRate: 200, payUnit: "day" }) === 200 && R.expectedPay({ payRate: 20, payUnit: "hour", hours: 10 }) === 200 && R.expectedPay({ payRate: 150, payUnit: "job" }) === 150, "a crew job's pay by day, hour or job");

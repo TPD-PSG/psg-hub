@@ -42,7 +42,7 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
       select: {
         id: true, number: true, supplierName: true, entityId: true, approvedAt: true, orderedAt: true, deliveredAt: true, createdAt: true,
         supplier: { select: { name: true } }, lines: { select: { quantity: true, unitCost: true } },
-        emailedInvoices: { where: { status: "filed" }, select: { net: true, gross: true, vat: true } },
+        emailedInvoices: { where: { status: "filed" }, select: { net: true, gross: true, vat: true, crewExpenses: { select: { amount: true } } } },
       },
     }),
     prisma.expense.findMany({
@@ -84,7 +84,8 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
   }
   for (const p of pos) {
     const net = p.lines.reduce((a, l) => a + l.quantity * l.unitCost, 0);
-    const invoicedNet = p.emailedInvoices.reduce((a, e) => a + (e.net ?? (e.gross != null ? e.gross - (e.vat ?? 0) : 0)), 0);
+    // labour only: a freelancer's expenses on the invoice aren't part of the PO (11 Dec 2026)
+    const invoicedNet = p.emailedInvoices.reduce((a, e) => a + (e.net ?? (e.gross != null ? e.gross - (e.vat ?? 0) : 0)) - e.crewExpenses.reduce((x, c) => x + c.amount, 0), 0);
     const left = net - invoicedNet;
     if (left <= 0.004) continue;
     const date = expectedOn(null, p.deliveredAt ?? p.orderedAt ?? p.approvedAt ?? p.createdAt, 30);

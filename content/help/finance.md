@@ -42,6 +42,16 @@ The rentals team flags what needs invoicing or paying here, instead of doing it 
 
 Do each one in Sage. Then type the Sage invoice number or payment reference (if you want to) and choose **Mark invoiced** or **Mark paid**. The rentals team sees it's done, with your reference. **Done** shows what's been dealt with; **Open it again** puts one back on the list. If the rentals team changes a hire after flagging it, the amount here is brought up to date until you mark it done. You only see flags for companies you can see.
 
+## Freelancer invoices by email: labour and expenses
+
+Freelancers' invoices sent to project.invoices@ are read as they arrive, including any **expense lines** on them (train fares, mileage, parking and so on).
+
+1. Open the invoice in **Emailed invoices**. With **Purchase order** or **Freelancer** chosen, **Expenses on this invoice** lists each line and what we pay for it. Mileage is paid at the Hub's rate (55p a mile), and if the invoice charges something else the difference is shown.
+2. File it on their PO (or their booking) as usual. The **labour stays on the PO**: the PO's "invoiced so far" counts the invoice less its expenses.
+3. The **expenses go to Crew expenses**, waiting to be checked, marked as paid on this invoice, with the invoice as the receipt. A line that matches a claim they'd already sent is linked to that claim, not added twice.
+
+Invoices that came in before expense lines were read have a **Read the expense lines** button.
+
 ## Production Expenses
 
 This tab gathers spend on productions that may need recharging to the client:

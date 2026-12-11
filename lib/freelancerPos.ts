@@ -41,9 +41,12 @@ export async function supplierFor(crewId: number, note: string) {
 
 /** What's been invoiced against each PO (purchase invoices not voided). */
 async function invoicedOn(poIds: number[]) {
-  const rows = poIds.length ? await prisma.companyInvoice.findMany({ where: { purchaseOrderId: { in: poIds }, type: "purchase", status: { not: "void" } }, select: { purchaseOrderId: true, netAmount: true } }) : [];
+  const rows = poIds.length ? await prisma.companyInvoice.findMany({ where: { purchaseOrderId: { in: poIds }, type: "purchase", status: { not: "void" } }, select: { id: true, purchaseOrderId: true, netAmount: true } }) : [];
   const m = new Map<number, number>();
-  for (const r of rows) m.set(r.purchaseOrderId!, r2((m.get(r.purchaseOrderId!) ?? 0) + r.netAmount));
+  // Labour only (11 Dec 2026): expenses on an emailed invoice went to Crew expenses, not the PO
+  const emailed = rows.length ? await prisma.emailedInvoice.findMany({ where: { companyInvoiceId: { in: rows.map(r => r.id) } }, select: { companyInvoiceId: true, crewExpenses: { select: { amount: true } } } }) : [];
+  const exp = new Map(emailed.map(e => [e.companyInvoiceId!, e.crewExpenses.reduce((a, c) => a + c.amount, 0)]));
+  for (const r of rows) m.set(r.purchaseOrderId!, r2((m.get(r.purchaseOrderId!) ?? 0) + r.netAmount - (exp.get(r.id) ?? 0)));
   return m;
 }
 

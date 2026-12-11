@@ -12,7 +12,7 @@ export const MAILBOXES: { key: MailboxKey; env: string; label: string; fileAs: F
   { key: "project", env: "PROJECT_INVOICES_MAILBOX", label: "Projects (project.invoices@)", fileAs: "budget" },
   { key: "workshop", env: "WORKSHOP_INVOICES_MAILBOX", label: "Workshop (workshop.invoices@)", fileAs: "po" },
 ];
-export const FILE_AS_LABEL: Record<FileAs, string> = { overhead: "Company overhead", budget: "Show budget", po: "Workshop PO", job: "Job costs", freelancer: "Freelancer" };
+export const FILE_AS_LABEL: Record<FileAs, string> = { overhead: "Company overhead", budget: "Show budget", po: "Purchase order", job: "Job costs", freelancer: "Freelancer" };
 export const isMailbox = (s: unknown): s is MailboxKey => MAILBOXES.some(m => m.key === s);
 export const isFileAs = (s: unknown): s is FileAs => typeof s === "string" && s in FILE_AS_LABEL;
 export const defaultFileAs = (m: string): FileAs => MAILBOXES.find(x => x.key === m)?.fileAs ?? "overhead";
@@ -90,8 +90,9 @@ export function jobNumberIn(...texts: (string | null | undefined)[]): string | n
  *  number or one of our POs on it, else a show budget. The others keep their mailbox's default. */
 export function suggestFileAs(mailbox: string, seen: { crew: boolean; job: boolean; po: boolean }): FileAs {
   if (mailbox !== "project") return defaultFileAs(mailbox);
-  if (seen.crew) return "freelancer";
+  // The PO number on it is one of ours (a freelancer's own PO too): the labour goes on the PO (11 Dec 2026)
   if (seen.po) return "po";
+  if (seen.crew) return "freelancer";
   if (seen.job) return "job";
   return "budget";
 }

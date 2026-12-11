@@ -1,5 +1,12 @@
 [
  {
+  "key": "freelancer-invoice-expenses",
+  "shippedAt": "2026-12-14T22:00:00Z",
+  "area": "business",
+  "title": "Freelancer invoices: labour on the PO, expenses to Crew expenses",
+  "summary": "Freelancers' emailed invoices are now read for their expense lines too (train fares, mileage, parking and so on). In Emailed invoices, Expenses on this invoice lists them, with mileage at the Hub's 55p a mile and any difference from what the invoice charged. When you file the invoice on their PO or booking, the labour stays on the PO (its invoiced-so-far counts the invoice less its expenses) and each expense goes to Crew expenses, waiting to be checked, marked as paid on that invoice with the invoice as the receipt. A line that matches a claim they'd already sent is linked to it, not added twice. Older invoices have a Read the expense lines button."
+ },
+ {
   "key": "rentals-vans",
   "shippedAt": "2026-12-14T21:00:00Z",
   "area": "quotes_crew",

@@ -6,6 +6,8 @@ import { toDate } from "@/lib/parse";
 import { resolveParty } from "@/lib/invoiceParties";
 import { INVOICE_SELECT, invoiceOut, poOptions, requireFinanceStaff, findCrew, crewBookings } from "@/lib/emailedInvoices";
 import { normPo, rankPos, netOf, jobNumberIn, suggestFileAs } from "@/lib/invoiceInbox";
+import { linePay, parseLines } from "@/lib/invoiceExpensesCore";
+import { expenseRates } from "@/lib/crewExpenses";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -17,7 +19,7 @@ export async function GET(_: NextRequest, ctx: Ctx) {
   const id = await idOf(ctx);
   const inv = id ? await prisma.emailedInvoice.findUnique({ where: { id }, select: INVOICE_SELECT }) : null;
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const extra = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: { crewId: true } });
+  const extra = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: { crewId: true, expenseLines: true } });
   const [pos, jobs, crewList, matched] = await Promise.all([
     poOptions(),
     prisma.job.findMany({ where: { status: "active" }, select: { id: true, number: true, title: true }, orderBy: { id: "desc" }, take: 400 }),
@@ -39,11 +41,22 @@ export async function GET(_: NextRequest, ctx: Ctx) {
     suggestedAs: suggestFileAs(inv.mailbox, { crew: !!matched, job: !!jobSeen, po: suggestedPos[0]?.why === "PO number on the invoice" }),
     suggestedJobId: jobSeen?.id ?? null,
     supplierNominal,
-    crew: matched, bookings: matched ? await crewBookings(matched.id) : [], crewList,
+    crew: matched, bookings: matched ? await crewBookings(matched.id, inv.id) : [], crewList,
     suggestedPos,
+    // Freelancer invoices: the expense lines read from it, each with what PSG pays (mileage at the Hub's rate)
+    expenses: inv.mailbox === "project" ? await expensesOut(extra.expenseLines) : null,
     pos: pos.filter(p => p.status !== "delivered" || p.total - p.invoiced > 0.01).slice(0, 600),
     jobs,
   });
+}
+
+async function expensesOut(json: string | null) {
+  const lines = parseLines(json);
+  const { mileRate } = await expenseRates();
+  return {
+    read: lines != null, canRead: !!process.env.ANTHROPIC_API_KEY, mileRate,
+    lines: (lines ?? []).map(l => ({ ...l, ...linePay(l, mileRate) })),
+  };
 }
 
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) || null : null);

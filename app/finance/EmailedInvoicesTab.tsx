@@ -23,7 +23,11 @@ type CrewOpt = { id: number; name: string; email: string | null };
 type Detail = {
   invoice: Inv; suggestedAs: FileAs; suggestedJobId: number | null; supplierNominal?: string | null; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[];
   crew: CrewOpt | null; bookings: Booking[]; crewList: CrewOpt[];
+  expenses: InvExpenses | null;
 };
+// Freelancer invoices (11 Dec 2026): the expense lines read from it
+type InvExpenseLine = { kind: "train" | "mileage" | "other"; description: string; date: string | null; miles: number | null; amount: number | null; pay: number | null; differs: number | null; addedId?: number | null };
+type InvExpenses = { read: boolean; canRead: boolean; mileRate: number; lines: InvExpenseLine[] };
 // Which choices each mailbox offers, most likely first
 const CHOICES: Record<MailboxKey, FileAs[]> = { finance: ["overhead", "po", "job", "budget"], project: ["budget", "job", "freelancer", "po", "overhead"], workshop: ["po", "job", "overhead", "budget"] };
 type Fields = { supplier: string; invoiceNumber: string; poNumber: string; issueDate: string; dueDate: string; net: string; vat: string; gross: string; summary: string };
@@ -269,10 +273,12 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
     return (d?.pos ?? []).filter(p => !sugg.has(p.id) && (!w.length || w.every(x => `${p.number} ${p.supplier ?? ""} ${p.jobLabel ?? ""}`.toLowerCase().includes(x)))).slice(0, 50);
   }, [d, poSearch]);
   const booking = bookings.find(x => x.key === bookingKey) ?? null;
+  // Expense lines read from the invoice that aren't claims yet: they're part of what the invoice should come to
+  const readExp = (d?.expenses?.lines ?? []).filter(l => !l.addedId).reduce((a, l) => a + (l.pay ?? 0), 0);
   async function pickCrew(id: number | null) {
     setCrewId(id); setBookings([]); setBookingKey(null);
     if (!id) return;
-    const r = await fetch(`/api/emailed-invoices/crew-bookings?crewId=${id}`).catch(() => null);
+    const r = await fetch(`/api/emailed-invoices/crew-bookings?crewId=${id}&invoiceId=${d?.invoice.id ?? ""}`).catch(() => null);
     const j = r?.ok ? await r.json() : null;
     if (j) { setBookings(j.bookings); setBookingKey(j.bookings.length === 1 ? j.bookings[0].key : null); }
   }
@@ -446,14 +452,14 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                         <option value="">Choose from the crew list…</option>
                         {d.crewList.map(c => <option key={c.id} value={c.id}>{c.name}{c.email ? ` (${c.email})` : ""}</option>)}
                       </select></label>
-                    {crewId && <a href={`/crew-expenses?add=${crewId}`} target="_blank" rel="noreferrer" className="inline-block text-xs underline" style={{ color: "#93c5fd" }}>Expenses on this invoice? Add them for this person (opens Crew expenses)</a>}
+                    {crewId && d.expenses?.read === false && <a href={`/crew-expenses?add=${crewId}`} target="_blank" rel="noreferrer" className="inline-block text-xs underline" style={{ color: "#93c5fd" }}>Expenses on this invoice? Add them for this person (opens Crew expenses)</a>}
                     {crewId && !bookings.length && <p className="text-xs" style={muted}>No bookings paid by PSG in the last four months. If it&apos;s for an internal job, file it on the job&apos;s costs (Subcontract).</p>}
                     {bookings.length > 0 && (
                       <div role="radiogroup" aria-label="Their bookings" className="space-y-1 max-h-64 overflow-auto">
                         {bookings.map(bk => {
                           const net = Number(f.net) || (Number(f.gross) ? Number(f.gross) - (Number(f.vat) || 0) : 0);
                           // Their approved crew expenses on the booking go on the same invoice
-                          const exp = bk.expenses?.approved ?? 0;
+                          const exp = Math.round(((bk.expenses?.approved ?? 0) + readExp) * 100) / 100;
                           const due = bk.expected != null ? Math.round((bk.expected + exp) * 100) / 100 : null;
                           const off = due != null && net > 0 && Math.abs(due - net) >= 0.01;
                           return (
@@ -461,7 +467,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                               <input type="radio" name={`bk-${id}`} checked={bookingKey === bk.key} onChange={() => setBookingKey(bk.key)} className="mt-1" />
                               <span className="min-w-0"><span className="text-white">{bk.label}</span> <span style={muted}>· {bk.kind === "hire" ? "hire" : "show"}{bk.role ? ` · ${bk.role}` : ""} · {day(bk.from)}{bk.to && bk.to !== bk.from ? ` to ${day(bk.to)}` : ""}</span>
                                 <span className="block text-xs" style={{ color: off ? "#fbbf24" : "var(--psg-muted)" }}>
-                                  {bk.expected != null ? `Booked at ${fmtMoney(bk.expected)}${exp ? ` + ${fmtMoney(exp)} approved expenses = ${fmtMoney(due!)}` : ""}${off ? `: the invoice is ${fmtMoney(net)} net` : ", matches the invoice"}` : exp ? `No rate on the booking; ${fmtMoney(exp)} approved expenses` : "No rate on the booking"}
+                                  {bk.expected != null ? `Booked at ${fmtMoney(bk.expected)}${exp ? ` + ${fmtMoney(exp)} expenses = ${fmtMoney(due!)}` : ""}${off ? `: the invoice is ${fmtMoney(net)} net` : ", matches the invoice"}` : exp ? `No rate on the booking; ${fmtMoney(exp)} approved expenses` : "No rate on the booking"}
                                   {bk.expenses?.waiting ? ` · ${fmtMoney(bk.expenses.waiting)} of expenses still to check` : ""}
                                   {bk.kind === "hire" && (bk.flag ? (bk.flag.status === "open" ? " · crew pay waiting in Rentals & Crew" : " · crew pay already ticked off") : " · not flagged to pay yet")}
                                 </span></span>
@@ -472,6 +478,9 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                     )}
                     {booking && <p className="text-xs" style={muted}>{booking.kind === "hire" ? "Filing it ticks off their crew pay in Rentals & Crew, with this invoice number as the reference." : `Next, it's matched to ${booking.label}'s budget (usually its crew line).`}</p>}
                   </div>
+                )}
+                {inv.mailbox === "project" && (as === "po" || as === "freelancer") && d.expenses && (
+                  <InvoiceExpensesBox id={id} x={d.expenses} net={Number(f.net) || (Number(f.gross) ? Number(f.gross) - (Number(f.vat) || 0) : 0)} onRead={lines => setD(v => (v && v.expenses ? { ...v, expenses: { ...v.expenses, read: true, lines } } : v))} />
                 )}
                 <label className="block text-xs space-y-1" style={muted}>
                   <span>Nominal code (Sage)</span>
@@ -504,6 +513,57 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/** Freelancer invoices (11 Dec 2026): the expense lines read from the invoice. Filing it keeps the labour
+ *  on the PO or booking and sends these to Crew expenses, waiting to be checked. */
+function InvoiceExpensesBox({ id, x, net, onRead }: { id: number; x: InvExpenses; net: number; onRead: (lines: InvExpenseLine[]) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const muted = { color: "var(--psg-muted)" };
+  async function read() {
+    setBusy(true); setErr("");
+    const r = await fetch(`/api/emailed-invoices/${id}/expenses`, { method: "POST" }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return setErr(j?.error ?? "Couldn't read it. Try again.");
+    // the server sends the lines as read; work out what's paid the same way
+    onRead((j.lines as InvExpenseLine[]).map(l => {
+      const pay = l.kind === "mileage" && l.miles != null ? Math.round(l.miles * x.mileRate * 100) / 100 : l.amount;
+      return { ...l, pay, differs: l.kind === "mileage" && l.miles != null && l.amount != null && Math.abs(l.amount - pay!) >= 0.01 ? Math.round((l.amount - pay!) * 100) / 100 : null };
+    }));
+  }
+  const todo = x.lines.filter(l => !l.addedId);
+  const total = Math.round(todo.reduce((a, l) => a + (l.pay ?? 0), 0) * 100) / 100;
+  const pence = Math.round(x.mileRate * 1000) / 10;
+  return (
+    <section className="rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }} aria-label="Expenses on this invoice">
+      <p className="text-xs font-semibold text-white">Expenses on this invoice</p>
+      {!x.read ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs" style={muted}>This invoice came in before expense lines were read.</span>
+          {x.canRead && <button type="button" disabled={busy} onClick={() => void read()} className="text-xs px-3 py-1.5 rounded border text-white disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)" }}>{busy ? "Reading…" : "Read the expense lines"}</button>}
+        </div>
+      ) : !x.lines.length ? (
+        <p className="text-xs" style={muted}>None found on it: it&apos;s all labour.</p>
+      ) : (
+        <>
+          <ul className="space-y-1">
+            {x.lines.map((l, i) => (
+              <li key={i} className="flex justify-between gap-3 text-xs">
+                <span className="min-w-0"><span className="text-white">{l.kind === "train" ? "Train" : l.kind === "mileage" ? "Mileage" : "Other"}</span> <span style={muted}>· {l.description}{l.date ? ` · ${day(l.date)}` : ""}</span>
+                  {l.kind === "mileage" && l.miles != null && <span className="block" style={l.differs ? { color: "#fbbf24" } : muted}>{l.miles} miles at {pence}p{l.differs ? `: the invoice says ${fmtMoney(l.amount!)} (${l.differs > 0 ? `${fmtMoney(l.differs)} more` : `${fmtMoney(-l.differs)} less`})` : ""}</span>}
+                  {l.addedId && <span className="block" style={{ color: "rgb(74,222,128)" }}>In Crew expenses</span>}</span>
+                <span className="text-white shrink-0">{l.pay != null ? fmtMoney(l.pay) : "?"}</span>
+              </li>
+            ))}
+          </ul>
+          {todo.length > 0 && <p className="text-xs" style={muted}>When you file it, the labour{net > 0 ? ` (${fmtMoney(Math.round((net - total) * 100) / 100)} net)` : ""} stays on the PO or booking and these {fmtMoney(total)} go to Crew expenses to be checked, with this invoice as the receipt.</p>}
+        </>
+      )}
+      {err && <p role="alert" className="text-xs text-red-400">{err}</p>}
     </section>
   );
 }

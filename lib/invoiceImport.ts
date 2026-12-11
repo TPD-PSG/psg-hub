@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { graphAppToken } from "@/lib/mail";
 import { saveFile, removeFile } from "@/lib/storage";
 import { readInvoiceFacts } from "@/lib/invoiceMatch";
+import { cleanLines } from "@/lib/invoiceExpensesCore";
 import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { isInvoiceAttachment, mailboxesOn, mimeOf, normPo, type MailboxKey } from "./invoiceInbox.ts";
@@ -102,7 +103,8 @@ export async function addInvoiceFile(x: {
 }) {
   let facts = null, readError: string | null = null;
   if (process.env.ANTHROPIC_API_KEY) {
-    try { facts = await readInvoiceFacts({ base64: x.buf.toString("base64"), mime: x.mime }); }
+    // Freelancers' invoices (project.invoices@) also have their expense lines read (11 Dec 2026)
+    try { facts = await readInvoiceFacts({ base64: x.buf.toString("base64"), mime: x.mime }, { withExpenses: x.mailbox === "project" }); }
     catch (e) { readError = e instanceof ClaudeOutputError ? e.message : "Couldn't read it: fill in the details"; }
   } else readError = "Not read (reading isn't set up): fill in the details";
   if (facts && facts.gross == null && facts.net == null && !facts.invoiceNumber) readError = "Doesn't look like an invoice (no number or total found): check it";
@@ -115,6 +117,7 @@ export async function addInvoiceFile(x: {
       poNumber: facts?.poNumber ? normPo(facts.poNumber) : normPo(x.subject?.match(/PO[\s\-_#:]*20\d\d[\s\-_/]*\d{1,6}/i)?.[0]),
       issueDate: toDate(facts?.issueDate) ?? null, dueDate: toDate(facts?.dueDate) ?? null,
       net: facts?.net ?? null, vat: facts?.vat ?? null, gross: facts?.gross ?? null, summary: facts?.summary ?? null, readError,
+      expenseLines: facts && x.mailbox === "project" ? JSON.stringify(cleanLines(facts.expenses)) : null,
     },
     select: { id: true },
   });

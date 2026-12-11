@@ -5439,6 +5439,8 @@ model EmailedInvoice {
   gross            Float?
   summary          String?
   readError        String? // couldn't be read: fill it in by hand
+  // Freelancer invoices (11 Dec 2026): the expense lines read from it, JSON [{kind, description, ..., addedId}]; null = not read
+  expenseLines     String?
   status           String          @default("waiting") // waiting | filed | set_aside
   filedAs          String? // budget | po | job | overhead
   filedNote        String? // where it went, in words

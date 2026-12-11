@@ -152,6 +152,55 @@ function NewRun({ onCancel, onMade }: { onCancel: () => void; onMade: (id: numbe
   );
 }
 
+// Add invoices to a draft run (11 Dec 2026): the approved, unpaid ones for its bank account that
+// aren't on any draft run, nothing ticked to start with
+function AddToRun({ entityId, payOn, busy, onAdd }: { entityId: number; payOn: string; busy: boolean; onAdd: (ids: number[]) => void }) {
+  const [lines, setLines] = useState<Line[] | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/finance/payment-runs/candidates?payOn=${payOn}&entityId=${entityId}`).then(r => (r.ok ? r.json() : null)).then(d => { if (live) setLines(d?.lines ?? []); }).catch(() => { if (live) setLines([]); });
+    return () => { live = false; };
+  }, [entityId, payOn]);
+  const groups = useMemo(() => bySupplier(lines ?? []), [lines]);
+  const total = (lines ?? []).filter(l => picked.has(l.invoiceId)).reduce((s, l) => s + l.amount, 0);
+  const toggle = (ids: number[], on: boolean) => setPicked(p => { const n = new Set(p); for (const i of ids) { if (on) n.add(i); else n.delete(i); } return n; });
+  if (!lines) return <p className="text-sm" style={muted}>Loading what else could go on…</p>;
+  if (!lines.length) return <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>Nothing else to add: every approved, unpaid invoice for this account is already on this run or another draft one.</p>;
+  return (
+    <div className="rounded-lg border p-3 space-y-2" style={card}>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm text-white">Approved invoices not on a run yet. Tick the ones to add.</p>
+        <button type="button" disabled={busy || !picked.size} onClick={() => onAdd([...picked])} className={`${btn} ml-auto`} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Add {picked.size || ""} to the run{picked.size ? ` · ${fmtMoney(total)}` : ""}</button>
+      </div>
+      <ul className="space-y-2">
+        {groups.map(g => {
+          const ids = g.lines.map(l => l.invoiceId), all = ids.every(i => picked.has(i));
+          return (
+            <li key={g.key}>
+              <label className="flex items-center gap-2 text-sm font-semibold text-white">
+                <input type="checkbox" checked={all} onChange={e => toggle(ids, e.target.checked)} aria-label={`All of ${g.party}'s invoices`} />{g.party}
+              </label>
+              <ul className="mt-0.5 space-y-0.5 pl-6">
+                {(g.lines as Line[]).map(l => (
+                  <li key={l.invoiceId}>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={picked.has(l.invoiceId)} onChange={e => toggle([l.invoiceId], e.target.checked)} />
+                      <span className="text-white">{l.reference ?? "No number"}</span>
+                      <span style={muted}>{l.issueDate ? fmtDate(l.issueDate) : ""}{l.dueDate ? ` · due ${fmtDate(l.dueDate)}` : ""}{l.due ? " · due by the pay day" : ""}</span>
+                      <span className="ml-auto text-white">{fmtMoney(l.amount)}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; onChanged?: () => void }) {
   const [run, setRun] = useState<Run | null>(null);
   const [err, setErr] = useState("");
@@ -198,6 +247,19 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
     const j = await call(`/api/finance/payment-runs/${run.id}`, { method: "PATCH", body: JSON.stringify({ items }) });
     if (j) take(j);
   }
+  // Draft runs (11 Dec 2026): change the pay day, and add more invoices
+  async function setPayDay(v: string) {
+    if (!run || !v || v === run.payOn.slice(0, 10)) return;
+    const j = await call(`/api/finance/payment-runs/${run.id}`, { method: "PATCH", body: JSON.stringify({ payOn: v }) });
+    if (j) { take(j); onChanged?.(); }
+  }
+  const [adding, setAdding] = useState(false);
+  async function addInvoices(ids: number[]) {
+    if (!run || !ids.length) return;
+    const items = [...run.groups.flatMap(g => g.lines).map(l => ({ invoiceId: l.invoiceId, amount: amounts[l.invoiceId] })), ...ids.map(invoiceId => ({ invoiceId }))];
+    const j = await call(`/api/finance/payment-runs/${run.id}`, { method: "PATCH", body: JSON.stringify({ items }) });
+    if (j) { take(j); setAdding(false); onChanged?.(); }
+  }
   async function del() {
     if (!run || !(await confirmDialog(`Delete draft payment run ${run.number}? Its invoices go back to the list to pay.`, { confirmLabel: "Delete it", danger: true }))) return;
     if (await call(`/api/finance/payment-runs/${run.id}`, { method: "DELETE" })) onBack();
@@ -235,12 +297,15 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
         <div>
           <h2 className="text-lg font-semibold text-white">Payment run {run.number} · {fmtMoney(run.total)}</h2>
           <p className="text-sm" style={muted}>
-            Pay day {fmtDate(run.payOn)} · {run.count} invoice{run.count === 1 ? "" : "s"} · {run.groups.length} supplier{run.groups.length === 1 ? "" : "s"}{run.entity ? ` · ${run.entity.name}` : ""}
+            {draft
+              ? <label className="inline-flex items-center gap-1">Pay day <input type="date" aria-label="Pay day" defaultValue={run.payOn.slice(0, 10)} key={run.payOn} disabled={busy} onBlur={e => void setPayDay(e.target.value)} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="rounded px-1.5 py-0.5 text-sm text-white border" style={inpStyle} /></label>
+              : <>Pay day {fmtDate(run.payOn)}</>} · {run.count} invoice{run.count === 1 ? "" : "s"} · {run.groups.length} supplier{run.groups.length === 1 ? "" : "s"}{run.entity ? ` · ${run.entity.name}` : ""}
             {draft ? (run.createdBy ? ` · made by ${run.createdBy}` : "") : ` · paid${run.paidBy ? ` by ${run.paidBy}` : ""}${run.paidAt ? ` on ${fmtDate(run.paidAt)}` : ""}`}
           </p>
         </div>
         {draft && (
           <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => setAdding(v => !v)} aria-expanded={adding} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "#fff" }}>{adding ? "Close" : "Add invoices"}</button>
             <button type="button" disabled={busy || missingBank > 0} onClick={wise} title={missingBank ? "Add every supplier's bank details first" : undefined} className={btn} style={{ borderColor: "var(--psg-blue)", color: "#fff" }}>Download Wise file</button>
             <button type="button" disabled={busy} onClick={del} className={btn} style={{ borderColor: "#f87171", color: "#f87171" }}>Delete draft</button>
             <button type="button" disabled={busy} onClick={paid} className={btn} style={{ backgroundColor: "#16a34a", borderColor: "#16a34a", color: "#fff" }}>Mark all paid</button>
@@ -248,6 +313,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
         )}
       </div>
 
+      {draft && adding && run.entity && <AddToRun entityId={run.entity.id} payOn={run.payOn.slice(0, 10)} busy={busy} onAdd={ids => void addInvoices(ids)} />}
       {draft && missingBank > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{missingBank} supplier{missingBank === 1 ? " needs" : "s need"} bank details before the Wise file can be made.</p>}
       {recentBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>Bank details changed in the last 14 days for {recentBank.join(", ")}. Ring them on a number you already had to check before paying.</p>}
       {uncheckedBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{uncheckedBank.join(", ")} typed in their own bank details and nobody has checked them yet. Ring them on a number you already had, then press Change › Mark as checked by phone.</p>}

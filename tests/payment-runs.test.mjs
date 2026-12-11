@@ -77,6 +77,11 @@ export default () => run("payment-runs", async ({ db, users, login, results }) =
     r = await send(a, `/api/finance/payment-runs/${run1}`, "PATCH", { items: [{ invoiceId: i1.id, amount: 60 }, { invoiceId: i3.id }, { invoiceId: i2.id }] });
     d = await json(r);
     ok(r.status === 200 && d.total === 320 && d.count === 3, "Finance can pay part of one and add another");
+    r = await send(a, `/api/finance/payment-runs/${run1}`, "PATCH", { payOn: "2026-12-05" });
+    d = await json(r);
+    ok(r.status === 200 && String(d.payOn).startsWith("2026-12-05") && d.count === 3, "the pay day of a draft can be changed, keeping its invoices");
+    ok((await send(a, `/api/finance/payment-runs/${run1}`, "PATCH", { payOn: "not a day" })).status === 400, "a pay day has to be a real day");
+    await send(a, `/api/finance/payment-runs/${run1}`, "PATCH", { payOn: "2026-12-04" }); // back to the day the checks below expect
 
     // ── Pay it ───────────────────────────────────────────────────────────────
     r = await send(a, `/api/finance/payment-runs/${run1}/paid`, "POST", {});

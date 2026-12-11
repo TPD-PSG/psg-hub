@@ -1,5 +1,12 @@
 [
  {
+  "key": "payment-run-add-invoices",
+  "shippedAt": "2026-12-13T03:45:00Z",
+  "area": "finance",
+  "title": "Payment runs: add invoices and change the pay day on a draft",
+  "summary": "On a draft payment run there's now an Add invoices button. It lists the approved, unpaid invoices for the same bank account that aren't on any draft run, for you to tick and add. The pay day can also be changed on a draft. Once a run is marked paid it can't be changed."
+ },
+ {
   "key": "hub-hosted-in-eu",
   "shippedAt": "2026-12-13T02:45:00Z",
   "area": "hub",

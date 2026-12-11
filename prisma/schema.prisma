@@ -947,6 +947,7 @@ model Entity {
   rentalPackages      RentalPackage[]
   rentalOffers        RentalOffer[]
   rentalOfferSettings RentalOfferSettings?
+  rentalEmails        RentalEmail[]
   rentalHires         RentalHire[]
   crewRates           CrewRate[]
   staffProfiles       StaffProfile[]
@@ -4110,6 +4111,57 @@ model RentalOfferSettings {
   quietPct     Float   @default(25) // free most of the next 4 weeks
   veryQuietPct Float   @default(40) // free all 4 weeks
   autoFill     Boolean @default(true)
+  emailApprovers String @default("[]") // user ids who can approve the Friday email (stage 5)
+  emailAutoDraft Boolean @default(true) // draft the Friday email on Thursdays
+}
+
+// Rentals website stage 5 (11 Dec 2026): the Friday offers email. Drafted on Thursday, approved by a
+// named approver, sent Friday 11:30 from rentals@ through Microsoft 365, a little at a time. Each
+// recipient gets their own link token for opens, clicks, quotes and the unsubscribe page.
+model RentalEmail {
+  id           Int              @id @default(autoincrement())
+  entityId     Int
+  entity       Entity           @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  sendAt       DateTime // Friday 11:30 UK
+  subject      String
+  intro        String
+  status       String           @default("draft") // draft | approved | sending | sent | cancelled
+  approvedById Int?
+  approvedAt   DateTime?
+  startedAt    DateTime?
+  sentAt       DateTime?
+  recipients   Int              @default(0)
+  lastError    String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  sends        RentalEmailSend[]
+
+  @@index([entityId, sendAt])
+}
+
+model RentalEmailSend {
+  id        Int         @id @default(autoincrement())
+  emailId   Int
+  email     RentalEmail @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  to        String
+  name      String?
+  clientId  Int?
+  hired     Boolean     @default(false) // hired from us in the last year (else asked on the website)
+  token     String      @unique
+  sentAt    DateTime?
+  error     String?
+  openedAt  DateTime?
+  clickedAt DateTime?
+  clicks    Int         @default(0)
+
+  @@unique([emailId, to])
+}
+
+// People who unsubscribed from the Friday offers (quote and hire emails carry on)
+model RentalEmailOptOut {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  createdAt DateTime @default(now())
 }
 
 model RentalPackage {
@@ -4171,6 +4223,7 @@ model RentalHire {
   contactPhone    String? // the website visitor's phone
   offersOptIn     Boolean              @default(false) // ticked "send me the Friday offers" on the website
   quoteToken      String?              @unique // the client's final-price link (/hire-quote/<token>): view and accept with no login
+  offerEmailId    Int? // the Friday offers email it came from (rentals website stage 5)
   acceptedAt      DateTime? // the client accepted the quote from their login (the team still confirms)
   acceptedBy      String?
   acceptedVersion Int? // the quote version the client had been sent when they accepted (3 Dec 2026)

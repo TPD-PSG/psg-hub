@@ -8,13 +8,12 @@ Hub side here; website side in the `psg-website` repo (built like /careers).
 - A week costs the item's own week rate in the Hub. Items with no week rate are priced by the day (no "3 days" rule).
 - Toby / the rentals team tick kit for the website themselves. Nothing is ticked to start with.
 - Keep both Shop and Rentals in the website menu.
-- Email sending service: decide before stage 5.
+- Friday email (stage 5, Toby asked for a suggestion and went with it): sent through the Hub's Microsoft 365 from rentals@, 30 a minute, with the Hub counting opens and clicks itself. Approvers are named people picked on the Friday email page (until then, Hub admins); anyone in Rentals can change it and send a test. Unsubscribing stops only the Friday email: quote and hire emails carry on.
 
 Toby's own to-dos: docs/RENTALS_YOUR_TODO.md.
 
 ## Still to decide
 - Delivery prices by area, and the vans-going-your-way discount (30%?). Needed by stage 6.
-- Who approves the Friday email (plan says rentals manager or a director). Needed by stage 5.
 
 ## Stages
 
@@ -23,6 +22,6 @@ Toby's own to-dos: docs/RENTALS_YOUR_TODO.md.
 | 1 | "Show on the website" tick on kit, rentals feed, availability API | the feed returns the ticked kit with prices and availability for any dates | f4a1dba3 (pushed) |
 | 2 | Rentals pages on the PSG site | a visitor can pick dates, add kit and send a request that appears in the Hub | Hub c8bc954b + 240e0952, website 040eab2 + c44ee57 (pushed) |
 | 3 | Website baskets as draft quotes | a website basket appears as a draft quote within a minute and can be priced and sent from there | pushed 19b2760b: tags, Needs pricing filter, 1-working-day Overdue, Send final price (email from rentals@ + link), one-click accept confirms if kit is free (Toby, 11 Dec) |
-| 4 | Offers: Thursday auto-fill, % off, offer dates | an offer set in the Hub shows on the website for those dates only | committed (not pushed): Weekly offers page, Thursday draft of quiet kit (25%/40% settings), approve, offer prices on site + website quotes + "Apply offer prices" in Hub quotes |
-| 5 | The Friday email | the email goes out on a Friday after approval and quotes from it are counted | |
+| 4 | Offers: Thursday auto-fill, % off, offer dates | an offer set in the Hub shows on the website for those dates only | pushed (Hub dd8c6862, website aa774c9): Weekly offers page, Thursday draft of quiet kit (25%/40% settings), approve, offer prices on site + website quotes + "Apply offer prices" in Hub quotes |
+| 5 | The Friday email | the email goes out on a Friday after approval and quotes from it are counted | committed (not pushed): Friday email page (draft Thursday, named approvers, test send, preview as a client), sends Friday 11:30 from rentals@, open/click counting, one-click unsubscribe page, quotes from the email counted with their value (website remembers the email link for 14 days) |
 | 6 | Vans already going your way (Night Run) | a booked Night Run trip appears as a cheaper delivery option | |

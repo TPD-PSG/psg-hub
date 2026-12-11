@@ -29,6 +29,20 @@ export async function register() {
     .catch(e => console.error("[recruitment retention]", e instanceof Error ? e.message : e));
   setTimeout(retention, 170e3);
   setInterval(retention, 3600e3);
+  // Rentals website stage 5 (11 Dec 2026): every minute, send the approved Friday offers email once its
+  // time (Friday 11:30) has come, 30 at a time (Microsoft 365's pace), from rentals@
+  let rentalsSending = false;
+  const rentalsEmail = async () => {
+    if (rentalsSending) return;
+    rentalsSending = true;
+    try {
+      const r = await (await import("./lib/rentalEmail")).runRentalEmails(30);
+      if (r.sent || r.failed) console.log(`[rentals friday email] sent ${r.sent}, failed ${r.failed}`);
+    } catch (e) { console.error("[rentals friday email]", e instanceof Error ? e.message : e); }
+    finally { rentalsSending = false; }
+  };
+  setTimeout(rentalsEmail, 100e3);
+  setInterval(rentalsEmail, 60e3);
   if (process.env.MARKETING_POSTING === "off") return;
   const { runDuePosts } = await import("./lib/marketingPosting");
   const { runAds } = await import("./lib/marketingAds");

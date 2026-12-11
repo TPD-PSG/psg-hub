@@ -147,6 +147,10 @@ export async function createWebRequest(k: WebBasket, spaceSlug?: string | null) 
   // The client company, if their email is one we know
   const client = await prisma.client.findFirst({ where: { billingEmail: k.email }, select: { id: true, name: true } }).catch(() => null);
   const year = outDate.getUTCFullYear();
+  // The Friday email it came from (stage 5): the link token they arrived with, so the quote counts for it
+  const offerEmailId = k.emailToken ? (await prisma.rentalEmailSend.findUnique({ where: { token: k.emailToken }, select: { emailId: true } }))?.emailId ?? null : null;
+  // Ticked "send me the Friday offers" again after unsubscribing: back on the list
+  if (k.offersOptIn) await prisma.rentalEmailOptOut.deleteMany({ where: { email: k.email } });
   let hire: { id: number; entityId: number; createdById: number | null; number: string } | null = null;
   // Numbered like the team's own hires, trying the next number if one is taken at the same moment
   for (let attempt = 0; attempt < 3 && !hire; attempt++) {
@@ -155,7 +159,7 @@ export async function createWebRequest(k: WebBasket, spaceSlug?: string | null) 
       hire = await prisma.rentalHire.create({
         data: {
           entityId: space.id, number: nextHireNumber(year, existing), title: basketTitle(k), status: "quote", requestedAt: new Date(),
-          source: k.fromEmail ? "friday_email" : "website", contactPhone: k.phone, offersOptIn: k.offersOptIn,
+          source: k.fromEmail ? "friday_email" : "website", offerEmailId, contactPhone: k.phone, offersOptIn: k.offersOptIn,
           clientId: client?.id ?? null, clientName: client?.name ?? k.company ?? k.name, clientEmail: k.email, outDate, returnDate,
           // The site's guide price uses full weeks then days, as hires did before the week/day switch
           rateBasis: null,

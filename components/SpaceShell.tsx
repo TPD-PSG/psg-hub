@@ -33,6 +33,7 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
     { href: `${base}/reports`, label: "Reports" },
     { href: `${base}/rates`, label: "Rate card" },
     { href: `${base}/offers`, label: "Weekly offers" },
+    { href: `${base}/friday-email`, label: "Friday email" },
     { href: `${base}/safety`, label: "Safety" },
     { href: `${base}/noticeboard`, label: "Noticeboard" },
     { href: `${base}/fun`, label: "Fun Corner" },

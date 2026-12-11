@@ -13,3 +13,9 @@ Build plan: docs/RENTALS_WEBSITE_PLAN.md.
 ## Final prices by email (stage 3)
 - [ ] Let the Hub send as rentals@production-solutions.group: in Microsoft 365 admin, give the Hub's mail app permission to send as that mailbox (the same way it sends as other shared mailboxes). Until then, final prices go from the Hub's usual address, with replies going to rentals@.
 - [ ] Check the hire terms on the rentals space (Settings) read right: clients see them on the price link before they accept.
+
+## The Friday email (stage 5)
+- [ ] Pick who approves it: Rentals › Friday email › Who approves it (the rentals manager and a director, say). Until you do, Hub admins can approve it.
+- [ ] The same "send as rentals@" permission as above: without it the email goes from the Hub's usual address, replying to rentals@.
+- [ ] Before the first real one goes out: send yourself a test from the page and check it on your phone.
+- [ ] Optional: in the Hub's Railway service, `RENTALS_SITE_URL` if the website isn't at https://production-solutions.group (the email's links go there).

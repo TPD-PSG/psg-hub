@@ -90,6 +90,23 @@ Nothing shows on the website until you press **Approve: show on the website**. O
 
 In a quote you build yourself, if any kit is on an approved offer for the hire's dates, a yellow strip says so, with **Apply offer prices** to put the % off on those lines.
 
+## The Friday email
+
+**Friday email** (in the Rentals menu) is the weekly offers email to clients. Every **Thursday** the Hub drafts it for Friday at 11:30, after the weekly offer, and tells the approvers and the rentals team. It has:
+- this week's offers (approve the offer in Weekly offers first, or this part is left out)
+- **You've hired before**: kit that person hired in the last year that's free over the next 4 weeks
+- what's popular and what's new on the website
+
+The kit, prices and offers are filled in as they stand when it goes. You can change the subject and the opening lines, **preview** it (type a client's email to see it as they will, with their name and their kit) and **Send a test** to yourself or anyone. **Draft this Friday's email** makes one if there isn't one.
+
+Only the people ticked under **Who approves it** can approve it (until you pick some, Hub admins can). Once approved it goes at its time: Friday 11:30, from rentals@, 30 a minute. **Back to draft** or **Cancel it** stops it before then. Untick **Draft it every Thursday** to stop the Thursday draft.
+
+**Who gets it:** anyone who hired from us in the last 12 months (the hire's email and the client's billing email), and anyone who ticked **Send me the Friday offers** on a website basket. Anyone who unsubscribed is left out. The page shows how many it would go to now.
+
+**Unsubscribe:** every email has its own link to a page with one **Unsubscribe** button. It stops only the Friday email: quote and hire emails carry on. Ticking the box on the website again puts them back on.
+
+**Results:** once sent, the page shows how many it went to, opened it (when pictures load, so the real figure is higher) and clicked, and the **quotes from it**: baskets sent from the website within 14 days of clicking a link in the email, with their value and how many are booked. Those quotes are tagged **Friday offers** in Hires.
+
 ## Packages
 
 A package is a group of products you often send out together, such as "Small PA": 4 tops, a desk and 10 cables. Make one on **Packages** with **+ New package**. On a hire, **+ Add a package…** adds all its products as lines, which you can then change for that hire. Changing or deleting a package never changes hires it was already added to.

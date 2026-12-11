@@ -67,7 +67,7 @@ export type WebDelivery = keyof typeof WEB_DELIVERY;
 export type WebBasket = {
   from: string; to: string; items: { slug: string; quantity: number }[];
   name: string; email: string; phone: string | null; company: string | null; show: string | null; venue: string | null;
-  delivery: WebDelivery; deliveryTo: string | null; notes: string | null; offersOptIn: boolean; fromEmail: boolean;
+  delivery: WebDelivery; deliveryTo: string | null; notes: string | null; offersOptIn: boolean; fromEmail: boolean; emailToken: string | null;
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().replace(/[\u0000-\u0009\u000b-\u001f]/g, "").slice(0, max) : null);
@@ -99,7 +99,7 @@ export function parseBasket(b: Record<string, unknown>, today: Date = new Date()
   return { ok: {
     from: b.from, to: b.to, items: [...seen].map(([slug, quantity]) => ({ slug, quantity })),
     name, email, phone: str(b.phone, 40), company: str(b.company, 160), show: str(b.show, 160), venue: str(b.venue, 160),
-    delivery, deliveryTo, notes, offersOptIn: b.offersOptIn === true || b.offersOptIn === "true", fromEmail: b.source === "friday_email",
+    delivery, deliveryTo, notes, offersOptIn: b.offersOptIn === true || b.offersOptIn === "true", fromEmail: b.source === "friday_email", emailToken: b.source === "friday_email" && typeof b.emailToken === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(b.emailToken) ? b.emailToken : null,
   } };
 }
 

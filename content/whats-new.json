@@ -1,5 +1,14 @@
 [
  {
+  "key": "rentals-friday-email",
+  "shippedAt": "2026-12-14T18:00:00Z",
+  "area": "quotes_crew",
+  "title": "Rentals: the Friday offers email",
+  "summary": "Rentals › Friday email. Every Thursday the Hub drafts the Friday email: this week's offers, kit each client hired before that's free over the next 4 weeks, what's popular and what's new. Change the subject and opening lines, preview it as any client and send yourself a test. Only the approvers you pick on the page can approve it; it then goes on Friday at 11:30 from rentals@ to clients who hired in the last year and people who asked for it on the website. Each email has a one-click unsubscribe (quote and hire emails carry on). Afterwards the page shows how many opened it and clicked, and the quotes sent from the website after clicking, with their value.",
+  "link": "@rentals/friday-email",
+  "access": "space:rentals"
+ },
+ {
   "key": "intercompany-approval",
   "shippedAt": "2026-12-14T17:00:00Z",
   "area": "business",

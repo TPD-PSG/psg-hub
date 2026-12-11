@@ -17,7 +17,9 @@ export default () => run("recruitment-record", async ({ db, users, login, result
     ok(core.checkScorecard(crit, { ratings: [{ c: "Skill", s: 4 }, { c: "Safety", s: 3 }], overall: 4, recommend: "maybe", note: " ok " }).ok?.note === "ok", "a full scorecard passes");
     const v = core.visibleScorecards([{ userId: 1 }, { userId: 2 }], 3);
     ok(v.mine === null && v.others === null && v.count === 2 && core.visibleScorecards([{ userId: 1 }, { userId: 3 }], 3).others.length === 1, "you see others' scores only after sending yours");
-    ok("error" in core.checkSlots([new Date(Date.now() - 3600e3).toISOString()]) && "error" in core.checkSlots([]) && core.checkSlots([new Date(Date.now() + 86400e3).toISOString(), new Date(Date.now() + 86400e3).toISOString()]).ok.length === 1, "interview times: in the future, no repeats");
+    // One time, written twice (two Date.now() calls could fall a millisecond apart and look like two times)
+    const tomorrow = new Date(Date.now() + 86400e3).toISOString();
+    ok("error" in core.checkSlots([new Date(Date.now() - 3600e3).toISOString()]) && "error" in core.checkSlots([]) && core.checkSlots([tomorrow, tomorrow]).ok.length === 1, "interview times: in the future, no repeats");
     ok(core.parseStageActions("{}").task.scorecard === true && core.parseStageActions('{"new":{"emailTeam":true}}').task === undefined, "starting stage actions apply only until the job saves its own");
     ok(core.parseCriteria(null).length === 5 && core.parseCriteria('["A"," ","A","B"]').join() === "A,B", "scorecard headings: defaults, blanks and repeats dropped");
     const ics = core.interviewIcs({ id: 7, seq: 1, title: "Interview: TWS", start: new Date("2027-01-04T10:00:00Z"), lengthMins: 60, location: "Unit 2, Stoke", description: "x" });

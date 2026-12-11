@@ -138,7 +138,7 @@ Untick anything you don't want to send yet, then click **Send**.
 
 Open the production and choose **Crew**. By default, clients and freelancers do not see this section.
 
-**[Download the step-by-step guide to adding freelancers to a show, with screenshots](/guides/psg-adding-freelancers-to-a-show.pdf)** (4 pages, A4).
+**[Download the step-by-step guide to adding freelancers to a show, with screenshots](/guides/psg-adding-freelancers-to-a-show.pdf)** (7 pages, A4). It ends with what the freelancer sees in the PSG Hub app, which you can send them.
 
 ### Booking someone onto the show
 

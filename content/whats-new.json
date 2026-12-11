@@ -1,5 +1,14 @@
 [
  {
+  "key": "rentals-website-quotes",
+  "shippedAt": "2026-12-14T07:00:00Z",
+  "area": "quotes_crew",
+  "title": "Website quotes: price them in a day and let clients accept by link",
+  "summary": "Quote requests from the website now carry a From the website tag (or Friday offers). The Needs pricing filter on Hires lists the ones still waiting for a price, and any not priced within one working day get a red Overdue tag. Open one, set the final price on each line and press Send final price: the client gets an email from rentals@ with a link to the price and your hire terms, no login needed. They accept in one click, and the hire is confirmed straight away if the kit is still free. If something is now short it stays a quote marked Accepted and you're told what's short.",
+  "link": "@rentals/hires",
+  "access": "space:rentals"
+ },
+ {
   "key": "phone-app-kit-repairs",
   "shippedAt": "2026-12-14T06:00:00Z",
   "area": "hub",

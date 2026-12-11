@@ -3,6 +3,7 @@
 // price. A week costs the item's own week rate (Toby, 11 Dec 2026); kit with no week rate is priced
 // by the day.
 import { rateFor, hireDays } from "./rentals.ts";
+import { isWorkingDay } from "./leave.ts";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -105,3 +106,24 @@ export function parseBasket(b: Record<string, unknown>, today: Date = new Date()
 /** The quote's title: the show (and venue), else who it's for. */
 export const basketTitle = (k: Pick<WebBasket, "show" | "venue" | "company" | "name">) =>
   (k.show ? [k.show, k.venue].filter(Boolean).join(" · ") : `Website request: ${k.company ?? k.name}`).slice(0, 160);
+
+// ── Website quotes in the Hub (stage 3) ─────────────────────────────────────────────────────────
+
+export const SOURCE_LABEL: Record<string, string> = { website: "From the website", friday_email: "Friday offers" };
+
+/**
+ * When a website request should have had its final price: one working day after it came in (the same
+ * time on the next working day; weekends and bank holidays skipped).
+ */
+export function pricingDue(requestedAt: Date | string) {
+  const t = new Date(requestedAt);
+  const d = new Date(t);
+  do d.setUTCDate(d.getUTCDate() + 1); while (!isWorkingDay(d.toISOString().slice(0, 10)));
+  return d;
+}
+
+/** A website request the office hasn't sent a final price for yet. */
+export const needsPricing = (h: { source?: string | null; status: string; quoteSentAt?: Date | string | null }) => !!h.source && h.status === "quote" && !h.quoteSentAt;
+/** …and it's past its one working day. */
+export const pricingOverdue = (h: { source?: string | null; status: string; quoteSentAt?: Date | string | null; requestedAt?: Date | string | null }, now = new Date()) =>
+  needsPricing(h) && !!h.requestedAt && pricingDue(h.requestedAt) < now;

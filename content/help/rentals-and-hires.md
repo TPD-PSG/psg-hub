@@ -68,6 +68,12 @@ On the website people pick their dates, see what's free, add kit to a **quote ba
 
 The kit is on the quote at its own rates for those dates, so the quote starts at the price the website showed. Check what's free, add delivery, crew or anything else, set the final price and send it as usual. Nothing is booked until the hire is confirmed.
 
+Website quotes carry a **From the website** tag (and **Friday offers** if they came from the Friday email). The **Needs pricing** filter on Hires lists the ones nobody has sent a price for yet, with how many are late. Each should have its final price within **one working day** (weekends and bank holidays don't count); after that it shows a red **Overdue** tag.
+
+To price one, open it: the blue **From the website** box, just above the buttons at the bottom, shows when it came in, when it's due, and their contact details. Set the final price on each line (the **Each** price), add delivery or anything else, then press **Send final price**. That saves the quote, keeps it as a sent quote version, and emails the client from rentals@production-solutions.group with a link. The link shows the price and your hire terms with no login, and they accept it in one click (their name and a tick for the terms).
+
+When they accept, the hire is **confirmed straight away if the kit is still free**, and you get a notification. If something is now short, it stays a quote marked **Accepted** and the notification tells you what's short, so you can sub-hire or call them before confirming. Changes you make after sending don't show on their link until you send the price again.
+
 ## Packages
 
 A package is a group of products you often send out together, such as "Small PA": 4 tops, a desk and 10 cables. Make one on **Packages** with **+ New package**. On a hire, **+ Add a package…** adds all its products as lines, which you can then change for that hire. Changing or deleting a package never changes hires it was already added to.

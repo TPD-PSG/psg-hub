@@ -2,6 +2,7 @@
 // card, accepting a quote and asking for one. Clients never see internal notes, sub-hires, what
 // kit costs us, or a quote the team hasn't sent them yet. A quote shows as it was last sent.
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { spaceLogoUrl } from "@/lib/entities";
 import { hireTotals } from "@/lib/rentals";
 import { notify } from "@/lib/clientPortal";
@@ -22,8 +23,17 @@ export const brandOf = (e: { id: number; name: string; shortName: string | null;
 export const clientCanSee = { OR: [{ status: { in: ["confirmed", "out", "returned"] } }, { status: "quote", OR: [{ quoteSentAt: { not: null } }, { requestedAt: { not: null } }] }] };
 
 export async function clientHires(clientId: number) {
+  return sentHires({ clientId, ...clientCanSee });
+}
+
+/** A hire by its final-price link (rentals website, 11 Dec 2026): as the client was last sent it, or null. */
+export async function hireByToken(token: string) {
+  return (await sentHires({ quoteToken: token, status: { not: "cancelled" }, quoteSentAt: { not: null } }))[0] ?? null;
+}
+
+async function sentHires(where: Prisma.RentalHireWhereInput) {
   const hires = await prisma.rentalHire.findMany({
-    where: { clientId, ...clientCanSee },
+    where,
     select: {
       id: true, number: true, title: true, status: true, clientName: true, clientEmail: true, clientAddress: true, outDate: true, returnDate: true,
       chargeDays: true, chargeWeeks: true, rateBasis: true, discountPct: true, vatRate: true, paymentTerms: true, customerPo: true, delivery: true, deliveryTo: true,

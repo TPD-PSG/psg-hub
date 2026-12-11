@@ -15,6 +15,7 @@ import { MILE_RATE } from "@/lib/hireCosts";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip, api } from "@/components/rentals/shared";
 import { gbp, day, todayIso, addDays, HIRE_TONE, HIRE_LABEL, type RentalsData, type HireRow } from "@/components/rentals/format";
+import { SOURCE_LABEL, needsPricing, pricingDue, pricingOverdue } from "@/lib/rentalsWebCore";
 import LineEditor from "@/components/rentals/LineEditor";
 import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm, type HireWindow } from "@/components/rentals/SectionsEditor";
 import CrewJobs from "@/components/CrewJobs";
@@ -46,7 +47,7 @@ type Form = { id?: number; kind: Kind; status: string; title: string; clientId: 
   chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
   sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
-const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
+const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["pricing", "Needs pricing"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
 
 // A venue from Venues as the quote's "Venue / site" (8 Dec 2026): its name, then its full address a part
 // to a line (street, town, postcode, and the country when it isn't the UK), skipping any part the
@@ -81,6 +82,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("live");
   const [busy, setBusy] = useState(false);
   const [full, setFull] = useState<Full | null>(null); // the hire as last saved (for its PDF and invoice)
+  const [finalTo, setFinalTo] = useState<string | null>(null); // where a website request's final price goes (null: its client email)
   const [preview, setPreview] = useState<string | null>(null);
   const [backTo, setBackTo] = useState<number | null>(null); // the version loaded into the form, not saved yet
   const [dup, setDup] = useState<{ title: string; outDate: string } | null>(null);
@@ -125,7 +127,10 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   }, [form?.outDate, form?.returnDate, form?.id, S]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => data.hires.filter(h =>
-    filter === "all" ? true : filter === "live" ? ["confirmed", "out"].includes(h.status) : filter === "done" ? h.status === "returned" : h.status === filter), [data.hires, filter]);
+    filter === "all" ? true : filter === "live" ? ["confirmed", "out"].includes(h.status) : filter === "done" ? h.status === "returned" : filter === "pricing" ? needsPricing(h) : h.status === filter), [data.hires, filter]);
+  const toPrice = data.hires.filter(h => needsPricing(h));
+  const lateCount = toPrice.filter(h => pricingOverdue(h)).length;
+  const row = form?.id ? data.hires.find(h => h.id === form.id) : undefined; // the open hire as listed (website request details)
 
   const days = form && form.outDate && form.returnDate && form.returnDate >= form.outDate ? hireDays(form.outDate, form.returnDate) : 0;
   // Crew charges come from bookings on the hire's crew jobs (read-only here), in their job's section
@@ -222,6 +227,17 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     if (show) setPreview(await hirePdfUrl(h)); else await downloadHirePDF(h);
   }
   // Sending the quote keeps it as a version (v1, v2…); saved first, so the version is what's on screen
+  // Website requests (11 Dec 2026): save, then send the final price by email with the client's accept link
+  async function sendFinal() {
+    if (!form?.id || !(await save())) return;
+    setBusy(true);
+    const r = await api<{ emailed: string | null; link: string }>(`/api/rentals/hires/${form.id}/final-price`, "POST", { to: finalTo ?? undefined }).catch(() => null);
+    setBusy(false);
+    if (!r) return;
+    setFinalTo(null);
+    await alertDialog(r.emailed ? `Final price sent to ${r.emailed}. They can accept it from the link in the email.` : `Final price kept as sent, but the Hub can't send email here: send them this link yourself: ${r.link}`);
+    open(form.id); reload();
+  }
   async function keepVersion(sent: boolean) {
     if (!form?.id || !(await save())) return;
     const r = await api<{ version: number }>(`/api/rentals/hires/${form.id}/versions`, "POST", { sent });
@@ -308,7 +324,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
       <div className="px-4 sm:px-10 pt-6 pb-10 grid gap-6 xl:grid-cols-5 items-start">
         {/* The quote builder takes the full width while a hire is open (8 Dec 2026); the list comes back with "← All hires" */}
         <section style={card} className={`xl:col-span-5 flex-col gap-3 min-w-0 ${form ? "hidden" : "flex"}`} aria-label="Hires">
-          <div className="flex flex-wrap gap-1.5">{FILTERS.map(([k, l]) => <Chip key={k} on={filter === k} onClick={() => setFilter(k)}>{l}</Chip>)}</div>
+          <div className="flex flex-wrap gap-1.5">{FILTERS.map(([k, l]) => <Chip key={k} on={filter === k} onClick={() => setFilter(k)}>{k === "pricing" && toPrice.length ? `${l} (${toPrice.length}${lateCount ? `, ${lateCount} late` : ""})` : l}</Chip>)}</div>
           {!products.length && <p className="text-sm" style={muted}>Add kit first, then hire it out. Crew jobs need no kit.</p>}
           {shown.length === 0 && (products.length > 0 || data.hires.length > 0) && <p className="text-sm" style={muted}>{filter === "live" ? "Nothing confirmed or out. Quotes are under Quotes." : "None here."}</p>}
           <ul className="flex flex-col">
@@ -320,6 +336,11 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                     <span className="text-[11px] font-bold px-2 py-0.5 shrink-0" style={HIRE_TONE[h.status]}>{HIRE_LABEL[h.status]}</span>
                   </span>
                   <span className="text-xs" style={muted}>{h.kind === "crew" ? "Crew job · " : ""}{h.sections ? `Event · ${h.sections} section${h.sections === 1 ? "" : "s"} · ` : ""}{day(h.outDate)} – {day(h.returnDate)} · {h.kind === "crew" ? "" : `${h.items} item${h.items === 1 ? "" : "s"}`}{h.clientName ? ` · ${h.clientName}` : ""}{h.production ? ` · ${h.production.name}` : ""}{h.net ? ` · ${gbp(h.net)} + VAT` : ""}{h.invoice ? " · invoiced" : ""}</span>
+                  {(h.source || pricingOverdue(h)) && <span className="flex gap-1.5 flex-wrap">
+                    {h.source && <span className="text-[11px] font-bold px-2 py-0.5" style={{ background: "var(--tws-accent-light)", color: "var(--tws-accent-ink)" }}>{SOURCE_LABEL.website}</span>}
+                    {h.source === "friday_email" && <span className="text-[11px] font-bold px-2 py-0.5" style={{ background: "var(--tws-accent-light)", color: "var(--tws-accent-ink)" }}>{SOURCE_LABEL.friday_email}</span>}
+                    {pricingOverdue(h) && <span className="text-[11px] font-bold px-2 py-0.5" style={{ background: "var(--tws-bad-bg, #fee2e2)", color: "var(--tws-bad-ink)" }}>Overdue: price it (due {fmtDate(pricingDue(h.requestedAt!).toISOString())})</span>}
+                  </span>}
                   {(h.status === "quote" && (h.acceptedAt || h.requestedAt)) && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{h.acceptedAt ? `Accepted by ${h.acceptedBy ?? "the client"}${h.acceptedVersion ? ` (v${h.acceptedVersion})` : ""}: confirm it` : "Requested by the client: price it"}</span>}
                 </button>
               </li>
@@ -513,6 +534,25 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               </div>
             </details>
             <div><label style={lbl} htmlFor="h-notes">Notes (just for us, never on the PDF)</label><textarea id="h-notes" style={input} rows={3} maxLength={4000} {...set("notes")} /></div>
+
+            {form.id && row?.source && (
+              <div className="flex flex-col gap-2 text-sm p-3" style={{ background: "var(--tws-accent-light)", border: pricingOverdue(row) ? "2px solid var(--tws-bad-ink)" : undefined }} aria-label="Website request">
+                <div className="flex gap-2 flex-wrap items-baseline">
+                  <strong>{row.source === "friday_email" ? "From the website, via the Friday offers email" : "From the website"}</strong>
+                  {row.requestedAt && <span style={muted}>sent {fmtDate(row.requestedAt)}{needsPricing(row) ? ` · price it by ${fmtDate(pricingDue(row.requestedAt).toISOString())}` : ""}</span>}
+                  {pricingOverdue(row) && <span className="font-bold" style={{ color: "var(--tws-bad-ink)" }}>Overdue</span>}
+                </div>
+                <span>{[row.clientEmail, row.contactPhone, row.offersOptIn ? "wants the Friday offers" : null].filter(Boolean).join(" · ")}</span>
+                <span style={muted}>Their details, the guide price they saw and their notes are in Notes below. Check the kit is free, add delivery and anything else, set the final price on each line, then send it. They accept with one click on the link, and the hire is confirmed if the kit is still free.</span>
+                {form.status === "quote" && (
+                  <div className="flex gap-2 items-end flex-wrap">
+                    <div className="flex-1 min-w-[220px]"><label style={lbl} htmlFor="h-final-to">Send the final price to</label><input id="h-final-to" type="email" style={input} value={finalTo ?? row.clientEmail ?? ""} onChange={e => setFinalTo(e.target.value)} /></div>
+                    <button type="button" disabled={busy} style={btnSolid} onClick={sendFinal}>{row.quoteSentAt ? "Send the final price again" : "Send final price"}</button>
+                  </div>
+                )}
+                {row.quoteToken && row.quoteSentAt && <span>Their link: <a href={`/hire-quote/${row.quoteToken}`} target="_blank" rel="noreferrer" className="font-semibold" style={{ color: "var(--tws-accent-ink)" }}>open the client&apos;s page</a>{row.acceptedAt ? ` · accepted by ${row.acceptedBy ?? "the client"}` : ""}</span>}
+              </div>
+            )}
 
             {form.id && (
               <div className="flex gap-x-4 gap-y-2 flex-wrap items-center text-sm p-3" style={{ background: "var(--tws-tint)" }}>

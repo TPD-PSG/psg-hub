@@ -171,7 +171,7 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
       // One day still shows the whole schedule's roles, so every page matches
       const s = { ...active, columns: m.exportColumns(active), days: onlyDay ? active.days.filter(d => d.id === onlyDay) : active.days };
       if (kind === "pdf") await m.downloadSchedulePDF(prod.name, s, prod.logoUrl);
-      else await m.downloadScheduleXLSX(prod.name, s);
+      else await m.downloadScheduleXLSX(prod.name, s, prod.logoUrl);
     } catch { alertDialog("Couldn't make the file. Try again."); }
   }
 

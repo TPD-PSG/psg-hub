@@ -1,9 +1,8 @@
 // Production schedule PDF and Excel (11 Dec 2026): a page (or tab) per day, laid out like PSG's own
-// spreadsheet schedules: the show, venue, version and PM, the standing notes, then the day's rows
-// with crew numbers under their groups. Every day shows the same roles: those with a number on
-// any day of the schedule (Toby, 11 Dec). People on
-// and hours stay on screen only (Toby, 11 Dec). Made in the
-// browser, then downloaded or handed to the server to email.
+// spreadsheet schedules: the show's logo top left and PSG's top right, the show, venue, version and
+// PM, the standing notes, then the day's rows with crew numbers under their groups. Every day shows
+// the same roles: those with a number on any day of the schedule. People on and hours stay on
+// screen only (Toby, 11 Dec). Made in the browser, then downloaded or handed to the server to email.
 import ExcelJS from "exceljs";
 import jsPDF from "jspdf";
 import { addFooters, autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, saveXlsx, type LogoAsset } from "@/lib/exports";
@@ -155,10 +154,37 @@ export async function schedulePdfBase64(productionName: string, s: ScheduleForEx
 const thin = { style: "thin" as const, color: { argb: "FFBFC3D0" } };
 const box = { top: thin, left: thin, bottom: thin, right: thin };
 
-export async function downloadScheduleXLSX(productionName: string, s: ScheduleForExport) {
+type XlLogo = { id: number; w: number; h: number };
+const LOGO_PX = 56; // logo height in the top row
+
+/** A logo added to the workbook once, sized to the top row. */
+function xlLogo(wb: ExcelJS.Workbook, a: LogoAsset): XlLogo | null {
+  const m = a?.dataUrl.match(/^data:image\/(png|jpe?g|gif);base64,(.+)$/);
+  if (!a || !m) return null;
+  const extension = m[1] === "jpg" ? "jpeg" : (m[1] as "png" | "jpeg" | "gif");
+  let h = LOGO_PX, w = h * (a.w / a.h);
+  if (w > 170) { w = 170; h = w / (a.w / a.h); }
+  return { id: wb.addImage({ base64: m[2], extension }), w, h };
+}
+
+/** The show's logo top left, PSG's top right (over the last column), as on the PDF. */
+function placeLogos(ws: ExcelJS.Worksheet, show: XlLogo | null, psg: XlLogo | null, lastCol: number, lastWidthChars: number) {
+  if (!show && !psg) return;
+  ws.getRow(1).height = LOGO_PX * 0.75 + 8; // points
+  if (show) ws.addImage(show.id, { tl: { col: 1, row: 0.1 }, ext: { width: show.w, height: show.h } });
+  if (psg) {
+    const colPx = lastWidthChars * 7 + 5;
+    ws.addImage(psg.id, { tl: { col: lastCol - 1 + Math.max(0, 1 - (psg.w + 4) / colPx), row: 0.1 }, ext: { width: psg.w, height: psg.h } });
+  }
+}
+
+export async function downloadScheduleXLSX(productionName: string, s: ScheduleForExport, logoUrl?: string | null) {
   const wb = new ExcelJS.Workbook();
+  const [psgAsset, showAsset] = await Promise.all([fetchLogoAsset(), logoUrl ? fetchLogoAsset(logoUrl) : Promise.resolve(null)]);
+  const psg = xlLogo(wb, psgAsset), show = xlLogo(wb, showAsset);
   const info = wb.addWorksheet("INFO SHEET");
   info.getColumn(2).width = 22; info.getColumn(3).width = 50;
+  placeLogos(info, show, psg, 3, 50);
   [["Production Title", productionName], ["Venue", s.venue ?? ""], [], ["Schedule", s.name], ["Schedule Version", `V ${s.version}.0`], ["Production Manager", s.managerName ?? ""]]
     .forEach((r, i) => { if (r.length) { info.getCell(i + 3, 2).value = r[0]; info.getCell(i + 3, 2).font = { bold: true, name: "Arial" }; info.getCell(i + 3, 3).value = r[1]; } });
 
@@ -174,6 +200,7 @@ export async function downloadScheduleXLSX(productionName: string, s: ScheduleFo
     ws.getColumn(1).width = 3; ws.getColumn(2).width = 22; ws.getColumn(3).width = 60;
     cols.forEach((_, i) => { ws.getColumn(4 + i).width = 7; });
     ws.getColumn(last).width = 40;
+    placeLogos(ws, show, psg, last, 40);
 
     const head: [string, string][] = [[productionName, ""], [s.name, ""], [s.venue ?? "", ""], ["PRODUCTION SCHEDULE", `V ${s.version}.0`], ["PRODUCTION MANAGER", s.managerName ?? ""]];
     head.forEach(([a, b], i) => {

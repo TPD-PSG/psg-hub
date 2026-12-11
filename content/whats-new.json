@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-excel-logos",
+  "shippedAt": "2026-12-13T15:45:00Z",
+  "area": "productions",
+  "title": "Production schedule Excel files: logos at the top",
+  "summary": "Production schedule Excel files now have the show's logo top left and the PSG logo top right on every tab, as on the PDF.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "production-schedules-pdf-header",
   "shippedAt": "2026-12-13T14:45:00Z",
   "area": "productions",

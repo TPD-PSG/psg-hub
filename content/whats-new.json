@@ -1,5 +1,12 @@
 [
  {
+  "key": "guide-crew-expenses",
+  "shippedAt": "2026-12-14T23:00:00Z",
+  "area": "quotes_crew",
+  "title": "New guide: Crew expenses",
+  "summary": "A 5-page PDF guide for Crewing and Finance, with screenshots: how crew and freelancers' expenses come in (the app, a freelancer's emailed invoice, or added by you), checking them on the Crew expenses page (approve, query, reject, job number), the expenses sheet and putting them on the client's bill (+2.5%), freelancer invoices (labour on the PO, expenses to Crew expenses), and how crew and freelancers are paid. It's linked from Help › Finance."
+ },
+ {
   "key": "freelancer-invoice-expenses",
   "shippedAt": "2026-12-14T22:00:00Z",
   "area": "business",

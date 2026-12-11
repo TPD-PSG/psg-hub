@@ -44,6 +44,8 @@ Do each one in Sage. Then type the Sage invoice number or payment reference (if 
 
 ## Freelancer invoices by email: labour and expenses
 
+For the whole of crew expenses (checking claims, the expenses sheet, recharging the client and how they're paid), see the [Crew expenses guide (PDF)](/guides/psg-crew-expenses-guide.pdf).
+
 Freelancers' invoices sent to project.invoices@ are read as they arrive, including any **expense lines** on them (train fares, mileage, parking and so on).
 
 1. Open the invoice in **Emailed invoices**. With **Purchase order** or **Freelancer** chosen, **Expenses on this invoice** lists each line and what we pay for it. Mileage is paid at the Hub's rate (55p a mile), and if the invoice charges something else the difference is shown.

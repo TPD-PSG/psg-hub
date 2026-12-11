@@ -132,7 +132,7 @@ You can claim expenses on jobs you're booked on (not pencils). Go to **Expenses*
 
 Under **Sent** each claim shows **Waiting to be checked**, **Approved**, **Queried** or **Not approved**, with the office's note if there is one. You can **Take it back** while it's waiting or queried, but not once it's been decided.
 
-If you're not sure how an approved expense will be paid, check with the office before you invoice.
+Expenses are paid on your invoice to us. Put each one on its own line, with what it was and the amount; for mileage, give the miles. Lines you haven't claimed in the app are checked when your invoice comes in, so send the receipts with it. Mileage is paid at our rate per mile.
 
 ## Me: your details, insurance, bank, tickets and days off
 

@@ -1,5 +1,12 @@
 [
  {
+  "key": "emailed-invoices-search",
+  "shippedAt": "2026-12-15T00:00:00Z",
+  "area": "business",
+  "title": "Search emailed invoices",
+  "summary": "Finance › Emailed in now has a search box. Find an invoice by who it's from, its invoice number, PO number, subject, what it's for, where it was filed, why it was set aside, or an amount (e.g. £1,200). It searches the list you're on, Waiting to check or Filed or set aside, including older filed invoices."
+ },
+ {
   "key": "guide-crew-expenses",
   "shippedAt": "2026-12-14T23:00:00Z",
   "area": "quotes_crew",

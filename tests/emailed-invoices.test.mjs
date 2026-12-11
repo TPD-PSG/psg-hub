@@ -195,6 +195,17 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     ok(r.status === 200 && d.invoice.status === "set_aside", "it can be set aside with a reason");
     d = await json(await a("/api/emailed-invoices?status=done"));
     ok(d.invoices.some(i => i.id === st.id) && d.invoices.some(i => i.id === ov.id) && !d.invoices.some(i => i.status === "waiting"), "filed and set-aside invoices show under done");
+    // Search (11 Dec 2026)
+    d = await json(await a("/api/emailed-invoices?status=done&q=ei%20test%20statement"));
+    ok(d.invoices.length >= 1 && d.invoices.every(i => /EI Test Statement/i.test(i.supplier ?? "")) && !d.invoices.some(i => i.id === ov.id), "search finds by who it's from, any case, and leaves out the rest");
+    d = await json(await a("/api/emailed-invoices?status=done&q=EI-100"));
+    ok(d.invoices.some(i => i.id === ov.id) && !d.invoices.some(i => i.id === st.id), "…by invoice number");
+    d = await json(await a("/api/emailed-invoices?status=done&q=%C2%A31%2C200"));
+    ok(d.invoices.some(i => i.id === ov.id), "…by amount (£1,200)");
+    d = await json(await a("/api/emailed-invoices?status=done&q=A%20statement%2C%20not"));
+    ok(d.invoices.some(i => i.id === st.id), "…by why it was set aside");
+    d = await json(await a("/api/emailed-invoices?q=EI-100"));
+    ok(!d.invoices.some(i => i.id === ov.id), "a filed invoice isn't in the waiting search");
     r = await send(a, `/api/emailed-invoices/${st.id}`, "PATCH", { action: "back" });
     ok(r.status === 200 && (await json(r)).invoice.status === "waiting", "and put back on the waiting list");
   } finally {

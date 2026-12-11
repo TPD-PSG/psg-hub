@@ -59,15 +59,19 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
   const [uploading, setUploading] = useState(false);
   const [upBox, setUpBox] = useState<MailboxKey>("finance");
   const [note, setNote] = useState("");
+  // Search (11 Dec 2026): on the server, so it finds older filed invoices too
+  const [q, setQ] = useState("");
+  const [qNow, setQNow] = useState("");
+  useEffect(() => { const t = setTimeout(() => setQNow(q.trim()), 250); return () => clearTimeout(t); }, [q]);
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/emailed-invoices?status=${view}`);
+      const res = await fetch(`/api/emailed-invoices?status=${view}${qNow ? `&q=${encodeURIComponent(qNow)}` : ""}`);
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { setError(j.error ?? "Couldn't load the emailed invoices"); return; }
       setList(j.invoices); setBoxes(j.mailboxes); setLastCheck(j.lastCheck ?? null); setError("");
     } catch { setError("Couldn't reach the Hub. Check your connection and try again."); }
-  }, [view]);
+  }, [view, qNow]);
   useEffect(() => { void load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect -- loads the list for the view chosen
 
   const shown = useMemo(() => (list ?? []).filter(i => only === "all" || i.mailbox === only), [list, only]);
@@ -152,6 +156,9 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
             </button>
           ))}
         </div>
+        <label className="ml-auto w-full sm:w-72"><span className="sr-only">Search emailed invoices</span>
+          <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search who from, invoice no., PO, amount…" className="w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }} />
+        </label>
       </div>
 
       {!anyOn && boxes.length > 0 && (
@@ -161,7 +168,7 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
       )}
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       {!list && !error && <p className="text-sm" style={muted}>Loading…</p>}
-      {list && !shown.length && <p className="text-sm" style={muted}>{view === "waiting" ? "Nothing waiting. Invoices emailed in arrive here within the hour." : "Nothing filed from email yet."}</p>}
+      {list && !shown.length && <p className="text-sm" style={muted}>{qNow ? `Nothing ${view === "waiting" ? "waiting" : "filed or set aside"} matches "${qNow}".` : view === "waiting" ? "Nothing waiting. Invoices emailed in arrive here within the hour." : "Nothing filed from email yet."}</p>}
 
       {picked.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm" style={{ backgroundColor: "rgba(91,141,239,0.08)", borderColor: "var(--psg-card-border)" }} role="region" aria-label="Ticked emailed invoices">

@@ -42,6 +42,10 @@ The rentals team flags what needs invoicing or paying here, instead of doing it 
 
 Do each one in Sage. Then type the Sage invoice number or payment reference (if you want to) and choose **Mark invoiced** or **Mark paid**. The rentals team sees it's done, with your reference. **Done** shows what's been dealt with; **Open it again** puts one back on the list. If the rentals team changes a hire after flagging it, the amount here is brought up to date until you mark it done. You only see flags for companies you can see.
 
+## Searching emailed invoices
+
+In **Emailed in**, type in the search box to find an invoice by who it's from, its invoice number, PO number, subject, what it's for, where it was filed or an amount (e.g. £1,200). It searches whichever list you're on (**Waiting to check** or **Filed or set aside**), including older filed invoices.
+
 ## Freelancer invoices by email: labour and expenses
 
 For the whole of crew expenses (checking claims, the expenses sheet, recharging the client and how they're paid), see the [Crew expenses guide (PDF)](/guides/psg-crew-expenses-guide.pdf).

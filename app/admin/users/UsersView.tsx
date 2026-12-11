@@ -11,7 +11,7 @@ const PROD_SECTIONS = [
   { key: "crew", label: "Crew" },
   { key: "accommodation", label: "Accommodation" },
   { key: "haulage", label: "Haulage" },
-  { key: "callsheets", label: "Call Sheets" },
+  { key: "callsheets", label: "Production Schedules" },
   { key: "advancing", label: "Advancing" },
   { key: "contacts", label: "Contacts" },
   { key: "documents", label: "Documents" },

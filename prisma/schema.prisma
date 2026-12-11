@@ -261,6 +261,7 @@ model Production {
   hotelBookings        HotelBooking[]
   haulageMovements     HaulageMovement[]
   callSheets           CallSheet[]
+  productionSchedules  ProductionSchedule[]
   tasks                Task[]
   taskLists            TaskList[]
   team                 ProductionTeam[]
@@ -1318,6 +1319,59 @@ model CallSheetSend {
   sentAt      DateTime  @default(now())
 
   @@index([callSheetId, sentAt])
+}
+
+// Production schedules (11 Dec 2026, replacing call sheets): a show can have several, e.g. one per
+// venue. Each has its own crew columns, grouped (Production Staff, Show Staff, Venue Staff, Local
+// Crew), and a day per date with timed rows: the action, crew numbers as changes (+2 starts two,
+// -1 lets one go) and a note.
+model ProductionSchedule {
+  id           Int                       @id @default(autoincrement())
+  productionId Int
+  production   Production                @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  name         String
+  venue        String?
+  managerName  String? // the production manager named on the schedule
+  version      Int                       @default(1) // goes up when it's sent again after a change
+  headerNotes  String? // the standing notes at the top, one per line
+  columns      String                    @default("[]") // JSON [{ id, group, label }]
+  sentAt       DateTime?
+  changedAt    DateTime?
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+  days         ProductionScheduleDay[]
+  sends        ProductionScheduleSend[]
+
+  @@index([productionId])
+}
+
+model ProductionScheduleDay {
+  id         Int                @id @default(autoincrement())
+  scheduleId Int
+  schedule   ProductionSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  date       DateTime // midnight UTC of the day
+  noCalls    Boolean            @default(false)
+  label      String? // e.g. "Bank holiday - no calls", or the day's title
+  rows       String             @default("[]") // JSON [{ id, time, action, counts: { colId: n }, note }]
+  extra      String? // haulage, deliveries and anything else under the day
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@unique([scheduleId, date])
+}
+
+// One emailing: the version sent, who to, and any that failed.
+model ProductionScheduleSend {
+  id         Int                @id @default(autoincrement())
+  scheduleId Int
+  schedule   ProductionSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  version    Int
+  sentByName String?
+  recipients String // JSON [{ name, email }]
+  failed     String? // JSON [{ name, email, error }]
+  sentAt     DateTime           @default(now())
+
+  @@index([scheduleId, sentAt])
 }
 
 model CallSheetEntry {

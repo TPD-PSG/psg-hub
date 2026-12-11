@@ -107,7 +107,7 @@ When you book them:
 
 - they go on the production's crew list for their run, at their day rate
 - their confirmation email lists each day, with a link to add the days to their own calendar. The same **Add the days to my calendar** button is on their link
-- they're on [call sheets](/help/call-sheets) and the [calendar](/help/calendar-and-schedule) on exactly their days, not the days off in between
+- they're on the [calendar](/help/calendar-and-schedule) on exactly their days, not the days off in between
 - the hotel rooms they need show under **Rooms to book** on [Accommodation](/help/accommodation-and-hotels)
 
 ### If the coster changes after booking
@@ -150,7 +150,7 @@ The table shows each person's role, dates, how they're booked, day rate, contact
 
 ### Where bookings are used
 
-The dates you set here decide who is filled in on a [call sheet](/help/call-sheets) for each day, and who shows in **Crew on this week** on the [Overview](/help/production-overview). Crew can also be assigned to [hotel bookings](/help/accommodation-and-hotels).
+The dates you set here decide who shows in **Crew on this week** on the [Overview](/help/production-overview). Crew can also be assigned to [hotel bookings](/help/accommodation-and-hotels).
 
 ## Asking crew if they're free (crew offers)
 

@@ -43,7 +43,7 @@ The daily schedule is the list of timed events: rehearsals, tech, meetings and p
 
 Events are listed in time order with a coloured type badge. Click **Delete** on an event to remove it.
 
-Events also appear on that day's [call sheet](/help/call-sheets) and in **This week** on the [Overview](/help/production-overview).
+Events also appear in **This week** on the [Overview](/help/production-overview). For an hour-by-hour plan of each day with crew numbers, use [production schedules](/help/call-sheets).
 
 ## Exporting
 

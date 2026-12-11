@@ -16,7 +16,7 @@ import BudgetTab from "./tabs/Budget";
 import CrewTab from "./tabs/Crew";
 import AccommodationTab from "./tabs/Accommodation";
 import HaulageTab from "./tabs/Haulage";
-import CallSheetsTab from "./tabs/CallSheets";
+import ProductionSchedulesTab from "./tabs/ProductionSchedules"; // replaced call sheets, 11 Dec 2026
 import TourTab from "./tabs/Tour";
 import AdvancingTab from "./tabs/Advancing";
 import ContactsTab from "./tabs/Contacts";
@@ -249,7 +249,7 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
       {tab === "crew" && gated("crew", <CrewTab {...tabProps} />)}
       {tab === "accommodation" && <AccommodationTab {...tabProps} />}
       {tab === "haulage" && <HaulageTab {...tabProps} />}
-      {tab === "callsheets" && <CallSheetsTab {...tabProps} />}
+      {tab === "callsheets" && <ProductionSchedulesTab {...tabProps} />}
       {tab === "tour" && prod.isTour && <TourTab {...tabProps} allVenues={allVenues} />}
       {tab === "advancing" && gated("advancing", <AdvancingTab {...tabProps} />)}
       {tab === "contacts" && <ContactsTab {...tabProps} />}

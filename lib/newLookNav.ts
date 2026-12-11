@@ -136,7 +136,7 @@ export const TENDER_GROUPS = [
 // A production's sections, grouped as in the brief (same ?section= values as today). A production
 // opens on Overview in the new look (stage 5).
 export const PRODUCTION_GROUPS = [
-  { label: "Plan", sections: [{ key: "overview", label: "Overview" }, { key: "schedule", label: "Schedule" }, { key: "tour", label: "Tour stops" }, { key: "advancing", label: "Advancing" }, { key: "callsheets", label: "Call sheets" }] },
+  { label: "Plan", sections: [{ key: "overview", label: "Overview" }, { key: "schedule", label: "Schedule" }, { key: "tour", label: "Tour stops" }, { key: "advancing", label: "Advancing" }, { key: "callsheets", label: "Production schedules" }] },
   { label: "People", sections: [{ key: "crew", label: "Crew" }, { key: "contacts", label: "Contacts" }, { key: "accommodation", label: "Accommodation" }] },
   { label: "Money", sections: [{ key: "budget", label: "Budget" }] },
   { label: "Logistics", sections: [{ key: "haulage", label: "Haulage" }] },

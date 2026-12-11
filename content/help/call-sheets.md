@@ -1,52 +1,92 @@
 ---
-title: Call sheets
-summary: The day's calls, who gets them, and emailing them to the crew
+title: Production schedules
+summary: Day-by-day production schedules with crew numbers by role, emailed as a PDF (these replace call sheets)
 section: Productions
 order: 8
 paths: /productions/*?section=callsheets
 ---
-## Making a call sheet
+## What a production schedule is
 
-Open the production and choose **Call sheets**. There is one sheet per day, listed on the left. Use **Edit** or **Delete** at the top of a sheet to change or remove it.
+A production schedule sets out each day hour by hour: what's happening, how many crew are needed in each role, and any notes. It replaces the old call sheets. Open the production and choose **Production schedules**.
 
-1. Click **+ New Call Sheet**.
-2. Pick the **Date**. Add a **Title**, such as "Get In Day 1" or "Show Day".
-3. Leave **Venue** blank to use that day's venue: the tour stop covering the day, or the show's own venue.
-4. Add any **General Notes**.
-5. Leave **Fill in the crew and PSG staff booked that day** ticked to add people straight away.
-6. Click **Create Call Sheet**.
+A show can have several schedules, for example one for each venue on a tour. Each schedule has its own:
 
-## Who gets filled in
+- name, venue and Production Manager
+- version number
+- standing notes at the top, such as "The times on this schedule are approximate"
+- crew columns, grouped under **Production Staff**, **Show Staff**, **Venue Staff** and **Local Crew (Supplier)**
 
-The sheet adds crew whose dates on the [Crew](/help/crew) section cover that day. Crew with no dates count as booked for the whole run. Crew booked for a run of days from a [staffing coster](/help/crew) are added only on their exact days, so a day off in the middle of their run leaves them off. A half day shows after their role, for example "Carpenter (½ day)". It also adds PSG staff assigned to the show that day, under the department **PSG**.
+## Making a schedule
 
-If bookings change, click **Add people booked that day**. It only adds people not already on the sheet.
+1. Click **+ New schedule**.
+2. Give it a **Name**, such as "Birmingham Rep fit-up".
+3. Pick the **First day** and **Last day**. You get a day for each date.
+4. Add the **Venue** and **Production Manager** if you want them. Leave the venue blank to use the show's venue on the first day.
+5. Click **Create schedule**.
 
-## The day's schedule
+A new schedule takes its crew columns and standing notes from the show's last schedule. The first schedule on a show starts from PSG's standard set.
 
-The sheet shows the events from [Schedule](/help/schedule-and-key-dates) that start that day, with their times and locations. To change them, edit the schedule.
+Use **Details and notes** to change the name, venue, Production Manager, version or standing notes. Put one note on each line.
 
-## Calls by call time
+## Filling in a day
 
-Everyone is in one list, sorted by call time. Rows without a time show **TBC**.
+Click a day along the top, then fill in the grid. Each change saves by itself a moment later.
 
-- Click **+ Add Row** to add a person or a whole department. Fill in the **Department**, and a **Name** and **Role** if it is a person. Leave the name blank for a department call, such as all of Lighting.
-- Set the **Call Time** and any **Notes**.
-- For someone not on the Crew section or the Hub, add an **Email** so they can be sent the sheet.
-- Click **Edit** on a row to change it, or **✕** to remove it.
+- **Time:** type it any way, such as 9, 0900 or 9.30, and it becomes 09:00 or 09:30. Leave it blank on a row that happens at the same time as the row above.
+- **Action:** what's happening, such as "Venue access" or "LX focus".
+- **Crew numbers** are changes at that time. **2** brings two people on in that role. **-1** lets one go. Leave a box blank when nothing changes.
+- **Notes:** anything else for that row.
 
-A **no email** tag means the person has no address on the row or on their record. They will not be emailed.
+Use the buttons at the end of a row to move it up or down, add a row below or remove it.
 
-## PDF and email
+Underneath, the Hub works out for each role:
 
-Click **Download PDF** for a printable sheet.
+- **People on (most at once)**
+- **Hours**, from when people come on until they're let go. Anyone still on at the last time of the day is let go then. Breaks are included.
 
-PSG staff can click **Email to crew**. The Hub tells you how many people it will reach and who has no email, then asks you to confirm. Each person gets the PDF with their own call time in the email. Department rows are not emailed.
+The box under the day is for haulage, deliveries and anything else.
 
-The sheet then shows when it went, to how many people, and any that failed.
+## Days
 
-## Updates
+- **+ Add day** adds a blank day, or a copy of any day on the schedule. Leave the date blank for the day after the last one.
+- **Copy to next day** adds the next day as a copy of this one, which is often the quickest start.
+- Tick **No calls** for a day off, and add a label such as "Bank holiday - no calls".
+- Change the date at the top to move a day.
+- **Delete day** removes it.
 
-If you change a sheet after sending it, it shows **changed since sent** and the button becomes **Send update**. The next email and PDF are marked **UPDATED**. If nothing has changed, the button reads **Send again**.
+## Crew columns
 
-If email is not set up on the Hub, download the PDF and send it yourself.
+Click **Crew columns** to add, rename, regroup, reorder or remove roles for this schedule. Other schedules on the show keep their own columns. **Use the standard set** puts back PSG's standard columns.
+
+## Downloading
+
+Click the download button and choose:
+
+- **PDF: whole schedule**, with a page for each day
+- **PDF:** just the day you're on
+- **Excel: whole schedule**, with a tab for each day, laid out like PSG's spreadsheet schedules
+
+Each day only shows the roles with numbers on that day.
+
+## Emailing
+
+PSG staff can click **Email** to send the whole schedule as a PDF.
+
+1. Tick who it goes to. The list has the show's PSG team, crew and contacts. People without an email address can't be ticked. Whoever had the last version comes ticked.
+2. Type any other email addresses, such as the venue's technical manager.
+3. Add a message if you want, such as "Tech moved to Saturday".
+4. Click **Send**.
+
+The version number goes up by itself when you send the schedule again after changing it. If nothing has changed, it goes again as the same version. The top of the schedule shows when each version was sent, and who to.
+
+## Importing a spreadsheet
+
+Click **Import Excel** and choose a schedule spreadsheet (.xlsx), such as an existing PSG production schedule. The Hub reads:
+
+- the info tab: production title, venue, schedule version and Production Manager
+- a tab for each day, with the roles across the top under their groups, **Action** heading the column of what's happening, and the date under the headings
+- times, actions, crew numbers and notes
+- a **Haulage** heading and the lines under it, into the box under the day
+- a day with only "No calls" on it, as a no-calls day
+
+The new schedule is named after the venue. Check it over before you send it.

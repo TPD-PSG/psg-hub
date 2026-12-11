@@ -46,6 +46,6 @@ Click **Archive** to move a finished show to **Archived Productions**. It become
 Each production is split into sections.
 
 - **Old look:** the sidebar lists the sections. A production opens on **Schedule**.
-- **New look:** the menu groups them under **Plan** (Overview, Schedule, Tour stops, Advancing, Call sheets), **People** (Crew, Contacts, Accommodation), **Money** (Budget), **Logistics** (Haulage), **Records** (Documents, Links, Health and safety, Show reports) and **Work** (Tasks, Notes, Meetings). A production opens on [Overview](/help/production-overview). On a phone, pick a section from the list under the top bar.
+- **New look:** the menu groups them under **Plan** (Overview, Schedule, Tour stops, Advancing, Production schedules), **People** (Crew, Contacts, Accommodation), **Money** (Budget), **Logistics** (Haulage), **Records** (Documents, Links, Health and safety, Show reports) and **Work** (Tasks, Notes, Meetings). A production opens on [Overview](/help/production-overview). On a phone, pick a section from the list under the top bar.
 
 **Tour stops** only shows for touring productions. By default, clients and freelancers do not see **Budget**, **Crew**, **Advancing** or **Links**. An admin can change this in [Users and permissions](/help/users-and-permissions).

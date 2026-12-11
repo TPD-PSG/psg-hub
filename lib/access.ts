@@ -67,6 +67,8 @@ const OWNER: Record<string, (id: number) => Promise<number | null | undefined>> 
   taskList: id => prisma.taskList.findUnique({ where: { id }, select: { productionId: true } }).then(r => r === null ? undefined : r?.productionId ?? null),
   task: id => prisma.task.findUnique({ where: { id }, select: { productionId: true } }).then(r => r === null ? undefined : r?.productionId ?? null),
   tourStop: id => prisma.tourStop.findUnique({ where: { id }, select: { productionId: true } }).then(r => r?.productionId),
+  productionSchedule: id => prisma.productionSchedule.findUnique({ where: { id }, select: { productionId: true } }).then(r => r?.productionId),
+  productionScheduleDay: id => prisma.productionScheduleDay.findUnique({ where: { id }, select: { schedule: { select: { productionId: true } } } }).then(r => r?.schedule.productionId),
   haulage: id => prisma.haulageMovement.findUnique({ where: { id }, select: { productionId: true } }).then(r => r?.productionId),
 };
 
@@ -76,7 +78,7 @@ export type RecordKind = keyof typeof OWNER;
 const SECTION: Partial<Record<string, string>> = {
   budgetLine: "budget", budgetExpense: "budget", spendDocument: "budget", budgetVariation: "budget",
   productionCrew: "crew", productionLink: "links", hotelBooking: "accommodation", haulage: "haulage",
-  callSheet: "callsheets", callSheetEntry: "callsheets", hsDocument: "hs", showReport: "reports",
+  callSheet: "callsheets", callSheetEntry: "callsheets", productionSchedule: "callsheets", productionScheduleDay: "callsheets", hsDocument: "hs", showReport: "reports",
   productionContact: "contacts", productionDocument: "documents", meeting: "meetings", productionNote: "notes",
 };
 

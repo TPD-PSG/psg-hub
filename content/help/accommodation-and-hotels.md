@@ -51,4 +51,4 @@ Click **Export** and choose **Export PDF** or **Export Excel** for a list of the
 ## Related guides
 
 - [Crew](/help/crew) for adding people to the crew database.
-- [Call sheets](/help/call-sheets) for the day's calls.
+- [Production schedules](/help/call-sheets) for each day's plan and crew numbers.

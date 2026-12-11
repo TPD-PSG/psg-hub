@@ -27,7 +27,7 @@ Stops are numbered in order. Each shows the venue, city, capacity and dates. Sto
 
 Use **↓ PDF** or **↓ XLSX** at the top to download the whole tour schedule.
 
-Tour stops feed the [Overview](/help/production-overview), the venue on each day's [call sheet](/help/call-sheets), and the per-venue folders in [Health and safety](/help/health-and-safety).
+Tour stops feed the [Overview](/help/production-overview), the venue on a new [production schedule](/help/call-sheets), and the per-venue folders in [Health and safety](/help/health-and-safety).
 
 ## Advancing
 

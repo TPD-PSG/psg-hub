@@ -10,6 +10,8 @@ Hub side here; website side in the `psg-website` repo (built like /careers).
 - Keep both Shop and Rentals in the website menu.
 - Email sending service: decide before stage 5.
 
+Toby's own to-dos: docs/RENTALS_YOUR_TODO.md.
+
 ## Still to decide
 - Delivery prices by area, and the vans-going-your-way discount (30%?). Needed by stage 6.
 - Who approves the Friday email (plan says rentals manager or a director). Needed by stage 5.
@@ -18,8 +20,8 @@ Hub side here; website side in the `psg-website` repo (built like /careers).
 
 | # | Stage | Done when | Commits |
 |---|-------|-----------|---------|
-| 1 | "Show on the website" tick on kit, rentals feed, availability API | the feed returns the ticked kit with prices and availability for any dates | f4a1dba3 (built, tested, not pushed) |
-| 2 | Rentals pages on the PSG site | a visitor can pick dates, add kit and send a request that appears in the Hub | |
+| 1 | "Show on the website" tick on kit, rentals feed, availability API | the feed returns the ticked kit with prices and availability for any dates | f4a1dba3 (pushed) |
+| 2 | Rentals pages on the PSG site | a visitor can pick dates, add kit and send a request that appears in the Hub | Hub c8bc954b, website 040eab2 (not pushed) |
 | 3 | Website baskets as draft quotes | a website basket appears as a draft quote within a minute and can be priced and sent from there | |
 | 4 | Offers: Thursday auto-fill, % off, offer dates | an offer set in the Hub shows on the website for those dates only | |
 | 5 | The Friday email | the email goes out on a Friday after approval and quotes from it are counted | |

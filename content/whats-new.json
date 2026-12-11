@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-expenses-compact-claims",
+  "shippedAt": "2026-12-15T09:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew expenses: claims take less room",
+  "summary": "Each claim on the Crew expenses page now fits on fewer lines: the journey, dates, who added it, which invoice paid it and who approved it are on one line, with smaller buttons underneath. A claim's type is no longer shown twice (\"Mileage: Mileage: …\")."
+ },
+ {
   "key": "crew-expenses-sheet-postcodes-shift",
   "shippedAt": "2026-12-15T08:00:00Z",
   "area": "quotes_crew",

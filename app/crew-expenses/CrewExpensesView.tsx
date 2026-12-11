@@ -26,6 +26,7 @@ const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-ca
 const muted = { color: "var(--psg-muted)" };
 const TONE: Record<string, string> = { submitted: "#93c5fd", approved: "#4ade80", queried: "#fbbf24", rejected: "#f87171" };
 const btn = "px-3 py-1.5 rounded text-xs font-semibold border";
+const sbtn = "px-2 py-0.5 rounded text-xs font-semibold border"; // small, on each claim
 
 export default function CrewExpensesView({ addCrewId = null }: { addCrewId?: number | null }) {
   const [show, setShow] = useState<(typeof SHOWS)[number][0]>("waiting");
@@ -139,14 +140,25 @@ function ClaimRow({ c, onChanged }: { c: Claim; onChanged: () => void }) {
   }
 
   return (
-    <li className="px-4 py-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
-      <div className="flex flex-wrap justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm text-white"><span className="font-semibold">{c.crew}</span> · {c.kindLabel}: {c.description}</p>
-          {c.kind === "mileage" && (c.fromPlace || c.toPlace) && <p className="text-xs" style={muted}>{c.fromPlace ?? "?"}{c.fromCode ? ` (${c.fromCode})` : ""} to {c.toPlace ?? "?"}{c.toCode ? ` (${c.toCode})` : ""}{c.miles ? ` · ${c.miles} miles${c.returnTrip ? " each way" : ""}` : ""}</p>}
+    <li className="px-4 py-2 space-y-1.5" style={{ borderColor: "var(--psg-card-border)" }}>
+      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm text-white"><span className="font-semibold">{c.crew}</span> · {c.kindLabel}: {c.description.toLowerCase().startsWith(`${c.kindLabel.toLowerCase()}:`) ? c.description.slice(c.kindLabel.length + 1).trim() : c.description}</p>
+          {/* One line of detail (11 Dec 2026, to take less room): route, shift, dates, rate, who added it, paid on, checked by */}
           <p className="text-xs" style={muted}>
-            {[c.shift, c.date ? fmtDate(c.date) : null, c.job ? `${c.job.role}, ${fmtDate(c.job.date)}` : null, c.kind === "mileage" && c.mileRate ? `${Math.round(c.mileRate * 100)}p a mile` : null].filter(Boolean).join(" · ")}
-            {c.source !== "crew" && ` · added by ${c.addedBy ?? "staff"}${c.source === "invoice" ? " from their invoice" : ""}`}
+            {[
+              c.kind === "mileage" && (c.fromPlace || c.toPlace) ? `${c.fromPlace ?? "?"}${c.fromCode ? ` (${c.fromCode})` : ""} to ${c.toPlace ?? "?"}${c.toCode ? ` (${c.toCode})` : ""}${c.miles ? `, ${c.miles} miles${c.returnTrip ? " each way" : ""}` : ""}` : null,
+              c.shift, c.date ? fmtDate(c.date) : null, c.job ? `${c.job.role}, ${fmtDate(c.job.date)}` : null,
+              c.kind === "mileage" && c.mileRate ? `${Math.round(c.mileRate * 100)}p a mile` : null,
+              c.source !== "crew" ? `added by ${c.addedBy ?? "staff"}${c.source === "invoice" ? " from their invoice" : ""}` : null,
+              c.checkedBy && c.status !== "submitted" ? `${c.statusLabel.toLowerCase()} by ${c.checkedBy}${c.checkedAt ? `, ${fmtDate(c.checkedAt)}` : ""}` : null,
+            ].filter(Boolean).join(" · ")}
+            {(c.onBill || c.crewInvoice) && (
+              <span style={{ color: "#86efac" }}>
+                {" · "}{c.onBill && (c.onBill.link ? <a href={c.onBill.link} className="underline">{c.onBill.label}</a> : c.onBill.label)}
+                {c.onBill && c.crewInvoice ? " · " : ""}{c.crewInvoice}
+              </span>
+            )}
           </p>
         </div>
         <div className="text-right shrink-0">
@@ -155,23 +167,16 @@ function ClaimRow({ c, onChanged }: { c: Claim; onChanged: () => void }) {
         </div>
       </div>
       {c.checkNote && <p className="text-xs rounded px-2 py-1" style={{ backgroundColor: "rgba(251,191,36,0.1)", color: "#fde68a" }}>{c.status === "queried" ? "Asked: " : "Reason: "}{c.checkNote}</p>}
-      {(c.onBill || c.crewInvoice) && (
-        <p className="text-xs" style={{ color: "#86efac" }}>
-          {c.onBill && (c.onBill.link ? <a href={c.onBill.link} className="underline">{c.onBill.label}</a> : c.onBill.label)}
-          {c.onBill && c.crewInvoice ? " · " : ""}{c.crewInvoice}
-        </p>
-      )}
-      {c.checkedBy && c.status !== "submitted" && <p className="text-xs" style={muted}>{c.statusLabel} by {c.checkedBy}{c.checkedAt ? `, ${fmtDate(c.checkedAt)}` : ""}</p>}
-      <div className="flex flex-wrap gap-2 items-center">
+      <div className="flex flex-wrap gap-1.5 items-center">
         {c.receipt ? <a href={`/api/crew-expenses/${c.id}/receipt`} target="_blank" rel="noreferrer" className="text-xs underline" style={{ color: "#93c5fd" }}>Receipt</a>
           : c.kind !== "mileage" && <span className="text-xs text-red-300">No receipt</span>}
-        {c.status !== "approved" && <button type="button" disabled={busy} onClick={() => patch({ status: "approved" })} className={btn} style={{ borderColor: "#16a34a", color: "#bbf7d0" }}>Approve</button>}
-        {c.status !== "queried" && <button type="button" disabled={busy} onClick={() => setMode("queried")} className={btn} style={{ borderColor: "#d97706", color: "#fde68a" }}>Query</button>}
-        {c.status !== "rejected" && <button type="button" disabled={busy} onClick={() => setMode("rejected")} className={btn} style={{ borderColor: "#dc2626", color: "#fecaca" }}>Reject</button>}
-        <button type="button" disabled={busy} onClick={() => { setMode("number"); setNote(c.flexNumber ?? ""); }} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Job number</button>
-        <button type="button" disabled={busy} onClick={() => { setMode("shift"); setNote(c.shift ?? ""); }} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Shift</button>
-        {c.kind === "mileage" && <button type="button" disabled={busy} onClick={() => { setMode("postcodes"); setPcs({ from: c.fromPostcode ?? "", to: c.toPostcode ?? "" }); }} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Postcodes</button>}
-        {c.source !== "crew" && <button type="button" disabled={busy} onClick={remove} className={btn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Remove</button>}
+        {c.status !== "approved" && <button type="button" disabled={busy} onClick={() => patch({ status: "approved" })} className={sbtn} style={{ borderColor: "#16a34a", color: "#bbf7d0" }}>Approve</button>}
+        {c.status !== "queried" && <button type="button" disabled={busy} onClick={() => setMode("queried")} className={sbtn} style={{ borderColor: "#d97706", color: "#fde68a" }}>Query</button>}
+        {c.status !== "rejected" && <button type="button" disabled={busy} onClick={() => setMode("rejected")} className={sbtn} style={{ borderColor: "#dc2626", color: "#fecaca" }}>Reject</button>}
+        <button type="button" disabled={busy} onClick={() => { setMode("number"); setNote(c.flexNumber ?? ""); }} className={sbtn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Job number</button>
+        <button type="button" disabled={busy} onClick={() => { setMode("shift"); setNote(c.shift ?? ""); }} className={sbtn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Shift</button>
+        {c.kind === "mileage" && <button type="button" disabled={busy} onClick={() => { setMode("postcodes"); setPcs({ from: c.fromPostcode ?? "", to: c.toPostcode ?? "" }); }} className={sbtn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Postcodes</button>}
+        {c.source !== "crew" && <button type="button" disabled={busy} onClick={remove} className={sbtn} style={{ ...muted, borderColor: "var(--psg-card-border)" }}>Remove</button>}
       </div>
       {mode === "postcodes" && (
         <form className="flex flex-wrap gap-2 items-end" onSubmit={e => { e.preventDefault(); void patch({ fromPostcode: pcs.from, toPostcode: pcs.to }); }}>

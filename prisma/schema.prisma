@@ -3238,6 +3238,7 @@ model PurchaseOrder {
   productionId    Int?
   production      Production?         @relation(fields: [productionId], references: [id], onDelete: SetNull)
   sentBackNote    String? // why Finance sent it back (shown to whoever raised it)
+  cancelledByHandAt DateTime? // a freelancer crew PO cancelled by hand (11 Dec 2026): the booking leaves it cancelled until it's sent for a PO again
 
   @@unique([crewPlanId, crewId])
   @@index([jobId])

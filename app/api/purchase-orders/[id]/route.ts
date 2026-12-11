@@ -100,7 +100,22 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   if (action === "cancel") {
     if (po.status === "delivered" || po.status === "cancelled") return bad("This PO can't be cancelled now");
-    await prisma.purchaseOrder.update({ where: { id }, data: { status: "cancelled" } });
+    // A freelancer's crew PO (11 Dec 2026): not once they've invoiced against it, and it stays
+    // cancelled when the booking changes (until the PM sends them for a PO again)
+    if (po.crewPlanId) {
+      const { invoicedOn } = await import("@/lib/freelancerPos");
+      if (((await invoicedOn([id])).get(id) ?? 0) > 0) return bad("They've invoiced against this PO, so it can't be cancelled");
+    }
+    await prisma.purchaseOrder.update({ where: { id }, data: { status: "cancelled", ...(po.crewPlanId ? { cancelledByHandAt: now } : {}) } });
+    return done(id);
+  }
+  if (action === "reopen") {
+    // Bring back a freelancer's crew PO cancelled by hand: it's worked out again from the booking
+    if (!po.crewPlanId || !po.crewId || po.status !== "cancelled") return bad("Only a cancelled crew PO can be brought back");
+    const { syncFreelancerPos } = await import("@/lib/freelancerPos");
+    await syncFreelancerPos(po.crewPlanId, { ask: [po.crewId] });
+    const after = await prisma.purchaseOrder.findUnique({ where: { id }, select: { status: true } });
+    if (after?.status === "cancelled") return bad("They're no longer on that booking, so there's nothing to bring back");
     return done(id);
   }
   if (action === "sage") {

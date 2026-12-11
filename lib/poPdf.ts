@@ -15,7 +15,7 @@ const qty = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).repla
 export type PoForPdf = {
   number: string; status: string; notes: string | null; createdAt: string; approvedAt: string | null; orderedAt: string | null;
   supplierName: string | null; supplier: { name: string; email: string | null; phone: string | null } | null;
-  job: { number: string; title: string } | null; raisedBy: { name: string } | null; approvedBy: { name: string } | null;
+  job: { number: string; title: string } | null; forLabel?: string | null; raisedBy: { name: string } | null; approvedBy: { name: string } | null;
   lines: { description: string; quantity: number; unit: string | null; unitCost: number }[];
 };
 export type PoCompany = { name: string; color: string | null; logoUrl: string | null };
@@ -53,6 +53,7 @@ export function buildPoPDF(po: PoForPdf, company: PoCompany, logo?: LogoAsset): 
     `PO number  ${po.number}`,
     `Date  ${fmtDate(po.orderedAt ?? po.approvedAt ?? po.createdAt)}`,
     po.job ? `Job  ${po.job.number} · ${po.job.title}` : null,
+    !po.job && po.forLabel ? `For  ${po.forLabel}` : null,
     po.approvedAt ? `Approved  ${fmtDate(po.approvedAt)}${po.approvedBy ? ` by ${po.approvedBy.name}` : ""}` : null,
     po.raisedBy ? `Raised by  ${po.raisedBy.name}` : null,
   ].filter(Boolean) as string[];

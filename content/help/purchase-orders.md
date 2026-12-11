@@ -28,6 +28,10 @@ Admins and people with the Finance module see **Approve** and **Send back** on a
 
 Once approved, use **Mark ordered** and **Mark delivered** as it goes, or **Cancel PO** if it's no longer needed.
 
+## Downloading a PO
+
+Open any PO and press **Download PDF** to save it as a PDF in the paying company's look, to send to the supplier or keep. A PO that isn't approved yet is marked as not for ordering.
+
 ## TWS purchase orders
 
 The Workshop Stoke's POs are listed on the **TWS** side but raised in the TWS space, under **Materials**. TWS keep their own approval limit: a PO at or under it is approved straight away, and one over it waits for Finance here. See [Materials and stock](/help/materials-and-stock).
@@ -36,6 +40,10 @@ The Workshop Stoke's POs are listed on the **TWS** side but raised in the TWS sp
 
 On a crew booking, tick freelancers under **Send** and press **Send for PO** to ask Finance for their PO before you confirm them. The booking shows **PO waiting for Finance**, then **PO approved: ready to confirm** (or **PO sent back** with the reason). Then send them as confirmed.
 
-Confirming a freelancer without an approved PO asks you to check first; their PO goes to Finance either way. If their days change, the PO changes to match and goes back to Finance. If they're let go, it's cancelled. These POs follow the booking, so change the person or their days there, not on the PO.
+Confirming a freelancer without an approved PO asks you to check first; their PO goes to Finance either way. If their days change, the PO changes to match and goes back to Finance. If they're let go, it's cancelled. Each day is paid at the freelancer's own rate, or the rate card's pay for the role. On a crew job from a quote, each day is paid as its **× days** on the quote (0.5 a half day, 1 a day, 1.5 a day and a half), whatever the hours. Otherwise it goes by the booked hours: 6 hours or less is a half day, up to 12 a day, over 12 a day and a half.
+
+These POs follow the booking, so change the person or their days there, not on the PO.
+
+To stop one, open it and press **Cancel PO** (not once they've invoiced against it). It stays cancelled even if the booking changes. To bring it back, press **Bring it back** on the PO, or send them for a PO again from the booking: it's worked out again from their days and goes to Finance.
 
 A freelancer sees their PO in the crew app, and can send their invoice against it, only once Finance has approved it.

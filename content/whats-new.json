@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-po-quoted-days-cancel-pdf",
+  "shippedAt": "2026-12-15T03:00:00Z",
+  "area": "business",
+  "title": "Crew POs follow the quote, can be cancelled, and any PO downloads as a PDF",
+  "summary": "Three changes to purchase orders. A freelancer's PO for a crew job from a quote now pays each day as its × days on the quote (0.5 a half day, 1.5 a day and a half), instead of working it out from the hours. In Finance › Purchase orders you can now cancel a freelancer's crew PO (until they've invoiced against it): it stays cancelled when the booking changes, and Bring it back or Send for PO again restores it. And every PO now has Download PDF, in the paying company's look."
+ },
+ {
   "key": "phone-app-switchover",
   "shippedAt": "2026-12-15T02:00:00Z",
   "area": "hub",

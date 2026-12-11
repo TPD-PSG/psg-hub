@@ -12,8 +12,17 @@ export type PoLine = { description: string; quantity: number; unit: string | nul
 const dayWords = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** The PO's lines for one freelancer's places on a job (date order). */
-export function freelancerPoLines(content: PlanContent, picks: PoPick[], rateOf: (role: string) => DayRate | null) {
+/** Pay for a number of days as quoted (11 Dec 2026, Toby: use the quote's "× days"): 0.5 is the half-day
+ *  rate, 1 the day rate, 1.5 a day and a half day; whole days at the day rate plus a half day for any half. */
+export function quotedDaysPay(units: number, rate: DayRate) {
+  const whole = Math.floor(units + 1e-9), half = units - whole >= 0.5 - 1e-9;
+  return r2(whole * rate.dayRate + (half ? rate.halfDayRate : 0));
+}
+const unitsWords = (u: number) => (u === 0.5 ? "half day" : u === 1 ? "day" : u === 1.5 ? "day and a half" : `${u} days`);
+
+/** The PO's lines for one freelancer's places on a job (date order). `unitsOf` gives the "× days" on the
+ *  quote for a role on a date (a crew job from a quote); where it does, that's what's paid, not the hours. */
+export function freelancerPoLines(content: PlanContent, picks: PoPick[], rateOf: (role: string) => DayRate | null, unitsOf?: (role: string, date: string) => number | null) {
   const rows: { date: string; role: string; line: Omit<PoLine, "sortOrder"> }[] = [];
   const noRate: { date: string; role: string }[] = [];
   for (const k of picks) {
@@ -25,8 +34,9 @@ export function freelancerPoLines(content: PlanContent, picks: PoPick[], rateOf:
       if (!cell || !cell.count) continue;
       const times = cell.call && cell.end ? ` · ${cell.call}–${cell.end}${cell.split ? `, ${cell.split.call}–${cell.split.end}` : ""}` : "";
       if (!rate) noRate.push({ date: d.date!, role: role.role });
-      const pay = rate ? freelancePay(shiftHours(cell), rate) : null;
-      rows.push({ date: d.date!, role: role.role, line: { description: `${dayWords(d.date!)} · ${role.role}${times}${pay ? ` · ${FREELANCE_KIND[pay.kind]}` : " (rate to be agreed)"}`, quantity: 1, unit: "day", unitCost: pay ? pay.amount : 0, stockItemId: null } });
+      const units = unitsOf?.(role.role, d.date!) ?? null;
+      const pay = !rate ? null : units != null && units > 0 ? { amount: quotedDaysPay(units, rate), words: `${unitsWords(units)} (as quoted)` } : (() => { const f = freelancePay(shiftHours(cell), rate); return { amount: f.amount, words: FREELANCE_KIND[f.kind] }; })();
+      rows.push({ date: d.date!, role: role.role, line: { description: `${dayWords(d.date!)} · ${role.role}${times}${pay ? ` · ${pay.words}` : " (rate to be agreed)"}`, quantity: 1, unit: "day", unitCost: pay ? pay.amount : 0, stockItemId: null } });
     }
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.role.localeCompare(b.role));

@@ -8,13 +8,14 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { confirmDialog } from "@/components/Dialogs";
+import type { PoForPdf, PoCompany } from "@/lib/poPdf";
 
 type Side = "psg" | "tws";
 type Line = { description: string; quantity: number; unit: string | null; unitCost: number };
 type PO = {
   id: number; number: string; status: string; statusLabel: string; supplier: string; company: string | null;
   for: { kind: string; label: string; href: string | null } | null;
-  total: number; invoiced: number; left: number; lines: Line[]; notes: string | null; sentBack: string | null;
+  total: number; invoiced: number; left: number; lines: Line[]; notes: string | null; sentBack: string | null; crewCancelled?: boolean; pdf: PoForPdf; pdfCompany: PoCompany;
   raisedBy: string | null; mine: boolean; approvedBy: string | null; createdAt: string; approvedAt: string | null;
 };
 type Meta = { suppliers: { id: number; name: string }[]; productions: { id: number; name: string; entityId: number | null }[]; entities: { id: number; name: string }[] };
@@ -196,13 +197,25 @@ function Detail({ po, canApprove, viewOnly, onChanged }: { po: PO; canApprove: b
               <button onClick={() => setWhy(null)} className="text-xs" style={muted}>Don&apos;t</button>
             </div>
           )}
+          <button type="button" onClick={async () => { const { downloadPoPDF } = await import("@/lib/poPdf"); await downloadPoPDF(po.pdf, po.pdfCompany).catch(() => setErr("Couldn't make the PDF")); }} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "#fff" }}>Download PDF</button>
           {po.status === "draft" && <button disabled={busy} onClick={() => act("submit")} className={btn} style={solid}>{po.sentBack ? "Send to Finance again" : "Send to Finance"}</button>}
           {po.status === "approved" && <button disabled={busy} onClick={() => act("order")} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "#fff" }}>Mark ordered</button>}
           {(po.status === "approved" || po.status === "ordered") && <button disabled={busy} onClick={() => act("deliver")} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "#fff" }}>Mark delivered</button>}
-          {!["delivered", "cancelled"].includes(po.status) && po.for?.kind !== "crew" && (
-            <button disabled={busy} onClick={async () => { if (await confirmDialog(`Cancel ${po.number}? It stays on the list as cancelled.`, { confirmLabel: "Cancel the PO", danger: true })) act("cancel"); }} className="text-xs text-red-300 ml-auto">Cancel PO</button>
+          {po.for?.kind === "crew" && po.status !== "cancelled" && <span className="text-xs ml-auto" style={muted}>Follows the crew booking: change the person or their days there.</span>}
+          {!["delivered", "cancelled"].includes(po.status) && (po.for?.kind !== "crew" || po.invoiced === 0) && (
+            <button disabled={busy} onClick={async () => {
+              const msg = po.for?.kind === "crew"
+                ? `Cancel ${po.number}? It stays cancelled even if the crew booking changes, and they can't invoice against it. Sending them for a PO again from the booking brings it back.`
+                : `Cancel ${po.number}? It stays on the list as cancelled.`;
+              if (await confirmDialog(msg, { confirmLabel: "Cancel the PO", danger: true })) act("cancel");
+            }} className={`text-xs text-red-300${po.for?.kind === "crew" ? "" : " ml-auto"}`}>Cancel PO</button>
           )}
-          {po.for?.kind === "crew" && <span className="text-xs ml-auto" style={muted}>Follows the crew booking: change the person or their days there.</span>}
+          {po.crewCancelled && (
+            <>
+              <span className="text-xs ml-auto" style={muted}>Cancelled by hand: the crew booking leaves it cancelled.</span>
+              <button disabled={busy} onClick={() => act("reopen")} className="text-xs font-semibold" style={{ color: "#fff" }}>Bring it back</button>
+            </>
+          )}
         </div>
       )}
     </div>

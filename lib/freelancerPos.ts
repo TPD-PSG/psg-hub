@@ -40,7 +40,7 @@ export async function supplierFor(crewId: number, note: string) {
 }
 
 /** What's been invoiced against each PO (purchase invoices not voided). */
-async function invoicedOn(poIds: number[]) {
+export async function invoicedOn(poIds: number[]) {
   const rows = poIds.length ? await prisma.companyInvoice.findMany({ where: { purchaseOrderId: { in: poIds }, type: "purchase", status: { not: "void" } }, select: { id: true, purchaseOrderId: true, netAmount: true } }) : [];
   const m = new Map<number, number>();
   // Labour only (11 Dec 2026): expenses on an emailed invoice went to Crew expenses, not the PO
@@ -58,18 +58,21 @@ async function invoicedOn(poIds: number[]) {
 export async function syncFreelancerPos(planId: number, opts: { ask?: number[] } = {}) {
   const plan = await prisma.crewPlan.findUnique({
     where: { id: planId },
-    select: { id: true, name: true, status: true, content: true, isTemplate: true, pmId: true, createdById: true, jobId: true, entityId: true, hire: { select: { entityId: true } }, job: { select: { entityId: true } }, production: { select: { entityId: true } } },
+    select: { id: true, name: true, status: true, content: true, isTemplate: true, pmId: true, createdById: true, jobId: true, entityId: true, hireId: true, hire: { select: { entityId: true } }, job: { select: { entityId: true } }, production: { select: { entityId: true } } },
   });
   if (!plan || plan.isTemplate) return { raised: 0, changed: 0, cancelled: 0 };
   const content = readPlan(plan.content);
   const allPicks = plan.status === "cancelled" ? [] : await prisma.crewPlanPick.findMany({ where: { planId, status: { in: FILLS }, crew: { workerType: "freelancer" } }, select: { roleId: true, dayIds: true, crewId: true, status: true } });
-  const existing = await prisma.purchaseOrder.findMany({ where: { crewPlanId: planId }, select: { id: true, number: true, crewId: true, status: true, lines: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitCost: true } } } });
+  const existing = await prisma.purchaseOrder.findMany({ where: { crewPlanId: planId }, select: { id: true, number: true, crewId: true, status: true, cancelledByHandAt: true, lines: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitCost: true } } } });
   // Who gets a PO: everyone confirmed, plus anyone still on the job (quote or pencil) the PM has sent
   // for a PO, now or before
   const asked = new Set([...(opts.ask ?? []), ...existing.filter(p => p.status !== "cancelled").map(p => p.crewId!)]);
   const booked = new Set(allPicks.filter(k => PO_STATUSES.includes(k.status)).map(k => k.crewId!));
   const picks = allPicks.filter(k => booked.has(k.crewId!) ? PO_STATUSES.includes(k.status) : asked.has(k.crewId!));
   const invoiced = await invoicedOn(existing.map(p => p.id));
+  // A crew job from a quote: each day is paid as its "× days" on the quote (11 Dec 2026)
+  const quoted = plan.hireId ? await prisma.rentalHireCharge.findMany({ where: { hireId: plan.hireId, crewRole: { not: null }, crewDayUnits: { not: null } }, select: { crewRole: true, crewDate: true, crewDayUnits: true } }) : [];
+  const unitsOf = (role: string, date: string) => quoted.find(c => c.crewRole!.trim().toLowerCase() === role.trim().toLowerCase() && c.crewDate?.toISOString().slice(0, 10) === date)?.crewDayUnits ?? null;
   const card = await prisma.crewPayRate.findMany({ select: { position: true, dayRate: true, halfDayRate: true, hourRate: true, overtimeAfter: true, overtimeRate: true, minHours: true, notes: true } });
   const byId = plan.pmId ?? plan.createdById;
   const entityId = planEntity(plan);
@@ -82,9 +85,11 @@ export async function syncFreelancerPos(planId: number, opts: { ask?: number[] }
     const want = freelancerPoLines(content, picks.filter(k => k.crewId === crewId).map(k => ({ roleId: k.roleId, dayIds: readIds(k.dayIds) })), role => {
       const r = rateFor(role, person.personRates, card);
       return r && r.dayRate > 0 ? { dayRate: r.dayRate, halfDayRate: r.halfDayRate } : null;
-    });
+    }, unitsOf);
     if (!want.lines.length) continue;
     const po = existing.find(p => p.crewId === crewId);
+    // Cancelled by hand (11 Dec 2026): stays cancelled until the PM sends them for a PO again
+    if (po && po.status === "cancelled" && po.cancelledByHandAt && !opts.ask?.includes(crewId)) continue;
     const notes = `Freelancer PO: ${person.name} on ${plan.name}. ${booked.has(crewId) ? "Raised when they were confirmed." : "Sent for a PO before confirming them."}${want.noRate.length ? ` ${want.noRate.length} day${want.noRate.length === 1 ? "" : "s"} have no rate yet.` : ""}`;
     const status = await submitStatus(entityId, want.total); // PSG: waits for Finance (8 Dec 2026)
     const approved = status === "approved" ? { approvedById: byId, approvedAt: new Date() } : { approvedById: null, approvedAt: null };
@@ -107,7 +112,7 @@ export async function syncFreelancerPos(planId: number, opts: { ask?: number[] }
     }
     await prisma.$transaction([
       prisma.purchaseOrderLine.deleteMany({ where: { poId: po.id } }),
-      prisma.purchaseOrder.update({ where: { id: po.id }, data: { status, ...approved, sentBackNote: null, notes, entityId, jobId: plan.jobId, lines: { create: want.lines } } }),
+      prisma.purchaseOrder.update({ where: { id: po.id }, data: { status, ...approved, sentBackNote: null, cancelledByHandAt: null, notes, entityId, jobId: plan.jobId, lines: { create: want.lines } } }),
     ]);
     out.changed++;
     if (status === "awaiting_approval") await tellFinanceOfPo(po.id).catch(() => null);

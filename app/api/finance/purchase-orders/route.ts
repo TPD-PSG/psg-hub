@@ -2,6 +2,7 @@
 // separate from PSG"). GET lists one side's POs (psg or tws) with what each is for, its total and
 // what's been invoiced against it; POST raises a PSG PO (TWS raise theirs in their space, as now).
 // Every PSG PO waits for Finance to approve; approving and sending back use /api/purchase-orders/[id].
+import { spaceLogoUrl } from "@/lib/entities";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -27,8 +28,8 @@ export async function GET(req: NextRequest) {
   const rows = await prisma.purchaseOrder.findMany({
     where, orderBy: { createdAt: "desc" }, take: 1000,
     select: {
-      id: true, number: true, status: true, notes: true, sentBackNote: true, createdAt: true, approvedAt: true, orderedAt: true, deliveredAt: true, supplierName: true, crewPlanId: true,
-      supplier: { select: { name: true } }, entity: { select: { name: true, shortName: true } }, raisedBy: { select: { id: true, name: true } }, approvedBy: { select: { name: true } },
+      id: true, number: true, status: true, notes: true, sentBackNote: true, cancelledByHandAt: true, crewId: true, createdAt: true, approvedAt: true, orderedAt: true, deliveredAt: true, supplierName: true, crewPlanId: true,
+      supplier: { select: { name: true, email: true, phone: true } }, entity: { select: { name: true, shortName: true, slug: true, color: true, logoMime: true, updatedAt: true } }, raisedBy: { select: { id: true, name: true } }, approvedBy: { select: { name: true } },
       job: { select: { id: true, number: true, title: true } }, production: { select: { id: true, name: true } },
       lines: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unit: true, unitCost: true } },
     },
@@ -43,9 +44,18 @@ export async function GET(req: NextRequest) {
       id: r.id, number: r.number, status: r.status, statusLabel: PO_STATUS[r.status] ?? r.status, supplier: r.supplier?.name ?? r.supplierName ?? "No supplier yet",
       company: r.entity ? r.entity.shortName ?? r.entity.name : null,
       for: plan ? { kind: "crew", label: `Crew booking: ${plan.name}`, href: `/crew/bookings/${plan.id}` } : r.production ? { kind: "show", label: r.production.name, href: `/productions/${r.production.id}` } : r.job ? { kind: "job", label: `${r.job.number} ${r.job.title}`, href: null } : null,
+      crewCancelled: !!(plan && r.status === "cancelled" && r.cancelledByHandAt && r.crewId),
       total, invoiced, left: r2(total - invoiced), lines: r.lines, notes: r.notes, sentBack: r.status === "draft" ? r.sentBackNote : null,
       raisedBy: r.raisedBy?.name ?? null, mine: r.raisedBy?.id === u.id, approvedBy: r.approvedBy?.name ?? null,
       createdAt: r.createdAt.toISOString(), approvedAt: r.approvedAt?.toISOString() ?? null,
+      // For the PDF (11 Dec 2026)
+      pdf: {
+        number: r.number, status: r.status, notes: r.notes, createdAt: r.createdAt.toISOString(), approvedAt: r.approvedAt?.toISOString() ?? null, orderedAt: r.orderedAt?.toISOString() ?? null,
+        supplierName: r.supplierName, supplier: r.supplier ? { name: r.supplier.name, email: r.supplier.email, phone: r.supplier.phone } : null,
+        job: r.job ? { number: r.job.number, title: r.job.title } : null, forLabel: plan ? `Crew booking: ${plan.name}` : r.production?.name ?? null,
+        raisedBy: r.raisedBy ? { name: r.raisedBy.name } : null, approvedBy: r.approvedBy ? { name: r.approvedBy.name } : null, lines: r.lines,
+      },
+      pdfCompany: r.entity ? { name: r.entity.name, color: r.entity.color, logoUrl: spaceLogoUrl(r.entity) } : { name: "Production Solutions Group", color: null, logoUrl: null },
     };
   });
   const out: Record<string, unknown> = { side, pos, canApprove: u.canApprove };

@@ -20,6 +20,10 @@ export default () => run("freelancer-pos", async ({ db, users, login, anon, resu
   ok(L.lines[1].description.includes("Sound") && L.lines[1].unitCost === 0 && L.noRate.length === 1 && L.total === 400, "no rate: on at £0 and listed");
   ok(sameLines(L.lines, L.lines.map(l => ({ ...l }))) && !sameLines(L.lines, L.lines.slice(1)), "same lines");
   ok(checkAgainstPo(300, 400, 0).ok && checkAgainstPo(300, 400, 200).over === 100 && checkAgainstPo(200.4, 400, 200).ok, "an invoice is checked against what's left (50p leeway)");
+  // As quoted (11 Dec 2026): a crew job's "× days" on the quote decides the pay, not the hours
+  const Q = freelancerPoLines(content, [{ roleId: "r", dayIds: ["a", "b"] }], () => rate, (role, date) => (date === "2099-01-01" ? 1.5 : date === "2099-01-02" ? 0.5 : null));
+  ok(Q.lines[0].unitCost === 400 && Q.lines[0].description.endsWith("day and a half (as quoted)") && Q.lines[1].unitCost === 150 && Q.lines[1].description.endsWith("half day (as quoted)"), "a crew job's quoted × days: 1.5 is a day and a half, 0.5 a half day, whatever the hours");
+  ok(freelancerPoLines(content, [{ roleId: "r", dayIds: ["a"] }], () => rate, () => null).lines[0].unitCost === 250, "…and with nothing quoted, the hours rule as before");
   ok("error" in readFreelancerInvoice({ reference: "", net: "10", issueDate: "2027-01-01" }) && "error" in readFreelancerInvoice({ reference: "A1", net: "100", vat: "30", issueDate: "2027-01-01" }) && readFreelancerInvoice({ reference: "A1", net: "£1,000", vat: "200", issueDate: "2027-01-01" }).data?.net === 1000, "the invoice form");
 
   // ── On the Hub ──────────────────────────────────────────────────────────
@@ -60,6 +64,20 @@ export default () => run("freelancer-pos", async ({ db, users, login, anon, resu
     ok((await db.purchaseOrder.findUnique({ where: { id: poId } })).status === "cancelled", "released: the PO is cancelled");
     await put(kf, { status: "confirmed" });
     ok((await db.purchaseOrder.findUnique({ where: { id: poId } })).status === "awaiting_approval" && (await posOf()).length === 1, "confirmed again: the same PO back, waiting for Finance");
+    // Cancelled by hand (11 Dec 2026): stays cancelled when the booking changes, until it's brought back
+    const patch = body => a(`/api/purchase-orders/${poId}`, { method: "PATCH", body: JSON.stringify(body) });
+    let rc = await patch({ action: "cancel" });
+    let row = await db.purchaseOrder.findUnique({ where: { id: poId } });
+    ok(rc.ok && row.status === "cancelled" && !!row.cancelledByHandAt, "a crew PO can be cancelled by hand");
+    await put(kf, { dayIds: ["d1", "d2"] });
+    ok((await db.purchaseOrder.findUnique({ where: { id: poId } })).status === "cancelled", "…and the booking changing doesn't bring it back");
+    const list = await json(await a("/api/finance/purchase-orders?side=psg"));
+    const inList = list.pos?.find(x => x.id === poId);
+    ok(inList?.crewCancelled === true && inList.pdf?.number === row.number && inList.pdf.forLabel === "Crew booking: ZZ Flpo job" && inList.pdfCompany?.name?.startsWith("ZZ Flpo Co"), "Finance's list: marked cancelled by hand, with what the PDF needs");
+    rc = await patch({ action: "reopen" });
+    row = await db.purchaseOrder.findUnique({ where: { id: poId }, include: { lines: true } });
+    ok(rc.ok && row.status === "awaiting_approval" && !row.cancelledByHandAt && row.lines.length === 2, "Bring it back: worked out again from the booking, waiting for Finance");
+    await put(kf, { dayIds: ["d1", "d2", "d3"] });
     // Finance approves it: now Fran can invoice against it
     const ap = await a(`/api/purchase-orders/${poId}`, { method: "PATCH", body: JSON.stringify({ action: "approve" }) });
     ok(ap.ok && (await db.purchaseOrder.findUnique({ where: { id: poId } })).status === "approved", "Finance approves it");
@@ -96,6 +114,7 @@ export default () => run("freelancer-pos", async ({ db, users, login, anon, resu
     x = await json(await send({ poId: String(poId), reference: "F-2", net: "40", issueDate: iso(0), file: pdf() }));
     ok(x.check && !x.check.ok && x.check.over === 40 && (await db.companyInvoice.findFirst({ where: { purchaseOrderId: poId, reference: "F-2" } }))?.notes?.includes("MORE than is left"), "more than the PO: sent, but flagged for the PM");
 
+    ok((await a(`/api/purchase-orders/${poId}`, { method: "PATCH", body: JSON.stringify({ action: "cancel" }) })).status === 400 && (await db.purchaseOrder.findUnique({ where: { id: poId } })).status !== "cancelled", "once they've invoiced against it, it can't be cancelled");
     // Days change after invoicing: the PO stays; the PM is told
     await put(kf, { dayIds: ["d1"] });
     ok((await db.purchaseOrder.findUnique({ where: { id: poId }, include: { lines: true } })).lines.length === 3 && !!(await db.notification.findFirst({ where: { userId: admin.id, title: { contains: "ZZ Flpo Fran's days on ZZ Flpo job changed after they invoiced" } } })), "changed after invoicing: the PO stays and the PM is told");

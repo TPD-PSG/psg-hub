@@ -1,5 +1,12 @@
 [
  {
+  "key": "emailed-invoices-po-allocations",
+  "shippedAt": "2026-12-15T06:00:00Z",
+  "area": "business",
+  "title": "See what's been invoiced against a PO",
+  "summary": "When you match an emailed invoice to a purchase order, each suggested PO now lists the invoices already filed against it: the invoice number and date, its net, any expenses on it that went to Crew expenses instead, and so what counts against the PO. Then how much of the PO is invoiced and what's left. For example, a £1,642.10 invoice with £126.80 of expenses puts £1,515.30 on a £1,575.00 PO, leaving £59.70."
+ },
+ {
   "key": "emailed-invoices-hide-full-pos",
   "shippedAt": "2026-12-15T05:00:00Z",
   "area": "business",

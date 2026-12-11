@@ -4,7 +4,7 @@
 // workshop PO, a job's costs or a show budget) and file it, or set it aside. Finance only.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
-import { fmtMoney } from "@/lib/format";
+import { fmtDate, fmtMoney } from "@/lib/format";
 import InvoiceMatcher from "@/components/InvoiceMatcher";
 import NominalSelect from "@/components/NominalSelect";
 import { FILE_AS_LABEL, type FileAs, type MailboxKey, type PoPick, type PoOption } from "@/lib/invoiceInbox";
@@ -418,7 +418,8 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                           <label key={p.id} className="flex items-start gap-2 text-sm cursor-pointer rounded px-2 py-1.5" style={{ backgroundColor: poId === p.id ? "rgba(91,141,239,0.12)" : undefined }}>
                             <input type="radio" name={`po-${id}`} checked={poId === p.id} onChange={() => setPoId(p.id)} className="mt-1" />
                             <span className="min-w-0"><span className="text-white">{p.number}{p.forLabel ? ` · ${p.forLabel}` : ""}</span> <span style={muted}>· {p.supplier ?? "no supplier"} · {fmtMoney(p.total)}{p.invoiced ? ` (${fmtMoney(p.invoiced)} invoiced)` : ""}</span>
-                              <span className="block text-xs" style={{ color: /already invoiced in full/.test(p.why) ? "rgb(251,191,36)" : "rgb(74,222,128)" }}>{p.why}</span></span>
+                              <span className="block text-xs" style={{ color: /already invoiced in full/.test(p.why) ? "rgb(251,191,36)" : "rgb(74,222,128)" }}>{p.why}</span>
+                              <PoAllocations p={p} /></span>
                           </label>
                         ))}
                       </div>
@@ -572,5 +573,23 @@ function InvoiceExpensesBox({ id, x, net, onRead }: { id: number; x: InvExpenses
       )}
       {err && <p role="alert" className="text-xs text-red-400">{err}</p>}
     </section>
+  );
+}
+
+/** What's been invoiced against a PO (11 Dec 2026): each invoice filed on it, its net, any expenses that
+ *  went to Crew expenses instead, and so what counts against the PO; then what's left. */
+function PoAllocations({ p }: { p: PoOption }) {
+  const list = p.allocations ?? [];
+  if (!list.length) return null;
+  return (
+    <span className="block text-xs mt-0.5" style={muted}>
+      {list.map(a => (
+        <span key={a.id} className="block">
+          {a.invoiceNumber ? `Invoice ${a.invoiceNumber}` : "An invoice"}{a.date ? `, ${fmtDate(a.date)}` : ""}: {fmtMoney(a.net)} net
+          {a.expenses > 0.005 ? ` less ${fmtMoney(a.expenses)} expenses (to Crew expenses) = ${fmtMoney(a.onPo)} on the PO` : " on the PO"}
+        </span>
+      ))}
+      <span className="block">{fmtMoney(p.invoiced)} of {fmtMoney(p.total)} invoiced · {fmtMoney(Math.max(0, Math.round((p.total - p.invoiced) * 100) / 100))} left</span>
+    </span>
   );
 }

@@ -81,6 +81,8 @@ export default () => run("invoice-expenses", async ({ db, users, login, results 
     ok(/expenses £126\.80 to Crew expenses/.test(after.filedNote ?? "") && C.parseLines(after.expenseLines).every(l => l.addedId), "the filed note says so, and each line knows the claim it became");
     d = await json(await a(`/api/emailed-invoices/${em.id}`));
     ok((d.pos ?? []).find(p => p.id === po.id)?.invoiced === 600, "the PO counts the labour only: £726.80 less £126.80 of expenses = £600");
+    { const al = (d.pos ?? []).find(p => p.id === po.id)?.allocations ?? [];
+      ok(al.length === 1 && al[0].net === 726.8 && al[0].expenses === 126.8 && al[0].onPo === 600, "…and lists the invoice on it: its net, the expenses that went to Crew expenses, and what's on the PO (11 Dec 2026)"); }
     d = await json(await a("/api/crew-expenses?show=waiting&q=Invexp"));
     const waitingItems = (d.groups ?? []).flatMap(g => g.items);
     ok(waitingItems.length === 2 && waitingItems.every(i => i.source === "invoice" && i.crewInvoice === "Paid on their invoice IE-1"), "they show on the Crew expenses page, waiting, from their invoice");

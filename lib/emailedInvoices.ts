@@ -47,7 +47,7 @@ export async function poOptions(): Promise<PoOption[]> {
       id: true, number: true, status: true, jobId: true, supplierName: true, supplier: { select: { name: true } }, crewPlanId: true,
       job: { select: { number: true, title: true } }, production: { select: { name: true } }, lines: { select: { quantity: true, unitCost: true } },
       // the expense part (crew expense claims paid on it) isn't on the PO: labour only (11 Dec 2026)
-      emailedInvoices: { where: { status: "filed" }, select: { net: true, gross: true, vat: true, crewExpenses: { select: { amount: true } } } },
+      emailedInvoices: { where: { status: "filed" }, orderBy: { id: "asc" }, select: { id: true, invoiceNumber: true, issueDate: true, receivedAt: true, net: true, gross: true, vat: true, crewExpenses: { select: { amount: true } } } },
     },
     orderBy: { id: "desc" }, take: 1500,
   });
@@ -61,6 +61,10 @@ export async function poOptions(): Promise<PoOption[]> {
     supplier: p.supplier?.name ?? p.supplierName ?? null,
     total: r2(p.lines.reduce((a, l) => a + l.quantity * l.unitCost, 0)),
     invoiced: r2(p.emailedInvoices.reduce((a, i) => a + (i.net ?? (i.gross != null ? i.gross - (i.vat ?? 0) : 0)) - i.crewExpenses.reduce((x, c) => x + c.amount, 0), 0)),
+    allocations: p.emailedInvoices.map(i => {
+      const net = r2(i.net ?? (i.gross != null ? i.gross - (i.vat ?? 0) : 0)), expenses = r2(i.crewExpenses.reduce((x, c) => x + c.amount, 0));
+      return { id: i.id, invoiceNumber: i.invoiceNumber, date: (i.issueDate ?? i.receivedAt).toISOString().slice(0, 10), net, expenses, onPo: r2(net - expenses) };
+    }),
   }));
 }
 

@@ -59,6 +59,15 @@ Only Finance (not view-only) ticks invoiced and paid. The statement PDF shows th
 
 Every step, from drafted to paid, is in the month's **History**, dated, with who did it.
 
+## Past months
+
+**Inter-company › Past months** lists every month, newest first: what each company charged the other, the net and who paid whom, its status (Draft, Approved, With finance, Invoiced, Paid, and Late if it's overdue), who approved it for each company, and the invoice numbers.
+
+- **Open** shows the month with its lines, steps and history.
+- **Statement** saves that month's statement PDF.
+
+The approvers see the same list on their **Inter-company charges** page.
+
 ## The rules
 
 Open **Inter-company › Rules**. Each rule says who charges (PSG charges TWS, or TWS charges PSG) and how the amount is worked out:

@@ -204,7 +204,14 @@ export default function IntercompanyMonth({ month, setMonth, onRules }: { month:
   );
 }
 
-const STATUS: Record<string, string> = { draft: "Draft", approved: "Approved", sent: "With finance", invoiced: "Invoiced", paid: "Paid" };
+/** Draws and saves a month's statement PDF (here and on Past months). */
+export async function saveStatement(v: MonthView & { drafted: true }) {
+  const { makeIcStatement, icStatementName } = await import("@/lib/intercompanyPdf");
+  const data = { month: v.month, status: v.status, parties: v.parties, lines: v.lines, approvals: v.approvals, dueDate: v.dueDate, numbers: v.finance.numbers };
+  (await makeIcStatement(data)).save(icStatementName(data));
+}
+
+export const STATUS: Record<string, string> = { draft: "Draft", approved: "Approved", sent: "With finance", invoiced: "Invoiced", paid: "Paid" };
 
 function Steps({ v, busy, act, month }: { v: MonthView & { drafted: true }; busy: boolean; act: (url: string, init: RequestInit) => Promise<boolean>; month: string }) {
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -225,9 +232,7 @@ function Steps({ v, busy, act, month }: { v: MonthView & { drafted: true }; busy
   const preview = async () => {
     setPdfBusy(true);
     try {
-      const { makeIcStatement, icStatementName } = await import("@/lib/intercompanyPdf");
-      const data = { month: v.month, status: v.status, parties: v.parties, lines: v.lines, approvals: v.approvals, dueDate: v.dueDate, numbers: v.finance.numbers };
-      (await makeIcStatement(data)).save(icStatementName(data));
+      await saveStatement(v);
     } finally { setPdfBusy(false); }
   };
   return (

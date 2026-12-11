@@ -29,5 +29,15 @@ when the net is paid.
 | 2 | Monthly draft | Daily job drafts the month on the 1st; lines both ways, totals, net; one-off lines; lines link to their source | 21d87d05 (pushed) |
 | 3 | Sage and Marketing feeds | PSG bills from Hub purchase invoices + Sage CSV upload, matched by supplier; TWS ad spend from Marketing | 39ab193f (pushed) |
 | 4 | Approval | One approver per company (named on Rules; a different person each side); any change after one approval takes it off; both = approved and locked, net due pay-by days later; statement PDF; history of every step; on the Approvals page; approvers without Finance use /intercompany | cbe1890c (pushed) |
-| 5 | Send to finance | Unlocks after both approve (finance or an approver presses it); task + notification for the finance person with the breakdown and a link to the month and statement; Invoiced with the numbers the month needs (sales + purchase each way, contra if both ways); Net paid (or Settled) closes the task; Late flag + finance told once by the daily job; every step in the history | built 11 Dec |
-| 6 | Past months | List with totals, status and statement for each month | |
+| 5 | Send to finance | Unlocks after both approve (finance or an approver presses it); task + notification for the finance person with the breakdown and a link to the month and statement; Invoiced with the numbers the month needs (sales + purchase each way, contra if both ways); Net paid (or Settled) closes the task; Late flag + finance told once by the daily job; every step in the history | 1e5d3866 (pushed) |
+| 6 | Past months | Inter-company › Past months (and on /intercompany for approvers): every month newest first with totals each way, net, status + late, approvals, invoice numbers; Open goes to the month (lines, steps, history); Statement saves its PDF | built 11 Dec |
+
+## Before first use (on the live Hub)
+
+On Finance › Inter-company › Rules (admin):
+1. Check PSG and TWS are matched to the right companies (the Hub guesses from the company names). The statement uses their details: legal name, address, company and VAT numbers, logo.
+2. Name the approvers for each company, and the finance person who gets the task.
+3. Check the pay-by days (30 unless changed).
+4. Add the rules: shared people, management time, rent and fixed amounts, bills by supplier and %, and marketing.
+
+The Hub then drafts each month on the 1st.

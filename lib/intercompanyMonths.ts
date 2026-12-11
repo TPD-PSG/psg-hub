@@ -373,3 +373,20 @@ export async function dailyLate(now = new Date()) {
   }
   return { told };
 }
+
+// ── Past months (stage 6) ────────────────────────────────────────────────────
+
+/** Every drafted month, newest first, with its totals, status, approvals, invoice numbers and late flag. */
+export async function pastMonths(now = new Date()) {
+  const months = await prisma.icMonth.findMany({ orderBy: { month: "desc" }, include: { lines: { select: { from: true, net: true, vat: true, excluded: true } } } });
+  return months.map(m => {
+    const t = totals(m.lines);
+    return {
+      month: m.month, status: m.status, totals: t,
+      approvals: { PSG: m.psgApprovedAt ? { by: m.psgApprovedBy, at: m.psgApprovedAt } : null, TWS: m.twsApprovedAt ? { by: m.twsApprovedBy, at: m.twsApprovedAt } : null },
+      dueDate: m.dueDate, sentAt: m.sentAt, invoicedAt: m.invoicedAt, paidAt: m.paidAt,
+      numbers: { psgSalesNo: m.psgSalesNo, twsPurchaseNo: m.twsPurchaseNo, twsSalesNo: m.twsSalesNo, psgPurchaseNo: m.psgPurchaseNo, contraRef: m.contraRef },
+      late: isLate(m, now),
+    };
+  });
+}

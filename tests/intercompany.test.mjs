@@ -256,6 +256,17 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     ok((await db.task.findUnique({ where: { id: sent.taskId } }))?.status === "done", "that closes the finance task");
     ok((await fin({ action: "paid" })).status === 409 && (await fin({ action: "invoiced", ...nums })).status === 409, "a paid month is finished");
     ok(["Drafted", "Approved for PSG", "Approved for TWS", "Approved by both", "Sent to finance", "Invoiced", "Net paid"].every(t => d.events.some(e => e.text.startsWith(t) || (t === "Net paid" && e.text.startsWith("Settled")))) && d.events.some(e => e.text.includes("(late)")), "every step from draft to paid is recorded");
+
+    // ── Stage 6: past months ─────────────────────────────────────────────────
+    ok((await f("/api/intercompany/history")).status === 403, "a freelancer can't see past months");
+    d = await json(await m("/api/intercompany/history"));
+    const mine = (d.months ?? []).filter(x => made.more.includes(x.month));
+    ok(mine.length === 2 && mine[0].month === BM && mine[1].month === AM, "an approver sees every month, newest first");
+    const pastA = mine[1];
+    ok(pastA?.status === "paid" && pastA.approvals.PSG?.by && pastA.approvals.TWS?.by && pastA.numbers.psgSalesNo === "SI-102" && pastA.paidAt && pastA.totals.psg.gross > 0, "a past month keeps its totals, status, approvals, invoice numbers and when it was paid");
+    ok(mine[0].status === "draft" && mine[0].approvals.TWS === null, "and a month still in draft says so");
+    d = await view(m, AM);
+    ok(d.drafted && d.status === "paid" && d.approvals.PSG && d.approvals.TWS && d.lines.length > 0 && d.parties.PSG.name, "any past month opens with its lines and approvals, and what its statement needs");
   } finally {
     if (made.tasks?.length) await db.task.deleteMany({ where: { id: { in: made.tasks.filter(Boolean) } } });
     if (made.more) await db.icMonth.deleteMany({ where: { month: { in: made.more } } });

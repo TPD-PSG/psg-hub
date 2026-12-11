@@ -1,5 +1,14 @@
 [
  {
+  "key": "intercompany-past",
+  "shippedAt": "2026-12-14T20:00:00Z",
+  "area": "business",
+  "title": "Inter-company charges: past months",
+  "summary": "Finance › Inter-company now has a Past months list: every month, newest first, with what PSG and The Workshop Stoke charged each other, the net and who paid whom, its status (Draft, Approved, With finance, Invoiced, Paid, or Late if overdue), who approved it for each company and the invoice numbers. Open shows the month with its lines, steps and history; Statement saves its statement PDF. The approvers see the same list on their Inter-company charges page.",
+  "access": "module:finance",
+  "link": "/finance?tab=intercompany&view=past"
+ },
+ {
   "key": "intercompany-finance",
   "shippedAt": "2026-12-14T19:00:00Z",
   "area": "business",

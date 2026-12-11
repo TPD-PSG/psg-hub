@@ -69,6 +69,14 @@ export function phasesFrom(text: string | null | undefined, fallback: PhaseKey):
   return PHASES.map(p => p.key).filter(k => got.has(k));
 }
 
+/** Which phases a show's method statement belongs to (11 Dec): the phases of the RAs it's linked to,
+ *  plus the phases its library original was written for. Empty when neither says. */
+export function msPhaseKeys(raIds: number[], ras: { id: number; phase: string | null }[], libraryPhases?: string | null): PhaseKey[] {
+  const got = new Set<string>(ras.filter(r => raIds.includes(r.id) && r.phase).map(r => r.phase as string));
+  if (libraryPhases?.trim()) for (const k of phasesFrom(libraryPhases, "get_in")) got.add(k);
+  return PHASES.map(p => p.key).filter(k => got.has(k));
+}
+
 const str = (v: unknown, max: number) => typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
 const AFFECTED_KEYS = new Set<string>(AFFECTED.map(a => a.key));
 

@@ -219,6 +219,7 @@ export default () => run("hs-ra-import", async ({ db, users, login, results }) =
     const d3 = await json(await m(`/api/productions/${made.prod.id}/hs-pack`));
     ok(d3.msLibrary.find(l => l.id === msLib.id)?.inPack === true && d3.methods.length === 2, "the pack's library list marks them as already in this show");
     ok(d3.methods.find(x => x.id === msRows[0].id)?.status === "signed" && !d3.problems.some(p => p.includes("ZZ RI MS Get-in")) && d3.problems.some(p => p.includes("ZZ RI MS Get-out")), "the pack counts the signed one as done; the draft still needs finishing");
+    ok(d3.methods.find(x => x.id === msRows[0].id)?.phases.join() === "get_in" && d3.methods.find(x => x.id === msRows[1].id)?.phases.length === 0, "each method statement says which phases it's for (from its library original or linked RAs), for exporting by phase");
     ok((await a(`/api/hs/ms-library/${msLib.id}`, { method: "PUT", body: JSON.stringify({ title: "ZZ RI MS Get-in and fit-up", steps: [{ title: "Unload", detail: "", who: "Crew chief" }], ppe: "Boots" }) })).status === 200 && (await db.hsMsLibrary.findUnique({ where: { id: msLib.id } })).counterAt === null, "changing the library MS takes its sign-off off");
     ok((await send(m, `/api/hs/method-statements/${msRows[1].id}/to-library`, {})).status === 403, "only admins and H&S leads save a show's MS to the library");
     r = await send(a, `/api/hs/method-statements/${msRows[0].id}/to-library`, {});

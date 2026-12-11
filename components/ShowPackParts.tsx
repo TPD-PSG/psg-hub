@@ -42,7 +42,7 @@ async function upload(url: string, file: File, extra: Record<string, string> = {
 }
 
 /** The whole pack (or one venue's) as a PDF, made here in the browser. */
-export async function packPdf(exportUrl: string, readList: boolean, venueName?: string, pick?: { phases: string[]; methods: boolean; cpps: boolean; label?: string }) {
+export async function packPdf(exportUrl: string, readList: boolean, venueName?: string, pick?: { phases: string[]; methodIds: number[]; cpps: boolean; label?: string }) {
   const r = await fetch(exportUrl);
   if (!r.ok) { await alertDialog("Couldn't get the pack. Try again."); return null; }
   const x = (await r.json()) as PackExport;
@@ -52,18 +52,25 @@ export async function packPdf(exportUrl: string, readList: boolean, venueName?: 
 
 /** Export: tick the phases (just the rehearsal RAs, say) and the other parts that go in. */
 function ExportPick({ d, onClose }: { d: PackDetail; onClose: () => void }) {
-  const withRas = d.phases.filter(ph => ph.ras.length > 0);
-  const [phases, setPhases] = useState<string[]>(withRas.map(ph => ph.key));
-  const [methods, setMethods] = useState(d.methods.length > 0);
+  // Phases with RAs or method statements in them; method statements follow the phases ticked (11 Dec)
+  const withRas = d.phases.filter(ph => ph.ras.length > 0 || d.methods.some(m => m.phases.includes(ph.key as never)));
+  const [phases, setPhasesRaw] = useState<string[]>(withRas.map(ph => ph.key));
+  const [methodIds, setMethodIds] = useState<number[]>(d.methods.map(m => m.id));
+  const methods = methodIds.length > 0;
+  function setPhases(next: (x: string[]) => string[]) {
+    const now = next(phases);
+    setPhasesRaw(now);
+    setMethodIds(ids => d.methods.filter(m => (m.phases.length ? m.phases.some(k => now.includes(k)) : ids.includes(m.id))).map(m => m.id));
+  }
   const [cpps, setCpps] = useState(d.venues.some(v => v.cpp));
   const [readList, setReadList] = useState(true);
   const [busy, setBusy] = useState(false);
-  const everything = phases.length === withRas.length && methods === d.methods.length > 0 && cpps === d.venues.some(v => v.cpp);
+  const everything = phases.length === withRas.length && methodIds.length === d.methods.length && cpps === d.venues.some(v => v.cpp);
   async function go() {
     if (!phases.length && !methods && !cpps) return alertDialog("Tick something to export");
     setBusy(true);
     const label = everything ? undefined : phases.length ? withRas.filter(ph => phases.includes(ph.key)).map(ph => ph.label).join(", ") : "part";
-    const p = await packPdf(`/api/hs/show-packs/${d.pack.id}/export?venue=all`, readList, undefined, { phases, methods, cpps, label });
+    const p = await packPdf(`/api/hs/show-packs/${d.pack.id}/export?venue=all`, readList, undefined, { phases, methodIds, cpps, label });
     setBusy(false);
     if (p) { p.doc.save(`${p.name}.pdf`); onClose(); }
   }
@@ -74,14 +81,20 @@ function ExportPick({ d, onClose }: { d: PackDetail; onClose: () => void }) {
     <Modal title="Export the H&S pack" onClose={onClose}>
       <div className="space-y-3">
         <fieldset className="m-0 p-0 border-0 space-y-1.5">
-          <legend className="text-xs font-semibold mb-1" style={muted}>Risk assessments by phase</legend>
-          {withRas.length === 0 && <p className="text-sm m-0" style={muted}>No risk assessments yet.</p>}
+          <legend className="text-xs font-semibold mb-1" style={muted}>Phases</legend>
+          {withRas.length === 0 && <p className="text-sm m-0" style={muted}>No risk assessments or method statements yet.</p>}
           {withRas.map(ph => box(phases.includes(ph.key), v => setPhases(x => (v ? PHASES.map(p => p.key).filter(k => k === ph.key || x.includes(k)) : x.filter(k => k !== ph.key))), ph.label,
-            `${ph.ras.length} RA${ph.ras.length === 1 ? "" : "s"}${ph.key === "rehearsals" && d.pack.rehearsalRoom ? ` · ${d.pack.rehearsalRoom}` : ""}`))}
+            `${ph.ras.length} RA${ph.ras.length === 1 ? "" : "s"}${(n => (n ? ` · ${n} method statement${n === 1 ? "" : "s"}` : ""))(d.methods.filter(m => m.phases.includes(ph.key as never)).length)}${ph.key === "rehearsals" && d.pack.rehearsalRoom ? ` · ${d.pack.rehearsalRoom}` : ""}`))}
         </fieldset>
+        {d.methods.length > 0 && (
+          <fieldset className="m-0 p-0 border-0 space-y-1.5">
+            <legend className="text-xs font-semibold mb-1" style={muted}>Method statements <span className="font-normal">(follow the phases ticked)</span></legend>
+            {d.methods.map(m => box(methodIds.includes(m.id), v => setMethodIds(x => (v ? d.methods.map(y => y.id).filter(id => id === m.id || x.includes(id)) : x.filter(id => id !== m.id))), `MS ${m.number}: ${m.title}`,
+              m.phases.length ? PHASES.filter(p => m.phases.includes(p.key)).map(p => p.label).join(", ") : "No phase: not linked to any RAs"))}
+          </fieldset>
+        )}
         <fieldset className="m-0 p-0 border-0 space-y-1.5">
           <legend className="text-xs font-semibold mb-1" style={muted}>Also in the pack</legend>
-          {d.methods.length > 0 && box(methods, setMethods, "Method statements", `${d.methods.length}`)}
           {d.venues.some(v => v.cpp) && box(cpps, setCpps, "Construction Phase Plans", "One per venue")}
           {box(readList, setReadList, "Read and signed list")}
         </fieldset>

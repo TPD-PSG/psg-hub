@@ -1,5 +1,14 @@
 [
  {
+  "key": "hs-pack-export-ms-phases",
+  "shippedAt": "2026-12-13T11:00:00Z",
+  "area": "hub",
+  "title": "Health & Safety: method statements follow the phases you export",
+  "summary": "When you export part of a show's H&S pack, the method statements now follow the phases you tick: each one goes with the phases of the risk assessments it's linked to, or the phases its library original was written for. You can still tick or untick each one yourself.",
+  "link": "/health-safety/show-rams",
+  "access": "staff"
+ },
+ {
   "key": "production-schedules-drag-days",
   "shippedAt": "2026-12-13T17:45:00Z",
   "area": "productions",

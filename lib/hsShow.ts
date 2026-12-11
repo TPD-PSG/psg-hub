@@ -9,6 +9,7 @@ import { hsBands } from "@/lib/hsOverview";
 import { displayStatus, parseAffected, raScores, type HazardRow } from "@/lib/hsRaCore";
 import { cppStatus } from "@/lib/hsCppCore";
 import { packVenues } from "@/lib/hsPackParts";
+import { msPhaseKeys } from "@/lib/hsRaImportCore";
 import { PHASES, highRas, libraryInDate, msLibStatus, nextLibraryRef, nextShowRef, packStatus, readIds, readSteps, shortRef, writeProblems, type PhaseKey } from "@/lib/hsShowCore";
 
 const HAZARDS = { select: { hazard: true, effects: true, likelihood: true, severity: true, controls: true, furtherAction: true, revisedLikelihood: true, revisedSeverity: true, actionOwner: true, actionDue: true, severityReason: true }, orderBy: [{ sortOrder: "asc" as const }, { id: "asc" as const }] };
@@ -89,6 +90,8 @@ export async function packDetail(productionId: number, userId: number, role: str
     prisma.user.findMany({ where: { role: { in: ["admin", "member"] }, deactivatedAt: null }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }),
   ]);
   const methods = pack.methods.map(m => ({ ...m, steps: readSteps(m.steps), raIds: readIds(m.raIds) }));
+  const libIds = [...new Set(methods.map(m => m.fromLibraryId).filter((x): x is number => x != null))];
+  const libPhases = new Map((libIds.length ? await prisma.hsMsLibrary.findMany({ where: { id: { in: libIds } }, select: { id: true, phases: true } }) : []).map(l => [l.id, l.phases]));
   const venues = await packVenues(pack);
   const { ras: _r, methods: _m, cpps, files, readers, ...rest } = pack;
   void _m; void _r;
@@ -112,7 +115,8 @@ export async function packDetail(productionId: number, userId: number, role: str
     files: files.map(f => ({ ...f, createdAt: f.createdAt.toISOString() })),
     readers: readers.map(r => ({ ...r, signedAt: r.signedAt?.toISOString() ?? null })),
     otherPlans: cpps.filter(c => !venues.some(v => (v.tourStopId ?? 0) === (c.tourStopId ?? 0))).map(c => ({ id: c.id, venueName: c.venueName, version: c.version, status: cppStatus(c) })),
-    methods: methods.map(m => ({ id: m.id, number: m.number, title: m.title, summary: m.summary, linked: forChecks.filter(r => m.raIds.includes(r.id)).map(r => shortRef(r.ref)), status: packStatus(m) })),
+    methods: methods.map(m => ({ id: m.id, number: m.number, title: m.title, summary: m.summary, linked: forChecks.filter(r => m.raIds.includes(r.id)).map(r => shortRef(r.ref)), status: packStatus(m),
+      phases: msPhaseKeys(m.raIds, forChecks, m.fromLibraryId ? libPhases.get(m.fromLibraryId) : null) })),
     high: high.map(r => ({ id: r.id, ref: r.ref, title: r.title })),
     library: library.map(l => ({ id: l.id, ref: l.ref, title: l.title, phases: l.libraryPhases, ready: l.status === "current", inDate: libraryInDate(l), inPack: forChecks.some(r => r.fromLibraryId === l.id) })),
     msLibrary: (await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true, writtenAt: true, counterAt: true, reviewDue: true } })).map(({ writtenAt, counterAt, reviewDue, ...l }) => ({ ...l, status: msLibStatus({ writtenAt, counterAt, reviewDue }), inPack: methods.some(m => m.fromLibraryId === l.id) })),

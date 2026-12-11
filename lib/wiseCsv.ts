@@ -35,12 +35,21 @@ export function checkBank(b: { accountName?: unknown; sortCode?: unknown; accoun
   return { bank: { accountName, sortCode, accountNumber, receiverType } };
 }
 
-/** The reference the supplier sees on their statement. UK payments allow 18 characters. */
-export function wiseReference(refs: (string | null)[], runNumber: number, prefix = "PSG") {
-  const clean = (s: string) => s.replace(/[^A-Za-z0-9 /.-]/g, "").replace(/\s+/g, " ").trim();
-  const one = refs.length === 1 && refs[0] ? clean(refs[0]) : "";
-  const r = one ? `${prefix} ${one}` : `${prefix} PAY RUN ${runNumber}`;
-  return r.slice(0, 18).trim();
+/**
+ * The payments for one supplier (11 Dec 2026): one per invoice, each with the supplier's own invoice
+ * number as the reference, so they can match each payment to its invoice. UK payments allow 18
+ * characters. An invoice with no number is referenced by the run. If a credit note is among them, the
+ * supplier gets one payment for the lot (a payment can't be negative), referencing the run.
+ */
+export function wisePayments(lines: { reference: string | null; amount: number }[], runNumber: number): { reference: string; amount: number }[] {
+  const clean = (s: string) => s.replace(/[^A-Za-z0-9 /.-]/g, "").replace(/\s+/g, " ").trim().slice(0, 18).trim();
+  const byRun = `PSG PAY RUN ${runNumber}`.slice(0, 18);
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  if (lines.some(l => l.amount < 0)) {
+    const total = r2(lines.reduce((t, l) => t + l.amount, 0));
+    return total > 0 ? [{ reference: byRun, amount: total }] : [];
+  }
+  return lines.filter(l => l.amount > 0).map(l => ({ reference: (l.reference && clean(l.reference)) || byRun, amount: r2(l.amount) }));
 }
 
 // A spreadsheet treats a cell starting = + - @ as a formula: put a ' in front of those

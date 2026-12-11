@@ -17,7 +17,10 @@ export default () => run("supplier-bank-wise", async ({ db, users, login, result
     ok(W.normAccountNumber("1234 5678") === "12345678" && W.normAccountNumber("1234567") === null && W.normAccountNumber(12345678) === null, "account numbers: 8 numbers");
     ok(W.maskAccount("12345678") === "••••5678" && W.showSortCode("123456") === "12-34-56", "account numbers are masked to the last 4");
     ok("error" in W.checkBank({ accountName: "", sortCode: "123456", accountNumber: "12345678" }) && W.checkBank({ accountName: " Timber  Co ", sortCode: "12-34-56", accountNumber: "12345678", receiverType: "nonsense" }).bank?.receiverType === "BUSINESS", "a name is needed; anything but PERSON is a business");
-    ok(W.wiseReference(["INV-2231"], 4) === "PSG INV-2231" && W.wiseReference(["A", "B"], 12) === "PSG PAY RUN 12" && W.wiseReference(["A very long invoice number 123456"], 1).length <= 18, "the payment reference: the invoice number, or the run, in 18 characters");
+    const pay = W.wisePayments([{ reference: "INV-2231", amount: 100 }, { reference: "INV/2232 #b", amount: 50.005 }, { reference: null, amount: 5 }, { reference: "A very long invoice number 123456", amount: 1 }], 12);
+    ok(pay.length === 4 && pay[0].reference === "INV-2231" && pay[1].reference === "INV/2232 b" && pay[1].amount === 50.01 && pay[2].reference === "PSG PAY RUN 12" && pay[3].reference.length <= 18, "one payment per invoice, each referenced by the supplier's invoice number (the run if it has none), in 18 characters");
+    const cr = W.wisePayments([{ reference: "INV-1", amount: 100 }, { reference: "CN-1", amount: -30 }], 7);
+    ok(cr.length === 1 && cr[0].amount === 70 && cr[0].reference === "PSG PAY RUN 7", "with a credit note: one payment for the lot, referencing the run");
     const csv = W.buildWiseCsv([{ name: "=Evil, \"Co\"", reference: "PSG PAY RUN 1", receiverType: "PERSON", amount: 1234.5, sortCode: "012345", accountNumber: "01234567" }]);
     const [head, row] = csv.split("\r\n");
     ok(head === "name,recipientEmail,paymentReference,referenceNumber,receiverType,amountCurrency,amount,sourceCurrency,targetCurrency,sortCode,accountNumber", "the header is Wise's template, word for word");
@@ -74,9 +77,9 @@ export default () => run("supplier-bank-wise", async ({ db, users, login, result
     const text = await r.text();
     const rows = text.trim().split("\r\n");
     ok(r.status === 200 && (r.headers.get("content-type") ?? "").startsWith("text/csv") && (r.headers.get("content-disposition") ?? "").includes(`Wise payment run ${runNo}`), "then it downloads as a CSV named after the run");
-    ok(rows.length === 3 && rows[0].startsWith("name,recipientEmail,"), "one payment per supplier, under Wise's header");
-    ok(rows.includes(`SB Test Timber Ltd,,PSG PAY RUN ${runNo},,BUSINESS,source,180.00,GBP,GBP,112233,99887766`), "a supplier with two invoices: one payment for both, referencing the run");
-    ok(rows.includes("Jo Painter,,PSG SBP-1,,PERSON,source,12.00,GBP,GBP,010203,00112233"), "a person with one invoice: its number as the reference");
+    ok(rows.length === 4 && rows[0].startsWith("name,recipientEmail,"), "one payment per invoice, under Wise's header");
+    ok(rows.includes("SB Test Timber Ltd,,SBT-1,,BUSINESS,source,120.00,GBP,GBP,112233,99887766") && rows.includes("SB Test Timber Ltd,,SBT-2,,BUSINESS,source,60.00,GBP,GBP,112233,99887766"), "a supplier with two invoices: two payments, each with its invoice number");
+    ok(rows.includes("Jo Painter,,SBP-1,,PERSON,source,12.00,GBP,GBP,010203,00112233"), "a person with one invoice: its number as the reference");
     r = await a(`/api/finance/suppliers/${s2.id}/bank`, { method: "DELETE" });
     ok(r.status === 200 && !(await db.supplierBank.findUnique({ where: { supplierId: s2.id } })) && !!(await db.supplierBankChange.findFirst({ where: { supplierId: s2.id, what: "removed" } })), "Finance can remove them, and that's logged too");
   } finally {

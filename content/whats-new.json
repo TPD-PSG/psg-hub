@@ -1,5 +1,12 @@
 [
  {
+   "key": "wise-payment-per-invoice",
+   "shippedAt": "2026-12-13T02:30:00Z",
+   "area": "finance",
+   "title": "Wise file: one payment per invoice, referenced by the supplier's invoice number",
+   "summary": "In a payment run's Wise file, each invoice is now its own payment, with the supplier's own invoice number as the payment reference, so they can match every payment to an invoice. A supplier with three invoices gets three payments. An invoice with no number is referenced by the run, PSG PAY RUN and its number. If a supplier's invoices include a credit note, they get one payment for the lot, referencing the run, because a payment can't be negative. References are cut to the 18 characters UK bank payments allow."
+ },
+ {
    "key": "needs-you-approved-invoices",
    "shippedAt": "2026-12-13T01:30:00Z",
    "area": "hub",

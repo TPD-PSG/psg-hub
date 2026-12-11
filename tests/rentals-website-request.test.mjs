@@ -5,7 +5,7 @@ import { run } from "./lib.mjs";
 export default () => run("rentals-website-request", async ({ db, anon, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const ip = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
-  const post = (body, origin = "http://localhost:3014") => anon("/api/rentals-web/request?space=rentals-req-test", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip, ...(origin ? { origin } : {}) }, body: JSON.stringify(body) });
+  const post = (body, origin = "https://production-solutions.group") => anon("/api/rentals-web/request?space=rentals-req-test", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip, ...(origin ? { origin } : {}) }, body: JSON.stringify(body) });
   let entity = null;
   try {
     // ── The rules ────────────────────────────────────────────────────────────

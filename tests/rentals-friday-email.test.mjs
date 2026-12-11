@@ -97,14 +97,14 @@ export default () => run("rentals-friday-email", async ({ db, users, login, anon
     // A quote from the email counts
     const ip = `10.8.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
     const y = new Date().getUTCFullYear() + 1;
-    r = await anon("/api/rentals-web/request?space=rentals-email-test", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip, origin: "http://localhost:3014" },
+    r = await anon("/api/rentals-web/request?space=rentals-email-test", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip, origin: "https://production-solutions.group" },
       body: JSON.stringify({ from: `${y}-05-04`, to: `${y}-05-06`, items: [{ slug: "fe-test-spot", quantity: 2 }], name: "Fe Example", email: OUT[1], startedAt: String(Date.now() - 60_000), source: "friday_email", emailToken: s1.token }) });
     const q = await db.rentalHire.findFirst({ where: { entityId: entity.id, offerEmailId: id } });
     ok(r.status === 201 && q?.source === "friday_email", "a basket sent after clicking the email is marked as from it");
     j = await (await admin(`/api/rentals/emails/${id}`)).json();
     ok(j.email.results.opened === 2 && j.email.results.clicked === 1 && j.email.results.quotes.length === 1 && j.email.results.quoteValue > 0 && j.email.results.failed === 2, "results: opens, clicks, quotes from it with their value");
     // Ticking "send me the offers" again puts them back on
-    r = await anon("/api/rentals-web/request?space=rentals-email-test", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": `${ip}9`, origin: "http://localhost:3014" },
+    r = await anon("/api/rentals-web/request?space=rentals-email-test", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": `${ip}9`, origin: "https://production-solutions.group" },
       body: JSON.stringify({ from: `${y}-06-04`, to: `${y}-06-06`, items: [{ slug: "fe-test-spot", quantity: 1 }], name: "Fe A", email: OUT[0], offersOptIn: true, startedAt: String(Date.now() - 60_000) }) });
     ok(r.status === 201 && !(await db.rentalEmailOptOut.findUnique({ where: { email: OUT[0] } })), "ticking the Friday offers box again on the website puts them back on");
     ok((await admin(`/api/rentals/emails/${id}`, { method: "DELETE" })).status === 409, "a sent email can't be deleted");

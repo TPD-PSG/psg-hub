@@ -65,7 +65,7 @@ export default () => run("rentals-offers", async ({ db, login, anon, results }) 
     a = (av.items ?? av)[0];
     ok(a && a.offerPct === null && a.offerGuide === null, "dates running past the offer: no offer price");
     const ip = `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
-    r = await anon("/api/rentals-web/request?space=rentals-offers-test", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip, origin: "http://localhost:3014" },
+    r = await anon("/api/rentals-web/request?space=rentals-offers-test", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip, origin: "https://production-solutions.group" },
       body: JSON.stringify({ from: `${y}-03-08`, to: `${y}-03-10`, items: [{ slug: "ro-test-quiet", quantity: 1 }], name: "Sam Example", email: "sam@example.test", startedAt: String(Date.now() - 60_000) }) });
     const req = await db.rentalHire.findFirst({ where: { entityId: entity.id, source: "website" }, include: { lines: true } });
     ok(r.status === 201 && req?.lines[0]?.discountPct === 40 && req.notes.includes("Offer Quiet Spot 40% off") && req.notes.includes("£180.00"), "a website request within the offer: the line at 40% off, the guide price with it");

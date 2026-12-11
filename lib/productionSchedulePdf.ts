@@ -1,5 +1,5 @@
 // Production schedule PDF and Excel (11 Dec 2026): a page (or tab) per day, laid out like PSG's own
-// spreadsheet schedules: the show's logo top left and PSG's top right, the show, venue, version and
+// spreadsheet schedules (logos on the PDF and the Excel info sheet), the show, venue, version and
 // PM, the standing notes, then the day's rows with crew numbers under their groups. Every day shows
 // the same roles: those with a number on any day of the schedule. People on and hours stay on
 // screen only (Toby, 11 Dec). Made in the browser, then downloaded or handed to the server to email.
@@ -167,7 +167,7 @@ function xlLogo(wb: ExcelJS.Workbook, a: LogoAsset): XlLogo | null {
   return { id: wb.addImage({ base64: m[2], extension }), w, h };
 }
 
-/** The show's logo top left, PSG's top right (over the last column), as on the PDF. */
+/** The show's logo top left, PSG's top right (over the last column): the Excel info sheet only (Toby, 11 Dec). */
 function placeLogos(ws: ExcelJS.Worksheet, show: XlLogo | null, psg: XlLogo | null, lastCol: number, lastWidthChars: number) {
   if (!show && !psg) return;
   ws.getRow(1).height = LOGO_PX * 0.75 + 8; // points
@@ -200,7 +200,6 @@ export async function downloadScheduleXLSX(productionName: string, s: ScheduleFo
     ws.getColumn(1).width = 3; ws.getColumn(2).width = 22; ws.getColumn(3).width = 60;
     cols.forEach((_, i) => { ws.getColumn(4 + i).width = 7; });
     ws.getColumn(last).width = 40;
-    placeLogos(ws, show, psg, last, 40);
 
     const head: [string, string][] = [[productionName, ""], [s.name, ""], [s.venue ?? "", ""], ["PRODUCTION SCHEDULE", `V ${s.version}.0`], ["PRODUCTION MANAGER", s.managerName ?? ""]];
     head.forEach(([a, b], i) => {

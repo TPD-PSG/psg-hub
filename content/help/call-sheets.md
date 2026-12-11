@@ -9,7 +9,7 @@ paths: /productions/*?section=callsheets
 
 A production schedule sets out each day hour by hour: what's happening, how many crew are needed in each role, and any notes. It replaces the old call sheets. Open the production and choose **Production schedules**.
 
-A show can have several schedules, for example one for each venue on a tour. Each schedule has its own:
+A show can have several schedules, for example one for each venue on a tour. They line up in date order, by each schedule's first day. Each schedule has its own:
 
 - name, venue and Production Manager
 - version number
@@ -74,7 +74,7 @@ Click the download button and choose:
 
 - **PDF: whole schedule**, with a page for each day
 - **PDF:** just the day you're on
-- **Excel: whole schedule**, with a tab for each day, laid out like PSG's spreadsheet schedules
+- **Excel: whole schedule**, with a tab for each day, laid out like PSG's spreadsheet schedules. The show's logo and the PSG logo are on the info sheet.
 
 Every page and tab shows the same crew columns: every role with a number on any day of the schedule. Roles with no numbers anywhere are left out. People on and hours show on screen only, not in the PDF or Excel file.
 

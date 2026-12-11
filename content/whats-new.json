@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-date-order",
+  "shippedAt": "2026-12-13T16:45:00Z",
+  "area": "productions",
+  "title": "Production schedules in date order",
+  "summary": "A show's production schedules now line up in date order, by each schedule's first day, and the earliest opens first. A schedule with no days yet goes at the end.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "hs-pack-export-parts",
   "shippedAt": "2026-12-13T10:45:00Z",
   "area": "hub",
@@ -12,8 +21,8 @@
   "key": "production-schedules-excel-logos",
   "shippedAt": "2026-12-13T15:45:00Z",
   "area": "productions",
-  "title": "Production schedule Excel files: logos at the top",
-  "summary": "Production schedule Excel files now have the show's logo top left and the PSG logo top right on every tab, as on the PDF.",
+  "title": "Production schedule Excel files: logos on the info sheet",
+  "summary": "Production schedule Excel files now have the show's logo top left and the PSG logo top right on the info sheet.",
   "link": "/help/call-sheets",
   "access": "module:productions"
  },

@@ -12,6 +12,16 @@ import { fmtDateTime } from "@/lib/format";
 import { COLUMN_GROUPS, dayTotals, newId, standardColumns, type ScheduleColumn, type ScheduleRow } from "@/lib/scheduleGrid";
 
 type Day = { id: number; date: string; noCalls: boolean; label: string | null; rows: ScheduleRow[]; extra: string | null };
+/** Schedules in date order: by first day, then name; any with no days go last (Toby, 11 Dec). */
+function byFirstDay<T extends { name: string; days: { date: string }[] }>(list: T[]): T[] {
+  const first = (s: T) => s.days.reduce<string | null>((m, d) => (m == null || d.date < m ? d.date : m), null);
+  return [...list].sort((a, b) => {
+    const x = first(a), y = first(b);
+    if (x !== y) return x == null ? 1 : y == null ? -1 : x < y ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
 type Schedule = {
   id: number; name: string; venue: string | null; managerName: string | null; version: number; headerNotes: string | null;
   columns: ScheduleColumn[]; sentAt: string | null; changedSinceSent: boolean; nextVersion: number;
@@ -68,7 +78,7 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
     setList(data);
     setActiveId(prev => {
       const want = select?.schedule ?? prev;
-      return want && data.some(s => s.id === want) ? want : data[0]?.id ?? null;
+      return want && data.some(s => s.id === want) ? want : byFirstDay(data)[0]?.id ?? null;
     });
     setDayId(prev => {
       const all = data.flatMap(s => s.days);
@@ -181,7 +191,7 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
     <div className="space-y-4">
       {/* Schedules */}
       <div className="flex flex-wrap items-center gap-2">
-        {list.map(s => (
+        {byFirstDay(list).map(s => (
           <button key={s.id} onClick={() => { setActiveId(s.id); setDayId(null); }} className="px-3 py-1.5 rounded text-sm transition-colors"
             style={s.id === activeId ? { backgroundColor: "var(--psg-blue)", color: "#fff" } : { ...card, border: "1px solid var(--psg-card-border)", color: "var(--psg-text)" }}>
             {s.name}

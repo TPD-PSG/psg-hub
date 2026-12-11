@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-wider-notes",
+  "shippedAt": "2026-12-13T18:45:00Z",
+  "area": "productions",
+  "title": "Production schedules: a wider Notes column",
+  "summary": "The Notes column on production schedules is now wider on screen, in the PDF and in the Excel file. On the PDF it keeps the same width however many crew columns the schedule has.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "hs-pack-export-cpp-venues",
   "shippedAt": "2026-12-13T11:15:00Z",
   "area": "hub",

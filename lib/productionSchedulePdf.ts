@@ -99,7 +99,9 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
     }
 
     const cols = scheduleCols;
-    const countW = cols.length ? Math.min(14, Math.max(5.5, (277 - 14 - 55 - 35) / cols.length)) : 9;
+    // Notes always get a good, fixed width (Toby, 11 Dec); the roles share what's left after Action's minimum
+    const NOTES_W = 70, ACTION_MIN = 50;
+    const countW = cols.length ? Math.min(14, Math.max(5.5, (277 - 14 - ACTION_MIN - NOTES_W) / cols.length)) : 9;
     const head = cols.length
       ? [
           [{ content: "", colSpan: 2 }, ...spans(cols).map(g => ({ content: g.group, colSpan: g.span, styles: { halign: "center" as const } })), { content: "" }],
@@ -109,6 +111,7 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
     const body = day.rows.filter(r => r.time || r.action || r.note || Object.keys(r.counts).length).map(r => [r.time ?? "", r.action, ...cols.map(c => (r.counts[c.id] != null ? String(r.counts[c.id]) : "")), r.note]);
     const colStyles: Record<number, { cellWidth?: number; halign?: "center"; fontStyle?: "bold" }> = { 0: { cellWidth: 14, fontStyle: "bold" } };
     cols.forEach((_, i) => { colStyles[i + 2] = { cellWidth: countW, halign: "center" }; });
+    colStyles[cols.length + 2] = { cellWidth: NOTES_W };
     autoTable(doc, {
       startY: y,
       head, body,
@@ -199,7 +202,7 @@ export async function downloadScheduleXLSX(productionName: string, s: ScheduleFo
     const last = 3 + cols.length + 1; // B time, C action, then roles, then notes
     ws.getColumn(1).width = 3; ws.getColumn(2).width = 22; ws.getColumn(3).width = 60;
     cols.forEach((_, i) => { ws.getColumn(4 + i).width = 7; });
-    ws.getColumn(last).width = 40;
+    ws.getColumn(last).width = 60;
 
     const head: [string, string][] = [[productionName, ""], [s.name, ""], [s.venue ?? "", ""], ["PRODUCTION SCHEDULE", `V ${s.version}.0`], ["PRODUCTION MANAGER", s.managerName ?? ""]];
     head.forEach(([a, b], i) => {

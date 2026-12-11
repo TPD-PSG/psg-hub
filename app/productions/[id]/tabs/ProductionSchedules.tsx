@@ -499,7 +499,7 @@ function DayEditor({ day, columns, onSaved, onCopyNext, onDelete, busy }: {
                 <th className="text-left px-2 py-1 font-medium w-20">Time</th>
                 <th className="text-left px-2 py-1 font-medium min-w-[16rem]">Action</th>
                 {columns.map(c => <th key={c.id} className="px-0.5 py-1 font-medium text-center leading-tight w-12" style={divider(c.id)}>{c.label}</th>)}
-                <th className="text-left px-2 py-1 font-medium min-w-[12rem]" style={{ borderLeft: "2px solid var(--psg-card-border)" }}>Notes</th>
+                <th className="text-left px-2 py-1 font-medium min-w-[22rem]" style={{ borderLeft: "2px solid var(--psg-card-border)" }}>Notes</th>
                 <th className="w-24" />
               </tr>
             </thead>

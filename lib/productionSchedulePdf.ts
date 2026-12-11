@@ -1,6 +1,7 @@
 // Production schedule PDF and Excel (11 Dec 2026): a page (or tab) per day, laid out like PSG's own
 // spreadsheet schedules: the show, venue, version and PM, the standing notes, then the day's rows
-// with crew numbers under their groups. A day only shows the roles with numbers on it. Made in the
+// with crew numbers under their groups. A day only shows the roles with numbers on it. The PDF
+// leaves out people on and hours (Toby, 11 Dec); the Excel keeps them. Made in the
 // browser, then downloaded or handed to the server to email.
 import ExcelJS from "exceljs";
 import { addFooters, autoTable, basePDF, drawHeaderBar, fetchLogoAsset, saveXlsx } from "@/lib/exports";
@@ -16,7 +17,6 @@ export type ScheduleForExport = {
 const longDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const tabName = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const notesOf = (s: ScheduleForExport) => (s.headerNotes ?? "").split("\n").map(l => l.trim()).filter(Boolean);
-const hrs = (h: number) => (h ? (Number.isInteger(h) ? String(h) : h.toFixed(1)) : "");
 const NAVY: [number, number, number] = [10, 25, 65];
 
 /** Groups in column order, with how many columns each spans. */
@@ -62,7 +62,6 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
     }
 
     const cols = usedColumns(day.rows, s.columns);
-    const totals = dayTotals(day.rows, s.columns);
     const countW = cols.length ? Math.min(14, Math.max(5.5, (277 - 14 - 55 - 35) / cols.length)) : 9;
     const head = cols.length
       ? [
@@ -71,26 +70,17 @@ async function buildPdf(productionName: string, s: ScheduleForExport, logoUrl?: 
         ]
       : [["Time", "Action", "Notes"]];
     const body = day.rows.filter(r => r.time || r.action || r.note || Object.keys(r.counts).length).map(r => [r.time ?? "", r.action, ...cols.map(c => (r.counts[c.id] != null ? String(r.counts[c.id]) : "")), r.note]);
-    const foot = cols.length && totals.peak
-      ? [
-          [{ content: "People on (most at once)", colSpan: 2, styles: { halign: "right" as const } }, ...cols.map(c => String(totals.byColumn[c.id]?.peak || "")), `${totals.peak} in all`],
-          [{ content: "Hours (breaks included)", colSpan: 2, styles: { halign: "right" as const } }, ...cols.map(c => hrs(totals.byColumn[c.id]?.hours ?? 0)), `${hrs(totals.hours)} in all`],
-        ]
-      : undefined;
     const colStyles: Record<number, { cellWidth?: number; halign?: "center"; fontStyle?: "bold" }> = { 0: { cellWidth: 14, fontStyle: "bold" } };
     cols.forEach((_, i) => { colStyles[i + 2] = { cellWidth: countW, halign: "center" }; });
     autoTable(doc, {
       startY: y,
-      head, body, foot,
-      showFoot: "lastPage",
+      head, body,
       styles: { fontSize: 7.5, cellPadding: 1.1, lineColor: [210, 210, 220], lineWidth: 0.1, overflow: "linebreak" },
       headStyles: { fillColor: NAVY, fontSize: 6.5, halign: "center", valign: "middle" },
-      footStyles: { fillColor: [235, 237, 245], textColor: [30, 30, 50], fontSize: 7, fontStyle: "bold" },
       columnStyles: colStyles,
       // A row with a time starts a new block: shaded, so the day reads in chunks
       didParseCell: d => {
         if (d.section === "body" && (d.row.raw as string[])[0]) d.cell.styles.fillColor = [244, 245, 250];
-        if (d.section === "foot" && d.column.index >= 2 && d.column.index < 2 + cols.length) d.cell.styles.halign = "center";
         if (d.section === "body" && d.column.index >= 2 && d.column.index < 2 + cols.length && String(d.cell.raw).startsWith("-")) d.cell.styles.textColor = [200, 30, 30];
       },
       margin: { left: 10, right: 10, top: 25 },

@@ -66,7 +66,7 @@ Click the download button and choose:
 - **PDF:** just the day you're on
 - **Excel: whole schedule**, with a tab for each day, laid out like PSG's spreadsheet schedules
 
-Each day only shows the roles with numbers on that day.
+Each day only shows the roles with numbers on that day. The PDF leaves out the people on and hours lines; the Excel file keeps them.
 
 ## Emailing
 

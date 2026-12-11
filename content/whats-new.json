@@ -22,7 +22,7 @@
   "shippedAt": "2026-12-13T10:45:00Z",
   "area": "productions",
   "title": "Production schedules replace call sheets",
-  "summary": "A production's Call sheets section is now Production schedules. Each day is set out hour by hour: the time, what's happening, how many crew are needed in each role, and notes. Numbers are changes, so 2 brings two people on and -1 lets one go. The Hub works out the most people on and the hours for each role. A show can have several schedules, such as one per venue, and each has its own crew columns, version number and standing notes. Copy a day to the next to save typing, mark days with no calls, and download the whole schedule or one day as a PDF or Excel file. PSG staff can email it to the show's team, crew and contacts, and the version goes up by itself when it's sent again after a change. You can also import an existing schedule spreadsheet.",
+  "summary": "A production's Call sheets section is now Production schedules. Each day is set out hour by hour: the time, what's happening, how many crew are needed in each role, and notes. Numbers are changes, so 2 brings two people on and -1 lets one go. The Hub works out the most people on and the hours for each role, on screen and in the Excel file. A show can have several schedules, such as one per venue, and each has its own crew columns, version number and standing notes. Copy a day to the next to save typing, mark days with no calls, and download the whole schedule or one day as a PDF or Excel file. PSG staff can email it to the show's team, crew and contacts, and the version goes up by itself when it's sent again after a change. You can also import an existing schedule spreadsheet.",
   "link": "/help/call-sheets",
   "access": "module:productions"
  },

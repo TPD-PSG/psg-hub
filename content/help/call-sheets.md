@@ -21,7 +21,7 @@ A show can have several schedules, for example one for each venue on a tour. Eac
 1. Click **+ New schedule**.
 2. Give it a **Name**, such as "Birmingham Rep fit-up".
 3. Pick the **First day** and **Last day**. You get a day for each date.
-4. Add the **Venue** and **Production Manager** if you want them. Leave the venue blank to use the show's venue on the first day.
+4. Add the **Venue** and **Production Manager** if you want them. The venue box searches the venue directory as you type, or you can type any name. Leave it blank to use the show's venue on the first day.
 5. Click **Create schedule**.
 
 A new schedule takes its crew columns and standing notes from the show's last schedule. The first schedule on a show starts from PSG's standard set.
@@ -45,6 +45,16 @@ Underneath, the Hub works out for each role:
 - **Hours**, from when people come on until they're let go. Anyone still on at the last time of the day is let go then. Breaks are included.
 
 The box under the day is for haulage, deliveries and anything else.
+
+## Duplicating a schedule
+
+For a tour where each venue runs the same, set up one schedule, then click **Duplicate**.
+
+1. If the show has tour stops, pick one under **Tour stop**. It fills in the name, venue and first day.
+2. Otherwise, type the **Name**, pick the **Venue** and set the **First day**.
+3. Click **Duplicate**.
+
+Every day comes across with its rows, crew numbers, notes and the box underneath, moved so the days start on the new first day. The crew columns and standing notes come across too. The copy starts at version 1, with nothing sent.
 
 ## Days
 

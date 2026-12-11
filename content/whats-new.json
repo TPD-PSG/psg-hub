@@ -1,5 +1,14 @@
 [
  {
+  "key": "production-schedules-duplicate",
+  "shippedAt": "2026-12-13T11:45:00Z",
+  "area": "productions",
+  "title": "Production schedules: duplicate a schedule, and pick venues from the directory",
+  "summary": "Each production schedule has a Duplicate button, for tours where every venue runs the same. Pick a tour stop and it fills in the name, venue and first day, or set them yourself. Every day comes across with its rows, crew numbers and notes, moved to start on the new first day, and the copy starts at version 1. The venue boxes on production schedules now search the venue directory as you type, and you can still type any name.",
+  "link": "/help/call-sheets",
+  "access": "module:productions"
+ },
+ {
   "key": "hs-library-signed-copies",
   "shippedAt": "2026-12-13T10:15:00Z",
   "area": "hub",

@@ -28,6 +28,7 @@ const OFFLINE = "Couldn't reach the Hub. Check your connection and try again.";
 
 const shortDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const longDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const venueLabel = (v: { name: string; city: string | null }) => [v.name, v.city].filter(Boolean).join(", ");
 const blankRow = (): ScheduleRow => ({ id: newId(), time: null, action: "", counts: {}, note: "" });
 const hrs = (h: number) => (h ? (Number.isInteger(h) ? `${h}` : h.toFixed(1)) : "");
 
@@ -46,6 +47,14 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
   const [addDay, setAddDay] = useState<{ date: string; copyFrom: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [emailing, setEmailing] = useState(false);
+  const [dup, setDup] = useState<{ name: string; venue: string; from: string; stop: string } | null>(null);
+  // The venue directory and the show's tour stops, for the venue boxes and Duplicate
+  const [venues, setVenues] = useState<{ id: number; name: string; city: string | null }[]>([]);
+  const [stops, setStops] = useState<{ id: number; stopNumber: number; loadInDate: string | null; startDate: string | null; venue: { name: string; city: string | null } }[]>([]);
+  useEffect(() => {
+    fetch("/api/venues?list=1").then(r => (r.ok ? r.json() : [])).then(v => setVenues(Array.isArray(v) ? v : [])).catch(() => {});
+    fetch(`/api/productions/${pid}/tour-stops`).then(r => (r.ok ? r.json() : [])).then(v => setStops(Array.isArray(v) ? v : [])).catch(() => {});
+  }, [pid]);
   const { data: session } = useSession();
   const role = (session?.user as { role?: string } | undefined)?.role;
   const staff = role === "admin" || role === "member";
@@ -129,6 +138,19 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
     await reload();
   }
 
+  async function duplicate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!active || !dup) return;
+    setBusy("dup");
+    try {
+      const res = await sendJson(`/api/production-schedules/${active.id}/duplicate`, "POST", { name: dup.name, venue: dup.venue, from: dup.from || undefined });
+      if (!res.ok) return void alertDialog(await errorOf(res, "The schedule couldn't be copied"));
+      const s: Schedule = await res.json();
+      setDup(null);
+      await reload({ schedule: s.id, day: s.days[0]?.id });
+    } catch { alertDialog(OFFLINE); } finally { setBusy(null); }
+  }
+
   async function importFile(file: File) {
     setBusy("import");
     try {
@@ -205,6 +227,7 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
                 {staff && <button className={btn} style={btnStyle} disabled={!active.days.length} onClick={() => setEmailing(true)}>Email</button>}
                 <button className={btn} style={btnStyle} onClick={() => setDetails({ name: active.name, venue: active.venue ?? "", managerName: active.managerName ?? "", version: String(active.version), headerNotes: active.headerNotes ?? "" })}>Details and notes</button>
                 <button className={btn} style={btnStyle} onClick={() => setCols(active.columns.map(c => ({ ...c })))}>Crew columns</button>
+                <button className={btn} style={btnStyle} title="Copy this schedule, e.g. for the next venue on a tour" onClick={() => setDup({ name: `${active.name} (copy)`, venue: "", from: active.days[0]?.date ?? "", stop: "" })}>Duplicate</button>
                 <button className={btn} style={{ ...btnStyle, color: "#f87171" }} onClick={deleteSchedule}>Delete</button>
               </div>
             </div>
@@ -247,7 +270,7 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
               <F label="First day"><input type="date" className={inp} style={inpStyle} value={newForm.from} onChange={e => setNewForm(f => f && { ...f, from: e.target.value })} /></F>
               <F label="Last day"><input type="date" className={inp} style={inpStyle} value={newForm.to} onChange={e => setNewForm(f => f && { ...f, to: e.target.value })} /></F>
             </div>
-            <F label="Venue"><input className={inp} style={inpStyle} placeholder="Leave blank to use the venue on the first day" value={newForm.venue} onChange={e => setNewForm(f => f && { ...f, venue: e.target.value })} /></F>
+            <F label="Venue"><input list="ps-venues" className={inp} style={inpStyle} placeholder="Search the venue directory, or leave blank for the first day's venue" value={newForm.venue} onChange={e => setNewForm(f => f && { ...f, venue: e.target.value })} /></F>
             <F label="Production Manager"><input className={inp} style={inpStyle} placeholder="Name shown on the schedule" value={newForm.managerName} onChange={e => setNewForm(f => f && { ...f, managerName: e.target.value })} /></F>
             <p className="text-xs" style={muted}>The crew columns and standing notes come from this show&apos;s last schedule, or PSG&apos;s standard set. You can change them afterwards.</p>
             {busy === "new" ? <p className="text-sm" style={muted}>Making it…</p> : <Btns onCancel={() => setNewForm(null)} label="Create schedule" />}
@@ -259,7 +282,7 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
         <Modal title="Schedule details" onClose={() => setDetails(null)}>
           <form onSubmit={async e => { e.preventDefault(); if (await saveSchedule({ ...details, version: Number(details.version) })) setDetails(null); }} className="space-y-3">
             <F label="Name *"><input required className={inp} style={inpStyle} value={details.name} onChange={e => setDetails(f => f && { ...f, name: e.target.value })} /></F>
-            <F label="Venue"><input className={inp} style={inpStyle} value={details.venue} onChange={e => setDetails(f => f && { ...f, venue: e.target.value })} /></F>
+            <F label="Venue"><input list="ps-venues" className={inp} style={inpStyle} placeholder="Search the venue directory" value={details.venue} onChange={e => setDetails(f => f && { ...f, venue: e.target.value })} /></F>
             <div className="grid grid-cols-2 gap-3">
               <F label="Production Manager"><input className={inp} style={inpStyle} value={details.managerName} onChange={e => setDetails(f => f && { ...f, managerName: e.target.value })} /></F>
               <F label="Version"><input type="number" min={1} max={999} className={inp} style={inpStyle} value={details.version} onChange={e => setDetails(f => f && { ...f, version: e.target.value })} /></F>
@@ -274,6 +297,36 @@ export default function ProductionSchedulesTab({ prod }: TabProps) {
       {cols && active && (
         <ColumnsEditor cols={cols} setCols={setCols} used={new Set(active.days.flatMap(d => d.rows.flatMap(r => Object.keys(r.counts))))}
           onCancel={() => setCols(null)} onSave={async next => { if (await saveSchedule({ columns: next })) setCols(null); }} />
+      )}
+
+      <datalist id="ps-venues">
+        {venues.map(v => <option key={v.id} value={venueLabel(v)} />)}
+      </datalist>
+
+      {dup && active && (
+        <Modal title={`Duplicate ${active.name}`} onClose={() => setDup(null)}>
+          <form onSubmit={duplicate} className="space-y-3">
+            <F label="Name *"><input required className={inp} style={inpStyle} value={dup.name} onChange={e => setDup(f => f && { ...f, name: e.target.value })} /></F>
+            {stops.length > 0 && (
+              <F label="Tour stop">
+                <select className={inp} style={inpStyle} value={dup.stop} onChange={e => {
+                  const st = stops.find(x => String(x.id) === e.target.value);
+                  const first = (st?.loadInDate ?? st?.startDate)?.slice(0, 10);
+                  setDup(f => f && { ...f, stop: e.target.value, ...(st ? { venue: venueLabel(st.venue), from: first ?? f.from, name: f.name.endsWith("(copy)") ? `${venueLabel(st.venue)}` : f.name } : {}) });
+                }}>
+                  <option value="">Pick a stop to fill in the venue and first day</option>
+                  {stops.map(st => <option key={st.id} value={st.id}>Stop {st.stopNumber}: {venueLabel(st.venue)}{(st.loadInDate ?? st.startDate) ? ` (from ${shortDay((st.loadInDate ?? st.startDate)!.slice(0, 10))})` : ""}</option>)}
+                </select>
+              </F>
+            )}
+            <F label="Venue"><input list="ps-venues" className={inp} style={inpStyle} placeholder="Search the venue directory" value={dup.venue} onChange={e => setDup(f => f && { ...f, venue: e.target.value })} /></F>
+            <F label="First day"><input type="date" className={inp} style={inpStyle} value={dup.from} onChange={e => setDup(f => f && { ...f, from: e.target.value })} /></F>
+            <p className="text-xs" style={muted}>
+              All {active.days.length} day{active.days.length === 1 ? "" : "s"} come across with their rows, crew numbers and notes, moved so they start on this date. The copy starts at version 1.
+            </p>
+            {busy === "dup" ? <p className="text-sm" style={muted}>Copying…</p> : <Btns onCancel={() => setDup(null)} label="Duplicate" />}
+          </form>
+        </Modal>
       )}
 
       {emailing && active && (

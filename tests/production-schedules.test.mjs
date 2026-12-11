@@ -163,6 +163,21 @@ export default () => run("production-schedules", async ({ db, users, login, resu
       ok(r.status === 503, "with email not set up, sending says so");
     }
 
+    // Duplicating for the next venue: days move to the new first day, the copy starts at V1
+    r = await a(`/api/production-schedules/${s1.id}/duplicate`, { method: "POST", body: JSON.stringify({ name: `${N} Bristol`, venue: `${N} Bristol venue`, from: "2099-09-10" }) });
+    const dupe = await r.json();
+    const src = (await (await a("/api/productions/1/production-schedules")).json()).find(x => x.id === s1.id);
+    const shifted = src.days.map(d => new Date(Date.parse(`${d.date}T00:00:00Z`) + 15 * 86_400_000).toISOString().slice(0, 10));
+    ok(r.status === 201 && dupe.days.map(d => d.date).join() === shifted.join() && dupe.days[0].date === "2099-09-10", "a duplicate keeps the days' pattern, moved to start on the new first day");
+    const dFirst = dupe.days[0], sFirst = src.days[0];
+    ok(dFirst.rows.length === sFirst.rows.length && dFirst.rows[0].counts.x1 === 6 && dFirst.rows[0].id !== sFirst.rows[0].id && dFirst.extra === sFirst.extra, "rows, crew numbers and the box under the day come across, with new row ids");
+    ok(dupe.days[1].noCalls === true && dupe.columns.length === 2 && dupe.headerNotes === src.headerNotes, "no-calls days, columns and standing notes come across");
+    ok(dupe.version === 1 && !dupe.lastSend && dupe.venue === `${N} Bristol venue` && dupe.managerName === src.managerName, "the copy has its own venue, keeps the PM and starts at version 1 with nothing sent");
+    r = await a(`/api/production-schedules/${s1.id}/duplicate`, { method: "POST", body: JSON.stringify({ name: `${N} same dates` }) });
+    const same = await r.json();
+    ok(same.days[0].date === src.days[0].date && same.venue === src.venue, "with no new first day or venue, it keeps the same dates and venue");
+    ok((await a(`/api/production-schedules/${s1.id}/duplicate`, { method: "POST", body: JSON.stringify({ name: " " }) })).status === 400, "a duplicate needs a name");
+
     // Who can see it
     const c = await login(client.email);
     ok((await c(`/api/production-schedules/${s1.id}`)).status !== 200 && (await c("/api/productions/1/production-schedules")).status !== 200, "someone not on the show can't see its schedules");

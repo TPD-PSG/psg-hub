@@ -10,7 +10,7 @@ import { canApprove, parseIds } from "@/lib/recruitmentCore";
 import { companyLimit } from "@/lib/companyScope";
 import { isHsSignOff } from "@/lib/approvalsCore";
 
-export type ApprovalItem = { text: string; detail: string | null; href: string };
+export type ApprovalItem = { text: string; detail: string | null; href: string; requestedAt: string | null }; // when it was asked for (ISO), if known
 export type ApprovalGroup = { key: string; title: string; href: string; items: ApprovalItem[] };
 
 const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -27,42 +27,66 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
     prisma.recCompany.findMany({ select: { id: true, code: true, entityId: true, approverIds: true } }),
   ]);
 
+  // When each was asked for (the phone app's lists don't carry it)
+  const ids = <T extends { id: number }>(xs: T[]) => xs.map(x => x.id);
+  const [invAt, expAt, crewExpAt, leaveAt] = await Promise.all([
+    prisma.companyInvoice.findMany({ where: { id: { in: ids(lists.invoices) } }, select: { id: true, createdAt: true } }),
+    prisma.productionExpense.findMany({ where: { id: { in: ids(lists.expenses) } }, select: { id: true, createdAt: true } }),
+    prisma.crewExpense.findMany({ where: { id: { in: ids(lists.crewExpenses) } }, select: { id: true, createdAt: true } }),
+    prisma.leaveRequest.findMany({ where: { id: { in: ids(lists.leave) } }, select: { id: true, createdAt: true } }),
+  ]);
+  const when = (rows: { id: number; createdAt: Date }[]) => { const m = new Map(rows.map(r => [r.id, r.createdAt.toISOString()])); return (id: number) => m.get(id) ?? null; };
+  const inv = when(invAt), exp = when(expAt), cexp = when(crewExpAt), lv = when(leaveAt);
+
   // Recruitment: jobs and offers waiting for a named approver (admins when none are named)
   const mine = recCompanies.filter(c => (limit === null || (c.entityId != null && limit.includes(c.entityId))) && canApprove({ userId: v.id, role: v.role }, parseIds(c.approverIds)));
   const code = new Map(recCompanies.map(c => [c.id, c.code]));
   const [jobs, offers] = mine.length ? await Promise.all([
-    prisma.recJob.findMany({ where: { companyId: { in: mine.map(c => c.id) }, status: "open", approval: "pending" }, select: { id: true, title: true, companyId: true }, orderBy: { id: "asc" } }),
-    prisma.recOffer.findMany({ where: { status: "pending", applicant: { job: { companyId: { in: mine.map(c => c.id) } } } }, select: { jobTitle: true, salary: true, applicant: { select: { id: true, name: true, job: { select: { companyId: true } } } } }, orderBy: { askedAt: "asc" } }),
+    prisma.recJob.findMany({ where: { companyId: { in: mine.map(c => c.id) }, status: "open", approval: "pending" }, select: { id: true, title: true, companyId: true, askedAt: true, createdAt: true }, orderBy: { id: "asc" } }),
+    prisma.recOffer.findMany({ where: { status: "pending", applicant: { job: { companyId: { in: mine.map(c => c.id) } } } }, select: { jobTitle: true, salary: true, askedAt: true, createdAt: true, applicant: { select: { id: true, name: true, job: { select: { companyId: true } } } } }, orderBy: { askedAt: "asc" } }),
   ]) : [[], []];
 
   // Show H&S packs: written and waiting for review (the competent person or an H&S editor), or reviewed and waiting for a director
   const packs = await prisma.hsShowPack.findMany({
     where: { writtenAt: { not: null }, counterAt: null, production: { archived: false, ...(limit ? { entityId: { in: limit } } : {}) } },
-    select: { companyId: true, competentUserId: true, reviewedAt: true, writtenName: true, production: { select: { id: true, name: true } } },
+    select: { companyId: true, competentUserId: true, writtenAt: true, reviewedAt: true, writtenName: true, production: { select: { id: true, name: true } } },
   });
   const packItems: ApprovalItem[] = [];
   for (const p of packs) {
     const href = `/productions/${p.production.id}?section=hs`;
-    if (!p.reviewedAt && (canEdit(access, p.companyId) || p.competentUserId === v.id)) packItems.push({ text: `Review the H&S pack: ${p.production.name}`, detail: p.writtenName ? `Written by ${p.writtenName}` : null, href });
-    else if (p.reviewedAt && v.role === "admin") packItems.push({ text: `Countersign the H&S pack: ${p.production.name}`, detail: "Reviewed, waiting for a director", href });
+    if (!p.reviewedAt && (canEdit(access, p.companyId) || p.competentUserId === v.id)) packItems.push({ text: `Review the H&S pack: ${p.production.name}`, detail: p.writtenName ? `Written by ${p.writtenName}` : null, href, requestedAt: p.writtenAt?.toISOString() ?? null });
+    else if (p.reviewedAt && v.role === "admin") packItems.push({ text: `Countersign the H&S pack: ${p.production.name}`, detail: "Reviewed, waiting for a director", href, requestedAt: p.reviewedAt.toISOString() });
   }
 
+  // H&S sign-offs: a risk assessment's countersign waits from when it was assessed, read-and-sign from when it was countersigned
+  const hsNeeds = (hs?.needs ?? []).filter(n => isHsSignOff(n.what));
+  const raId = (href: string) => Number(/\/risk-assessments\/(\d+)/.exec(href)?.[1] ?? NaN);
+  const ras = await prisma.hsRiskAssessment.findMany({ where: { id: { in: hsNeeds.map(n => raId(n.href)).filter(Number.isInteger) } }, select: { id: true, assessedAt: true, counterAt: true } });
+  const raAt = new Map(ras.map(r => [r.id, r]));
+  const hsAt = (n: { what: string; href: string; at: string | null }) => {
+    const r = raAt.get(raId(n.href));
+    if (r) return (n.what.startsWith("Countersign") ? r.assessedAt : r.counterAt)?.toISOString() ?? null;
+    return n.what.startsWith("Sign the toolbox talk") ? n.at : null; // the day the talk was given
+  };
+
   const groups: ApprovalGroup[] = [
-    { key: "invoices", title: "Supplier invoices", href: "/approve-invoices", items: lists.invoices.map(r => ({ text: `${r.party}${r.reference ? ` ${r.reference}` : ""}: ${gbp(r.gross)}`, detail: join(r.forWhat, r.dueDate && `due ${day(r.dueDate)}`), href: "/approve-invoices" })) },
-    { key: "pos", title: "Purchase orders", href: "/finance?tab=pos", items: lists.pos.map(p => ({ text: `${p.number}: ${p.supplier}, ${gbp(p.total)}`, detail: join(p.for, p.raisedBy && `raised by ${p.raisedBy}`), href: "/finance?tab=pos" })) },
-    { key: "expenses", title: "Staff expenses", href: "/finance?tab=expenses", items: lists.expenses.map(e => ({ text: `${e.description}: ${gbp(e.gross)}`, detail: join(e.who, e.for), href: "/finance?tab=expenses" })) },
-    { key: "crewExpenses", title: "Crew expenses", href: "/crew-expenses", items: lists.crewExpenses.map(e => ({ text: `${e.who}: ${e.description}, ${gbp(e.amount)}`, detail: join(e.for, day(e.date)), href: "/crew-expenses" })) },
-    { key: "times", title: "Crew worked times", href: "/crew/bookings", items: lists.times.map(t => ({ text: t.name, detail: join(t.queried.length > 0 && `${t.queried.length} queried`, t.agreed > 0 && `${t.agreed} agreed, waiting for you`, t.toCheck > 0 && `${t.toCheck} to check`), href: `/crew/bookings/${t.planId}` })) },
-    { key: "leave", title: "Holiday and leave", href: "/leave?tab=approve", items: lists.leave.map(r => ({ text: `${r.who}: ${r.kind.toLowerCase()}, ${r.when}`, detail: `${r.days} day${r.days === 1 ? "" : "s"}${r.left != null ? ` · ${r.left} days left` : ""}`, href: "/leave?tab=approve" })) },
+    { key: "invoices", title: "Supplier invoices", href: "/approve-invoices", items: lists.invoices.map(r => ({ text: `${r.party}${r.reference ? ` ${r.reference}` : ""}: ${gbp(r.gross)}`, detail: join(r.forWhat, r.dueDate && `due ${day(r.dueDate)}`), href: "/approve-invoices", requestedAt: inv(r.id) })) },
+    { key: "pos", title: "Purchase orders", href: "/finance?tab=pos", items: lists.pos.map(p => ({ text: `${p.number}: ${p.supplier}, ${gbp(p.total)}`, detail: join(p.for, p.raisedBy && `raised by ${p.raisedBy}`), href: "/finance?tab=pos", requestedAt: p.createdAt })) },
+    { key: "expenses", title: "Staff expenses", href: "/finance?tab=expenses", items: lists.expenses.map(e => ({ text: `${e.description}: ${gbp(e.gross)}`, detail: join(e.who, e.for), href: "/finance?tab=expenses", requestedAt: exp(e.id) })) },
+    { key: "crewExpenses", title: "Crew expenses", href: "/crew-expenses", items: lists.crewExpenses.map(e => ({ text: `${e.who}: ${e.description}, ${gbp(e.amount)}`, detail: join(e.for, day(e.date)), href: "/crew-expenses", requestedAt: cexp(e.id) })) },
+    { key: "times", title: "Crew worked times", href: "/crew/bookings", items: lists.times.map(t => ({ text: t.name, detail: join(t.queried.length > 0 && `${t.queried.length} queried`, t.agreed > 0 && `${t.agreed} agreed, waiting for you`, t.toCheck > 0 && `${t.toCheck} to check`), href: `/crew/bookings/${t.planId}`, requestedAt: null })) },
+    { key: "leave", title: "Holiday and leave", href: "/leave?tab=approve", items: lists.leave.map(r => ({ text: `${r.who}: ${r.kind.toLowerCase()}, ${r.when}`, detail: `${r.days} day${r.days === 1 ? "" : "s"}${r.left != null ? ` · ${r.left} days left` : ""}`, href: "/leave?tab=approve", requestedAt: lv(r.id) })) },
     { key: "recruitment", title: "Recruitment", href: "/recruitment", items: [
-      ...jobs.map(j => ({ text: `New job: ${j.title} (${code.get(j.companyId)})`, detail: "Approve it before it's advertised", href: `/recruitment/jobs/${j.id}` })),
-      ...offers.map(o => ({ text: `Offer: ${o.applicant.name}, ${o.jobTitle} (${code.get(o.applicant.job.companyId)})`, detail: o.salary, href: `/recruitment/applicants/${o.applicant.id}` })),
+      ...jobs.map(j => ({ text: `New job: ${j.title} (${code.get(j.companyId)})`, detail: "Approve it before it's advertised", href: `/recruitment/jobs/${j.id}`, requestedAt: (j.askedAt ?? j.createdAt).toISOString() })),
+      ...offers.map(o => ({ text: `Offer: ${o.applicant.name}, ${o.jobTitle} (${code.get(o.applicant.job.companyId)})`, detail: o.salary, href: `/recruitment/applicants/${o.applicant.id}`, requestedAt: (o.askedAt ?? o.createdAt).toISOString() })),
     ] },
     { key: "hs", title: "Health & Safety sign-offs", href: "/health-safety", items: [
       ...packItems,
-      ...(hs?.needs ?? []).filter(n => isHsSignOff(n.what)).map(n => ({ text: n.what, detail: n.detail || null, href: n.href })),
+      ...hsNeeds.map(n => ({ text: n.what, detail: n.detail || null, href: n.href, requestedAt: hsAt(n) })),
     ] },
   ];
+  // Oldest request first in each kind (ones with no date last)
+  for (const g of groups) g.items.sort((a, b) => (a.requestedAt ?? "9").localeCompare(b.requestedAt ?? "9"));
   const shown = groups.filter(g => g.items.length);
   return { groups: shown, total: shown.reduce((a, g) => a + g.items.length, 0) };
 }

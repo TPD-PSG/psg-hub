@@ -25,7 +25,7 @@ Home shows what needs you, what is on today and where to go next. It only shows 
 
 ### Approvals
 
-**Approvals** (in the menu, under My tasks) lists everything waiting for you to approve or sign off, from every part of the Hub, in one place: supplier invoices, purchase orders, staff and crew expenses, crew worked times, holiday and leave, recruitment jobs and offers, and Health & Safety sign-offs (show packs to review or countersign, risk assessments to countersign or read and sign, the policy and toolbox talks). Each kind shows how many are waiting. Click a line to open it where it's approved, with that section's usual checks. You only see what you can approve. When something is waiting, Home shows **N waiting for your approval** with a link to the page.
+**Approvals** (in the menu, under My tasks) lists everything waiting for you to approve or sign off, from every part of the Hub, in one place: supplier invoices, purchase orders, staff and crew expenses, crew worked times, holiday and leave, recruitment jobs and offers, and Health & Safety sign-offs (show packs to review or countersign, risk assessments to countersign or read and sign, the policy and toolbox talks). Each kind shows how many are waiting, oldest first, and each line says when it was requested. Click a line to open it where it's approved, with that section's usual checks. You only see what you can approve. When something is waiting, Home shows **N waiting for your approval** with a link to the page.
 
 ### Needs you
 

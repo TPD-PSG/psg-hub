@@ -1,5 +1,12 @@
 [
  {
+  "key": "approvals-requested-date",
+  "shippedAt": "2026-12-14T00:00:00Z",
+  "area": "hub",
+  "title": "Approvals show when each was asked for",
+  "summary": "Each line on the Approvals page now says when it was requested, for example Requested 3 Dec (8 days ago), and the oldest come first in each kind so nothing waits too long."
+ },
+ {
   "key": "approvals-page",
   "shippedAt": "2026-12-13T23:00:00Z",
   "area": "hub",

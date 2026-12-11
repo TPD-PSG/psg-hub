@@ -26,6 +26,9 @@ export default () => run("approvals", async ({ db, users, login, results }) => {
     const gm = await (await m("/api/approvals")).json();
     const group = (d, k) => d.groups?.find(g => g.key === k);
     ok(group(ga, "leave")?.items.some(i => i.text.startsWith(member.email.split("@")[0]) && i.href === "/leave?tab=approve"), "the approver sees the holiday request, linking to where it's approved");
+    const lvItem = group(ga, "leave")?.items.find(i => i.text.startsWith(member.email.split("@")[0]));
+    ok(lvItem?.requestedAt && Math.abs(Date.parse(lvItem.requestedAt) - leave.createdAt.getTime()) < 1000, "each line says when it was asked for");
+    ok(group(gm, "recruitment")?.items.find(i => i.text.includes(`ZZ Approvals job ${tag}`))?.requestedAt, "a job waiting has its date too");
     ok(!group(gm, "leave")?.items.some(i => i.text.startsWith(member.email.split("@")[0])), "nobody approves their own holiday");
     ok(group(gm, "recruitment")?.items.some(i => i.text.includes(`ZZ Approvals job ${tag}`) && i.href.startsWith("/recruitment/jobs/")), "a named approver sees the job waiting");
     ok(!group(ga, "recruitment")?.items.some(i => i.text.includes(`ZZ Approvals job ${tag}`)), "with approvers named, an admin who isn't one doesn't");

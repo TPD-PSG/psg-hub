@@ -8,6 +8,15 @@ export const dynamic = "force-dynamic";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
+const DAY = 86_400_000;
+/** "Requested 3 Dec (8 days ago)", in UK time. */
+function requested(iso: string) {
+  const d = new Date(iso);
+  const date = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric", timeZone: "Europe/London" });
+  const ymd = (x: Date) => x.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const days = Math.round((Date.parse(ymd(new Date())) - Date.parse(ymd(d))) / DAY);
+  return `Requested ${date} (${days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`})`;
+}
 
 export default async function ApprovalsPage() {
   const data = await serverApi<{ groups: ApprovalGroup[]; total: number }>("/api/approvals");
@@ -36,7 +45,7 @@ export default async function ApprovalsPage() {
               <li key={i} className="border-t first:border-t-0" style={{ borderColor: "var(--psg-card-border)" }}>
                 <Link href={it.href} className="flex flex-col px-4 py-2.5 hover:bg-white/5">
                   <span className="text-sm text-white">{it.text}</span>
-                  {it.detail && <span className="text-xs" style={muted}>{it.detail}</span>}
+                  {(it.detail || it.requestedAt) && <span className="text-xs" style={muted}>{[it.requestedAt && requested(it.requestedAt), it.detail].filter(Boolean).join(" · ")}</span>}
                 </Link>
               </li>
             ))}

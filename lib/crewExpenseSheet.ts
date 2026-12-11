@@ -4,7 +4,7 @@
 // Return") over the amount, as Crewing write them.
 // One row per person per shift; approved claims only. Free of the database and the "@/" alias so
 // tests can check it.
-import { recharge } from "./crewExpensesCore.ts";
+import { chargeOf, recharge } from "./crewExpensesCore.ts";
 
 export type SheetClaim = {
   crew: string; shift: string | null; date?: string | null; kind: string; amount: number; description?: string | null;
@@ -38,7 +38,8 @@ export function expenseSheet(claims: SheetClaim[], rechargePct: number): Sheet {
     const add = (note: string, more: string) => [note, more].filter(Boolean).join("\n");
     if (c.kind === "train") { row.train = r2(row.train + c.amount); row.trainNote = add(row.trainNote, c.description?.trim() ?? ""); }
     else if (c.kind === "mileage") {
-      row.mileage = r2(row.mileage + c.amount); row.mileageNote = add(row.mileageNote, mileageNote(c));
+      // at the Hub's rate, as charged (a freelancer's invoice may have had less: 11 Dec 2026)
+      row.mileage = r2(row.mileage + chargeOf({ ...c, amount: c.amount })); row.mileageNote = add(row.mileageNote, mileageNote(c));
       const sum = c.miles && c.mileRate ? `(${c.miles}${c.returnTrip ? "*2" : ""})*${c.mileRate}` : String(c.amount);
       row.mileageSum = row.mileageSum ? `${row.mileageSum}+${sum}` : sum;
     }

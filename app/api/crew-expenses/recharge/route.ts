@@ -9,7 +9,7 @@ import { NextResponse } from "next/server";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { expenseRates } from "@/lib/crewExpenses";
-import { recharge } from "@/lib/crewExpensesCore";
+import { chargeOf, recharge } from "@/lib/crewExpensesCore";
 import { HIRE_COST_KIND, mileageNote } from "@/lib/crewExpenseSheet";
 import { saveCost } from "@/lib/hireCostsServer";
 import { requireExpenseChecker, EXPENSE_INCLUDE, expenseView } from "@/lib/crewExpenseStaff";
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
   const rest = mine.filter(e => !(e.offer?.job.hire ?? e.hire));
   let invoice: { id: number; netAmount: number } | null = null;
   if (rest.length) {
-    const total = Math.round(rest.reduce((s, e) => s + e.amount, 0) * 100) / 100;
+    const total = Math.round(rest.reduce((s, e) => s + chargeOf(e), 0) * 100) / 100; // mileage at the Hub's rate (11 Dec 2026)
     const net = recharge(total, rechargePct);
     const prod = rest.map(e => e.production ?? null).find(Boolean) ?? null;
     const showName = prod?.name ?? rest.map(e => e.offer?.job.production?.name).find(Boolean) ?? null;
@@ -67,7 +67,7 @@ export async function POST(req: Request) {
         description: `Crew expenses recharge${project ? ` · ${project}` : ""} (${rest.length} claim${rest.length === 1 ? "" : "s"}, ${rechargePct}% added)`,
         production: showName, netAmount: net, vatAmount: Math.round(net * 0.2 * 100) / 100,
         entityId: prod?.entityId ?? null,
-        notes: rest.map(e => `${e.crew.name}: ${e.description} £${e.amount.toFixed(2)}`).join("\n").slice(0, 2000),
+        notes: rest.map(e => `${e.crew.name}: ${e.description} £${chargeOf(e).toFixed(2)}`).join("\n").slice(0, 2000),
       },
       select: { id: true, netAmount: true },
     });

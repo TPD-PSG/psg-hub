@@ -59,12 +59,15 @@ export function parseLines(json: string | null | undefined): InvoiceExpenseLine[
 
 /** What PSG pays for a line: mileage at the Hub's rate (the miles as written, one trip), else the
  *  invoice's amount. `differs` is set when the invoice charged something else for mileage. */
-export function linePay(l: Pick<InvoiceExpenseLine, "kind" | "miles" | "amount">, rate: number): { pay: number | null; differs: number | null } {
+/** A line's pay and charge (11 Dec 2026, Toby): they're paid what they invoiced; mileage is charged to
+ *  the client at the Hub's rate (`charge`), and `differs` is what they invoiced less that, when it isn't
+ *  the same. A mileage line with no amount on it is paid at the Hub's rate. */
+export function linePay(l: Pick<InvoiceExpenseLine, "kind" | "miles" | "amount">, rate: number): { pay: number | null; charge: number | null; differs: number | null } {
   if (l.kind === "mileage" && l.miles != null) {
-    const pay = mileageAmount(l.miles, false, rate);
-    return { pay, differs: l.amount != null && Math.abs(l.amount - pay) >= 0.01 ? round2(l.amount - pay) : null };
+    const charge = mileageAmount(l.miles, false, rate);
+    return { pay: l.amount ?? charge, charge, differs: l.amount != null && Math.abs(l.amount - charge) >= 0.01 ? round2(l.amount - charge) : null };
   }
-  return { pay: l.amount, differs: null };
+  return { pay: l.amount, charge: l.amount, differs: null };
 }
 
 /** A claim they've already sent (or staff added) that looks like this line: same kind of cost and the
@@ -72,8 +75,8 @@ export function linePay(l: Pick<InvoiceExpenseLine, "kind" | "miles" | "amount">
 export function alreadyClaimed<T extends { id: number; kind: string; amount: number; status: string; crewInvoiceId: number | null }>(
   l: Pick<InvoiceExpenseLine, "kind" | "miles" | "amount">, rate: number, claims: T[], invoiceId: number,
 ): T | null {
-  const pay = linePay(l, rate).pay;
-  const amounts = [pay, l.amount].filter((n): n is number => n != null);
+  const { pay, charge } = linePay(l, rate);
+  const amounts = [pay, charge, l.amount].filter((n): n is number => n != null);
   return claims.find(c => c.status !== "rejected" && (c.crewInvoiceId == null || c.crewInvoiceId === invoiceId)
     && (c.kind === l.kind || (c.kind !== "mileage" && l.kind !== "mileage"))
     && amounts.some(a => Math.abs(a - c.amount) < 0.01)) ?? null;

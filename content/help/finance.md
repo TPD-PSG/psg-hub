@@ -52,8 +52,8 @@ For the whole of crew expenses (checking claims, the expenses sheet, recharging 
 
 Freelancers' invoices sent to project.invoices@ are read as they arrive, including any **expense lines** on them (train fares, mileage, parking and so on).
 
-1. Open the invoice in **Emailed invoices**. With **Purchase order** or **Freelancer** chosen, **Expenses on this invoice** lists each line and what we pay for it. Mileage is paid at the Hub's rate (55p a mile), and if the invoice charges something else the difference is shown.
-2. File it on their PO (or their booking) as usual. The **labour stays on the PO**: the PO's "invoiced so far" counts the invoice less its expenses.
+1. Open the invoice in **Emailed invoices**. With **Purchase order** or **Freelancer** chosen, **Expenses on this invoice** lists each line and what we pay for it. They're paid what they invoiced. Mileage is still charged to the client at the Hub's rate (55p a mile), so if their invoice uses a different rate, both figures are shown in amber.
+2. File it on their PO (or their booking) as usual. The **fee stays on the PO**: in **Purchase orders**, each invoice shows its net, the fee and the expenses, and the fee is what counts against the PO (it should match the PO).
 3. The **expenses go to Crew expenses**, waiting to be checked, marked as paid on this invoice, with the invoice as the receipt. A line that matches a claim they'd already sent is linked to that claim, not added twice.
 
 Invoices that came in before expense lines were read have a **Read the expense lines** button.

@@ -30,6 +30,8 @@ Once approved, use **Mark ordered** and **Mark delivered** as it goes, or **Canc
 
 ## Downloading a PO
 
+Under the lines, each invoice filed against the PO is listed. For a freelancer's invoice with expenses on it, you see its net, the **fee** (which counts against the PO and should match it) and the **expenses** (which went to Crew expenses). Then the fee invoiced so far and what's left.
+
 Open any PO and press **Download PDF** to save it as a PDF in the paying company's look, to send to the supplier or keep. A PO that isn't approved yet is marked as not for ordering.
 
 ## TWS purchase orders

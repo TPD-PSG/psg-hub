@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { spacesFor } from "@/lib/spaces";
-import { projectNumberOf, recharge, KIND_LABEL, STATUS_LABEL, type ExpenseKind, type ExpenseStatus } from "@/lib/crewExpensesCore";
+import { projectNumberOf, recharge, KIND_LABEL, STATUS_LABEL, type ExpenseKind, type ExpenseStatus, chargeOf } from "@/lib/crewExpensesCore";
 
 export type Checker = { userId: number; role: string; finance: boolean };
 
@@ -73,9 +73,10 @@ export function groupByProject(list: ExpenseView[], rechargePct: number) {
     .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : b.localeCompare(a, "en-GB", { numeric: true })))
     .map(([project, items]) => {
       const approved = Math.round(items.filter(i => i.status === "approved").reduce((s, i) => s + i.amount, 0) * 100) / 100;
+      const charged = Math.round(items.filter(i => i.status === "approved").reduce((s, i) => s + chargeOf(i), 0) * 100) / 100;
       return {
         project: project || null, for: items.find(i => i.for)?.for ?? null, items,
-        waiting: items.filter(i => i.status === "submitted").length, approved, recharge: recharge(approved, rechargePct),
+        waiting: items.filter(i => i.status === "submitted").length, approved, recharge: recharge(charged, rechargePct),
         toBill: items.filter(i => i.status === "approved" && !i.onBill).length,
       };
     });

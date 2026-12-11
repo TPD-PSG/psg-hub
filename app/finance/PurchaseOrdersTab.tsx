@@ -15,7 +15,7 @@ type Line = { description: string; quantity: number; unit: string | null; unitCo
 type PO = {
   id: number; number: string; status: string; statusLabel: string; supplier: string; company: string | null;
   for: { kind: string; label: string; href: string | null } | null;
-  total: number; invoiced: number; left: number; lines: Line[]; notes: string | null; sentBack: string | null; crewCancelled?: boolean; pdf: PoForPdf; pdfCompany: PoCompany;
+  total: number; invoiced: number; left: number; lines: Line[]; notes: string | null; sentBack: string | null; crewCancelled?: boolean; bills?: { reference: string | null; date: string | null; net: number; expenses: number; fee: number }[]; pdf: PoForPdf; pdfCompany: PoCompany;
   raisedBy: string | null; mine: boolean; approvedBy: string | null; createdAt: string; approvedAt: string | null;
 };
 type Meta = { suppliers: { id: number; name: string }[]; productions: { id: number; name: string; entityId: number | null }[]; entities: { id: number; name: string }[] };
@@ -172,7 +172,18 @@ function Detail({ po, canApprove, viewOnly, onChanged }: { po: PO; canApprove: b
             <tr key={i}><td className="py-1 text-white">{l.description}</td><td className="py-1 text-right tabular-nums" style={muted}>{l.quantity}{l.unit ? ` ${l.unit}` : ""}</td><td className="py-1 text-right tabular-nums" style={muted}>{fmtMoney(l.unitCost)}</td><td className="py-1 text-right tabular-nums text-white">{fmtMoney(l.quantity * l.unitCost)}</td></tr>
           ))}
           <tr className="border-t" style={{ borderColor: "var(--psg-card-border)" }}><td colSpan={3} className="py-1 text-right" style={muted}>Total ex VAT</td><td className="py-1 text-right tabular-nums text-white font-semibold">{fmtMoney(po.total)}</td></tr>
-          {po.invoiced > 0 && <tr><td colSpan={3} className="py-1 text-right" style={muted}>Invoiced against it · left</td><td className="py-1 text-right tabular-nums" style={muted}>{fmtMoney(po.invoiced)} · {fmtMoney(po.left)}</td></tr>}
+          {(po.bills ?? []).map((b, i) => (
+            <tr key={`b${i}`}>
+              <td colSpan={3} className="py-1 text-right text-xs" style={muted}>
+                {b.reference ? `Invoice ${b.reference}` : "An invoice"}{b.date ? `, ${fmtDate(b.date)}` : ""}: {fmtMoney(b.net)} net
+                {b.expenses > 0.005 ? <>, of which the fee is <span className="text-white">{fmtMoney(b.fee)}</span> and {fmtMoney(b.expenses)} is expenses (in Crew expenses)</> : null}
+              </td>
+              <td className="py-1 text-right tabular-nums text-xs" style={muted}>{fmtMoney(b.fee)}</td>
+            </tr>
+          ))}
+          {po.invoiced > 0 && <tr><td colSpan={3} className="py-1 text-right" style={muted}>{(po.bills ?? []).some(b => b.expenses > 0.005) ? "Fee invoiced against it · left" : "Invoiced against it · left"}</td><td className="py-1 text-right tabular-nums" style={Math.abs(po.left) < 0.005 ? { color: "rgb(74,222,128)" } : po.left < 0 ? { color: "#fbbf24" } : muted}>{fmtMoney(po.invoiced)} · {fmtMoney(po.left)}</td></tr>}
+          {po.invoiced > 0 && Math.abs(po.left) < 0.005 && <tr><td colSpan={4} className="py-0.5 text-right text-xs" style={{ color: "rgb(74,222,128)" }}>The fee matches the PO.</td></tr>}
+          {po.left < -0.005 && <tr><td colSpan={4} className="py-0.5 text-right text-xs" style={{ color: "#fbbf24" }}>The fee is {fmtMoney(-po.left)} more than the PO.</td></tr>}
         </tbody>
       </table>
       {po.notes && <p className="text-xs m-0 whitespace-pre-wrap" style={muted}>{po.notes}</p>}

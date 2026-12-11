@@ -539,8 +539,9 @@ function InvoiceExpensesBox({ id, x, net, onRead }: { id: number; x: InvExpenses
     if (!r?.ok) return setErr(j?.error ?? "Couldn't read it. Try again.");
     // the server sends the lines as read; work out what's paid the same way
     onRead((j.lines as InvExpenseLine[]).map(l => {
-      const pay = l.kind === "mileage" && l.miles != null ? Math.round(l.miles * x.mileRate * 100) / 100 : l.amount;
-      return { ...l, pay, differs: l.kind === "mileage" && l.miles != null && l.amount != null && Math.abs(l.amount - pay!) >= 0.01 ? Math.round((l.amount - pay!) * 100) / 100 : null };
+      // paid what they invoiced; mileage charged to the client at the Hub's rate (11 Dec 2026)
+      const charge = l.kind === "mileage" && l.miles != null ? Math.round(l.miles * x.mileRate * 100) / 100 : l.amount;
+      return { ...l, pay: l.amount ?? charge, differs: l.kind === "mileage" && l.miles != null && l.amount != null && Math.abs(l.amount - charge!) >= 0.01 ? Math.round((l.amount - charge!) * 100) / 100 : null };
     }));
   }
   const todo = x.lines.filter(l => !l.addedId);
@@ -562,7 +563,7 @@ function InvoiceExpensesBox({ id, x, net, onRead }: { id: number; x: InvExpenses
             {x.lines.map((l, i) => (
               <li key={i} className="flex justify-between gap-3 text-xs">
                 <span className="min-w-0"><span className="text-white">{l.kind === "train" ? "Train" : l.kind === "mileage" ? "Mileage" : "Other"}</span> <span style={muted}>· {l.description}{l.date ? ` · ${day(l.date)}` : ""}</span>
-                  {l.kind === "mileage" && l.miles != null && <span className="block" style={l.differs ? { color: "#fbbf24" } : muted}>{l.miles} miles at {pence}p{l.differs ? `: the invoice says ${fmtMoney(l.amount!)} (${l.differs > 0 ? `${fmtMoney(l.differs)} more` : `${fmtMoney(-l.differs)} less`})` : ""}</span>}
+                  {l.kind === "mileage" && l.miles != null && <span className="block" style={l.differs ? { color: "#fbbf24" } : muted}>{l.miles} miles{l.differs ? `: invoiced at a different rate. They're paid ${fmtMoney(l.amount!)} as invoiced; the client is charged ${pence}p a mile (${fmtMoney(Math.round((l.amount! - l.differs) * 100) / 100)})` : ` at ${pence}p`}</span>}
                   {l.addedId && <span className="block" style={{ color: "rgb(74,222,128)" }}>In Crew expenses</span>}</span>
                 <span className="text-white shrink-0">{l.pay != null ? fmtMoney(l.pay) : "?"}</span>
               </li>

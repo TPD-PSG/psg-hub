@@ -1,5 +1,12 @@
 [
  {
+  "key": "freelancer-invoice-mileage-fee-split",
+  "shippedAt": "2026-12-15T07:00:00Z",
+  "area": "business",
+  "title": "Freelancer invoices: paid as invoiced, fee and expenses split on the PO",
+  "summary": "Freelancers are now paid the expenses they invoiced: mileage on their invoice goes to Crew expenses at the amount they charged, not re-priced at 55p a mile. The client is still charged mileage at the Hub's 55p rate. This was making some POs look short (a 45p-a-mile invoice lost the extra 10p a mile from its fee). Claims already made this way have been put right. In Finance › Purchase orders, each invoice on a PO now shows its net, the fee (counted against the PO, and it should match) and the expenses that went to Crew expenses."
+ },
+ {
   "key": "emailed-invoices-po-allocations",
   "shippedAt": "2026-12-15T06:00:00Z",
   "area": "business",

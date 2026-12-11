@@ -15,6 +15,7 @@ export default () => run("invoice-expenses", async ({ db, users, login, results 
 
     // ── The rules, on their own ────────────────────────────────────────────
     const C = await import("../lib/invoiceExpensesCore.ts");
+    const E = await import("../lib/crewExpensesCore.ts");
     const lines = C.cleanLines([
       { kind: "train", description: "Train Leeds to London", date: "2026-11-20", fromPlace: null, toPlace: null, miles: null, amount: 64.2 },
       { kind: "mileage", description: "Mileage to Birmingham", date: null, fromPlace: "Leeds", toPlace: "Birmingham", miles: 92, amount: 41.4 },
@@ -25,7 +26,7 @@ export default () => run("invoice-expenses", async ({ db, users, login, results 
     ]);
     ok(lines.length === 4 && lines[2].amount === 12 && lines[2].date === null && lines[3].kind === "other", "what's read is tidied: amounts as numbers, bad dates dropped, lines with nothing to pay left out, unknown kinds become other");
     const mil = C.linePay(lines[1], 0.55);
-    ok(mil.pay === 50.6 && mil.differs === -9.2, "mileage is paid at the Hub's rate (92 × 55p = £50.60), and the difference from the invoice (£41.40) is shown");
+    ok(mil.pay === 41.4 && mil.charge === 50.6 && mil.differs === -9.2, "mileage is paid as invoiced (£41.40), charged to the client at the Hub's rate (92 × 55p = £50.60), and the difference is shown (11 Dec 2026)");
     ok(C.linePay(lines[0], 0.55).pay === 64.2 && C.linePay(lines[0], 0.55).differs === null, "a fare is paid as the invoice charges it");
     const claims = [{ id: 1, kind: "other", amount: 12, status: "approved", crewInvoiceId: null }, { id: 2, kind: "train", amount: 64.2, status: "rejected", crewInvoiceId: null }, { id: 3, kind: "train", amount: 64.2, status: "approved", crewInvoiceId: 999 }];
     ok(C.alreadyClaimed(lines[2], 0.55, claims, 5)?.id === 1, "a line matching a claim they've already sent (same cost, same money) is spotted");
@@ -53,13 +54,13 @@ export default () => run("invoice-expenses", async ({ db, users, login, results 
       { kind: "other", description: "Parking", amount: 12 },
     ]);
     const pdf = Buffer.from("%PDF-1.4\n% ZZ test invoice\n").toString("base64");
-    const em = await db.emailedInvoice.create({ data: { mailbox: "project", messageId: `test-invexp-${Date.now()}`, attachmentName: "inv.pdf", receivedAt: new Date(), name: "inv.pdf", mime: "application/pdf", size: 30, file: pdf, supplier: crew.name, fromAddress: crew.email, invoiceNumber: "IE-1", net: 726.8, vat: 0, gross: 726.8, expenseLines: JSON.stringify(stored) } });
+    const em = await db.emailedInvoice.create({ data: { mailbox: "project", messageId: `test-invexp-${Date.now()}`, attachmentName: "inv.pdf", receivedAt: new Date(), name: "inv.pdf", mime: "application/pdf", size: 30, file: pdf, supplier: crew.name, fromAddress: crew.email, invoiceNumber: "IE-1", net: 717.6, vat: 0, gross: 717.6, expenseLines: JSON.stringify(stored) } });
     made.emailedIds.push(em.id);
 
     const a = await login(admin.email), c = await login(client.email);
     let r = await a(`/api/emailed-invoices/${em.id}`);
     let d = await json(r);
-    ok(r.status === 200 && d.expenses?.read === true && d.expenses.lines.length === 3 && d.expenses.lines[1].pay === 50.6 && d.expenses.lines[1].differs === -9.2, "the invoice panel lists the expense lines read from it, with mileage at 55p");
+    ok(r.status === 200 && d.expenses?.read === true && d.expenses.lines.length === 3 && d.expenses.lines[1].pay === 41.4 && d.expenses.lines[1].charge === 50.6 && d.expenses.lines[1].differs === -9.2, "the invoice panel lists the expense lines read from it: mileage paid as invoiced, charged at 55p");
     { const mine = [...(d.suggestedPos ?? []), ...(d.pos ?? [])].find(x => x.id === po.id);
       ok(mine?.forLabel === "ZZ Invexp plan", "the PO choices say what each PO is for: its crew booking's name (11 Dec 2026)"); }
     r = await c(`/api/emailed-invoices/${em.id}`);
@@ -69,20 +70,23 @@ export default () => run("invoice-expenses", async ({ db, users, login, results 
 
     r = await a(`/api/emailed-invoices/${em.id}/file-it`, { method: "POST", body: JSON.stringify({ entityId: ent.id, as: "po", purchaseOrderId: po.id }) });
     d = await json(r);
-    ok(r.status === 201 && d.expenses?.added === 2 && d.expenses.linked === 1 && d.expenses.total === 126.8, "filing it on the PO sends the expenses on: two new claims, and the parking they'd already sent is linked, not added twice");
+    ok(r.status === 201 && d.expenses?.added === 2 && d.expenses.linked === 1 && d.expenses.total === 117.6, "filing it on the PO sends the expenses on: two new claims, and the parking they'd already sent is linked, not added twice");
     made.billIds.push((await db.emailedInvoice.findUnique({ where: { id: em.id }, select: { companyInvoiceId: true } }))?.companyInvoiceId);
     const mine = await db.crewExpense.findMany({ where: { crewId: crew.id }, orderBy: { id: "asc" } });
     const train = mine.find(x => x.kind === "train"), miles = mine.find(x => x.kind === "mileage");
     ok(mine.length === 3 && train?.status === "submitted" && train.source === "invoice" && train.amount === 64.2 && train.crewInvoiceId === em.id && train.pickId === pick.id && train.hireId === hire.id, "each new claim waits to be checked in Crew expenses, marked as from their invoice and paid on it, on their booking");
-    ok(miles?.amount === 50.6 && miles.miles === 92 && miles.mileRate === 0.55 && miles.fromPlace === "Leeds", "mileage is claimed at 55p a mile");
+    ok(miles?.amount === 41.4 && miles.miles === 92 && miles.mileRate === 0.55 && miles.fromPlace === "Leeds" && E.chargeOf(miles) === 50.6, "mileage is claimed as invoiced (£41.40), keeping the miles and 55p rate so the client is charged £50.60");
     ok(!!train?.receiptName && (!!train.receiptKey || !!train.receiptData), "the invoice is kept as the receipt");
     ok((await db.crewExpense.findUnique({ where: { id: own.id } })).crewInvoiceId === em.id, "their own parking claim is now marked as paid on this invoice");
     const after = await db.emailedInvoice.findUnique({ where: { id: em.id }, select: { filedNote: true, expenseLines: true } });
-    ok(/expenses £126\.80 to Crew expenses/.test(after.filedNote ?? "") && C.parseLines(after.expenseLines).every(l => l.addedId), "the filed note says so, and each line knows the claim it became");
+    ok(/expenses £117\.60 to Crew expenses/.test(after.filedNote ?? "") && C.parseLines(after.expenseLines).every(l => l.addedId), "the filed note says so, and each line knows the claim it became");
     d = await json(await a(`/api/emailed-invoices/${em.id}`));
-    ok((d.pos ?? []).find(p => p.id === po.id)?.invoiced === 600, "the PO counts the labour only: £726.80 less £126.80 of expenses = £600");
+    ok((d.pos ?? []).find(p => p.id === po.id)?.invoiced === 600, "the PO counts the labour only: £717.60 less £117.60 of expenses = £600");
     { const al = (d.pos ?? []).find(p => p.id === po.id)?.allocations ?? [];
-      ok(al.length === 1 && al[0].net === 726.8 && al[0].expenses === 126.8 && al[0].onPo === 600, "…and lists the invoice on it: its net, the expenses that went to Crew expenses, and what's on the PO (11 Dec 2026)"); }
+      ok(al.length === 1 && al[0].net === 717.6 && al[0].expenses === 117.6 && al[0].onPo === 600, "…and lists the invoice on it: its net, the expenses that went to Crew expenses, and what's on the PO (11 Dec 2026)"); }
+    { const fl = await json(await a("/api/finance/purchase-orders?side=psg"));
+      const p = fl.pos?.find(x => x.id === po.id);
+      ok(p?.bills?.length === 1 && p.bills[0].net === 717.6 && p.bills[0].expenses === 117.6 && p.bills[0].fee === 600 && p.invoiced === 600 && p.left === 200, "Finance's PO view splits the invoice: £600 fee against the PO, £117.60 expenses in Crew expenses (11 Dec 2026)"); }
     d = await json(await a("/api/crew-expenses?show=waiting&q=Invexp"));
     const waitingItems = (d.groups ?? []).flatMap(g => g.items);
     ok(waitingItems.length === 2 && waitingItems.every(i => i.source === "invoice" && i.crewInvoice === "Paid on their invoice IE-1"), "they show on the Crew expenses page, waiting, from their invoice");

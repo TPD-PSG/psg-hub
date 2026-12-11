@@ -35,17 +35,25 @@ export async function GET(req: NextRequest) {
     },
   });
   const plans = await prisma.crewPlan.findMany({ where: { id: { in: rows.map(r => r.crewPlanId).filter((x): x is number => !!x) } }, select: { id: true, name: true } });
-  const bills = rows.length ? await prisma.companyInvoice.groupBy({ by: ["purchaseOrderId"], where: { purchaseOrderId: { in: rows.map(r => r.id) }, type: "purchase", status: { not: "void" } }, _sum: { netAmount: true } }) : [];
+  // What's been invoiced against each PO (11 Dec 2026): each bill's net, and how much of it was expenses
+  // that went to Crew expenses (from a freelancer's emailed invoice), so the fee is the rest
+  const billRows = rows.length ? await prisma.companyInvoice.findMany({ where: { purchaseOrderId: { in: rows.map(r => r.id) }, type: "purchase", status: { not: "void" } }, orderBy: { id: "asc" }, select: { id: true, purchaseOrderId: true, reference: true, issueDate: true, netAmount: true } }) : [];
+  const billExp = billRows.length ? await prisma.emailedInvoice.findMany({ where: { companyInvoiceId: { in: billRows.map(b => b.id) } }, select: { companyInvoiceId: true, crewExpenses: { select: { amount: true } } } }) : [];
+  const expOf = new Map(billExp.map(e => [e.companyInvoiceId!, r2(e.crewExpenses.reduce((a, c) => a + c.amount, 0))]));
   const pos = rows.map(r => {
     const plan = plans.find(p => p.id === r.crewPlanId);
     const total = poTotal(r.lines);
-    const invoiced = r2(bills.find(b => b.purchaseOrderId === r.id)?._sum.netAmount ?? 0);
+    const bills = billRows.filter(b => b.purchaseOrderId === r.id).map(b => {
+      const expenses = expOf.get(b.id) ?? 0;
+      return { reference: b.reference, date: b.issueDate?.toISOString() ?? null, net: r2(b.netAmount), expenses, fee: r2(b.netAmount - expenses) };
+    });
+    const invoiced = r2(bills.reduce((a, b) => a + b.fee, 0)); // the fee only: expenses aren't on the PO
     return {
       id: r.id, number: r.number, status: r.status, statusLabel: PO_STATUS[r.status] ?? r.status, supplier: r.supplier?.name ?? r.supplierName ?? "No supplier yet",
       company: r.entity ? r.entity.shortName ?? r.entity.name : null,
       for: plan ? { kind: "crew", label: `Crew booking: ${plan.name}`, href: `/crew/bookings/${plan.id}` } : r.production ? { kind: "show", label: r.production.name, href: `/productions/${r.production.id}` } : r.job ? { kind: "job", label: `${r.job.number} ${r.job.title}`, href: null } : null,
       crewCancelled: !!(plan && r.status === "cancelled" && r.cancelledByHandAt && r.crewId),
-      total, invoiced, left: r2(total - invoiced), lines: r.lines, notes: r.notes, sentBack: r.status === "draft" ? r.sentBackNote : null,
+      total, invoiced, left: r2(total - invoiced), bills, lines: r.lines, notes: r.notes, sentBack: r.status === "draft" ? r.sentBackNote : null,
       raisedBy: r.raisedBy?.name ?? null, mine: r.raisedBy?.id === u.id, approvedBy: r.approvedBy?.name ?? null,
       createdAt: r.createdAt.toISOString(), approvedAt: r.approvedAt?.toISOString() ?? null,
       // For the PDF (11 Dec 2026)

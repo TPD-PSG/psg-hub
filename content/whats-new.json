@@ -1,5 +1,12 @@
 [
  {
+  "key": "hub-hosted-in-eu",
+  "shippedAt": "2026-12-13T02:45:00Z",
+  "area": "hub",
+  "title": "The Hub is now hosted in the EU",
+  "summary": "The Hub's servers and database have moved from the United States to Railway's EU region in Amsterdam, so everyone's data is now kept in Europe. Nothing changes in how you use it. The privacy page says so."
+ },
+ {
    "key": "wise-payment-per-invoice",
    "shippedAt": "2026-12-13T02:30:00Z",
    "area": "finance",

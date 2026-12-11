@@ -11,7 +11,7 @@ const FILL = {
   address: "Unit 2, Cockshute Industrial Estate, Stoke on Trent, ST4 7AW",
   contact: "hello@production-solutions.group", // as in the Hub's terms (section 13)
   keep: "we keep job records (such as sign-offs, comments and timesheets) for at least 3 years, and longer where we need to for legal, accounting or contract reasons", // as in the Hub's terms (section 9)
-  hosting: "Railway, on servers in the United States (Virginia)", // the Hub's Railway region (us-east, \"iad\"), checked 10 Dec 2026
+  hosting: "Railway, on servers in the EU (Amsterdam, Netherlands)", // the Hub's Railway region (EU West, europe-west4), moved 11 Dec 2026
   updated: "10 December 2026",
 };
 

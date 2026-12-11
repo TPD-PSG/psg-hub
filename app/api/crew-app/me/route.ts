@@ -2,15 +2,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { crewAppUser } from "@/lib/crewApp";
-import { readPostcode } from "@/lib/crewExpensesCore";
+import { readPostcode, postcodeInText } from "@/lib/crewExpensesCore";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const u = await crewAppUser();
   if ("error" in u) return u.error;
-  const c = await prisma.crew.findUnique({ where: { id: u.crew.id }, select: { name: true, email: true, phone: true, discipline: true, workerType: true, homePostcode: true, user: { select: { email: true } } } });
-  return NextResponse.json({ name: c?.name, email: c?.user?.email ?? c?.email ?? null, phone: c?.phone ?? null, discipline: c?.discipline ?? null, type: c?.workerType ?? "freelancer", homePostcode: c?.homePostcode ?? null });
+  const c = await prisma.crew.findUnique({ where: { id: u.crew.id }, select: { name: true, email: true, phone: true, discipline: true, workerType: true, homePostcode: true, supplier: { select: { address: true } }, user: { select: { email: true } } } });
+  return NextResponse.json({ name: c?.name, email: c?.user?.email ?? c?.email ?? null, phone: c?.phone ?? null, discipline: c?.discipline ?? null, type: c?.workerType ?? "freelancer", homePostcode: c?.homePostcode ?? null, supplierPostcode: postcodeInText(c?.supplier?.address) });
 }
 
 /** Their home postcode (11 Dec 2026), for "Home (SW19)" on the expenses sheet. Full or just the first part. */

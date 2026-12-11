@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { spacesFor } from "@/lib/spaces";
-import { projectNumberOf, recharge, KIND_LABEL, STATUS_LABEL, type ExpenseKind, type ExpenseStatus, chargeOf, placeCode, type PlaceVenue } from "@/lib/crewExpensesCore";
+import { projectNumberOf, recharge, KIND_LABEL, STATUS_LABEL, type ExpenseKind, type ExpenseStatus, chargeOf, placeCode, homePostcodeOf, type PlaceVenue } from "@/lib/crewExpensesCore";
 
 export type Checker = { userId: number; role: string; finance: boolean };
 
@@ -30,7 +30,7 @@ export async function requireExpenseChecker(): Promise<Checker | { error: NextRe
 
 const VENUE_PC = { name: true, city: true, postcode: true } as const;
 export const EXPENSE_INCLUDE = {
-  crew: { select: { id: true, name: true, email: true, homePostcode: true } },
+  crew: { select: { id: true, name: true, email: true, homePostcode: true, supplier: { select: { address: true } } } },
   offer: { select: { id: true, job: { select: { id: true, role: true, date: true, flexNumber: true, hire: { select: { id: true, number: true, title: true, flexNumber: true } }, production: { select: { id: true, name: true, venueRef: { select: VENUE_PC } } } } } } },
   hire: { select: { id: true, number: true, title: true, flexNumber: true } },
   pick: { select: { plan: { select: { id: true, name: true, venue: { select: VENUE_PC } } } } }, // crew app claims (stage 3c)
@@ -48,7 +48,7 @@ type Row = Prisma.CrewExpenseGetPayload<{ include: typeof EXPENSE_INCLUDE }>;
 export function expenseView(e: Row) {
   // Postcode areas for the sheet (11 Dec 2026): typed on the claim, else home, else the booking's venue
   const venues = [e.pick?.plan.venue, e.production?.venueRef, e.offer?.job.production?.venueRef].filter((v): v is PlaceVenue => !!v);
-  const ctx = { home: e.crew.homePostcode, venues };
+  const ctx = { home: homePostcodeOf(e.crew).postcode, venues };
   return {
     fromCode: e.kind === "mileage" ? placeCode(e.fromPlace, e.fromPostcode, ctx) : null, toCode: e.kind === "mileage" ? placeCode(e.toPlace, e.toPostcode, ctx) : null,
     fromPostcode: e.fromPostcode, toPostcode: e.toPostcode,

@@ -1,5 +1,5 @@
 import { myCompanyLimit, productionWhere } from "@/lib/companyScope";
-import { readPostcode } from "@/lib/crewExpensesCore";
+import { readPostcode, postcodeInText } from "@/lib/crewExpensesCore";
 import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -14,12 +14,13 @@ export async function GET() {
   const crew = await prisma.crew.findMany({
     orderBy: { name: "asc" },
     omit: { insuranceData: true, detailsToken: true }, // the certificate copy's file, and the private details link (8 Dec 2026)
-    include: { productions: { where: productionWhere(await myCompanyLimit()), include: { production: true } } }, // only bookings on shows of companies they can see
+    include: { supplier: { select: { address: true } }, productions: { where: productionWhere(await myCompanyLimit()), include: { production: true } } }, // only bookings on shows of companies they can see
   });
   // Crew app: who has been invited and not set up yet (link still open), for the list (11 Dec 2026)
   const invites = await prisma.userInvite.findMany({ where: { crewId: { in: crew.filter(c => !c.userId).map(c => c.id) }, usedAt: null, expiresAt: { gt: new Date() } }, select: { crewId: true, createdAt: true }, orderBy: { createdAt: "asc" } });
   const invited = new Map(invites.map(i => [i.crewId, i.createdAt.toISOString()]));
-  return NextResponse.json(crew.map(c => ({ ...c, appInvitedAt: c.userId ? null : invited.get(c.id) ?? null })));
+  // Only the postcode from the supplier card's address, not the address itself (11 Dec 2026)
+  return NextResponse.json(crew.map(({ supplier, ...c }) => ({ ...c, supplierPostcode: postcodeInText(supplier?.address), appInvitedAt: c.userId ? null : invited.get(c.id) ?? null })));
 }
 
 export async function POST(req: NextRequest) {

@@ -10,7 +10,7 @@ import MyDaysOff from "./MyDaysOff";
 import MyBank from "./MyBank";
 import MyInsurance from "./MyInsurance";
 
-type Me = { name: string; email: string | null; phone: string | null; discipline: string | null; type: string; homePostcode: string | null };
+type Me = { name: string; email: string | null; phone: string | null; discipline: string | null; type: string; homePostcode: string | null; supplierPostcode?: string | null };
 const TYPE: Record<string, string> = { freelancer: "Freelancer (you invoice us)", crew: "Crew (we self-bill you)" };
 
 export default function MePage() {
@@ -30,7 +30,7 @@ export default function MePage() {
           <p style={{ margin: 0, fontSize: 14, ...crewUi.muted }}>Something wrong? Tell the office and they&apos;ll change it.</p>
         </div>
       )}
-      {me && <HomePostcode initial={me.homePostcode} />}
+      {me && <HomePostcode initial={me.homePostcode} fallback={me.supplierPostcode ?? null} />}
       {me && <MyInsurance />}
       {me && <MyBank />}
       {me && <MyTickets />}
@@ -41,7 +41,7 @@ export default function MePage() {
 }
 
 /** Their home postcode (11 Dec 2026): the office uses it on expenses sheets, e.g. "Home (SW19) to York". */
-function HomePostcode({ initial }: { initial: string | null }) {
+function HomePostcode({ initial, fallback }: { initial: string | null; fallback: string | null }) {
   const [v, setV] = useState(initial ?? "");
   const [saved, setSaved] = useState(initial ?? "");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -59,7 +59,7 @@ function HomePostcode({ initial }: { initial: string | null }) {
       <label htmlFor="home-pc" style={crewUi.label}>Home postcode</label>
       <p style={{ margin: 0, fontSize: 14, ...crewUi.muted }}>Used on your expenses for mileage from home.</p>
       <div style={{ display: "flex", gap: 8 }}>
-        <input id="home-pc" value={v} onChange={e => setV(e.target.value)} maxLength={10} placeholder="e.g. SW19 1AA" autoComplete="postal-code"
+        <input id="home-pc" value={v} onChange={e => setV(e.target.value)} maxLength={10} placeholder={fallback ? `${fallback} (from your address with us)` : "e.g. SW19 1AA"} autoComplete="postal-code"
           style={{ flex: 1, minHeight: 44, borderRadius: 8, border: "1px solid #c9cdd4", padding: "0 12px", fontSize: 16, textTransform: "uppercase" }} />
         <button type="button" disabled={busy || v.trim().toUpperCase() === saved} onClick={() => void save()}
           style={{ minHeight: 44, borderRadius: 8, border: "none", background: crewUi.navy, color: "#fff", fontSize: 16, fontWeight: 600, padding: "0 16px", opacity: busy || v.trim().toUpperCase() === saved ? 0.5 : 1 }}>Save</button>

@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-home-postcode-from-supplier",
+  "shippedAt": "2026-12-15T10:00:00Z",
+  "area": "quotes_crew",
+  "title": "Home postcode can come from the supplier card",
+  "summary": "For \"Home (SW19)\" on the crew expenses sheet, the Hub uses the Home postcode on the person's crew profile. If that's empty, it now uses the postcode in the address on their supplier card in the supplier register, so it only needs filling in once. The crew directory and the crew app show the supplier card's postcode in the box when it's the one being used."
+ },
+ {
   "key": "crew-expenses-compact-claims",
   "shippedAt": "2026-12-15T09:00:00Z",
   "area": "quotes_crew",

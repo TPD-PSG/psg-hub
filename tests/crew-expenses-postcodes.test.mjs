@@ -15,6 +15,8 @@ export default () => run("crew-expenses-postcodes", async ({ db, users, login, r
   const ctx = { home: "SW19 1AA", venues: [{ name: "ZZ Theatre Royal", city: "York", postcode: "YO1 7HD" }] };
   ok(C.placeCode("Home", null, ctx) === "SW19" && C.placeCode("York", null, ctx) === "YO1" && C.placeCode("ZZ Theatre Royal", null, ctx) === "YO1", "Home is their home postcode; the booking's venue by its town or name");
   ok(C.placeCode("Leeds", null, ctx) === null && C.placeCode("York", "YO24 1AB", ctx) === "YO24" && C.placeCode("Home (NG7)", null, ctx) === null, "…nothing for a place that isn't either; a typed one wins; one already written in isn't doubled");
+  ok(C.postcodeInText("Flat 2, 10 High St, Motherwell ml1 5jh") === "ML1 5JH" && C.postcodeInText("no postcode here") === null, "a postcode is found in a supplier card's address");
+  ok(C.homePostcodeOf({ homePostcode: "SW19 1AA", supplier: { address: "Leeds LS1 4AP" } }).postcode === "SW19 1AA" && C.homePostcodeOf({ homePostcode: null, supplier: { address: "Leeds LS1 4AP" } }).from === "supplier" && C.homePostcodeOf({}).postcode === null, "home postcode: the crew profile's first, else the supplier card's address");
   ok(S.mileageNote({ kind: "mileage", fromPlace: "Home", toPlace: "York", fromCode: "SW19", toCode: "YO1", miles: 199, returnTrip: false, crew: "x", shift: null, amount: 1, status: "approved" }) === "Home (SW19) to York (YO1) (199 Miles/way)", "the sheet reads Home (SW19) to York (YO1)");
   const pdfSrc = await import("fs").then(f => f.readFileSync(new URL("../lib/crewExpenseSheetPdf.ts", import.meta.url), "utf8"));
   ok(!pdfSrc.includes("% recharge`"), "the PDF no longer has the \"Total … + 2.5% recharge\" line");

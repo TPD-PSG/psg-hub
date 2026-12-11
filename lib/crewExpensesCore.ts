@@ -41,6 +41,17 @@ export function readPostcode(v: unknown): string | null | "" {
   if (full) return `${full[1]} ${full[2]}`;
   return /^[A-Z]{1,2}\d[A-Z\d]?$/.test(s) ? s : null;
 }
+/** A full UK postcode found in an address ("1 High St, London SW19 1AA" → "SW19 1AA"), or null. */
+export function postcodeInText(text?: string | null): string | null {
+  const m = (text ?? "").toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/);
+  return m ? `${m[1]} ${m[2]}` : null;
+}
+/** Their home postcode (11 Dec 2026): the crew profile's, else the one in their supplier card's address. */
+export function homePostcodeOf(c: { homePostcode?: string | null; supplier?: { address: string | null } | null }): { postcode: string | null; from: "crew" | "supplier" | null } {
+  if (c.homePostcode) return { postcode: c.homePostcode, from: "crew" };
+  const s = postcodeInText(c.supplier?.address);
+  return s ? { postcode: s, from: "supplier" } : { postcode: null, from: null };
+}
 export const isHomePlace = (p?: string | null) => /^\s*home\b/i.test(p ?? "");
 export type PlaceVenue = { name: string; city: string | null; postcode: string | null };
 /** A place's postcode area for the expenses sheet (11 Dec 2026): what was typed on the claim, else their

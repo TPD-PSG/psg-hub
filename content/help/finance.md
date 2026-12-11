@@ -50,7 +50,7 @@ In **Emailed in**, type in the search box to find an invoice by who it's from, i
 
 For the whole of crew expenses (checking claims, the expenses sheet, recharging the client and how they're paid), see the [Crew expenses guide (PDF)](/guides/psg-crew-expenses-guide.pdf).
 
-On the expenses sheet, each mileage trip shows the first part of the postcode by each place, for example **Home (SW19) to York (YO1)**. Home comes from the person's **Home postcode**, which the office sets in the crew directory or they set in the crew app under **Me**. The other end comes from the booking's venue. Where neither fits, press **Postcodes** on the claim and type them. **Shift** on the sheet is typed on each claim: press **Shift** on the claim.
+On the expenses sheet, each mileage trip shows the first part of the postcode by each place, for example **Home (SW19) to York (YO1)**. Home comes from the person's **Home postcode**, which the office sets in the crew directory or they set in the crew app under **Me**. If that's empty, the postcode in the address on their supplier card (in the supplier register) is used instead, so you only need it in one place. The other end comes from the booking's venue. Where neither fits, press **Postcodes** on the claim and type them. **Shift** on the sheet is typed on each claim: press **Shift** on the claim.
 
 Freelancers' invoices sent to project.invoices@ are read as they arrive, including any **expense lines** on them (train fares, mileage, parking and so on).
 

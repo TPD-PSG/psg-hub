@@ -9,7 +9,7 @@ import { hsBands } from "@/lib/hsOverview";
 import { displayStatus, parseAffected, raScores, type HazardRow } from "@/lib/hsRaCore";
 import { cppStatus } from "@/lib/hsCppCore";
 import { packVenues } from "@/lib/hsPackParts";
-import { PHASES, highRas, nextLibraryRef, nextShowRef, packStatus, readIds, readSteps, shortRef, writeProblems, type PhaseKey } from "@/lib/hsShowCore";
+import { PHASES, highRas, libraryInDate, nextLibraryRef, nextShowRef, packStatus, readIds, readSteps, shortRef, writeProblems, type PhaseKey } from "@/lib/hsShowCore";
 
 const HAZARDS = { select: { hazard: true, effects: true, likelihood: true, severity: true, controls: true, furtherAction: true, revisedLikelihood: true, revisedSeverity: true, actionOwner: true, actionDue: true, severityReason: true }, orderBy: [{ sortOrder: "asc" as const }, { id: "asc" as const }] };
 const RA_SELECT = { id: true, ref: true, title: true, status: true, phase: true, location: true, description: true, affected: true, reviewDue: true, assessedAt: true, counterAt: true, fromLibraryId: true, libraryPhases: true, hazards: HAZARDS } as const;
@@ -47,7 +47,7 @@ export async function showRamsPage(userId: number, role: string, limit: number[]
     select: { id: true, productionId: true, consultant: true, writtenAt: true, reviewedAt: true, counterAt: true, company: { select: { name: true } }, production: { select: { name: true, archived: true } }, _count: { select: { ras: true, files: true } } },
   });
   const next = await nextDates(packs.map(p => p.productionId), new Date());
-  const lib = await prisma.hsRiskAssessment.findMany({ where: { library: true, status: { not: "archived" } }, orderBy: { ref: "asc" }, select: { id: true, ref: true, title: true, status: true, libraryPhases: true, assessedAt: true, counterAt: true, reviewDue: true, hazards: HAZARDS } });
+  const lib = await prisma.hsRiskAssessment.findMany({ where: { library: true, status: { not: "archived" } }, orderBy: { ref: "asc" }, select: { id: true, ref: true, title: true, status: true, libraryPhases: true, assessedAt: true, counterAt: true, reviewDue: true, reviewReason: true, hazards: HAZARDS } });
   const without = await prisma.production.findMany({ where: { ...prodScope, archived: false, hsShowPack: null }, orderBy: { name: "asc" }, select: { id: true, name: true }, take: 300 });
   const directors = await prisma.user.count({ where: { role: "admin", deactivatedAt: null } });
   return {
@@ -60,7 +60,7 @@ export async function showRamsPage(userId: number, role: string, limit: number[]
     })),
     library: lib.map(r => {
       const s = raScores(r.hazards as HazardRow[], bands);
-      return { id: r.id, ref: r.ref, title: r.title, status: r.status, phases: r.libraryPhases, after: s.after, display: displayStatus(r as never, bands) };
+      return { id: r.id, ref: r.ref, title: r.title, status: r.status, phases: r.libraryPhases, after: s.after, display: displayStatus(r as never, bands), inDate: libraryInDate(r) };
     }),
     msLibrary: await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true } }),
     productions: without,
@@ -85,7 +85,7 @@ export async function packDetail(productionId: number, userId: number, role: str
   const forChecks = pack.ras.map(r => ({ ...r, affected: parseAffected(r.affected), hazards: r.hazards as HazardRow[] }));
   const high = highRas(forChecks, bands);
   const [library, staff] = await Promise.all([
-    prisma.hsRiskAssessment.findMany({ where: { library: true, status: { not: "archived" } }, orderBy: { ref: "asc" }, select: { id: true, ref: true, title: true, status: true, libraryPhases: true } }),
+    prisma.hsRiskAssessment.findMany({ where: { library: true, status: { not: "archived" } }, orderBy: { ref: "asc" }, select: { id: true, ref: true, title: true, status: true, libraryPhases: true, counterAt: true, reviewDue: true, reviewReason: true } }),
     prisma.user.findMany({ where: { role: { in: ["admin", "member"] }, deactivatedAt: null }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }),
   ]);
   const methods = pack.methods.map(m => ({ ...m, steps: readSteps(m.steps), raIds: readIds(m.raIds) }));
@@ -114,7 +114,7 @@ export async function packDetail(productionId: number, userId: number, role: str
     otherPlans: cpps.filter(c => !venues.some(v => (v.tourStopId ?? 0) === (c.tourStopId ?? 0))).map(c => ({ id: c.id, venueName: c.venueName, version: c.version, status: cppStatus(c) })),
     methods: methods.map(m => ({ id: m.id, number: m.number, title: m.title, summary: m.summary, linked: forChecks.filter(r => m.raIds.includes(r.id)).map(r => shortRef(r.ref)), status: packStatus(m) })),
     high: high.map(r => ({ id: r.id, ref: r.ref, title: r.title })),
-    library: library.map(l => ({ id: l.id, ref: l.ref, title: l.title, phases: l.libraryPhases, ready: l.status === "current", inPack: forChecks.some(r => r.fromLibraryId === l.id) })),
+    library: library.map(l => ({ id: l.id, ref: l.ref, title: l.title, phases: l.libraryPhases, ready: l.status === "current", inDate: libraryInDate(l), inPack: forChecks.some(r => r.fromLibraryId === l.id) })),
     msLibrary: (await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true } })).map(l => ({ ...l, inPack: methods.some(m => m.fromLibraryId === l.id) })),
     staff: staff.map(u => ({ id: u.id, name: u.name || u.email })),
     me: { id: userId, admin: access.admin, hsEditor, review: hsEditor || pack.competentUserId === userId },
@@ -156,10 +156,16 @@ export async function newShowRa(pack: { id: number; companyId: number }, phase: 
 export async function copyFromLibrary(pack: { id: number; companyId: number }, phase: PhaseKey, libraryId: number, userId: number) {
   const lib = await prisma.hsRiskAssessment.findFirst({ where: { id: libraryId, library: true }, include: { hazards: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } } });
   if (!lib) return null;
+  // In date in the library: it goes in signed, with the library's sign-off and review date (11 Dec).
+  const signed = libraryInDate(lib)
+    ? { status: "current", location: lib.location, reviewDue: lib.reviewDue,
+        assessedById: lib.assessedById, assessedName: lib.assessedName, assessedPosition: lib.assessedPosition, assessedSignature: lib.assessedSignature, assessedAt: lib.assessedAt,
+        counterById: lib.counterById, counterName: lib.counterName, counterPosition: lib.counterPosition, counterSignature: lib.counterSignature, counterAt: lib.counterAt }
+    : { status: "draft", location: null };
   const ra = await prisma.hsRiskAssessment.create({
     data: {
-      companyId: pack.companyId, packId: pack.id, phase, ref: await freshShowRef(pack.id, phase), title: lib.title, status: "draft", createdById: userId, fromLibraryId: lib.id,
-      location: null, description: lib.description, affected: lib.affected, ppe: lib.ppe, links: lib.links,
+      companyId: pack.companyId, packId: pack.id, phase, ref: await freshShowRef(pack.id, phase), title: lib.title, createdById: userId, fromLibraryId: lib.id,
+      ...signed, description: lib.description, affected: lib.affected, ppe: lib.ppe, links: lib.links,
       hazards: { create: lib.hazards.map(h => ({ sortOrder: h.sortOrder, hazard: h.hazard, effects: h.effects, likelihood: h.likelihood, severity: h.severity, controls: h.controls, furtherAction: h.furtherAction, revisedLikelihood: h.revisedLikelihood, revisedSeverity: h.revisedSeverity, actionOwner: null, actionDue: null, severityReason: h.severityReason })) },
     },
   });

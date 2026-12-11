@@ -168,8 +168,18 @@ export default () => run("hs-ra-import", async ({ db, users, login, results }) =
     const many = await json(r);
     const copies = await db.hsRiskAssessment.findMany({ where: { id: { in: many.ids ?? [] } } });
     ok(r.status === 201 && many.added === 3 && copies.filter(x => x.fromLibraryId === libB.id).map(x => x.phase).sort().join() === "get_in,get_out" && copies.some(x => x.fromLibraryId === libA.id && x.phase === "tech" && x.ref === `SP${packId} 3.02`) && copies.some(x => x.fromLibraryId === libB.id && x.phase === "get_out" && x.status === "draft"), "two library RAs copied in at once, one of them into two phases");
+    // Signed and in date in the library: goes in signed; review due: goes in as a draft (11 Dec)
+    const future = new Date(Date.now() + 200 * 864e5), past = new Date(Date.now() - 864e5);
+    const signedBits = { status: "current", assessedName: "[Assessor]", assessedPosition: "Production manager", assessedAt: new Date(), counterName: "[Director]", counterSignature: "data:image/png;base64,AA==", counterAt: new Date() };
+    const libC = await db.hsRiskAssessment.create({ data: { companyId: psg.id, library: true, ref: "LIB 96.03", title: "ZZ RI Lib signed", location: "Stage", reviewDue: future, ...signedBits, hazards: { create: [{ sortOrder: 1, hazard: "Trips", likelihood: 2, severity: 2 }] } } });
+    const libD = await db.hsRiskAssessment.create({ data: { companyId: psg.id, library: true, ref: "LIB 96.04", title: "ZZ RI Lib review due", reviewDue: past, ...signedBits, hazards: { create: [{ sortOrder: 1, hazard: "Trips", likelihood: 2, severity: 2 }] } } });
+    r = await send(m, `/api/hs/show-packs/${packId}/ras`, { items: [{ libraryId: libC.id, phase: "performances" }, { libraryId: libD.id, phase: "performances" }] });
+    const sd = await db.hsRiskAssessment.findMany({ where: { id: { in: (await json(r)).ids ?? [] } } });
+    const cC = sd.find(x => x.fromLibraryId === libC.id), cD = sd.find(x => x.fromLibraryId === libD.id);
+    ok(cC?.status === "current" && cC.counterName === "[Director]" && cC.counterAt && cC.assessedName === "[Assessor]" && cC.location === "Stage" && +cC.reviewDue === +future, "a library RA signed and in date goes into the show signed, with its review date");
+    ok(cD?.status === "draft" && cD.counterAt === null && cD.assessedName === null, "one past its review date goes in as a draft");
     const d2 = await json(await m(`/api/productions/${made.prod.id}/hs-pack`));
-    ok(d2.library.find(l => l.id === libA.id)?.inPack === true && d2.counts.ras === 5, "the library list marks them as already in this show");
+    ok(d2.library.find(l => l.id === libA.id)?.inPack === true && d2.counts.ras === 7 && d2.library.find(l => l.id === libC.id)?.inDate === true && d2.library.find(l => l.id === libD.id)?.inDate === false, "the library list marks them as already in this show");
 
     // The show's logo goes on its H&S exports (11 Dec)
     await db.production.update({ where: { id: made.prod.id }, data: { logoUrl: "/production-logos/zz-ri.png" } });

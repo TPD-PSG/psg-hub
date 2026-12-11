@@ -115,7 +115,7 @@ function AddFromLibrary({ d, phase, onClose, onDone }: { d: PackDetail; phase: s
                     <input type="checkbox" className="mt-1" checked={picked.has(l.id)} onChange={() => toggle(l.id)} />
                     <span className="flex-1">
                       {l.title}
-                      <span className="block text-xs" style={muted}>{l.ref}{l.phases ? ` · ${l.phases}` : ""}{l.inPack ? " · already in this show (tick to add it to another phase)" : l.ready ? "" : " · not signed yet"}</span>
+                      <span className="block text-xs" style={muted}>{l.ref}{l.phases ? ` · ${l.phases}` : ""}{l.inPack ? " · already in this show (tick to add it to another phase)" : l.inDate ? " · signed, goes in signed" : l.ready ? " · review due: goes in as a draft" : " · not signed yet"}</span>
                     </span>
                   </label>
                   {picked.has(l.id) && (
@@ -126,7 +126,7 @@ function AddFromLibrary({ d, phase, onClose, onDone }: { d: PackDetail; phase: s
             </ul>
           </>
         )}
-        <p className="text-xs m-0" style={muted}>Each is copied in as a draft with the show&apos;s own ref, once for every phase ticked, to change for the show. Ones not signed in the library start as they stand.</p>
+        <p className="text-xs m-0" style={muted}>Each is copied in with the show&apos;s own ref, once for every phase ticked. Ones signed and in date in the library go in signed, ready to use; the rest go in as drafts to finish and sign for the show.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
           <button type="button" onClick={go} disabled={busy || !picked.size} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Copying…" : `Copy ${picked.size || ""} into the show`.replace("  ", " ")}</button>

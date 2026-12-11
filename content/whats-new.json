@@ -1,5 +1,14 @@
 [
  {
+  "key": "hs-library-signed-copies",
+  "shippedAt": "2026-12-13T10:15:00Z",
+  "area": "hub",
+  "title": "Health & Safety: signed library risk assessments go into shows signed",
+  "summary": "A library risk assessment that's signed and not past its review date now goes into a show already signed, with the library's sign-off and review date, so it doesn't need signing again. Ones not signed, or due for review, still go in as drafts. The library list shows which is which.",
+  "link": "/health-safety/show-rams",
+  "access": "staff"
+ },
+ {
   "key": "my-saved-signature",
   "shippedAt": "2026-12-13T10:00:00Z",
   "area": "hub",

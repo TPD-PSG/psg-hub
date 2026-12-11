@@ -127,7 +127,8 @@ function AddToShow({ data, lib, onClose }: { data: ShowRamsPage; lib: ShowRamsPa
   return (
     <Modal title={`Add "${lib.title}" to shows`} onClose={onClose}>
       <div className="space-y-3">
-        {lib.status !== "current" && <p className="text-sm m-0 px-3 py-2 rounded" style={{ background: "#2A2410", color: "#F2C46B" }}>This library RA isn&apos;t signed yet{lib.status === "to_write" ? " (it's still to write)" : ""}: the copy starts as it stands.</p>}
+        {lib.inDate ? <p className="text-sm m-0 px-3 py-2 rounded" style={{ background: "#123B2C", color: "#7FE0A8" }}>Signed and in date in the library: it goes into the show signed, ready to use.</p>
+          : <p className="text-sm m-0 px-3 py-2 rounded" style={{ background: "#2A2410", color: "#F2C46B" }}>{lib.status === "current" ? "Its review is due in the library" : `This library RA isn't signed yet${lib.status === "to_write" ? " (it's still to write)" : ""}`}: it goes in as a draft to finish and sign for the show.</p>}
         <fieldset className="m-0 p-0 border-0">
           <legend className="text-xs font-semibold" style={muted}>Shows</legend>
           {packs.length === 0 ? <p className="text-sm m-0 mt-1" style={muted}>No show packs yet.</p> : (
@@ -140,7 +141,7 @@ function AddToShow({ data, lib, onClose }: { data: ShowRamsPage; lib: ShowRamsPa
           <p className="text-xs font-semibold m-0" style={muted}>Phases</p>
           <PhaseTicks value={phases} onChange={setPhases} />
         </div>
-        <p className="text-xs m-0" style={muted}>One copy for each show and phase ticked{copies > 1 ? ` (${copies} copies)` : ""}, each a draft with the show&apos;s own ref; change it for the show, then sign it.</p>
+        <p className="text-xs m-0" style={muted}>One copy for each show and phase ticked{copies > 1 ? ` (${copies} copies)` : ""}, each with the show&apos;s own ref{lib.inDate ? ", already signed" : ", as a draft to change for the show and sign"}.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-semibold" style={outline}>Cancel</button>
           <button type="button" onClick={go} disabled={busy || !copies} className="px-3 py-1.5 text-sm font-bold disabled:opacity-50" style={primary}>{busy ? "Copying…" : copies > 1 ? `Copy ${copies} times` : "Copy into the show"}</button>

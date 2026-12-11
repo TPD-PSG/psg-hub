@@ -141,3 +141,9 @@ export function ramsFileProblem(f: { type: string; size: number }): string | nul
   if (f.size === 0) return "That file is empty";
   return null;
 }
+
+/** A library RA that's signed off (countersigned), not past its review date and not reopened by an
+ *  incident goes into a show already signed, as it stands; anything else goes in as a draft (11 Dec). */
+export function libraryInDate(ra: { status: string; counterAt: Date | string | null; reviewDue: Date | string | null; reviewReason?: string | null }, now = new Date()) {
+  return ra.status === "current" && !!ra.counterAt && !ra.reviewReason && (!ra.reviewDue || new Date(ra.reviewDue) >= now);
+}

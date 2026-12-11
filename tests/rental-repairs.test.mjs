@@ -40,9 +40,12 @@ export default () => run("rental-repairs", async ({ db, users, login, results })
     ok((await send(m, I, "POST", { barcode: "RRT-1", kind: "pat", passed: true })).status === 400, "a result says who did it");
     ok((await send(m, I, "POST", { barcode: "RRT-1", kind: "loler", passed: true, doneBy: "Sam" })).status === 409, "only checks the product needs");
     ok((await send(m, I, "POST", { barcode: "RRT-1", kind: "pat", passed: true, doneBy: "Sam", doneAt: "2999-01-01" })).status === 400, "not in the future");
-    let r = await send(m, I, "POST", { barcode: "RRT-1", kind: "pat", passed: true, doneBy: "Sam (test)", doneAt: "2026-01-10" });
+    // Done 2 months ago, so it's nowhere near due whatever today is (a fixed date became "due soon" on 11 Dec 2026)
+    const done = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
+    const nextYear = `${Number(done.slice(0, 4)) + 1}${done.slice(4)}`;
+    let r = await send(m, I, "POST", { barcode: "RRT-1", kind: "pat", passed: true, doneBy: "Sam (test)", doneAt: done });
     const rec = (await json(r)).record;
-    ok(r.status === 201 && rec.nextDue.startsWith("2027-01-10"), "a pass is next due on its interval");
+    ok(r.status === 201 && rec.nextDue.startsWith(nextYear), "a pass is next due on its interval");
     await send(m, I, "POST", { barcode: "RRT-1", kind: "visual", passed: true, doneBy: "Sam (test)" });
     await send(m, I, "POST", { barcode: "RRT-2", kind: "pat", passed: true, doneBy: "Sam (test)", doneAt: "2024-01-10" }); // overdue
     await send(m, I, "POST", { barcode: "RRT-2", kind: "visual", passed: true, doneBy: "Sam (test)" });

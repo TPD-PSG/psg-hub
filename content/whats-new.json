@@ -1,5 +1,13 @@
 [
  {
+  "key": "phone-app-hire-costs",
+  "shippedAt": "2026-12-14T15:00:00Z",
+  "area": "hub",
+  "title": "Phone app: costs and sub-hires on a hire",
+  "summary": "In the PSG Hub app, a kit quote or hire now has Costs and sub-hires. Add kit hired in from another company (with a quick add for anything the hire is short of) and move it from needed to ordered, received and returned. Add travel and stay: hotels (rooms × nights), travel, mileage at 55p a mile, per diems and expenses, for someone on the crew or by name, with an optional client price that's charged on the hire. Mark them booked or remove them. It all counts in the hire's margin, as on the website.",
+  "access": "space:rentals"
+ },
+ {
   "key": "intercompany-feeds",
   "shippedAt": "2026-12-14T14:00:00Z",
   "area": "business",

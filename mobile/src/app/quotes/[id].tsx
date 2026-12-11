@@ -11,6 +11,7 @@ import { addProduct, gbp, lineOut, QUOTE_STATUS, setQty, type Quote, type QuoteL
 // One kit quote (stage 7d): its kit with what's free over its dates, quantities, the discount and notes, and
 // the totals the Hub works out. Save, copy it to new dates, or send it to the client (checked first). An
 // event quote (with sections) or a confirmed hire is shown but changed on the website. Needs a signal.
+// Stage 7o: Costs and sub-hires (any status) opens quotes/costs.
 export default function QuoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [q, setQ] = useState<Quote | null>(null);
@@ -235,6 +236,7 @@ export default function QuoteScreen() {
             {error && <ErrorText>{error}</ErrorText>}
             {note && !dirty && <T small muted>{note}</T>}
             {editable && dirty && <Button label="Save changes" icon="check" onPress={save} busy={busy} disabled={busy} />}
+            <Button label="Costs and sub-hires" icon="truck" kind="secondary" onPress={() => router.push(`/quotes/costs?id=${q.id}`)} disabled={busy} />
             {q.status === "quote" && <Button label="Send to the client" icon="send" kind={dirty ? "secondary" : "primary"} onPress={send} disabled={busy} />}
             {copyOn ? (
               <Card>

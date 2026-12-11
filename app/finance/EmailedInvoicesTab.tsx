@@ -277,7 +277,7 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
   const poList = useMemo(() => {
     const w = poSearch.toLowerCase().split(/\s+/).filter(Boolean);
     const sugg = new Set((d?.suggestedPos ?? []).map(p => p.id));
-    return (d?.pos ?? []).filter(p => !sugg.has(p.id) && (!w.length || w.every(x => `${p.number} ${p.supplier ?? ""} ${p.jobLabel ?? ""}`.toLowerCase().includes(x)))).slice(0, 50);
+    return (d?.pos ?? []).filter(p => !sugg.has(p.id) && (!w.length || w.every(x => `${p.number} ${p.supplier ?? ""} ${p.jobLabel ?? ""} ${p.forLabel ?? ""}`.toLowerCase().includes(x)))).slice(0, 50);
   }, [d, poSearch]);
   const booking = bookings.find(x => x.key === bookingKey) ?? null;
   // Expense lines read from the invoice that aren't claims yet: they're part of what the invoice should come to
@@ -417,18 +417,18 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                         {d.suggestedPos.map(p => (
                           <label key={p.id} className="flex items-start gap-2 text-sm cursor-pointer rounded px-2 py-1.5" style={{ backgroundColor: poId === p.id ? "rgba(91,141,239,0.12)" : undefined }}>
                             <input type="radio" name={`po-${id}`} checked={poId === p.id} onChange={() => setPoId(p.id)} className="mt-1" />
-                            <span className="min-w-0"><span className="text-white">{p.number}</span> <span style={muted}>· {p.supplier ?? "no supplier"} · {fmtMoney(p.total)}{p.invoiced ? ` (${fmtMoney(p.invoiced)} invoiced)` : ""}{p.jobLabel ? ` · ${p.jobLabel}` : ""}</span>
+                            <span className="min-w-0"><span className="text-white">{p.number}{p.forLabel ? ` · ${p.forLabel}` : ""}</span> <span style={muted}>· {p.supplier ?? "no supplier"} · {fmtMoney(p.total)}{p.invoiced ? ` (${fmtMoney(p.invoiced)} invoiced)` : ""}</span>
                               <span className="block text-xs" style={{ color: "rgb(74,222,128)" }}>{p.why}</span></span>
                           </label>
                         ))}
                       </div>
                     ) : <p className="text-xs" style={muted}>No PO matches its number or supplier. Find it below, or file it on a job instead.</p>}
-                    <input aria-label="Find another purchase order" className={inp} style={inpStyle} placeholder="Find another PO: number, supplier or job" value={poSearch} onChange={e => setPoSearch(e.target.value)} />
+                    <input aria-label="Find another purchase order" className={inp} style={inpStyle} placeholder="Find another PO: number, supplier, job or booking" value={poSearch} onChange={e => setPoSearch(e.target.value)} />
                     {poSearch.trim() && (
                       <div className="max-h-48 overflow-auto rounded border" style={{ borderColor: "var(--psg-card-border)" }}>
                         {poList.map(p => (
                           <button key={p.id} type="button" onClick={() => { setPoId(p.id); setPoSearch(""); }} className="w-full text-left px-2 py-1.5 text-xs hover:bg-white/10">
-                            <span className="text-white">{p.number}</span> <span style={muted}>· {p.supplier ?? "—"} · {fmtMoney(p.total)}{p.jobLabel ? ` · ${p.jobLabel}` : ""}</span>
+                            <span className="text-white">{p.number}{p.forLabel ? ` · ${p.forLabel}` : ""}</span> <span style={muted}>· {p.supplier ?? "—"} · {fmtMoney(p.total)}</span>
                           </button>
                         ))}
                         {!poList.length && <p className="px-2 py-1.5 text-xs" style={muted}>No PO matches.</p>}

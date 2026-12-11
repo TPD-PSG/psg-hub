@@ -50,7 +50,7 @@ export function normPo(s: string | null | undefined): string | null {
   return t ? t.toUpperCase() : null;
 }
 
-export type PoOption = { id: number; number: string; supplier: string | null; status: string; jobId: number | null; jobLabel: string | null; total: number; invoiced: number };
+export type PoOption = { id: number; number: string; supplier: string | null; status: string; jobId: number | null; jobLabel: string | null; forLabel?: string | null; total: number; invoiced: number };
 export type PoPick = PoOption & { why: string };
 /** Purchase orders the invoice could be for: its PO number first, then the same supplier's open POs,
  *  closest in value first. Cancelled POs are never offered. */

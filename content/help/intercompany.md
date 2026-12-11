@@ -3,13 +3,13 @@ title: Inter-company charges
 summary: What PSG and The Workshop Stoke charge each other each month, from set rules
 section: Money
 order: 6
-paths: /finance
+paths: /finance, /intercompany
 ---
 ## What it's for
 
 Production Solutions Group and The Workshop Stoke share people, a building, bills and marketing. **Finance › Money › Inter-company** works out what each charges the other each month, so finance can raise one invoice each way in each company's Sage and net them off. Only the difference is paid. The Hub doesn't post to Sage itself.
 
-Anyone with Finance can see it. Finance staff who aren't view-only can change the rules.
+Anyone with Finance can see it. Finance staff who aren't view-only can change the rules. The named approvers can open the month at **Inter-company charges** (from their **Approvals** list) even without Finance.
 
 ## Each month
 
@@ -35,6 +35,19 @@ The Hub adds these to this month's draft by itself, each time the month is opene
 For bills that only went into Sage, choose **Upload bills from Sage** on the month and pick a CSV exported from Sage 50 (for example the audit trail or a supplier activity report). It needs a net amount column and a supplier column (account reference or name). Only purchase invoices and credits are read; credits count as minus. Rows are matched to the bill rules by supplier name or Sage account code. The Hub tells you what went on, what was already on a month (same reference) and which rows matched no rule. Uploading the same file twice adds nothing.
 
 To leave a bill or ad spend out, choose **Remove**. It stays on the month crossed out, isn't counted, and isn't added again. **Put back** puts it back.
+
+## Approving the month
+
+One director from each company approves the month. They're named on the Rules page (**Who approves**). Their **Approvals** list shows each month waiting for them.
+
+- Open the month, check the lines and the net, and choose **Approve for PSG** (or **for TWS**). One person can't approve for both companies.
+- **Any change after one approval takes it off**: a one-off, a removed line, a redraft, or a new bill coming in. The history says so, and it needs approving again.
+- Until the other company approves, the person who approved can **Take back** their approval.
+- When **both** have approved, the month is **approved and locked**: nothing on it can change. The net is due the pay-by days later (30 unless changed on the Rules page).
+
+**Preview statement** (or **Statement PDF** once approved) makes the statement: both companies' details, each way's lines with VAT, the totals, the net and who pays whom, and who approved it. Before both approve it says DRAFT.
+
+Every step (drafted, changes, approvals, approvals taken off) is in the month's **History**, dated, with who did it.
 
 ## The rules
 

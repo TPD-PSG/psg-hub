@@ -1,5 +1,14 @@
 [
  {
+  "key": "intercompany-approval",
+  "shippedAt": "2026-12-14T17:00:00Z",
+  "area": "business",
+  "title": "Inter-company charges: approving the month",
+  "summary": "Each month's inter-company charges now need one director from each company to approve them. The approvers are named on Finance › Inter-company › Rules, and each month waiting for them shows on their Approvals list (they can open it even without Finance). Choose Approve for PSG or Approve for TWS; a different person approves for each company. Any change after one approval (a one-off, a removed line, a redraft, a new bill) takes the approval off and it needs approving again. When both have approved, the month is locked and the net is due the pay-by days later. Preview statement makes a PDF with both companies' details, each way's lines with VAT, the totals, the net and who pays whom, and who approved it. Every step is in the month's History.",
+  "access": "module:finance",
+  "link": "/finance?tab=intercompany"
+ },
+ {
   "key": "phone-app-hire-costs",
   "shippedAt": "2026-12-14T15:00:00Z",
   "area": "hub",

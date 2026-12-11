@@ -79,14 +79,14 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     const rent = await json(r); made.rules.push(rent.id);
     r = await send(a, "/api/finance/intercompany/rules", "POST", { kind: "staff", name: "IC test workshop hand", amount: 2000, percent: 10, from: "TWS" });
     const hand = await json(r); made.rules.push(hand.id);
-    d = await json(await a(`/api/finance/intercompany/months?month=${TM}`));
+    d = await json(await a(`/api/intercompany/months?month=${TM}`));
     ok(d.drafted === false, "a month not yet drafted says so");
     ok((await send(fm, "/api/finance/intercompany/months", "POST", { month: "2999-01" })).status === 400, "future months can't be drafted");
     ok((await send(vm, "/api/finance/intercompany/months", "POST", { month: TM })).status === 403, "view-only Finance can't draft");
     r = await send(a, "/api/finance/intercompany/months", "POST", { month: TM });
     ok(r.status === 201, "a month is drafted from the rules");
     ok((await send(a, "/api/finance/intercompany/months", "POST", { month: TM })).status === 200, "drafting it again changes nothing");
-    d = await json(await a(`/api/finance/intercompany/months?month=${TM}`));
+    d = await json(await a(`/api/intercompany/months?month=${TM}`));
     const L = n => d.lines?.find(l => l.name === n);
     ok(L("IC test rent")?.net === 1500 && L("IC test rent")?.vat === 300 && L("IC test rent")?.salesNominal === "4900" && L("IC test rent")?.ruleId === rent.id, "a fixed rule's line: the amount, 20% VAT, its Sage codes, linked to its rule");
     ok(L("IC test person")?.net === 1050 && L("IC test person")?.base === 3000 && L("IC test person")?.percent === 35, "a shared person's line: their share of the cost");
@@ -101,7 +101,7 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     // redraft follows the rules and keeps one-offs
     await send(a, `/api/finance/intercompany/rules/${rent.id}`, "PATCH", { amount: 1600 });
     r = await send(a, `/api/finance/intercompany/months/${TM}`, "POST", { action: "redraft" });
-    d = await json(await a(`/api/finance/intercompany/months?month=${TM}`));
+    d = await json(await a(`/api/intercompany/months?month=${TM}`));
     ok(r.status === 200 && L("IC test rent")?.net === 1600 && L("Van hire")?.net === 80, "a redraft takes today's rules and keeps one-offs");
     ok((await a(`/api/finance/intercompany/lines/${L("IC test rent").id}`, { method: "DELETE" })).status === 400, "a rule's line can't be taken off on its own");
     ok((await a(`/api/finance/intercompany/lines/${one.id}`, { method: "DELETE" })).status === 200, "a one-off can");
@@ -143,23 +143,23 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
       const b4 = await bill({ party: "IC Test Power Ltd", supplierId: sup.id, reference: "ICP-VOID", netAmount: 50, status: "void", voidedAt: new Date() });
       made.ci = [b1.id, b2.id, b3.id, b4.id];
       await send(a, "/api/finance/intercompany/months", "POST", { month: CM });
-      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      d = await json(await a(`/api/intercompany/months?month=${CM}`));
       const by = k => d.lines?.filter(l => l.sourceId === k && l.source === "invoice") ?? [];
       ok(by(b1.id)[0]?.net === 300 && by(b1.id)[0]?.base === 500 && by(b1.id)[0]?.vat === 60 && by(b1.id)[0]?.sourceRef === "ICP-1", "a bill filed in the Hub shows TWS's share straight away (60% of £500)");
       ok(by(b2.id)[0]?.net === 30 && by(b2.id)[0]?.kind === "mkt_tool", "a marketing tool bill, matched by name, at its %");
       ok(!by(b3.id).length && !by(b4.id).length, "old bills and void ones aren't added");
       const ads = d.lines?.find(l => l.source === "ads" && l.name === "IC test ads");
       ok(ads?.net === 50 && ads?.vat === 10 && ads?.from === "PSG", "last month's ad spend for the brand, at cost");
-      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      d = await json(await a(`/api/intercompany/months?month=${CM}`));
       ok(d.lines.filter(l => l.sourceId === b1.id && l.source === "invoice").length === 1, "opening it again doesn't add a bill twice");
       // leave a bill out; it isn't added again; put it back
       const l1 = by(b1.id)[0];
       ok((await a(`/api/finance/intercompany/lines/${l1.id}`, { method: "DELETE" })).status === 200, "a bill is left out");
-      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      d = await json(await a(`/api/intercompany/months?month=${CM}`));
       ok(d.lines.filter(l => l.sourceId === b1.id && l.source === "invoice").length === 1 && d.lines.find(l => l.id === l1.id)?.excluded === true, "it stays listed as left out, and isn't added again");
       const before = d.totals.psg.net;
       ok((await send(a, `/api/finance/intercompany/lines/${l1.id}`, "PATCH", { action: "restore" })).status === 200, "it can be put back");
-      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      d = await json(await a(`/api/intercompany/months?month=${CM}`));
       ok(d.totals.psg.net === Math.round((before + 300) * 100) / 100, "left-out lines don't count in the totals");
       // Sage upload
       const sageCsv = "Type,Account Reference,Account Name,Date,Reference,Details,Net Amount\nPI,ICTPOW,IC Test Power Ltd,02/12/2026,ICP-SAGE,Electric,200.00\nPI,ICTPOW,IC Test Power Ltd,02/12/2026,ICP-1,Electric,500.00\nPI,OTHER,Someone Else,02/12/2026,X1,,80\nSI,C1,Client,02/12/2026,S1,,10";
@@ -167,12 +167,58 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
       r = await send(a, `/api/finance/intercompany/months/${CM}/sage`, "POST", { text: sageCsv });
       const up = await json(r);
       ok(r.status === 200 && up.added === 1 && up.already === 1 && up.unmatched.length === 1 && up.skipped === 1, "a Sage upload adds matched bills, skips ones already on (same reference), lists the unmatched");
-      d = await json(await a(`/api/finance/intercompany/months?month=${CM}`));
+      d = await json(await a(`/api/intercompany/months?month=${CM}`));
       ok(d.lines.find(l => l.source === "sage")?.net === 120, "the Sage bill's share is on the month");
       r = await send(a, `/api/finance/intercompany/months/${CM}/sage`, "POST", { text: sageCsv });
       ok((await json(r)).added === 0, "uploading the same file again adds nothing");
     }
+
+    // ── Stage 4: approval ────────────────────────────────────────────────────
+    const AM = "2001-02", BM = "2001-03";
+    made.more = [AM, BM];
+    await db.icMonth.deleteMany({ where: { month: { in: made.more } } });
+    await send(a, "/api/finance/intercompany/settings", "PUT", { psgApprovers: [admin.id, member.id], twsApprovers: [member.id], payByDays: 21 });
+    await send(a, "/api/finance/intercompany/months", "POST", { month: AM });
+    const ap = (who, month, company, action = "approve") => send(who, `/api/intercompany/months/${month}`, "POST", { action, company });
+    const view = async (who, month) => json(await who(`/api/intercompany/months?month=${month}`));
+    d = await view(m, AM);
+    ok(d.drafted === true && d.canEdit === false && d.me?.approverFor?.join() === "PSG,TWS", "an approver without Finance can open the month, to approve, but not edit it");
+    ok((await f(`/api/intercompany/months?month=${AM}`)).status === 403, "a freelancer can't see it");
+    ok((await ap(f, AM, "PSG")).status === 403, "or approve it");
+    ok((await ap(a, AM, "TWS")).status === 403, "only TWS's approvers approve for TWS");
+    ok((await ap(a, AM, "XYZ")).status === 400, "approving says which company");
+    r = await ap(a, AM, "PSG");
+    ok(r.status === 200 && (await json(r)).approved === false, "PSG's approver approves; it waits for TWS");
+    ok((await ap(m, AM, "PSG")).status === 409, "PSG can't approve twice");
+    d = await view(a, AM);
+    ok(d.approvals?.PSG?.byId === admin.id && d.approvals?.TWS === null && d.status === "draft", "the month shows who approved and who's still to");
+    let todo = await json(await m("/api/approvals"));
+    ok(todo.groups?.some(g => g.key === "intercompany" && g.items.some(i => i.href === `/intercompany?month=${AM}` && i.text.includes("TWS"))), "it's on the TWS approver's Approvals list");
+    todo = await json(await a("/api/approvals"));
+    ok(!todo.groups?.some(g => g.key === "intercompany" && g.items.some(i => i.href === `/intercompany?month=${AM}`)), "and off PSG's, now they've approved");
+    // a change takes the approval off
+    await send(fm, `/api/finance/intercompany/months/${AM}/lines`, "POST", { from: "TWS", name: "Paint", amount: 40, note: "Paint for PSG's set" });
+    d = await view(a, AM);
+    ok(d.approvals?.PSG === null && d.events?.some(e => e.text.startsWith("Approval by") && e.text.includes("taken off")), "a change after one approval takes it off, and says so");
+    await ap(a, AM, "PSG");
+    r = await ap(m, AM, "TWS");
+    d = await view(a, AM);
+    const days = Math.round((new Date(d.dueDate) - new Date(d.approvedAt)) / 86400e3);
+    ok(r.status === 200 && d.status === "approved" && days === 21, "both approved: the month is approved, net due 21 days later");
+    ok((await ap(m, AM, "TWS", "unapprove")).status === 409, "a locked month's approval can't be taken back");
+    ok((await send(a, `/api/finance/intercompany/months/${AM}`, "POST", { action: "redraft" })).status === 409 && (await send(fm, `/api/finance/intercompany/months/${AM}/lines`, "POST", { from: "PSG", name: "X", amount: 1, note: "x" })).status === 409, "and nothing on it can change");
+    ok(["Drafted", "Approved for PSG", "Approved for TWS", "Approved by both"].every(t => d.events.some(e => e.text.startsWith(t))), "every step is in the history");
+    ok(d.parties?.PSG?.name && d.parties?.TWS?.name, "both companies' details come with it, for the statement");
+    // one person per side; taking it back
+    await send(a, "/api/finance/intercompany/months", "POST", { month: BM });
+    ok((await ap(m, BM, "TWS")).status === 200, "the TWS approver approves the next month");
+    ok((await ap(m, BM, "PSG")).status === 409, "but can't approve PSG's side as well");
+    ok((await ap(a, BM, "TWS", "unapprove")).status === 403, "only the person who approved can take it back");
+    r = await ap(m, BM, "TWS", "unapprove");
+    d = await view(a, BM);
+    ok(r.status === 200 && d.approvals.TWS === null, "they can take it back before the other side approves");
   } finally {
+    if (made.more) await db.icMonth.deleteMany({ where: { month: { in: made.more } } });
     if (made.ci?.length) await db.companyInvoice.deleteMany({ where: { id: { in: made.ci } } });
     if (made.sup) await db.supplier.delete({ where: { id: made.sup } }).catch(() => {});
     if (made.brand) await db.marketingBrand.delete({ where: { id: made.brand } }).catch(() => {});

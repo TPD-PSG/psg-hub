@@ -7868,6 +7868,30 @@ model IcMonth {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   lines       IcLine[]
+  // Stage 4 (11 Dec 2026): one approver for each company; any change after one approval takes it off.
+  // Both approved = status approved, locked; dueDate = approvedAt + the pay-by days
+  psgApprovedById Int?
+  psgApprovedBy   String?
+  psgApprovedAt   DateTime?
+  twsApprovedById Int?
+  twsApprovedBy   String?
+  twsApprovedAt   DateTime?
+  approvedAt      DateTime?
+  dueDate         DateTime?
+  events          IcEvent[]
+}
+
+// Every step on a month, dated, with who did it (drafted, approved, approval reset, sent, invoiced, paid)
+model IcEvent {
+  id      Int      @id @default(autoincrement())
+  monthId Int
+  month   IcMonth  @relation(fields: [monthId], references: [id], onDelete: Cascade)
+  at      DateTime @default(now())
+  byId    Int?
+  byName  String?
+  text    String
+
+  @@index([monthId, at])
 }
 
 // A line on a month: what one company charges the other. from = the company charging. source: rule (from

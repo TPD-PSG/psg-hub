@@ -9,6 +9,8 @@ import { canEdit } from "@/lib/hsRa";
 import { canApprove, parseIds } from "@/lib/recruitmentCore";
 import { companyLimit } from "@/lib/companyScope";
 import { isHsSignOff } from "@/lib/approvalsCore";
+import { icToApprove } from "@/lib/intercompanyMonths";
+import { monthName } from "@/lib/intercompanyCore";
 
 /** submittedAt: when it was made or sent in; requestedAt: when approval was (last) asked for, if known (ISO). */
 export type ApprovalItem = { text: string; detail: string | null; href: string; submittedAt: string | null; requestedAt: string | null };
@@ -21,11 +23,12 @@ const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean
 
 export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]; total: number }> {
   const limit = v.role === "admin" ? null : await companyLimit(v.id);
-  const [lists, hs, access, recCompanies] = await Promise.all([
+  const [lists, hs, access, recCompanies, icMonths] = await Promise.all([
     approveLists(v),
     hsOverview({ userId: v.id, role: v.role, limit, code: null, allNeeds: true }).catch(() => null),
     hsAccess(v.id, v.role),
     prisma.recCompany.findMany({ select: { id: true, code: true, entityId: true, approverIds: true } }),
+    icToApprove(v.id).catch(() => []),
   ]);
 
   // When each was asked for (the phone app's lists don't carry it)
@@ -87,6 +90,8 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
       ...jobs.map(j => ({ text: `New job: ${j.title} (${code.get(j.companyId)})`, detail: "Approve it before it's advertised", href: `/recruitment/jobs/${j.id}`, submittedAt: j.createdAt.toISOString(), requestedAt: (j.askedAt ?? j.createdAt).toISOString() })),
       ...offers.map(o => ({ text: `Offer: ${o.applicant.name}, ${o.jobTitle} (${code.get(o.applicant.job.companyId)})`, detail: o.salary, href: `/recruitment/applicants/${o.applicant.id}`, submittedAt: o.createdAt.toISOString(), requestedAt: (o.askedAt ?? o.createdAt).toISOString() })),
     ] },
+    // Inter-company charges (stage 4, 11 Dec 2026): months waiting for one of a company's named approvers
+    { key: "intercompany", title: "Inter-company charges", href: "/intercompany", items: icMonths.map(m => ({ text: `${monthName(m.month)}: approve for ${m.company}`, detail: m.net, href: `/intercompany?month=${m.month}`, ...same(m.draftedAt.toISOString()) })) },
     { key: "hs", title: "Health & Safety sign-offs", href: "/health-safety", items: [
       ...packItems,
       ...hsNeeds.map(n => ({ text: n.what, detail: n.detail || null, href: n.href, ...same(hsAt(n)) })),

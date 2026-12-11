@@ -2,15 +2,21 @@
 // Inter-company charges, one month (stage 2, 11 Dec 2026): what PSG charges TWS, what TWS charges PSG,
 // and the net. Drafted on the 1st from the rules; one-off lines added here with a note.
 import { useCallback, useEffect, useState } from "react";
-import { fmtDateTime, fmtMoney } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 import { confirmDialog } from "@/components/Dialogs";
 import { Modal } from "@/components/Modal";
 import { monthName, other, type Co, type Totals } from "@/lib/intercompanyCore";
 
 export type IcLine = { id: number; ruleId: number | null; kind: string; from: Co; name: string; detail: string | null; base: number | null; percent: number | null; net: number; vatRate: number; vat: number; salesNominal: string | null; purchaseNominal: string | null; source: string; sourceId: number | null; sourceRef: string | null; sourceDate: string | null; excluded: boolean; note: string | null; createdBy: string | null; createdAt: string };
-export type MonthView = { month: string; current: string; months: { month: string; status: string }[]; canEdit: boolean } & (
+type Approval = { by: string | null; byId: number | null; at: string } | null;
+type Party = { name: string; shortName: string | null; address: string | null; companyNumber: string | null; vatNumber: string | null; logoUrl: string | null };
+export type MonthView = { month: string; current: string; months: { month: string; status: string }[]; canEdit: boolean; me: { id: number; approverFor: Co[] }; parties: Record<Co, Party> } & (
   | { drafted: false }
-  | { drafted: true; id: number; status: string; draftedAt: string; draftedBy: string | null; editable: boolean; lines: IcLine[]; totals: Totals }
+  | {
+    drafted: true; id: number; status: string; draftedAt: string; draftedBy: string | null; editable: boolean; lines: IcLine[]; totals: Totals;
+    approvals: Record<Co, Approval>; approvedAt: string | null; dueDate: string | null; approvers: Record<Co, string[]>;
+    events: { id: number; at: string; by: string | null; text: string }[];
+  }
 );
 
 const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -26,8 +32,8 @@ const FULL: Record<Co, string> = { PSG: "Production Solutions Group", TWS: "The 
 const KIND_LABEL: Record<string, string> = { staff: "Shared staff", mgmt: "Management time", fixed: "Fixed", storage: "Storage", bill: "Bill", ads: "Marketing: ads", mkt_team: "Marketing: team", mkt_tool: "Marketing: tools", oneoff: "One-off" };
 
 /** Where a line came from, in words, with a link where there's somewhere to go. */
-function Source({ l, onRules }: { l: IcLine; onRules: () => void }) {
-  if (l.source === "rule") return <button type="button" className="underline" onClick={onRules}>Rule</button>;
+function Source({ l, onRules }: { l: IcLine; onRules?: () => void }) {
+  if (l.source === "rule") return onRules ? <button type="button" className="underline" onClick={onRules}>Rule</button> : <span>Rule</span>;
   if (l.source === "oneoff") return <span>One-off{l.createdBy ? ` · ${l.createdBy}` : ""}</span>;
   if (l.source === "invoice") return <a className="underline" href={`/finance?tab=purchase&q=${encodeURIComponent(l.sourceRef || (l.detail ?? "").split(" · ")[0])}`}>Bill in the Hub</a>;
   if (l.source === "sage") return <span>Sage upload{l.createdBy ? ` · ${l.createdBy}` : ""}</span>;
@@ -35,14 +41,14 @@ function Source({ l, onRules }: { l: IcLine; onRules: () => void }) {
   return <span>{l.source}</span>;
 }
 
-export default function IntercompanyMonth({ month, setMonth, onRules, extra }: { month: string; setMonth: (m: string) => void; onRules: () => void; extra?: (v: MonthView & { drafted: true }, reload: () => void) => React.ReactNode }) {
+export default function IntercompanyMonth({ month, setMonth, onRules }: { month: string; setMonth: (m: string) => void; onRules?: () => void }) {
   const [v, setV] = useState<MonthView | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [uploaded, setUploaded] = useState<{ added: number; already: number; skipped: number; unmatched: { line: number; supplier: string; reference: string | null; net: number }[] } | null>(null);
   const load = useCallback(() => {
-    fetch(`/api/finance/intercompany/months?month=${month}`).then(async r => { if (!r.ok) setErr(await errOf(r)); else { setErr(""); setV(await r.json()); } }).catch(() => setErr("Couldn't load the month"));
+    fetch(`/api/intercompany/months?month=${month}`).then(async r => { if (!r.ok) setErr(await errOf(r)); else { setErr(""); setV(await r.json()); } }).catch(() => setErr("Couldn't load the month"));
   }, [month]);
   useEffect(() => { load(); }, [load]);
 
@@ -174,11 +180,73 @@ export default function IntercompanyMonth({ month, setMonth, onRules, extra }: {
             <Row k="PSG Sage" v={`Purchase invoice from TWS · ${fmtMoney(t.tws.gross)}`} />
             <Row k="Both" v={t.owes ? `Contra, so only ${fmtMoney(t.netDue)} is paid (${t.owes} to ${other(t.owes)})` : "Contra: they cancel out"} />
           </section>
-          {extra?.(v, load)}
+          <Steps v={v} busy={busy} act={act} month={month} />
+          <section className="rounded-lg border p-4" style={card} aria-labelledby="ic-history">
+            <h3 id="ic-history" className="font-semibold text-white mb-2">History</h3>
+            <ul className="space-y-2 text-sm max-h-72 overflow-y-auto">
+              {v.events.map(e => (
+                <li key={e.id} className="border-t pt-2" style={bd}>
+                  <span className="text-white">{e.text}</span>
+                  <span className="block text-xs" style={muted}>{fmtDateTime(e.at)}{e.by ? ` · ${e.by}` : ""}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       </div>
       {adding && <OneOffForm month={month} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />}
     </div>
+  );
+}
+
+const STATUS: Record<string, string> = { draft: "Draft", approved: "Approved", sent: "With finance", invoiced: "Invoiced", paid: "Paid" };
+
+function Steps({ v, busy, act, month }: { v: MonthView & { drafted: true }; busy: boolean; act: (url: string, init: RequestInit) => Promise<boolean>; month: string }) {
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const badge = (state: "done" | "waiting" | "next") => (
+    <span className="text-xs font-semibold px-2 py-0.5 rounded whitespace-nowrap" style={state === "done" ? { backgroundColor: "#123B2C", color: "#7FE0A8" } : state === "waiting" ? { backgroundColor: "#2A2410", color: "#F2C46B" } : { backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-muted)" }}>
+      {state === "done" ? "Done" : state === "waiting" ? "Waiting" : "Next"}
+    </span>
+  );
+  const step = (title: string, sub: string | null, state: "done" | "waiting" | "next") => (
+    <div className="flex justify-between items-center gap-3 border-t py-2 text-sm" style={bd}>
+      <span><strong className="text-white">{title}</strong>{sub && <span className="block text-xs" style={muted}>{sub}</span>}</span>{badge(state)}
+    </div>
+  );
+  const draft = v.status === "draft";
+  const preview = async () => {
+    setPdfBusy(true);
+    try {
+      const { makeIcStatement, icStatementName } = await import("@/lib/intercompanyPdf");
+      const data = { month: v.month, status: v.status, parties: v.parties, lines: v.lines, approvals: v.approvals, dueDate: v.dueDate };
+      (await makeIcStatement(data)).save(icStatementName(data));
+    } finally { setPdfBusy(false); }
+  };
+  return (
+    <section className="rounded-lg border p-4" style={card} aria-labelledby="ic-steps">
+      <div className="flex justify-between items-center mb-1">
+        <h3 id="ic-steps" className="font-semibold text-white">Steps</h3>
+        <span className="text-xs" style={muted}>{STATUS[v.status] ?? v.status}</span>
+      </div>
+      {step("Drafted", `${fmtDateTime(v.draftedAt)}${v.draftedBy ? ` · ${v.draftedBy}` : " · by the Hub"}`, "done")}
+      {(["PSG", "TWS"] as Co[]).map(c => {
+        const a = v.approvals[c];
+        const names = v.approvers[c];
+        return <div key={c}>{step(`Approved for ${c}`, a ? `${a.by} · ${fmtDateTime(a.at)}` : names.length ? `by ${names.join(" or ")}` : "no approvers set: an admin sets them on Rules", a ? "done" : "waiting")}</div>;
+      })}
+      {step("Sent to finance to invoice", draft ? "after both approve" : v.dueDate ? `net due by ${fmtDate(v.dueDate)}` : null, "next")}
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button type="button" className={btn} style={quiet} disabled={pdfBusy} onClick={preview}>{pdfBusy ? "Making…" : draft ? "Preview statement" : "Statement PDF"}</button>
+        {draft && v.me.approverFor.map(c => {
+          const a = v.approvals[c];
+          if (a?.byId === v.me.id) return <button key={c} type="button" className={btn} style={quiet} disabled={busy} onClick={() => act(`/api/intercompany/months/${month}`, { method: "POST", body: JSON.stringify({ action: "unapprove", company: c }) })}>Take back my {c} approval</button>;
+          if (a) return null;
+          return <button key={c} type="button" className={btn} style={primary} disabled={busy} onClick={async () => { if (await confirmDialog(`Approve ${monthName(month)} for ${c}? Net: ${v.totals.owes ? `${v.totals.owes} owes ${other(v.totals.owes)} ${fmtMoney(v.totals.netDue)}` : "nothing to pay"}. Any change after this takes the approval off.`, { confirmLabel: `Approve for ${c}` })) act(`/api/intercompany/months/${month}`, { method: "POST", body: JSON.stringify({ action: "approve", company: c }) }); }}>Approve for {c}</button>;
+        })}
+      </div>
+      {draft && (v.approvals.PSG || v.approvals.TWS) && <p className="text-xs mt-2" style={muted}>Any change to the month now takes the approval off, and it needs approving again.</p>}
+      {!draft && <p className="text-xs mt-2" style={muted}>Approved by both companies on {fmtDateTime(v.approvedAt ?? v.draftedAt)}: it can&apos;t change now.</p>}
+    </section>
   );
 }
 

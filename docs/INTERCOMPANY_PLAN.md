@@ -25,9 +25,9 @@ when the net is paid.
 
 | # | Stage | What | Commit |
 |---|-------|------|--------|
-| 1 | Rules | Finance › Inter-company › Rules: shared people, fixed amounts, bills by supplier and %, marketing, pay-by days, VAT, Sage codes, approvers, finance person; every change dated | 37fe9e12 |
-| 2 | Monthly draft | Daily job drafts the month on the 1st; lines both ways, totals, net; one-off lines; lines link to their source | 21d87d05 |
-| 3 | Sage and Marketing feeds | PSG bills from Hub purchase invoices + Sage CSV upload, matched by supplier; TWS ad spend from Marketing | |
-| 4 | Approval | One approver per company; an edit after one approval resets it; statement PDF | |
+| 1 | Rules | Finance › Inter-company › Rules: shared people, fixed amounts, bills by supplier and %, marketing, pay-by days, VAT, Sage codes, approvers, finance person; every change dated | 37fe9e12 (pushed) |
+| 2 | Monthly draft | Daily job drafts the month on the 1st; lines both ways, totals, net; one-off lines; lines link to their source | 21d87d05 (pushed) |
+| 3 | Sage and Marketing feeds | PSG bills from Hub purchase invoices + Sage CSV upload, matched by supplier; TWS ad spend from Marketing | 39ab193f (pushed) |
+| 4 | Approval | One approver per company (named on Rules; a different person each side); any change after one approval takes it off; both = approved and locked, net due pay-by days later; statement PDF; history of every step; on the Approvals page; approvers without Finance use /intercompany | built 11 Dec (commit hash filled in with stage 5) |
 | 5 | Send to finance | Unlocks after both approve; finance task with statement + breakdown; Invoiced (numbers) and Net paid; late flag | |
 | 6 | Past months | List with totals, status and statement for each month | |

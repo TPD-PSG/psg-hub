@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { parseCsv } from "@/lib/teamtrackImportCore";
 import { EDITABLE, billMatches, calcLine, prevMonth, readDay, readSageBills, ukMonth } from "@/lib/intercompanyCore";
 import { icSettings } from "@/lib/intercompany";
+import { changed, logEvent } from "@/lib/intercompanyEvents";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const monthStart = (m: string) => new Date(`${m}-01T00:00:00Z`);
@@ -71,7 +72,12 @@ export async function syncFeeds(month: string, now: Date = new Date()) {
       added++;
     } else if (!had.excluded && had.base !== spend) {
       await prisma.icLine.update({ where: { id: had.id }, data: fields });
+      await changed(m.id, `${r.name} updated from Marketing`, null);
     }
+  }
+  if (added) {
+    await logEvent(m.id, `${added} bill${added === 1 ? "" : "s"} or ad spend added by the Hub`);
+    await changed(m.id, "new bills or ad spend came in", null);
   }
   return { added };
 }
@@ -107,6 +113,10 @@ export async function uploadSage(month: string, text: string, by: string) {
     keys.add(sourceKey);
     if (b.reference) refs.add(b.reference.toLowerCase());
     out.added++;
+  }
+  if (out.added) {
+    await logEvent(m.id, `${out.added} bill${out.added === 1 ? "" : "s"} added from a Sage upload`, { name: by });
+    await changed(m.id, "bills added from Sage", by);
   }
   return out;
 }

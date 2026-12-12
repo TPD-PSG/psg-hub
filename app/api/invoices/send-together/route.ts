@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
   }
   const others = (id: number) => l.rows.filter(r => r.id !== id).map(r => r.number).join(", ");
   for (const r of l.rows) {
-    await prisma.companyInvoice.update({ where: { id: r.id }, data: { sentAt: new Date(), sentTo: to.join(", ").slice(0, 500), sentCc: cc.join(", ").slice(0, 500) || null, bouncedAt: null, bounceNote: null, ...(r.status === "draft" ? { status: "sent" } : {}) } });
+    await prisma.companyInvoice.update({ where: { id: r.id }, data: { sentAt: new Date(), sentTo: to.join(", ").slice(0, 500), sentCc: cc.join(", ").slice(0, 500) || null, bouncedAt: null, bounceNote: null, changedSinceSentAt: null, ...(r.status === "draft" ? { status: "sent" } : {}) } });
     await logInvoice(r.id, "sent", who.userId, { detail: `Emailed to ${to.join(", ")}${cc.length ? `, copied to ${cc.join(", ")}` : ""} from ${sentFrom}, together with ${others(r.id)}` });
   }
   return NextResponse.json({ sentFrom, sentTo: to }, { status: 201 });

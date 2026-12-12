@@ -122,6 +122,7 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
 /** The Emailed column on Sales (12 Dec 2026): when it went, didn't arrive, or not sent yet. */
 function sentCell(inv: Invoice) {
   if (inv.bouncedAt) return <span title={inv.bounceNote ?? undefined} className="px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: "#ef444422", color: "#f87171" }}>Didn&apos;t arrive</span>;
+  if (inv.sentAt && inv.changedSinceSentAt) return <span title="Changed since it was emailed: send it again" className="font-medium" style={{ color: "#f59e0b" }}>Changed</span>;
   if (inv.sentAt) return <span title={inv.sentTo ? `To ${inv.sentTo}` : undefined} style={{ color: "var(--psg-muted)" }}>{fmtDate(inv.sentAt)}</span>;
   if (inv.status === "void" || inv.status === "paid" || isDraftInvoice(inv)) return <span style={{ color: "var(--psg-muted)" }}>-</span>;
   return <span className="font-medium" style={{ color: "#f59e0b" }}>Not sent</span>;

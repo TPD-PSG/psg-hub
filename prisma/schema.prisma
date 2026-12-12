@@ -192,6 +192,8 @@ model User {
   supplierBankChanges     SupplierBankChange[]     @relation("SupplierBankChangeBy")
   sageExportsMade         SageExport[]             @relation("SageExportBy")
   sageExportsUndone       SageExport[]             @relation("SageExportUndoneBy")
+  sageAdjustmentsMade     SageAdjustment[]         @relation("SageAdjustmentBy")
+  sageAdjustmentsDone     SageAdjustment[]         @relation("SageAdjustmentDone")
   statementsSent          StatementSent[]          @relation("StatementSentBy")
   bankBalancesSet         BankBalance[]            @relation("BankBalanceSetBy")
   crewExpensesChecked     CrewExpense[]            @relation("CrewExpenseCheckedBy")
@@ -1767,6 +1769,9 @@ model CompanyInvoice {
   // The email bounced (12 Dec 2026): the "Undeliverable" reply found in finance@'s inbox. Cleared when it's sent again.
   bouncedAt           DateTime?
   bounceNote          String?
+  // Its money, date or client changed after it was emailed (13 Dec 2026): cleared when it's sent again
+  changedSinceSentAt  DateTime?
+  sageAdjustments     SageAdjustment[]
   lines               CompanyInvoiceLine[]
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
   payments            InvoicePayment[]
@@ -1892,6 +1897,32 @@ model SageExport {
   // Expenses in it, as bank payments (7 Dec 2026)
   expenses    Int                 @default(0)
   expenseRows ProductionExpense[]
+  adjustments SageAdjustment[]
+}
+
+// A correction for Sage (13 Dec 2026): an invoice changed or voided after it went to Sage. Sage 50's
+// import only adds, so kind "rows" carries the entries for the difference (or a reversal), which go in
+// the next export. Kind "manual" is something to put right in Sage by hand (e.g. a payment taken off),
+// ticked off with doneAt.
+model SageAdjustment {
+  id           Int            @id @default(autoincrement())
+  createdAt    DateTime       @default(now())
+  invoiceId    Int
+  invoice      CompanyInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  kind         String // rows | manual
+  rows         String? // JSON SageRow[]
+  note         String
+  reason       String?
+  byId         Int?
+  by           User?          @relation("SageAdjustmentBy", fields: [byId], references: [id], onDelete: SetNull)
+  sageExportId Int?
+  sageExport   SageExport?    @relation(fields: [sageExportId], references: [id], onDelete: SetNull)
+  doneAt       DateTime?
+  doneById     Int?
+  doneBy       User?          @relation("SageAdjustmentDone", fields: [doneById], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+  @@index([sageExportId])
 }
 
 /// The Sage 50 nominal list (chart of accounts), 7 Dec 2026: what expenses and invoice lines are coded to.

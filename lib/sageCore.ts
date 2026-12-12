@@ -90,3 +90,54 @@ export function sageCsv(rows: SageRow[], s: SageSettings, user = "") {
     r.net.toFixed(2), r.taxCode, r.tax.toFixed(2), "", (r.extra ?? "").slice(0, 30), user.slice(0, 30), "", "",
   ])).replace(/^﻿/, ""); // Sage reads plain text: no BOM
 }
+
+// ── Corrections (13 Dec 2026) ───────────────────────────────────────────────────────────────────
+// Sage 50's import only adds. An invoice changed after it went to Sage gets entries for the difference
+// ("3140 ADJ": an invoice for more, a credit for less, per nominal code and VAT rate). If its client or
+// date changed, a difference can't fix it, so the old entries are reversed and the new ones go in again.
+// Voiding one reverses it in full.
+const FLIP = { SI: "SC", SC: "SI", PI: "PC", PC: "PI" } as const;
+type InvType = keyof typeof FLIP;
+const isInvType = (t: string): t is InvType => t in FLIP;
+const signOf = (t: InvType) => (t === "SI" || t === "PI" ? 1 : -1);
+
+/** The entries that cancel these ones out (same accounts and codes, the opposite type). */
+export function reversalRows(rows: SageRow[], o: { reference: string; details: string; date: Date | string }): SageRow[] {
+  return rows.filter(r => isInvType(r.type)).map(r => ({ ...r, type: FLIP[r.type as InvType], reference: o.reference, details: o.details, date: o.date }));
+}
+
+/** The entries that take Sage from `before` to `after` (both an invoice's rows from invoiceRows). */
+export function adjustmentRows(before: SageRow[], after: SageRow[], o: { reference: string; details: string; date: Date | string }): SageRow[] {
+  const b = before.filter(r => isInvType(r.type)), a = after.filter(r => isInvType(r.type));
+  if (!b.length && !a.length) return [];
+  const sales = (b[0] ?? a[0]).type.startsWith("S");
+  const day = (d: Date | string) => new Date(d).toISOString().slice(0, 10);
+  const moved = b.length && a.length && (b[0].account !== a[0].account || day(b[0].date) !== day(a[0].date) || (b[0].type.startsWith("S") !== a[0].type.startsWith("S")));
+  if (moved) return [...reversalRows(b, o), ...a.map(r => ({ ...r, reference: o.reference, details: o.details }))];
+  const sums = new Map<string, { account: string; nominal: string; taxCode: string; net: number; tax: number; extra?: string }>();
+  const add = (r: SageRow, k: number) => {
+    const key = `${r.nominal}|${r.taxCode}`;
+    const g = sums.get(key) ?? { account: r.account, nominal: r.nominal, taxCode: r.taxCode, net: 0, tax: 0, extra: r.extra };
+    const sg = signOf(r.type as InvType) * k;
+    g.net = r2(g.net + sg * r.net); g.tax = r2(g.tax + sg * r.tax);
+    sums.set(key, g);
+  };
+  b.forEach(r => add(r, -1)); a.forEach(r => add(r, 1));
+  const out: SageRow[] = [];
+  const row = (g: { account: string; nominal: string; taxCode: string; extra?: string }, net: number, tax: number, up: boolean): SageRow => ({
+    type: sales ? (up ? "SI" : "SC") : (up ? "PI" : "PC"), account: g.account, nominal: g.nominal, taxCode: g.taxCode,
+    net: r2(Math.abs(net)), tax: r2(Math.abs(tax)), reference: o.reference, details: o.details, date: o.date, extra: g.extra,
+  });
+  for (const g of sums.values()) {
+    const n = Math.abs(g.net) >= 0.005 ? g.net : 0, t = Math.abs(g.tax) >= 0.005 ? g.tax : 0;
+    if (!n && !t) continue;
+    // Net and VAT moving opposite ways (a VAT rate fix): one entry each, as Sage takes no minus amounts
+    if (n && t && Math.sign(n) !== Math.sign(t)) { out.push(row(g, n, 0, n > 0), row(g, 0, t, t > 0)); continue; }
+    out.push(row(g, n, t, (n || t) > 0));
+  }
+  return out;
+}
+
+/** The closed-books date (13 Dec 2026): anything dated on or before it can be changed only by an admin. */
+export const inClosedPeriod = (date: Date | string | null | undefined, closedUpTo: string | null | undefined) =>
+  !!date && !!closedUpTo && /^\d{4}-\d{2}-\d{2}$/.test(closedUpTo) && new Date(date).toISOString().slice(0, 10) <= closedUpTo;

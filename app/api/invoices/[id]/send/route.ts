@@ -71,7 +71,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   await prisma.companyInvoice.update({
     where: { id: inv.id },
-    data: { sentAt: new Date(), sentTo: to.join(", ").slice(0, 500), sentCc: cc.join(", ").slice(0, 500) || null, bouncedAt: null, bounceNote: null, ...(inv.status === "draft" ? { status: "sent" } : {}) },
+    data: { sentAt: new Date(), sentTo: to.join(", ").slice(0, 500), sentCc: cc.join(", ").slice(0, 500) || null, bouncedAt: null, bounceNote: null, changedSinceSentAt: null, ...(inv.status === "draft" ? { status: "sent" } : {}) },
   });
   await logInvoice(inv.id, "sent", who.userId, { detail: `Emailed to ${to.join(", ")}${cc.length ? `, copied to ${cc.join(", ")}` : ""} from ${sentFrom}` });
   return NextResponse.json({ sentFrom, sentTo: to }, { status: 201 });

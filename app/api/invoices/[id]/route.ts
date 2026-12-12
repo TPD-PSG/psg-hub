@@ -13,6 +13,8 @@ import { cleanLines } from "@/lib/salesInvoiceCore";
 import { saveLines, settle } from "@/lib/salesInvoices";
 import { isDraft, mayChangeInvoice as mayChange } from "@/lib/invoiceVoid";
 import { diffInvoice, invoiceHistory, logInvoice } from "@/lib/invoiceHistory";
+import { invoiceSageRows, recordSageChange } from "@/lib/sageExport";
+import { closedBlock } from "@/lib/financeLock";
 const entityOf = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -53,7 +55,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if ("error" in ok) return ok.error;
   if (before.status === "void") return NextResponse.json({ error: "It's void, so it can't be changed" }, { status: 409 });
   if (body.status === "void") return NextResponse.json({ error: "Use Void, which asks why" }, { status: 400 });
-  const linesBefore = body.lines === undefined ? null : await prisma.companyInvoiceLine.findMany({ where: { invoiceId: before.id }, orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitPrice: true, vatRate: true } });
+  const linesBefore = body.lines === undefined ? null : await prisma.companyInvoiceLine.findMany({ where: { invoiceId: before.id }, orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitPrice: true, vatRate: true, nominalCode: true } });
 
   // Marking it paid records a payment for what's left; it can't be un-paid while payments cover it
   if (body.status === "paid" && before.status !== "paid" && before.kind !== "credit") {
@@ -84,6 +86,30 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (before.sageExportId && ((codes.code !== undefined && codes.code !== before.nominalCode) || (lines && JSON.stringify(lines.map(l => l.nominalCode ?? null)) !== JSON.stringify(had.slice(1)))))
     return NextResponse.json({ error: "It's gone to Sage, so its nominal codes can't change here" }, { status: 409 });
   const issueDate = body.issueDate ? toDate(body.issueDate) : body.issueDate === "" ? null : before.issueDate;
+
+  // Its money, date or who it's with changing (13 Dec 2026): once it's been emailed or is in Sage that
+  // needs a reason; in the closed period only an admin can; Sage gets a correction; the client a resend.
+  const day = (d: Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+  const lineKey = (ls: { description: string; quantity: number; unitPrice: number; vatRate: number; nominalCode?: string | null }[]) => JSON.stringify(ls.map(l => [l.description, l.quantity, l.unitPrice, l.vatRate, l.nominalCode ?? null]));
+  const significant = (type !== before.type)
+    || (body.netAmount !== undefined && r2(money(body.netAmount) ?? 0) !== r2(before.netAmount))
+    || (body.vatAmount !== undefined && r2(money(body.vatAmount) ?? 0) !== r2(before.vatAmount))
+    || (body.issueDate !== undefined && day(issueDate) !== day(before.issueDate))
+    || (!!who && (who.clientId !== before.clientId || who.supplierId !== before.supplierId || who.party !== before.party))
+    || (codes.code !== undefined && codes.code !== before.nominalCode)
+    || (before.type === "purchase" && body.reference !== undefined && (body.reference || null) !== (before.reference || null))
+    || (!!lines && !!linesBefore && lineKey(lines) !== lineKey(linesBefore));
+  const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
+  let closed = false;
+  if (significant) {
+    const lock = await closedBlock([before.issueDate ?? before.createdAt, issueDate], ok.admin);
+    if (lock.error) return lock.error;
+    closed = lock.closed;
+    const gone = [before.sentAt ? "emailed to the client" : null, before.sageExportId ? "sent to Sage" : null].filter(Boolean);
+    if ((gone.length || closed) && !isDraft(before) && !reason)
+      return NextResponse.json({ needsReason: true, error: `${before.number ?? before.reference ?? "This invoice"} has ${gone.length ? `been ${gone.join(" and ")}` : "a date in the closed books"}. Why are you changing it?${before.sageExportId ? " Sage gets the difference in the next export." : ""}${before.sentAt ? " Send it again afterwards so the client has the new one." : ""}` }, { status: 409 });
+  }
+  const sageBefore = significant && before.sageExportId ? await invoiceSageRows(before.id) : null;
   // Due date cleared but there's an issue date: the issue date plus their terms
   let dueDate: Date | null | undefined = body.dueDate ? toDate(body.dueDate) : undefined;
   if (body.dueDate === "") {
@@ -112,6 +138,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       status: body.status && body.status !== "paid" ? body.status : undefined,
       notes: body.notes ?? undefined,
       entityId: entityOf(body.entityId),
+      ...(significant && before.sentAt && type === "sales" ? { changedSinceSentAt: new Date() } : {}),
     },
   });
   if (lines) await saveLines(before.id, lines);
@@ -126,8 +153,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const same = (a: object[], b: object[]) => JSON.stringify(a.map(l => Object.values(l))) === JSON.stringify(b.map(l => Object.values(l)));
     if (lines && linesBefore && !same(linesBefore, lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate }))))
       changes.push({ field: "Lines", from: count(linesBefore.length), to: count(lines.length) === count(linesBefore.length) ? `${count(lines.length)} (changed)` : count(lines.length) });
-    if (changes.length) await logInvoice(before.id, "edited", ok.userId, { changes });
+    if (changes.length) await logInvoice(before.id, "edited", ok.userId, { changes, detail: reason ? `Why: ${reason}${closed ? " (in the closed books)" : ""}` : null });
   }
+  if (sageBefore) await recordSageChange(before.id, sageBefore, ok.userId, reason || null);
   return NextResponse.json(after);
 }
 

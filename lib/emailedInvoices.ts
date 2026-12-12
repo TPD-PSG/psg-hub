@@ -9,22 +9,22 @@ import type { PoOption } from "./invoiceInbox.ts";
 import { expectedPay } from "./invoiceInbox.ts";
 import { sameSupplier } from "./invoiceMatchCore.ts";
 
-export async function requireFinanceStaff(): Promise<{ userId: number; viewOnly: boolean } | { error: NextResponse }> {
+export async function requireFinanceStaff(): Promise<{ userId: number; viewOnly: boolean; admin: boolean } | { error: NextResponse }> {
   const session = await auth();
   if (!session) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   const u = session.user as { id?: string; role?: string; permissions?: string | null };
   const role = u.role ?? "";
   if (role !== "admin" && role !== "member") return { error: NextResponse.json({ error: "PSG staff only" }, { status: 403 }) };
   if (!canAccess(parsePerms(u.permissions), "finance", role)) return { error: NextResponse.json({ error: "You need the Finance section for this" }, { status: 403 }) };
-  return { userId: Number(u.id), viewOnly: role !== "admin" && !!parsePerms(u.permissions).financeViewOnly };
+  return { userId: Number(u.id), viewOnly: role !== "admin" && !!parsePerms(u.permissions).financeViewOnly, admin: role === "admin" };
 }
 
 /** Finance staff who can change things: not "view only" (6 Dec 2026). */
-export async function requireFinanceEditor(): Promise<{ userId: number } | { error: NextResponse }> {
+export async function requireFinanceEditor(): Promise<{ userId: number; admin: boolean } | { error: NextResponse }> {
   const who = await requireFinanceStaff();
   if ("error" in who) return who;
   if (who.viewOnly) return { error: NextResponse.json({ error: FINANCE_VIEW_ONLY_MESSAGE }, { status: 403 }) };
-  return { userId: who.userId };
+  return { userId: who.userId, admin: who.admin };
 }
 
 export const INVOICE_SELECT = {

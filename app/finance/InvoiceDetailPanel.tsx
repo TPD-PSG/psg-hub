@@ -5,7 +5,7 @@
 "use client";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
-import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog, promptDialog } from "@/components/Dialogs";
 import { vatLabel } from "@/lib/salesInvoiceCore";
 import type { Invoice } from "./financeTypes";
 import { inp, inpStyle, isDraftInvoice, isOverdue } from "./financeTypes";
@@ -27,7 +27,7 @@ type Props = {
   inline?: boolean;
 };
 type Detail = Omit<Invoice, "lines" | "creditFor" | "client"> & {
-  number: string | null; kind: string; paidAmount: number; sentAt: string | null; sentTo: string | null; sentCc?: string | null; bouncedAt?: string | null; bounceNote?: string | null;
+  number: string | null; kind: string; paidAmount: number; sentAt: string | null; sentTo: string | null; sentCc?: string | null; bouncedAt?: string | null; bounceNote?: string | null; changedSinceSentAt?: string | null;
   lines: { id: number; description: string; quantity: number; unitPrice: number; vatRate: number }[];
   payments: { id: number; amount: number; paidOn: string; method: string | null; note: string | null; by: { name: string } | null }[];
   creditNotes: { id: number; number: string | null; status: string; netAmount: number; vatAmount: number; issueDate: string | null }[];
@@ -84,6 +84,13 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
     const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
     setBusy(null);
     const j = await r.json().catch(() => ({}));
+    // In Sage, emailed or in the closed books: ask why, then try again with the reason (13 Dec 2026)
+    if (r.status === 409 && j.needsReason) {
+      const reason = await promptDialog(j.error, { confirmLabel: "Go ahead", placeholder: "Why" });
+      if (!reason) return null;
+      const body = init?.body ? { ...JSON.parse(String(init.body)), reason } : { reason };
+      return call(what, url, { ...init, body: JSON.stringify(body) });
+    }
     if (!r.ok) { await alertDialog(j.error ?? "That didn't work"); return null; }
     return j;
   }
@@ -183,6 +190,7 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="px-3 py-1 rounded-full text-xs font-medium" style={{ backgroundColor: statusPill.color + "22", color: statusPill.color }}>{statusPill.text}</span>
           {inv.sentAt && <span className="text-xs" style={{ color: "var(--psg-muted)" }}>Emailed {fmtDate(inv.sentAt)}{d?.sentTo ? ` to ${d.sentTo}` : ""}{d?.sentCc ? `, copied to ${d.sentCc}` : ""}</span>}
+          {d?.changedSinceSentAt && !d?.bouncedAt && <span className="text-xs font-medium" style={{ color: "#f59e0b" }}>Changed since it was emailed ({fmtDate(d.changedSinceSentAt)}): press Send again so the client has the new one.</span>}
           {d?.bouncedAt && <span className="text-xs font-medium" style={{ color: "#f87171" }}>⚠ The email didn&apos;t arrive ({fmtDate(d.bouncedAt)}). {d.bounceNote} Check the address and press Send again.</span>}
         </div>
 

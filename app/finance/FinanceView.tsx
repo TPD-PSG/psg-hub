@@ -21,7 +21,7 @@ import SelfBillsTab from "./SelfBillsTab";
 import SageExportTab from "./SageExportTab";
 import AgedTab from "./AgedTab";
 import IntercompanyTab from "./IntercompanyTab";
-import { alertDialog } from "@/components/Dialogs";
+import { alertDialog, promptDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
 const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany"]);
@@ -116,9 +116,19 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
   // Invoice CRUD
   async function saveInv(e: React.FormEvent) {
     e.preventDefault();
-    const r = invForm.id
-      ? await fetch(`/api/invoices/${invForm.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invForm) })
+    const put = (extra: object = {}) => fetch(`/api/invoices/${invForm.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...invForm, ...extra }) });
+    let r = invForm.id
+      ? await put()
       : await fetch("/api/invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invForm) });
+    // Emailed, in Sage or in the closed books: say why, then it saves (13 Dec 2026)
+    if (invForm.id && r.status === 409) {
+      const j = await r.clone().json().catch(() => ({}));
+      if (j.needsReason) {
+        const reason = await promptDialog(j.error, { confirmLabel: "Save the change", placeholder: "Why" });
+        if (!reason) return;
+        r = await put({ reason });
+      }
+    }
     if (!r.ok) { await alertDialog((await r.json().catch(() => ({}))).error ?? "Couldn't save the invoice"); return; }
     // The supplier's own invoice, if Finance picked one (6 Dec 2026)
     if (!invForm.id && invForm.type === "purchase" && invFile) {

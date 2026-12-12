@@ -3,7 +3,7 @@
 // only what hasn't gone before and marks it; a batch can be put back if Sage's import fails.
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
-import { SAGE_DEFAULTS, expenseRow, goodAccountRef, invoiceRows, paymentRow, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
+import { SAGE_DEFAULTS, adjustmentRows, expenseRow, goodAccountRef, invoiceRows, paymentRow, reversalRows, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
 
 const KEYS: Record<keyof SageSettings, string> = {
   salesNominal: "sage.salesNominal", purchaseNominal: "sage.purchaseNominal", bankNominal: "sage.bankNominal",
@@ -27,6 +27,54 @@ const INV_SELECT = {
   lines: { select: { quantity: true, unitPrice: true, vatRate: true, nominalCode: true } }, nominalCode: true,
 } as const;
 
+type InvRow = { id: number; type: string; kind: string; party: string; number: string | null; reference: string | null; description: string | null; issueDate: Date | null; createdAt: Date; netAmount: number; vatAmount: number;
+  clientId: number | null; supplierId: number | null; client: { accountRef: string | null } | null; supplier: { accountRef: string | null; defaultNominal: string | null } | null;
+  lines: { quantity: number; unitPrice: number; vatRate: number; nominalCode: string | null }[]; nominalCode: string | null };
+const accountOf = (i: { type: string; client: { accountRef: string | null } | null; supplier: { accountRef: string | null } | null }) => (i.type === "sales" ? i.client?.accountRef : i.supplier?.accountRef) ?? null;
+const refOf = (i: { type: string; number: string | null; reference: string | null; id: number }) => (i.type === "sales" ? i.number ?? "" : i.reference || `HUB${i.id}`);
+const whyNot = (i: { type: string; clientId: number | null; supplierId: number | null; client: { accountRef: string | null } | null; supplier: { accountRef: string | null } | null }) => {
+  const who = i.type === "sales" ? "client" : "supplier";
+  if (!(i.type === "sales" ? i.clientId : i.supplierId)) return `not linked to a ${who} record`;
+  const ref = accountOf(i);
+  if (!ref) return `the ${who} has no Sage account code`;
+  if (!goodAccountRef(ref)) return `the ${who}'s Sage code "${ref}" is longer than Sage's 8 characters`;
+  return null;
+};
+const rowsOf = (i: InvRow, s: SageSettings): SageRow[] => invoiceRows({
+  type: i.type as "sales" | "purchase", kind: i.kind, account: accountOf(i)!, date: i.issueDate ?? i.createdAt, reference: refOf(i),
+  details: i.description || i.party, net: i.netAmount, vat: i.vatAmount, lines: i.type === "sales" || i.lines.some(l => l.nominalCode) ? i.lines : undefined,
+  nominal: i.nominalCode || (i.type === "purchase" ? i.supplier?.defaultNominal : null),
+}, s).map(r => ({ ...r, extra: i.type === "purchase" ? `HUB${i.id}` : "" }));
+
+/** An invoice's Sage entries as it stands now, or why it can't have any (13 Dec 2026). */
+export async function invoiceSageRows(id: number): Promise<{ rows: SageRow[]; reference: string; party: string } | { why: string; reference: string; party: string } | null> {
+  const i = await prisma.companyInvoice.findUnique({ where: { id }, select: INV_SELECT });
+  if (!i) return null;
+  const why = whyNot(i);
+  return why ? { why, reference: refOf(i), party: i.party } : { rows: rowsOf(i, await sageSettings()), reference: refOf(i), party: i.party };
+}
+
+/**
+ * After an invoice that's in Sage was changed (13 Dec 2026): the correction for the next export, from its
+ * entries before the change. Nothing if Sage needn't change; a "fix by hand" note if it can't be worked out.
+ */
+export async function recordSageChange(invoiceId: number, before: Awaited<ReturnType<typeof invoiceSageRows>>, userId: number, reason: string | null, voided = false) {
+  if (!before) return;
+  const now = await invoiceSageRows(invoiceId);
+  const ref = before.reference || now?.reference || `HUB${invoiceId}`;
+  const manual = (note: string) => prisma.sageAdjustment.create({ data: { invoiceId, kind: "manual", note: note.slice(0, 500), reason, byId: userId } });
+  if ("why" in before) return manual(`${ref} (${before.party}) changed after it went to Sage, but its old entries couldn't be worked out (${before.why}): put it right in Sage by hand.`);
+  const o = { reference: `${ref} ${voided ? "VOID" : "ADJ"}`, details: `${voided ? "Voids" : "Correction to"} ${ref}${reason ? `: ${reason}` : ""}`, date: new Date() };
+  if (voided) {
+    const rows = reversalRows(before.rows, o);
+    return rows.length ? prisma.sageAdjustment.create({ data: { invoiceId, kind: "rows", rows: JSON.stringify(rows), note: `${ref} voided after it went to Sage: reversed in full`, reason, byId: userId } }) : undefined;
+  }
+  if (!now || "why" in now) return manual(`${ref} (${before.party}) changed after it went to Sage, but it can't go to Sage as it is now (${now && "why" in now ? now.why : "not found"}): put it right in Sage by hand.`);
+  const rows = adjustmentRows(before.rows, now.rows, o);
+  if (!rows.length) return;
+  return prisma.sageAdjustment.create({ data: { invoiceId, kind: "rows", rows: JSON.stringify(rows), note: `${ref} changed after it went to Sage`, reason, byId: userId } });
+}
+
 /** Everything not yet in Sage: the rows that can go, and what's held back and why. */
 export async function pending() {
   const s = await sageSettings();
@@ -49,26 +97,12 @@ export async function pending() {
   const rows: SageRow[] = [], held: Held[] = [];
   const invIds: number[] = [], payIds: number[] = [];
   const going = new Set<number>();
-  const accountOf = (i: { type: string; client: { accountRef: string | null } | null; supplier: { accountRef: string | null } | null }) => (i.type === "sales" ? i.client?.accountRef : i.supplier?.accountRef) ?? null;
-  const refOf = (i: { type: string; number: string | null; reference: string | null; id: number }) => (i.type === "sales" ? i.number ?? "" : i.reference || `HUB${i.id}`);
-  const whyNot = (i: { type: string; clientId: number | null; supplierId: number | null; client: { accountRef: string | null } | null; supplier: { accountRef: string | null } | null }) => {
-    const who = i.type === "sales" ? "client" : "supplier";
-    if (!(i.type === "sales" ? i.clientId : i.supplierId)) return `not linked to a ${who} record`;
-    const ref = accountOf(i);
-    if (!ref) return `the ${who} has no Sage account code`;
-    if (!goodAccountRef(ref)) return `the ${who}'s Sage code "${ref}" is longer than Sage's 8 characters`;
-    return null;
-  };
 
   for (const i of invs) {
     const why = whyNot(i);
     const gross = Math.round((i.netAmount + i.vatAmount) * 100) / 100;
     if (why) { held.push({ kind: "invoice", id: i.id, type: i.type as "sales" | "purchase", party: i.party, partyId: i.type === "sales" ? i.clientId : i.supplierId, reference: refOf(i), amount: gross, why }); continue; }
-    rows.push(...invoiceRows({
-      type: i.type as "sales" | "purchase", kind: i.kind, account: accountOf(i)!, date: i.issueDate ?? i.createdAt, reference: refOf(i),
-      details: i.description || i.party, net: i.netAmount, vat: i.vatAmount, lines: i.type === "sales" || i.lines.some(l => l.nominalCode) ? i.lines : undefined,
-      nominal: i.nominalCode || (i.type === "purchase" ? i.supplier?.defaultNominal : null),
-    }, s).map(r => ({ ...r, extra: i.type === "purchase" ? `HUB${i.id}` : "" })));
+    rows.push(...rowsOf(i, s));
     invIds.push(i.id); going.add(i.id);
   }
   for (const p of pays) {
@@ -97,7 +131,16 @@ export async function pending() {
     rows.push(expenseRow({ id: e.id, date: e.date ?? e.paidAt!, details: e.supplier ? `${e.supplier}: ${e.description}` : e.description, net: e.netAmount, vat: e.vatAmount, nominal: e.nominalCode }, s));
     expIds.push(e.id);
   }
-  return { settings: s, rows, held, invIds, payIds, expIds };
+  // Corrections to invoices already in Sage (13 Dec 2026)
+  const adjIds: number[] = [];
+  const adjs = await prisma.sageAdjustment.findMany({ where: { kind: "rows", sageExportId: null, invoice: { sageExportId: { not: null } } }, select: { id: true, rows: true }, orderBy: { id: "asc" }, take: 2000 });
+  for (const a of adjs) {
+    let list: SageRow[] = [];
+    try { list = JSON.parse(a.rows ?? "[]"); } catch { list = []; }
+    if (!list.length) continue;
+    rows.push(...list); adjIds.push(a.id);
+  }
+  return { settings: s, rows, held, invIds, payIds, expIds, adjIds };
 }
 
 /** Counts and totals by Sage type, for the screen and the batch list. */
@@ -123,10 +166,15 @@ export async function makeExport(userId: number) {
     const a = await tx.companyInvoice.updateMany({ where: { id: { in: p.invIds }, sageExportId: null }, data: { sageExportId: exp.id } });
     const b = await tx.invoicePayment.updateMany({ where: { id: { in: p.payIds }, sageExportId: null }, data: { sageExportId: exp.id } });
     const c = await tx.productionExpense.updateMany({ where: { id: { in: p.expIds }, sageExportId: null }, data: { sageExportId: exp.id } });
-    if (a.count !== p.invIds.length || b.count !== p.payIds.length || c.count !== p.expIds.length) throw new Error("Someone else exported at the same time: try again");
+    const d = await tx.sageAdjustment.updateMany({ where: { id: { in: p.adjIds }, sageExportId: null }, data: { sageExportId: exp.id } });
+    if (a.count !== p.invIds.length || b.count !== p.payIds.length || c.count !== p.expIds.length || d.count !== p.adjIds.length) throw new Error("Someone else exported at the same time: try again");
     return { id: exp.id };
   });
   await logInvoice(p.invIds, "sage", userId, { detail: `Exported to Sage (export ${made.id})` });
+  if (p.adjIds.length) {
+    const fixed = await prisma.sageAdjustment.findMany({ where: { id: { in: p.adjIds } }, select: { invoiceId: true } });
+    await logInvoice([...new Set(fixed.map(f => f.invoiceId))], "sage", userId, { detail: `Correction sent to Sage (export ${made.id})` });
+  }
   return made;
 }
 
@@ -143,6 +191,9 @@ export async function undoExport(id: number, userId: number) {
     prisma.companyInvoice.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
     prisma.invoicePayment.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
     prisma.productionExpense.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
+    prisma.sageAdjustment.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
+    // An invoice going to Sage again goes as it is now, so its waiting corrections aren't needed
+    prisma.sageAdjustment.deleteMany({ where: { invoiceId: { in: ids }, kind: "rows" } }),
     prisma.sageExport.update({ where: { id }, data: { undoneAt: new Date(), undoneById: userId } }),
   ]);
   await logInvoice(ids, "sage", userId, { detail: `Sage export ${id} put back: it goes to Sage again next time` });

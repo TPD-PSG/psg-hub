@@ -11,7 +11,9 @@ type Totals = Record<string, { count: number; net: number; tax: number }>;
 type Held = { kind: "invoice" | "payment" | "expense"; id: number; type: "sales" | "purchase"; party: string; partyId: number | null; reference: string; amount: number; why: string };
 type Exp = { id: number; createdAt: string; rows: number; invoices: number; payments: number; summary: Totals; undoneAt: string | null; by: string | null; undoneBy: string | null };
 type Settings = { salesNominal: string; purchaseNominal: string; bankNominal: string; department: string; standardTax: string; zeroTax: string; noVatTax: string };
-type Data = { settings: Settings; ready: { rows: number; invoices: number; payments: number; byType: Totals }; held: Held[]; exports: Exp[] };
+type Fix = { id: number; createdAt: string; note: string; reason: string | null; invoiceId: number; by: string | null };
+type Data = { settings: Settings; ready: { rows: number; invoices: number; payments: number; byType: Totals }; held: Held[]; exports: Exp[];
+  corrections: { id: number; note: string; reason: string | null; invoiceId: number }[]; toFix: Fix[] };
 
 const TYPES: [string, string][] = [["SI", "Sales invoices"], ["SC", "Sales credit notes"], ["PI", "Purchase invoices"], ["PC", "Purchase credit notes"], ["SR", "Payments received"], ["PP", "Payments made"], ["BP", "Expenses paid"]];
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
@@ -42,6 +44,11 @@ export default function SageExportTab() {
     if (!r.ok) { await alertDialog(await errOf(r)); reload(); return; }
     const { id } = await r.json();
     await saveFile(`/api/finance/sage/${id}`, "Sage 50 import.csv");
+    reload();
+  }
+  async function done(f: Fix) {
+    const r = await fetch(`/api/finance/sage/adjustments/${f.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done: true }) });
+    if (!r.ok) { await alertDialog(await errOf(r)); return; }
     reload();
   }
   async function undo(e: Exp) {
@@ -94,7 +101,31 @@ export default function SageExportTab() {
             </tbody>
           </table>
         )}
+        {data.corrections.length > 0 && (
+          <div className="text-sm space-y-1">
+            <p style={muted}>Includes {data.corrections.length} correction{data.corrections.length === 1 ? "" : "s"} to invoices already in Sage (Sage takes only new entries, so each goes in as the difference, marked ADJ, or a reversal marked VOID):</p>
+            <ul className="space-y-0.5">{data.corrections.map(c => <li key={c.id}><span className="text-white">{c.note}</span>{c.reason && <span style={muted}> · {c.reason}</span>}</li>)}</ul>
+          </div>
+        )}
       </section>
+
+      {data.toFix.length > 0 && (
+        <section className="rounded-lg border p-4 space-y-2" style={{ borderColor: "rgba(239,68,68,0.35)", backgroundColor: "rgba(239,68,68,0.06)" }} aria-label="Fix by hand in Sage">
+          <h3 className="font-semibold text-white">Fix by hand in Sage ({data.toFix.length})</h3>
+          <p className="text-sm" style={muted}>Changes the Sage file can&apos;t carry. Put each right in Sage 50, then tick it off.</p>
+          <ul className="space-y-1 text-sm">
+            {data.toFix.map(f => (
+              <li key={f.id} className="flex flex-wrap items-center gap-2">
+                <span className="text-white">{f.note}</span>
+                <span className="text-xs" style={muted}>{fmtDate(f.createdAt)}{f.by ? ` · ${f.by}` : ""}{f.reason ? ` · ${f.reason}` : ""}</span>
+                <button type="button" onClick={() => done(f)} className="ml-auto px-2.5 py-1 rounded text-xs font-medium border" style={{ borderColor: "var(--psg-card-border)", color: "#fff" }}>Done in Sage</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <ClosedBooks />
 
       {data.held.length > 0 && (
         <section className="rounded-lg border p-4 space-y-3" style={{ borderColor: "rgba(245,158,11,0.35)", backgroundColor: "rgba(245,158,11,0.06)" }} aria-label="Held back">
@@ -180,5 +211,43 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
       {err && <p role="alert" className="text-xs text-red-400">{err}</p>}
       <button type="button" onClick={save} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Save</button>
     </div>
+  );
+}
+
+/** Closed books (13 Dec 2026): the date; only admins set it. */
+function ClosedBooks() {
+  const [d, setD] = useState<{ date: string | null; canSet: boolean; last: { name: string | null; at: string } | null } | null>(null);
+  const [v, setV] = useState("");
+  const [err, setErr] = useState("");
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/finance/closed-books", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (live && j) { setD(j); setV(j.date ?? ""); } }).catch(() => {});
+    return () => { live = false; };
+  }, [tick]);
+  async function save(date: string | null) {
+    if (date && !(await confirmDialog(`Close the books up to ${fmtDate(date)}? After that only admins can change invoices or payments dated on or before it.`, { confirmLabel: "Close the books" }))) return;
+    const r = await fetch("/api/finance/closed-books", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date }) });
+    if (!r.ok) { setErr(await errOf(r)); return; }
+    setErr(""); setTick(t => t + 1);
+  }
+  if (!d) return null;
+  return (
+    <section className="rounded-lg border p-4 space-y-2" style={card} aria-label="Closed books">
+      <h3 className="font-semibold text-white">Closed books</h3>
+      <p className="text-sm" style={muted}>
+        {d.date ? <>The books are closed up to <span className="text-white font-medium">{fmtDate(d.date)}</span>{d.last?.name ? ` (set by ${d.last.name}, ${fmtDate(d.last.at)})` : ""}. Invoices and payments dated on or before it can be changed only by an admin, who gives a reason.</>
+          : <>The books aren&apos;t closed. Once a VAT quarter or year is done, close the books up to its last day, so nothing in it changes by accident.</>}
+      </p>
+      {d.canSet && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs" style={muted} htmlFor="closed-books-date">Closed up to</label>
+          <input id="closed-books-date" type="date" value={v} onChange={e => setV(e.target.value)} className="rounded px-2 py-1 text-sm text-white border" style={inpStyle} />
+          <button type="button" disabled={!v || v === d.date} onClick={() => save(v)} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Save</button>
+          {d.date && <button type="button" onClick={() => save(null)} className="text-xs underline" style={muted}>Open them again</button>}
+        </div>
+      )}
+      {err && <p role="alert" className="text-xs text-red-400">{err}</p>}
+    </section>
   );
 }

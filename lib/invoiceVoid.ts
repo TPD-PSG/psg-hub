@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFinanceEditor } from "@/lib/emailedInvoices";
 import { settle } from "@/lib/salesInvoices";
 import { logInvoice } from "@/lib/invoiceHistory";
+import { invoiceSageRows, recordSageChange } from "@/lib/sageExport";
 
 type Inv = { type: string; number: string | null; status: string; sentAt: Date | null };
 
@@ -41,6 +42,9 @@ export async function voidBlocker(id: number): Promise<{ error: string; status: 
 
 /** Marks it void. Returns a warning to pass on if it's already gone to Sage. */
 export async function voidInvoice(id: number, userId: number, reason: string) {
+  // Already in Sage: the next export reverses it in full (13 Dec 2026)
+  const was = await prisma.companyInvoice.findUnique({ where: { id }, select: { sageExportId: true } });
+  const sageBefore = was?.sageExportId ? await invoiceSageRows(id) : null;
   const inv = await prisma.companyInvoice.update({
     where: { id },
     data: { status: "void", voidedAt: new Date(), voidedById: userId, voidReason: reason.slice(0, 500), paidAt: null },
@@ -54,5 +58,6 @@ export async function voidInvoice(id: number, userId: number, reason: string) {
     await logInvoice(inv.creditForId, "credited", userId, { detail: `Credit note ${inv.number ?? ""} voided: it no longer counts against this invoice`.replace("  ", " ") });
   }
   await logInvoice(id, "void", userId, { detail: reason });
-  return { warning: inv.sageExportId ? "It had already gone to Sage: void or reverse it in Sage too." : null };
+  if (sageBefore) await recordSageChange(id, sageBefore, userId, reason, true);
+  return { warning: inv.sageExportId ? "It had already gone to Sage: the next Sage export reverses it there." : null };
 }

@@ -25,6 +25,16 @@ Click an invoice to open its panel. From there you can change its status, choose
 
 A client's page in Business development lists the sales invoices whose client name matches that client. See [Clients](/help/clients).
 
+## Changing an invoice after it's gone out
+
+You can still change an invoice after it's been emailed or sent to Sage. If you change its money, date, client or Sage codes, the Hub first asks **why**, and the reason goes in its history. A note or description change doesn't ask.
+
+- **Sage:** Sage 50 can only take new entries, so the next Sage export carries the correction: the difference, marked **ADJ** (an invoice for more, or a credit for less), or, if the client or date changed, the old one reversed and the new one put in. Voiding an invoice that's in Sage reverses it in full, marked **VOID**. The Sage page shows the corrections waiting to go.
+- **The client:** an emailed invoice shows **Changed** in the Emailed column. Press **Send again** so they have the new one.
+- **Payments in Sage:** taking one off asks why and puts it on the Sage page's **Fix by hand in Sage** list, as Sage's import can't take a payment back. Remove it in Sage, then press **Done in Sage**.
+
+**Closed books:** on the Sage 50 export page an admin can close the books up to a date (say the end of the last VAT quarter). After that, only admins can change, void or take payments off anything dated on or before it, and they give a reason. Finance staff see a message saying so.
+
 ## Invoice To-Do
 
 This is a list of invoices that still need raising, so nothing is forgotten.

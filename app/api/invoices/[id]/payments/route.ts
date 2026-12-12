@@ -7,6 +7,7 @@ import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { money, toDate } from "@/lib/parse";
 import { settle } from "@/lib/salesInvoices";
 import { fmtMoney } from "@/lib/format";
+import { closedBlock } from "@/lib/financeLock";
 
 const METHODS = ["bank", "card", "cash", "cheque", "other"];
 
@@ -25,6 +26,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (amount > left + 0.005) return NextResponse.json({ error: `That's more than the ${fmtMoney(left)} left to pay` }, { status: 400 });
   const paidOn = toDate(b.paidOn) ?? new Date();
   if (paidOn.getTime() > Date.now() + 86400e3) return NextResponse.json({ error: "The payment date can't be in the future" }, { status: 400 });
+  const lock = await closedBlock([paidOn], who.admin); // a payment dated in the closed books: admins only (13 Dec 2026)
+  if (lock.error) return lock.error;
   const method = typeof b.method === "string" && METHODS.includes(b.method) ? b.method : null;
   const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 300) : null;
   const payment = await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount, paidOn, method, note, byId: who.userId } });

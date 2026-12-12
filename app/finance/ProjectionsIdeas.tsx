@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { SERIES_COLORS, WeeklyChart, type Series } from "./ProjectionsChart";
+import { NewSageCode, SECTION_RANGE } from "./ProjectionsSageCode";
 
 type Low = { week: number; amount: number };
 type Effect = { id: number; lowest: Low; yearEnd: number; inYear: number; afterYear: number; interest: number; depreciation: number };
@@ -70,7 +71,7 @@ const bodyOf = (f: Form) => ({
   ...(f.way === "finance" ? { deposit: f.deposit.replace(/[£,\s]/g, "") || "0", monthly: f.monthly.replace(/[£,\s]/g, ""), months: f.months, firstPayWeek: f.firstPayWeek } : {}),
 });
 
-function IdeaForm({ v, t, codes, editing, onTried, onSaved, onCancel }: { v: V; t: Test; codes: Nominal[]; editing: Idea | null; onTried: (t: Test) => void; onSaved: () => Promise<void>; onCancel: () => void }) {
+function IdeaForm({ v, t, codes, onNominal, editing, onTried, onSaved, onCancel }: { v: V; t: Test; codes: Nominal[]; onNominal: (n: Nominal) => void; editing: Idea | null; onTried: (t: Test) => void; onSaved: () => Promise<void>; onCancel: () => void }) {
   const [f, setF] = useState<Form>(() => formOf(editing, v, t.dates, codes));
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,6 +117,7 @@ function IdeaForm({ v, t, codes, editing, onTried, onSaved, onCancel }: { v: V; 
           </label>
         )}
       </div>
+      {v.canEdit && <NewSageCode fits={c => Number(c) < 1000} range={SECTION_RANGE.investment} onAdded={n => { onNominal(n); set("nominalCode", n.code); }} />}
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" checked={f.vat} onChange={e => set("vat", e.target.checked)} /> VAT at 20% on top</label>
         {f.vat && <label className="flex items-center gap-2"><input type="checkbox" checked={f.vatBack} onChange={e => set("vatBack", e.target.checked)} /> VAT back with the next VAT quarter</label>}
@@ -169,7 +171,7 @@ function IdeaForm({ v, t, codes, editing, onTried, onSaved, onCancel }: { v: V; 
   );
 }
 
-export function PurchaseTests({ v, nominals, onChanged }: { v: V; nominals: Nominal[]; onChanged: () => Promise<void> }) {
+export function PurchaseTests({ v, nominals, onNominal, onChanged }: { v: V; nominals: Nominal[]; onNominal: (n: Nominal) => void; onChanged: () => Promise<void> }) {
   const [t, setT] = useState<Test | null>(null);
   const [tried, setTried] = useState(false);
   const [err, setErr] = useState("");
@@ -287,7 +289,7 @@ export function PurchaseTests({ v, nominals, onChanged }: { v: V; nominals: Nomi
         </table>
       </div>
 
-      <IdeaForm key={formKey} v={v} t={t} codes={codes} editing={editing}
+      <IdeaForm key={formKey} v={v} t={t} codes={codes} onNominal={onNominal} editing={editing}
         onTried={d => { setT(d); setTried(true); }}
         onSaved={async () => { setEditing(null); setFormKey(k => k + 1); await load(); }}
         onCancel={() => { setEditing(null); setFormKey(k => k + 1); if (tried) void load(); }} />

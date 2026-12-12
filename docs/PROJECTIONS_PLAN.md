@@ -108,3 +108,7 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 ## Extras: actual figures notes (13 Dec 2026)
 - lib/projectionsActualsCore.ts (pure): pastWeeks, splitByLines, actualsCompare, pastMonths, fromBank. lib/projectionsActuals.ts gathers: BankLine (GBP, the company and its parts, not ignored; coded via matched invoice lines, expense code or its own code) + InvoicePayment (payment/refund, not on credit notes) not covered by a bank line's paymentId. Bank balance: latest per company added up, taken as the start of its week.
 - GET versions/[id]/actuals (view-only allowed); "Actual so far" tab (app/finance/ProjectionsActuals.tsx). Read-only. Production expenses only count through the bank feed (they carry no company).
+
+## New Sage codes from inside Projections (13 Dec 2026, Toby: "it needs to allow me to do it on the import")
+- POST /api/finance/projections/nominal-codes { code, name } (projection editors): adds to the one NominalCode list; an existing code is returned as it is (a hidden one shown again); renaming/hiding stays on Sage 50 export › Nominal codes.
+- app/finance/ProjectionsSageCode.tsx NewSageCode: "+ New Sage code…" in each import line's picker (opens under the line, filled with the workbook's code and the line's name), under the line editor's code and in Purchase tests. Codes must suit the section (codeFits).

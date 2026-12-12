@@ -9,7 +9,7 @@
 // Stage 5 (13 Dec 2026): "What the Hub knows" (ProjectionsHub.tsx) under the grid, and which line took Hub figures.
 // Stage 6 (13 Dec 2026): the Purchase tests tab (ProjectionsIdeas.tsx).
 // Extras (13 Dec 2026): Download PDF (cash by month, P&L, balance sheet, weekly cash; no pay); the Actual so far
-// tab (ProjectionsActuals.tsx).
+// tab (ProjectionsActuals.tsx); "+ New Sage code" under the line's Sage code (ProjectionsSageCode.tsx).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
@@ -19,6 +19,7 @@ import { StaffPlan, type StaffPerson, type StaffPlanData } from "./ProjectionsSt
 import { HubFigures } from "./ProjectionsHub";
 import { PurchaseTests } from "./ProjectionsIdeas";
 import { ActualsView } from "./ProjectionsActuals";
+import { NewSageCode, SECTION_RANGE } from "./ProjectionsSageCode";
 
 type Every = "week" | "month" | "quarter" | "year";
 type StaffKind = "wages" | "ni" | "pension";
@@ -83,6 +84,8 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
   const [v, setV] = useState<Version | null>(null);
   const [err, setErr] = useState("");
   const [nominals, setNominals] = useState<Nominal[]>([]);
+  // a Sage code added from a picker joins the list straight away (and replaces one that was hidden)
+  const addNominal = useCallback((n: Nominal) => setNominals(list => [...list.filter(x => x.code !== n.code), n].sort((x, y) => x.code.localeCompare(y.code))), []);
   const [editing, setEditing] = useState<{ line: Line | null; section: Section } | null>(null);
   const [cellEdit, setCellEdit] = useState<{ line: number; week: number; value: string } | null>(null);
   const [tab, setTab] = useState<"cash" | "pl" | "bs" | "actual" | "tests">("cash");
@@ -217,7 +220,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
       {tab === "pl" && <PLView v={v} />}
       {tab === "bs" && <BSView v={v} onChanged={load} />}
       {tab === "actual" && <ActualsView v={v} dates={v.weeks} closing={v.grid.closing} />}
-      {tab === "tests" && <PurchaseTests v={v} nominals={nominals} onChanged={load} />}
+      {tab === "tests" && <PurchaseTests v={v} nominals={nominals} onNominal={addNominal} onChanged={load} />}
 
       {tab === "cash" && <>
       <div className="rounded-lg border overflow-auto max-h-[75vh]" style={card}>
@@ -313,7 +316,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
       <HubFigures v={v} onChanged={load} />
       <StaffPlan v={v} onChanged={load} />
       </>}
-      {editing && <LineEditor v={v} nominals={nominals} line={editing.line} section={editing.section} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await load(); }} />}
+      {editing && <LineEditor v={v} nominals={nominals} onNominal={addNominal} line={editing.line} section={editing.section} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await load(); }} />}
     </div>
   );
 }
@@ -352,7 +355,7 @@ function MoneyField({ label, value, disabled, onSave }: { label: string; value: 
   );
 }
 
-function LineEditor({ v, nominals, line, section, onClose, onDone }: { v: Version; nominals: Nominal[]; line: Line | null; section: Section; onClose: () => void; onDone: () => Promise<void> }) {
+function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: { v: Version; nominals: Nominal[]; onNominal: (n: Nominal) => void; line: Line | null; section: Section; onClose: () => void; onDone: () => Promise<void> }) {
   const rd = line?.ruleData;
   const [name, setName] = useState(line?.name ?? "");
   const [code, setCode] = useState(line?.nominalCode ?? "");
@@ -424,6 +427,7 @@ function LineEditor({ v, nominals, line, section, onClose, onDone }: { v: Versio
             {fits.map(n => <option key={n.code} value={n.code}>{n.code} {n.name}</option>)}
           </select>
         </label>
+        {v.canEdit && <NewSageCode fits={c => codeFits(section, c)} range={SECTION_RANGE[section] ?? "any code"} onAdded={n => { onNominal(n); setCode(n.code); }} />}
         {v.parts.length > 1 && (
           <label className="flex flex-col gap-1 text-xs" style={muted}>Part of the company
             <select className={inp} style={inpStyle} value={part} onChange={e => setPart(Number(e.target.value))}>

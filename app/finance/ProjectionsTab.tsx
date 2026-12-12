@@ -4,13 +4,15 @@
 // name; the workbook's own codes are older than Sage's), then it's saved as a new version. A version
 // shows its lines by Sage code and part of the company, and the staff plan (pay only with See salaries).
 // Stage 2 (13 Dec 2026): a version opens as the weekly cash grid (ProjectionsCash.tsx), and "Whole group"
-// adds up each company's newest version. Stage 7 (13 Dec 2026): Compare versions on each year (ProjectionsCompare.tsx). P&L, balance sheet and purchase tests come later (docs/PROJECTIONS_PLAN.md).
-import { useCallback, useEffect, useMemo, useState } from "react";
+// adds up each company's newest version. Stage 7 (13 Dec 2026): Compare versions on each year (ProjectionsCompare.tsx).
+// 13 Dec 2026: "+ New Sage code…" in each import line's picker (ProjectionsSageCode.tsx). P&L, balance sheet and purchase tests come later (docs/PROJECTIONS_PLAN.md).
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
-import { SECTION_LABELS, type Section } from "@/lib/projectionsCore";
+import { SECTION_LABELS, codeFits, type Section } from "@/lib/projectionsCore";
 import { GroupView, VersionView } from "./ProjectionsCash";
 import { CompareVersions } from "./ProjectionsCompare";
+import { NewSageCode, SECTION_RANGE } from "./ProjectionsSageCode";
 
 type Company = { id: number; name: string; label: string; parts: { id: number; name: string }[] };
 type VersionRow = { id: number; number: number; label: string; source: string | null; createdAt: string; by: string | null; lines: number; staff: number };
@@ -124,6 +126,7 @@ export default function ProjectionsTab() {
         <ImportPanel imp={imp} busy={busy} onCancel={() => setImp(null)} onSave={save}
           setChoice={(row, v) => setImp(s => s && { ...s, choices: { ...s.choices, [row]: v } })}
           setPart={(row, v) => setImp(s => s && { ...s, parts: { ...s.parts, [row]: v } })}
+          addNominal={n => setImp(s => s && { ...s, preview: { ...s.preview, nominals: [...s.preview.nominals.filter(x => x.code !== n.code), n].sort((x, y) => x.code.localeCompare(y.code)) } })}
           setCompany={id => void preview(imp.file, imp.preview.fileName, id, imp.choices, {})} />
       ) : (
         <>
@@ -169,13 +172,16 @@ export default function ProjectionsTab() {
   );
 }
 
-function ImportPanel({ imp, busy, onCancel, onSave, setChoice, setPart, setCompany }: {
+function ImportPanel({ imp, busy, onCancel, onSave, setChoice, setPart, setCompany, addNominal }: {
   imp: { preview: Preview; choices: Record<number, string>; parts: Record<number, number> }; busy: boolean; onCancel: () => void; onSave: () => void;
   setChoice: (row: number, v: string) => void; setPart: (row: number, v: number) => void; setCompany: (id: number) => void;
+  addNominal: (n: { code: string; name: string }) => void;
 }) {
   const p = imp.preview;
   const [onlyCheck, setOnlyCheck] = useState(true);
   const codeOf = (l: PLine) => imp.choices[l.row] ?? (l.skip ? "skip" : l.code ?? "");
+  // "+ New Sage code…" in a line's picker opens the form under that line
+  const [newFor, setNewFor] = useState<number | null>(null);
   const counts = useMemo(() => {
     let matched = 0, check = 0, need = 0;
     for (const l of p.lines) {
@@ -238,14 +244,16 @@ function ImportPanel({ imp, busy, onCancel, onSave, setChoice, setPart, setCompa
               const v = codeOf(l);
               const how = imp.choices[l.row] ? { text: imp.choices[l.row] === "skip" ? "Left out" : "Your choice", color: "var(--psg-muted)" } : HOW[l.suggestion.how];
               return (
-                <tr key={l.row} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                <Fragment key={l.row}>
+                <tr className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
                   <th scope="row" className="px-3 py-1.5 text-left font-normal text-white">{l.label}{l.workbookCode && <span className="ml-1 text-xs" style={muted}>({l.workbookCode} in the workbook)</span>}</th>
                   <td className="px-2 py-1.5 text-xs" style={muted}>{SECTION_LABELS[l.section]}</td>
                   <td className="px-2 py-1.5 text-right whitespace-nowrap">{whole(l.total)}</td>
                   <td className="px-2 py-1.5">
-                    <select aria-label={`Sage code for ${l.label}`} className={`${inp} max-w-[18rem]`} style={inpStyle} value={v} onChange={e => setChoice(l.row, e.target.value)}>
+                    <select aria-label={`Sage code for ${l.label}`} className={`${inp} max-w-[18rem]`} style={inpStyle} value={v} onChange={e => { if (e.target.value === "new") setNewFor(l.row); else setChoice(l.row, e.target.value); }}>
                       {!v && <option value="">Choose a Sage code…</option>}
                       <option value="skip">Leave this line out</option>
+                      <option value="new">+ New Sage code…</option>
                       {options}
                     </select>
                   </td>
@@ -258,6 +266,14 @@ function ImportPanel({ imp, busy, onCancel, onSave, setChoice, setPart, setCompa
                   )}
                   <td className="px-3 py-1.5 text-xs" style={{ color: how.color }}>{how.text}</td>
                 </tr>
+                {newFor === l.row && (
+                  <tr><td colSpan={6} className="px-3 pb-2">
+                    <NewSageCode startOpen fits={c => codeFits(l.section, c)} range={SECTION_RANGE[l.section] ?? "any code"}
+                      initialCode={l.workbookCode && /^\d{4,8}$/.test(l.workbookCode) && !p.nominals.some(n => n.code === l.workbookCode) ? l.workbookCode : ""} initialName={l.label}
+                      onCancel={() => setNewFor(null)} onAdded={n => { addNominal(n); setChoice(l.row, n.code); setNewFor(null); }} />
+                  </td></tr>
+                )}
+                </Fragment>
               );
             })}
             {!shown.length && <tr><td colSpan={6} className="px-3 py-4 text-sm" style={muted}>Nothing left to check. Untick &ldquo;Only lines to check&rdquo; to see every line.</td></tr>}

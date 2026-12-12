@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-new-sage-code",
+  "shippedAt": "2026-12-13T22:30:00Z",
+  "area": "business",
+  "title": "Projections: add a Sage code as you go",
+  "summary": "When importing a projections workbook, adding a line or testing a purchase, choose + New Sage code to put a code that isn't on the list yet onto the Hub's Sage list and use it straight away."
+ },
+ {
   "key": "projections-actuals",
   "shippedAt": "2026-12-13T21:00:00Z",
   "area": "business",

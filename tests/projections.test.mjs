@@ -321,6 +321,25 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     ok(pv.staff.count === 2 && pv.staff.oldRate === 1 && !JSON.stringify(pv).includes("31234"), "staff counted, old NI spotted, and no pay sent back");
     ok((await imp(a, { file: Buffer.from("not a workbook").toString("base64") })).status === 400, "a file that isn't a workbook is turned away");
 
+    // ── A new Sage code from inside Projections (the import's "+ New Sage code…") ──
+    {
+      const NC = "/api/finance/projections/nominal-codes";
+      const add = (who, body) => who(NC, { method: "POST", body: JSON.stringify(body) });
+      await db.nominalCode.deleteMany({ where: { code: "8987" } });
+      ok((await add(view, { code: "8987", name: "ZZ Example new code" })).status === 403 && (await add(f, { code: "8987", name: "ZZ" })).status === 403, "view-only and freelancers can't add a Sage code");
+      ok((await add(pj, { code: "89A7", name: "ZZ" })).status === 400 && (await add(pj, { code: "8987", name: " " })).status === 400, "a code is 4 to 8 numbers, with a name");
+      r = await add(pj, { code: "8987", name: "ZZ Example new code" });
+      const nc = await json(r);
+      ok(r.status === 200 && nc.code === "8987" && nc.existed === false && (await json(await a("/api/finance/nominal-codes"))).codes.some(c => c.code === "8987"), "someone who can edit projections adds a code to the Hub's one Sage list");
+      await db.nominalCode.update({ where: { code: "8987" }, data: { active: false } });
+      r = await add(pj, { code: "8987", name: "anything" });
+      const ex = await json(r);
+      ok(ex.existed === true && ex.name === "ZZ Example new code" && (await db.nominalCode.findUnique({ where: { code: "8987" } })).active === true, "a code already there is given back as it is (a hidden one shown again)");
+      const pvNew = await json(await imp(pj, { choices: { [String(pl("ZZ Mystery cost").row)]: "8987" } }));
+      ok(pvNew.lines.find(x => x.label === "ZZ Mystery cost").code === "8987" && pvNew.nominals.some(n => n.code === "8987"), "the import takes the new code for a line");
+      await db.nominalCode.deleteMany({ where: { code: "8987" } });
+    }
+
     // ── Import ───────────────────────────────────────────────────────────────
     r = await imp(a, { apply: true });
     ok(r.status === 400 && (await json(r)).error.includes("ZZ Mystery cost"), "can't import while a line has no Sage code");
@@ -687,6 +706,7 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     await db.opportunity.deleteMany({ where: { id: { in: made.deals } } }).catch(() => {});
     // put the remembered codes back as they were
     await db.projectionCodeMatch.deleteMany({ where: { key: { in: made.keys.filter(k => !made.keysBefore.has(k)) } } }).catch(() => {});
+    await db.nominalCode.deleteMany({ where: { code: "8987" } }).catch(() => {});
     for (const [key, nominalCode] of made.keysBefore) await db.projectionCodeMatch.update({ where: { key }, data: { nominalCode } }).catch(() => {});
     for (const id of made.entities) await db.entity.delete({ where: { id } }).catch(() => {});
   }

@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-staff-plan",
+  "shippedAt": "2026-12-13T12:00:00Z",
+  "area": "business",
+  "title": "Projections: the staff plan works out NI and pension",
+  "summary": "In Finance › Projections, the staff plan now works out employer NI (15% over £5,000) and pension (3.5%), takes off the Employment Allowance for companies that claim it, and can feed the wages, NI and pension lines in the weekly cash. Add people, change months and pay, or type someone's own NI or pension. Pay needs the See salaries tick; everyone else sees the totals."
+ },
+ {
   "key": "pm-contract-read",
   "shippedAt": "2026-12-16T21:00:00Z",
   "area": "business",

@@ -45,8 +45,8 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 ## Stages
 1. **Data + import** (built + pushed 2ae0533c, 13 Dec 2026) — tables (projection, version, line, weekly amounts, notes, staff rows), Projections + See salaries ticks, workbook importer (upload .xlsx, preview, import), tests with ZZ Example data.
 2. **Projections tab: cash view** (built + pushed fc9a3afd, 13 Dec 2026) — company + year + version pickers, weekly grid grouped like the workbook, edit cells/lines, line rules (repeat, % of), opening balance, VAT quarters, group view.
-3. **P&L + balance sheet views** (built 13 Dec 2026) — monthly P&L from weeks, balance sheet year-end, export to Excel/PDF.
-4. **Staff plan** — roles, company, pay, NI, pension, start/leave months → wages/NI/pension lines; salaries hidden without the tick.
+3. **P&L + balance sheet views** (built + pushed 4ddc2b8b, 13 Dec 2026) — monthly P&L from weeks, balance sheet year-end, export to Excel/PDF.
+4. **Staff plan** (built 13 Dec 2026) — roles, company, pay, NI, pension, start/leave months → wages/NI/pension lines; salaries hidden without the tick.
 5. **Hub figures offered** — per line, what the Hub knows for the same weeks, "Use these"; real Wise balance as opening.
 6. **Purchase tests** — saved ideas + quick test, four ways to pay, VAT back, optional depreciation, compare chart/table, lowest-point warning.
 7. **Versions compare + help + What's new** (help/notes also added per stage).
@@ -63,3 +63,10 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - Year-end stock/debtors/creditors typed → change through the P&L (posted in March). Depreciation off by default (straight line N years from month bought + a year's figure on assets held at the start). CT estimate: 19/25% + marginal relief, limits ÷ (1 + associated companies; default = other Hub companies), depreciation added back, AIA (default on) takes purchases off in full; no loss relief.
 - Monthly repeats changed to "first week of the month (its Thursday in the month)" so cash and P&L agree.
 - Excel download: Cashflow, P&L, Balance sheet sheets (no pay). PDF not built (browser print works).
+
+## Stage 4 notes (13 Dec 2026)
+- Staff rows: role, name, employer (any Hub company or part), months paid (Apr–Mar), salary, director, own yearly NI / pension. Pay = salary ÷ 12 in paid months. NI: rate × (month's pay − threshold ÷ 12), directors on the year's running total (annual method). Pension: rate × pay. Rates per company-year on Projection.staffRates (defaults 15%, £5,000, 3.5%, £10,500); Employment Allowance tick Projection.eaClaim (default on), used from April until gone.
+- Counted = employer is the projection's company or one of its parts (or blank); others greyed out.
+- Line rule "staff" {kind wages|ni|pension, who all|part, later}: paid in the month's last week (Thursday rule); "later" (NI/pension only) = week holding the 22nd of the next month (March's falls outside the year). NI lines share the allowance in proportion to their NI. "Link lines" guesses wages/NI/pension lines by name.
+- Editing people needs edit access + See salaries; others see roles, months and the company's monthly totals only. No pay in the Excel file.
+- Not built: pay rises part-way through the year (add a second row from the month of the rise for now).

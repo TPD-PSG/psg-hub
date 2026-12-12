@@ -148,7 +148,19 @@ Stock, money owed to us and money we owe carry on from the start unless you type
 
 **Download Excel** saves the version as a workbook with the weekly cash, the P&L and the balance sheet (no pay).
 
-If a staff row's NI was worked out on the rate from before April 2025, the import tells you how many: NI and pension will be worked out again on today's rates in the staff plan.
+**Staff plan:** under the weekly cash. Each person has a role, a name (or "New post"), who employs them, the months they're paid (April to March: click a month to switch it) and a yearly salary, paid as a twelfth each month. The Hub works out the rest:
+- **employer NI**: 15% of pay above £5,000 a year, a month at a time (above £5,000 ÷ 12). Directors are worked out on the year's running total, as payroll does.
+- **pension**: 3.5% of the whole salary.
+- type a yearly NI or pension figure for someone to use theirs instead (clear it to go back).
+- **Employment Allowance** (£10,500) comes off the company's NI from April until it's used, if the company claims it (tick). HMRC usually allows only one claim across connected companies, so check with the accountant.
+
+The rates are kept for each company and year, shared by every version: check them each April. Someone employed by another company is shown greyed out and not counted (their own company's projection counts them); Rental/Crew and PSG Apps staff count in Production Solutions Group.
+
+To put the staff plan into the cash, use **Put the staff plan into the cash**: choose the wages, NI and pension lines (the Hub guesses them by name) and press **Work these out from the staff plan**. Their typed figures are replaced, so save as a new version first to keep them. You can also set any line to **From the staff plan** in the line editor. Wages are paid in each month's last week. NI and pension go with the wages, or the month after in the week holding the 22nd (then March's falls into next year). For Production Solutions Group, a line can cover everyone, or only the people its part employs.
+
+Changing people and pay needs the **See salaries** tick as well as edit access. Without it you see roles and months, and the company's monthly totals (wages, NI, allowance, pension), but no one's pay.
+
+If a staff row's NI was worked out on the rate from before April 2025, the import tells you how many: NI and pension are worked out again on today's rates in the staff plan.
 
 ## VAT summary
 

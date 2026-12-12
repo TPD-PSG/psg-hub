@@ -5,17 +5,20 @@
 // works out each quarter's VAT (paid a month and 7 days after the quarter) and when the quarters end.
 // "Save as new version" keeps the old one as it was. GroupView adds the companies' newest versions up.
 // Stage 3 (13 Dec 2026): tabs for the monthly P&L and the balance sheet (ProjectionsAccounts.tsx), and Download Excel.
+// Stage 4 (13 Dec 2026): the staff plan (ProjectionsStaff.tsx) and lines "from the staff plan".
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { SECTIONS, SECTION_LABELS, codeFits, type Section } from "@/lib/projectionsCore";
 import { BSView, PLView, type BS, type PL, type PLSettings } from "./ProjectionsAccounts";
+import { StaffPlan, type StaffPerson, type StaffPlanData } from "./ProjectionsStaff";
 
 type Every = "week" | "month" | "quarter" | "year";
-type RuleData = { amount: number; every: Every; from: number; to: number | null } | { of: number[]; pct: number; exVat: boolean } | null;
+type StaffKind = "wages" | "ni" | "pension";
+type RuleData = { amount: number; every: Every; from: number; to: number | null } | { of: number[]; pct: number; exVat: boolean } | { kind: StaffKind; who: "all" | "part"; later: boolean } | null;
 type Line = {
   id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null;
-  vat: boolean; rule: "typed" | "repeat" | "percent"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
+  vat: boolean; rule: "typed" | "repeat" | "percent" | "staff"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
 };
 type Quarter = { end: string; due: string; owed: number; week: number | null };
 type Version = {
@@ -26,7 +29,7 @@ type Version = {
     sections: { section: Section; amounts: number[]; total: number }[]; vat: { amounts: number[]; total: number; quarters: Quarter[]; later: number } | null;
     moneyIn: number[]; moneyOut: number[]; net: number[]; opening: number[]; closing: number[]; lowest: { week: number; amount: number }; yearEnd: number;
   };
-  staff: { id: number; role: string; name: string | null; company: string | null; director: boolean; months: boolean[]; salary: number | null }[];
+  staff: StaffPerson[]; staffPlan: StaffPlanData;
   seeSalaries: boolean; canEdit: boolean;
   pl: { all: PL; parts: Record<string, PL> }; bs: BS; plSettings: PLSettings; nominalNames: Record<string, string>;
   yearWeeks: { count: number; left: number; lastWeek: string | null };
@@ -47,7 +50,7 @@ const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-G
 const monthOf = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" });
 const STAGGERS = [{ v: 3, t: "Mar, Jun, Sep, Dec" }, { v: 1, t: "Jan, Apr, Jul, Oct" }, { v: 2, t: "Feb, May, Aug, Nov" }];
 const EVERY_TEXT: Record<Every, string> = { week: "every week", month: "every month", quarter: "every quarter", year: "once" };
-const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
+const STAFF_TEXT: Record<StaffKind, string> = { wages: "Wages", ni: "Employer NI", pension: "Pension" };
 
 async function send(url: string, method: string, body?: unknown): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
   const r = await fetch(url, { method, body: body === undefined ? undefined : JSON.stringify(body) }).catch(() => null);
@@ -61,6 +64,10 @@ function ruleText(l: Line, lines: Line[]) {
     const d = l.ruleData;
     const names = d.of.map(id => lines.find(x => x.id === id)?.name).filter(Boolean);
     return `${d.pct}% of ${names.length > 1 ? `${names.length} lines` : names[0] ?? "a line"}${d.exVat ? " (ex VAT)" : ""}`;
+  }
+  if (l.rule === "staff" && l.ruleData && "kind" in l.ruleData) {
+    const d = l.ruleData;
+    return `${STAFF_TEXT[d.kind]} from the staff plan${d.who === "part" ? ` (${l.part?.name ?? "this part"} only)` : ""}${d.later ? ", the month after" : ""}`;
   }
   return null;
 }
@@ -293,9 +300,9 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
       </div>
       {edit && <p className="text-xs" style={muted}>Click a week to change it (Enter or Tab moves on, Esc cancels). Blue figures come from the line&apos;s rule: click the line&apos;s name to change it.</p>}
 
+      <StaffPlan v={v} onChanged={load} />
       </>}
       {editing && <LineEditor v={v} nominals={nominals} line={editing.line} section={editing.section} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await load(); }} />}
-      <StaffPlan v={v} />
     </div>
   );
 }
@@ -348,6 +355,9 @@ function LineEditor({ v, nominals, line, section, onClose, onDone }: { v: Versio
   const [pct, setPct] = useState(rd && "pct" in rd ? String(rd.pct) : "");
   const [of, setOf] = useState<number[]>(rd && "of" in rd ? rd.of : []);
   const [exVat, setExVat] = useState(rd && "exVat" in rd ? rd.exVat : true);
+  const [kind, setKind] = useState<StaffKind>(rd && "kind" in rd ? rd.kind : "wages");
+  const [who, setWho] = useState<"all" | "part">(rd && "who" in rd ? rd.who : "all");
+  const [later, setLater] = useState(rd && "later" in rd ? rd.later : false);
   const [fill, setFill] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -356,7 +366,8 @@ function LineEditor({ v, nominals, line, section, onClose, onDone }: { v: Versio
 
   const ruleBody = () => rule === "repeat"
     ? { rule, data: { amount: Number(amount), every, from, to } }
-    : rule === "percent" ? { rule, data: { of, pct: Number(pct), exVat } } : { rule: "typed" };
+    : rule === "percent" ? { rule, data: { of, pct: Number(pct), exVat } }
+    : rule === "staff" ? { rule, data: { kind, who, later: kind !== "wages" && later } } : { rule: "typed" };
 
   const save = async () => {
     setBusy(true); setErr("");
@@ -413,7 +424,7 @@ function LineEditor({ v, nominals, line, section, onClose, onDone }: { v: Versio
 
         <fieldset className="space-y-2">
           <legend className="text-xs mb-1" style={muted}>How it&apos;s worked out</legend>
-          {([["typed", "Typed week by week"], ["repeat", "The same amount repeating"], ["percent", "A percentage of other lines"]] as const).map(([k, t]) => (
+          {([["typed", "Typed week by week"], ["repeat", "The same amount repeating"], ["percent", "A percentage of other lines"], ["staff", "From the staff plan (wages, NI or pension)"]] as const).map(([k, t]) => (
             <label key={k} className="flex items-center gap-2 text-sm"><input type="radio" name="rule" checked={rule === k} onChange={() => setRule(k)} /> {t}</label>
           ))}
         </fieldset>
@@ -471,6 +482,24 @@ function LineEditor({ v, nominals, line, section, onClose, onDone }: { v: Versio
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={exVat} onChange={e => setExVat(e.target.checked)} /> Take the VAT off first (÷ 1.2) for lines that include VAT</label>
           </div>
         )}
+        {rule === "staff" && (
+          <div className="space-y-2">
+            <label className="flex flex-col gap-1 text-xs" style={muted}>Which
+              <select className={inp} style={inpStyle} value={kind} onChange={e => setKind(e.target.value as StaffKind)}>
+                <option value="wages">Wages</option><option value="ni">Employer NI (less the Employment Allowance)</option><option value="pension">Pension</option>
+              </select>
+            </label>
+            {v.parts.length > 1 && (
+              <fieldset className="space-y-1">
+                <legend className="text-xs" style={muted}>Whose</legend>
+                <label className="flex items-center gap-2 text-sm"><input type="radio" name="who" checked={who === "all"} onChange={() => setWho("all")} /> Everyone {v.company} employs</label>
+                <label className="flex items-center gap-2 text-sm"><input type="radio" name="who" checked={who === "part"} onChange={() => setWho("part")} /> Only people employed by {v.parts.find(p => p.id === part)?.name ?? "this line's part"}</label>
+              </fieldset>
+            )}
+            {kind !== "wages" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={later} onChange={e => setLater(e.target.checked)} /> Paid the month after (by the 22nd), not with the wages</label>}
+            <p className="text-xs" style={muted}>Wages are paid in each month&apos;s last week. Set people, pay and rates in the staff plan below the grid.</p>
+          </div>
+        )}
         {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
         <div className="flex flex-wrap gap-2 justify-between pt-1">
           <div className="flex gap-2">
@@ -480,36 +509,6 @@ function LineEditor({ v, nominals, line, section, onClose, onDone }: { v: Versio
           {line && <button type="button" onClick={() => void del()} className={`${btn} text-red-400`}>Delete the line</button>}
         </div>
       </div>
-    </div>
-  );
-}
-
-function StaffPlan({ v }: { v: Version }) {
-  if (!v.staff.length) return null;
-  const paidText = (m: boolean[]) => { const n = m.filter(Boolean).length; if (!n) return "Not this year"; if (n === 12) return "All year"; const f = m.indexOf(true), l = m.lastIndexOf(true); return n === l - f + 1 ? `${MONTHS[f]}–${MONTHS[l]}` : `${n} months`; };
-  return (
-    <div className="rounded-lg border overflow-x-auto" style={card}>
-      <table className="w-full text-sm">
-        <caption className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide" style={muted}>Staff plan</caption>
-        <thead><tr className="text-xs text-left" style={muted}>
-          <th scope="col" className="px-4 py-1.5 font-medium">Role</th><th scope="col" className="px-2 py-1.5 font-medium">Name</th>
-          <th scope="col" className="px-2 py-1.5 font-medium">Company</th><th scope="col" className="px-2 py-1.5 font-medium">Paid</th>
-          <th scope="col" className="px-4 py-1.5 font-medium text-right">Salary</th>
-        </tr></thead>
-        <tbody>
-          {v.staff.map(s => (
-            <tr key={s.id} className="border-t" style={border}>
-              <th scope="row" className="px-4 py-1.5 text-left font-normal text-white">{s.role}{s.director && <span className="ml-1 text-xs" style={muted}>· director</span>}</th>
-              <td className="px-2 py-1.5" style={muted}>{s.name ?? "–"}</td>
-              <td className="px-2 py-1.5" style={muted}>{s.company ?? "–"}</td>
-              <td className="px-2 py-1.5" style={muted}>{paidText(s.months)}</td>
-              <td className="px-4 py-1.5 text-right">{s.salary == null ? <span style={muted} aria-label="Hidden">•••••</span> : whole(s.salary)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!v.seeSalaries && <p className="px-4 py-2 text-xs" style={muted}>Pay is hidden: it needs the See salaries tick (Admin › Users).</p>}
-      <p className="px-4 py-2 text-xs" style={muted}>The staff plan becomes its own wages, NI and pension lines in a later stage.</p>
     </div>
   );
 }

@@ -20,3 +20,48 @@ export async function checkPart(entityId: number, raw: unknown): Promise<{ part:
   if (!parts.some(p => p.id === id)) return { error: "Choose a part of this company" };
   return { part: id };
 }
+
+// ── stage 4 (13 Dec 2026): checking a staff plan row sent from the page ──
+export type StaffData = { role?: string; name?: string | null; entityId?: number | null; company?: string | null; office?: string | null; salary?: number; director?: boolean; months?: string; niOverride?: number | null; pensionOverride?: number | null };
+
+/** `full` = adding (role and salary needed). Employers can be any company or part in the Hub. */
+export async function checkStaff(b: Record<string, unknown>, full: boolean): Promise<{ data: StaffData } | { error: string }> {
+  const data: StaffData = {};
+  const pay = (v: unknown) => { const n = Number(v); return v !== null && v !== "" && Number.isFinite(n) && n >= 0 && n <= 1e7 ? Math.round(n * 100) / 100 : null; };
+  if (full || b.role !== undefined) {
+    const role = String(b.role ?? "").trim().slice(0, 200);
+    if (!role) return { error: "Give the role" };
+    data.role = role;
+  }
+  if (b.name !== undefined) data.name = String(b.name ?? "").trim().slice(0, 200) || null;
+  if (b.office !== undefined) data.office = String(b.office ?? "").trim().slice(0, 200) || null;
+  if (full || b.salary !== undefined) {
+    const n = pay(b.salary);
+    if (n == null) return { error: "Give the yearly salary as £0 or more" };
+    data.salary = n;
+  }
+  if (b.director !== undefined) data.director = b.director === true;
+  if (b.months !== undefined) {
+    if (!Array.isArray(b.months) || b.months.length !== 12 || b.months.some(m => typeof m !== "boolean")) return { error: "Tick the months they're paid (April to March)" };
+    data.months = JSON.stringify(b.months);
+  } else if (full) data.months = JSON.stringify(Array(12).fill(true));
+  for (const k of ["niOverride", "pensionOverride"] as const) {
+    if (b[k] === undefined) continue;
+    if (b[k] === null || b[k] === "") { data[k] = null; continue; }
+    const n = pay(b[k]);
+    if (n == null) return { error: k === "niOverride" ? "Give their NI for the year as £0 or more (or leave it blank to work it out)" : "Give their pension for the year as £0 or more (or leave it blank to work it out)" };
+    data[k] = n;
+  }
+  if (b.entityId !== undefined) {
+    if (b.entityId === null || b.entityId === "") data.entityId = null;
+    else {
+      const id = Number(b.entityId);
+      const all = (await projectionCompanies()).flatMap(c => c.parts.map(p => ({ id: p.id, name: p.name })));
+      const e = all.find(p => p.id === id);
+      if (!e) return { error: "Choose the company that employs them" };
+      data.entityId = id;
+      data.company = e.name;
+    }
+  }
+  return { data };
+}

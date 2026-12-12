@@ -4,7 +4,10 @@
 // include VAT where the line is marked so. When the Hub works out VAT, each quarter's VAT (20/120 of
 // VAT-able money in, less the same of money out) is paid one month and seven days after the quarter ends,
 // and typed VAT lines (Sage 2202) are left out so it isn't counted twice.
+// Stage 4 (13 Dec 2026): a line can also come "from the staff plan" (wages, NI or pension): the caller
+// passes a function giving those weekly figures (projectionsStaff.ts works them out).
 import type { Section } from "@/lib/projectionsCore";
+import { STAFF_KINDS, type StaffKind, type StaffRule } from "./projectionsStaff.ts";
 
 // the same order as projectionsCore's SECTIONS (kept here so this file loads on its own in tests)
 const SECTIONS: Section[] = ["income", "other_in", "investment", "tax", "debt", "cost_of_sales", "overhead"];
@@ -15,9 +18,11 @@ export const EVERY = ["week", "month", "quarter", "year"] as const;
 export type Every = (typeof EVERY)[number];
 export type RepeatRule = { amount: number; every: Every; from: number; to: number | null };
 export type PercentRule = { of: number[]; pct: number; exVat: boolean };
-export type Rule = { rule: "typed"; data: null } | { rule: "repeat"; data: RepeatRule } | { rule: "percent"; data: PercentRule };
+export type Rule = { rule: "typed"; data: null } | { rule: "repeat"; data: RepeatRule } | { rule: "percent"; data: PercentRule } | { rule: "staff"; data: StaffRule };
+/** Weekly figures for a line from the staff plan (given the line, for its part). */
+export type StaffWeeks = (line: CashLine, rule: StaffRule) => number[];
 
-export type CashLine = { id: number; section: Section; dir: "in" | "out"; nominalCode: string; vat: boolean; rule: string; ruleData: string | null; amounts: number[] };
+export type CashLine = { id: number; section: Section; dir: "in" | "out"; nominalCode: string; vat: boolean; rule: string; ruleData: string | null; amounts: number[]; partEntityId?: number | null };
 export type CashSettings = { firstWeek: string; weeks: number; openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number };
 export type VatQuarter = { end: string; due: string; owed: number; week: number | null };
 export type Grid = {
@@ -46,6 +51,9 @@ export function parseRule(rule: string, ruleData: string | null): Rule {
   if (rule === "percent" && Array.isArray(d.of)) {
     return { rule: "percent", data: { of: (d.of as unknown[]).map(Number).filter(n => Number.isInteger(n) && n > 0), pct: num(d.pct), exVat: d.exVat !== false } };
   }
+  if (rule === "staff" && STAFF_KINDS.includes(d.kind as StaffKind)) {
+    return { rule: "staff", data: { kind: d.kind as StaffKind, who: d.who === "part" ? "part" : "all", later: d.later === true } };
+  }
   return { rule: "typed", data: null };
 }
 
@@ -69,6 +77,10 @@ export function checkRule(raw: { rule?: unknown; data?: unknown }, weeks: number
     if (selfId != null && of.includes(selfId)) return { error: "A line can't be a percentage of itself" };
     if (!Number.isFinite(pct) || pct < 0 || pct > 1000) return { error: "Give a percentage between 0 and 1000" };
     return { rule: "percent", ruleData: JSON.stringify({ of, pct, exVat: d.exVat !== false }) };
+  }
+  if (raw.rule === "staff") {
+    if (!STAFF_KINDS.includes(d.kind as StaffKind)) return { error: "Choose wages, NI or pension from the staff plan" };
+    return { rule: "staff", ruleData: JSON.stringify({ kind: d.kind, who: d.who === "part" ? "part" : "all", later: d.kind !== "wages" && d.later === true }) };
   }
   return { error: "Choose how the line is worked out" };
 }
@@ -94,7 +106,7 @@ export function repeatAmounts(r: RepeatRule, dates: string[]): number[] {
 }
 
 /** Every line's weekly amounts, with rules applied (percentages of percentages work; a loop counts as 0). */
-export function lineAmounts(lines: CashLine[], dates: string[]): Map<number, number[]> {
+export function lineAmounts(lines: CashLine[], dates: string[], staff?: StaffWeeks): Map<number, number[]> {
   const byId = new Map(lines.map(l => [l.id, l]));
   const done = new Map<number, number[]>();
   const busy = new Set<number>();
@@ -108,6 +120,7 @@ export function lineAmounts(lines: CashLine[], dates: string[]): Map<number, num
     const r = parseRule(l.rule, l.ruleData);
     let a: number[];
     if (r.rule === "repeat") a = repeatAmounts(r.data, dates);
+    else if (r.rule === "staff") a = staff ? staff(l, r.data).map(p2) : zero();
     else if (r.rule === "percent") {
       a = zero();
       for (const src of r.data.of) {
@@ -165,9 +178,9 @@ export function vatPayments(lines: CashLine[], amounts: Map<number, number[]>, s
 }
 
 /** The whole weekly picture for a version. */
-export function cashGrid(s: CashSettings, lines: CashLine[]): Grid {
+export function cashGrid(s: CashSettings, lines: CashLine[], staff?: StaffWeeks): Grid {
   const dates = weekDates(s.firstWeek, s.weeks);
-  const amounts = lineAmounts(lines, dates);
+  const amounts = lineAmounts(lines, dates, staff);
   const replaced = (l: CashLine) => s.vatWorked && l.section === "tax" && l.nominalCode === VAT_CODE;
   const vat = s.vatWorked ? vatPayments(lines, amounts, s, dates) : null;
   const zero = () => dates.map(() => 0);

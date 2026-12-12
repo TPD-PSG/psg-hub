@@ -5,14 +5,18 @@
 // Stage 3 (13 Dec 2026): GET also sends the monthly P&L (whole company and each part) and the balance sheet;
 // PATCH also takes depreciation, the Annual Investment Allowance, year-end stock / debtors / creditors, and —
 // for the company's year — last year end's figures and the number of associated companies.
+// Stage 4 (13 Dec 2026): GET also sends the staff plan's worked-out wages, NI (less Employment Allowance)
+// and pension — each person's only with See salaries, the company's monthly totals to everyone; PATCH also
+// takes the year's staff rates and whether the company claims the Employment Allowance.
 // DELETE removes the version (and the year's projection when it was the last one).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { nominalList } from "@/lib/nominalCodes";
 import { projectionCompanies } from "@/lib/projectionsData";
-import { accountsOf, gridOf, loadVersion, parseArr, ruleOf } from "@/lib/projectionsVersion";
+import { accountsOf, gridOf, loadVersion, parseArr, ruleOf, staffCalcOf } from "@/lib/projectionsVersion";
 import { TYPED_GROUPS } from "@/lib/projectionsPL";
+import { guessStaffLines, ratesOf } from "@/lib/projectionsStaff";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -30,7 +34,9 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     prisma.projectionVersion.findFirst({ where: { projectionId: v.projectionId }, orderBy: { number: "desc" }, select: { id: true } }),
   ]);
   const names = new Map(nominals.map(n => [n.code, n.name]));
-  const grid = gridOf(v);
+  const calc = staffCalcOf(v);
+  const grid = gridOf(v, calc);
+  const people = new Map(calc.people.map(p => [p.id, p]));
   const accounts = await accountsOf(v, grid);
   const byLine = new Map(grid.lines.map(l => [l.id, l]));
   return NextResponse.json({
@@ -52,7 +58,20 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     grid: { sections: grid.sections, vat: grid.vat, moneyIn: grid.moneyIn, moneyOut: grid.moneyOut, net: grid.net, opening: grid.opening, closing: grid.closing, lowest: grid.lowest, yearEnd: grid.yearEnd },
     pl: accounts.pl, bs: accounts.bs, plSettings: accounts.plSettings, yearWeeks: accounts.yearWeeks, nominalNames: Object.fromEntries(names),
     seeSalaries: who.seeSalaries, canEdit: who.canEdit,
-    staff: v.staff.map(s => ({ id: s.id, role: s.role, name: s.name, company: s.company, office: s.office, director: s.director, months: parseArr<boolean>(s.months, []), salary: who.seeSalaries ? s.salary : null })),
+    staff: v.staff.map(s => {
+      const p = people.get(s.id)!;
+      return {
+        id: s.id, role: s.role, name: s.name, company: s.company, entityId: s.entityId, office: s.office, director: s.director, months: parseArr<boolean>(s.months, []), counted: p.counted,
+        salary: who.seeSalaries ? s.salary : null, niOverride: who.seeSalaries ? s.niOverride : null, pensionOverride: who.seeSalaries ? s.pensionOverride : null,
+        worked: who.seeSalaries ? p.totals : null,
+      };
+    }),
+    staffPlan: {
+      rates: calc.rates, eaClaim: calc.eaClaim, months: calc.months, totals: calc.totals,
+      employers: companies.flatMap(c => c.parts.map(p => ({ id: p.id, name: p.name, company: c.id }))),
+      linked: v.lines.filter(l => ruleOf(l).rule === "staff").map(l => l.id),
+      guess: guessStaffLines(v.lines),
+    },
   });
 }
 
@@ -64,7 +83,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!v) return gone();
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const data: { label?: string; openingBalance?: number; openingVat?: number; vatWorked?: boolean; depYears?: number; depOpening?: number; aia?: boolean; yearEndTyped?: string } = {};
-  const proj: { vatStagger?: number; associated?: number | null; startBalances?: string; startSource?: string } = {};
+  const proj: { vatStagger?: number; associated?: number | null; startBalances?: string; startSource?: string; staffRates?: string; eaClaim?: boolean } = {};
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   const money = (x: unknown) => { const n = Number(x); return x !== null && x !== "" && Number.isFinite(n) && Math.abs(n) <= 1e10 ? Math.round(n * 100) / 100 : null; };
   if (b.label !== undefined) {
@@ -128,6 +147,20 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     proj.startBalances = JSON.stringify(out);
     proj.startSource = "Typed in";
   }
+  if (b.staffRates !== undefined) {
+    const raw = (b.staffRates && typeof b.staffRates === "object" ? b.staffRates : {}) as Record<string, unknown>;
+    const had = await prisma.projection.findUnique({ where: { id: v.projectionId }, select: { staffRates: true } });
+    const out = ratesOf(had?.staffRates);
+    const limits = { niRate: [0, 50, "Give the employer NI rate as a percentage (0 to 50)"], niThreshold: [0, 1e6, "Give the NI threshold as £0 or more a year"], pensionRate: [0, 50, "Give the pension rate as a percentage (0 to 50)"], ea: [0, 1e6, "Give the Employment Allowance as £0 or more"] } as const;
+    for (const k of Object.keys(limits) as (keyof typeof limits)[]) {
+      if (raw[k] === undefined) continue;
+      const n = Number(raw[k]);
+      if (raw[k] === null || raw[k] === "" || !Number.isFinite(n) || n < limits[k][0] || n > limits[k][1]) return bad(limits[k][2]);
+      out[k] = Math.round(n * 100) / 100;
+    }
+    proj.staffRates = JSON.stringify(out);
+  }
+  if (b.eaClaim !== undefined) proj.eaClaim = b.eaClaim === true;
   await prisma.$transaction([
     prisma.projectionVersion.update({ where: { id: v.id }, data }),
     ...(Object.keys(proj).length ? [prisma.projection.update({ where: { id: v.projectionId }, data: proj })] : []),

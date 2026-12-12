@@ -1,7 +1,8 @@
 // Finance › Projections stage 2 (13 Dec 2026): loading a version with its worked-out weekly cash, and the
 // checks shared by the editing routes.
 import { prisma } from "@/lib/prisma";
-import { cashGrid, parseRule, type CashLine } from "@/lib/projectionsCash";
+import { cashGrid, parseRule, weekDates, type CashLine, type StaffWeeks } from "@/lib/projectionsCash";
+import { ratesOf, staffCalc, staffWeekly, type StaffRow } from "@/lib/projectionsStaff";
 import type { Section } from "@/lib/projectionsCore";
 import { projectionCompanies } from "@/lib/projectionsData";
 import { TYPED_GROUPS, balanceSheet, profitAndLoss, weeksInYear, type PLLine, type PLSettings, type Start, type YearEndTyped } from "@/lib/projectionsPL";
@@ -10,27 +11,53 @@ export const parseArr = <T,>(s: string, fallback: T[]): T[] => { try { const v =
 export const positiveId = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
 
 export async function loadVersion(id: number) {
-  return prisma.projectionVersion.findUnique({
+  const v = await prisma.projectionVersion.findUnique({
     where: { id },
     include: {
-      projection: { select: { id: true, entityId: true, yearEnd: true, vatStagger: true, startBalances: true, startSource: true, associated: true, entity: { select: { name: true } } } },
+      projection: { select: { id: true, entityId: true, yearEnd: true, vatStagger: true, startBalances: true, startSource: true, associated: true, staffRates: true, eaClaim: true, entity: { select: { name: true } } } },
       createdBy: { select: { name: true } },
       lines: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], include: { part: { select: { id: true, name: true, shortName: true } } } },
-      staff: { orderBy: { sortOrder: "asc" } },
+      staff: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
     },
   });
+  if (!v) return null;
+  // stage 4: which company each person's employer keeps its books with (a part counts in its company)
+  const ids = [...new Set(v.staff.map(s => s.entityId).filter((x): x is number => x != null))];
+  const ents = ids.length ? await prisma.entity.findMany({ where: { id: { in: ids } }, select: { id: true, bankWithId: true } }) : [];
+  const staffCompanyOf: Record<number, number> = Object.fromEntries(ents.map(e => [e.id, e.bankWithId ?? e.id]));
+  return { ...v, staffCompanyOf };
 }
 export type LoadedVersion = NonNullable<Awaited<ReturnType<typeof loadVersion>>>;
 
 export const cashLinesOf = (v: Pick<LoadedVersion, "lines">): CashLine[] =>
-  v.lines.map(l => ({ id: l.id, section: l.section as Section, dir: l.dir === "in" ? "in" : "out", nominalCode: l.nominalCode, vat: l.vat, rule: l.rule, ruleData: l.ruleData, amounts: parseArr<number>(l.amounts, []) }));
+  v.lines.map(l => ({ id: l.id, section: l.section as Section, dir: l.dir === "in" ? "in" : "out", nominalCode: l.nominalCode, vat: l.vat, rule: l.rule, ruleData: l.ruleData, amounts: parseArr<number>(l.amounts, []), partEntityId: l.partEntityId }));
 
 export const settingsOf = (v: Pick<LoadedVersion, "firstWeek" | "weeks" | "openingBalance" | "openingVat" | "vatWorked" | "projection">) => ({
   firstWeek: v.firstWeek.toISOString().slice(0, 10), weeks: v.weeks, openingBalance: v.openingBalance, openingVat: v.openingVat,
   vatWorked: v.vatWorked, vatStagger: v.projection.vatStagger,
 });
 
-export const gridOf = (v: LoadedVersion) => cashGrid(settingsOf(v), cashLinesOf(v));
+// ── stage 4 (13 Dec 2026): the staff plan ──
+export function staffRowsOf(v: Pick<LoadedVersion, "staff" | "staffCompanyOf" | "projection">): StaffRow[] {
+  const own = v.projection.entityId;
+  return v.staff.map(s => ({
+    id: s.id, salary: s.salary, director: s.director, months: parseArr<boolean>(s.months, []), niOverride: s.niOverride, pensionOverride: s.pensionOverride,
+    entityId: s.entityId, counted: s.entityId == null || s.entityId === own || v.staffCompanyOf[s.entityId] === own,
+  }));
+}
+export const staffCalcOf = (v: Pick<LoadedVersion, "staff" | "staffCompanyOf" | "projection">) =>
+  staffCalc(staffRowsOf(v), ratesOf(v.projection.staffRates), v.projection.eaClaim);
+
+export function gridOf(v: LoadedVersion, calc = staffCalcOf(v)) {
+  const s = settingsOf(v);
+  const dates = weekDates(s.firstWeek, s.weeks);
+  const yearEnd = v.projection.yearEnd.toISOString().slice(0, 10);
+  const own = v.projection.entityId;
+  const entityOf = new Map(v.staff.map(p => [p.id, p.entityId ?? own]));
+  const staff: StaffWeeks = (line, rule) =>
+    staffWeekly(calc, rule, dates, yearEnd, p => rule.who === "all" || entityOf.get(p.id) === (line.partEntityId ?? own));
+  return cashGrid(s, cashLinesOf(v), staff);
+}
 export const ruleOf = (l: { rule: string; ruleData: string | null }) => parseRule(l.rule, l.ruleData);
 
 // ── stage 3 (13 Dec 2026): the monthly P&L (whole company and each part) and the balance sheet ──

@@ -3,7 +3,7 @@ import { createRequire } from "module";
 const require = createRequire(process.cwd() + "/package.json");
 const ExcelJS = require("exceljs");
 
-// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) and stage 3 (P&L, balance sheet, Excel): a projections workbook read and matched to Sage codes by
+// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) stage 3 (P&L, balance sheet, Excel) and stage 4 (staff plan): a projections workbook read and matched to Sage codes by
 // line name (never the workbook's old codes), saved as versions, with access for admins and the
 // Projections tick only, and pay shown only with See salaries. ZZ Example data throughout.
 const D = s => new Date(`${s}T00:00:00Z`);
@@ -157,6 +157,34 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       const tb = P.readTrialBalance([["Trial Balance"], ["N/C", "Name", "Debit", "Credit"], ["0050", "Motor Vehicles", "20,000.00", ""], ["0051", "MV Depreciation", "", "5000"], ["1100", "Debtors", "12000", ""], ["1200", "Bank", "8000", ""], ["2100", "Creditors", "", "6000"], ["2202", "VAT", "", "3000"], ["3000", "Shares", "", "100"], ["3200", "P&L", "", "10000"], ["4000", "Sales", "", "50000"], ["7100", "Rent", "34100", ""]]);
       ok(tb.start.fixed === 15000 && tb.start.debtors === 12000 && tb.start.creditors === 6000 && tb.start.capital === 100 && tb.bank === 8000 && tb.vat === 3000 && tb.reserves === 25900 && tb.codes === 10, "a Sage trial balance: accounts by code, bank and VAT apart, the open year's profit into reserves");
       ok("error" in P.readTrialBalance([["nothing", "here"]]), "a file with no codes is turned away");
+    }
+
+    // ── Stage 4: staff plan sums, on their own ──────────────────────────────
+    {
+      const S = await import("../lib/projectionsStaff.ts");
+      const R = S.DEFAULT_RATES, yr = Array(12).fill(true);
+      const person = (o) => ({ id: 1, salary: 36000, director: false, months: yr, niOverride: null, pensionOverride: null, entityId: null, counted: true, ...o });
+      const p1 = S.personMonths(person({}), R);
+      ok(p1.wages[0] === 3000 && p1.ni[0] === 387.5 && p1.pension[0] === 105 && p1.totals.ni === 4650 && p1.totals.pension === 1260, "NI is 15% of pay above £5,000 ÷ 12 a month; pension 3.5% of the whole salary");
+      const d1 = S.personMonths(person({ salary: 60000, director: true }), R);
+      ok(d1.ni[0] === 0 && d1.ni[1] === 750 && d1.totals.ni === 8250, "a director's NI starts once the year's pay passes £5,000");
+      const o1 = S.personMonths(person({ months: yr.map((_, i) => i < 6), niOverride: 600, pensionOverride: 0 }), R);
+      ok(o1.totals.wages === 18000 && o1.ni[0] === 100 && o1.ni[6] === 0 && o1.totals.pension === 0, "paid months only; a person's own yearly NI or pension is spread over their months");
+      ok(S.personMonths(person({ salary: 4800 }), R).totals.ni === 0, "no NI below the threshold");
+      const c1 = S.staffCalc([person({}), person({ id: 2, salary: 60000, director: true }), person({ id: 3, counted: false })], R, true);
+      ok(c1.totals.niBefore === 12900 && c1.totals.ea === 10500 && c1.totals.ni === 2400 && c1.months.ea[0] === 387.5 && c1.totals.wages === 96000, "Employment Allowance comes off the company's NI from April until used; other companies' staff aren't counted");
+      ok(S.staffCalc([person({})], R, false).totals.ea === 0, "no allowance when the company doesn't claim it");
+      const wd = K.weekDates("2026-03-30", 53);
+      const pw = S.payWeeks(wd, "2027-03-31", false), pl8 = S.payWeeks(wd, "2027-03-31", true);
+      ok(wd[pw[0]] === "2026-04-27" && wd[pw[11]] === "2027-03-22" && wd[pl8[0]] === "2026-05-18" && pl8[11] === -1, "paid in each month's last week, or the month after in the week holding the 22nd");
+      const wk = S.staffWeekly(c1, { kind: "ni", who: "all", later: false }, wd, "2027-03-31", () => true);
+      ok(Math.round(wk.reduce((x, y) => x + y, 0)) === 2400 && wk[pw[0]] === 0, "a NI line takes off its share of the allowance");
+      const wg = S.staffWeekly(c1, { kind: "wages", who: "all", later: true }, wd, "2027-03-31", p => p.id === 1);
+      ok(wg[pw[0]] === 3000 && wg.filter(Boolean).length === 12, "wages are never paid the month after; a line can cover some people only");
+      ok(S.ratesOf('{"niRate":13.8}').niRate === 13.8 && S.ratesOf("rubbish").niThreshold === 5000, "stored rates fall back to the defaults");
+      const gs = S.guessStaffLines([{ id: 1, name: "Staff Salaries", section: "overhead" }, { id: 2, name: "Employers NIC", section: "overhead" }, { id: 3, name: "Pension contributions", section: "overhead" }, { id: 4, name: "Freelance crew wages", section: "cost_of_sales" }]);
+      ok(gs.wages === 1 && gs.ni === 2 && gs.pension === 3, "Link lines guesses the wages, NI and pension lines by name");
+      ok(K.checkRule({ rule: "staff", data: { kind: "ni", later: true } }, 4, [], null).ruleData === '{"kind":"ni","who":"all","later":true}' && "error" in K.checkRule({ rule: "staff", data: { kind: "bonus" } }, 4, [], null) && K.parseRule("staff", '{"kind":"pension"}').data.who === "all" && K.parseRule("staff", '{"kind":"bonus"}').rule === "typed", "a staff rule is checked and stored");
     }
 
     // ── Set up: a company sharing its bank with a Rental/Crew part ─────────
@@ -317,6 +345,66 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     const c3 = await json(await a(`/api/finance/projections/versions/${cp3.versionId}`));
     ok(c3.plSettings.depYears === 5 && c3.plSettings.aia === false && c3.plSettings.start.fixed === 20000, "Save as new version keeps the P&L settings; last year end is shared by the year");
     await a(`/api/finance/projections/versions/${cp3.versionId}`, { method: "DELETE" });
+
+    // ── Stage 4: the staff plan ──────────────────────────────────────────────
+    const SP = `${V}/staff`;
+    let s4 = await json(await a(V));
+    const mgr = s4.staff[0];
+    ok(s4.staffPlan?.rates.niRate === 15 && s4.staffPlan.eaClaim === true && mgr.counted && mgr.worked.wages === Math.round(31234 / 12 * 100) / 100 * 2 && s4.staffPlan.guess.wages === lid("Staff wages"), "a version sends the staff plan worked out, and guesses the wages line");
+    await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ modules: ["finance"], allProductions: false, projections: true }) } });
+    const ns = await login(member.email);
+    const nsv = await json(await ns(V));
+    ok(nsv.staff.every(x => x.salary === null && x.worked === null && x.niOverride === null) && nsv.staffPlan.totals.wages > 0 && !JSON.stringify(nsv.staff).includes("31234"), "without See salaries: no one's pay or NI, but the company's totals");
+    ok((await ns(SP, { method: "POST", body: JSON.stringify({ role: "ZZ Example Hire", salary: 1 }) })).status === 403 && (await view(SP, { method: "POST", body: JSON.stringify({ role: "ZZ Example Hire", salary: 1 }) })).status === 403, "changing the staff plan needs edit access and See salaries");
+    ok((await view(V, { method: "PATCH", body: JSON.stringify({ eaClaim: false }) })).status === 403, "view-only can't change the rates");
+    const sp = body => a(SP, { method: "POST", body: JSON.stringify(body) });
+    ok((await sp({ salary: 1000 })).status === 400 && (await sp({ role: "ZZ", salary: -1 })).status === 400 && (await sp({ role: "ZZ", salary: 1, entityId: 99999999 })).status === 400 && (await sp({ role: "ZZ", salary: 1, months: [true] })).status === 400, "a person needs a role, a salary of £0 or more, a Hub company and 12 months");
+    r = await sp({ role: "ZZ Example Hire", name: "", salary: 24000, entityId: rental.id });
+    const hire = (await json(r)).id;
+    s4 = await json(await a(V));
+    const h4 = s4.staff.find(x => x.id === hire);
+    ok(r.status === 200 && h4.company === "ZZ Example Rental/Crew" && h4.counted && h4.name === null && h4.months.every(Boolean) && h4.worked.wages === 24000 && h4.worked.ni === 2850 && h4.worked.pension === 840, "a person added (employed by the Rental/Crew part counts in the company), paid all year");
+    ok(s4.staffPlan.totals.ea === s4.staffPlan.totals.niBefore && s4.staffPlan.totals.ni === 0, "the Employment Allowance covers this small NI bill");
+    r = await a(L("Staff wages"), { method: "PATCH", body: JSON.stringify({ rule: "staff", data: { kind: "wages" } }) });
+    s4 = await json(await a(V));
+    const aprWages = Math.round((31234 / 12 + 2000) * 100) / 100;
+    ok(r.status === 200 && s4.lines.find(l => l.name === "Staff wages").amounts.join() === `0,0,0,${aprWages}` && s4.staffPlan.linked.includes(lid("Staff wages")), "a line from the staff plan: April's wages in April's last week");
+    await a(L("Staff wages"), { method: "PATCH", body: JSON.stringify({ rule: "staff", data: { kind: "wages", who: "part" } }) });
+    s4 = await json(await a(V));
+    const wPart = s4.lines.find(l => l.name === "Staff wages");
+    ok(wPart.amounts[3] === (wPart.part?.id === rental.id ? 2000 : Math.round(31234 / 12 * 100) / 100), "a line can cover only the people its part employs");
+    r = await a(`${V}/lines`, { method: "POST", body: JSON.stringify({ section: "overhead", name: "ZZ Employer NI", nominalCode: "7004" }) });
+    const niLine = (await json(r)).id;
+    await a(`${V}/lines/${niLine}`, { method: "PATCH", body: JSON.stringify({ rule: "staff", data: { kind: "ni" } }) });
+    let niAm = (await json(await a(V))).lines.find(l => l.id === niLine).amounts;
+    ok(niAm.every(x => x === 0), "NI after the allowance: nothing to pay yet");
+    r = await a(V, { method: "PATCH", body: JSON.stringify({ eaClaim: false }) });
+    niAm = (await json(await a(V))).lines.find(l => l.id === niLine).amounts;
+    const aprNi = Math.round(((31234 / 12 - 5000 / 12) * 0.15 + (2000 - 5000 / 12) * 0.15) * 100) / 100;
+    ok(r.status === 200 && Math.abs(niAm[3] - aprNi) < 0.02, "without the allowance, April's NI is paid with April's wages");
+    await a(`${V}/lines/${niLine}`, { method: "PATCH", body: JSON.stringify({ rule: "staff", data: { kind: "ni", later: true } }) });
+    ok((await json(await a(V))).lines.find(l => l.id === niLine).amounts.every(x => x === 0), "NI paid the month after falls in May, after these four weeks");
+    ok((await a(V, { method: "PATCH", body: JSON.stringify({ staffRates: { niRate: 80 } }) })).status === 400 && (await a(V, { method: "PATCH", body: JSON.stringify({ staffRates: { ea: "lots" } }) })).status === 400, "rates are checked");
+    r = await a(V, { method: "PATCH", body: JSON.stringify({ staffRates: { niRate: 13.8, niThreshold: 9100 } }) });
+    s4 = await json(await a(V));
+    ok(r.status === 200 && s4.staffPlan.rates.niRate === 13.8 && s4.staffPlan.rates.pensionRate === 3.5 && s4.staff.find(x => x.id === hire).worked.ni === Math.round(12 * Math.round((2000 - 9100 / 12) * 0.138 * 100) / 100 * 100) / 100, "changing one rate keeps the others and works NI out again");
+    await a(V, { method: "PATCH", body: JSON.stringify({ staffRates: { niRate: 15, niThreshold: 5000 } }) });
+    const pp = (id, body) => a(`${SP}/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+    r = await pp(hire, { niOverride: 1200, months: Array(12).fill(false).map((_, i) => i >= 6), director: true });
+    s4 = await json(await a(V));
+    const h5 = s4.staff.find(x => x.id === hire);
+    ok(r.status === 200 && h5.worked.ni === 1200 && h5.niOverride === 1200 && h5.worked.wages === 12000 && h5.director, "their own NI figure, months paid and director can be changed");
+    ok((await pp(hire, { niOverride: null })).status === 200 && (await json(await a(V))).staff.find(x => x.id === hire).niOverride === null, "clearing their own figure goes back to the worked-out one");
+    ok((await ns(`${SP}/${hire}`, { method: "PATCH", body: JSON.stringify({ salary: 1 }) })).status === 403 && (await a(`/api/finance/projections/versions/999999999/staff/${hire}`, { method: "PATCH", body: "{}" })).status === 404, "only with See salaries, and only in its own version");
+    r = await a(`${V}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ Staff copy" }) });
+    const cp4 = await json(r);
+    const c4 = await json(await a(`/api/finance/projections/versions/${cp4.versionId}`));
+    ok(c4.staff.length === 3 && c4.staffPlan.linked.length === 2 && c4.staffPlan.eaClaim === false, "Save as new version keeps the staff plan and its lines");
+    await a(`/api/finance/projections/versions/${cp4.versionId}`, { method: "DELETE" });
+    x = await a(`${V}/export`);
+    ok(!JSON.stringify(await (async () => { const wb2 = new ExcelJS.Workbook(); await wb2.xlsx.load(Buffer.from(await x.arrayBuffer())); return wb2.worksheets.map(w2 => w2.getSheetValues()); })()).match(/31234|24000/), "the Excel file still has no pay");
+    ok((await a(`${SP}/${hire}`, { method: "DELETE" })).status === 200 && (await json(await a(V))).staff.length === 2, "a person can be taken out");
+    await a(V, { method: "PATCH", body: JSON.stringify({ eaClaim: true }) });
 
     // ── A second import is the next version ──────────────────────────────────
     r = await imp(a, { apply: true, choices: { [mystery]: "skip" } });

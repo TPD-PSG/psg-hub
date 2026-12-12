@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-weekly-cash",
+  "shippedAt": "2026-12-13T05:00:00Z",
+  "area": "business",
+  "title": "Projections: the weekly cash",
+  "summary": "Opening a projection now shows every week of the year, grouped like the workbook, with the cash at the end of each week and the lowest point (in red if it goes below £0). Click a week to change it, or set a line to repeat (every week, month or quarter) or to be a percentage of other lines, like crewing as a share of crew income. The Hub works out each quarter's VAT and when it's paid. Put in the real cash at the start, save ideas as new versions, and see the whole group added up."
+ },
+ {
   "key": "projections-import",
   "shippedAt": "2026-12-13T02:00:00Z",
   "area": "business",

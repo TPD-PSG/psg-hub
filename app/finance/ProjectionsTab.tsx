@@ -3,11 +3,13 @@
 // from the projection workbooks. Import a workbook, check the Sage code each line is matched to (by its
 // name; the workbook's own codes are older than Sage's), then it's saved as a new version. A version
 // shows its lines by Sage code and part of the company, and the staff plan (pay only with See salaries).
-// The weekly grid, P&L, balance sheet and purchase tests come in later stages (docs/PROJECTIONS_PLAN.md).
+// Stage 2 (13 Dec 2026): a version opens as the weekly cash grid (ProjectionsCash.tsx), and "Whole group"
+// adds up each company's newest version. P&L, balance sheet and purchase tests come later (docs/PROJECTIONS_PLAN.md).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
-import { SECTIONS, SECTION_LABELS, type Section } from "@/lib/projectionsCore";
+import { SECTION_LABELS, type Section } from "@/lib/projectionsCore";
+import { GroupView, VersionView } from "./ProjectionsCash";
 
 type Company = { id: number; name: string; label: string; parts: { id: number; name: string }[] };
 type VersionRow = { id: number; number: number; label: string; source: string | null; createdAt: string; by: string | null; lines: number; staff: number };
@@ -18,12 +20,6 @@ type Preview = {
   fileName: string; workbookCompany: string | null; entityId: number | null; companies: Company[]; parts: { id: number; name: string }[];
   yearEnd: string; firstWeek: string; weeks: number; label: string | null; versions: { number: number; label: string }[];
   lines: PLine[]; notes: number; staff: { count: number; oldRate: number; companies: string[] }; nominals: { code: string; name: string }[];
-};
-type Version = {
-  id: number; label: string; source: string | null; createdAt: string; by: string | null; company: string; yearEnd: string; weeks: string[];
-  lines: { id: number; section: Section; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null; vat: boolean; total: number }[];
-  staff: { id: number; role: string; name: string | null; company: string | null; director: boolean; months: boolean[]; salary: number | null }[];
-  seeSalaries: boolean; canEdit: boolean; notes: unknown[];
 };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
@@ -44,7 +40,7 @@ const readFile = (f: File) => new Promise<string>((res, rej) => { const r = new 
 export default function ProjectionsTab() {
   const [list, setList] = useState<List | null>(null);
   const [err, setErr] = useState("");
-  const [company, setCompany] = useState<number | null>(null);
+  const [company, setCompany] = useState<number | "group" | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [imp, setImp] = useState<{ file: string; preview: Preview; choices: Record<number, string>; parts: Record<number, number> } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,6 +98,10 @@ export default function ProjectionsTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Company">
+          {(list?.projections.length ?? 0) > 0 && (list?.companies.length ?? 0) > 1 && (
+            <button type="button" onClick={() => { setCompany("group"); setOpen(null); setImp(null); }} aria-pressed={company === "group"} className="px-3 py-1 rounded text-xs"
+              style={{ backgroundColor: company === "group" ? "rgba(91,141,239,0.2)" : "transparent", color: company === "group" ? "#fff" : "var(--psg-muted)" }}>Whole group</button>
+          )}
           {(list?.companies ?? []).map(c => (
             <button key={c.id} type="button" onClick={() => { setCompany(c.id); setOpen(null); }} aria-pressed={company === c.id} className="px-3 py-1 rounded text-xs"
               style={{ backgroundColor: company === c.id ? "rgba(91,141,239,0.2)" : "transparent", color: company === c.id ? "#fff" : "var(--psg-muted)" }}>{c.label}</button>
@@ -116,7 +116,9 @@ export default function ProjectionsTab() {
       </div>
       {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
 
-      {imp ? (
+      {company === "group" && !imp ? (
+        <GroupView years={[...new Set(list?.projections.map(p => p.yearEnd) ?? [])].sort()} />
+      ) : imp ? (
         <ImportPanel imp={imp} busy={busy} onCancel={() => setImp(null)} onSave={save}
           setChoice={(row, v) => setImp(s => s && { ...s, choices: { ...s.choices, [row]: v } })}
           setPart={(row, v) => setImp(s => s && { ...s, parts: { ...s.parts, [row]: v } })}
@@ -154,7 +156,7 @@ export default function ProjectionsTab() {
               </table></div>
             </div>
           ))}
-          {open && <VersionView id={open} />}
+          {open && <VersionView key={open} id={open} onSaved={async newId => { await load(); setOpen(newId); }} />}
         </>
       )}
     </div>
@@ -263,83 +265,6 @@ function ImportPanel({ imp, busy, onCancel, onSave, setChoice, setPart, setCompa
         <button type="button" onClick={onCancel} className={`${btn} border`} style={{ borderColor: "var(--psg-card-border)", ...muted }}>Cancel</button>
         {counts.need > 0 && <span className="text-xs" style={{ color: "#f87171" }}>Give every line a Sage code, or leave it out, first.</span>}
       </div>
-    </div>
-  );
-}
-
-function VersionView({ id }: { id: number }) {
-  const [v, setV] = useState<Version | null>(null);
-  const [err, setErr] = useState("");
-  useEffect(() => {
-    let live = true;
-    void fetch(`/api/finance/projections/versions/${id}`).then(async r => {
-      if (!live) return;
-      if (!r.ok) { setErr("Couldn't open that version."); return; }
-      setV(await r.json());
-    }).catch(() => live && setErr("Couldn't open that version."));
-    return () => { live = false; };
-  }, [id]);
-  if (err) return <p className="text-sm text-red-400">{err}</p>;
-  if (!v) return <p className="text-sm" style={muted}>Opening…</p>;
-  const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
-  const paidText = (m: boolean[]) => { const n = m.filter(Boolean).length; if (!n) return "Not this year"; if (n === 12) return "All year"; const f = m.indexOf(true), l = m.lastIndexOf(true); return n === l - f + 1 ? `${MONTHS[f]}–${MONTHS[l]}` : `${n} months`; };
-  return (
-    <div className="space-y-4">
-      <div className="rounded-lg border p-4" style={card}>
-        <div className="text-white font-semibold">{v.company} · {yearLabel(v.yearEnd)} · {v.label}</div>
-        <div className="text-xs mt-1" style={muted}>{v.weeks.length} weeks from w/c {fmtDate(v.weeks[0])}{v.source ? ` · from ${v.source}` : ""} · saved {fmtDate(v.createdAt)}{v.by ? ` by ${v.by}` : ""}. Year totals include VAT, as the workbook has them. The weekly grid, P&amp;L and balance sheet come next.</div>
-      </div>
-      {SECTIONS.map(s => {
-        const ls = v.lines.filter(l => l.section === s);
-        if (!ls.length) return null;
-        return (
-          <div key={s} className="rounded-lg border overflow-x-auto" style={card}>
-            <table className="w-full text-sm">
-              <caption className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide" style={muted}>{SECTION_LABELS[s]}</caption>
-              <thead><tr className="text-xs text-left" style={muted}>
-                <th scope="col" className="px-4 py-1.5 font-medium w-24">Sage code</th><th scope="col" className="px-2 py-1.5 font-medium">Line</th>
-                <th scope="col" className="px-2 py-1.5 font-medium">Part</th><th scope="col" className="px-2 py-1.5 font-medium">VAT</th>
-                <th scope="col" className="px-4 py-1.5 font-medium text-right">Year total</th>
-              </tr></thead>
-              <tbody>
-                {ls.map(l => (
-                  <tr key={l.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
-                    <td className="px-4 py-1.5" title={l.nominalName ?? undefined}>{l.nominalCode}</td>
-                    <th scope="row" className="px-2 py-1.5 text-left font-normal text-white">{l.name}{l.nominalName && <span className="ml-1 text-xs" style={muted}>· {l.nominalName}</span>}</th>
-                    <td className="px-2 py-1.5" style={muted}>{l.part?.name ?? "–"}</td>
-                    <td className="px-2 py-1.5" style={muted}>{l.vat ? "Includes VAT" : "No VAT"}</td>
-                    <td className="px-4 py-1.5 text-right">{whole(l.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        );
-      })}
-      {v.staff.length > 0 && (
-        <div className="rounded-lg border overflow-x-auto" style={card}>
-          <table className="w-full text-sm">
-            <caption className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide" style={muted}>Staff plan</caption>
-            <thead><tr className="text-xs text-left" style={muted}>
-              <th scope="col" className="px-4 py-1.5 font-medium">Role</th><th scope="col" className="px-2 py-1.5 font-medium">Name</th>
-              <th scope="col" className="px-2 py-1.5 font-medium">Company</th><th scope="col" className="px-2 py-1.5 font-medium">Paid</th>
-              <th scope="col" className="px-4 py-1.5 font-medium text-right">Salary</th>
-            </tr></thead>
-            <tbody>
-              {v.staff.map(s => (
-                <tr key={s.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
-                  <th scope="row" className="px-4 py-1.5 text-left font-normal text-white">{s.role}{s.director && <span className="ml-1 text-xs" style={muted}>· director</span>}</th>
-                  <td className="px-2 py-1.5" style={muted}>{s.name ?? "–"}</td>
-                  <td className="px-2 py-1.5" style={muted}>{s.company ?? "–"}</td>
-                  <td className="px-2 py-1.5" style={muted}>{paidText(s.months)}</td>
-                  <td className="px-4 py-1.5 text-right">{s.salary == null ? <span style={muted} aria-label="Hidden">•••••</span> : whole(s.salary)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!v.seeSalaries && <p className="px-4 py-2 text-xs" style={muted}>Pay is hidden: it needs the See salaries tick (Admin › Users).</p>}
-        </div>
-      )}
     </div>
   );
 }

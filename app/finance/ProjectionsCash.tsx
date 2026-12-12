@@ -1,0 +1,575 @@
+"use client";
+// Finance › Projections stage 2 (13 Dec 2026): a version's weekly cash grid, grouped like the workbook.
+// Typed lines are changed week by week (click a week); a line can instead repeat ("£X every month from …")
+// or be a percentage of other lines. Settings: cash at the start, VAT owed at the start, whether the Hub
+// works out each quarter's VAT (paid a month and 7 days after the quarter) and when the quarters end.
+// "Save as new version" keeps the old one as it was. GroupView adds the companies' newest versions up.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { confirmDialog, promptDialog } from "@/components/Dialogs";
+import { fmtDate, fmtMoney } from "@/lib/format";
+import { SECTIONS, SECTION_LABELS, codeFits, type Section } from "@/lib/projectionsCore";
+
+type Every = "week" | "month" | "quarter" | "year";
+type RuleData = { amount: number; every: Every; from: number; to: number | null } | { of: number[]; pct: number; exVat: boolean } | null;
+type Line = {
+  id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null;
+  vat: boolean; rule: "typed" | "repeat" | "percent"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
+};
+type Quarter = { end: string; due: string; owed: number; week: number | null };
+type Version = {
+  id: number; label: string; source: string | null; createdAt: string; by: string | null; latest: boolean; company: string; entityId: number; yearEnd: string;
+  settings: { openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number };
+  parts: { id: number; name: string }[]; weeks: string[]; notes: { label: string; week: number; text: string }[]; lines: Line[];
+  grid: {
+    sections: { section: Section; amounts: number[]; total: number }[]; vat: { amounts: number[]; total: number; quarters: Quarter[]; later: number } | null;
+    moneyIn: number[]; moneyOut: number[]; net: number[]; opening: number[]; closing: number[]; lowest: { week: number; amount: number }; yearEnd: number;
+  };
+  staff: { id: number; role: string; name: string | null; company: string | null; director: boolean; months: boolean[]; salary: number | null }[];
+  seeSalaries: boolean; canEdit: boolean;
+};
+type Nominal = { code: string; name: string };
+
+const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
+const muted = { color: "var(--psg-muted)" };
+const border = { borderColor: "var(--psg-card-border)" };
+const inp = "rounded px-2 py-1 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
+const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
+const btn = "px-3 py-1.5 rounded text-sm font-medium";
+const blue = { backgroundColor: "var(--psg-blue)" };
+const red = "#f87171";
+const whole = (n: number) => (Math.round(n) ? fmtMoney(n, { whole: true }) : "–");
+const cell = (n: number) => (Math.round(n) ? Math.round(n).toLocaleString("en-GB") : "");
+const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const monthOf = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" });
+const STAGGERS = [{ v: 3, t: "Mar, Jun, Sep, Dec" }, { v: 1, t: "Jan, Apr, Jul, Oct" }, { v: 2, t: "Feb, May, Aug, Nov" }];
+const EVERY_TEXT: Record<Every, string> = { week: "every week", month: "every month", quarter: "every quarter", year: "once" };
+const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
+
+async function send(url: string, method: string, body?: unknown): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
+  const r = await fetch(url, { method, body: body === undefined ? undefined : JSON.stringify(body) }).catch(() => null);
+  const d = await r?.json().catch(() => ({})) ?? {};
+  return r?.ok ? { ok: true, data: d } : { ok: false, error: d.error ?? "That didn't save. Try again." };
+}
+
+function ruleText(l: Line, lines: Line[]) {
+  if (l.rule === "repeat" && l.ruleData && "every" in l.ruleData) return `${fmtMoney(l.ruleData.amount, { whole: true })} ${EVERY_TEXT[l.ruleData.every]}`;
+  if (l.rule === "percent" && l.ruleData && "of" in l.ruleData) {
+    const d = l.ruleData;
+    const names = d.of.map(id => lines.find(x => x.id === id)?.name).filter(Boolean);
+    return `${d.pct}% of ${names.length > 1 ? `${names.length} lines` : names[0] ?? "a line"}${d.exVat ? " (ex VAT)" : ""}`;
+  }
+  return null;
+}
+
+export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: number) => void }) {
+  const [v, setV] = useState<Version | null>(null);
+  const [err, setErr] = useState("");
+  const [nominals, setNominals] = useState<Nominal[]>([]);
+  const [editing, setEditing] = useState<{ line: Line | null; section: Section } | null>(null);
+  const [cellEdit, setCellEdit] = useState<{ line: number; week: number; value: string } | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/finance/projections/versions/${id}`).catch(() => null);
+    if (!r?.ok) { setErr("Couldn't open that version."); return; }
+    setErr(""); setV(await r.json());
+  }, [id]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the version when it changes
+  useEffect(() => { setV(null); void load(); }, [load]);
+  useEffect(() => {
+    void fetch("/api/finance/nominal-codes?all=1").then(r => (r.ok ? r.json() : null)).then(d => d && setNominals(d.codes)).catch(() => {});
+  }, []);
+
+  const notesByWeek = useMemo(() => {
+    const m = new Map<number, string[]>();
+    for (const n of v?.notes ?? []) m.set(n.week, [...(m.get(n.week) ?? []), `${n.label}: ${n.text}`]);
+    return m;
+  }, [v?.notes]);
+  const months = useMemo(() => {
+    const out: { label: string; span: number }[] = [];
+    for (const d of v?.weeks ?? []) { const m = monthOf(d); if (out.at(-1)?.label === m) out.at(-1)!.span++; else out.push({ label: m, span: 1 }); }
+    return out;
+  }, [v?.weeks]);
+
+  if (err && !v) return <p className="text-sm text-red-400">{err}</p>;
+  if (!v) return <p className="text-sm" style={muted}>Opening…</p>;
+  const edit = v.canEdit;
+  const s = v.settings;
+
+  const saveSetting = async (body: Record<string, unknown>) => {
+    const r = await send(`/api/finance/projections/versions/${v.id}`, "PATCH", body);
+    if (!r.ok) { setErr(r.error); return; }
+    setErr(""); await load();
+  };
+  const saveCell = async (next?: { line: number; week: number }) => {
+    if (!cellEdit) return;
+    const line = v.lines.find(l => l.id === cellEdit.line)!;
+    const raw = cellEdit.value.replace(/[£,\s]/g, "");
+    const amount = raw === "" ? 0 : Number(raw);
+    if (!Number.isFinite(amount)) { setErr("Type a number"); return; }
+    setCellEdit(next ? { ...next, value: String(line.amounts[next.week] || "") } : null);
+    if (amount === line.amounts[cellEdit.week]) return;
+    const r = await send(`/api/finance/projections/versions/${v.id}/lines/${line.id}`, "PATCH", { week: cellEdit.week, amount });
+    if (!r.ok) { setErr(r.error); return; }
+    setErr(""); await load();
+  };
+  const copy = async () => {
+    const label = await promptDialog("Save a copy as a new version, so this one stays as it is. Its name:", { confirmLabel: "Save as new version", placeholder: "e.g. V9 or After the van" });
+    if (label === null) return;
+    const r = await send(`/api/finance/projections/versions/${v.id}/copy`, "POST", { label });
+    if (!r.ok) { setErr(r.error); return; }
+    onSaved(Number(r.data.versionId));
+  };
+  const rename = async () => {
+    const label = await promptDialog(`New name for ${v.label}:`, { confirmLabel: "Rename", placeholder: v.label });
+    if (label?.trim()) await saveSetting({ label });
+  };
+
+  const low = v.grid.lowest;
+  const stickyL = "sticky left-0 z-10";
+  const nameBg = { backgroundColor: "var(--psg-card-bg)" };
+  const row = (label: React.ReactNode, amounts: number[], total: number | null, opts: { strong?: boolean; color?: (n: number) => string | undefined; italic?: boolean } = {}) => (
+    <tr className="border-t" style={border}>
+      <th scope="row" className={`${stickyL} px-3 py-1 text-left whitespace-nowrap ${opts.strong ? "font-semibold text-white" : "font-normal"} ${opts.italic ? "italic" : ""}`} style={nameBg}>{label}</th>
+      <td className={`px-2 py-1 text-right whitespace-nowrap ${opts.strong ? "font-semibold text-white" : ""}`}>{total == null ? "" : whole(total)}</td>
+      {amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${opts.strong ? "font-semibold" : ""}`} style={{ color: opts.color?.(n) }}>{cell(n)}</td>)}
+    </tr>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border p-4 space-y-3" style={card}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="text-white font-semibold">{v.company} · Year to {fmtDate(v.yearEnd)} · {v.label}{v.latest && <span className="ml-2 text-xs font-normal" style={muted}>latest</span>}</div>
+            <div className="text-xs mt-1" style={muted}>{v.weeks.length} weeks from w/c {fmtDate(v.weeks[0])}{v.source ? ` · from ${v.source}` : ""} · saved {fmtDate(v.createdAt)}{v.by ? ` by ${v.by}` : ""}. Figures include VAT, as the workbook has them.</div>
+          </div>
+          {edit && (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => void rename()} className={`${btn} border`} style={{ ...border, ...muted }}>Rename</button>
+              <button type="button" onClick={() => void copy()} className={`${btn} text-white`} style={blue}>Save as new version</button>
+            </div>
+          )}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
+          <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Cash at the start</div><div className="text-white text-lg font-semibold">{fmtMoney(s.openingBalance, { whole: true })}</div></div>
+          <div className="rounded border p-2" style={card}>
+            <div className="text-xs" style={muted}>Lowest point</div>
+            <div className="text-lg font-semibold" style={{ color: low.amount < 0 ? red : "#fff" }}>{fmtMoney(low.amount, { whole: true })}</div>
+            <div className="text-xs" style={muted}>w/c {v.weeks[low.week] ? fmtDate(v.weeks[low.week]) : "–"}</div>
+          </div>
+          <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Cash at the end</div><div className="text-lg font-semibold" style={{ color: v.grid.yearEnd < 0 ? red : "#fff" }}>{fmtMoney(v.grid.yearEnd, { whole: true })}</div></div>
+          <div className="rounded border p-2" style={card}>
+            <div className="text-xs" style={muted}>VAT paid in the year</div>
+            <div className="text-white text-lg font-semibold">{v.grid.vat ? fmtMoney(v.grid.vat.total, { whole: true }) : "Typed lines"}</div>
+            {v.grid.vat && v.grid.vat.later !== 0 && <div className="text-xs" style={muted}>{fmtMoney(v.grid.vat.later, { whole: true })} due after the year</div>}
+          </div>
+        </div>
+        {low.amount < 0 && <p className="text-sm" style={{ color: red }} role="alert">Cash goes below £0: lowest {fmtMoney(low.amount, { whole: true })} in w/c {fmtDate(v.weeks[low.week])}.</p>}
+        <div className="flex flex-wrap gap-4 items-end text-sm">
+          <MoneyField label="Cash at the start" value={s.openingBalance} disabled={!edit} onSave={n => void saveSetting({ openingBalance: n })} />
+          <label className="flex items-center gap-2 text-sm pb-1"><input type="checkbox" className="w-4 h-4" disabled={!edit} checked={s.vatWorked} onChange={e => void saveSetting({ vatWorked: e.target.checked })} /> Work out VAT each quarter</label>
+          {s.vatWorked && <>
+            <label className="flex flex-col gap-1 text-xs" style={muted}>VAT quarters end
+              <select className={inp} style={inpStyle} disabled={!edit} value={s.vatStagger} onChange={e => void saveSetting({ vatStagger: Number(e.target.value) })}>
+                {STAGGERS.map(o => <option key={o.v} value={o.v}>{o.t}</option>)}
+              </select>
+            </label>
+            <MoneyField label="VAT owed at the start" value={s.openingVat} disabled={!edit} onSave={n => void saveSetting({ openingVat: n })} />
+          </>}
+        </div>
+        <p className="text-xs" style={muted}>
+          {s.vatWorked
+            ? "The Hub works out each quarter's VAT (a sixth of VAT-able money in, less a sixth of VAT-able money out) and pays it a month and 7 days after the quarter ends; typed VAT lines are left out so it isn't counted twice. VAT owed at the start is paid with the quarter it belongs to."
+            : "VAT comes from the typed VAT lines, as in the workbook."}
+        </p>
+        {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
+      </div>
+
+      <div className="rounded-lg border overflow-auto max-h-[75vh]" style={card}>
+        <table className="text-xs border-separate border-spacing-0">
+          <thead className="sticky top-0 z-20" style={nameBg}>
+            <tr style={muted}>
+              <th scope="col" rowSpan={2} className={`${stickyL} z-30 px-3 py-1 text-left font-medium min-w-[16rem]`} style={nameBg}>Line</th>
+              <th scope="col" rowSpan={2} className="px-2 py-1 text-right font-medium">Year</th>
+              {months.map((m, i) => <th key={i} scope="colgroup" colSpan={m.span} className="px-1.5 pt-1 text-left font-medium border-l" style={border}>{m.label}</th>)}
+            </tr>
+            <tr style={muted}>
+              {v.weeks.map((d, i) => {
+                const n = notesByWeek.get(i);
+                return (
+                  <th key={d} scope="col" className="px-1.5 pb-1 text-right font-normal whitespace-nowrap" title={n ? n.join("\n") : `w/c ${fmtDate(d)}`}>
+                    {short(d)}{n && <span className="ml-0.5" style={{ color: "#fbbf24" }} aria-label={n.join("; ")}>•</span>}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {SECTIONS.map(sec => {
+              const ls = v.lines.filter(l => l.section === sec);
+              const total = v.grid.sections.find(x => x.section === sec)!;
+              const vatRow = sec === "tax" && v.grid.vat;
+              if (!ls.length && !vatRow && !edit) return null;
+              return [
+                <tr key={`${sec}-h`}>
+                  <th scope="rowgroup" className={`${stickyL} px-3 pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-wide`} style={{ ...nameBg, ...muted }}>
+                    {SECTION_LABELS[sec]}
+                    {edit && <button type="button" onClick={() => setEditing({ line: null, section: sec })} className="ml-2 normal-case font-normal underline" style={{ color: "#93c5fd" }}>+ Add a line</button>}
+                  </th>
+                  <td colSpan={v.weeks.length + 1} />
+                </tr>,
+                ...ls.map(l => {
+                  const rt = ruleText(l, v.lines);
+                  return (
+                    <tr key={l.id} className="border-t" style={{ ...border, opacity: l.replaced ? 0.45 : 1 }}>
+                      <th scope="row" className={`${stickyL} px-3 py-1 text-left font-normal whitespace-nowrap max-w-[26rem] overflow-hidden text-ellipsis`} style={nameBg}
+                        title={`${l.name} · ${l.nominalCode}${l.nominalName ? ` ${l.nominalName}` : ""}${l.part ? ` · ${l.part.name}` : ""}`}>
+                        {edit ? (
+                          <button type="button" onClick={() => setEditing({ line: l, section: sec })} className="text-left text-white hover:underline">{l.name}</button>
+                        ) : <span className="text-white">{l.name}</span>}
+                        <span className="ml-1" style={muted}>{l.nominalCode}{v.parts.length > 1 && l.part ? ` · ${l.part.name}` : ""}</span>
+                        {rt && <span className="ml-1 rounded px-1" style={{ backgroundColor: "rgba(91,141,239,0.15)", color: "#93c5fd" }}>{rt}</span>}
+                        {l.replaced && <span className="ml-1" style={muted}>(left out: VAT is worked out)</span>}
+                      </th>
+                      <td className="px-2 py-1 text-right whitespace-nowrap">{whole(l.total)}</td>
+                      {l.amounts.map((n, i) => {
+                        const typing = cellEdit?.line === l.id && cellEdit.week === i;
+                        if (typing) return (
+                          <td key={i} className="p-0">
+                            <input autoFocus aria-label={`${l.name}, w/c ${fmtDate(v.weeks[i])}`} className="w-20 px-1 py-0.5 text-right text-xs text-white border rounded" style={inpStyle} inputMode="decimal"
+                              value={cellEdit.value} onChange={e => setCellEdit({ ...cellEdit, value: e.target.value })}
+                              onBlur={() => void saveCell()}
+                              onKeyDown={e => {
+                                if (e.key === "Escape") setCellEdit(null);
+                                if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); void saveCell(i + 1 < v.weeks.length ? { line: l.id, week: i + (e.shiftKey ? -1 : 1) } : undefined); }
+                              }} />
+                          </td>
+                        );
+                        const canType = edit && l.rule === "typed";
+                        return (
+                          <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${canType ? "cursor-text hover:bg-white/5" : ""}`}
+                            onClick={canType ? () => setCellEdit({ line: l.id, week: i, value: n ? String(n) : "" }) : undefined}
+                            title={canType ? undefined : l.rule !== "typed" ? "Worked out by the line's rule" : undefined}
+                            style={{ color: l.rule !== "typed" ? "#93c5fd" : undefined }}>{cell(n)}</td>
+                        );
+                      })}
+                    </tr>
+                  );
+                }),
+                vatRow ? <VatRow key={`${sec}-vat`} vat={v.grid.vat!} weeks={v.weeks} /> : null,
+                (ls.length > 0 || vatRow) ? <tr key={`${sec}-t`} className="border-t" style={border}>
+                  <th scope="row" className={`${stickyL} px-3 py-1 text-left font-semibold`} style={{ ...nameBg, ...muted }}>Total {SECTION_LABELS[sec].toLowerCase()}</th>
+                  <td className="px-2 py-1 text-right font-semibold text-white whitespace-nowrap">{whole(total.total)}</td>
+                  {total.amounts.map((n, i) => <td key={i} className="px-1.5 py-1 text-right tabular-nums font-semibold" style={muted}>{cell(n)}</td>)}
+                </tr> : null,
+              ];
+            })}
+            <tr><td colSpan={v.weeks.length + 2} className="pt-3" /></tr>
+            {row("Money in", v.grid.moneyIn, v.grid.moneyIn.reduce((a, b) => a + b, 0), { strong: true })}
+            {row("Money out", v.grid.moneyOut, v.grid.moneyOut.reduce((a, b) => a + b, 0), { strong: true })}
+            {row("Net cash flow", v.grid.net, v.grid.net.reduce((a, b) => a + b, 0), { strong: true, color: n => (n < 0 ? red : undefined) })}
+            {row("Cash at the start of the week", v.grid.opening, null)}
+            {row("Cash at the end of the week", v.grid.closing, v.grid.yearEnd, { strong: true, color: n => (n < 0 ? red : "#fff") })}
+          </tbody>
+        </table>
+      </div>
+      {edit && <p className="text-xs" style={muted}>Click a week to change it (Enter or Tab moves on, Esc cancels). Blue figures come from the line&apos;s rule: click the line&apos;s name to change it.</p>}
+
+      {editing && <LineEditor v={v} nominals={nominals} line={editing.line} section={editing.section} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await load(); }} />}
+      <StaffPlan v={v} />
+    </div>
+  );
+}
+
+function VatRow({ vat, weeks }: { vat: NonNullable<Version["grid"]["vat"]>; weeks: string[] }) {
+  const byWeek = new Map<number, Quarter[]>();
+  for (const q of vat.quarters) if (q.week != null) byWeek.set(q.week, [...(byWeek.get(q.week) ?? []), q]);
+  return (
+    <tr className="border-t" style={border}>
+      <th scope="row" className="sticky left-0 z-10 px-3 py-1 text-left font-normal italic whitespace-nowrap" style={{ backgroundColor: "var(--psg-card-bg)" }}>
+        <span className="text-white">VAT, worked out</span> <span style={muted}>2202 · hover a week for the quarter</span>
+      </th>
+      <td className="px-2 py-1 text-right whitespace-nowrap">{whole(vat.total)}</td>
+      {vat.amounts.map((n, i) => {
+        const qs = byWeek.get(i);
+        return <td key={i} className="px-1.5 py-1 text-right tabular-nums italic" style={{ color: n < 0 ? "#4ade80" : "#93c5fd" }}
+          title={qs ? qs.map(q => `Quarter to ${fmtDate(q.end)}: ${fmtMoney(q.owed)} ${q.owed < 0 ? "back" : "to pay"}, due ${fmtDate(q.due)}`).join("\n") : `w/c ${fmtDate(weeks[i])}`}>{cell(n)}</td>;
+      })}
+    </tr>
+  );
+}
+
+function MoneyField({ label, value, disabled, onSave }: { label: string; value: number; disabled: boolean; onSave: (n: number) => void }) {
+  const [text, setText] = useState(String(value || ""));
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- shows the saved figure after a reload
+  useEffect(() => { setText(String(value || "")); }, [value]);
+  const commit = () => {
+    const n = text.trim() === "" ? 0 : Number(text.replace(/[£,\s]/g, ""));
+    if (Number.isFinite(n) && n !== value) onSave(n);
+  };
+  return (
+    <label className="flex flex-col gap-1 text-xs" style={muted}>{label}
+      <input className={`${inp} w-32 text-right`} style={inpStyle} inputMode="decimal" disabled={disabled} value={text} placeholder="0"
+        onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+    </label>
+  );
+}
+
+function LineEditor({ v, nominals, line, section, onClose, onDone }: { v: Version; nominals: Nominal[]; line: Line | null; section: Section; onClose: () => void; onDone: () => Promise<void> }) {
+  const rd = line?.ruleData;
+  const [name, setName] = useState(line?.name ?? "");
+  const [code, setCode] = useState(line?.nominalCode ?? "");
+  const [part, setPart] = useState<number>(line?.part?.id ?? v.entityId);
+  const [vat, setVat] = useState<boolean | null>(line ? line.vat : null);
+  const [rule, setRule] = useState<Line["rule"]>(line?.rule ?? "typed");
+  const [amount, setAmount] = useState(rd && "amount" in rd ? String(rd.amount) : "");
+  const [every, setEvery] = useState<Every>(rd && "every" in rd ? rd.every : "month");
+  const [from, setFrom] = useState(rd && "from" in rd ? rd.from : 0);
+  const [to, setTo] = useState<number | null>(rd && "every" in rd ? rd.to : null);
+  const [pct, setPct] = useState(rd && "pct" in rd ? String(rd.pct) : "");
+  const [of, setOf] = useState<number[]>(rd && "of" in rd ? rd.of : []);
+  const [exVat, setExVat] = useState(rd && "exVat" in rd ? rd.exVat : true);
+  const [fill, setFill] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const fits = useMemo(() => nominals.filter(n => codeFits(section, n.code) || n.code === code), [nominals, section, code]);
+  const others = v.lines.filter(l => l.id !== line?.id);
+
+  const ruleBody = () => rule === "repeat"
+    ? { rule, data: { amount: Number(amount), every, from, to } }
+    : rule === "percent" ? { rule, data: { of, pct: Number(pct), exVat } } : { rule: "typed" };
+
+  const save = async () => {
+    setBusy(true); setErr("");
+    let lineId = line?.id;
+    const base = `/api/finance/projections/versions/${v.id}/lines`;
+    if (!lineId) {
+      const r = await send(base, "POST", { section, name, nominalCode: code, partEntityId: part, ...(vat == null ? {} : { vat }) });
+      if (!r.ok) { setBusy(false); setErr(r.error); return; }
+      lineId = Number(r.data.id);
+    }
+    const body: Record<string, unknown> = line ? { name, nominalCode: code, partEntityId: part, vat } : {};
+    if (line?.rule !== rule || rule !== "typed") Object.assign(body, ruleBody());
+    if (rule === "typed" && fill.trim() !== "") {
+      if (line && line.rule !== "typed") { const r0 = await send(`${base}/${lineId}`, "PATCH", { rule: "typed" }); if (!r0.ok) { setBusy(false); setErr(r0.error); return; } delete body.rule; }
+      body.amounts = v.weeks.map(() => Number(fill.replace(/[£,\s]/g, "")) || 0);
+    }
+    if (Object.keys(body).length) {
+      const r = await send(`${base}/${lineId}`, "PATCH", body);
+      if (!r.ok) { setBusy(false); setErr(line ? r.error : `The line was added, but: ${r.error}`); if (!line) await onDone(); return; }
+    }
+    setBusy(false);
+    await onDone();
+  };
+  const del = async () => {
+    if (!line || !(await confirmDialog(`Delete the line "${line.name}"? This can't be undone (Save as new version first to keep a copy).`, { danger: true, confirmLabel: "Delete" }))) return;
+    const r = await send(`/api/finance/projections/versions/${v.id}/lines/${line.id}`, "DELETE");
+    if (!r.ok) { setErr(r.error); return; }
+    await onDone();
+  };
+  const weekOpts = v.weeks.map((d, i) => <option key={i} value={i}>w/c {fmtDate(d)}</option>);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: "rgba(0,0,0,0.6)" }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+      onKeyDown={e => { if (e.key === "Escape") onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label={line ? `Change ${line.name}` : "Add a line"} className="w-full max-w-lg rounded-lg border p-5 space-y-3 max-h-[90vh] overflow-y-auto" style={{ ...card, backgroundColor: "var(--psg-dark-bg)" }}>
+        <div className="text-white font-semibold">{line ? `Change ${line.name}` : `Add a line to ${SECTION_LABELS[section]}`}</div>
+        <label className="flex flex-col gap-1 text-xs" style={muted}>Name
+          <input autoFocus className={inp} style={inpStyle} value={name} onChange={e => setName(e.target.value)} maxLength={80} />
+        </label>
+        <label className="flex flex-col gap-1 text-xs" style={muted}>Sage code
+          <select className={inp} style={inpStyle} value={code} onChange={e => setCode(e.target.value)}>
+            {!code && <option value="">Choose…</option>}
+            {fits.map(n => <option key={n.code} value={n.code}>{n.code} {n.name}</option>)}
+          </select>
+        </label>
+        {v.parts.length > 1 && (
+          <label className="flex flex-col gap-1 text-xs" style={muted}>Part of the company
+            <select className={inp} style={inpStyle} value={part} onChange={e => setPart(Number(e.target.value))}>
+              {v.parts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-4 h-4" checked={vat ?? section !== "tax"} onChange={e => setVat(e.target.checked)} /> Figures include VAT at 20%</label>
+
+        <fieldset className="space-y-2">
+          <legend className="text-xs mb-1" style={muted}>How it&apos;s worked out</legend>
+          {([["typed", "Typed week by week"], ["repeat", "The same amount repeating"], ["percent", "A percentage of other lines"]] as const).map(([k, t]) => (
+            <label key={k} className="flex items-center gap-2 text-sm"><input type="radio" name="rule" checked={rule === k} onChange={() => setRule(k)} /> {t}</label>
+          ))}
+        </fieldset>
+
+        {rule === "typed" && (
+          <label className="flex flex-col gap-1 text-xs" style={muted}>Set every week to (optional)
+            <input className={`${inp} w-32 text-right`} style={inpStyle} inputMode="decimal" value={fill} onChange={e => setFill(e.target.value)} placeholder="leave as it is" />
+          </label>
+        )}
+        {rule === "repeat" && (
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1 text-xs" style={muted}>Amount (£)
+              <input className={`${inp} text-right`} style={inpStyle} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs" style={muted}>How often
+              <select className={inp} style={inpStyle} value={every} onChange={e => setEvery(e.target.value as Every)}>
+                <option value="week">Every week</option><option value="month">Every month (the week with the 1st)</option>
+                <option value="quarter">Every quarter (every 3rd month)</option><option value="year">Once</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs" style={muted}>{every === "year" ? "Week" : "From"}
+              <select className={inp} style={inpStyle} value={from} onChange={e => setFrom(Number(e.target.value))}>{weekOpts}</select>
+            </label>
+            {every !== "year" && (
+              <label className="flex flex-col gap-1 text-xs" style={muted}>To
+                <select className={inp} style={inpStyle} value={to ?? ""} onChange={e => setTo(e.target.value === "" ? null : Number(e.target.value))}>
+                  <option value="">The end of the year</option>{weekOpts}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {rule === "percent" && (
+          <div className="space-y-2">
+            <label className="flex flex-col gap-1 text-xs" style={muted}>Percentage
+              <input className={`${inp} w-28 text-right`} style={inpStyle} inputMode="decimal" value={pct} onChange={e => setPct(e.target.value)} placeholder="e.g. 94" />
+            </label>
+            <div className="text-xs" style={muted}>Of these lines</div>
+            <div className="max-h-48 overflow-y-auto rounded border p-2 space-y-1" style={border}>
+              {SECTIONS.map(sec => {
+                const ls = others.filter(l => l.section === sec);
+                if (!ls.length) return null;
+                return (
+                  <div key={sec}>
+                    <div className="text-[11px] uppercase tracking-wide mt-1" style={muted}>{SECTION_LABELS[sec]}</div>
+                    {ls.map(l => (
+                      <label key={l.id} className="flex items-center gap-2 text-sm">
+                        <input type="checkbox" checked={of.includes(l.id)} onChange={e => setOf(o => (e.target.checked ? [...o, l.id] : o.filter(x => x !== l.id)))} /> {l.name}
+                      </label>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={exVat} onChange={e => setExVat(e.target.checked)} /> Take the VAT off first (÷ 1.2) for lines that include VAT</label>
+          </div>
+        )}
+        {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
+        <div className="flex flex-wrap gap-2 justify-between pt-1">
+          <div className="flex gap-2">
+            <button type="button" disabled={busy || !name.trim() || !code} onClick={() => void save()} className={`${btn} text-white disabled:opacity-50`} style={blue}>{busy ? "Saving…" : line ? "Save" : "Add the line"}</button>
+            <button type="button" onClick={onClose} className={`${btn} border`} style={{ ...border, ...muted }}>Cancel</button>
+          </div>
+          {line && <button type="button" onClick={() => void del()} className={`${btn} text-red-400`}>Delete the line</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StaffPlan({ v }: { v: Version }) {
+  if (!v.staff.length) return null;
+  const paidText = (m: boolean[]) => { const n = m.filter(Boolean).length; if (!n) return "Not this year"; if (n === 12) return "All year"; const f = m.indexOf(true), l = m.lastIndexOf(true); return n === l - f + 1 ? `${MONTHS[f]}–${MONTHS[l]}` : `${n} months`; };
+  return (
+    <div className="rounded-lg border overflow-x-auto" style={card}>
+      <table className="w-full text-sm">
+        <caption className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide" style={muted}>Staff plan</caption>
+        <thead><tr className="text-xs text-left" style={muted}>
+          <th scope="col" className="px-4 py-1.5 font-medium">Role</th><th scope="col" className="px-2 py-1.5 font-medium">Name</th>
+          <th scope="col" className="px-2 py-1.5 font-medium">Company</th><th scope="col" className="px-2 py-1.5 font-medium">Paid</th>
+          <th scope="col" className="px-4 py-1.5 font-medium text-right">Salary</th>
+        </tr></thead>
+        <tbody>
+          {v.staff.map(s => (
+            <tr key={s.id} className="border-t" style={border}>
+              <th scope="row" className="px-4 py-1.5 text-left font-normal text-white">{s.role}{s.director && <span className="ml-1 text-xs" style={muted}>· director</span>}</th>
+              <td className="px-2 py-1.5" style={muted}>{s.name ?? "–"}</td>
+              <td className="px-2 py-1.5" style={muted}>{s.company ?? "–"}</td>
+              <td className="px-2 py-1.5" style={muted}>{paidText(s.months)}</td>
+              <td className="px-4 py-1.5 text-right">{s.salary == null ? <span style={muted} aria-label="Hidden">•••••</span> : whole(s.salary)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!v.seeSalaries && <p className="px-4 py-2 text-xs" style={muted}>Pay is hidden: it needs the See salaries tick (Admin › Users).</p>}
+      <p className="px-4 py-2 text-xs" style={muted}>The staff plan becomes its own wages, NI and pension lines in a later stage.</p>
+    </div>
+  );
+}
+
+type Group = {
+  yearEnd: string; dates: string[]; net: number[]; closing: number[]; lowest: { week: number; amount: number }; opening: number;
+  companies: { entityId: number; name: string; label: string; net: number[]; closing: number[]; opening: number; yearEnd: number; lowest: { week: number; amount: number } }[];
+  missing: string[];
+};
+
+export function GroupView({ years }: { years: string[] }) {
+  const [ye, setYe] = useState(years[0] ?? "");
+  const [g, setG] = useState<Group | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!ye) return;
+    let live = true;
+    void fetch(`/api/finance/projections/group?yearEnd=${ye}`).then(async r => {
+      if (!live) return;
+      if (!r.ok) { setErr("Couldn't add the group up."); return; }
+      setErr(""); setG(await r.json());
+    }).catch(() => live && setErr("Couldn't add the group up."));
+    return () => { live = false; };
+  }, [ye]);
+  if (!years.length) return <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>No projections yet.</p>;
+  const nameBg = { backgroundColor: "var(--psg-card-bg)" };
+  const line = (label: string, a: number[], strong = false) => (
+    <tr className="border-t" style={border}>
+      <th scope="row" className={`sticky left-0 z-10 px-3 py-1 text-left whitespace-nowrap ${strong ? "font-semibold text-white" : "font-normal"}`} style={nameBg}>{label}</th>
+      {a.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${strong ? "font-semibold" : ""}`} style={{ color: n < 0 ? red : strong ? "#fff" : undefined }}>{cell(n)}</td>)}
+    </tr>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border p-4 space-y-3" style={card}>
+        <div className="flex flex-wrap items-end gap-3 justify-between">
+          <div className="text-white font-semibold">Whole group</div>
+          <label className="flex flex-col gap-1 text-xs" style={muted}>Year
+            <select className={inp} style={inpStyle} value={ye} onChange={e => setYe(e.target.value)}>{years.map(y => <option key={y} value={y}>Year to {fmtDate(y)}</option>)}</select>
+          </label>
+        </div>
+        {err && <p className="text-sm text-red-400">{err}</p>}
+        {g && (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm">
+              <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Cash at the start</div><div className="text-white text-lg font-semibold">{fmtMoney(g.opening, { whole: true })}</div></div>
+              <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Lowest point</div><div className="text-lg font-semibold" style={{ color: g.lowest.amount < 0 ? red : "#fff" }}>{fmtMoney(g.lowest.amount, { whole: true })}</div><div className="text-xs" style={muted}>w/c {g.dates[g.lowest.week] ? fmtDate(g.dates[g.lowest.week]) : "–"}</div></div>
+              <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Cash at the end</div><div className="text-white text-lg font-semibold">{fmtMoney(g.closing.at(-1) ?? g.opening, { whole: true })}</div></div>
+            </div>
+            <p className="text-xs" style={muted}>
+              Each company&apos;s newest version: {g.companies.map(c => `${c.name} ${c.label}`).join(" · ") || "none yet"}.
+              {g.missing.length ? ` No projection for this year: ${g.missing.join(", ")}.` : ""} Money between the companies isn&apos;t taken out.
+            </p>
+          </>
+        )}
+      </div>
+      {g && g.dates.length > 0 && (
+        <div className="rounded-lg border overflow-auto max-h-[75vh]" style={card}>
+          <table className="text-xs border-separate border-spacing-0">
+            <thead className="sticky top-0 z-20" style={nameBg}><tr style={muted}>
+              <th scope="col" className="sticky left-0 z-30 px-3 py-1 text-left font-medium min-w-[14rem]" style={nameBg}>Company</th>
+              {g.dates.map(d => <th key={d} scope="col" className="px-1.5 py-1 text-right font-normal whitespace-nowrap">{short(d)}</th>)}
+            </tr></thead>
+            <tbody>
+              {g.companies.map(c => [
+                <tr key={`${c.entityId}-h`}><th scope="rowgroup" className="sticky left-0 z-10 px-3 pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-wide" style={{ ...nameBg, ...muted }}>{c.name} · {c.label}</th><td colSpan={g.dates.length} /></tr>,
+                <GroupLines key={c.entityId} c={c} line={line} />,
+              ])}
+              <tr><td colSpan={g.dates.length + 1} className="pt-3" /></tr>
+              {line("Group net cash flow", g.net, true)}
+              {line("Group cash at the end of the week", g.closing, true)}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GroupLines({ c, line }: { c: Group["companies"][number]; line: (label: string, a: number[], strong?: boolean) => React.ReactNode }) {
+  return <>{line("Net cash flow", c.net)}{line("Cash at the end of the week", c.closing)}</>;
+}

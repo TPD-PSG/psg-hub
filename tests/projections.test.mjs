@@ -3,7 +3,7 @@ import { createRequire } from "module";
 const require = createRequire(process.cwd() + "/package.json");
 const ExcelJS = require("exceljs");
 
-// Finance › Projections, stage 1 (12 Dec 2026): a projections workbook read and matched to Sage codes by
+// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid): a projections workbook read and matched to Sage codes by
 // line name (never the workbook's old codes), saved as versions, with access for admins and the
 // Projections tick only, and pay shown only with See salaries. ZZ Example data throughout.
 const D = s => new Date(`${s}T00:00:00Z`);
@@ -84,6 +84,39 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     ok(C.guessCompany("THE ZZ EXAMPLE CO LIMITED", [{ id: 1, name: "ZZ Example Co", shortName: null }, { id: 2, name: "Other", shortName: null }]) === 1, "the company found by name, ignoring The and Limited");
     ok(C.defaultPart("4051", 1, [{ id: 1, name: "ZZ Example" }, { id: 2, name: "ZZ Rental/Crew" }]) === 2 && C.defaultPart("4000", 1, [{ id: 1, name: "ZZ Example" }, { id: 2, name: "ZZ Rental/Crew" }]) === 1, "rentals income to Rental/Crew, the rest to the company");
 
+    // ── Stage 2: the weekly cash rules, on their own ─────────────────────────
+    const K = await import("../lib/projectionsCash.ts");
+    ok(K.vatDue("2026-06-30") === "2026-08-07" && K.vatDue("2026-03-31") === "2026-05-07" && K.vatDue("2026-12-31") === "2027-02-07", "VAT is due a month and 7 days after the quarter ends");
+    ok(K.quarterEnd("2026-04-06", 3) === "2026-06-30" && K.quarterEnd("2026-04-06", 1) === "2026-04-30" && K.quarterEnd("2026-12-28", 2) === "2027-02-28", "the VAT quarter a week falls in, for each set of quarters");
+    const yr = K.weekDates("2026-03-30", 53);
+    const monthly = K.repeatAmounts({ amount: 100, every: "month", from: 0, to: null }, yr);
+    ok(monthly.filter(Boolean).length === 13 && monthly[0] === 100 && monthly[4] === 100 && !monthly[1] && !monthly[5], "monthly lands in the week with the 1st (53 weeks hold two 1 Aprils)");
+    ok(yr.filter((_, i) => K.repeatAmounts({ amount: 1, every: "quarter", from: 1, to: null }, yr)[i]).join() === "2026-04-27,2026-07-27,2026-10-26,2027-02-01", "quarterly is every third month from the start (1 Feb 2027 is a Monday)");
+    ok(K.repeatAmounts({ amount: 5, every: "week", from: 2, to: 4 }, yr).filter(Boolean).length === 3 && K.repeatAmounts({ amount: 9, every: "year", from: 7, to: null }, yr)[7] === 9, "weekly between two weeks, and once");
+    const ln = (id, section, dir, extra = {}) => ({ id, section, dir, nominalCode: "4000", vat: true, rule: "typed", ruleData: null, amounts: Array(53).fill(0), ...extra });
+    const sales = ln(1, "income", "in", { amounts: [0, 1200, ...Array(51).fill(0)] });
+    const crew = ln(2, "cost_of_sales", "out", { nominalCode: "5000", vat: false, rule: "percent", ruleData: JSON.stringify({ of: [1], pct: 94, exVat: true }) });
+    const typedVat = ln(3, "tax", "out", { nominalCode: "2202", vat: false, amounts: [0, 0, 999, ...Array(50).fill(0)] });
+    const loopA = ln(4, "overhead", "out", { rule: "percent", ruleData: JSON.stringify({ of: [5], pct: 50, exVat: false }) });
+    const loopB = ln(5, "overhead", "out", { rule: "percent", ruleData: JSON.stringify({ of: [4], pct: 50, exVat: false }) });
+    const am = K.lineAmounts([sales, crew, loopA, loopB], yr);
+    ok(am.get(2)[1] === 940, "a percentage line: income ÷ 1.2 × 94%");
+    ok(am.get(4).every(x => x === 0) && am.get(5).every(x => x === 0), "two lines worked out from each other count as £0, not a crash");
+    const g1 = K.cashGrid({ firstWeek: "2026-03-30", weeks: 53, openingBalance: 10000, openingVat: 600, vatWorked: true, vatStagger: 3 }, [sales, crew, typedVat]);
+    ok(g1.vat.amounts[5] === 600 && g1.vat.amounts[18] === 200 && g1.vat.total === 800, "VAT owed at the start paid 7 May (w/c 4 May), the June quarter's 7 August");
+    ok(g1.lines.find(l => l.id === 3).replaced && g1.sections.find(x => x.section === "tax").total === 800, "a typed VAT line is left out when the Hub works VAT out");
+    ok(g1.closing[1] === 10000 + 1200 - 940 && g1.yearEnd === 10000 + 1200 - 940 - 800 && g1.lowest.amount === 9460 && g1.lowest.week === 18, "the running balance, year end and lowest point");
+    const g2 = K.cashGrid({ firstWeek: "2026-03-30", weeks: 53, openingBalance: 0, openingVat: 0, vatWorked: false, vatStagger: 3 }, [sales, typedVat]);
+    ok(g2.vat === null && !g2.lines.find(l => l.id === 3).replaced && g2.moneyOut[2] === 999, "with VAT not worked out, the typed VAT line counts");
+    const refund = K.cashGrid({ firstWeek: "2026-03-30", weeks: 53, openingBalance: 0, openingVat: 0, vatWorked: true, vatStagger: 3 }, [ln(6, "investment", "out", { nominalCode: "0050", amounts: [0, 6000, ...Array(51).fill(0)] })]);
+    ok(refund.vat.amounts[18] === -1000 && refund.moneyIn[18] === 1000, "VAT back from a purchase comes in as money in");
+    ok("error" in K.checkRule({ rule: "percent", data: { of: [2], pct: 50 } }, 53, [1, 2], 2) && "error" in K.checkRule({ rule: "repeat", data: { amount: 10, every: "month", from: 5, to: 2 } }, 53, [], null) && "error" in K.checkRule({ rule: "repeat", data: { amount: 10, every: "fortnight", from: 0 } }, 53, [], null), "rules are checked: not a percentage of itself, weeks in order, a real how-often");
+    const gg = K.groupGrid([
+      { entityId: 1, name: "A", grid: K.cashGrid({ firstWeek: "2026-03-30", weeks: 3, openingBalance: 100, openingVat: 0, vatWorked: false, vatStagger: 3 }, [ln(1, "income", "in", { vat: false, amounts: [10, 10, 10] })]) },
+      { entityId: 2, name: "B", grid: K.cashGrid({ firstWeek: "2026-04-06", weeks: 2, openingBalance: 50, openingVat: 0, vatWorked: false, vatStagger: 3 }, [ln(1, "overhead", "out", { vat: false, amounts: [5, 5] })]) },
+    ]);
+    ok(gg.dates.length === 3 && gg.closing.join() === "160,165,170" && gg.net.join() === "10,5,5" && gg.opening === 150, "the group adds companies up week by week, a later start joining from its first week");
+
     // ── Set up: a company sharing its bank with a Rental/Crew part ─────────
     const holder = await db.entity.create({ data: { name: "ZZ Example Projections Ltd" } });
     const rental = await db.entity.create({ data: { name: "ZZ Example Rental/Crew", bankWithId: holder.id } });
@@ -145,6 +178,68 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     g = await json(await a(`/api/finance/projections/versions/${done.versionId}`));
     ok(g.staff[0].salary === 31234, "admins see pay");
     ok((await f(`/api/finance/projections/versions/${done.versionId}`)).status === 403, "freelancers can't open a version");
+
+    // ── Stage 2: the weekly grid and editing it ──────────────────────────────
+    const V = `/api/finance/projections/versions/${done.versionId}`;
+    let gv = await json(await a(V));
+    ok(gv.weeks.length === 4 && gv.grid.closing.length === 4 && gv.settings.vatWorked === true && gv.settings.vatStagger === 3 && gv.parts.length === 2, "a version sends its weekly grid and settings");
+    ok(gv.grid.moneyIn.reduce((x, y) => x + y, 0) === 8000 && gv.grid.moneyOut.reduce((x, y) => x + y, 0) === 11580 && gv.grid.vat.later === -1000, "money in and out add up; the VAT (back) falls after these four weeks");
+    ok((await view(V, { method: "PATCH", body: JSON.stringify({ openingBalance: 1 }) })).status === 403, "view-only can't change the settings");
+    ok((await a(V, { method: "PATCH", body: JSON.stringify({ openingBalance: "lots" }) })).status === 400 && (await a(V, { method: "PATCH", body: JSON.stringify({ vatStagger: 4 }) })).status === 400, "settings are checked");
+    r = await a(V, { method: "PATCH", body: JSON.stringify({ openingBalance: 1000, vatStagger: 1, label: "V3 edited" }) });
+    gv = await json(await a(V));
+    ok(r.status === 200 && gv.grid.closing.join() === "1280,2760,8040,-2580" && gv.grid.lowest.week === 3 && gv.settings.vatStagger === 1 && gv.label === "V3 edited", "cash at the start runs through every week; lowest point found");
+    const lid = n => gv.lines.find(l => l.name === n).id;
+    const L = n => `${V}/lines/${lid(n)}`;
+    r = await a(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ week: 1, amount: 120 }) });
+    gv = await json(await a(V));
+    ok(r.status === 200 && gv.lines.find(l => l.name === "Bank charges").amounts.join() === "20,120,20,20", "one week of a typed line can be changed");
+    ok((await a(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ week: 9, amount: 1 }) })).status === 400 && (await a(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ week: 0, amount: "x" }) })).status === 400, "a week outside the version or a non-number is turned away");
+    ok((await view(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ week: 0, amount: 1 }) })).status === 403, "view-only can't change figures");
+    r = await a(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ rule: "repeat", data: { amount: 50, every: "week", from: 1, to: null } }) });
+    gv = await json(await a(V));
+    ok(r.status === 200 && gv.lines.find(l => l.name === "Bank charges").amounts.join() === "0,50,50,50" && gv.lines.find(l => l.name === "Bank charges").rule === "repeat", "a line can repeat an amount every week from a week");
+    ok((await a(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ week: 0, amount: 5 }) })).status === 400, "a week can't be typed over a rule");
+    r = await a(L("Staff wages"), { method: "PATCH", body: JSON.stringify({ rule: "percent", data: { of: [lid("Production Management")], pct: 50, exVat: true } }) });
+    gv = await json(await a(V));
+    ok(r.status === 200 && gv.lines.find(l => l.name === "Staff wages").amounts.join() === "0,500,0,250", "a percentage of another line, with its VAT taken off first");
+    ok((await a(L("Production Management"), { method: "PATCH", body: JSON.stringify({ rule: "percent", data: { of: [lid("Staff wages")], pct: 10 } }) })).status === 400, "a circle of percentages is turned away");
+    ok((await a(L("Production Management"), { method: "DELETE" })).status === 400, "a line others are worked out from can't be deleted");
+    r = await a(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ rule: "typed" }) });
+    gv = await json(await a(V));
+    ok(r.status === 200 && gv.lines.find(l => l.name === "Bank charges").amounts.join() === "0,50,50,50" && gv.lines.find(l => l.name === "Bank charges").rule === "typed", "back to typed keeps the figures the rule gave");
+    ok((await a(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ nominalCode: "4000" }) })).status === 400 && (await a(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ partEntityId: free.id + 999999 }) })).status === 400, "a Sage code must suit the section, and a part must be this company's");
+    r = await a(L("Bank charges"), { method: "PATCH", body: JSON.stringify({ name: "Bank fees", nominalCode: "7900", partEntityId: rental.id, vat: true }) });
+    gv = await json(await a(V));
+    const fees = gv.lines.find(l => l.name === "Bank fees");
+    ok(r.status === 200 && fees?.nominalCode === "7900" && fees.part.id === rental.id && fees.vat === true, "name, Sage code, part and VAT can be changed");
+    ok((await a(`${V}/lines`, { method: "POST", body: JSON.stringify({ section: "overhead", name: "", nominalCode: "7100" }) })).status === 400 && (await a(`${V}/lines`, { method: "POST", body: JSON.stringify({ section: "nowhere", name: "x", nominalCode: "7100" }) })).status === 400, "a new line needs a name and a section");
+    r = await a(`${V}/lines`, { method: "POST", body: JSON.stringify({ section: "overhead", name: "ZZ Example Rent", nominalCode: "7100" }) });
+    const rentId = (await json(r)).id;
+    await a(`${V}/lines/${rentId}`, { method: "PATCH", body: JSON.stringify({ amounts: [600, 0, 0, 0] }) });
+    gv = await json(await a(V));
+    const rent = gv.lines.find(l => l.id === rentId);
+    ok(r.status === 200 && rent?.amounts.join() === "600,0,0,0" && rent.part.id === holder.id && rent.vat === true && rent.dir === "out", "a line can be added (on the company, with VAT for rent) and filled in");
+    ok((await a(`${V}/lines/${rentId}`, { method: "PATCH", body: JSON.stringify({ amounts: [1, 2] }) })).status === 400, "filling in needs a figure for every week");
+
+    // Save as new version: a copy, percentages pointing at the copy's own lines
+    ok((await view(`${V}/copy`, { method: "POST", body: "{}" })).status === 403, "view-only can't save a new version");
+    r = await a(`${V}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ After the van" }) });
+    const cp = await json(r);
+    const cv = await json(await a(`/api/finance/projections/versions/${cp.versionId}`));
+    const cWages = cv.lines.find(l => l.name === "Staff wages");
+    ok(r.status === 200 && cv.label === "ZZ After the van" && cv.lines.length === gv.lines.length && cv.staff.length === 2 && cv.settings.openingBalance === 1000, "Save as new version copies the lines, staff plan and settings");
+    ok(cWages.ruleData.of.join() === String(cv.lines.find(l => l.name === "Production Management").id) && cWages.amounts.join() === "0,500,0,250", "a copied percentage line points at the copy's own line");
+    await a(`/api/finance/projections/versions/${cp.versionId}/lines/${cv.lines.find(l => l.name === "ZZ Example Rent").id}`, { method: "DELETE" });
+    ok((await json(await a(V))).lines.some(l => l.id === rentId), "changing the copy leaves the old version as it was");
+
+    // Whole group
+    ok((await f("/api/finance/projections/group?yearEnd=2027-03-31")).status === 403 && (await a("/api/finance/projections/group?yearEnd=soon")).status === 400, "the group view: freelancers can't; a year is needed");
+    const gr = await json(await view("/api/finance/projections/group?yearEnd=2027-03-31"));
+    const gc = gr.companies?.find(c => c.entityId === holder.id);
+    ok(gc?.versionId === cp.versionId && gc.closing.at(-1) === (await json(await a(`/api/finance/projections/versions/${cp.versionId}`))).grid.yearEnd && !gr.companies.some(c => c.entityId === rental.id), "the group uses each company's newest version (parts aren't counted twice)");
+    await a(`/api/finance/projections/versions/${cp.versionId}`, { method: "DELETE" });
+    await a(V, { method: "PATCH", body: JSON.stringify({ label: "V3" }) });
 
     // ── A second import is the next version ──────────────────────────────────
     r = await imp(a, { apply: true, choices: { [mystery]: "skip" } });

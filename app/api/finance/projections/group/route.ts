@@ -1,0 +1,35 @@
+// Finance › Projections stage 2 (13 Dec 2026): the whole group for one year — each company's newest
+// version, its weekly net cash and running balance, and the group's total, lined up by week.
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireProjections } from "@/lib/projectionsAccess";
+import { groupGrid } from "@/lib/projectionsCash";
+import { projectionCompanies } from "@/lib/projectionsData";
+import { gridOf, loadVersion } from "@/lib/projectionsVersion";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const who = await requireProjections();
+  if ("error" in who) return who.error;
+  const ye = req.nextUrl.searchParams.get("yearEnd") ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ye)) return NextResponse.json({ error: "Choose a year" }, { status: 400 });
+  const companies = await projectionCompanies();
+  const projections = await prisma.projection.findMany({
+    where: { yearEnd: new Date(`${ye}T00:00:00Z`), entityId: { in: companies.map(c => c.id) } },
+    select: { entityId: true, versions: { orderBy: { number: "desc" }, take: 1, select: { id: true, label: true } } },
+  });
+  const used: { entityId: number; name: string; label: string; versionId: number; grid: ReturnType<typeof gridOf> }[] = [];
+  for (const c of companies) {
+    const p = projections.find(x => x.entityId === c.id);
+    const top = p?.versions[0];
+    const v = top ? await loadVersion(top.id) : null;
+    if (v && top) used.push({ entityId: c.id, name: c.label, label: top.label, versionId: top.id, grid: gridOf(v) });
+  }
+  const g = groupGrid(used);
+  return NextResponse.json({
+    yearEnd: ye, dates: g.dates, net: g.net, closing: g.closing, lowest: g.lowest, opening: g.opening,
+    companies: g.companies.map(c => { const u = used.find(x => x.entityId === c.entityId)!; return { ...c, label: u.label, versionId: u.versionId }; }),
+    missing: companies.filter(c => !used.some(u => u.entityId === c.id)).map(c => c.label),
+  });
+}

@@ -43,10 +43,16 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - Capital purchases in the P&L: optional depreciation, straight line over N years (default off → P&L unchanged, cash only).
 
 ## Stages
-1. **Data + import** — tables (projection, version, line, weekly amounts, notes, staff rows), Projections + See salaries ticks, workbook importer (upload .xlsx, preview, import), tests with ZZ Example data.
-2. **Projections tab: cash view** — company + year + version pickers, weekly grid grouped like the workbook, edit cells/lines, line rules (repeat, % of), opening balance, VAT quarters, group view.
+1. **Data + import** (built + pushed 2ae0533c, 13 Dec 2026) — tables (projection, version, line, weekly amounts, notes, staff rows), Projections + See salaries ticks, workbook importer (upload .xlsx, preview, import), tests with ZZ Example data.
+2. **Projections tab: cash view** (built 13 Dec 2026) — company + year + version pickers, weekly grid grouped like the workbook, edit cells/lines, line rules (repeat, % of), opening balance, VAT quarters, group view.
 3. **P&L + balance sheet views** — monthly P&L from weeks, balance sheet year-end, export to Excel/PDF.
 4. **Staff plan** — roles, company, pay, NI, pension, start/leave months → wages/NI/pension lines; salaries hidden without the tick.
 5. **Hub figures offered** — per line, what the Hub knows for the same weeks, "Use these"; real Wise balance as opening.
 6. **Purchase tests** — saved ideas + quick test, four ways to pay, VAT back, optional depreciation, compare chart/table, lowest-point warning.
 7. **Versions compare + help + What's new** (help/notes also added per stage).
+
+## Stage 2 notes (13 Dec 2026)
+- Edits change the open version; "Save as new version" copies it (lines, rules, staff, notes, settings; percentage lines re-pointed at the copy's own lines).
+- Rules: repeat (week / month = week holding the 1st / quarter = every 3rd month from the first / once) and percent of other lines (÷1.2 first for VAT-able lines when ticked). Loops refused; a line others are worked out from can't be deleted. Back to typed keeps the rule's figures.
+- VAT worked out per quarter (stagger per company/year: quarters end Mar/Jun/Sep/Dec, Jan/Apr/Jul/Oct or Feb/May/Aug/Nov), week counts in the quarter of its Monday, due end of next month + 7 days; VAT owed at the start joins the quarter running when the year begins; typed 2202 tax lines greyed out while on. VAT due after the year shown as "due after the year".
+- Group view: each bank-holding company's newest version for the year, lined up by week date.

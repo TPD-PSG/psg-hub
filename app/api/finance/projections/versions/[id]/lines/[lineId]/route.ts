@@ -1,0 +1,101 @@
+// Finance › Projections stage 2 (13 Dec 2026): change or delete one line of a version.
+// PATCH takes any of: { week, amount } (one typed week), { amounts } (every week), { name, nominalCode,
+// partEntityId, vat }, { rule, data } (typed / repeat / percent). Turning a rule back to typed keeps the
+// figures it was giving, so they can be changed week by week.
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireProjections } from "@/lib/projectionsAccess";
+import { checkRule } from "@/lib/projectionsCash";
+import type { Section } from "@/lib/projectionsCore";
+import { checkCode, checkPart } from "@/lib/projectionsLines";
+import { gridOf, loadVersion, parseArr, ruleOf } from "@/lib/projectionsVersion";
+
+export const dynamic = "force-dynamic";
+type Ctx = { params: Promise<{ id: string; lineId: string }> };
+const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+const money = (v: unknown) => { const n = Number(v); return v !== null && v !== "" && Number.isFinite(n) && Math.abs(n) <= 1e9 ? Math.round(n * 100) / 100 : null; };
+
+async function find(ctx: Ctx) {
+  const { id, lineId } = await ctx.params;
+  const vid = Number(id), lid = Number(lineId);
+  if (!(Number.isInteger(vid) && vid > 0 && Number.isInteger(lid) && lid > 0)) return null;
+  const v = await loadVersion(vid);
+  const line = v?.lines.find(l => l.id === lid);
+  return v && line ? { v, line } : null;
+}
+
+export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const who = await requireProjections(true);
+  if ("error" in who) return who.error;
+  const f = await find(ctx);
+  if (!f) return bad("That line isn't there any more", 404);
+  const { v, line } = f;
+  const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const data: { name?: string; nominalCode?: string; partEntityId?: number | null; vat?: boolean; amounts?: string; rule?: string; ruleData?: string | null } = {};
+  const typed = ruleOf(line).rule === "typed";
+
+  if (b.week !== undefined) {
+    const w = Number(b.week), amount = money(b.amount);
+    if (!Number.isInteger(w) || w < 0 || w >= v.weeks) return bad("That week isn't in this version");
+    if (amount == null) return bad("Give the amount as a number");
+    if (!typed) return bad("This line is worked out by its rule. Change it to typed to put in weekly figures.");
+    const a = parseArr<number>(line.amounts, []);
+    while (a.length < v.weeks) a.push(0);
+    a[w] = amount;
+    data.amounts = JSON.stringify(a);
+  }
+  if (b.amounts !== undefined) {
+    if (!Array.isArray(b.amounts) || b.amounts.length !== v.weeks) return bad(`Give ${v.weeks} weekly figures`);
+    const a = b.amounts.map(money);
+    if (a.some(x => x == null)) return bad("Every weekly figure must be a number");
+    if (!typed) return bad("This line is worked out by its rule. Change it to typed to put in weekly figures.");
+    data.amounts = JSON.stringify(a);
+  }
+  if (b.name !== undefined) {
+    const name = String(b.name ?? "").trim().slice(0, 80);
+    if (!name) return bad("Give the line a name");
+    data.name = name;
+  }
+  if (b.nominalCode !== undefined) {
+    const c = await checkCode(line.section as Section, b.nominalCode);
+    if ("error" in c) return bad(c.error);
+    data.nominalCode = c.code;
+  }
+  const part = await checkPart(v.projection.entityId, b.partEntityId);
+  if ("error" in part) return bad(part.error);
+  if (part.part !== undefined) data.partEntityId = part.part;
+  if (b.vat !== undefined) data.vat = b.vat === true;
+  if (b.rule !== undefined) {
+    const r = checkRule({ rule: b.rule, data: b.data }, v.weeks, v.lines.map(l => l.id), line.id);
+    if ("error" in r) return bad(r.error);
+    if (r.rule === "percent") {
+      // no loops: the lines it's a percentage of mustn't (in turn) be a percentage of this one
+      const of = (JSON.parse(r.ruleData!) as { of: number[] }).of;
+      const uses = (id: number, seen = new Set<number>()): boolean => {
+        if (id === line.id) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        const l = v.lines.find(x => x.id === id);
+        const lr = l ? ruleOf(l) : null;
+        return lr?.rule === "percent" ? lr.data.of.some(x => uses(x, seen)) : false;
+      };
+      if (of.some(id => uses(id))) return bad("That would go round in a circle: one of those lines is already worked out from this one");
+    }
+    if (r.rule === "typed" && !typed) data.amounts = JSON.stringify(gridOf(v).lines.find(l => l.id === line.id)!.amounts);
+    data.rule = r.rule;
+    data.ruleData = r.ruleData;
+  }
+  await prisma.projectionLine.update({ where: { id: line.id }, data });
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  const who = await requireProjections(true);
+  if ("error" in who) return who.error;
+  const f = await find(ctx);
+  if (!f) return bad("That line isn't there any more", 404);
+  const users = f.v.lines.filter(l => { const r = ruleOf(l); return r.rule === "percent" && r.data.of.includes(f.line.id); });
+  if (users.length) return bad(`${users.map(u => u.name).join(", ")} ${users.length === 1 ? "is" : "are"} worked out as a percentage of this line. Change ${users.length === 1 ? "it" : "them"} first.`);
+  await prisma.projectionLine.delete({ where: { id: f.line.id } });
+  return NextResponse.json({ ok: true });
+}

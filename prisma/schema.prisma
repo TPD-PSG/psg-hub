@@ -2006,6 +2006,7 @@ model Projection {
   entity    Entity              @relation(fields: [entityId], references: [id], onDelete: Cascade)
   yearEnd   DateTime // 31 March
   createdAt DateTime            @default(now())
+  vatStagger Int                @default(3) // stage 2: VAT quarters end in this month (1, 2 or 3) and every 3 months after
   versions  ProjectionVersion[]
 
   @@unique([entityId, yearEnd])
@@ -2024,6 +2025,11 @@ model ProjectionVersion {
   createdById  Int?
   createdBy    User?             @relation("ProjectionVersionBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt    DateTime          @default(now())
+  // stage 2 (13 Dec 2026): cash at the start of week 1, VAT owed at the start (paid with the quarter it
+  // belongs to), and whether the Hub works out quarterly VAT payments (replacing typed VAT lines)
+  openingBalance Float           @default(0)
+  openingVat     Float           @default(0)
+  vatWorked      Boolean         @default(true)
   lines        ProjectionLine[]
   staff        ProjectionStaff[]
 
@@ -2040,7 +2046,7 @@ model ProjectionLine {
   name         String
   partEntityId Int?
   part         Entity?           @relation("ProjectionLinePart", fields: [partEntityId], references: [id], onDelete: SetNull)
-  rule         String            @default("typed") // typed (stage 2 adds repeat, percent, staff)
+  rule         String            @default("typed") // typed | repeat | percent (stage 4 adds staff)
   ruleData     String?
   vat          Boolean           @default(true) // its amounts include VAT at 20%
   amounts      String // JSON number[], one per week

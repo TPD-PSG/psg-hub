@@ -110,7 +110,7 @@ Wise only lets the Hub read the account's activity list without a person passing
 
 ## Projections
 
-**Reports & Sage › Projections** holds each company's yearly projections: the weekly cash, the staff plan and, as it's built, the monthly P&L, balance sheet and purchase tests (what buying something would do to the cash). Only admins and people with the **Projections** tick see it. Finance staff on **View only** can look but not import or delete.
+**Reports & Sage › Projections** holds each company's yearly projections: the weekly cash, the staff plan and, as they're built, the monthly P&L, balance sheet and purchase tests (what buying something would do to the cash). Only admins and people with the **Projections** tick see it. Finance staff on **View only** can look but not import or delete.
 
 **Pay is private.** The staff plan shows each person's pay only to admins and people with the **See salaries** tick as well. Everyone else sees the roles and the months they're paid, with the pay hidden. Both ticks are in **Admin › Users**, under Finance.
 
@@ -118,7 +118,22 @@ Wise only lets the Hub read the account's activity list without a person passing
 
 **Sage codes:** every line goes on a Sage code. The workbook's own codes are older than Sage's (it has 4100 for Production Management where Sage has 4000), so the Hub matches by the line's name instead and shows how: **Matched** lines are sure, **A guess – check** lines are its best idea, and lines with no good match need you to choose a code or **Leave this line out**. Nothing can be imported until every line has a code. Your choices are remembered, so the next import of the same workbook needs far less checking.
 
-**Versions:** each import is saved as a new version of that company's year, labelled from the file name (V8, for example), and the newest is marked **latest**. Open one to see its lines by section with their year totals. Deleting the last version of a year removes that year.
+**Versions:** each import is saved as a new version of that company's year, labelled from the file name (V8, for example), and the newest is marked **latest**. Deleting the last version of a year removes that year. Changes go straight into the version you have open, so press **Save as new version** first if you want to keep it as it was (handy for trying an idea). **Rename** changes its name.
+
+**The weekly cash:** opening a version shows every week of the year, grouped like the workbook (income, other money in, investments, taxes, loans and finance, cost of sales, running costs), with each section's total, then money in, money out, the net and the cash at the end of each week. Weeks with show notes have a yellow dot: hover over the date to read them. The cards at the top show the cash at the start, the **lowest point** (and its week) and the cash at the end; if cash goes below £0 it says so in red.
+
+**Changing figures:** click a week on a line to type a new figure (Enter or Tab moves to the next week, Esc cancels). Click a line's name to change its name, Sage code, part of the company or VAT, to delete it, or to change how it's worked out:
+- **Typed week by week** (as imported). "Set every week to" fills the whole year in one go.
+- **The same amount repeating**: every week, every month (in the week that holds the 1st), every quarter (every third month from the first) or once, from one week to another. The year runs 53 weeks, from the end of March to the start of April, so "every month" lands 13 times: both 1 Aprils fall inside it.
+- **A percentage of other lines**, for costs that follow income: for example crewing at 94% of the crew income with the VAT taken off first (÷ 1.2). It follows when those lines change.
+
+Figures from a rule are blue and can't be typed over; switching the line back to typed keeps them so you can change them week by week. **+ Add a line** in a section adds a new one (at £0 every week).
+
+**VAT:** with **Work out VAT each quarter** ticked (the normal setting), the Hub takes a sixth of the VAT-able money in, less a sixth of the VAT-able money out, for each VAT quarter, and pays it a month and 7 days after the quarter ends (or shows it coming back, when more was spent). Choose the months your VAT quarters end. **VAT owed at the start** is the VAT for the quarter already running when the year begins, paid with that quarter. Typed VAT lines (Sage 2202) are greyed out so VAT isn't counted twice. Untick it to use the typed VAT lines instead, as the workbook did. Hover over a week on the worked-out VAT line to see the quarter it's for.
+
+**Cash at the start** is the bank balance at the start of the first week (the workbooks start at £0, so put the real figure in).
+
+**Whole group** adds up each company's newest version for a year: each company's net cash and cash at the end of each week, and the group's total, with the group's lowest point. Rental/Crew and PSG Apps are inside Production Solutions Group, so they aren't counted twice. Money between the companies isn't taken out.
 
 If a staff row's NI was worked out on the rate from before April 2025, the import tells you how many: NI and pension will be worked out again on today's rates in the staff plan.
 

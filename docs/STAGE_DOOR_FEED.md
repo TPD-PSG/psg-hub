@@ -29,6 +29,8 @@ Stage Door side: `stage-door/lib/hub/` (its copy: `stage-door/docs/HUB_PEOPLE_FE
   for PSG or both) booked **today** on a crewing job at a Stage Door site: a TWS hire, or a job whose location,
   delivery address or venue names one of STAGE_DOOR_SITE_PLACES (Hub setting; default TWS, PSG Storage, PSG Stoke,
   Cockshute, ST4 7AW). Runs of days count only on their booked days. Dates are London's.
+  `unbooked` = every other TWS staff profile and PSG crew member, not booked today: the tablet never lists them,
+  but they can find their own name to sign in when popping in.
 - Freelancers and crew only show on the days they're booked (decision 12 Dec 2026), so Stage Door syncs early each
   morning and through the day (the hub-sync job).
 - `department`: the Hub's key (carpentry, fabrication, scenic, props, crew). Stage Door maps fabrication → Metal and

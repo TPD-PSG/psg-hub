@@ -9,6 +9,8 @@
 //                today, or a week offer accepted for this week whose booking dates include today), unless they're
 //                already in the team.
 //   psg_staff  – every other staff login, who can sign in at any site.
+//   unbooked   – every other TWS staff profile and PSG crew member (works for PSG or both), not booked today. The
+//                tablet never lists them: they find their own name to sign in when popping in (12 Dec 2026).
 //   psg_crew   – PSG crew and freelancers (Crew, works for PSG or both) booked TODAY on a crewing job at a
 //                Stage Door site: a TWS hire, or a job whose location, delivery address or venue mentions one of
 //                STAGE_DOOR_SITE_PLACES (default: TWS, PSG Storage and the PSG Stoke address). Decision 12 Dec 2026.
@@ -61,7 +63,7 @@ export type FeedPerson = {
   ref: string;
   name: string;
   email: string | null;
-  group: "team" | "freelancer" | "psg_staff" | "psg_crew";
+  group: "team" | "freelancer" | "psg_staff" | "psg_crew" | "unbooked";
   company: string | null;
   role: string | null;
   department: string | null;
@@ -143,9 +145,13 @@ export async function stageDoorPeople(now = new Date()): Promise<FeedPerson[]> {
     });
   }
 
+  const unbookedProfiles: typeof profiles = [];
   for (const p of profiles) {
-    if (!p.bookings.length) continue;
     if (p.email && teamEmails.has(p.email.toLowerCase())) continue;
+    if (!p.bookings.length) {
+      unbookedProfiles.push(p);
+      continue;
+    }
     const ends = p.bookings.map(b => b.endDate).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime());
     const department = p.bookings[0]?.department ?? p.primaryDiscipline ?? null;
     out.push({
@@ -210,6 +216,36 @@ export async function stageDoorPeople(now = new Date()): Promise<FeedPerson[]> {
     });
   }
   out.push(...[...crewOut.values()].sort((a, b) => a.name.localeCompare(b.name)));
+
+  // Not booked today: they can still find their own name on the tablet if they pop in
+  const known = new Set(out.map(p => p.email?.toLowerCase()).filter(Boolean) as string[]);
+  const knownCrew = new Set([...crewOut.keys()]);
+  const unbooked: FeedPerson[] = [];
+  for (const p of unbookedProfiles) {
+    if (p.email && known.has(p.email.toLowerCase())) continue;
+    if (p.email) known.add(p.email.toLowerCase());
+    unbooked.push({
+      ref: `staff:${p.id}`, name: p.name, email: p.email, group: "unbooked", company: p.entity.slug!.toLowerCase(),
+      role: p.primaryDiscipline ? `Freelance ${(DISCIPLINE_ROLE[p.primaryDiscipline] ?? p.primaryDiscipline).toLowerCase()}` : "Freelancer",
+      department: p.primaryDiscipline ?? null, bookedUntil: null, photoVersion: profilePhotoVersion(p),
+    });
+  }
+  const crew = await prisma.crew.findMany({
+    where: { worksFor: { in: ["psg", "both"] } },
+    select: { id: true, name: true, email: true, discipline: true, userId: true, user: { select: { avatarUrl: true, updatedAt: true } }, staffProfiles: { where: { archived: false }, select: { photoKey: true, photoData: true, updatedAt: true }, take: 1 } },
+  });
+  for (const c of crew) {
+    if (knownCrew.has(c.id) || (c.userId && listedUsers.has(c.userId))) continue;
+    if (c.email && known.has(c.email.toLowerCase())) continue;
+    if (c.email) known.add(c.email.toLowerCase());
+    const sp = c.staffProfiles[0];
+    unbooked.push({
+      ref: `crew:${c.id}`, name: c.name, email: c.email, group: "unbooked", company: "psg", role: c.discipline || "Crew",
+      department: null, bookedUntil: null,
+      photoVersion: (c.user ? userPhotoVersion(c.user.avatarUrl, c.user.updatedAt) : null) ?? (sp ? profilePhotoVersion(sp) : null),
+    });
+  }
+  out.push(...unbooked.sort((a, b) => a.name.localeCompare(b.name)));
   return out;
 }
 

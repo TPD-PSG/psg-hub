@@ -37,7 +37,17 @@ async function send(to: string, params: string[], template = process.env.WHATSAP
     }),
     signal: AbortSignal.timeout(15_000),
   });
-  if (!res.ok) throw new Error(`WhatsApp said ${res.status}`); // the reply can hold the number, so it isn't logged
+  if (!res.ok) throw new Error(`WhatsApp said ${res.status}${await metaReason(res)}`);
+}
+
+/** Meta's reason for a refusal (code, message, details), with any long run of digits hidden so no phone number is kept. */
+async function metaReason(res: Response) {
+  try {
+    const e = ((await res.json()) as { error?: { code?: number; message?: string; error_data?: { details?: string } } }).error;
+    if (!e) return "";
+    const text = [e.code ? `(#${e.code})` : "", e.message ?? "", e.error_data?.details ? `: ${e.error_data.details}` : ""].join(" ").replace(/\s+/g, " ").trim();
+    return text ? `: ${text.replace(/\+?\d[\d\s-]{6,}\d/g, "…")}`.slice(0, 180) : "";
+  } catch { return ""; }
 }
 
 const origin = () => process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group";

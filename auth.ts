@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/clientIp";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import { checkTwoStep } from "@/lib/twoStep";
 import { needsTwoStep } from "@/lib/totpCore";
@@ -27,7 +28,7 @@ const nextAuth = NextAuth({
 
         const headersList = await headers();
         // The left-most X-Forwarded-For entry is whatever the client sent; Railway's proxy appends the real one last
-        const ip = headersList.get("x-forwarded-for")?.split(",").pop()?.trim() || headersList.get("x-real-ip") || "unknown";
+        const ip = clientIp(headersList);
         const email = String(credentials.email).trim().toLowerCase();
         const byIp = checkRateLimit(`ip:${ip}`);
         // Wrong tries count per email from each address (13 Dec 2026, round 5 audit), so someone elsewhere can't

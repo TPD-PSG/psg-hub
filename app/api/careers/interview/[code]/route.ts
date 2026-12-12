@@ -1,6 +1,7 @@
 // Recruitment stage 4 (10 Dec 2026): the applicant's interview booking link. No sign-in: the random
 // code is the key, and it shows only this interview's times. POST { slotId } books one; 20 tries an
 // hour from one address.
+import { clientIp } from "@/lib/clientIp";
 import { NextResponse } from "next/server";
 import { allowUse } from "@/lib/rate-limit";
 import { bookInterview, publicInterview } from "@/lib/recruitmentRecord";
@@ -13,7 +14,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 }
 
 export async function POST(req: Request, { params }: Ctx) {
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  const ip = clientIp(req.headers);
   if (!allowUse(`interview-book:${ip}`, 20, 3600e3)) return NextResponse.json({ error: "Too many tries. Please reply to our email instead." }, { status: 429 });
   const b = (await req.json().catch(() => ({}))) ?? {};
   const r = await bookInterview((await params).code, Number(b.slotId));

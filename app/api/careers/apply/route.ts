@@ -2,6 +2,7 @@
 // site, name, email, phone, address, rightToWork, portfolio, q0…, consent, cv, work[]). Public, from
 // the websites' own addresses only. Bots are turned away by a hidden "website" field and a 2-second
 // minimum, and each address may apply 5 times an hour.
+import { clientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { allowUse } from "@/lib/rate-limit";
 import { looksLikeBot } from "@/lib/marketingLeadCore";
@@ -37,7 +38,9 @@ export async function POST(req: NextRequest) {
   }
   // A bot gets the same reply as a person, so it learns nothing
   if (looksLikeBot(fields)) return cors(NextResponse.json({ ok: true }), origin);
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  const ip = clientIp(req.headers);
+  // Per email too (round 5 audit): one address gets at most 10 application emails an hour, whoever sends them
+  if (!allowUse(`careers-to:${String(fields.email ?? "").trim().toLowerCase()}`, 10, 3600e3)) return cors(NextResponse.json({ ok: true }), origin);
   if (!allowUse(`careers-apply:${ip}`, 5, 3600e3)) return cors(NextResponse.json({ error: "We've had a few applications from you already. Please email us instead." }, { status: 429 }), origin);
   const r = await applyToJob(String(fields.job ?? ""), fields, files);
   if ("declined" in r) return cors(NextResponse.json({ declined: r.declined }), origin);

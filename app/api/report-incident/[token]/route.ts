@@ -1,5 +1,6 @@
 // Public (QR code on site): crew without a Hub login report an accident or incident. It only ever
 // creates a report and never shows one back. Rate-limited per device.
+import { clientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createIncident, readReport, readPhotos } from "@/lib/incidents";
@@ -33,7 +34,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ token:
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
+  const ip = clientIp(req.headers);
   if (tooMany(ip)) return NextResponse.json({ error: "Too many reports from this device. Try again shortly, or tell the production manager." }, { status: 429 });
   const t = await target((await params).token);
   if (!t) return NextResponse.json({ error: "This form is no longer active" }, { status: 404 });

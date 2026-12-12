@@ -3,6 +3,7 @@
 // offersOptIn, source). It becomes a quote in the rentals space for the office to price. Public, from
 // the website's own addresses only; bots are turned away (hidden field, 2-second minimum) and each
 // address may send 5 baskets an hour.
+import { clientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { allowUse } from "@/lib/rate-limit";
 import { looksLikeBot } from "@/lib/marketingLeadCore";
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
   if (looksLikeBot(b)) return cors(NextResponse.json({ ok: true, number: null }, { status: 201 }), origin);
   const k = parseBasket(b);
   if ("error" in k) return cors(NextResponse.json({ error: k.error, field: k.field ?? null }, { status: 400 }), origin);
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  const ip = clientIp(req.headers);
   if (!allowUse(`rentals-request:${ip}`, 5, 3600e3)) return cors(NextResponse.json({ error: "We've had a few requests from you already. Please email us instead." }, { status: 429 }), origin);
   const r = await createWebRequest(k.ok, new URL(req.url).searchParams.get("space"));
   if ("error" in r) return cors(NextResponse.json({ error: r.error, field: "field" in r ? r.field : null }, { status: r.status }), origin);

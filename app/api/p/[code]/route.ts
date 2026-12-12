@@ -2,6 +2,7 @@
 // and their browser keeps a random key (sent as `voter`) so they can come back and change answers.
 // No cookies, rate-limited per address. Voters give their email (Dec 2026): only the organiser sees
 // it, and they get the calendar invite when the time is set; the page never shows anyone else's.
+import { clientIp } from "@/lib/clientIp";
 import { NextResponse } from "next/server";
 import { allowUse } from "@/lib/rate-limit";
 import { loadPoll, publicPoll, saveVotes } from "@/lib/meetingPolls";
@@ -9,7 +10,7 @@ import { CODE_RE, VOTER_KEY_RE, cleanAnswers, cleanEmail, cleanName, votingState
 
 export const dynamic = "force-dynamic";
 const GONE = "This link isn't right, or the poll has been deleted";
-const ipOf = (req: Request) => req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
+const ipOf = (req: Request) => clientIp(req.headers);
 
 async function find(code: string) {
   return CODE_RE.test(code) ? loadPoll({ code }) : null;

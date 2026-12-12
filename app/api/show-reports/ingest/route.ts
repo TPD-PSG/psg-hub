@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sameSecret } from "@/lib/sameSecret";
 import { recordRun } from "@/lib/job-status";
 import { summariseImport } from "@/lib/jobSummaries";
 import { prisma } from "@/lib/prisma";
@@ -85,7 +86,7 @@ async function runIngest(req: NextRequest): Promise<Response> {
   const session = await auth();
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = req.headers.get("x-cron-secret");
-  const isCron = cronSecret && authHeader === cronSecret;
+  const isCron = sameSecret(authHeader, cronSecret);
   if (!session && !isCron) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -427,7 +428,7 @@ let queue: Promise<unknown> = Promise.resolve();
 
 export async function POST(req: NextRequest) {
   // Each scheduled run keeps Microsoft watching the inbox, so new reports file straight away (lib/mailWatch)
-  if (process.env.CRON_SECRET && req.headers.get("x-cron-secret") === process.env.CRON_SECRET) void ensureReportsWatch();
+  if (sameSecret(req.headers.get("x-cron-secret"), process.env.CRON_SECRET)) void ensureReportsWatch();
   const turn = queue.then(() => importOnce(req));
   queue = turn.catch(() => undefined);
   return turn;

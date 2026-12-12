@@ -2,6 +2,7 @@
 // (positions, days, rates, totals and notes; never internal crew details). POST { decision:
 // "approve" | "changes", name, note? } signs it off or asks for changes. The link works while it's
 // waiting for them.
+import { clientIp } from "@/lib/clientIp";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { parseContent, decide } from "@/lib/staffingCosterServer";
@@ -29,7 +30,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
+  const ip = clientIp(req.headers);
   if (!allowUse(`coster-signoff:${ip}`, 20, 10 * 60 * 1000)) return NextResponse.json({ error: "Too many tries from this device. Try again shortly." }, { status: 429 });
   const c = await load((await params).token);
   if (!c || c.status !== "sent" || c.route !== "client") return NextResponse.json({ error: "This link has been replaced or is no longer needed" }, { status: 404 });

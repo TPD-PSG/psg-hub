@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sameSecret } from "@/lib/sameSecret";
 import { prisma } from "@/lib/prisma";
 import { recordRun } from "@/lib/job-status";
 import { summariseDaily } from "@/lib/jobSummaries";
@@ -47,7 +48,7 @@ export const dynamic = "force-dynamic";
 // Protected by a shared secret set in NOTIFY_SECRET env var.
 async function runDaily(req: NextRequest): Promise<Response> {
   const secret = process.env.NOTIFY_SECRET;
-  if (!secret || req.headers.get("x-notify-secret") !== secret) {
+  if (!sameSecret(req.headers.get("x-notify-secret"), secret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

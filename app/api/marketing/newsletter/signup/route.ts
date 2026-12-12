@@ -2,6 +2,7 @@
 // and brand (a brand id) unless the page's origin is a brand's website. A confirm email is sent; only
 // after they click it do they get newsletters (double opt-in). Bots are turned away like the enquiry
 // form: the hidden "website" field and a 2-second minimum; each address may send 5 an hour.
+import { clientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { looksLikeBot } from "@/lib/marketingLeadCore";
@@ -48,7 +49,7 @@ async function answer(req: NextRequest, origin: string | null, b: Record<string,
   const allowed = found?.allowed ?? null;
   if (!found) return cors(NextResponse.json({ error: "Which brand's emails?" }, { status: 400 }), allowed);
   if (looksLikeBot(b)) return cors(NextResponse.json({ ok: true }), allowed);
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  const ip = clientIp(req.headers);
   const now = Date.now();
   const recent = (sent.get(ip) ?? []).filter(t => now - t < 3600e3);
   if (recent.length >= 5) return cors(NextResponse.json({ error: "Thanks, we've had a few from you already" }, { status: 429 }), allowed);

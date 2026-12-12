@@ -3,6 +3,7 @@
 // every week that starts by the end of the month and hasn't been billed yet (monthly in advance), never
 // past the end date, but always to the end of the minimum term. Loading staff come from finished moves
 // (the first check-in's unloading went on the deposit invoice when it was quoted there).
+import { csvCell } from "./csv.ts";
 import { addDays, dayOf, minTermEnds, money, needsDeposit, staffCost } from "./storageBookingCore.ts";
 import { isKind, KINDS } from "./storageCore.ts";
 
@@ -180,7 +181,7 @@ export function runDueDate(month: string, today = new Date()) {
 
 /** The run as a CSV (one row per line), for Finance or a spreadsheet. */
 export function runCsv(charges: PlannedCharge[]) {
-  const esc = (v: string | number) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const esc = csvCell; // the shared helper (round 5 audit): a customer named =HYPERLINK(...) stays text in Excel
   const rows = [["Who", "Kind", "Booking line", "Quantity", "Unit price", "Net", "VAT", "Gross"]];
   for (const c of charges) for (const l of c.lines) {
     const vat = c.kind === "invoice" ? pence(l.amount * 0.2) : 0;

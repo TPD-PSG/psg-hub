@@ -9,16 +9,23 @@ import { deliver } from "@/lib/notifyPrefs";
 import { nextWeekStart } from "@/lib/marketingBotCore";
 import { addDays } from "@/lib/marketingReportsCore";
 import {
-  SUMMARY_SCHEMA, SUMMARY_SYSTEM, anythingNew, cleanSummary, newLines, newsUrl, pageText, parseRss, publicUrl, summaryPrompt,
+  SUMMARY_SCHEMA, SUMMARY_SYSTEM, anythingNew, cleanSummary, newLines, newsUrl, pageText, parseRss, privateAddress, publicUrl, summaryPrompt,
   type CompetitorFacts,
 } from "@/lib/marketingCompetitorCore";
 
 const UA = "Mozilla/5.0 (compatible; PSG-Hub/1.0; +https://hub.production-solutions.group)";
 
+async function hostIsPublic(url: string): Promise<boolean> {
+  const { lookup } = await import("node:dns/promises");
+  const all = await lookup(new URL(url).hostname, { all: true }).catch(() => []);
+  return all.length > 0 && all.every(a => !privateAddress(a.address));
+}
+
 /** Read a public page, following up to 3 redirects, each checked again; at most 2 MB, 15 seconds. */
 async function readPage(url: string): Promise<string> {
   let at = url;
   for (let hop = 0; hop < 4; hop++) {
+    if (!(await hostIsPublic(at))) throw new Error("That address isn't on the public web");
     const r = await fetch(at, { redirect: "manual", headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,application/rss+xml,text/xml" }, signal: AbortSignal.timeout(15000) });
     if (r.status >= 300 && r.status < 400) {
       const next = publicUrl(new URL(r.headers.get("location") ?? "", at).toString());

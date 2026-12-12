@@ -129,3 +129,16 @@ export function cleanSummary(x: unknown, names: string[]): Summary | null {
       .filter(c => c.points.length),
   };
 }
+
+/** A private or local address (round 5 audit, 13 Dec 2026): the name is looked up first, so a web address
+ *  that points inside a network is refused, not just names like "localhost". */
+export function privateAddress(ip: string): boolean {
+  const v4 = ip.replace(/^::ffff:/i, "");
+  const m = v4.match(/^(\d+)\.(\d+)\.\d+\.\d+$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
+  }
+  const x = ip.toLowerCase();
+  return x === "::" || x === "::1" || /^f[cd]/.test(x) || /^fe[89ab]/.test(x);
+}

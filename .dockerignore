@@ -1,0 +1,16 @@
+# Kept out of the image (round 5 audit, 13 Dec 2026): a build from a local folder must never take the
+# local database, secrets or build leftovers with it. Railway builds from GitHub, which has none of these.
+.env
+.env.*
+!.env.example
+prisma/*.db
+prisma/*.db-*
+*.sqlite
+node_modules
+.next
+.git
+mobile/node_modules
+mobile/.expo
+uploads
+backups
+*.log

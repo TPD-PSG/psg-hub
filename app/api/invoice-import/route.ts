@@ -3,6 +3,7 @@
 // admins and Finance staff who aren't view-only).
 // Reads the switched-on invoice mailboxes into the waiting list on Finance. Mailboxes are switched on
 // by setting FINANCE_INVOICES_MAILBOX / PROJECT_INVOICES_MAILBOX / WORKSHOP_INVOICES_MAILBOX.
+import { sameSecret } from "@/lib/sameSecret";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recordRun } from "@/lib/job-status";
@@ -15,7 +16,7 @@ export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
-  const isCron = !!secret && req.headers.get("x-cron-secret") === secret;
+  const isCron = sameSecret(req.headers.get("x-cron-secret"), secret);
   if (!isCron) {
     const who = await requireFinanceEditor();
     if ("error" in who) return who.error;

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sameSecret } from "@/lib/sameSecret";
 import { S3Client, PutObjectCommand, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { resolve } from "path";
 import { auth } from "@/auth";
@@ -17,7 +18,7 @@ async function runBackup(req: NextRequest): Promise<Response> {
   const secret = process.env.NOTIFY_SECRET;
   const secretHeader = req.headers.get("x-notify-secret");
   if (secret) {
-    if (secretHeader !== secret) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!sameSecret(secretHeader, secret)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   } else {
     // No NOTIFY_SECRET set — fall back to requiring an admin session
     const session = await auth();

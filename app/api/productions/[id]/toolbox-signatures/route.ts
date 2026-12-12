@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProductionAccess } from "@/lib/access";
@@ -28,7 +29,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const ip = req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
+  const ip = clientIp(req.headers);
   if (tooMany(ip)) return NextResponse.json({ error: "Too many sign-offs from this device. Try again shortly." }, { status: 429 });
 
   // [id] is the private toolbox token, or an old numeric link while the show is in production

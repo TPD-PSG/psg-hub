@@ -2,6 +2,7 @@
 // form post with name, email/phone, organisation, message, page, channel (or utm_source) and
 // campaignId, plus brand (a brand id) unless the page's origin is a brand's website. Bots are turned
 // away by a hidden "website" field and a 2-second minimum; each address may send 5 an hour.
+import { clientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { leadInput, looksLikeBot } from "@/lib/marketingLeadCore";
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (!found) return cors(NextResponse.json({ error: "Which brand is this enquiry for?" }, { status: 400 }), allowed);
   // A bot gets the same reply as a person, so it learns nothing
   if (looksLikeBot(b)) return cors(NextResponse.json({ ok: true }), allowed);
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  const ip = clientIp(req.headers);
   const now = Date.now();
   const recent = (sent.get(ip) ?? []).filter(t => now - t < 3600e3);
   if (recent.length >= 5) return cors(NextResponse.json({ error: "Thanks, we've had a few from you already: we'll be in touch" }, { status: 429 }), allowed);

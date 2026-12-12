@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sameSecret } from "@/lib/sameSecret";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { parseShowReportPdf, type ParsedReport } from "@/lib/showReportParser";
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
   const session = await auth();
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = req.headers.get("x-cron-secret");
-  const isCron = cronSecret && authHeader === cronSecret;
+  const isCron = sameSecret(authHeader, cronSecret);
   if (!session && !isCron) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

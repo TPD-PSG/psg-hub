@@ -1,5 +1,6 @@
 // Venue sync with Night Run (PSG's haulage app). Contract: night-run/docs/HUB_SYNC.md.
 // Night Run calls these endpoints with a shared token; PSG Hub never calls Night Run.
+import { clientIp as ipOf } from "./clientIp";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -37,7 +38,7 @@ function bump(map: Map<string, number[]>, ip: string, max: number): boolean {
   return list.length > max;
 }
 
-const clientIp = (req: NextRequest) => req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
+const clientIp = (req: NextRequest) => ipOf(req.headers);
 
 /**
  * A guard for one sync partner: rate limit, then the bearer token in env `envKey`. Each partner has its

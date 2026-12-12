@@ -1,6 +1,7 @@
 // The enquiries inbox (stage 2e, 6 Dec 2026): the app's own 15-minute loop calls this
 // (scripts/invoice-import.js from start.sh, with x-cron-secret), as can an admin. Each unread email
 // in MARKETING_ENQUIRIES_MAILBOX becomes a lead. Does nothing until that address is set.
+import { sameSecret } from "@/lib/sameSecret";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { readEnquiriesInbox } from "@/lib/marketingLeads";
@@ -10,7 +11,7 @@ export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
-  const isCron = !!secret && req.headers.get("x-cron-secret") === secret;
+  const isCron = sameSecret(req.headers.get("x-cron-secret"), secret);
   if (!isCron) {
     const session = await auth();
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

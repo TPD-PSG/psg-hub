@@ -1,6 +1,8 @@
 // Replacing TeamTrack, stage 1c (7 Dec 2026): the public "join our crew" form posts here. No login.
 // Bots are turned away like the website forms (hidden "website" field, 2-second minimum); each address
 // may send 3 an hour. The same answer is given whether or not the email is already known.
+import { allowUse } from "@/lib/rate-limit";
+import { clientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { looksLikeBot } from "@/lib/marketingLeadCore";
 import { readSignup, readTwsDetails, SIGNUPS_PER_HOUR, type TwsDetails } from "@/lib/crewSignupCore";
@@ -27,12 +29,14 @@ export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({}));
   if (!b || typeof b !== "object") return NextResponse.json({ error: "Fill in the form first" }, { status: 400 });
   if (looksLikeBot(b)) return NextResponse.json(DONE, { status: 201 });
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  const ip = clientIp(req.headers);
   const now = Date.now();
   const recent = (sent.get(ip) ?? []).filter(t => now - t < 3600e3);
   if (recent.length >= SIGNUPS_PER_HOUR) return NextResponse.json({ error: "Thanks, we've had a few from you already. Try again in an hour." }, { status: 429 });
   const r = readSignup(b);
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: 400 });
+  // Per email too (round 5 audit): one address gets at most 10 confirmation emails an hour, whoever asks
+  if (!allowUse(`signup-to:${String(r.signup.email ?? "").toLowerCase()}`, 10, 3600e3)) return NextResponse.json(DONE, { status: 201 });
   // The TWS form: always a freelancer for TWS, plus the workshop answers
   let tws: TwsDetails | null = null;
   if (b.form === "tws") {

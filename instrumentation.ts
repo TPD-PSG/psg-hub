@@ -11,6 +11,12 @@ export async function register() {
       .then(r => { if (r.venues) console.log(`[venue sizes] read ${r.venues} venue(s): filled ${r.filled}, to check ${r.toCheck}`); })
       .catch(e => console.error("[venue sizes]", e instanceof Error ? e.message : e));
   }, 90e3);
+  // Its own encryption key (round 5 audit, 13 Dec 2026): after each deploy, private details still on the old key move to PRIVATE_SEAL_KEY
+  if (process.env.PRIVATE_SEAL_KEY) setTimeout(() => {
+    import("./lib/resealPrivate").then(m => m.resealPrivate())
+      .then(r => { if (r.moved || r.unreadable) console.log(`[private details] moved ${r.moved} to the new key${r.unreadable ? `, ${r.unreadable} couldn't be opened (left as they were)` : ""}`); })
+      .catch(e => console.error("[private details]", e instanceof Error ? e.message : e));
+  }, 60e3);
   // Storage stage 3 (9 Dec 2026): once an hour, pick up paid deposits and warn 4 weeks before one runs out
   const storageCheck = () => import("./lib/storageBookingServer").then(m => m.runStorageDeposits())
     .then(r => { if (r.warned) console.log(`[storage deposits] warned about ${r.warned}`); })

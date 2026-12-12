@@ -1,0 +1,37 @@
+# PSG Hub people feed
+
+PSG Hub is Stage Door's one source of people. Stage Door calls the Hub; the Hub never calls Stage Door. Read-only:
+nothing private (rates, bank, phone, home details) leaves the Hub. Hub side: `lib/stageDoorFeed.ts`
+Stage Door side: `stage-door/lib/hub/` (its copy: `stage-door/docs/HUB_PEOPLE_FEED.md`).
+
+## Setup
+
+- Hub: `STAGE_DOOR_SYNC_TOKEN` (64 hex characters: `openssl rand -hex 32`), optional `STAGE_DOOR_TEAM_COMPANIES`
+  (Hub company slugs whose own team signs in with Stage Door; default `tws`).
+- Stage Door: `HUB_URL` (e.g. https://hub.production-solutions.group) and the same `STAGE_DOOR_SYNC_TOKEN`.
+  `CRON_SECRET` guards `POST /api/cron/hub-sync` (run hourly). Admins can also press **Sync now** on People.
+- Each Stage Door site has a **PSG Hub company** (e.g. `tws`): team and freelancers of that company land on it.
+
+## Calls (both `Authorization: Bearer <STAGE_DOOR_SYNC_TOKEN>`)
+
+`GET /api/integrations/stage-door/people` →
+
+```json
+{ "serverTime": "2026-12-12T17:00:00.000Z",
+  "people": [ { "ref": "user:12", "name": "…", "email": "…", "group": "team", "company": "tws",
+                "role": "Carpenter", "department": "carpentry", "bookedUntil": null, "photoVersion": "u1797…" } ] }
+```
+
+- `group`: `team` = staff logins (admin/member, not deactivated) whose home company is in STAGE_DOOR_TEAM_COMPANIES;
+  `freelancer` = that company's staff profiles booked on a build this week (BuildStaff `booked` overlapping this
+  Monday–Sunday, or a week offer accepted for this Monday), unless already in the team; `psg_staff` = every other
+  staff login (signs in at any site).
+- `department`: the Hub's key (carpentry, fabrication, scenic, props, crew). Stage Door maps fabrication → Metal and
+  crew → Office and stores.
+- `photoVersion` changes whenever the photo does; null = no photo. A team member without a Hub avatar uses the photo
+  on their TWS staff profile.
+
+`GET /api/integrations/stage-door/photo?ref=user:12` → the image (JPEG, PNG or WebP), only for someone the feed lists.
+Stage Door makes it a 400 px square JPEG and stores its own copy, so the tablet can show it offline.
+
+Anyone missing from a sync is marked inactive in Stage Door (kept for past sign-in and roll call records).

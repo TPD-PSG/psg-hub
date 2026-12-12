@@ -1,5 +1,12 @@
 [
  {
+  "key": "build-visits",
+  "shippedAt": "2026-12-12T20:00:00Z",
+  "area": "tws",
+  "title": "Visits to the workshop on builds",
+  "summary": "On a TWS build, Design & contacts has a new Visits to the workshop list. Add the day the designer, client or anyone else is coming in. On the day they're under Visiting today on the reception tablet, so they sign in in a couple of taps, and the build's PM is told when they arrive."
+ },
+ {
   "key": "wise-every-account",
   "shippedAt": "2026-12-16T19:00:00Z",
   "area": "business",

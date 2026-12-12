@@ -42,3 +42,14 @@ Stage Door side: `stage-door/lib/hub/` (its copy: `stage-door/docs/HUB_PEOPLE_FE
 Stage Door makes it a 400 px square JPEG and stores its own copy, so the tablet can show it offline.
 
 Anyone missing from a sync is marked inactive in Stage Door (kept for past sign-in and roll call records).
+
+## Today's visits (12 Dec 2026)
+
+`GET /api/integrations/stage-door/visits` (same bearer token) →
+`{ serverTime, visits: [{ ref: "jobvisit:N", visitorRef: "contact:N" | null, site: "tws", name, company, role, build, hostRef, hostName, notes, photoVersion }] }`
+
+- Visits booked today (London's date) on the team companies' builds (build page › Design & contacts › Visits to the
+  workshop). Cancelled builds are left out.
+- `hostRef` / `hostName`: the build's PM (`user:N`), else a workshop manager of the build's company, else null.
+- A visitor who is one of the build's contacts with a Hub login (matched by email) has `photoVersion`; their photo is
+  `GET /api/integrations/stage-door/photo?ref=jobvisit:N`, only while the visit is today.

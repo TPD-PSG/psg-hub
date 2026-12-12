@@ -6,6 +6,7 @@ import { useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { CONTACT_ROLES, contactRoleLabel } from "@/lib/jobDesignShared";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
+import BuildVisits from "@/components/BuildVisits";
 import { card, h2, muted, link, btnSolid, btnLine, input, label as lbl, caps } from "@/lib/twsUi";
 
 export type JobContactRow = { id: number; role: string; name: string; company: string | null; email: string | null; phone: string | null; notes: string | null; welcomedAt?: string | null };
@@ -103,6 +104,9 @@ export default function BuildDesign({ jobId, initialContacts, initialFiles, me }
           </form>
         )}
       </div>
+
+      {/* Planned visits (designers, clients…), shown on Stage Door's reception tablet */}
+      <BuildVisits jobId={jobId} contacts={contacts} />
 
       {/* Designer drawings */}
       <div className="flex flex-col gap-2">

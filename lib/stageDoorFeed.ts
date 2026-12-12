@@ -249,6 +249,55 @@ export async function stageDoorPeople(now = new Date()): Promise<FeedPerson[]> {
   return out;
 }
 
+// ── Today's planned visits (12 Dec 2026) ───────────────────────────────────────────────────────────────
+// Visits booked on a workshop's builds (JobVisit) for today. The build's PM is the host (else a workshop
+// manager of that company). A designer or client with a Hub login (matched by email) brings their Hub photo.
+export type FeedVisit = {
+  ref: string; // "jobvisit:N"
+  visitorRef: string | null; // "contact:N" when they're one of the build's contacts: the same person across visits
+  site: string; // the build's company (Entity.slug), which Stage Door maps to a site, e.g. "tws"
+  name: string;
+  company: string | null;
+  role: string | null;
+  build: string; // "J-2026-014 · Les Mis set"
+  hostRef: string | null; // "user:N", the build's PM
+  hostName: string | null;
+  notes: string | null;
+  photoVersion: string | null;
+};
+
+export async function stageDoorVisits(now = new Date()): Promise<FeedVisit[]> {
+  const today = londonToday(now);
+  const visits = await prisma.jobVisit.findMany({
+    where: { date: today, job: { entity: { slug: { in: teamCompanies() } }, status: { not: "cancelled" } } },
+    orderBy: { name: "asc" },
+    select: {
+      id: true, name: true, company: true, role: true, notes: true, contactId: true,
+      contact: { select: { email: true } },
+      job: { select: { number: true, title: true, entity: { select: { slug: true } }, pmUser: { select: { id: true, name: true, deactivatedAt: true } } } },
+    },
+  });
+  // A build without a PM: its workshop's manager is told instead (the first, by name)
+  const managers = visits.some(v => !v.job.pmUser || v.job.pmUser.deactivatedAt)
+    ? await prisma.user.findMany({ where: { workshopManager: true, deactivatedAt: null, role: { in: ["admin", "member"] } }, orderBy: { name: "asc" }, select: { id: true, name: true, homeEntity: { select: { slug: true } } } })
+    : [];
+  const emails = [...new Set(visits.map(v => v.contact?.email?.toLowerCase()).filter(Boolean) as string[])];
+  const users = emails.length ? await prisma.user.findMany({ where: { email: { in: emails }, deactivatedAt: null }, select: { email: true, avatarUrl: true, updatedAt: true } }) : [];
+  const byEmail = new Map(users.map(u => [u.email.toLowerCase(), u]));
+  return visits.map(v => {
+    const u = v.contact?.email ? byEmail.get(v.contact.email.toLowerCase()) : undefined;
+    const pm = (v.job.pmUser && !v.job.pmUser.deactivatedAt ? v.job.pmUser : null)
+      ?? managers.find(m => m.homeEntity?.slug === v.job.entity?.slug) ?? managers[0] ?? null;
+    return {
+      ref: `jobvisit:${v.id}`, visitorRef: v.contactId ? `contact:${v.contactId}` : null, site: v.job.entity?.slug ?? "",
+      name: v.name, company: v.company, role: v.role, notes: v.notes,
+      build: `${v.job.number} · ${v.job.title}`,
+      hostRef: pm ? `user:${pm.id}` : null, hostName: pm?.name ?? null,
+      photoVersion: u ? userPhotoVersion(u.avatarUrl, u.updatedAt) : null,
+    };
+  });
+}
+
 const AVATAR_DIR = process.env.NODE_ENV === "production" ? "/data/avatars" : join(process.cwd(), "public", "avatars");
 const MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
@@ -263,6 +312,14 @@ async function avatarFile(url: string): Promise<{ bytes: Buffer; mime: string } 
 
 /** The photo for a feed ref, only for someone the feed lists right now. */
 export async function stageDoorPhoto(ref: string): Promise<{ bytes: Buffer; mime: string } | null> {
+  const v = /^jobvisit:(\d+)$/.exec(ref);
+  if (v) {
+    // Only a visit booked for today, and only their own Hub login's photo
+    const visit = await prisma.jobVisit.findFirst({ where: { id: Number(v[1]), date: londonToday() }, select: { contact: { select: { email: true } } } });
+    const email = visit?.contact?.email?.toLowerCase();
+    const u = email ? await prisma.user.findFirst({ where: { email, deactivatedAt: null }, select: { avatarUrl: true } }) : null;
+    return u?.avatarUrl ? avatarFile(u.avatarUrl) : null;
+  }
   const m = /^(user|staff|crew):(\d+)$/.exec(ref);
   if (!m) return null;
   const listed = (await stageDoorPeople()).find(p => p.ref === ref);

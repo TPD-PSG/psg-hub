@@ -2761,6 +2761,7 @@ model Job {
   buildVotes      BuildVote[]
   checks          BuildCheck[]
   contacts        JobContact[]
+  visits          JobVisit[] // planned visits to the workshop (designers, clients…), shown on Stage Door
   files           JobFile[]
   drawings        Drawing[]
   variations      JobVariation[]
@@ -3426,8 +3427,30 @@ model JobContact {
   createdAt   DateTime  @default(now())
   portalToken String?   @unique // the designer's private link to the build's designer portal (no login)
   welcomedAt  DateTime? // the designer's welcome email (portal link + login invite) went out (2 Dec 2026)
+  visits      JobVisit[]
 
   @@index([jobId])
+}
+
+// A planned visit to the workshop for a build (12 Dec 2026): a designer, client or anyone else coming in on a day.
+// Stage Door (PSG's reception sign-in app) shows them as "Visiting today" so they sign in quickly, and tells the
+// build's PM. Usually one of the build's contacts; otherwise just a name.
+model JobVisit {
+  id          Int         @id @default(autoincrement())
+  jobId       Int
+  job         Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  date        DateTime // the day (midnight UTC)
+  contactId   Int?
+  contact     JobContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  name        String // kept even if the contact is removed
+  company     String?
+  role        String? // a contact role key: designer | client | …
+  notes       String?
+  createdById Int?
+  createdAt   DateTime    @default(now())
+
+  @@index([jobId])
+  @@index([date])
 }
 
 // Files on a build: the designer's drawings (PDFs, images) and model box photos

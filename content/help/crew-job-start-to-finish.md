@@ -140,12 +140,12 @@ Do this **before** step 10, so the expenses are on the invoice. Approved claims 
 
 1. Open the crew job in **Hires** and check its charges: the crew, travel and the recharged expenses.
 2. Press **Flag ready to invoice**. If the fees were invoiced before the job, the button is **Flag expenses and extras to invoice**, and it sends only what's been added since: the recharged expenses and anything else. If nothing has been added, there's nothing more to do.
-3. Finance see it under **To invoice** in **Finance › Invoices › Rentals & Crew**, with the client, the total and VAT, when it's due, the client's PO and who to send it to.
+3. Finance see it under **To invoice** in **Finance › Invoicing › Rentals & Crew**, with the client, the total and VAT, when it's due, the client's PO and who to send it to.
 4. When they're ready, Finance press **Make the draft sales invoice** on it. The draft goes in **Sales**, not broken down: one line for the job (the job number, then the job name, then the amount) and one for its crew expenses (the job number and name, then **Crew expenses** and the total). The **Expenses sheet (PDF)** is the client's breakdown of the expenses. Finance check it, give it a number and send it from the Hub; giving it a number ticks the flag off. If the job is flagged again, the draft is brought up to date until it has a number. (If they invoice it in Sage instead, **Mark invoiced** removes any unused draft.)
 
 **How the crew are paid:**
 
-- **Crew** are self-billed on the 1st and 3rd Friday for shifts up to the Sunday before, with their approved expenses. Finance make these under **Finance › Invoices › Crew self-bills**.
+- **Crew** are self-billed on the 1st and 3rd Friday for shifts up to the Sunday before, with their approved expenses. Finance make these under **Finance › Supplier invoices › Crew self-bills**.
 - **Freelancers** invoice us against their PO from the crew app, and the PM approves it. The fee is checked against the PO, and any expenses on their invoice come into Crew expenses (step 9).
 
 That's the job finished: invoiced to the client, and everyone paid.

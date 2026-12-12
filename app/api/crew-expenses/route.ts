@@ -49,7 +49,15 @@ export async function POST(req: Request) {
     if (!p) return NextResponse.json({ error: "No such show" }, { status: 400 });
     productionId = p.id;
   }
-  if (!offer && !fx.value && !productionId) return NextResponse.json({ error: "Pick their booking, or give the job number" }, { status: 400 });
+  // A crew job or hire picked from the list (12 Dec 2026): the claim belongs to it, so it can go on its bill
+  let hireId: number | null = offer?.job.hireId ?? null;
+  if (!offer && b.hireId != null && b.hireId !== "") {
+    const h = await prisma.rentalHire.findUnique({ where: { id: Number(b.hireId) || 0 }, select: { id: true, productionId: true } });
+    if (!h) return NextResponse.json({ error: "No such job" }, { status: 400 });
+    hireId = h.id;
+    productionId = productionId ?? h.productionId;
+  }
+  if (!offer && !fx.value && !productionId && !hireId) return NextResponse.json({ error: "Pick their booking or the job, or give the job number" }, { status: 400 });
   const { mileRate } = await expenseRates();
   const claim = readClaim(b, mileRate);
   if ("error" in claim) return NextResponse.json({ error: claim.error }, { status: 400 });
@@ -60,7 +68,7 @@ export async function POST(req: Request) {
   const source = b.source === "invoice" ? "invoice" : "staff";
   const made = await prisma.crewExpense.create({
     data: {
-      ...claim.data, crewId: crew.id, offerId: offer?.id ?? null, productionId, hireId: offer?.job.hireId ?? null, flexNumber: fx.value,
+      ...claim.data, crewId: crew.id, offerId: offer?.id ?? null, productionId, hireId, flexNumber: fx.value,
       source, addedById: c.userId, status: "approved", checkedById: c.userId, checkedAt: new Date(),
       ...(r.file && saved ? { receiptName: r.file.name, receiptMime: r.file.mime, receiptKey: saved.key, receiptData: saved.base64 } : {}),
     },

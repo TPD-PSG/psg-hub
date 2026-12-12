@@ -237,6 +237,9 @@ function AddExpense({ rate, crewId, onAdded }: { rate: number; crewId?: number |
   const [crew, setCrew] = useState<{ id: number; name: string } | null>(null);
   const [bookings, setBookings] = useState<{ id: number; label: string; project: string | null }[]>([]);
   const [offerId, setOfferId] = useState("");
+  // The job, from a list (12 Dec 2026): "hire:<id>", "show:<id>", "other" (type the number) or ""
+  const [jobs, setJobs] = useState<{ hires: { id: number; project: string | null; label: string; crew: boolean }[]; shows: { id: number; project: string; label: string }[] } | null>(null);
+  const [job, setJob] = useState("");
   const [f, setF] = useState({ kind: "train", description: "", amount: "", fromPlace: "", toPlace: "", miles: "", returnTrip: true, shift: "", date: "", flexNumber: "", fromInvoice: true });
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -253,6 +256,9 @@ function AddExpense({ rate, crewId, onAdded }: { rate: number; crewId?: number |
     return () => clearTimeout(t);
   }, [crewQ, crew]);
   useEffect(() => {
+    fetch("/api/crew-expenses/jobs").then(r => r.ok ? r.json() : null).then(setJobs).catch(() => setJobs(null));
+  }, []);
+  useEffect(() => {
     if (!crew) return;
     fetch(`/api/crew-expenses/bookings?crewId=${crew.id}`).then(r => r.ok ? r.json() : []).then(setBookings).catch(() => setBookings([]));
   }, [crew]);
@@ -268,7 +274,7 @@ function AddExpense({ rate, crewId, onAdded }: { rate: number; crewId?: number |
     let r: Response | null = null;
     try {
       const receipt = file ? { name: file.name, dataUrl: await readFile(file) } : null;
-      r = await fetch("/api/crew-expenses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, crewId: crew.id, offerId: offerId || null, source: f.fromInvoice ? "invoice" : "staff", receipt }) });
+      r = await fetch("/api/crew-expenses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, flexNumber: offerId || job === "other" || !jobs ? f.flexNumber : "", hireId: !offerId && job.startsWith("hire:") ? Number(job.slice(5)) : null, productionId: !offerId && job.startsWith("show:") ? Number(job.slice(5)) : null, crewId: crew.id, offerId: offerId || null, source: f.fromInvoice ? "invoice" : "staff", receipt }) });
     } catch { /* shown below */ }
     const d = await r?.json().catch(() => null);
     setBusy(false);
@@ -299,7 +305,17 @@ function AddExpense({ rate, crewId, onAdded }: { rate: number; crewId?: number |
           </select>
         </div>
       )}
-      <div><label className={lbl} style={muted} htmlFor="ae-flex">Job number{offerId ? " (blank = the booking's)" : ""}</label><input id="ae-flex" value={f.flexNumber} maxLength={20} onChange={e => setF({ ...f, flexNumber: e.target.value })} placeholder="e.g. 26-3300" className={inp} style={inpStyle} /></div>
+      {!offerId && jobs && (
+        <div className="sm:col-span-2"><label className={lbl} style={muted} htmlFor="ae-job">Job</label>
+          <select id="ae-job" value={job} onChange={e => setJob(e.target.value)} className={inp} style={inpStyle}>
+            <option value="">Choose the job</option>
+            {jobs.hires.some(h => h.crew) && <optgroup label="Crew jobs">{jobs.hires.filter(h => h.crew).map(h => <option key={h.id} value={`hire:${h.id}`}>{h.project} · {h.label}</option>)}</optgroup>}
+            {jobs.hires.some(h => !h.crew) && <optgroup label="Hires">{jobs.hires.filter(h => !h.crew).map(h => <option key={h.id} value={`hire:${h.id}`}>{h.project} · {h.label}</option>)}</optgroup>}
+            {jobs.shows.length > 0 && <optgroup label="Shows">{jobs.shows.map(p => <option key={p.id} value={`show:${p.id}`}>{p.project} · {p.label}</option>)}</optgroup>}
+            <option value="other">Not listed: type the job number</option>
+          </select></div>
+      )}
+      {(offerId || job === "other" || !jobs) && <div><label className={lbl} style={muted} htmlFor="ae-flex">Job number{offerId ? " (blank = the booking's)" : ""}</label><input id="ae-flex" value={f.flexNumber} maxLength={20} onChange={e => setF({ ...f, flexNumber: e.target.value })} placeholder="e.g. 26-3300" className={inp} style={inpStyle} /></div>}
       <div><label className={lbl} style={muted} htmlFor="ae-kind">What</label>
         <select id="ae-kind" value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })} className={inp} style={inpStyle}><option value="train">Train</option><option value="mileage">Mileage</option><option value="other">Other expense</option></select></div>
       {f.kind === "mileage" ? (

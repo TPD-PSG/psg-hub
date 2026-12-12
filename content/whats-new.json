@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-expense-job-list",
+  "shippedAt": "2026-12-15T17:00:00Z",
+  "area": "quotes_crew",
+  "title": "Pick the job from a list when adding a crew expense",
+  "summary": "On Crew expenses, Add an expense now has a Job list for anyone not booked through the Hub: crew jobs and hires from the last six months on, and shows with a job number, each with its job number. The claim is then on that job, so Put … on the client's bill adds it to that crew job or hire. If the job isn't listed, choose Not listed: type the job number."
+ },
+ {
   "key": "crew-fees-before-the-job",
   "shippedAt": "2026-12-15T16:00:00Z",
   "area": "quotes_crew",

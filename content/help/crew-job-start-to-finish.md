@@ -126,7 +126,7 @@ Crew jobs with kit on them are still marked out and returned by hand, as the kit
 
 *Crewing or Finance · Money › Finance › Crew expenses*
 
-1. Claims come in from the app, from a freelancer's emailed invoice, or added by you with **Add an expense**. They're grouped by job number.
+1. Claims come in from the app, from a freelancer's emailed invoice, or added by you with **Add an expense** (pick their booking, or the **Job** from the list). They're grouped by job number.
 2. **Approve**, **Query** or **Reject** each claim. Check the mileage postcodes (for example **Home (SW19) to York (YO1)**), and use **Postcodes** or **Shift** on a claim to fill in anything missing.
 3. On the **Approved** tab, each job has two buttons:
    - **Expenses sheet (PDF)**: the sheet for the job.

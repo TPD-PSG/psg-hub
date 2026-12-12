@@ -36,6 +36,13 @@ export default () => run("wise-feed", async ({ db, users, login, results }) => {
   err = "";
   try { await wiseMoneyIn(new Date(), new Date(), { token: "wrong", privateKey, fetch: fakeWise }); } catch (e) { err = e.message; }
   ok(/WISE_API_TOKEN/.test(err), "a wrong token says so");
+  // A refusal says which step and Wise's own reason
+  const refuse = async (url, init) => url.includes("/balance-statements/")
+    ? (init?.headers?.["x-2fa-approval"] ? res(403, { errors: [{ code: "ZZ_NOT_ALLOWED", message: "ZZ token can't read statements" }] }, { "x-2fa-approval-result": "REJECTED" }) : res(403, {}, { "x-2fa-approval": "zz-ott" }))
+    : fakeWise(url, init);
+  err = "";
+  try { await wiseMoneyIn(new Date("2026-12-01"), new Date("2026-12-12"), { token: "zz-token", privateKey, fetch: refuse }); } catch (e) { err = e.message; }
+  ok(/reading the statement/.test(err) && /after signing \(REJECTED\)/.test(err) && /ZZ token can't read statements/.test(err), "a refusal names the step, the signing result and Wise's reason");
 
   const open = [
     { id: 1, number: "3140", party: "ZZ Example Theatre Ltd", left: 1200, clientName: "ZZ Example Theatre Ltd", accountRef: "ZZTHEA" },

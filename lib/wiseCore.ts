@@ -20,10 +20,19 @@ export async function wiseGet(path: string, o: { token: string; privateKey: stri
     const sig = sign("sha256", Buffer.from(ott), o.privateKey).toString("base64");
     r = await o.fetch(url, { headers: { ...headers, "x-2fa-approval": ott, "X-Signature": sig } });
   }
-  if (r.status === 401) throw new Error("Wise didn't accept the API token (WISE_API_TOKEN): check it's right and not expired");
-  if (r.status === 403) throw new Error("Wise refused: check the key added in Wise is the Hub's, and the token can read statements");
-  if (!r.ok) throw new Error(`Wise answered ${r.status}`);
-  return r.json();
+  if (r.ok) return r.json();
+  // Which step and Wise's own reason, so a refusal can be put right (13 Dec 2026). Never the token.
+  const step = path.includes("balance-statements") ? "reading the statement" : path.includes("/balances") ? "listing the balances" : path.includes("/profiles") ? "finding the account" : "asking Wise";
+  let why = "";
+  try {
+    const t = (await r.text()).slice(0, 600);
+    try { const j = JSON.parse(t) as { error?: string; message?: string; error_description?: string; errors?: { message?: string; code?: string }[] }; why = j.errors?.map(e => e.message || e.code).filter(Boolean).join("; ") || j.message || j.error_description || j.error || ""; } catch { why = t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200); }
+  } catch { /* no body */ }
+  const sca = r.headers.get("x-2fa-approval-result");
+  const detail = [`Wise answered ${r.status} when ${step}`, ott ? `after signing${sca ? ` (${sca})` : ""}` : "", why ? `: ${why}` : ""].filter(Boolean).join(" ");
+  if (r.status === 401) throw new Error(`Wise didn't accept the API token (WISE_API_TOKEN). ${detail}`);
+  if (r.status === 403) throw new Error(`Wise refused. ${detail}`);
+  throw new Error(detail);
 }
 
 type Profile = { id: number; type: string };

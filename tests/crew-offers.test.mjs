@@ -62,7 +62,7 @@ export default () => run("crew-offers", async ({ db, users, login, results }) =>
     await anon(`/api/crew-offer/${offers.Cat.token}`, { method: "POST", body: JSON.stringify({ answer: "unavailable" }) });
     const jobs = await json(await m(`/api/crew-jobs?hireId=${hire.id}`));
     const seen = jobs.jobs[0];
-    ok(seen.summary.available === 1 && seen.summary.waiting === 1 && seen.offers.find(o => o.crew.name === "Bob Rigger").reply === "Free from 07:30", "the team sees who's available, who can't, and who hasn't answered");
+    ok(seen.summary.available === 1 && seen.summary.waiting === 2 /* Ann, and Dee from the WhatsApp check */ && seen.offers.find(o => o.crew.name === "Bob Rigger").reply === "Free from 07:30", "the team sees who's available, who can't, and who hasn't answered");
 
     // ── Booking ──────────────────────────────────────────────────────────────
     const offerOf = n => seen.offers.find(o => o.crew.name.startsWith(n));

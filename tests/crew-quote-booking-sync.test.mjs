@@ -82,6 +82,14 @@ export default () => run("crew-quote-booking-sync", async ({ db, users, login, r
     ok((await db.notification.count({ where: { userId: admin.id, kind: "crew_job_done", title: { contains: `ZZ Sync dated ${tag}` } } })) === 1, "…and whoever set it up is asked to flag it ready to invoice");
     const list = await json(await a(`/api/spaces/${ent.slug}/rentals`));
     ok(list.hires?.some(x => x.title === `ZZ Sync dated ${tag}` && x.status === "returned" && x.invoiceFlagged === false), "the hires list knows it isn't flagged yet");
+    // Done long ago and not yet flagged: still on the list, however old; flagged, it drops off after 30 days
+    const oldJob = await json(await send(`${S}/hires`, "POST", { title: `ZZ Sync old ${tag}`, clientName: `ZZ Example Client ${tag}`, feesFirst: false, kind: "crew", outDate: iso(-60), returnDate: iso(-58), charges: [line(iso(-60))] }));
+    await send(`/api/rentals/hires/${oldJob.id}`, "PATCH", { status: "confirmed" });
+    let l2 = await json(await a(`/api/spaces/${ent.slug}/rentals`));
+    ok(l2.hires?.some(x => x.id === oldJob.id && x.status === "returned"), "a crew job done two months ago stays on the list until it's sent to invoice");
+    const fr = await send(`/api/rentals/hires/${oldJob.id}/flags`, "POST", { kind: "invoice" });
+    l2 = await json(await a(`/api/spaces/${ent.slug}/rentals`));
+    ok(!l2.hires?.some(x => x.id === oldJob.id), "…once flagged, it drops off like any old hire");
     ok(await job(iso(10), iso(11)) === "confirmed", "…and one still to come stays Confirmed");
   } finally {
     if (made.entity) {
@@ -93,7 +101,7 @@ export default () => run("crew-quote-booking-sync", async ({ db, users, login, r
       await db.crewJob.deleteMany({ where: { hire: { entityId: made.entity } } }).catch(() => {});
       await db.rentalHire.deleteMany({ where: { entityId: made.entity } }).catch(() => {});
       await db.entity.deleteMany({ where: { id: made.entity } }).catch(() => {});
-      await db.notification.deleteMany({ where: { kind: "crew_job_done", title: { contains: `ZZ Sync dated ${tag}` } } }).catch(() => {});
+      await db.notification.deleteMany({ where: { kind: { in: ["crew_job_done", "finance_flag"] }, OR: [{ title: { contains: `ZZ Sync dated ${tag}` } }, { title: { contains: `ZZ Sync old ${tag}` } }, { body: { contains: `ZZ Sync old ${tag}` } }] } }).catch(() => {});
     }
     if (made.crew) await db.crew.deleteMany({ where: { id: made.crew } }).catch(() => {});
   }

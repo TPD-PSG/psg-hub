@@ -51,7 +51,9 @@ type Form = { id?: number; kind: Kind; status: string; title: string; clientId: 
   chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; feesFirst: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
   sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
-const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["pricing", "Needs pricing"], ["done", "Returned / done"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
+// Back (or done) and not yet sent to Finance to invoice; a crew job whose fees went first only if more was added since (12 Dec 2026)
+const needsInvoicing = (h: HireRow) => h.status === "returned" && !h.invoiceFlagged && !h.invoice && (h.fees?.net == null || (h.net ?? 0) - h.fees.net > 0.005);
+const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["pricing", "Needs pricing"], ["toinvoice", "To invoice"], ["done", "Returned / done"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
 
 // A venue from Venues as the quote's "Venue / site" (8 Dec 2026): its name, then its full address a part
 // to a line (street, town, postcode, and the country when it isn't the UK), skipping any part the
@@ -133,7 +135,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   }, [form?.outDate, form?.returnDate, form?.id, S]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => data.hires.filter(h =>
-    filter === "all" ? true : filter === "live" ? ["confirmed", "out"].includes(h.status) : filter === "done" ? h.status === "returned" : filter === "pricing" ? needsPricing(h) : h.status === filter), [data.hires, filter]);
+    filter === "all" ? true : filter === "live" ? ["confirmed", "out"].includes(h.status) : filter === "done" ? h.status === "returned" : filter === "toinvoice" ? needsInvoicing(h) : filter === "pricing" ? needsPricing(h) : h.status === filter), [data.hires, filter]);
   const toPrice = data.hires.filter(h => needsPricing(h));
   const lateCount = toPrice.filter(h => pricingOverdue(h)).length;
   const row = form?.id ? data.hires.find(h => h.id === form.id) : undefined; // the open hire as listed (website request details)

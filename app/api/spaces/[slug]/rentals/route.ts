@@ -23,7 +23,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     prisma.rentalUnit.groupBy({ by: ["productId", "status"], where: { product: { entityId: space.id } }, _count: true }),
     prisma.rentalPackage.findMany({ where: { entityId: space.id, archived: false }, include: { items: { include: { product: { select: { id: true, name: true } } } } }, orderBy: { name: "asc" } }),
     prisma.rentalHire.findMany({
-      where: { entityId: space.id, OR: [{ status: { in: ["quote", "confirmed", "out"] } }, { returnDate: { gte: new Date(now.getTime() - 30 * 86_400_000) } }] },
+      // Live ones, anything back in the last 30 days, and anything back but not yet sent to Finance to
+      // invoice, however old (12 Dec 2026: older crew jobs moved to Done mustn't drop off the list)
+      where: { entityId: space.id, OR: [{ status: { in: ["quote", "confirmed", "out"] } }, { returnDate: { gte: new Date(now.getTime() - 30 * 86_400_000) } },
+        { status: "returned", invoiceId: null, financeFlags: { none: { kind: { in: ["invoice", "fees"] } } } }] },
       include: { lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true, rateBasis: true } }, charges: { select: { quantity: true, unitPrice: true, sectionId: true } }, sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true } }, production: { select: { id: true, name: true } }, invoice: { select: { id: true, status: true } }, financeFlags: { where: { kind: { in: ["invoice", "fees"] } }, select: { kind: true, netAmount: true, status: true, paidAt: true } }, client: { select: { creditTerms: true } } },
       orderBy: { outDate: "asc" }, take: 300,
     }),

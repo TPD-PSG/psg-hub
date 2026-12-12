@@ -1,5 +1,12 @@
 [
  {
+  "key": "hires-to-invoice-tab",
+  "shippedAt": "2026-12-15T19:00:00Z",
+  "area": "quotes_crew",
+  "title": "Finished jobs stay on Hires until they're sent to invoice",
+  "summary": "The Hires list now keeps a finished hire or crew job on the list until it has been flagged ready to invoice, however long ago it finished. Before, anything back more than 30 days dropped off, so older crew jobs that moved to Done went missing. A new To invoice tab lists everything back or done that hasn't gone to Finance yet."
+ },
+ {
   "key": "crew-expense-drag-order",
   "shippedAt": "2026-12-15T18:00:00Z",
   "area": "quotes_crew",

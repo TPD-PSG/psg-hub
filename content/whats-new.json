@@ -1,5 +1,12 @@
 [
  {
+  "key": "supplier-insurance",
+  "shippedAt": "2026-12-12T21:00:00Z",
+  "area": "business",
+  "title": "Insurance on suppliers",
+  "summary": "Suppliers now have a place for their public liability insurance: insurer, policy number, cover and the date it runs out. Cards show when it has run out or runs out within 30 days. For contractors, Stage Door warns on the reception tablet if their insurance has run out."
+ },
+ {
   "key": "build-visits",
   "shippedAt": "2026-12-12T20:00:00Z",
   "area": "tws",

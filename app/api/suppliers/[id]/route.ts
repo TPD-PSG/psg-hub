@@ -4,6 +4,7 @@ import { blanked } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { termsOf } from "@/lib/invoiceParties";
+import { insuranceFields } from "@/lib/supplierInsurance";
 import { canEditSuppliers } from "@/lib/permissions";
 import { notify } from "@/lib/clientPortal";
 import { financePeople } from "@/lib/purchaseApproval";
@@ -22,6 +23,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const was = await prisma.supplier.findUnique({ where: { id: Number(id) }, select: { defaultNominal: true, email: true, phone: true, name: true } });
   const nominal = await checkNominal(body.defaultNominal, was?.defaultNominal);
   if ("error" in nominal) return NextResponse.json({ error: nominal.error }, { status: 400 });
+  const insurance = insuranceFields(body);
+  if ("error" in insurance) return NextResponse.json({ error: insurance.error }, { status: 400 });
   const supplier = await prisma.supplier.update({
     where: { id: Number(id) },
     data: {
@@ -35,6 +38,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       notes: body.notes ?? null,
       paymentTermsDays: body.paymentTermsDays === undefined ? undefined : termsOf(body.paymentTermsDays) ?? null,
       defaultNominal: nominal.code, // Sage code their invoices start with (7 Dec 2026)
+      ...insurance, // public liability (12 Dec 2026), for Stage Door
     },
   });
   // Their email or phone changed (13 Dec 2026): Finance is told, as remittances go to that email and bank

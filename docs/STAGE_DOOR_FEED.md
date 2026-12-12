@@ -53,3 +53,13 @@ Anyone missing from a sync is marked inactive in Stage Door (kept for past sign-
 - `hostRef` / `hostName`: the build's PM (`user:N`), else a workshop manager of the build's company, else null.
 - A visitor who is one of the build's contacts with a Hub login (matched by email) has `photoVersion`; their photo is
   `GET /api/integrations/stage-door/photo?ref=jobvisit:N`, only while the visit is today.
+
+## Contractors and their insurance (12 Dec 2026)
+
+`GET /api/integrations/stage-door/contractors` → `{ serverTime, contractors: [{ ref: "supplier:12", name,
+insurer, cover, insuranceExpiry: "2027-01-03" | null }] }`.
+
+Suppliers in the **contractor** category, plus any other supplier with an insurance date (set on the supplier in
+Suppliers › Edit › Public liability insurance). No contact or bank details are sent. Stage Door suggests these
+names when a contractor signs in on the tablet, warns if the company's insurance has run out, and lists insurance
+running out in the next 30 days on the duty manager's dashboard.

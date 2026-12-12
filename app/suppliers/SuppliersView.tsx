@@ -9,6 +9,7 @@ import SupplierBankForm from "../finance/SupplierBankForm";
 import { canEditSuppliers, financeLevel } from "@/lib/permissions";
 import Link from "next/link";
 import { lookAlikes } from "@/lib/supplierName";
+import { insuranceState } from "@/lib/supplierInsurance";
 
 export type Supplier = {
   id: number; name: string; category: string;
@@ -17,6 +18,8 @@ export type Supplier = {
   paymentTermsDays?: number | string | null; // days; a string while typed in the form
   defaultNominal?: string | null; // Sage nominal code their invoices start with (7 Dec 2026)
   accountRef?: string | null; // Sage 50 account code (set by Finance or the Sage import)
+  // Public liability insurance (12 Dec 2026): Stage Door warns when a contractor's has run out
+  insuranceProvider?: string | null; insurancePolicyNo?: string | null; insuranceCover?: string | null; insuranceExpiry?: string | null;
 };
 
 const CATEGORIES = [
@@ -51,6 +54,7 @@ const inpStyle = { backgroundColor: "rgba(255,255,255,0.05)", borderColor: "var(
 
 const BLANK: Omit<Supplier, "id"> = {
   name: "", category: "other", contactName: "", email: "", phone: "", website: "", address: "", notes: "", paymentTermsDays: "" as string | number, defaultNominal: null,
+  insuranceProvider: "", insurancePolicyNo: "", insuranceCover: "", insuranceExpiry: "",
 };
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
@@ -103,7 +107,8 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
   }
 
   function startEdit(s: Supplier) {
-    setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "", paymentTermsDays: s.paymentTermsDays ?? "", defaultNominal: s.defaultNominal ?? null });
+    setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "", paymentTermsDays: s.paymentTermsDays ?? "", defaultNominal: s.defaultNominal ?? null,
+      insuranceProvider: s.insuranceProvider ?? "", insurancePolicyNo: s.insurancePolicyNo ?? "", insuranceCover: s.insuranceCover ?? "", insuranceExpiry: s.insuranceExpiry ? s.insuranceExpiry.slice(0, 10) : "" });
     setAdding(false);
     setEditing(s);
   }
@@ -112,7 +117,7 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
 
   async function save() {
     setSaving(true);
-    const payload = { ...form, contactName: form.contactName || null, email: form.email || null, phone: form.phone || null, website: form.website || null, address: form.address || null, notes: form.notes || null };
+    const payload = { ...form, insuranceExpiry: form.insuranceExpiry || null, contactName: form.contactName || null, email: form.email || null, phone: form.phone || null, website: form.website || null, address: form.address || null, notes: form.notes || null };
     try {
       if (editing) {
         await fetch(`/api/suppliers/${editing.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -247,6 +252,25 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Nominal code for their invoices</label>
               <NominalSelect value={form.defaultNominal} onChange={v => setForm(f => ({ ...f, defaultNominal: v }))} side="cost" blankLabel="None (Sage's purchase default)" className={inp} style={inpStyle} />
             </div>
+            <div className="md:col-span-2 pt-1">
+              <span className="block text-xs font-semibold" style={{ color: "var(--psg-muted)" }}>Public liability insurance (contractors: Stage Door warns on the reception tablet when it has run out)</span>
+            </div>
+            <div>
+              <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Insurer</label>
+              <input value={form.insuranceProvider ?? ""} onChange={e => setForm(f => ({ ...f, insuranceProvider: e.target.value }))} className={inp} style={inpStyle} placeholder="e.g. Hiscox" />
+            </div>
+            <div>
+              <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Policy number</label>
+              <input value={form.insurancePolicyNo ?? ""} onChange={e => setForm(f => ({ ...f, insurancePolicyNo: e.target.value }))} className={inp} style={inpStyle} />
+            </div>
+            <div>
+              <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Cover</label>
+              <input value={form.insuranceCover ?? ""} onChange={e => setForm(f => ({ ...f, insuranceCover: e.target.value }))} className={inp} style={inpStyle} placeholder="e.g. £5m" />
+            </div>
+            <div>
+              <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Runs out on</label>
+              <input type="date" value={form.insuranceExpiry ?? ""} onChange={e => setForm(f => ({ ...f, insuranceExpiry: e.target.value }))} className={inp} style={inpStyle} />
+            </div>
             <div className="md:col-span-2">
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Address</label>
               <input value={form.address ?? ""} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} className={inp} style={inpStyle} placeholder="Street, City, Postcode" />
@@ -356,6 +380,11 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
                 {s.email && <div className="flex gap-2 min-w-0"><span style={{ color: "var(--psg-muted)" }} className="shrink-0">Email</span><a href={`mailto:${s.email}`} className="text-blue-400 hover:text-blue-300 truncate">{s.email}</a></div>}
                 {s.website && <div className="flex gap-2 min-w-0"><span style={{ color: "var(--psg-muted)" }} className="shrink-0">Web</span><a href={s.website} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 truncate">{s.website.replace(/^https?:\/\//, "")}</a></div>}
                 {s.address && <div className="flex gap-2"><span style={{ color: "var(--psg-muted)" }}>Address</span><span className="text-white/70 text-xs">{s.address}</span></div>}
+                {s.insuranceExpiry && (() => {
+                  const st = insuranceState(s.insuranceExpiry);
+                  const day = new Date(s.insuranceExpiry).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+                  return <div className="flex gap-2"><span style={{ color: "var(--psg-muted)" }}>Insurance</span><span className={st === "expired" ? "text-red-400 font-semibold" : st === "soon" ? "text-amber-300" : "text-white/70"}>{st === "expired" ? `Ran out ${day}` : `Until ${day}`}{s.insuranceProvider ? ` · ${s.insuranceProvider}` : ""}</span></div>;
+                })()}
               </div>
 
               {s.notes && (

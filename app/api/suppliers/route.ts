@@ -4,6 +4,7 @@ import { missing } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { termsOf } from "@/lib/invoiceParties";
+import { insuranceFields } from "@/lib/supplierInsurance";
 import { canEditSuppliers } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,8 @@ export async function POST(req: NextRequest) {
   if (bad) return bad;
   const nominal = await checkNominal(body.defaultNominal);
   if ("error" in nominal) return NextResponse.json({ error: nominal.error }, { status: 400 });
+  const insurance = insuranceFields(body);
+  if ("error" in insurance) return NextResponse.json({ error: insurance.error }, { status: 400 });
   const supplier = await prisma.supplier.create({
     data: {
       name: body.name,
@@ -37,6 +40,7 @@ export async function POST(req: NextRequest) {
       notes: body.notes ?? null,
       paymentTermsDays: body.paymentTermsDays === undefined ? undefined : termsOf(body.paymentTermsDays) ?? null,
       defaultNominal: nominal.code, // Sage code their invoices start with (7 Dec 2026)
+      ...insurance, // public liability (12 Dec 2026), for Stage Door
     },
   });
   return NextResponse.json(supplier);

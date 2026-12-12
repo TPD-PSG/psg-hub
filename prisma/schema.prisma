@@ -2166,6 +2166,11 @@ model Supplier {
   venues           Venue[]
   // The Sage nominal code their invoices go to unless changed (7 Dec 2026)
   defaultNominal   String?
+  // Their public liability insurance (12 Dec 2026): Stage Door warns when a contractor's has run out
+  insuranceProvider String?
+  insurancePolicyNo String?
+  insuranceCover    String? // e.g. "£5m public liability"
+  insuranceExpiry   DateTime?
 }
 
 model InvoiceTodo {

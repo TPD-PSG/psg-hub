@@ -102,7 +102,10 @@ export async function addCsvLines(txs: WiseTx[]) {
 
 export async function addBankLines(txs: WiseTx[]) {
   let added = 0;
-  for (const t of txs) {
+  // Skip the ones already saved first (13 Dec 2026): the hourly check reads back over recent days, and
+  // letting the database refuse each copy filled the live log with errors
+  const have = new Set((txs.length ? await prisma.bankLine.findMany({ where: { externalId: { in: txs.map(t => t.externalId) } }, select: { externalId: true } }) : []).map(l => l.externalId));
+  for (const t of txs.filter(t => !have.has(t.externalId))) {
     const r = await prisma.bankLine.createMany({ data: [{ ...t }] }).catch(() => ({ count: 0 }));
     added += r.count;
   }

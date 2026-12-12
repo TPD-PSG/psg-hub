@@ -12,6 +12,7 @@ import { finalApprovalCheck } from "@/lib/approvalServer";
 import { packagedCheck } from "@/lib/packageServer";
 import { finishedCheck } from "@/lib/deliveryServer";
 import { confirmAlertIfDue } from "@/lib/confirmAlerts";
+import { promptBillAfter } from "@/lib/twsBilling";
 
 /** What a stage needs before it can be marked complete (null = nothing more). */
 const COMPLETE_CHECKS: Partial<Record<BuildStage, (jobId: number) => Promise<string | null>>> = {
@@ -175,4 +176,5 @@ async function afterChange(jobId: number, userId: number | null) {
   const h = await syncHeadline(jobId);
   if (before?.stage === "quote" && h && h !== "quote") await confirmPencils(jobId);
   await confirmAlertIfDue(jobId, userId).catch(e => console.error("[confirm-alert]", e instanceof Error ? e.message : e));
+  await promptBillAfter(jobId).catch(e => console.error("[bill-after]", e instanceof Error ? e.message : e)); // billed after: managers flag it once delivered (12 Dec 2026)
 }

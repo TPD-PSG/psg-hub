@@ -51,6 +51,17 @@ In **FR certificates**, click **+ Add a certificate** and upload it with what it
 
 Only people who can see money see these. **Quote vs actual** shows price, spend and margin, and **Quote this build** (see [TWS quotes](/help/tws-quotes)). **Variations** price extra work after the quote. Click **+ New variation**, add lines, then **Send to client**. The client approves or declines in My builds, or an admin records their answer. Approved variations add to the price. A variation's PDF carries the build's project logo.
 
+## Invoicing the client
+
+The **Invoicing** box is on the build's overview, and on the Confirmation and Delivery stages. People who can see money, and the workshop managers, can see it.
+
+1. Choose how the build is billed: **Staged payments** (the usual), **Fully upfront** or **Billed after**.
+2. Press **Set them up from the quote**. Staged payments follow the quote's payment terms (for example 50 / 30 / 20). Change the names and amounts if you need to, and give each stage payment its **due date**. The payments must add up to the build's price.
+3. Press **Save**.
+4. Once **Confirmation** is done, press **Flag to invoice**. All the invoices go to Finance together, on **Finance › Invoices › TWS**. Finance make them and send them at the same time, each due on its own date, on TWS's own invoice (its details and logo).
+
+Only workshop managers can change the payments or flag the build. **Take it back** withdraws invoices Finance haven't done yet. If you change a payment after flagging, Finance's copy (and any draft they've made) is brought up to date. A payment Finance have already invoiced can't change. A build **billed after** reminds the workshop managers to flag it once Delivery is done.
+
 ## End of build recap and Lessons
 
 Click **Recap** at the end of a build's stage band (freelancers on the build use **Recap** in My work). Choose what you're adding:

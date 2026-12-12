@@ -219,7 +219,8 @@ async function build(id: number, url = `/api/invoices/${id}/pdf`) {
   const r = await fetch(url);
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "Couldn't load the invoice");
   const d = (await r.json()) as InvoicePdfData;
-  const [logo, fonts] = await Promise.all([fetchLogoAsset(d.from.logoUrl ?? undefined), loadInvoiceFonts()]);
+  // PSG's logo, or the company's own (its own template); never PSG's on another company's invoice
+  const [logo, fonts] = await Promise.all([d.from.logoUrl || !d.from.own ? fetchLogoAsset(d.from.logoUrl ?? undefined) : Promise.resolve(undefined), loadInvoiceFonts()]);
   return { d, doc: buildInvoicePDF(d, logo, fonts) };
 }
 

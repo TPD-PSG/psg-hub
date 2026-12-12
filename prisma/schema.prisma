@@ -2676,6 +2676,12 @@ model Job {
   labelTitle      String? // the production name on its scenery labels (TWS stage rework step 5); else the production or build title
   labelSubtitle   String? // the second line, e.g. "UK TOUR"
   confirmAlerted  Boolean           @default(false) // the "build confirmed" email has gone out (once per build)
+  // Invoicing the client (12 Dec 2026): staged | upfront | after (none = staged). Its invoices are set
+  // as payments, and a workshop manager flags them all to Finance at once.
+  billing         String?
+  payments        JobPayment[]
+  financeFlags    FinanceFlag[]
+  afterBillPrompted Boolean         @default(false) // a "billed after" build's managers were told to flag it, once Delivery was done
   links           JobLink[]
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
@@ -4683,6 +4689,11 @@ model FinanceFlag {
   paidAt      DateTime? // fees invoiced before a crew job: when Finance saw it paid (12 Dec 2026)
   // The draft sales invoice made when it was flagged (12 Dec 2026): finished and sent from the Hub
   salesInvoiceId Int?           @unique
+  // A TWS build's invoice (12 Dec 2026): kind "tws_invoice", one per payment
+  jobId          Int?
+  job            Job?            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  jobPaymentId   Int?            @unique
+  jobPayment     JobPayment?     @relation(fields: [jobPaymentId], references: [id], onDelete: SetNull)
   salesInvoice   CompanyInvoice? @relation("FinanceFlagInvoice", fields: [salesInvoiceId], references: [id], onDelete: SetNull)
   reference   String? // the Sage invoice or payment reference
   notes       String? // Finance's note
@@ -4695,6 +4706,7 @@ model FinanceFlag {
 
   @@index([entityId, status])
   @@index([hireId])
+  @@index([jobId])
 }
 
 // Inspections on rental kit (3 Dec 2026): set on the product (PAT every 12 months, LOLER every 6…);
@@ -8035,4 +8047,22 @@ model IcLine {
   @@unique([monthId, sourceKey])
   @@index([ruleId])
   @@index([source, sourceId])
+}
+
+// One invoice to a TWS build's client (12 Dec 2026): a stage payment, or the whole price upfront or
+// after. A workshop manager flags all of a build's payments to Finance at once (FinanceFlag, kind
+// "tws_invoice"); Finance make the drafts and send them together, each due on its own date.
+model JobPayment {
+  id          Int          @id @default(autoincrement())
+  jobId       Int
+  job         Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  label       String // "Stage payment 1 of 3", "Full payment, in advance"
+  amount      Float // ex VAT
+  dueDate     DateTime?
+  sortOrder   Int          @default(0)
+  financeFlag FinanceFlag?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([jobId])
 }

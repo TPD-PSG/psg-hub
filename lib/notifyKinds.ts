@@ -17,6 +17,7 @@ export type KindDef = {
 
 export const NOTIFY_KINDS = [
   { key: "build_confirmed", label: "A TWS build is confirmed (if you're on the build-confirmed list)", area: "TWS builds", audience: "staff", needs: { space: "workshop" }, email: true, ownEmail: true },
+  { key: "tws_bill_after", label: "A TWS build billed after is delivered: flag it to invoice (workshop managers)", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
   { key: "piece_problem", label: "A problem or question raised on a piece", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
   { key: "piece_answered", label: "Your problem or question on a piece is answered", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
   { key: "scenic_check", label: "A piece submitted for scenic checks", area: "TWS builds", audience: "staff", needs: { space: "workshop" } },
@@ -71,7 +72,7 @@ export const NOTIFY_KINDS = [
   { key: "venue_suggestion", label: "A venue change or new venue suggested from x-over, Night Run or Stagecycle, waiting on Venues › Suggestions (admins)", area: "Productions", audience: "staff", needs: { module: "venues" } },
   { key: "marketing_ads", label: "Google Ads are paused for a brand you approve (cap reached, or cost per click too high)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
-  { key: "finance_flag", label: "Rentals & Crew flag something to invoice or pay", area: "Business", audience: "staff", needs: { module: "finance" } },
+  { key: "finance_flag", label: "Rentals & Crew or TWS flag something to invoice or pay", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "invoice_approval", label: "A supplier invoice for you to approve (your PO, job or show)", area: "Business", audience: "staff", email: true }, // addressed to the budget owner, whatever their modules
   { key: "po_approval", label: "A purchase order waits for Finance to approve", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "po_decided", label: "A purchase order you raised (or for your crew booking) is approved or sent back", area: "Business", audience: "staff" },

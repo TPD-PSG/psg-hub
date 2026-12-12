@@ -6,7 +6,9 @@ export function clientData(body: Record<string, unknown>) {
   const d: Record<string, unknown> = {};
   if (has("name") && text(body.name)) d.name = text(body.name);
   if (has("type") && text(body.type)) d.type = text(body.type);
-  for (const k of ["website", "address", "notes", "billingName", "billingAddress", "billingEmail", "targetSource"]) if (has(k)) d[k] = text(body[k]);
+  for (const k of ["website", "address", "notes", "billingName", "billingAddress", "targetSource"]) if (has(k)) d[k] = text(body[k]);
+  // Billing email: one address or several, separated by commas (12 Dec 2026); invoices and statements go to them all
+  if (has("billingEmail")) d.billingEmail = emailList(body.billingEmail);
   // Payment terms in days for our invoices (blank = 30), 6 Dec 2026
   if (has("paymentTermsDays")) { const v = body.paymentTermsDays; const n = Number(v); d.paymentTermsDays = v !== null && v !== "" && Number.isInteger(n) && n >= 0 && n <= 365 ? n : null; }
   // Sage 50 account code, printed on invoices (6 Dec 2026)
@@ -19,3 +21,13 @@ export function clientData(body: Record<string, unknown>) {
 /** A sales invoice belongs to a client when its party matches the client's name or billing name. */
 export const sameParty = (party: string, names: (string | null | undefined)[]) =>
   names.some(n => n && n.trim().toLowerCase() === party.trim().toLowerCase());
+
+/** "a@x.com; b@y.com" → "a@x.com, b@y.com" (at most 5, no repeats); null if empty. */
+export function emailList(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const seen = new Set<string>();
+  const out = v.split(/[,;\s]+/).map(s => s.trim()).filter(s => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())).slice(0, 5);
+  return out.length ? out.join(", ") : null;
+}
+/** The addresses in a billing email field, one by one. */
+export const emailsOf = (v: string | null | undefined) => (v ?? "").split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);

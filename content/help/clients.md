@@ -13,7 +13,7 @@ Clients live in Business development. Admins and staff with the **BD** module ca
 
 1. Go to **BD pipeline** and choose **+ Client**.
 2. Enter the **Name**. Pick a **Type** (promoter, venue, council, broadcaster, corporate or other) and add a **Website** and **Notes** if useful.
-3. Fill in **Billing Details** if you have them: **Billing Name** (the legal entity), **Billing Address** and **Billing Email**.
+3. Fill in **Billing Details** if you have them: **Billing Name** (the legal entity), **Billing Address** and **Billing Email**. The billing email can hold several addresses, separated by commas (up to 5): sending an invoice, a statement or a reminder fills them all in.
 4. Choose **Add Client**.
 
 The billing details go on the client box of quote PDFs. If they are blank, the client's name and address are used instead.

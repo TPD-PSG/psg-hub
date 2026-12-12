@@ -45,7 +45,7 @@ export function EditClientModal({ editClientForm, setEditClientForm, saveEditCli
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Billing Email</label>
-              <input type="email" className={inp} style={inpStyle} value={editClientForm.billingEmail} onChange={e => setEditClientForm(f => ({ ...f, billingEmail: e.target.value }))} placeholder="accounts@..." />
+              <input type="email" multiple className={inp} style={inpStyle} value={editClientForm.billingEmail} onChange={e => setEditClientForm(f => ({ ...f, billingEmail: e.target.value }))} placeholder="accounts@..., or several separated by commas" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Payment terms (days)</label>
@@ -110,7 +110,7 @@ export function AddClientModal({ clientForm, setClientForm, saveClient, setShowC
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Billing Email</label>
-              <input type="email" className={inp} style={inpStyle} value={clientForm.billingEmail} onChange={e => setClientForm(f => ({ ...f, billingEmail: e.target.value }))} placeholder="accounts@..." />
+              <input type="email" multiple className={inp} style={inpStyle} value={clientForm.billingEmail} onChange={e => setClientForm(f => ({ ...f, billingEmail: e.target.value }))} placeholder="accounts@..., or several separated by commas" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Payment terms (days)</label>

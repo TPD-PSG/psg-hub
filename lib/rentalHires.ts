@@ -1,4 +1,5 @@
 // Hires: checking dates and lines, and what a hire is short of over its dates.
+import { emailsOf } from "@/lib/clients";
 import { prisma } from "@/lib/prisma";
 import { ownedFor, hiresAround, parseDay, text } from "@/lib/rentalAccess";
 import { lineList, type LineIn } from "@/lib/rentalFields";
@@ -64,7 +65,7 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
       data.clientId = c.id;
       // The client's name (and billing email) fill in unless given
       if (!text(b.clientName, 160)) data.clientName = c.name;
-      if (!("clientEmail" in b) || !text(b.clientEmail, 160)) { if (c.billingEmail) data.clientEmail = c.billingEmail; }
+      if (!("clientEmail" in b) || !text(b.clientEmail, 160)) { const first = emailsOf(c.billingEmail)[0]; if (first) data.clientEmail = first; } // the first, when it has several
       // …and its billing address, unless one is given (8 Dec 2026)
       if (!("clientAddress" in b)) { const a = clientAddressText(c); if (a) data.clientAddress = a; }
     }

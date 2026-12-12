@@ -9,7 +9,7 @@ paths: /finance
 
 Finance is open to admins and to staff whose account has the **Finance** module. The line under the page title shows what is outstanding from clients, what we owe suppliers, unpaid expenses and how many invoices are overdue.
 
-The page has six tabs: **Sales Invoices**, **Purchase Invoices**, **Expenses**, **Invoice To-Do**, **Rentals & Crew** and **Production Expenses**. Expenses has its own guide: [Expenses](/help/expenses). Purchase orders, under **Spending**, have their own guide: [Purchase orders](/help/purchase-orders). **Rentals & Crew** is under **Invoices**, next to **Sales**.
+The page has six tabs: **Sales Invoices**, **Purchase Invoices**, **Expenses**, **Invoice To-Do**, **Rentals & Crew** and **Production Expenses**. Expenses has its own guide: [Expenses](/help/expenses). Purchase orders, under **Spending**, have their own guide: [Purchase orders](/help/purchase-orders). **Rentals & Crew** and **TWS** are under **Invoices**, next to **Sales**.
 
 Sales invoices with no payment terms are **due on receipt**. To give a client longer, set **Payment terms (days)** on the client.
 
@@ -44,7 +44,15 @@ The rentals team flags what needs invoicing or paying here, instead of doing it 
 
 **Draft sales invoices:** on a hire or crew job to invoice (or a crew job's fees before the job), press **Make the draft sales invoice** when you're ready. The draft goes in **Sales**, ready to check, number and send. It isn't broken down: one line for the job (the job number, then the job name, then the amount) and one for its crew expenses (the job number and name, then **Crew expenses**); the job's Expenses sheet PDF is the client's breakdown. **Order No** is the client's PO, or the job number. Giving the draft a number ticks the flag off as invoiced, and a fees invoice paid in full shows the fees as paid. If the rentals team flags it again, a draft you've made is brought up to date until it has a number.
 
+**Company and Sage codes:** the rentals and crew space has no bank account of its own, so its draft invoices are **Production Solutions Group**'s and print PSG's bank details. A crew job's fees line is coded **4007 Local Crewing** when everyone booked is crew, otherwise **4008 Production Staffing** (freelancers). Its **Crew expenses** line is coded **4906 Rechargable Expenses**. A crew expenses recharge invoice is coded 4906 too. You can change a line's code on the draft.
+
 Or do it in Sage. Then type the Sage invoice number or payment reference (if you want to) and choose **Mark invoiced** or **Mark paid**. The rentals team sees it's done, with your reference. **Done** shows what's been dealt with; **Open it again** puts one back on the list. If the rentals team changes a hire after flagging it, the amount here is brought up to date until you mark it done. Marking it invoiced by hand removes any unused draft. You only see flags for companies you can see.
+
+## TWS
+
+Workshop managers flag a TWS build's invoices here once the build is confirmed: staged payments (each due on its own date), one payment upfront, or one after delivery. A build's invoices come together and go out together. Press **Make the draft sales invoices** on the build to put them all in **Sales**. Each draft has one line: the build number, its name and which payment (for example **Stage payment 1 of 3 (50%)**). **Order No** is the client's PO from the quote, or the build number.
+
+TWS invoices print on TWS's own invoice: its name, address, company number and logo (from its company profile and space logo), not PSG's. Fill in TWS's company profile so they're right. Give each draft its number and send it from **Sales**: that ticks it off here. Or do them in Sage and press **Mark invoiced**.
 
 ## Searching emailed invoices
 

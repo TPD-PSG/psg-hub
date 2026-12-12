@@ -13,6 +13,7 @@ import { chargeOf, recharge } from "@/lib/crewExpensesCore";
 import { HIRE_COST_KIND, mileageNote } from "@/lib/crewExpenseSheet";
 import { saveCost } from "@/lib/hireCostsServer";
 import { requireExpenseChecker, EXPENSE_INCLUDE, expenseView } from "@/lib/crewExpenseStaff";
+import { CREW_EXPENSES_NOMINAL } from "@/lib/flagInvoices";
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
@@ -67,6 +68,7 @@ export async function POST(req: Request) {
         description: `Crew expenses recharge${project ? ` · ${project}` : ""} (${rest.length} claim${rest.length === 1 ? "" : "s"}, ${rechargePct}% added)`,
         production: showName, netAmount: net, vatAmount: Math.round(net * 0.2 * 100) / 100,
         entityId: prod?.entityId ?? null,
+        nominalCode: CREW_EXPENSES_NOMINAL, // Rechargable Expenses in Sage (12 Dec 2026)
         notes: rest.map(e => `${e.crew.name}: ${e.description} £${chargeOf(e).toFixed(2)}`).join("\n").slice(0, 2000),
       },
       select: { id: true, netAmount: true },

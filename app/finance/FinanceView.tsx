@@ -9,6 +9,7 @@ import { BLANK_EXP, BLANK_INV, EXPENSE_STATUSES, PURCHASE_STATUSES, SALES_STATUS
 import { useExpenseDocs, useInvoiceTodos, useProdSpend } from "./financeHooks";
 import InvoiceTodoTab from "./InvoiceTodoTab";
 import RentalsFlagsTab from "./RentalsFlagsTab";
+import TwsFlagsTab from "./TwsFlagsTab";
 import MatchInvoicesTab from "./MatchInvoicesTab";
 import EmailedInvoicesTab from "./EmailedInvoicesTab";
 import MoneyOwedTab from "./MoneyOwedTab";
@@ -23,10 +24,10 @@ import IntercompanyTab from "./IntercompanyTab";
 import { alertDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
-const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany"]);
+const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany"]);
 // The tabs, grouped: what comes in and goes out on invoices, what's been spent, and money overall
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string }[] }[] = [
-  { label: "Invoices", tabs: [{ key: "sales", label: "Sales" }, { key: "rentals", label: "Rentals & Crew" }, { key: "purchase", label: "Purchase" }, { key: "payruns", label: "Payment runs" }, { key: "selfbills", label: "Crew self-bills" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "todo", label: "To-do" }] },
+  { label: "Invoices", tabs: [{ key: "sales", label: "Sales" }, { key: "rentals", label: "Rentals & Crew" }, { key: "tws", label: "TWS" }, { key: "purchase", label: "Purchase" }, { key: "payruns", label: "Payment runs" }, { key: "selfbills", label: "Crew self-bills" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "todo", label: "To-do" }] },
   { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }] },
   { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "debtors", label: "Aged debtors" }, { key: "creditors", label: "Aged creditors" }, { key: "cashflow", label: "Cash flow" }, { key: "intercompany", label: "Inter-company" }, { key: "sage", label: "Sage 50 export" }] },
 ];
@@ -286,6 +287,7 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
 
       {/* ── RENTALS & CREW: flagged to invoice or pay (3 Dec 2026) ───────── */}
       {tab === "rentals" && <RentalsFlagsTab />}
+      {tab === "tws" && <TwsFlagsTab />}
 
       {/* Invoice Table */}
       {(tab === "sales" || tab === "purchase") && (

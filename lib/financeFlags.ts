@@ -9,7 +9,7 @@ import { HIRE_INCLUDE } from "@/lib/rentalHires";
 import { hireTotals, invoiceDue, feesFirstOf } from "@/lib/rentals";
 import { draftInvoiceForFlag } from "@/lib/flagInvoices";
 
-export const FLAG_KINDS = { invoice: "Ready to invoice", fees: "Fees to invoice before the job", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay", cost: "Travel or stay ready to pay" } as const;
+export const FLAG_KINDS = { invoice: "Ready to invoice", fees: "Fees to invoice before the job", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay", cost: "Travel or stay ready to pay", tws_invoice: "TWS build to invoice" } as const;
 export type FlagKind = keyof typeof FLAG_KINDS;
 
 
@@ -17,6 +17,8 @@ export type FlagKind = keyof typeof FLAG_KINDS;
 export const FLAG_OUT = {
   entity: { select: { id: true, name: true, slug: true } },
   hire: { select: { id: true, number: true, title: true } },
+  job: { select: { id: true, number: true, title: true } },
+  jobPayment: { select: { label: true, sortOrder: true } },
   salesInvoice: { select: { id: true, number: true, status: true } },
   flaggedBy: { select: { name: true } },
   doneBy: { select: { name: true } },

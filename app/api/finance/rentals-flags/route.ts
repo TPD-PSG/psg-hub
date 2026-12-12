@@ -9,12 +9,13 @@ import { FLAG_OUT } from "@/lib/financeFlags";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+// ?tws=1: the TWS builds flagged to invoice (Finance › Invoices › TWS, 12 Dec 2026); else everything else
+export async function GET(req: Request) {
   const fin = await requireFinanceStaff(); // Finance only, checked here as well as at the door (6 Dec 2026)
   if ("error" in fin) return fin.error;
   if (!(await auth())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const flags = await prisma.financeFlag.findMany({
-    where: entityWhere(await myCompanyLimit()),
+    where: { AND: [entityWhere(await myCompanyLimit()), new URL(req.url).searchParams.get("tws") === "1" ? { kind: "tws_invoice" } : { kind: { not: "tws_invoice" } }] },
     orderBy: [{ status: "desc" }, { flaggedAt: "asc" }], // open first, oldest first
     include: FLAG_OUT,
   });

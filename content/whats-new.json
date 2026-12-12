@@ -1,5 +1,26 @@
 [
  {
+  "key": "client-billing-emails",
+  "shippedAt": "2026-12-15T23:00:00Z",
+  "area": "business",
+  "title": "Several billing emails for a client",
+  "summary": "A client's Billing Email can now hold several addresses, separated by commas (up to 5). Sending a sales invoice, a statement or a money-owed reminder fills them all in, and each gets its own copy. A new hire for the client uses the first one."
+ },
+ {
+  "key": "crew-invoices-psg-sage-codes",
+  "shippedAt": "2026-12-15T22:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew job invoices: PSG's company and Sage codes",
+  "summary": "Draft sales invoices made from Rentals & Crew are now Production Solutions Group's (the rentals and crew space has no bank account of its own), so they print PSG's bank details. Their lines come with Sage codes: the job's fees go to 4007 Local Crewing when everyone booked is crew, otherwise to 4008 Production Staffing (freelancers). Crew expenses go to 4906 Rechargable Expenses, and so do crew expenses recharge invoices. Finance can change a line's code on the draft."
+ },
+ {
+  "key": "tws-build-invoicing",
+  "shippedAt": "2026-12-15T21:00:00Z",
+  "area": "tws",
+  "title": "Flag a TWS build to invoice",
+  "summary": "A build's new Invoicing box sets how it's billed: staged payments (the usual), fully upfront or billed after. Staged payments are filled in from the quote's payment terms, each with its own due date. Once Confirmation is done, a workshop manager presses Flag to invoice, and all the build's invoices go to Finance together, on a new TWS tab under Finance › Invoices. Finance make the drafts with one button, then number and send them together. Each draft has one line: the build number, its name and the payment. TWS invoices print on TWS's own invoice, with its company details and logo. A build billed after reminds the workshop managers to flag it once Delivery is done. Only workshop managers can change or flag a build's invoicing."
+ },
+ {
   "key": "flag-makes-draft-sales-invoice",
   "shippedAt": "2026-12-15T20:00:00Z",
   "area": "quotes_crew",

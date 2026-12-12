@@ -182,7 +182,7 @@ function OwedPanel({ row, onClose, onChanged }: { row: Row; onClose: () => void;
           ) : (
             <div className="space-y-2">
               <label className="block"><span className="block text-xs mb-1" style={muted}>To</span>
-                <input type="email" className={inp} style={inpStyle} value={draft.to} onChange={e => setDraft({ ...draft, to: e.target.value })} placeholder="their accounts email" /></label>
+                <input type="email" multiple className={inp} style={inpStyle} value={draft.to} onChange={e => setDraft({ ...draft, to: e.target.value })} placeholder="their accounts email (several: separate with commas)" /></label>
               <label className="block"><span className="block text-xs mb-1" style={muted}>Subject</span>
                 <input className={inp} style={inpStyle} value={draft.subject} onChange={e => setDraft({ ...draft, subject: e.target.value })} /></label>
               <label className="block"><span className="block text-xs mb-1" style={muted}>Message</span>

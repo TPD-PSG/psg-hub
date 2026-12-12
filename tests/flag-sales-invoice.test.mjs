@@ -38,6 +38,7 @@ export default () => run("flag-sales-invoice", async ({ db, users, login, result
     let r = await send(`/api/rentals/hires/${j1.id}/flags`, "POST", { kind: "invoice" });
     let f = await flagOf(j1.id, "invoice");
     ok(r.status === 201 && f && !f.salesInvoiceId, "flagging it ready to invoice doesn't make an invoice by itself");
+    const psg = await db.entity.findFirst({ where: { name: { startsWith: "Production Solutions" } }, select: { id: true }, orderBy: { id: "asc" } });
     const mk = id => send(`/api/finance/rentals-flags/${id}`, "PATCH", { draft: true });
     r = await mk(f.id);
     f = await flagOf(j1.id, "invoice");
@@ -47,7 +48,8 @@ export default () => run("flag-sales-invoice", async ({ db, users, login, result
     ok(r.ok && inv?.type === "sales" && inv.status === "draft" && !inv.number, "Finance press Make the draft sales invoice: a draft in Sales");
     ok(inv?.lines.length === 2 && inv.lines[0].description === head && inv.lines[0].unitPrice === 500 && inv.lines[1].description === `${head}\nCrew expenses` && inv.lines[1].unitPrice === 102.5,
       "two lines: the job (number, name, £500) and its crew expenses (number, name, Crew expenses, £102.50)");
-    ok(inv && Math.abs(inv.netAmount - f.netAmount) < 0.005 && inv.clientId === onAcct.id && inv.party === onAcct.name && inv.entityId === ent.id, `it adds up to the flag, for the client, in the job's company`);
+    ok(inv?.lines[0].nominalCode === "4008" && inv.lines[1].nominalCode === "4906", "Sage codes: the job's fees to 4008 Production Staffing (not all crew), its expenses to 4906 Rechargable Expenses");
+    ok(inv && Math.abs(inv.netAmount - f.netAmount) < 0.005 && inv.clientId === onAcct.id && inv.party === onAcct.name && inv.entityId === (psg?.id ?? ent.id), `it adds up to the flag, for the client, under Production Solutions Group (PSG's bank account)`);
     ok(inv?.reference === `ZZPO-${tag}`, "Order No is the client's PO");
 
     // Flagged again after a change: the draft follows

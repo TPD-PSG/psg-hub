@@ -125,7 +125,7 @@ export async function fetchLogoAsset(url?: string): Promise<LogoAsset> {
 export function drawPsgLogo(doc: jsPDF, logo: NonNullable<LogoAsset>, x: number, y: number, w: number, h: number) {
   doc.setFillColor(255, 255, 255);
   doc.roundedRect(x - 1, y - 1, w + 2, h + 2, 1, 1, "F");
-  doc.addImage(logo.dataUrl, "PNG", x, y, w, h, undefined, "FAST");
+  doc.addImage(logo.dataUrl, /^data:image\/jpe?g/i.test(logo.dataUrl) ? "JPEG" : "PNG", x, y, w, h, undefined, "FAST");
 }
 
 export function basePDF(title: string, subtitle?: string, logo?: LogoAsset, prodLogo?: LogoAsset): jsPDF {

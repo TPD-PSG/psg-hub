@@ -1,5 +1,6 @@
 // Rentals website stage 5 (11 Dec 2026): the Friday offers email, with the database. The rules and
 // the email itself are in lib/rentalEmailCore.ts.
+import { emailsOf } from "@/lib/clients";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { mailConfigured, sendEmail } from "@/lib/mail";
@@ -41,7 +42,7 @@ export async function recipientsNow(entityId: number, now = new Date()) {
     prisma.rentalEmailOptOut.findMany({ select: { email: true } }),
   ]);
   const rows = [
-    ...hired.flatMap(h => [{ email: h.clientEmail, name: h.clientName, clientId: h.clientId, hired: true }, ...(h.client?.billingEmail ? [{ email: h.client.billingEmail, name: null, clientId: h.clientId, hired: true }] : [])]),
+    ...hired.flatMap(h => [{ email: h.clientEmail, name: h.clientName, clientId: h.clientId, hired: true }, ...emailsOf(h.client?.billingEmail).map(email => ({ email, name: null, clientId: h.clientId, hired: true }))]),
     ...optIns.map(h => ({ email: h.clientEmail, name: h.clientName, clientId: null as number | null })),
   ];
   return mergeRecipients(rows, new Set(out.map(o => o.email.toLowerCase())));

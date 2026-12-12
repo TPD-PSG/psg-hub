@@ -114,7 +114,7 @@ export async function invoiceForPdf(id: number) {
       payments: { select: { amount: true, paidOn: true } },
       entity: {
         select: {
-          id: true, name: true, shortName: true, address: true, logoKey: true, logoData: true,
+          id: true, name: true, shortName: true, slug: true, address: true, logoKey: true, logoData: true, logoMime: true,
           bankAccountName: true, bankSortCode: true, bankAccountNumber: true, bankIban: true,
           bankWith: { select: { name: true, bankAccountName: true, bankSortCode: true, bankAccountNumber: true, bankIban: true } },
           companyProfile: { select: { legalName: true, companyNumber: true, vatNumber: true, registeredAddress: true, tradingAddress: true, email: true, phone: true, website: true } },
@@ -131,7 +131,12 @@ export async function invoiceForPdf(id: number) {
     : await prisma.entity.findFirst({ where: { bankAccountNumber: { not: null }, bankWithId: null }, select: { name: true, bankAccountName: true, bankSortCode: true, bankAccountNumber: true, bankIban: true } });
   const settings = await invoiceSettings();
   const p = inv.entity?.companyProfile;
-  const f = settings.from;
+  // Its own template (12 Dec 2026, Toby): a company other than PSG with its own details filled in on its
+  // company profile, e.g. TWS, prints its own name, address, numbers and logo. Everything else is PSG's,
+  // from Invoice settings.
+  const own = !!(inv.entity && p?.legalName && !/^production solutions/i.test(inv.entity.name));
+  const blank = { name: "", address: "", companyNumber: "", vatNumber: "", email: "", phone: "" };
+  const f = own ? blank : settings.from;
   return {
     id: inv.id, kind: inv.kind, number: inv.number, status: inv.status, reference: inv.reference, description: inv.description,
     production: inv.production, issueDate: inv.issueDate?.toISOString() ?? null,
@@ -153,13 +158,15 @@ export async function invoiceForPdf(id: number) {
       shortName: inv.entity?.shortName ?? null,
       address: f.address || p?.tradingAddress || p?.registeredAddress || inv.entity?.address || null,
       companyNumber: f.companyNumber || p?.companyNumber || null, vatNumber: f.vatNumber || vatNumber,
-      email: f.email || process.env.FINANCE_INVOICES_MAILBOX?.trim() || p?.email || null, phone: f.phone || p?.phone || null, website: p?.website ?? null,
-      logoUrl: null, // always the PSG logo, top right (12 Dec 2026, Toby)
+      email: f.email || (own ? null : process.env.FINANCE_INVOICES_MAILBOX?.trim()) || p?.email || null, phone: f.phone || p?.phone || null, website: p?.website ?? null,
+      // PSG's logo top right (12 Dec 2026, Toby); a company with its own template, its own logo
+      logoUrl: own && inv.entity?.slug && inv.entity.logoMime ? `/api/spaces/${inv.entity.slug}/logo` : null,
+      own,
     },
     bank: holder && (holder.bankAccountNumber || holder.bankIban)
       ? { name: holder.bankAccountName || holder.name, sortCode: holder.bankSortCode, accountNumber: holder.bankAccountNumber, iban: holder.bankIban }
       : null,
-    footer: settings.footer,
+    footer: own ? "" : settings.footer, // Invoice settings' footer is PSG's
   };
 }
 export type InvoicePdfData = NonNullable<Awaited<ReturnType<typeof invoiceForPdf>>>;

@@ -29,6 +29,7 @@ import RecapPanel from "@/components/pieces/RecapPanel";
 import type { BuildStage } from "@/lib/buildStages";
 import type { StageRow } from "@/lib/jobStages";
 import QuoteVsActual from "./QuoteVsActual";
+import BillingPanel from "./BillingPanel";
 import JobMaterialsPanel from "./JobMaterialsPanel";
 import JobPartsPanel from "./JobPartsPanel";
 import DaysLoggedPanel from "./DaysLoggedPanel";
@@ -91,6 +92,9 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
           {/* Quote vs actual */}
           {show("money") && seeMoney && f && <QuoteVsActual space={space} jobId={initial.id} job={job} f={f} busy={busy} />}
 
+          {/* Invoicing the client (12 Dec 2026): workshop managers flag the build's invoices to Finance */}
+          {show("billing") && job.jobType === "workshop" && <BillingPanel jobId={job.id} />}
+
           {show("variations") && seeMoney && <Variations jobId={job.id} entityId={space.id} isAdmin={me.isAdmin} hasClient={!!job.client} initial={initialVariations} onChange={reload} />}
 
           {/* Staffing: heads and staff per department, booked or not */}
@@ -149,11 +153,11 @@ export default function SpaceJob({ space, initial, seeMoney, initialParts, peopl
   );
 }
 
-type Panel = "staffing" | "sampling" | "pieceBuild" | "pieceScenic" | "finalApproval" | "packaged" | "finished" | "delivery" | "money" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
+type Panel = "staffing" | "sampling" | "pieceBuild" | "pieceScenic" | "finalApproval" | "packaged" | "finished" | "delivery" | "money" | "billing" | "variations" | "drawings" | "design" | "materials" | "parts" | "days" | "collection" | "snags" | "photos" | "certs" | "storage" | "files";
 /** Which of the build's panels each stage page shows (more of each stage's own tools come in later steps) */
 const STAGE_PANELS: Record<BuildStage, Panel[]> = {
   quote: ["money", "variations", "parts"],
-  confirmation: ["design", "collection", "money"],
+  confirmation: ["design", "collection", "money", "billing"],
   technical_design: ["drawings", "design", "files"],
   staffing: ["staffing", "parts", "days"],
   sampling: ["sampling", "design", "photos"],
@@ -162,5 +166,5 @@ const STAGE_PANELS: Record<BuildStage, Panel[]> = {
   final_approval: ["finalApproval", "photos", "variations"],
   packaged: ["packaged", "storage", "photos"],
   finished: ["finished", "collection", "snags"],
-  delivery: ["delivery", "collection", "storage"],
+  delivery: ["delivery", "collection", "storage", "billing"],
 };

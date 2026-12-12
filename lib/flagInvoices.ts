@@ -7,18 +7,40 @@ import { prisma } from "@/lib/prisma";
 import { HIRE_INCLUDE } from "@/lib/rentalHires";
 import { saveLines } from "@/lib/salesInvoices";
 import { logInvoice } from "@/lib/invoiceHistory";
+import { FILLS } from "@/lib/crewPickCore";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-type Line = { description: string; quantity: number; unitPrice: number; vatRate: number };
+type Line = { description: string; quantity: number; unitPrice: number; vatRate: number; nominalCode?: string | null };
+
+// Sage sales codes for crew jobs (12 Dec 2026, Toby): the job's fees go to Local Crewing when everyone
+// booked is crew, else Production Staffing (freelancers); its crew expenses to Rechargable Expenses.
+// Finance can change a line's code on the draft.
+export const CREW_FEES_NOMINAL = "4007", FREELANCER_FEES_NOMINAL = "4008", CREW_EXPENSES_NOMINAL = "4906";
+async function feesNominal(hireId: number) {
+  const picks = await prisma.crewPlanPick.findMany({ where: { status: { in: FILLS }, crewId: { not: null }, plan: { hireId, isTemplate: false, status: { not: "cancelled" } } }, select: { crew: { select: { workerType: true } } } });
+  return picks.length && picks.every(p => p.crew?.workerType === "crew") ? CREW_FEES_NOMINAL : FREELANCER_FEES_NOMINAL;
+}
 
 /** The invoice lines for a hire's "invoice" or "fees" flag. They add up to the flag's net. */
-export async function flagLines(f: { kind: string; hireId: number | null; netAmount: number }): Promise<Line[] | null> {
+export async function flagLines(f: { kind: string; hireId: number | null; jobId?: number | null; jobPaymentId?: number | null; netAmount: number; vatAmount?: number }): Promise<Line[] | null> {
+  // A TWS build's invoice (12 Dec 2026): one line, the build number, its name and which payment
+  if (f.kind === "tws_invoice" && f.jobId) {
+    const [job, pay] = await Promise.all([
+      prisma.job.findUnique({ where: { id: f.jobId }, select: { number: true, title: true } }),
+      f.jobPaymentId ? prisma.jobPayment.findUnique({ where: { id: f.jobPaymentId }, select: { label: true } }) : null,
+    ]);
+    if (!job) return null;
+    const vatRate = f.netAmount > 0 && f.vatAmount != null ? Math.round((f.vatAmount / f.netAmount) * 1000) / 10 : 20;
+    return [{ description: [job.number, job.title, pay?.label].filter(Boolean).join("\n"), quantity: 1, unitPrice: r2(f.netAmount), vatRate }];
+  }
   if (!f.hireId || (f.kind !== "invoice" && f.kind !== "fees")) return null;
   const hire = await prisma.rentalHire.findUnique({ where: { id: f.hireId }, include: HIRE_INCLUDE });
   if (!hire) return null;
   const vatRate = hire.vatRate;
   const job = `${hire.number}\n${hire.title}`;
-  const line = (description: string, amount: number): Line => ({ description, quantity: 1, unitPrice: r2(amount), vatRate });
+  const crewJob = hire.kind === "crew";
+  const feeCode = crewJob ? await feesNominal(hire.id) : null; // a kit hire's lines are left to Sage's settings
+  const line = (description: string, amount: number, nominalCode = feeCode): Line => ({ description, quantity: 1, unitPrice: r2(amount), vatRate, nominalCode });
   if (f.kind === "fees") return [line(job, f.netAmount)];
   // Crew expenses recharged onto the hire (travel and stay lines that came from a crew expense)
   const fromExpenses = await prisma.rentalHireCharge.findMany({ where: { hireId: hire.id, cost: { crewExpense: { isNot: null } } }, select: { quantity: true, unitPrice: true } });
@@ -28,14 +50,32 @@ export async function flagLines(f: { kind: string; hireId: number | null; netAmo
   if (fees) {
     // Pennies of rounding between the recharge and the total go on the expenses line
     const rest = Math.abs(r2(f.netAmount - expenses)) < 0.05 ? 0 : r2(f.netAmount - expenses);
-    if (expenses > 0.005) lines.push(line(`${job}\nCrew expenses`, r2(f.netAmount - rest)));
+    if (expenses > 0.005) lines.push(line(`${job}\nCrew expenses`, r2(f.netAmount - rest), CREW_EXPENSES_NOMINAL));
     if (Math.abs(rest) > 0.005) lines.push(line(`${job}\nChanges since the fees invoice`, rest)); // less, if the job came down
   } else {
     const jobNet = r2(f.netAmount - expenses);
     if (Math.abs(jobNet) > 0.005) lines.push(line(job, jobNet));
-    if (expenses > 0.005) lines.push(line(`${job}\nCrew expenses`, expenses));
+    if (expenses > 0.005) lines.push(line(`${job}\nCrew expenses`, expenses, CREW_EXPENSES_NOMINAL));
   }
   return lines.length ? lines : [line(job, f.netAmount)];
+}
+
+/** Rentals and crew have no bank account of their own (12 Dec 2026, Toby): their invoices are
+ *  Production Solutions Group's, so they print PSG's bank details. TWS builds stay TWS's. */
+async function psgEntityId() {
+  const e = await prisma.entity.findFirst({ where: { name: { startsWith: "Production Solutions" } }, select: { id: true }, orderBy: { id: "asc" } });
+  return e?.id ?? null;
+}
+
+/** What the invoice is for: the hire or crew job, or the TWS build. */
+async function sourceOf(f: { hireId: number | null; jobId: number | null }) {
+  if (f.jobId) {
+    const j = await prisma.job.findUnique({ where: { id: f.jobId }, select: { number: true, title: true, clientId: true, forProduction: { select: { id: true, name: true } }, quotes: { where: { status: "accepted" }, orderBy: { decidedAt: "desc" }, take: 1, select: { customerPo: true } } } });
+    return j && { number: j.number, title: j.title, what: "TWS build", customerPo: j.quotes[0]?.customerPo ?? null, clientId: j.clientId, productionId: j.forProduction?.id ?? null, production: j.forProduction };
+  }
+  if (!f.hireId) return null;
+  const h = await prisma.rentalHire.findUnique({ where: { id: f.hireId }, select: { number: true, title: true, kind: true, customerPo: true, clientId: true, productionId: true, production: { select: { name: true } } } });
+  return h && { ...h, what: h.kind === "crew" ? "Crew job" : "Hire" };
 }
 
 /** Make the flag's draft sales invoice (Finance's button), or bring one already made up to date while
@@ -45,7 +85,8 @@ export async function draftInvoiceForFlag(flagId: number, userId: number | null,
   if (!f || f.status !== "open") return null;
   const lines = await flagLines(f);
   if (!lines) return null;
-  const hire = (await prisma.rentalHire.findUnique({ where: { id: f.hireId! }, select: { number: true, title: true, kind: true, customerPo: true, clientId: true, productionId: true, production: { select: { name: true } } } }))!;
+  const hire = await sourceOf(f);
+  if (!hire) return null;
   const fields = {
     party: f.party, clientId: hire.clientId, description: f.description, dueDate: f.dueDate, notes: f.details,
     production: hire.production?.name ?? null, productionId: hire.productionId,
@@ -61,8 +102,8 @@ export async function draftInvoiceForFlag(flagId: number, userId: number | null,
   if (!make) return null;
   const made = await prisma.companyInvoice.create({
     data: { type: "sales", status: "draft", reference: hire.customerPo || hire.number, // Order No on the invoice: their PO, else our job number
-      entityId: f.entityId, issueDate: null,
-      forWhat: `${hire.kind === "crew" ? "Crew job" : "Hire"} ${hire.number}: ${hire.title}`, ...fields },
+      entityId: f.jobId ? f.entityId : (await psgEntityId()) ?? f.entityId, issueDate: null,
+      forWhat: `${hire.what} ${hire.number}: ${hire.title}`, ...fields },
     select: { id: true },
   });
   // One each: two flaggings at the same moment keep only the first

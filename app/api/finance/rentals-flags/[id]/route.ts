@@ -22,7 +22,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if ("notes" in b) data.notes = txt(b.notes, 1000);
   // Finance make its draft sales invoice when they're ready to invoice it (12 Dec 2026)
   if (b.draft === true) {
-    if (f.status !== "open" || (f.kind !== "invoice" && f.kind !== "fees")) return NextResponse.json({ error: "Only a hire or job still to invoice gets a draft" }, { status: 400 });
+    if (f.status !== "open" || !["invoice", "fees", "tws_invoice"].includes(f.kind)) return NextResponse.json({ error: "Only a hire or job still to invoice gets a draft" }, { status: 400 });
     await draftInvoiceForFlag(f.id, userId);
     return NextResponse.json(await prisma.financeFlag.findUnique({ where: { id: f.id }, include: FLAG_OUT }));
   }

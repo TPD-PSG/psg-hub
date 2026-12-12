@@ -35,10 +35,11 @@ export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const row = await rowFor(b.key);
   if (!row) return NextResponse.json({ error: "Not found, or already paid" }, { status: 404 });
-  const to = typeof b.to === "string" ? b.to.trim() : "";
+  const list = (typeof b.to === "string" ? b.to : "").split(/[,;]/).map(s => s.trim()).filter(Boolean); // several, like invoices (12 Dec 2026)
+  const to = list.join(", ");
   const subject = typeof b.subject === "string" ? b.subject.trim() : "";
   const body = typeof b.body === "string" ? b.body.trim() : "";
-  if (!EMAIL.test(to)) return NextResponse.json({ error: "Put in the email address to send it to" }, { status: 400 });
+  if (!list.length || list.length > 5 || !list.every(t => EMAIL.test(t))) return NextResponse.json({ error: "Put in the email address to send it to (up to 5, separated by commas)" }, { status: 400 });
   if (!subject || !body) return NextResponse.json({ error: "The email needs a subject and a message" }, { status: 400 });
   const me = await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } });
   const finance = process.env.FINANCE_INVOICES_MAILBOX?.trim();
@@ -46,10 +47,12 @@ export async function POST(req: NextRequest) {
   let sentFrom = "the Hub";
   try {
     if (finance) {
-      try { await sendEmail({ to, subject, html: textToHtml(body), from: finance, fromName: `${company} accounts` }); sentFrom = finance; }
-      catch { await sendEmail({ to, subject, html: textToHtml(body), fromName: `${company} accounts`, replyTo: finance }); }
+      for (const addr of list) {
+        try { await sendEmail({ to: addr, subject, html: textToHtml(body), from: finance, fromName: `${company} accounts` }); sentFrom = finance; }
+        catch { await sendEmail({ to: addr, subject, html: textToHtml(body), fromName: `${company} accounts`, replyTo: finance }); }
+      }
     } else {
-      await sendEmail({ to, subject, html: textToHtml(body), fromName: `${company} accounts`, replyTo: me?.email ?? undefined });
+      for (const addr of list) await sendEmail({ to: addr, subject, html: textToHtml(body), fromName: `${company} accounts`, replyTo: me?.email ?? undefined });
     }
   } catch (e) {
     return NextResponse.json({ error: `It didn't send: ${e instanceof Error ? e.message.slice(0, 200) : "email isn't set up"}` }, { status: 502 });

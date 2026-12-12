@@ -82,7 +82,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const v = id ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true, projectionId: true, yearEndTyped: true } }) : null;
   if (!v) return gone();
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const data: { label?: string; openingBalance?: number; openingVat?: number; vatWorked?: boolean; depYears?: number; depOpening?: number; aia?: boolean; yearEndTyped?: string } = {};
+  const data: { label?: string; openingBalance?: number; openingVat?: number; vatWorked?: boolean; depYears?: number; depOpening?: number; aia?: boolean; yearEndTyped?: string; warnBelow?: number } = {};
   const proj: { vatStagger?: number; associated?: number | null; startBalances?: string; startSource?: string; staffRates?: string; eaClaim?: boolean } = {};
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   const money = (x: unknown) => { const n = Number(x); return x !== null && x !== "" && Number.isFinite(n) && Math.abs(n) <= 1e10 ? Math.round(n * 100) / 100 : null; };
@@ -114,6 +114,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     data.depOpening = n;
   }
   if (b.aia !== undefined) data.aia = b.aia === true;
+  if (b.warnBelow !== undefined) {
+    const n = money(b.warnBelow);
+    if (n == null) return bad("Give the level to warn below as a number (0 = when cash goes below £0)");
+    data.warnBelow = n;
+  }
   if (b.yearEndTyped !== undefined) {
     const raw = (b.yearEndTyped && typeof b.yearEndTyped === "object" ? b.yearEndTyped : {}) as Record<string, unknown>;
     let had: Record<string, unknown> = {};

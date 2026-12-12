@@ -26,6 +26,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       data: {
         projectionId: v.projectionId, number, label, source: v.source, firstWeek: v.firstWeek, weeks: v.weeks, weekNotes: v.weekNotes, createdById: who.userId,
         openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked, yearEndTyped: v.yearEndTyped, depYears: v.depYears, depOpening: v.depOpening, aia: v.aia,
+        warnBelow: v.warnBelow,
+        ideas: { create: v.ideas.map(({ name, nominalCode, partEntityId, price, vat, vatBack, way, week, depositPct, balanceWeek, deposit, monthly, months, firstPayWeek, depYears, on, appliedAt, sortOrder }) => ({ name, nominalCode, partEntityId, price, vat, vatBack, way, week, depositPct, balanceWeek, deposit, monthly, months, firstPayWeek, depYears, on, appliedAt, sortOrder })) },
         staff: { create: v.staff.map(({ role, name, company, entityId, office, salary, director, months, niOverride, pensionOverride, sortOrder }) => ({ role, name, company, entityId, office, salary, director, months, niOverride, pensionOverride, sortOrder })) },
       },
     });

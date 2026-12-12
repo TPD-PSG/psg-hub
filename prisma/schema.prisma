@@ -2108,8 +2108,11 @@ model ProjectionVersion {
   depYears       Int             @default(0)
   depOpening     Float           @default(0)
   aia            Boolean         @default(true)
+  // stage 6 (13 Dec 2026): purchase tests warn when the lowest cash point goes below this
+  warnBelow      Float           @default(0)
   lines        ProjectionLine[]
   staff        ProjectionStaff[]
+  ideas        ProjectionIdea[]
 
   @@unique([projectionId, number])
 }
@@ -2150,6 +2153,35 @@ model ProjectionStaff {
   niOverride      Float? // a year, when their deal differs
   pensionOverride Float?
   sortOrder       Int               @default(0)
+
+  @@index([versionId])
+}
+
+// Finance › Projections stage 6 (13 Dec 2026): a purchase test ("what if we buy …"), tested against its
+// version without changing it until "Add to the projection". Price before VAT; way = once | deposit | finance.
+model ProjectionIdea {
+  id           Int               @id @default(autoincrement())
+  versionId    Int
+  version      ProjectionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  name         String
+  nominalCode  String // a fixed-asset (0xxx) Sage code
+  partEntityId Int?
+  price        Float // before VAT
+  vat          Boolean           @default(true) // VAT at 20% on top
+  vatBack      Boolean           @default(true) // VAT claimed back with the next VAT quarter
+  way          String            @default("once") // once | deposit | finance
+  week         Int // the week it's bought (and the deposit paid)
+  depositPct   Float? // deposit + balance: the deposit as a % of the price
+  balanceWeek  Int? // deposit + balance: when the rest is paid
+  deposit      Float? // finance: the deposit (before VAT)
+  monthly      Float? // finance: each monthly payment
+  months       Int? // finance: how many
+  firstPayWeek Int? // finance: the week of the first monthly payment
+  depYears     Int               @default(0) // depreciated over this many years (0 = not shown)
+  on           Boolean           @default(true) // included in "with the ideas"
+  appliedAt    DateTime? // added to the projection as lines
+  sortOrder    Int               @default(0)
+  createdAt    DateTime          @default(now())
 
   @@index([versionId])
 }

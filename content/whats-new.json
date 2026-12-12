@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-purchase-tests",
+  "shippedAt": "2026-12-13T17:00:00Z",
+  "area": "business",
+  "title": "Projections: test a purchase before you buy",
+  "summary": "Each projection version now has a Purchase tests tab. Try buying something (all at once, deposit then balance, or on finance, with VAT back in the next VAT quarter) and see the weekly cash with and without it, the lowest point and a warning if it goes below your level. Save ideas to compare, then Add to the projection when you decide."
+ },
+ {
   "key": "expense-recharge-status",
   "shippedAt": "2026-12-16T22:05:00Z",
   "area": "business",

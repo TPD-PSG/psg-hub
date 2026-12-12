@@ -3,7 +3,7 @@ import { createRequire } from "module";
 const require = createRequire(process.cwd() + "/package.json");
 const ExcelJS = require("exceljs");
 
-// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) stage 3 (P&L, balance sheet, Excel), stage 4 (staff plan) and stage 5 (Hub figures): a projections workbook read and matched to Sage codes by
+// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) stage 3 (P&L, balance sheet, Excel), stage 4 (staff plan), stage 5 (Hub figures) and stage 6 (purchase tests): a projections workbook read and matched to Sage codes by
 // line name (never the workbook's old codes), saved as versions, with access for admins and the
 // Projections tick only, and pay shown only with See salaries. ZZ Example data throughout.
 const D = s => new Date(`${s}T00:00:00Z`);
@@ -213,6 +213,30 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       const bc = H.bankCheck([{ amount: 900, asOf: "2026-12-05" }, { amount: 1500, asOf: "2026-12-15" }], hd, [1000, 1200, 1300, 1400, 1500, 1600], "2026-12-16");
       ok(bc.nearStart.amount === 900 && bc.now.week === 1 && bc.now.projected === 1200 && bc.now.difference === 300, "a bank balance near the start, and the latest against what was expected that week");
       ok(H.bankCheck([{ amount: 1, asOf: "2026-10-01" }], hd, [0, 0, 0, 0, 0, 0], "2026-12-16").nearStart === null && H.bankCheck([], hd, [], "2026-12-16").now === null, "no balance near the start, or none at all");
+    }
+
+    // ── Stage 6: purchase tests, on their own ───────────────────────────────
+    {
+      const I = await import("../lib/projectionsIdeas.ts");
+      const d6 = K.weekDates("2026-03-30", 53);
+      const idea = o => ({ id: 1, name: "ZZ Van", nominalCode: "0050", partEntityId: null, price: 1000, vat: true, vatBack: true, way: "once", week: 10, depositPct: null, balanceWeek: null, deposit: null, monthly: null, months: null, firstPayWeek: null, depYears: 0, ...o });
+      const once = I.ideaPayments(idea({}), d6, 3);
+      ok(once.buy[10] === 1000 && once.vat[10] === 200 && once.back[18] === -200 && once.inYear === 1000 && once.afterYear === 0, "all at once: price and VAT that week, VAT back with the June quarter (paid 7 August)");
+      ok(I.ideaPayments(idea({ vatBack: false }), d6, 3).inYear === 1200 && I.ideaPayments(idea({ vat: false }), d6, 3).inYear === 1000, "VAT not claimed back, or no VAT");
+      const dep = I.ideaPayments(idea({ way: "deposit", depositPct: 25, week: 0, balanceWeek: 10 }), d6, 3);
+      ok(dep.buy[0] === 250 && dep.buy[10] === 750 && dep.vat[0] === 50 && dep.back[5] === -50 && dep.vat[10] === 150, "deposit then balance, each with its VAT (March's VAT back in May)");
+      const fin = I.ideaPayments(idea({ way: "finance", price: 6000, deposit: 1000, monthly: 200, months: 30, week: 0, firstPayWeek: 4 }), d6, 3);
+      ok(fin.buy[0] === 1000 && fin.vat[0] === 1200 && fin.finance[5] === 200 && fin.finance[4] === 0 && fin.financePaid === 12 && fin.afterYear === 3600 && fin.interest === 1000, "on finance: deposit plus all the VAT, then monthly from the next month's first week; the rest after the year");
+      ok(I.ideaPayments(idea({ week: 52 }), d6, 3).afterYear === -200, "VAT back after the year is counted there");
+      const ls6 = I.ideaLines(idea({ way: "finance", price: 6000, deposit: 1000, monthly: 200, months: 30, week: 0, firstPayWeek: 4 }), d6, 3, -10);
+      ok(ls6.length === 4 && ls6.every(l => l.id < 0 && !l.vat) && ls6[0].section === "investment" && ls6[1].nominalCode === "2310", "an idea as test lines (VAT handled apart from the version's)");
+      ok(I.depreciationThisYear(idea({ price: 1200, depYears: 1 }), d6, "2027-03-31") === 1000 && I.depreciationThisYear(idea({}), d6, "2027-03-31") === 0, "depreciation for the rest of the year it's bought");
+      const add1 = I.linesToAdd(idea({ way: "finance", price: 6000, deposit: 1000, monthly: 200, months: 30, week: 0, firstPayWeek: 4 }), d6, 3, true, "2310");
+      ok(add1.length === 3 && add1[0].amounts[0] === 7200 && add1[0].vat && add1[1].section === "other_in" && add1[1].amounts[0] === 5000 && add1[2].amounts[5] === 200, "Add to the projection on finance: purchase with VAT, the finance in, the monthly payments");
+      const add2 = I.linesToAdd(idea({}), d6, 3, false, "2310");
+      ok(add2.length === 2 && add2[0].amounts[10] === 1200 && !add2[0].vat && add2[1].nominalCode === "2202" && add2[1].amounts[18] === -200, "without worked-out VAT, the VAT back is its own VAT line");
+      const ci = (o) => I.checkIdea({ name: "ZZ", price: 100, way: "once", week: 0, ...o }, 4);
+      ok("data" in ci({}) && "error" in ci({ name: "" }) && "error" in ci({ price: 0 }) && "error" in ci({ way: "lease" }) && "error" in ci({ week: 4 }) && "error" in ci({ way: "deposit", depositPct: 100, balanceWeek: 1 }) && "error" in ci({ way: "deposit", depositPct: 20, week: 2, balanceWeek: 1 }) && "error" in ci({ way: "finance", deposit: 10, monthly: 5, months: 0, firstPayWeek: 1 }) && "error" in ci({ way: "finance", deposit: 500, monthly: 5, months: 3, firstPayWeek: 1 }), "ideas are checked");
     }
 
     // ── Set up: a company sharing its bank with a Rental/Crew part ─────────
@@ -438,7 +462,7 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     const old5 = await json(await a(`${V}/hub`));
     ok(old5.from === null && old5.sources.length === 0, "a year that's over has nothing still to come");
     {
-      const DAYMS = 86400e3, isoD = t => new Date(t).toISOString().slice(0, 10);
+      const DAYMS = 86400e3;
       const now = new Date(), todayT = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
       const monday = todayT - ((new Date(todayT).getUTCDay() + 6) % 7) * DAYMS;
       const hv = await db.projectionVersion.create({ data: { projectionId: v1.projectionId, number: 90, label: "ZZ Hub test", firstWeek: new Date(monday - 7 * DAYMS), weeks: 6, createdById: admin.id, openingBalance: 1000, weekNotes: "[]" } });
@@ -455,16 +479,16 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(h5.sources.every(x => [holder.id, rental.id].includes(x.partId)) && h5.parts.length === 2, "only this company's figures");
       const hgrid = (await json(await a(HV))).grid;
       ok(h5.bank.nearStart?.amount === 5000 && h5.bank.now?.amount === 5000 && h5.bank.now.week === 1 && h5.bank.now.difference === Math.round((5000 - hgrid.opening[1]) * 100) / 100, "the bank balance against the projection");
-      const use = (who, body) => who(`${HV}/hub`, { method: "POST", body: JSON.stringify(body) });
-      ok((await use(view, { key: reg.key, lineId: rent.id })).status === 403, "view-only can't use the Hub's figures");
-      ok((await use(a, { key: "ZZ nothing|1", lineId: rent.id })).status === 400 && (await use(a, { key: reg.key, lineId: pipe.id })).status === 400 && (await use(a, { key: reg.key, lineId: lid("Production Management") })).status === 400, "Use these needs a source the Hub has, money the same way, and a line in this version");
-      r = await use(a, { key: reg.key, lineId: rent.id });
+      const takeSource = (who, body) => who(`${HV}/hub`, { method: "POST", body: JSON.stringify(body) });
+      ok((await takeSource(view, { key: reg.key, lineId: rent.id })).status === 403, "view-only can't use the Hub's figures");
+      ok((await takeSource(a, { key: "ZZ nothing|1", lineId: rent.id })).status === 400 && (await takeSource(a, { key: reg.key, lineId: pipe.id })).status === 400 && (await takeSource(a, { key: reg.key, lineId: lid("Production Management") })).status === 400, "Use these needs a source the Hub has, money the same way, and a line in this version");
+      r = await takeSource(a, { key: reg.key, lineId: rent.id });
       let hl = await json(await a(HV));
       ok(r.status === 200 && hl.lines.find(l => l.id === rent.id).amounts.join() === "50,0,100,100,100,100", "Use these: the Hub's figures from this week on, earlier weeks kept");
       h5 = await json(await a(`${HV}/hub`));
       const reg2 = h5.sources.find(x => x.key === reg.key);
       ok(reg2.lineId === rent.id && reg2.onLine === 400, "the line remembers its source and agrees with it");
-      r = await use(a, { key: pip.key, lineId: pipe.id });
+      r = await takeSource(a, { key: pip.key, lineId: pipe.id });
       hl = await json(await a(HV));
       const pl5 = hl.lines.find(l => l.id === pipe.id);
       ok(r.status === 200 && pl5.rule === "typed" && pl5.amounts.join() === "10,0,0,4800,0,0", "a line on a rule becomes typed, keeping the rule's earlier weeks");
@@ -476,6 +500,48 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok((await f(`${HV}/hub`)).status === 403, "freelancers can't see the Hub's figures");
       await a(`/api/finance/projections/versions/${hc.versionId}`, { method: "DELETE" });
       await a(HV, { method: "DELETE" });
+    }
+
+    // ── Stage 6: purchase tests ──────────────────────────────────────────────
+    {
+      const IV = `${V}/ideas`;
+      const g6 = (await json(await a(V))).grid;
+      let t6 = await json(await a(IV));
+      ok(t6.base?.closing.join() === g6.closing.join() && t6.ideas.length === 0 && !t6.anyOn && t6.warnBelow === 0, "the purchase tests start from the version as it is");
+      const van = { name: "ZZ Example van", nominalCode: "0050", price: 1000, way: "once", week: 1 };
+      const tryUrl = b => `${IV}?try=${encodeURIComponent(JSON.stringify(b))}`;
+      let r6 = await view(tryUrl(van));
+      const q6 = await json(r6);
+      ok(r6.status === 200 && q6.quick.inYear === 1200 && q6.with.closing[1] === Math.round((g6.closing[1] - 1200) * 100) / 100 && q6.anyOn && (await json(await a(IV))).ideas.length === 0, "a quick test (view-only can try one): nothing saved, VAT back falls after these weeks");
+      ok((await view(IV, { method: "POST", body: JSON.stringify(van) })).status === 403 && (await f(IV)).status === 403, "saving needs edit access; freelancers can't see tests");
+      const bad6 = b => a(tryUrl({ ...van, ...b }));
+      ok((await bad6({ nominalCode: "4000" })).status === 400 && (await bad6({ price: 0 })).status === 400 && (await bad6({ way: "deposit", depositPct: 50, week: 2, balanceWeek: 1 })).status === 400 && (await bad6({ partEntityId: 99999999 })).status === 400, "an idea needs a fixed-asset code, a price, sensible weeks and a part of this company");
+      r6 = await a(IV, { method: "POST", body: JSON.stringify({ name: "ZZ Example lights", nominalCode: "0020", price: 2000, way: "deposit", depositPct: 50, week: 0, balanceWeek: 2, partEntityId: rental.id }) });
+      const lights = (await json(r6)).id;
+      t6 = await json(await a(IV));
+      const li = t6.ideas.find(i => i.id === lights);
+      ok(r6.status === 200 && li.on && li.partEntityId === rental.id && t6.anyOn && t6.with.yearEnd === Math.round((t6.base.yearEnd - 2400) * 100) / 100 && li.effect.inYear === 2400 && li.effect.yearEnd === t6.with.yearEnd, "a saved idea is in \"with the ideas\" and shows its effect alone");
+      await a(`${IV}/${lights}`, { method: "PATCH", body: JSON.stringify({ on: false }) });
+      ok(!(await json(await a(IV))).anyOn, "switching an idea off takes it out");
+      r6 = await a(`${IV}/${lights}`, { method: "PATCH", body: JSON.stringify({ price: 3000 }) });
+      ok(r6.status === 200 && (await json(await a(IV))).ideas.find(i => i.id === lights).effect.inYear === 3600 && (await a(`${IV}/${lights}`, { method: "PATCH", body: JSON.stringify({ way: "finance" }) })).status === 400, "an idea can be changed, and is checked whole");
+      ok((await a(V, { method: "PATCH", body: JSON.stringify({ warnBelow: "lots" }) })).status === 400 && (await a(V, { method: "PATCH", body: JSON.stringify({ warnBelow: 500000 }) })).status === 200 && (await json(await a(IV))).warnBelow === 500000, "the warning level is set and checked");
+      r6 = await a(IV, { method: "POST", body: JSON.stringify({ name: "ZZ Example truck", nominalCode: "0050", price: 6000, way: "finance", deposit: 1000, monthly: 200, months: 36, week: 0, firstPayWeek: 1, depYears: 5 }) });
+      const truck = (await json(r6)).id;
+      const tr = (await json(await a(IV))).ideas.find(i => i.id === truck);
+      ok(tr.effect.inYear === 2200 && tr.effect.afterYear === 6000 && tr.effect.interest === 2200 && tr.effect.depreciation > 0, "on finance: deposit and VAT now, the payments and VAT back after these weeks, the finance cost and depreciation shown");
+      r6 = await a(`${IV}/${truck}/apply`, { method: "POST" });
+      const gv6 = await json(await a(V));
+      const trLines = gv6.lines.filter(l => l.name.startsWith("ZZ Example truck"));
+      ok(r6.status === 200 && trLines.length === 3 && trLines.find(l => l.section === "investment").amounts[0] === 7200 && trLines.find(l => l.section === "other_in").amounts[0] === 5000 && gv6.grid.closing[0] === Math.round((g6.closing[0] - 2200) * 100) / 100, "Add to the projection: the purchase, the finance and the payments as lines; the cash moves by the deposit and VAT");
+      const tr2 = (await json(await a(IV))).ideas.find(i => i.id === truck);
+      ok(tr2.appliedAt && !tr2.on && (await a(`${IV}/${truck}/apply`, { method: "POST" })).status === 400 && (await view(`${IV}/${lights}/apply`, { method: "POST" })).status === 403, "an added idea is marked and not added twice; view-only can't add");
+      r6 = await a(`${V}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ Ideas copy" }) });
+      const cp6 = await json(r6);
+      const c6 = await json(await a(`/api/finance/projections/versions/${cp6.versionId}/ideas`));
+      ok(c6.ideas.length === 2 && c6.warnBelow === 500000 && c6.ideas.some(i => i.appliedAt), "Save as new version keeps the ideas and the warning level");
+      await a(`/api/finance/projections/versions/${cp6.versionId}`, { method: "DELETE" });
+      ok((await a(`${IV}/${lights}`, { method: "DELETE" })).status === 200 && (await json(await a(IV))).ideas.length === 1, "an idea can be deleted");
     }
 
     // ── A second import is the next version ──────────────────────────────────

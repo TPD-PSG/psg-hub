@@ -168,6 +168,20 @@ Nothing changes unless you ask. Choose a line and press **Use these** to put tha
 
 If a staff row's NI was worked out on the rate from before April 2025, the import tells you how many: NI and pension are worked out again on today's rates in the staff plan.
 
+### Purchase tests
+
+**Purchase tests** (a tab on each version) shows what buying something would do to the cash, without changing the projection. Give it a name, the price before VAT, a fixed-asset Sage code (and the part of the company, for Production Solutions Group), and how it's paid:
+
+- **All at once** in a chosen week.
+- **Deposit, then the balance**: a deposit as a percentage of the price, and the week the rest is paid.
+- **On finance**: a deposit, then a monthly payment for a number of months from a chosen week. The VAT on the whole price goes with the deposit (as hire purchase usually works) and the monthly payments have no VAT. Payments after the year end are shown separately, and so is what the finance costs over the price.
+
+VAT at 20% is added unless you untick it, and **VAT back with the next VAT quarter** takes it off again in that quarter's VAT payment (using the version's VAT quarters). You can also show depreciation over a number of years, for the P&L.
+
+**Try it** adds a purchase once, without saving: anyone who can see projections can try one. **Save the idea** keeps it; saved ideas that are ticked are added together as **With the ideas**, and each idea is also shown on its own. The chart shows the cash at the end of each week as it is and with the ideas; hover for the figures. If the lowest point goes below the **Warn when cash goes below** level (£0 unless you change it), it's shown in red.
+
+When you decide, **Add to the projection** turns an idea into ordinary lines in that version: the purchase on its code (and on finance, the finance coming in and the monthly payments, on Hire Purchase 2310). Use **Save as new version** first if you want to keep the version as it was. Save as new version keeps the ideas too.
+
 ## VAT summary
 
 **Reports & Sage › VAT summary** shows the VAT return boxes (1 to 9) for a period, from the Hub's own records on the invoice basis: numbered sales invoices and credit notes by their date, purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. It starts on the last complete quarter; change the dates for your VAT period. **Sage 50 is still what you file from**: use this to check Sage's return. Inter-company bills and anything typed straight into Sage aren't included. Sales drafts not yet numbered aren't counted, and nor are supplier invoices still waiting for approval, as the Sage export doesn't send them until they're approved; it tells you how many of each (and the VAT waiting).

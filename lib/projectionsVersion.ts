@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { cashGrid, parseRule, weekDates, type CashLine, type StaffWeeks } from "@/lib/projectionsCash";
 import { ratesOf, staffCalc, staffWeekly, type StaffRow } from "@/lib/projectionsStaff";
+import { WAYS, depreciationThisYear, ideaLines, ideaPayments, type Idea } from "@/lib/projectionsIdeas";
 import type { Section } from "@/lib/projectionsCore";
 import { projectionCompanies } from "@/lib/projectionsData";
 import { TYPED_GROUPS, balanceSheet, profitAndLoss, weeksInYear, type PLLine, type PLSettings, type Start, type YearEndTyped } from "@/lib/projectionsPL";
@@ -18,6 +19,7 @@ export async function loadVersion(id: number) {
       createdBy: { select: { name: true } },
       lines: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], include: { part: { select: { id: true, name: true, shortName: true } } } },
       staff: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
+      ideas: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
     },
   });
   if (!v) return null;
@@ -48,7 +50,7 @@ export function staffRowsOf(v: Pick<LoadedVersion, "staff" | "staffCompanyOf" | 
 export const staffCalcOf = (v: Pick<LoadedVersion, "staff" | "staffCompanyOf" | "projection">) =>
   staffCalc(staffRowsOf(v), ratesOf(v.projection.staffRates), v.projection.eaClaim);
 
-export function gridOf(v: LoadedVersion, calc = staffCalcOf(v)) {
+export function gridOf(v: LoadedVersion, calc = staffCalcOf(v), extra: CashLine[] = []) {
   const s = settingsOf(v);
   const dates = weekDates(s.firstWeek, s.weeks);
   const yearEnd = v.projection.yearEnd.toISOString().slice(0, 10);
@@ -56,7 +58,32 @@ export function gridOf(v: LoadedVersion, calc = staffCalcOf(v)) {
   const entityOf = new Map(v.staff.map(p => [p.id, p.entityId ?? own]));
   const staff: StaffWeeks = (line, rule) =>
     staffWeekly(calc, rule, dates, yearEnd, p => rule.who === "all" || entityOf.get(p.id) === (line.partEntityId ?? own));
-  return cashGrid(s, cashLinesOf(v), staff);
+  return cashGrid(s, [...cashLinesOf(v), ...extra], staff);
+}
+
+// ── stage 6 (13 Dec 2026): purchase tests ──
+export type IdeaRow = Idea & { on: boolean; appliedAt: Date | null; sortOrder: number };
+export const ideaOf = (r: { id: number; name: string; nominalCode: string; partEntityId: number | null; price: number; vat: boolean; vatBack: boolean; way: string; week: number; depositPct: number | null; balanceWeek: number | null; deposit: number | null; monthly: number | null; months: number | null; firstPayWeek: number | null; depYears: number }): Idea =>
+  ({ ...r, way: (WAYS as readonly string[]).includes(r.way) ? (r.way as Idea["way"]) : "once" });
+
+/** The version as it is, with the ideas that are switched on (and a quick-test idea), and each idea alone. */
+export function ideasTest(v: LoadedVersion, ideas: Idea[], on: Set<number>, quick: Idea | null = null) {
+  const calc = staffCalcOf(v);
+  const dates = gridOf(v, calc).dates;
+  const stagger = v.projection.vatStagger;
+  const yearEnd = v.projection.yearEnd.toISOString().slice(0, 10);
+  const linesOf = (i: Idea, n: number) => ideaLines(i, dates, stagger, -10 * (n + 1));
+  const sum = (g: ReturnType<typeof gridOf>) => ({ closing: g.closing, lowest: g.lowest, yearEnd: g.yearEnd });
+  const base = gridOf(v, calc);
+  const chosen = ideas.filter(i => on.has(i.id));
+  const withIdeas = gridOf(v, calc, [...chosen, ...(quick ? [quick] : [])].flatMap((i, n) => linesOf(i, n)));
+  const each = ideas.map((i, n) => {
+    const g = gridOf(v, calc, linesOf(i, n));
+    const pay = ideaPayments(i, dates, stagger);
+    return { id: i.id, lowest: g.lowest, yearEnd: g.yearEnd, inYear: pay.inYear, afterYear: pay.afterYear, interest: pay.interest, depreciation: depreciationThisYear(i, dates, yearEnd) };
+  });
+  const q = quick ? (() => { const pay = ideaPayments(quick, dates, stagger); const g = gridOf(v, calc, linesOf(quick, 99)); return { lowest: g.lowest, yearEnd: g.yearEnd, inYear: pay.inYear, afterYear: pay.afterYear, interest: pay.interest, depreciation: depreciationThisYear(quick, dates, yearEnd) }; })() : null;
+  return { dates, base: sum(base), with: sum(withIdeas), each, quick: q, warnBelow: v.warnBelow };
 }
 export const ruleOf = (l: { rule: string; ruleData: string | null }) => parseRule(l.rule, l.ruleData);
 

@@ -7,6 +7,7 @@
 // Stage 3 (13 Dec 2026): tabs for the monthly P&L and the balance sheet (ProjectionsAccounts.tsx), and Download Excel.
 // Stage 4 (13 Dec 2026): the staff plan (ProjectionsStaff.tsx) and lines "from the staff plan".
 // Stage 5 (13 Dec 2026): "What the Hub knows" (ProjectionsHub.tsx) under the grid, and which line took Hub figures.
+// Stage 6 (13 Dec 2026): the Purchase tests tab (ProjectionsIdeas.tsx).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
@@ -14,6 +15,7 @@ import { SECTIONS, SECTION_LABELS, codeFits, type Section } from "@/lib/projecti
 import { BSView, PLView, type BS, type PL, type PLSettings } from "./ProjectionsAccounts";
 import { StaffPlan, type StaffPerson, type StaffPlanData } from "./ProjectionsStaff";
 import { HubFigures } from "./ProjectionsHub";
+import { PurchaseTests } from "./ProjectionsIdeas";
 
 type Every = "week" | "month" | "quarter" | "year";
 type StaffKind = "wages" | "ni" | "pension";
@@ -80,7 +82,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
   const [nominals, setNominals] = useState<Nominal[]>([]);
   const [editing, setEditing] = useState<{ line: Line | null; section: Section } | null>(null);
   const [cellEdit, setCellEdit] = useState<{ line: number; week: number; value: string } | null>(null);
-  const [tab, setTab] = useState<"cash" | "pl" | "bs">("cash");
+  const [tab, setTab] = useState<"cash" | "pl" | "bs" | "tests">("cash");
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/finance/projections/versions/${id}`).catch(() => null);
@@ -203,13 +205,14 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
       </div>
 
       <div className="flex gap-1 border-b" style={border} role="tablist" aria-label="View">
-        {([["cash", "Weekly cash"], ["pl", "P&L"], ["bs", "Balance sheet"]] as const).map(([k, t]) => (
+        {([["cash", "Weekly cash"], ["pl", "P&L"], ["bs", "Balance sheet"], ["tests", "Purchase tests"]] as const).map(([k, t]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="px-3 py-1.5 text-sm -mb-px border-b-2"
             style={{ borderColor: tab === k ? "var(--psg-blue)" : "transparent", color: tab === k ? "#fff" : "var(--psg-muted)" }}>{t}</button>
         ))}
       </div>
       {tab === "pl" && <PLView v={v} />}
       {tab === "bs" && <BSView v={v} onChanged={load} />}
+      {tab === "tests" && <PurchaseTests v={v} nominals={nominals} onChanged={load} />}
 
       {tab === "cash" && <>
       <div className="rounded-lg border overflow-auto max-h-[75vh]" style={card}>

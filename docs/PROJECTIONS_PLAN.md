@@ -47,8 +47,8 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 2. **Projections tab: cash view** (built + pushed fc9a3afd, 13 Dec 2026) — company + year + version pickers, weekly grid grouped like the workbook, edit cells/lines, line rules (repeat, % of), opening balance, VAT quarters, group view.
 3. **P&L + balance sheet views** (built + pushed 4ddc2b8b, 13 Dec 2026) — monthly P&L from weeks, balance sheet year-end, export to Excel/PDF.
 4. **Staff plan** (built + pushed 8eaff644, 13 Dec 2026) — roles, company, pay, NI, pension, start/leave months → wages/NI/pension lines; salaries hidden without the tick.
-5. **Hub figures offered** (built 13 Dec 2026) — per line, what the Hub knows for the same weeks, "Use these"; real Wise balance as opening.
-6. **Purchase tests** — saved ideas + quick test, four ways to pay, VAT back, optional depreciation, compare chart/table, lowest-point warning.
+5. **Hub figures offered** (built + pushed c4131e8b, 13 Dec 2026) — per line, what the Hub knows for the same weeks, "Use these"; real Wise balance as opening.
+6. **Purchase tests** (built 13 Dec 2026) — saved ideas + quick test, four ways to pay, VAT back, optional depreciation, compare chart/table, lowest-point warning.
 7. **Versions compare + help + What's new** (help/notes also added per stage).
 
 ## Stage 2 notes (13 Dec 2026)
@@ -76,3 +76,11 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - "Use these" (POST versions/[id]/hub): replaces the line's weeks from this week (earlier kept; a rule line becomes typed), sets ProjectionLine.hubSource (one line per source; moving it clears the old). Copy keeps hubSource. No automatic refresh: the panel shows green (agrees) / amber (differs) per remembered line.
 - Bank: BankBalance rows for the company's members. Within 7 days of the first week → "Use as cash at the start"; latest balance during the year vs grid.opening of its week → "Line the start up with the bank" (openingBalance += difference).
 - Not built: past weeks' actual figures from Wise/Sage (actuals vs projection) — a later idea.
+
+## Stage 6 notes (13 Dec 2026)
+- Purchase tests tab per version (ProjectionIdea: name, fixed-asset 0xxx code, part, price ex VAT, VAT on top, VAT back, way, weeks, depreciation years, on, appliedAt). Ways: all at once; deposit % then the balance in a chosen week; finance = deposit, then £Y a month for N months from a chosen week (monthly = first week of the month, Thursday rule; payments after the year counted apart).
+- VAT: 20% with each payment; on finance all the VAT goes with the deposit (as hire purchase usually works), monthly payments have none. VAT back in the version's VAT quarter payment (quarter of the paying week, due a month and 7 days after it ends); past the year it's counted apart. Test lines carry their own VAT so the version's worked-out VAT isn't touched.
+- "With the ideas" = the version plus every switched-on idea not yet added; each idea also shown alone (cash out this year / after, lowest point, year end, finance cost = payments − price, depreciation for the rest of the year it's bought). Quick test = GET ?try=… (a look-up, so view-only Finance can try one — proxy.ts blocks view-only POSTs); nothing saved.
+- Warn level per version (ProjectionVersion.warnBelow, default £0): red warning + dashed line on the chart.
+- "Add to the projection": purchase line on its code (with VAT; the version's VAT engine claims it back when VAT is worked out, else a typed "VAT back" line on 2202); on finance also "finance" coming in (other in, 2310 Hire Purchase) and the monthly payments (debt, 2310). The idea stays, marked "In the projection". Save as new version copies ideas + warn level.
+- Chart colours checked for the dark card (blue #338ced as it is, orange #e76624 with the ideas).

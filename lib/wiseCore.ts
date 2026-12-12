@@ -15,7 +15,7 @@ export function londonNoon(when: string | number | Date): Date {
   return isNaN(d.getTime()) ? d : new Date(`${londonDayFmt.format(d)}T12:00:00Z`);
 }
 
-export type WiseTx = { externalId: string; currency: string; date: Date; amount: number; counterparty: string | null; reference: string | null; description: string | null; direction?: "in" | "out"; kind?: string | null };
+export type WiseTx = { externalId: string; currency: string; date: Date; amount: number; counterparty: string | null; reference: string | null; description: string | null; direction?: "in" | "out"; kind?: string | null; wiseProfileId?: number | null; entityId?: number | null };
 
 /** A GET to Wise, signing the one-time token if it asks. */
 export async function wiseGet(path: string, o: { token: string; privateKey: string | null; fetch: Fetch; base?: string }): Promise<unknown> {
@@ -43,7 +43,7 @@ export async function wiseGet(path: string, o: { token: string; privateKey: stri
   throw new Error(detail);
 }
 
-type Profile = { id: number; type: string };
+type Profile = { id: number; type: string; fullName?: string; details?: { name?: string; businessName?: string } };
 type Balance = { id: number; currency: string };
 type Statement = { transactions?: { type: string; date: string; amount: { value: number; currency: string }; referenceNumber: string; details?: { description?: string; senderName?: string; paymentReference?: string } }[] };
 
@@ -94,7 +94,7 @@ export function kindOf(type: string): string {
 /** One activity → money in or out, or null. In: marked + or <positive>, or a deposit with no sign.
  *  Out: marked − or <negative>, or a kind that only goes out (card, direct debit, fee) with no + sign.
  *  Completed only; pounds and euros only; moves between our own balances left out. */
-export function activityLine(a: Activity, currencies = ["GBP", "EUR"]): WiseTx | null {
+export function activityLine(a: Activity, currencies: string[] | null = ["GBP", "EUR"]): WiseTx | null {
   if (OWN_MOVES.has(a.type)) return null;
   const inn = activityIn(a, currencies);
   if (inn) return { ...inn, direction: "in" };
@@ -106,14 +106,14 @@ export function activityLine(a: Activity, currencies = ["GBP", "EUR"]): WiseTx |
   const currency = (m[5] || m[2] || "").toUpperCase();
   const amount = Math.round(Number(m[4].replace(/,/g, "")) * 100) / 100;
   const out = sign === "-" || /<negative>/i.test(raw) || (sign !== "+" && OUT_TYPES.has(a.type)) || (sign !== "+" && a.type === "TRANSFER" && !/<positive>/i.test(raw)); // a transfer that isn't marked as in
-  if (!out || !(amount > 0) || !currencies.includes(currency)) return null;
+  if (!out || !(amount > 0) || !/^[A-Z]{3}$/.test(currency) || (currencies && !currencies.includes(currency))) return null;
   return { externalId: `ACT-${a.id}`, currency, date: londonNoon(a.createdOn ?? Date.now()), amount,
     counterparty: plain(a.title) || null, reference: null, description: plain(a.description) || null, direction: "out", kind: kindOf(a.type) };
 }
 
 /** One activity → money in, or null. Money in: an amount marked + or <positive>, or a deposit with no
  *  minus sign; completed only; pounds and euros only. */
-export function activityIn(a: Activity, currencies = ["GBP", "EUR"]): WiseTx | null {
+export function activityIn(a: Activity, currencies: string[] | null = ["GBP", "EUR"]): WiseTx | null {
   if (OWN_MOVES.has(a.type)) return null;
   if (a.status && a.status !== "COMPLETED") return null;
   const raw = a.primaryAmount ?? "";
@@ -125,13 +125,20 @@ export function activityIn(a: Activity, currencies = ["GBP", "EUR"]): WiseTx | n
   const positive = /<positive>/i.test(raw) || /<positive>/i.test(a.title ?? "") || sign === "+";
   const negative = sign === "-" || /<negative>/i.test(raw);
   const incoming = !negative && (positive || a.type === "BALANCE_DEPOSIT");
-  if (!incoming || !(amount > 0) || !currencies.includes(currency)) return null;
+  if (!incoming || !(amount > 0) || !/^[A-Z]{3}$/.test(currency) || (currencies && !currencies.includes(currency))) return null;
   return { externalId: `ACT-${a.id}`, currency, date: londonNoon(a.createdOn ?? Date.now()), amount,
     counterparty: plain(a.title) || null, reference: null, description: plain(a.description) || null };
 }
 
 /** Money in and out on the business account's activity list between two times, with a count of what Wise listed. */
-export async function wiseActivitiesIn(from: Date, to: Date, o: { token: string; privateKey: string | null; fetch: Fetch; base?: string; profileId?: number }): Promise<{ txs: WiseTx[]; count: ActivityCount }> {
+/** Every business account the token can see (13 Dec 2026: PSG and TWS each have one), with its name. */
+export async function wiseBusinesses(o: { token: string; privateKey: string | null; fetch: Fetch; base?: string }): Promise<{ id: number; name: string }[]> {
+  const ps = await wiseGet("/v2/profiles", o) as Profile[];
+  const biz = ps.filter(p => p.type?.toUpperCase() === "BUSINESS");
+  return (biz.length ? biz : ps.slice(0, 1)).map(p => ({ id: p.id, name: p.fullName || p.details?.businessName || p.details?.name || `Wise account ${p.id}` }));
+}
+
+export async function wiseActivitiesIn(from: Date, to: Date, o: { token: string; privateKey: string | null; fetch: Fetch; base?: string; profileId?: number; currencies?: string[] | null }): Promise<{ txs: WiseTx[]; count: ActivityCount }> {
   let profileId = o.profileId;
   if (!profileId) {
     const ps = await wiseGet("/v2/profiles", o) as Profile[];
@@ -147,7 +154,7 @@ export async function wiseActivitiesIn(from: Date, to: Date, o: { token: string;
     for (const a of r.activities ?? []) {
       count.seen++;
       count.types[a.type] = (count.types[a.type] ?? 0) + 1;
-      const t = activityLine(a);
+      const t = activityLine(a, o.currencies === undefined ? ["GBP", "EUR"] : o.currencies);
       if (t) txs.push(t);
     }
     cursor = r.cursor ?? null;
@@ -183,7 +190,7 @@ export function wiseCsvLines(rows: string[][]): WiseTx[] | { error: string } {
 }
 
 // ── Matching money in to invoices ──────────────────────────────────────────────────────────────────
-export type OpenInv = { id: number; number: string; party: string; left: number; clientName: string | null; accountRef: string | null };
+export type OpenInv = { id: number; number: string; party: string; left: number; clientName: string | null; accountRef: string | null; entityId?: number | null };
 export type Suggestion = { invoiceId: number; number: string; party: string; left: number; score: number; why: string[] };
 const words = (s: string) => s.toLowerCase().replace(/\b(ltd|limited|plc|llp|the|and|co|productions?|uk)\b/g, " ").split(/[^a-z0-9]+/).filter(w => w.length > 2);
 
@@ -208,7 +215,7 @@ export function suggest(line: { amount: number; counterparty: string | null; ref
 }
 
 // ── Matching money out (13 Dec 2026) ──────────────────────────────────────────────────────────────────
-export type OpenBill = { id: number; ref: string; party: string; left: number; gross: number; paid: boolean };
+export type OpenBill = { id: number; ref: string; party: string; left: number; gross: number; paid: boolean; entityId?: number | null };
 export type SpentExp = { id: number; label: string; gross: number; date: Date | null; supplier: string | null; paid: boolean };
 export type OutSuggestion = { kind: "invoice" | "expense"; id: number; label: string; amount: number; already: boolean; score: number; why: string[] };
 
@@ -247,13 +254,14 @@ export const payeeKey = (s: string | null | undefined) => (s ?? "").toLowerCase(
 
 // ── Balances (13 Dec 2026): read without a person's check, so cash flow can start from the real figure ──
 /** What's in each of the business account's balances now. */
-export async function wiseBalances(o: { token: string; privateKey: string | null; fetch: Fetch; base?: string; profileId?: number }): Promise<{ currency: string; value: number }[]> {
+/** The account's balances: its currency balances and its jars (savings), each with a name for jars. */
+export async function wiseBalances(o: { token: string; privateKey: string | null; fetch: Fetch; base?: string; profileId?: number }): Promise<{ currency: string; value: number; jar?: string | null }[]> {
   let profileId = o.profileId;
   if (!profileId) {
     const ps = await wiseGet("/v2/profiles", o) as Profile[];
     profileId = (ps.find(p => p.type?.toUpperCase() === "BUSINESS") ?? ps[0])?.id;
     if (!profileId) throw new Error("No Wise profile found for that token");
   }
-  const list = await wiseGet(`/v4/profiles/${profileId}/balances?types=STANDARD`, o) as { currency: string; amount?: { value?: number; currency?: string } }[];
-  return list.filter(b => typeof b.amount?.value === "number").map(b => ({ currency: b.currency, value: Math.round(b.amount!.value! * 100) / 100 }));
+  const list = await wiseGet(`/v4/profiles/${profileId}/balances?types=STANDARD,SAVINGS`, o) as { currency: string; type?: string; name?: string | null; amount?: { value?: number; currency?: string } }[];
+  return list.filter(b => typeof b.amount?.value === "number").map(b => ({ currency: b.currency, value: Math.round(b.amount!.value! * 100) / 100, jar: b.type === "SAVINGS" ? (b.name || "Jar") : null }));
 }

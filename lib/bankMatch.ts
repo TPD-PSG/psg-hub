@@ -3,6 +3,7 @@
 // to the books (direct debits, fees, anything with no invoice). Used by Finance's buttons and by the Hub
 // itself, which matches everything it's sure of as soon as Wise is read.
 import { prisma } from "@/lib/prisma";
+import { bankOf } from "@/lib/cashFlow";
 import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { settle } from "@/lib/salesInvoices";
 import { logInvoice } from "@/lib/invoiceHistory";
@@ -179,14 +180,18 @@ async function autoReconcileNow(): Promise<{ matched: number; coded: number }> {
   if (!fresh.length) return { matched: 0, coded: 0 };
   const who: Who = { userId: null, admin: false, auto: true };
   let matched = 0, coded = 0;
+  // Each company's Wise lines only to its own invoices (13 Dec 2026: PSG and TWS have separate Wise accounts);
+  // companies that share a bank account count as one, and a line or invoice with no company can go either way
+  const ents = await prisma.entity.findMany({ select: { id: true, name: true, shortName: true, bankWithId: true } });
+  const same = (a: number | null, b: number | null) => a == null || b == null || bankOf(ents, a) === bankOf(ents, b);
   const ins = fresh.filter(l => l.direction !== "out"), outs = fresh.filter(l => l.direction === "out");
   if (ins.length) {
     const open: OpenInv[] = (await prisma.companyInvoice.findMany({
       where: { type: "sales", kind: "invoice", number: { not: null }, status: { notIn: ["void", "paid", "draft"] } },
-      select: { id: true, number: true, party: true, netAmount: true, vatAmount: true, paidAmount: true, client: { select: { name: true, accountRef: true } } }, take: 3000,
-    })).map(i => ({ id: i.id, number: i.number!, party: i.party, left: r2(i.netAmount + i.vatAmount - i.paidAmount), clientName: i.client?.name ?? null, accountRef: i.client?.accountRef ?? null })).filter(i => i.left > 0);
+      select: { id: true, number: true, party: true, netAmount: true, vatAmount: true, paidAmount: true, entityId: true, client: { select: { name: true, accountRef: true } } }, take: 3000,
+    })).map(i => ({ id: i.id, number: i.number!, party: i.party, left: r2(i.netAmount + i.vatAmount - i.paidAmount), clientName: i.client?.name ?? null, accountRef: i.client?.accountRef ?? null, entityId: i.entityId })).filter(i => i.left > 0);
     for (const l of ins) {
-      const best = sureOf(suggest(l, open, 5), AUTO_IN);
+      const best = sureOf(suggest(l, open.filter(i => same(l.entityId, i.entityId ?? null)), 5), AUTO_IN);
       // From an uploaded CSV (round 5 audit): only on the invoice number in the reference, as a CSV can be edited
       if (l.source === "csv" && best && !best.why.some(w => w.endsWith(" in the reference") && w.startsWith(best.number))) continue;
       // The amount must be right too, so a part payment never closes an invoice by itself
@@ -202,20 +207,21 @@ async function autoReconcileNow(): Promise<{ matched: number; coded: number }> {
     const dates = outs.map(l => l.date.getTime());
     const lo = new Date(Math.min(...dates) - 14 * 86400000), hi = new Date(Math.max(...dates) + 14 * 86400000);
     const [inv, ex, rules] = await Promise.all([
-      prisma.companyInvoice.findMany({ where: { type: "purchase", kind: "invoice", status: { not: "void" }, OR: [{ status: { not: "paid" } }, { updatedAt: { gte: since } }] }, select: { id: true, reference: true, party: true, netAmount: true, vatAmount: true, paidAmount: true, supplier: { select: { name: true } } }, take: 3000 }),
+      prisma.companyInvoice.findMany({ where: { type: "purchase", kind: "invoice", status: { not: "void" }, OR: [{ status: { not: "paid" } }, { updatedAt: { gte: since } }] }, select: { id: true, reference: true, party: true, netAmount: true, vatAmount: true, paidAmount: true, entityId: true, supplier: { select: { name: true } } }, take: 3000 }),
       prisma.productionExpense.findMany({ where: { status: { not: "rejected" }, OR: [{ date: { gte: lo, lte: hi } }, { date: null, createdAt: { gte: lo, lte: hi } }] }, select: { id: true, description: true, supplier: true, netAmount: true, vatAmount: true, date: true, createdAt: true, status: true }, take: 2000 }),
       prisma.bankPayeeRule.findMany(),
     ]);
-    const bills: OpenBill[] = inv.filter(i => !usedInv.has(i.id)).map(i => { const gross = r2(i.netAmount + i.vatAmount); return { id: i.id, ref: i.reference || `#${i.id}`, party: i.supplier?.name || i.party, left: r2(gross - i.paidAmount), gross, paid: gross - i.paidAmount < 0.005 }; });
+    const bills: OpenBill[] = inv.filter(i => !usedInv.has(i.id)).map(i => { const gross = r2(i.netAmount + i.vatAmount); return { id: i.id, ref: i.reference || `#${i.id}`, party: i.supplier?.name || i.party, left: r2(gross - i.paidAmount), gross, paid: gross - i.paidAmount < 0.005, entityId: i.entityId }; });
     const exps: SpentExp[] = ex.filter(e => !usedExp.has(e.id)).map(e => ({ id: e.id, label: e.description, gross: r2(e.netAmount + e.vatAmount), date: e.date ?? e.createdAt, supplier: e.supplier, paid: e.status === "paid" }));
     const rule = new Map(rules.map(r => [r.payee, r]));
     for (const l of outs) {
-      const best = sureOf(suggestOut(l, bills, exps, 5), AUTO_OUT);
+      const mine = bills.filter(b => same(l.entityId, b.entityId ?? null));
+      const best = sureOf(suggestOut(l, mine, exps, 5), AUTO_OUT);
       // From an uploaded CSV (round 5 audit, 13 Dec 2026): only a supplier invoice whose number is in the
       // reference; card spend, ticking off and remembered payees wait for Finance, as a CSV can be edited
       if (l.source === "csv") {
         const ref = `${l.reference ?? ""}`.toLowerCase();
-        const bill = best?.kind === "invoice" ? bills.find(b => b.id === best.id) : null;
+        const bill = best?.kind === "invoice" ? mine.find(b => b.id === best.id) : null;
         if (!bill || bill.paid || !bill.ref || bill.ref.length < 3 || !ref.includes(bill.ref.toLowerCase())) continue;
       }
       if (best && Math.abs(best.amount - l.amount) < 0.005) {

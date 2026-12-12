@@ -85,7 +85,9 @@ On **Cash flow**, each one still to be made shows under **Repeating invoices** (
 
 ## Bank (Wise)
 
-**Reconciliation › Bank (Wise)** shows money in and out of the Wise business account (pounds and euros), read from Wise every hour, or straight away with **Check Wise now**.
+**Reconciliation › Bank (Wise)** shows money in and out of every Wise business account (each currency and jar), read from Wise every hour, or straight away with **Check Wise now**.
+
+**Each company has its own page.** PSG and TWS each have a Wise business account. At the top of the page every account is listed with its balances (currencies and jars): choose the company it belongs to next to it. Then a button for each company sits above the lists: press one to see only that company's payments, with the number waiting on each. **All** shows everyone's. A company's payments are only matched (by the Hub or suggested to you) to that company's invoices; companies that share a bank account count as one. Payments in other currencies are listed to match by hand, in pounds. Money moved between your own balances or jars isn't shown.
 
 **The Hub matches what it's sure of by itself**, as soon as Wise is read: money in with the invoice number in the reference (or the same amount from a payer with the client's name), money out to a supplier invoice the same way, card spend to the expense with the same amount within 3 days, and payees you've told it how to code. Only when there's one clear match: anything with two possible matches waits for you. These show under **Recently dealt with** marked **Matched automatically**, each with **Undo**.
 
@@ -100,9 +102,9 @@ On **Cash flow**, each one still to be made shows under **Repeating invoices** (
 
 Everything matched or coded goes to Sage in the next export. **Undo** puts a line back (taking off the payment, or putting the expense back as it was), unless it has already gone to Sage.
 
-Wise only lets the Hub read the account's activity list without a person passing a check, so the hourly feed doesn't have payment references. For those, download the statement from Wise as a CSV (Statements › CSV) and press **Upload a Wise CSV**: payments already in the list aren't added twice, and the Hub matches what it can straight away. A payment the hourly feed has already read gets a different ID in the CSV, so a CSV row with the same day, amount and direction as a payment already in the list is left out (the upload tells you how many). As a CSV can be edited, the Hub only matches CSV payments by itself when the reference has the invoice number in it: card spend, payments ticked off against a run and remembered payees wait for you.
+Wise only lets the Hub read the account's activity list without a person passing a check, so the hourly feed doesn't have payment references. For those, download the statement from Wise as a CSV (Statements › CSV), open that company's page and press **Upload a Wise CSV**: payments already in the list aren't added twice, and the Hub matches what it can straight away. A payment the hourly feed has already read gets a different ID in the CSV, so a CSV row with the same day, amount and direction as a payment already in the list is left out (the upload tells you how many). As a CSV can be edited, the Hub only matches CSV payments by itself when the reference has the invoice number in it: card spend, payments ticked off against a run and remembered payees wait for you.
 
-**The Wise balance** shows at the top of the page, read every hour. Choose the company the Wise account belongs to next to it, and that company's bank balance on **Cash flow** is filled in from the pounds balance, so the forecast starts from the real figure. Choose no company if that company also banks elsewhere, and keep typing its total on Cash flow.
+**The Wise balances** show at the top of the page, read every hour. Each company's bank balance on **Cash flow** is filled in from its account's pounds, jars included, so the forecast starts from the real figure. Leave an account's company as **Not chosen yet** if that company also banks elsewhere, and keep typing its total on Cash flow.
 
 **Connecting it (once):** an admin presses **Make the key** on that page. In Wise, add the Hub's public key (Settings › API tokens › Manage public keys), then make an API token with Read only access and put it in Railway as WISE_API_TOKEN.
 

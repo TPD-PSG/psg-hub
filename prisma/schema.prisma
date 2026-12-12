@@ -8205,8 +8205,12 @@ model BankLine {
   receiptKey   String?
   sageExportId Int?
   auto         Boolean         @default(false) // matched or coded by the Hub itself (Finance can undo)
+  // Which Wise business account it came from, and that account's company (13 Dec 2026: PSG and TWS each have one)
+  wiseProfileId Int?
+  entityId      Int?
 
   @@index([status, date])
+  @@index([entityId, status])
   @@index([direction, status])
 }
 

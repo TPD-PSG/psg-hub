@@ -10,7 +10,9 @@ type Sug = { invoiceId: number; number: string; party: string; left: number; sco
 type Line = { id: number; date: string; amount: number; currency: string; counterparty: string | null; reference: string | null; description: string | null; status: string; direction?: string; kind?: string | null; auto?: boolean; nominalCode?: string | null; details?: string | null; expenseId?: number | null; hasReceipt?: boolean; suggestions?: Sug[]; invoice?: { id: number; number: string | null; party: string; reference?: string | null } | null; doneAt?: string | null };
 type OutSug = { kind: "invoice" | "expense"; id: number; label: string; amount: number; already: boolean; score: number; why: string[] };
 type OutLine = Omit<Line, "suggestions"> & { suggestions: OutSug[]; rule: { nominalCode: string; taxCode: string; details: string | null } | null };
-type Data = { entities: { id: number; name: string }[]; status: { entityId: number | null; balances: { at: string; list: { currency: string; value: number }[] } | null; token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string; seen?: number; matched?: number; coded?: number } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; out: OutLine[]; done: Line[] };
+type Bal = { currency: string; value: number; jar?: string | null };
+type Acct = { id: number; name: string; entityId: number | null; list: Bal[] | null; at: string | null };
+type Data = { entities: { id: number; name: string }[]; waiting?: { entityId: number | null; count: number }[]; status: { accounts?: Acct[]; entityId: number | null; balances: { at: string; list: { currency: string; value: number }[] } | null; token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string; seen?: number; matched?: number; coded?: number } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; out: OutLine[]; done: Line[] };
 type Code = { code: string; name: string };
 const KIND: Record<string, string> = { card: "Card", direct_debit: "Direct debit", fee: "Wise fee", transfer: "Transfer", other: "" };
 const TAX = [{ v: "standard", l: "20% VAT" }, { v: "zero", l: "Zero rated" }, { v: "exempt", l: "Exempt (bank charges, insurance)" }, { v: "none", l: "No VAT (wages, HMRC, transfers)" }];
@@ -30,11 +32,21 @@ export default function BankTab() {
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
   const reload = () => setTick(t => t + 1);
+  // Which company's reconciliation (13 Dec 2026: PSG and TWS each have a Wise account): "" = all, "none" = an
+  // account not yet given a company, else the company's id. Remembered on this computer.
+  const [co, setCo] = useState<string>(() => { try { return localStorage.getItem("bank.company") ?? ""; } catch { return ""; } });
+  const pickCo = (v: string) => { setCo(v); try { localStorage.setItem("bank.company", v); } catch { /* not kept */ } };
   useEffect(() => {
     let live = true;
-    fetch("/api/finance/bank", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (live && j) setD(j); }).catch(() => {});
+    fetch(`/api/finance/bank${co ? `?entity=${encodeURIComponent(co)}` : ""}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then((j: Data | null) => {
+      if (!live || !j) return;
+      // A remembered company that no longer has a Wise account goes back to All
+      const accts = j.status.accounts ?? [];
+      const ok = !co || (co === "none" ? accts.some(a => !a.entityId) || (j.waiting ?? []).some(w => w.entityId == null) : accts.some(a => String(a.entityId) === co));
+      if (ok) setD(j); else pickCo("");
+    }).catch(() => {});
     return () => { live = false; };
-  }, [tick]);
+  }, [tick, co]);
 
   async function post(body: object) {
     setBusy(true);
@@ -52,9 +64,11 @@ export default function BankTab() {
   }
   async function uploadCsv(f: File | undefined) {
     if (!f) return;
-    const r = await post({ action: "csv", csv: await f.text() });
+    const named = (d?.status.accounts ?? []).filter(a => a.entityId).length;
+    if (!co && named > 1) { await alertDialog("Choose whose statement it is first: open that company's page above, then upload it there."); return; }
+    const r = await post({ action: "csv", csv: await f.text(), entityId: co && co !== "none" ? Number(co) : (d?.status.accounts ?? []).find(a => a.entityId)?.entityId ?? null });
     const j = await r.json().catch(() => ({}));
-    await alertDialog(!r.ok ? (j.error ?? "Couldn't read that file") : j.found ? `${j.found} payment${j.found === 1 ? "" : "s"} in that file, ${j.added} new${j.alreadyIn ? ` (${j.alreadyIn} already read from Wise, so left out)` : ""}${j.matched || j.coded ? `: ${j.matched} matched and ${j.coded} coded automatically` : ""}.` : "No payments (pounds or euros) in that file.");
+    await alertDialog(!r.ok ? (j.error ?? "Couldn't read that file") : j.found ? `${j.found} payment${j.found === 1 ? "" : "s"} in that file, ${j.added} new${j.alreadyIn ? ` (${j.alreadyIn} already read from Wise, so left out)` : ""}${j.matched || j.coded ? `: ${j.matched} matched and ${j.coded} coded automatically` : ""}.` : "No payments in that file.");
     reload();
   }
   async function makeKey(replace: boolean) {
@@ -78,10 +92,18 @@ export default function BankTab() {
 
   if (!d) return <p className="text-sm" style={muted}>Loading…</p>;
   const s = d.status, edit = !s.viewOnly;
+  const accts = s.accounts ?? [];
+  const waitN = (id: number | null) => (d.waiting ?? []).find(w => w.entityId === id)?.count ?? 0;
+  const coIds = [...new Set(accts.map(a => a.entityId).filter((x): x is number => !!x))];
+  const tabs = [
+    ...coIds.map(id => ({ v: String(id), label: d.entities.find(e => e.id === id)?.name ?? `Company ${id}`, n: waitN(id) })),
+    ...(accts.some(a => !a.entityId) || waitN(null) ? [{ v: "none", label: "No company yet", n: waitN(null) }] : []),
+    { v: "", label: "All", n: (d.waiting ?? []).reduce((t, w) => t + w.count, 0) },
+  ];
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-sm max-w-2xl" style={muted}>Money in and out of the Wise account (pounds and euros), read from Wise every hour. The Hub matches everything it&apos;s sure of by itself (shown under Recently dealt with, with Undo). What&apos;s left waits here: match money in to the invoice it pays, and money out to the supplier invoice or expense, or code it (direct debits, fees, anything with no invoice). It all goes to Sage in the next export.</p>
+        <p className="text-sm max-w-2xl" style={muted}>Money in and out of the Wise accounts (every currency and jar), read from Wise every hour, with a page for each company. The Hub matches everything it&apos;s sure of by itself (shown under Recently dealt with, with Undo). What&apos;s left waits here: match money in to the invoice it pays, and money out to the supplier invoice or expense, or code it (direct debits, fees, anything with no invoice). It all goes to Sage in the next export.</p>
         <div className="flex flex-wrap items-center gap-2">
         {edit && <label className="px-3 py-1.5 rounded text-sm border cursor-pointer" style={{ borderColor: "var(--psg-card-border)", color: "#fff" }} title="In Wise: Statements › download as CSV, then choose the file here">Upload a Wise CSV<input type="file" accept=".csv,text/csv" className="sr-only" disabled={busy} onChange={e => { void uploadCsv(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         {s.token && edit && <button type="button" disabled={busy} onClick={checkNow} className="px-3 py-1.5 rounded text-sm font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Checking…" : "Check Wise now"}</button>}
@@ -89,7 +111,24 @@ export default function BankTab() {
       </div>
       {s.last && <p className="text-xs" style={s.last.error ? { color: "#f87171" } : muted}>Last checked {fmtDate(s.last.at)} {new Date(s.last.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}{s.last.error ? `: ${s.last.error}` : s.last.added != null ? `: ${s.last.added} new${s.last.seen != null ? ` (of ${s.last.seen} on the activity list)` : ""}` : ""}</p>}
 
-      {s.token && (
+      {s.token && !!accts.length && (
+        <section className="space-y-2" aria-label="Wise accounts">
+          {accts.map(a => (
+            <div key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm rounded-lg border px-3 py-2" style={card}>
+              <span className="text-white font-medium">{a.name}</span>
+              <span className="text-white">{a.list ? <span className="tabular-nums">{a.list.map((b, k) => <span key={k} className="mr-3">{b.jar ? <span style={muted}>{b.jar}: </span> : null}<b>{money(b.value, b.currency)}</b></span>)}{!a.list.length && "–"}</span> : <span style={muted}>balances show after the next check</span>}</span>
+              <label className="flex items-center gap-2 text-xs ml-auto" style={muted}>Company
+                <select disabled={!edit || busy} value={a.entityId ?? ""} onChange={async e => { const r = await post({ action: "entity", profileId: a.id, entityId: e.target.value || null }); if (!r.ok) await alertDialog(await errOf(r)); reload(); }} className="rounded border px-2 py-1 text-sm text-white" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }}>
+                  <option value="">Not chosen yet</option>
+                  {d.entities.map(en => <option key={en.id} value={en.id}>{en.name}</option>)}
+                </select>
+              </label>
+            </div>
+          ))}
+          <p className="text-xs" style={muted}>Each Wise business account belongs to a company: its payments wait on that company&apos;s page and are matched only to that company&apos;s invoices, and its pounds (jars included) fill in that company&apos;s bank balance on Cash flow every hour. Other currencies are matched by hand. Moving money between your own balances or jars isn&apos;t shown.</p>
+        </section>
+      )}
+      {s.token && !accts.length && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm rounded-lg border px-3 py-2" style={card}>
           <span className="text-white">Wise balance{s.balances ? <> <b className="tabular-nums">{s.balances.list.map(b => money(b.value, b.currency)).join(" · ") || "–"}</b> <span className="text-xs" style={muted}>at {new Date(s.balances.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}</span></> : <span style={muted}> shows after the next check</span>}</span>
           <label className="flex items-center gap-2 text-xs" style={muted}>Fills in the bank balance on Cash flow for
@@ -125,6 +164,15 @@ export default function BankTab() {
         </details>
       )}
 
+      {tabs.length > 1 && (
+        <nav className="flex flex-wrap gap-2" aria-label="Whose bank lines">
+          {tabs.map(t => (
+            <button key={t.v} type="button" onClick={() => pickCo(t.v)} aria-pressed={co === t.v} className="px-3 py-1.5 rounded-full text-sm border" style={co === t.v ? { backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" } : { borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>
+              {t.label}{t.n ? ` (${t.n})` : ""}
+            </button>
+          ))}
+        </nav>
+      )}
       <div className="grid gap-4 lg:grid-cols-2 items-start">
       <section className="space-y-2 min-w-0" aria-label="Money in to match">
         <h3 className="font-semibold text-white">Money in to match ({d.fresh.length})</h3>

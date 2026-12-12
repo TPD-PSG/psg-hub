@@ -1,5 +1,12 @@
 [
  {
+  "key": "wise-every-account",
+  "shippedAt": "2026-12-16T19:00:00Z",
+  "area": "business",
+  "title": "Wise: every account, a page per company",
+  "summary": "Finance › Reconciliation › Bank (Wise) now reads every Wise business account, so PSG's and TWS's both come in, in every currency and jar. Each account is listed at the top with its balances: choose the company it belongs to. A button for each company then shows only its payments, and they're only matched to that company's own invoices. Each company's bank balance on Cash flow is filled in from its own pounds, jars included. Payments in other currencies wait to be matched by hand. Upload a Wise CSV on the company's page it belongs to."
+ },
+ {
   "key": "figures-right",
   "shippedAt": "2026-12-16T18:00:00Z",
   "area": "business",

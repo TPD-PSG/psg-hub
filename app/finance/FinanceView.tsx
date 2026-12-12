@@ -11,6 +11,7 @@ import InvoiceTodoTab from "./InvoiceTodoTab";
 import RentalsFlagsTab from "./RentalsFlagsTab";
 import TwsFlagsTab from "./TwsFlagsTab";
 import RecurringTab from "./RecurringTab";
+import { fromGbp } from "@/lib/currencyCore";
 import VatTab from "./VatTab";
 import BankTab from "./BankTab";
 import SupplierStatementTab from "./SupplierStatementTab";
@@ -122,10 +123,12 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
   // Invoice CRUD
   async function saveInv(e: React.FormEvent) {
     e.preventDefault();
-    const put = (extra: object = {}) => fetch(`/api/invoices/${invForm.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...invForm, ...extra }) });
+    // Prices typed in another currency are turned into pounds by the Hub (13 Dec 2026)
+    const form = { ...invForm, foreignPrices: invForm.type === "sales" && !!invForm.currency && invForm.currency !== "GBP" };
+    const put = (extra: object = {}) => fetch(`/api/invoices/${invForm.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, ...extra }) });
     let r = invForm.id
       ? await put()
-      : await fetch("/api/invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invForm) });
+      : await fetch("/api/invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
     // Emailed, in Sage or in the closed books: say why, then it saves (13 Dec 2026)
     if (invForm.id && r.status === 409) {
       const j = await r.clone().json().catch(() => ({}));
@@ -202,6 +205,9 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       dueDate: inv.dueDate ? inv.dueDate.slice(0, 10) : "",
       status: inv.status, notes: inv.notes ?? "", entityId: inv.entityId ?? null,
       clientId: inv.clientId ?? null, supplierId: inv.supplierId ?? null, nominalCode: inv.nominalCode ?? null,
+      // Another currency (13 Dec 2026): shown and typed in it; the Hub keeps pounds
+      currency: inv.currency ?? "GBP", exchangeRate: inv.exchangeRate ?? null,
+      ...(inv.currency && inv.currency !== "GBP" && inv.exchangeRate ? { netAmount: fromGbp(inv.netAmount, inv.exchangeRate), vatAmount: fromGbp(inv.vatAmount, inv.exchangeRate) } : {}),
     });
     setShowForm(true);
   }

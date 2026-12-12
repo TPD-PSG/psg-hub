@@ -4,6 +4,7 @@
 // invoice, and the invoice's history (every change, who and when).
 "use client";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { fromGbp } from "@/lib/currencyCore";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 import { alertDialog, confirmDialog, promptDialog } from "@/components/Dialogs";
 import { vatLabel } from "@/lib/salesInvoiceCore";
@@ -224,6 +225,9 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
             <div className="flex justify-between text-sm"><span style={{ color: "var(--psg-muted)" }}>Net</span><span className="text-white">{fmt(inv.netAmount)}</span></div>
             <div className="flex justify-between text-sm"><span style={{ color: "var(--psg-muted)" }}>VAT</span><span className="text-white">{fmt(inv.vatAmount)}</span></div>
             <div className="flex justify-between"><span className="font-semibold text-white">{isCredit ? "Total credit" : "Total"}</span><span className="font-bold text-white text-base">{fmt(gross)}</span></div>
+            {inv.currency && inv.currency !== "GBP" && inv.exchangeRate ? (
+              <p className="text-xs text-right" style={{ color: "var(--psg-muted)" }}>Invoiced in {inv.currency}: {inv.currency} {fromGbp(gross, inv.exchangeRate).toLocaleString("en-GB", { minimumFractionDigits: 2 })} at {inv.exchangeRate} to £1. Record payments in pounds, as received.</p>
+            ) : null}
             {!isCredit && paid > 0 && inv.status !== "paid" && <div className="flex justify-between text-sm"><span style={{ color: "var(--psg-muted)" }}>Paid and credited</span><span className="text-white">−{fmt(paid)}</span></div>}
             {!isCredit && !isVoid && inv.status !== "paid" && <div className="flex justify-between text-sm font-medium"><span style={{ color: "#f59e0b" }}>Left to {sales ? "come in" : "pay"}</span><span style={{ color: "#f59e0b" }}>{fmt(left)}</span></div>}
           </div>

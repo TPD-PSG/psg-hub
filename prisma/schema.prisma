@@ -1773,6 +1773,10 @@ model CompanyInvoice {
   // Its money, date or client changed after it was emailed (13 Dec 2026): cleared when it's sent again
   changedSinceSentAt  DateTime?
   writtenOffAt        DateTime? // a bad debt written off (13 Dec 2026)
+  // Invoiced in another currency (13 Dec 2026): every amount here stays in pounds; the client's copy
+  // shows them in this currency at this rate (units of it per £1), with the VAT in sterling too
+  currency            String               @default("GBP")
+  exchangeRate        Float?
   // Made by a repeating invoice (13 Dec 2026)
   recurringId         Int?
   recurring           RecurringInvoice?    @relation(fields: [recurringId], references: [id], onDelete: SetNull)

@@ -1,5 +1,12 @@
 [
  {
+  "key": "invoice-currencies",
+  "shippedAt": "2026-12-16T10:00:00Z",
+  "area": "business",
+  "title": "Sales invoices in euros or dollars",
+  "summary": "A sales invoice can now be in euros or dollars: pick the currency, put in the rate and type the prices in that currency. The client's PDF shows those figures, with the rate and the VAT in pounds as HMRC asks. In the Hub the invoice is kept in pounds at that rate, so money owed, the VAT summary and the Sage export carry on in pounds."
+ },
+ {
   "key": "supplier-statements",
   "shippedAt": "2026-12-16T09:00:00Z",
   "area": "business",

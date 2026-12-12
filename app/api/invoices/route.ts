@@ -1,4 +1,5 @@
 import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
+import { bodyInGbp, currencyOf } from "@/lib/currencyCore";
 import { NextRequest, NextResponse } from "next/server";
 import { checkInvoiceCodes } from "@/lib/nominalCodes";
 import { missing } from "@/lib/required";
@@ -25,7 +26,11 @@ export async function POST(req: NextRequest) {
   if ("error" in fin) return fin.error;
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const body = await req.json().catch(() => ({}));
+  const raw = await req.json().catch(() => ({}));
+  // Another currency (13 Dec 2026): sales only; prices typed in it are turned into pounds
+  const cur = currencyOf(raw.type === "sales" ? raw : {});
+  if ("error" in cur) return NextResponse.json({ error: cur.error }, { status: 400 });
+  const body = bodyInGbp(raw, cur);
   // Who it's with: a typed name, or a picked client/supplier
   const picked = body.type === "sales" ? body.clientId : body.supplierId;
   const bad = missing(body, picked ? { type: "Say whether it's a sales or purchase invoice", description: "Add a description" } : { type: "Say whether it's a sales or purchase invoice", party: "Who's the invoice with?", description: "Add a description" });
@@ -60,6 +65,7 @@ export async function POST(req: NextRequest) {
       status: body.status || "draft",
       notes: body.notes || null,
       entityId: entityOf(body.entityId) ?? null,
+      currency: cur.currency, exchangeRate: cur.exchangeRate,
       paidAt: body.status === "paid" ? new Date() : null,
       // A purchase invoice Finance types in themselves is approved by them (6 Dec 2026)
       ...(body.type === "purchase" ? { approval: "approved", approvedById: Number((session.user as { id?: string }).id) || null, approvedAt: new Date(), forWhat: "Typed in by Finance" } : {}),

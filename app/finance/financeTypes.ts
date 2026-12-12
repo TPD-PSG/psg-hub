@@ -31,6 +31,7 @@ export type Invoice = {
   bounceNote?: string | null;
   changedSinceSentAt?: string | null; // changed after it was emailed (13 Dec 2026)
   writtenOffAt?: string | null; // a bad debt written off (13 Dec 2026)
+  currency?: string; exchangeRate?: number | null; // invoiced in another currency; amounts stay in pounds (13 Dec 2026)
   creditFor?: { id: number; number: string | null } | null;
   lines?: InvoiceLine[];
   nominalCode?: string | null; // Sage nominal code (7 Dec 2026)
@@ -169,7 +170,7 @@ export const PAYMENT_METHODS = [
 
 export const BLANK_INV: Partial<Invoice> & { type: string } = {
   type: "sales", reference: "", description: "", party: "", production: "",
-  netAmount: 0, vatAmount: 0, issueDate: "", dueDate: "", status: "draft", notes: "", entityId: null, clientId: null, supplierId: null, lines: [], nominalCode: null,
+  netAmount: 0, vatAmount: 0, issueDate: "", dueDate: "", status: "draft", notes: "", entityId: null, clientId: null, supplierId: null, lines: [], nominalCode: null, currency: "GBP", exchangeRate: null,
 };
 export const BLANK_EXP: Partial<Expense> & { productionId: number | null } = {
   production: "", productionId: null, productionLink: null, submittedByUser: null,

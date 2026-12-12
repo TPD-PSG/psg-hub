@@ -35,6 +35,10 @@ You can still change an invoice after it's been emailed or sent to Sage. If you 
 
 **Closed books:** on the Sage 50 export page an admin can close the books up to a date (say the end of the last VAT quarter). After that, only admins can change, void or take payments off anything dated on or before it, and they give a reason. Finance staff see a message saying so.
 
+## Invoices in euros or dollars
+
+On a sales invoice, pick **Currency** (pounds, euros or dollars) and put in the rate (how many euros or dollars to £1). Type the prices in that currency. The Hub keeps the invoice in pounds at that rate, so totals, money owed, the VAT summary and the Sage export all stay in pounds. The client's PDF shows the euro or dollar figures, with a line giving the rate and the VAT in sterling, as HMRC asks. Record payments in pounds, as they arrive; if the exchange rate has moved, a small difference may be left, which you can write off or record. Check the bank details on the invoice suit a payment in that currency (an IBAN for euros).
+
 ## Repeating invoices
 
 **Invoicing › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.

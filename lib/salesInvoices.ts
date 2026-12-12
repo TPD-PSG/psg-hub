@@ -144,6 +144,7 @@ export async function invoiceForPdf(id: number) {
     // Every invoice shows a due date: a draft shows the one it would get if issued today
     dueDate: inv.kind === "credit" ? null : (inv.dueDate ?? dueFrom(inv.issueDate ?? new Date(londonToday()), inv.client?.paymentTermsDays, "sales"))?.toISOString() ?? null,
     netAmount: inv.netAmount, vatAmount: inv.vatAmount, paidAmount: inv.paidAmount, notes: inv.notes,
+    currency: inv.currency, exchangeRate: inv.exchangeRate, // another currency: the PDF shows it (13 Dec 2026)
     creditFor: inv.creditFor ? inv.creditFor.number ?? inv.creditFor.reference : null,
     lines: inv.lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate })),
     to: {

@@ -7,6 +7,7 @@ import jsPDF from "jspdf";
 import { drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
 import { lineTotals, sortCodeOf } from "@/lib/salesInvoiceCore";
 import type { InvoicePdfData } from "@/lib/salesInvoices";
+import { CURRENCIES, fromGbp, isCurrency } from "@/lib/currencyCore";
 
 /** The invoice font's files as base64 (regular and bold). Without them it falls back to Helvetica. */
 export type InvoiceFonts = { regular: string; bold: string } | null;
@@ -35,6 +36,10 @@ export function buildInvoicePDF(d: InvoicePdfData, logo?: LogoAsset, fonts?: Inv
     FACE = "DejaVu";
   }
   const credit = d.kind === "credit";
+  // Another currency (13 Dec 2026): every figure in it at the invoice's rate, with the VAT in pounds too
+  const fx = isCurrency(d.currency) && d.currency !== "GBP" && d.exchangeRate ? { code: d.currency, sym: CURRENCIES[d.currency], rate: d.exchangeRate } : null;
+  const cx = (n: number) => fx ? fromGbp(n, fx.rate) : n;
+  const symbol = fx ? (fonts ? fx.sym : fx.code) : "£"; // Helvetica has no € glyph
   const ink = () => doc.setTextColor(20, 20, 25);
   const font = (bold: boolean, size = SIZE) => { doc.setFont(FACE, bold ? "bold" : "normal"); doc.setFontSize(size); };
   const rule = () => { doc.setLineWidth(0.3); doc.setDrawColor(60, 60, 70); };
@@ -51,7 +56,7 @@ export function buildInvoicePDF(d: InvoicePdfData, logo?: LogoAsset, fonts?: Inv
       if (i) doc.line(BOX_X, y0, R, y0);
       ink(); font(true); doc.text(k, BOX_X + 3, ty);
       font(false);
-      if (money) { doc.text("£", BOX_DIV + 3, ty); right(v, R - 3, ty); }
+      if (money) { doc.text(symbol, BOX_DIV + 3, ty); right(v, R - 3, ty); }
       else doc.text((doc.splitTextToSize(v, R - BOX_DIV - 6) as string[])[0] ?? "", BOX_DIV + 3, ty);
     });
     return top + h;
@@ -112,25 +117,27 @@ export function buildInvoicePDF(d: InvoicePdfData, logo?: LogoAsset, fonts?: Inv
 
   // The totals box sits bottom right and grows upwards when something's been paid; the note
   // Finance sets goes just above it, and the lines stop above that
-  const t = d.lines.length ? lineTotals(d.lines) : { net: d.netAmount, vat: d.vatAmount, gross: d.netAmount + d.vatAmount };
+  const fxLines = d.lines.map(l => ({ ...l, unitPrice: fx ? Math.round(l.unitPrice * fx.rate * 10000) / 10000 : l.unitPrice }));
+  const t = d.lines.length ? lineTotals(fxLines) : { net: cx(d.netAmount), vat: cx(d.vatAmount), gross: cx(d.netAmount) + cx(d.vatAmount) };
   const rows: [string, string][] = [
     ["Total Net", num(t.net)],
     ["Total VAT", num(t.vat)],
     [credit ? "Credit Total" : "Invoice Total", num(t.gross)],
   ];
   if (!credit && d.paidAmount > 0) {
-    rows.push(["Paid", num(d.paidAmount)]);
-    rows.push(["Left to Pay", num(Math.max(0, t.gross - d.paidAmount))]);
+    rows.push(["Paid", num(cx(d.paidAmount))]);
+    rows.push(["Left to Pay", num(Math.max(0, t.gross - cx(d.paidAmount)))]);
   }
   const tt = BOTTOM - rows.length * ROW;
   font(false, 8);
-  const note = d.footer ? (doc.splitTextToSize(d.footer, R - L - 4) as string[]).slice(0, 3) : [];
+  const fxNote = fx ? `Amounts in ${fx.code} at ${fx.code} ${fx.rate} to £1. VAT in sterling: £${num(d.vatAmount)} (net £${num(d.netAmount)}, total £${num(d.netAmount + d.vatAmount)}).` : null;
+  const note = [...(fxNote ? (doc.splitTextToSize(fxNote, R - L - 4) as string[]) : []), ...(d.footer ? (doc.splitTextToSize(d.footer, R - L - 4) as string[]) : [])].slice(0, fx ? 4 : 3);
   const noteTop = tt - 6 - note.length * 3.6;
   const linesBottom = noteTop - 3;
 
   // The lines (an invoice typed in as one figure prints as one line); figures sit on the first line
-  const lines = d.lines.length ? d.lines : [{
-    description: d.description, quantity: 1, unitPrice: d.netAmount,
+  const lines = d.lines.length ? fxLines : [{
+    description: d.description, quantity: 1, unitPrice: cx(d.netAmount),
     vatRate: d.netAmount > 0 ? Math.round((d.vatAmount / d.netAmount) * 100) : 0,
   }];
   let page = 1;

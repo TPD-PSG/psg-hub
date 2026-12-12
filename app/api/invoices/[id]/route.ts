@@ -2,6 +2,7 @@
 // PUT/DELETE: Finance staff who aren't view only (issued sales invoices too, since 6 Dec 2026). Only drafts delete; anything else
 // is voided (POST ./void), and a void invoice can't be changed. Every change goes in its history.
 import { NextRequest, NextResponse } from "next/server";
+import { bodyInGbp, currencyOf, type Currency } from "@/lib/currencyCore";
 import { checkInvoiceCodes } from "@/lib/nominalCodes";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -46,11 +47,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const body = await req.json().catch(() => ({}));
-  const blank = blanked(body, { description: "The description can't be blank", party: "Who it's with can't be blank" });
+  const raw = await req.json().catch(() => ({}));
+  const blank = blanked(raw, { description: "The description can't be blank", party: "Who it's with can't be blank" });
   if (blank) return blank;
   const before = await prisma.companyInvoice.findUnique({ where: { id: Number(id) }, omit: { fileData: true } });
   if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // Another currency (13 Dec 2026): prices typed in it are turned into pounds; amounts stay in pounds
+  const cur = raw.currency !== undefined || raw.exchangeRate !== undefined ? currencyOf({ currency: raw.currency ?? before.currency, exchangeRate: raw.exchangeRate ?? before.exchangeRate }) : { currency: before.currency as Currency, exchangeRate: before.exchangeRate };
+  if ("error" in cur) return NextResponse.json({ error: cur.error }, { status: 400 });
+  const body = bodyInGbp(raw, cur);
   const ok = await mayChange();
   if ("error" in ok) return ok.error;
   if (before.status === "void") return NextResponse.json({ error: "It's void, so it can't be changed" }, { status: 409 });
@@ -98,7 +103,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     || (!!who && (who.clientId !== before.clientId || who.supplierId !== before.supplierId || who.party !== before.party))
     || (codes.code !== undefined && codes.code !== before.nominalCode)
     || (before.type === "purchase" && body.reference !== undefined && (body.reference || null) !== (before.reference || null))
-    || (!!lines && !!linesBefore && lineKey(lines) !== lineKey(linesBefore));
+    || (!!lines && !!linesBefore && lineKey(lines) !== lineKey(linesBefore))
+    || cur.currency !== before.currency || (cur.exchangeRate ?? null) !== (before.exchangeRate ?? null);
   const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
   let closed = false;
   if (significant) {
@@ -138,6 +144,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       status: body.status && body.status !== "paid" ? body.status : undefined,
       notes: body.notes ?? undefined,
       entityId: entityOf(body.entityId),
+      currency: cur.currency, exchangeRate: cur.exchangeRate,
       ...(significant && before.sentAt && type === "sales" ? { changedSinceSentAt: new Date() } : {}),
     },
   });

@@ -2128,6 +2128,8 @@ model ProjectionLine {
   vat          Boolean           @default(true) // its amounts include VAT at 20%
   amounts      String // JSON number[], one per week
   sortOrder    Int               @default(0)
+  // stage 5 (13 Dec 2026): the Hub figures last put on this line ("group|partId"), offered again next time
+  hubSource    String?
 
   @@index([versionId])
 }

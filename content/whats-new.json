@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-hub-figures",
+  "shippedAt": "2026-12-13T15:00:00Z",
+  "area": "business",
+  "title": "Projections: what the Hub already knows",
+  "summary": "Each projection now shows what the Hub knows for the rest of the year: invoices, PM fees, hires, purchase orders, crew pay, regular items and the weighted pipeline, by source and part of the company. Press Use these to put a source onto a line from this week on; nothing changes unless you do. It also compares the bank balance (including the Wise feed) with the projection, and can line the start up with it."
+ },
+ {
   "key": "expense-recharges",
   "shippedAt": "2026-12-16T22:00:00Z",
   "area": "business",

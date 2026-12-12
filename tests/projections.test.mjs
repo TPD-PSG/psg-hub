@@ -3,7 +3,7 @@ import { createRequire } from "module";
 const require = createRequire(process.cwd() + "/package.json");
 const ExcelJS = require("exceljs");
 
-// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) stage 3 (P&L, balance sheet, Excel) and stage 4 (staff plan): a projections workbook read and matched to Sage codes by
+// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) stage 3 (P&L, balance sheet, Excel), stage 4 (staff plan) and stage 5 (Hub figures): a projections workbook read and matched to Sage codes by
 // line name (never the workbook's old codes), saved as versions, with access for admins and the
 // Projections tick only, and pay shown only with See salaries. ZZ Example data throughout.
 const D = s => new Date(`${s}T00:00:00Z`);
@@ -50,7 +50,7 @@ export default () => run("projections", async ({ db, users, login, results }) =>
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [free, , member, admin] = users;
   const json = r => r.json().catch(() => ({}));
-  const made = { entities: [], keysBefore: new Map(), keys: [] };
+  const made = { entities: [], keysBefore: new Map(), keys: [], deals: [] };
   try {
     // ── The rules, on their own ──────────────────────────────────────────────
     const C = await import("../lib/projectionsCore.ts");
@@ -185,6 +185,34 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       const gs = S.guessStaffLines([{ id: 1, name: "Staff Salaries", section: "overhead" }, { id: 2, name: "Employers NIC", section: "overhead" }, { id: 3, name: "Pension contributions", section: "overhead" }, { id: 4, name: "Freelance crew wages", section: "cost_of_sales" }]);
       ok(gs.wages === 1 && gs.ni === 2 && gs.pension === 3, "Link lines guesses the wages, NI and pension lines by name");
       ok(K.checkRule({ rule: "staff", data: { kind: "ni", later: true } }, 4, [], null).ruleData === '{"kind":"ni","who":"all","later":true}' && "error" in K.checkRule({ rule: "staff", data: { kind: "bonus" } }, 4, [], null) && K.parseRule("staff", '{"kind":"pension"}').data.who === "all" && K.parseRule("staff", '{"kind":"bonus"}').rule === "typed", "a staff rule is checked and stored");
+    }
+
+    // ── Stage 5: the Hub's figures on a projection's weeks, on their own ────
+    {
+      const H = await import("../lib/projectionsHubCore.ts");
+      const hd = K.weekDates("2026-12-07", 6); // w/c 7 Dec 2026 to w/c 11 Jan 2027
+      ok(H.weekOf(hd, "2026-12-13") === 0 && H.weekOf(hd, "2026-12-14") === 1 && H.weekOf(hd, "2026-12-01") === -1 && H.weekOf(hd, "2027-02-01") === 6, "a day's week");
+      ok(H.fromWeek(hd, "2026-12-16") === 1 && H.fromWeek(hd, "2026-11-01") === 0 && H.fromWeek(hd, "2027-03-01") === null, "the Hub covers this week on (all of a year to come, none of one that's over)");
+      const fl = [
+        { date: "2026-12-01", amount: 500, dir: "in", group: "Sales invoices", label: "ZZ overdue", entityId: 7 },
+        { date: "2026-12-30", amount: 250, dir: "in", group: "Sales invoices", label: "ZZ later", entityId: 7 },
+        { date: "2026-12-30", amount: 100, dir: "in", group: "Sales invoices", label: "ZZ rental", entityId: 8 },
+        { date: "2026-12-30", amount: 999, dir: "in", group: "Sales invoices", label: "ZZ other company", entityId: 9 },
+        { date: "2026-12-30", amount: 999, dir: "out", group: "Purchase invoices", label: "ZZ no company", entityId: null },
+        { date: "2027-03-01", amount: 999, dir: "in", group: "Sales invoices", label: "ZZ after the weeks", entityId: 7 },
+        { date: "2026-12-22", amount: 80, dir: "out", group: "Regular money out", label: "ZZ rent", entityId: 7 },
+      ];
+      const hs = H.hubSources(fl, hd, "2026-12-16", [7, 8]);
+      const si = hs.sources.find(x => x.key === "Sales invoices|7");
+      ok(hs.from === 1 && si.amounts.join() === "0,500,0,250,0,0" && si.items[0].overdue && si.total === 750, "overdue money counts this week; the rest in its own week");
+      ok(hs.sources.find(x => x.key === "Sales invoices|8").total === 100 && !hs.sources.some(x => x.total === 999) && hs.unassigned === 1, "split by part; other companies, later weeks and items with no company left out (and counted)");
+      ok(hs.sources[0].dir === "in" && hs.sources.at(-1).key === "Regular money out|7", "money in first, then money out");
+      ok(H.applySource([1, 2, 3, 4], [9, 9, 9, 9], 2).join() === "1,2,9,9", "Use these keeps the earlier weeks");
+      const pf = H.pipelineFlows([{ title: "ZZ deal", value: 10000, weight: 40, closeDate: "2026-12-10", entityId: 7 }, { title: "ZZ no date", value: 5000, weight: 50, closeDate: null, entityId: 7 }, { title: "ZZ lost", value: 5000, weight: 0, closeDate: "2026-12-10", entityId: 7 }]);
+      ok(pf.length === 1 && pf[0].amount === 4800 && pf[0].date === "2027-01-09", "the weighted pipeline: value × weight, with VAT, 30 days after closing");
+      const bc = H.bankCheck([{ amount: 900, asOf: "2026-12-05" }, { amount: 1500, asOf: "2026-12-15" }], hd, [1000, 1200, 1300, 1400, 1500, 1600], "2026-12-16");
+      ok(bc.nearStart.amount === 900 && bc.now.week === 1 && bc.now.projected === 1200 && bc.now.difference === 300, "a bank balance near the start, and the latest against what was expected that week");
+      ok(H.bankCheck([{ amount: 1, asOf: "2026-10-01" }], hd, [0, 0, 0, 0, 0, 0], "2026-12-16").nearStart === null && H.bankCheck([], hd, [], "2026-12-16").now === null, "no balance near the start, or none at all");
     }
 
     // ── Set up: a company sharing its bank with a Rental/Crew part ─────────
@@ -406,6 +434,50 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     ok((await a(`${SP}/${hire}`, { method: "DELETE" })).status === 200 && (await json(await a(V))).staff.length === 2, "a person can be taken out");
     await a(V, { method: "PATCH", body: JSON.stringify({ eaClaim: true }) });
 
+    // ── Stage 5: what the Hub knows ──────────────────────────────────────────
+    const old5 = await json(await a(`${V}/hub`));
+    ok(old5.from === null && old5.sources.length === 0, "a year that's over has nothing still to come");
+    {
+      const DAYMS = 86400e3, isoD = t => new Date(t).toISOString().slice(0, 10);
+      const now = new Date(), todayT = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      const monday = todayT - ((new Date(todayT).getUTCDay() + 6) % 7) * DAYMS;
+      const hv = await db.projectionVersion.create({ data: { projectionId: v1.projectionId, number: 90, label: "ZZ Hub test", firstWeek: new Date(monday - 7 * DAYMS), weeks: 6, createdById: admin.id, openingBalance: 1000, weekNotes: "[]" } });
+      const HV = `/api/finance/projections/versions/${hv.id}`;
+      const rent = await db.projectionLine.create({ data: { versionId: hv.id, section: "overhead", dir: "out", nominalCode: "7100", name: "ZZ Rent", partEntityId: holder.id, vat: true, amounts: JSON.stringify([50, 50, 50, 50, 50, 50]), sortOrder: 1 } });
+      const pipe = await db.projectionLine.create({ data: { versionId: hv.id, section: "income", dir: "in", nominalCode: "4000", name: "ZZ New work", partEntityId: rental.id, vat: true, rule: "repeat", ruleData: JSON.stringify({ amount: 10, every: "week", from: 0, to: null }), amounts: "[]", sortOrder: 2 } });
+      await db.cashFlowItem.create({ data: { entityId: holder.id, label: "ZZ Example storage", direction: "out", amount: 100, every: "week", startDate: new Date(monday + 7 * DAYMS) } });
+      const deal = await db.opportunity.create({ data: { title: "ZZ Example deal", type: "other", stage: "proposal", value: 10000, probability: 40, closeDate: new Date(monday - 10 * DAYMS), entityId: rental.id } });
+      made.deals.push(deal.id);
+      await db.bankBalance.create({ data: { entityId: holder.id, amount: 5000, asOf: new Date(monday) } });
+      let h5 = await json(await view(`${HV}/hub`));
+      const reg = h5.sources?.find(x => x.key === `Regular money out|${holder.id}`), pip = h5.sources?.find(x => x.key === `Weighted pipeline|${rental.id}`);
+      ok(h5.from === 1 && reg?.amounts.join() === "0,0,100,100,100,100" && reg.total === 400 && pip?.total === 4800 && pip.amounts[3] === 4800, "the Hub's regular items and weighted pipeline on the version's weeks, by part, from this week");
+      ok(h5.sources.every(x => [holder.id, rental.id].includes(x.partId)) && h5.parts.length === 2, "only this company's figures");
+      const hgrid = (await json(await a(HV))).grid;
+      ok(h5.bank.nearStart?.amount === 5000 && h5.bank.now?.amount === 5000 && h5.bank.now.week === 1 && h5.bank.now.difference === Math.round((5000 - hgrid.opening[1]) * 100) / 100, "the bank balance against the projection");
+      const use = (who, body) => who(`${HV}/hub`, { method: "POST", body: JSON.stringify(body) });
+      ok((await use(view, { key: reg.key, lineId: rent.id })).status === 403, "view-only can't use the Hub's figures");
+      ok((await use(a, { key: "ZZ nothing|1", lineId: rent.id })).status === 400 && (await use(a, { key: reg.key, lineId: pipe.id })).status === 400 && (await use(a, { key: reg.key, lineId: lid("Production Management") })).status === 400, "Use these needs a source the Hub has, money the same way, and a line in this version");
+      r = await use(a, { key: reg.key, lineId: rent.id });
+      let hl = await json(await a(HV));
+      ok(r.status === 200 && hl.lines.find(l => l.id === rent.id).amounts.join() === "50,0,100,100,100,100", "Use these: the Hub's figures from this week on, earlier weeks kept");
+      h5 = await json(await a(`${HV}/hub`));
+      const reg2 = h5.sources.find(x => x.key === reg.key);
+      ok(reg2.lineId === rent.id && reg2.onLine === 400, "the line remembers its source and agrees with it");
+      r = await use(a, { key: pip.key, lineId: pipe.id });
+      hl = await json(await a(HV));
+      const pl5 = hl.lines.find(l => l.id === pipe.id);
+      ok(r.status === 200 && pl5.rule === "typed" && pl5.amounts.join() === "10,0,0,4800,0,0", "a line on a rule becomes typed, keeping the rule's earlier weeks");
+      r = await a(HV, { method: "PATCH", body: JSON.stringify({ openingBalance: 1000 + h5.bank.now.difference }) });
+      ok((await json(await a(`${HV}/hub`))).bank.now.difference === 0, "lining the start up with the bank");
+      r = await a(`${HV}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ Hub copy" }) });
+      const hc = await json(r);
+      ok((await json(await a(`/api/finance/projections/versions/${hc.versionId}/hub`))).sources.find(x => x.key === reg.key)?.lineId != null, "Save as new version keeps which line took which Hub figures");
+      ok((await f(`${HV}/hub`)).status === 403, "freelancers can't see the Hub's figures");
+      await a(`/api/finance/projections/versions/${hc.versionId}`, { method: "DELETE" });
+      await a(HV, { method: "DELETE" });
+    }
+
     // ── A second import is the next version ──────────────────────────────────
     r = await imp(a, { apply: true, choices: { [mystery]: "skip" } });
     const done2 = await json(r);
@@ -422,6 +494,7 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     ok((await db.projection.count({ where: { entityId: holder.id } })) === 0, "deleting the last version removes the year's projection");
   } finally {
     await db.projection.deleteMany({ where: { entityId: { in: made.entities } } }).catch(() => {});
+    await db.opportunity.deleteMany({ where: { id: { in: made.deals } } }).catch(() => {});
     // put the remembered codes back as they were
     await db.projectionCodeMatch.deleteMany({ where: { key: { in: made.keys.filter(k => !made.keysBefore.has(k)) } } }).catch(() => {});
     for (const [key, nominalCode] of made.keysBefore) await db.projectionCodeMatch.update({ where: { key }, data: { nominalCode } }).catch(() => {});

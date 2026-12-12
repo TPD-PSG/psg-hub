@@ -46,8 +46,8 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 1. **Data + import** (built + pushed 2ae0533c, 13 Dec 2026) — tables (projection, version, line, weekly amounts, notes, staff rows), Projections + See salaries ticks, workbook importer (upload .xlsx, preview, import), tests with ZZ Example data.
 2. **Projections tab: cash view** (built + pushed fc9a3afd, 13 Dec 2026) — company + year + version pickers, weekly grid grouped like the workbook, edit cells/lines, line rules (repeat, % of), opening balance, VAT quarters, group view.
 3. **P&L + balance sheet views** (built + pushed 4ddc2b8b, 13 Dec 2026) — monthly P&L from weeks, balance sheet year-end, export to Excel/PDF.
-4. **Staff plan** (built 13 Dec 2026) — roles, company, pay, NI, pension, start/leave months → wages/NI/pension lines; salaries hidden without the tick.
-5. **Hub figures offered** — per line, what the Hub knows for the same weeks, "Use these"; real Wise balance as opening.
+4. **Staff plan** (built + pushed 8eaff644, 13 Dec 2026) — roles, company, pay, NI, pension, start/leave months → wages/NI/pension lines; salaries hidden without the tick.
+5. **Hub figures offered** (built 13 Dec 2026) — per line, what the Hub knows for the same weeks, "Use these"; real Wise balance as opening.
 6. **Purchase tests** — saved ideas + quick test, four ways to pay, VAT back, optional depreciation, compare chart/table, lowest-point warning.
 7. **Versions compare + help + What's new** (help/notes also added per stage).
 
@@ -70,3 +70,9 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - Line rule "staff" {kind wages|ni|pension, who all|part, later}: paid in the month's last week (Thursday rule); "later" (NI/pension only) = week holding the 22nd of the next month (March's falls outside the year). NI lines share the allowance in proportion to their NI. "Link lines" guesses wages/NI/pension lines by name.
 - Editing people needs edit access + See salaries; others see roles, months and the company's monthly totals only. No pay in the Excel file.
 - Not built: pay rises part-way through the year (add a second row from the month of the rise for now).
+
+## Stage 5 notes (13 Dec 2026)
+- Sources = Cash flow's lines (cashFlowLines, to the projection's last day) + weighted pipeline (open Opportunity with value + closeDate: value × weightPct × 1.2, date = close + 30 days), grouped "group|partId" over the company's members. Items with no company are left out and counted. Overdue → this week; before this week → this week; after the last week → dropped. Only from this week on (a finished year offers nothing).
+- "Use these" (POST versions/[id]/hub): replaces the line's weeks from this week (earlier kept; a rule line becomes typed), sets ProjectionLine.hubSource (one line per source; moving it clears the old). Copy keeps hubSource. No automatic refresh: the panel shows green (agrees) / amber (differs) per remembered line.
+- Bank: BankBalance rows for the company's members. Within 7 days of the first week → "Use as cash at the start"; latest balance during the year vs grid.opening of its week → "Line the start up with the bank" (openingBalance += difference).
+- Not built: past weeks' actual figures from Wise/Sage (actuals vs projection) — a later idea.

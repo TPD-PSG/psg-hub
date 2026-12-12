@@ -6,12 +6,14 @@
 // "Save as new version" keeps the old one as it was. GroupView adds the companies' newest versions up.
 // Stage 3 (13 Dec 2026): tabs for the monthly P&L and the balance sheet (ProjectionsAccounts.tsx), and Download Excel.
 // Stage 4 (13 Dec 2026): the staff plan (ProjectionsStaff.tsx) and lines "from the staff plan".
+// Stage 5 (13 Dec 2026): "What the Hub knows" (ProjectionsHub.tsx) under the grid, and which line took Hub figures.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { SECTIONS, SECTION_LABELS, codeFits, type Section } from "@/lib/projectionsCore";
 import { BSView, PLView, type BS, type PL, type PLSettings } from "./ProjectionsAccounts";
 import { StaffPlan, type StaffPerson, type StaffPlanData } from "./ProjectionsStaff";
+import { HubFigures } from "./ProjectionsHub";
 
 type Every = "week" | "month" | "quarter" | "year";
 type StaffKind = "wages" | "ni" | "pension";
@@ -300,6 +302,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
       </div>
       {edit && <p className="text-xs" style={muted}>Click a week to change it (Enter or Tab moves on, Esc cancels). Blue figures come from the line&apos;s rule: click the line&apos;s name to change it.</p>}
 
+      <HubFigures v={v} onChanged={load} />
       <StaffPlan v={v} onChanged={load} />
       </>}
       {editing && <LineEditor v={v} nominals={nominals} line={editing.line} section={editing.section} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await load(); }} />}

@@ -160,6 +160,12 @@ To put the staff plan into the cash, use **Put the staff plan into the cash**: c
 
 Changing people and pay needs the **See salaries** tick as well as edit access. Without it you see roles and months, and the company's monthly totals (wages, NI, allowance, pension), but no one's pay.
 
+**What the Hub knows:** under the weekly cash, the Hub offers what it already knows for the rest of the year, from this week on: everything on **Cash flow** due in or out (sales and purchase invoices, repeating invoices, PM fees, hires to invoice, purchase orders, crew pay and sub-hires, show costs, regular items) and the **weighted pipeline** (open deals with a value and a close date, at their stage's percentage, plus VAT, paid 30 days after closing). It's grouped by source and, for Production Solutions Group, by part (PSG, Rental/Crew, PSG Apps). Overdue money counts in this week. Click a source to see what's in it.
+
+Nothing changes unless you ask. Choose a line and press **Use these** to put that source's weeks onto it from this week on. Earlier weeks stay as they were, and a line on a rule becomes typed. The line remembers its source: the panel shows it in green when they agree, or amber with the line's own figure when they don't. The Hub only knows what's booked, which is usually less than the year will bring, so it suits costs and income already agreed better than a sales forecast. Items on Cash flow with no company aren't offered: give them a company there.
+
+**Bank balance:** the panel also shows the bank balance the Hub has (typed on Cash flow, or filled in each day by the Wise feed). A balance within a week of the first week can be used as the cash at the start. During the year, it shows the latest balance against what the projection expected at the start of that week; **Line the start up with the bank** moves the cash at the start by the difference, so the projection meets the bank that week.
+
 If a staff row's NI was worked out on the rate from before April 2025, the import tells you how many: NI and pension are worked out again on today's rates in the staff plan.
 
 ## VAT summary

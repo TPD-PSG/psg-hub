@@ -39,6 +39,10 @@ You can still change an invoice after it's been emailed or sent to Sage. If you 
 
 **Invoicing › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.
 
+## Supplier statements
+
+**Supplier invoices › Statements** checks a supplier's statement against the Hub. Pick the supplier and upload the statement: a PDF (read by the Hub's AI reader, which only takes what's printed) or a CSV (the Hub guesses the columns; change them if needed). Each line shows **Matches**, **Not in the Hub** (ask for a copy, or it may still be waiting in Emailed in), **Different amount**, **We've paid it** (send them the remittance) or **Void in the Hub**, and the Hub's unpaid invoices they don't list show as **Not on their statement**. Both balances are shown. Nothing is saved.
+
 ## Bank (Wise)
 
 **Money › Bank (Wise)** shows money paid in to the Wise business account (pounds and euros), read from Wise every hour, or straight away with **Check Wise now**. Each payment shows the invoices it's probably for: its number in the payment reference, the same amount as is owed, or the payer's name like the client's. **Match to …** records the payment on that invoice (it goes to Sage in the next export like any other payment); **Another invoice…** lets you type the number; **Not a client payment** sets it aside. **Undo** under Recently dealt with puts it back. Payments in euros are recorded on the invoice by hand, in pounds.

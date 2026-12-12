@@ -1,5 +1,12 @@
 [
  {
+  "key": "supplier-statements",
+  "shippedAt": "2026-12-16T09:00:00Z",
+  "area": "business",
+  "title": "Check supplier statements",
+  "summary": "Finance › Supplier invoices › Statements: pick a supplier and upload their statement (PDF or CSV). The Hub compares it line by line with that supplier's invoices and shows what matches, what isn't in the Hub yet, amounts that differ, ones we've already paid (send the remittance), and our unpaid ones they don't list, with both balances side by side."
+ },
+ {
   "key": "wise-bank-feed",
   "shippedAt": "2026-12-16T08:00:00Z",
   "area": "business",

@@ -12,7 +12,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const who = await requireFinanceStaff();
   if ("error" in who) return who.error;
   const { id, pid } = await params;
-  const p = await prisma.invoicePayment.findFirst({ where: { id: Number(pid), invoiceId: Number(id) }, select: { amount: true, paidOn: true, sageExportId: true, invoice: { select: { type: true, number: true, reference: true, party: true } } } });
+  const p = await prisma.invoicePayment.findFirst({ where: { id: Number(pid), invoiceId: Number(id) }, select: { amount: true, paidOn: true, sageExportId: true, kind: true, invoice: { select: { type: true, number: true, reference: true, party: true } } } });
   if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const lock = await closedBlock([p.paidOn], who.admin);
   if (lock.error) return lock.error;
@@ -21,7 +21,16 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ needsReason: true, error: `This payment ${p.sageExportId ? "has gone to Sage" : "is in the closed books"}. Why are you taking it off?${p.sageExportId ? " You'll need to remove it in Sage too: it goes on the Sage page's list of things to fix by hand." : ""}` }, { status: 409 });
   const n = await prisma.invoicePayment.deleteMany({ where: { id: Number(pid), invoiceId: Number(id) } });
   if (!n.count || !p) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  await logInvoice(Number(id), "payment_removed", who.userId, { detail: `Took off the payment of £${p.amount.toFixed(2)} from ${p.paidOn.toISOString().slice(0, 10)}${reason ? `. Why: ${reason}` : ""}` });
+  // A write-off taken off: it's owed again (13 Dec 2026)
+  if (p.kind === "write_off") await prisma.companyInvoice.update({ where: { id: Number(id) }, data: { writtenOffAt: null } });
+  // A refund taken off: its "record it in Sage" item goes, or if that's been done, Sage needs reversing
+  if (p.kind === "refund") {
+    const gone = await prisma.sageAdjustment.deleteMany({ where: { invoiceId: Number(id), kind: "manual", doneAt: null, note: { startsWith: `Refund of £${p.amount.toFixed(2)} ` } } });
+    if (!gone.count) await prisma.sageAdjustment.create({ data: { invoiceId: Number(id), kind: "manual", reason: reason || null, byId: who.userId,
+      note: `The refund of £${p.amount.toFixed(2)} on ${p.invoice.number ?? `HUB${id}`} (${p.invoice.party}) was taken off in the Hub: reverse it in Sage.` } });
+  }
+  const what = p.kind === "write_off" ? "write-off" : p.kind === "refund" ? "refund" : "payment";
+  await logInvoice(Number(id), "payment_removed", who.userId, { detail: `Took off the ${what} of £${p.amount.toFixed(2)} from ${p.paidOn.toISOString().slice(0, 10)}${reason ? `. Why: ${reason}` : ""}` });
   if (p.sageExportId) {
     const ref = p.invoice.type === "sales" ? p.invoice.number : p.invoice.reference;
     await prisma.sageAdjustment.create({ data: { invoiceId: Number(id), kind: "manual", reason: reason || null, byId: who.userId,

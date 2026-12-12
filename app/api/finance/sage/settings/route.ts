@@ -10,7 +10,7 @@ export async function PUT(req: NextRequest) {
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const cur = await sageSettings();
   const next = { ...cur } as SageSettings;
-  for (const k of ["salesNominal", "purchaseNominal", "bankNominal"] as const) {
+  for (const k of ["salesNominal", "purchaseNominal", "bankNominal", "badDebtNominal"] as const) {
     if (b[k] === undefined) continue;
     const v = String(b[k]).trim();
     if (!goodNominal(v)) return NextResponse.json({ error: "Nominal codes are 4 to 8 numbers, like 4000" }, { status: 400 });

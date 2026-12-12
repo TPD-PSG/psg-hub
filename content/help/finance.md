@@ -35,6 +35,12 @@ You can still change an invoice after it's been emailed or sent to Sage. If you 
 
 **Closed books:** on the Sage 50 export page an admin can close the books up to a date (say the end of the last VAT quarter). After that, only admins can change, void or take payments off anything dated on or before it, and they give a reason. Finance staff see a message saying so.
 
+## Bad debts and refunds
+
+**Write off as a bad debt** (on a sales invoice with money left on it) clears what's left, after asking why. It shows **Written off** and drops out of money owed. The next Sage export credits it to the bad debt code (8100, changeable under Sage codes). UK VAT bad debt relief can only be claimed 6 months after the later of the invoice date and its due date: if it's that old, the VAT is reclaimed in the same export; if not, it goes to Sage without VAT, and the Sage page's **Fix by hand in Sage** list says the date from which you can claim it. Taking the write-off off (Remove, in its payments) puts the invoice back as owed.
+
+**Refunds:** when more has been paid against an invoice than it's for (usually a credit note raised after it was paid), it says **Overpaid by £…** with **Record a refund**. Record the money you've paid back from the bank. Sage's import can't take a refund, so it goes on the **Fix by hand in Sage** list to record there as a customer refund.
+
 ## Invoice To-Do
 
 This is a list of invoices that still need raising, so nothing is forgotten.

@@ -6,8 +6,8 @@ import { toCsv } from "./csv.ts";
 
 export const SAGE_HEADER = ["Type", "Account Reference", "Nominal A/C Ref", "Department Code", "Date", "Reference", "Details", "Net Amount", "Tax Code", "Tax Amount", "Exchange Rate", "Extra Reference", "User Name", "Project Refn", "Cost Code Refn"];
 
-export type SageSettings = { salesNominal: string; purchaseNominal: string; bankNominal: string; department: string; standardTax: string; zeroTax: string; noVatTax: string };
-export const SAGE_DEFAULTS: SageSettings = { salesNominal: "4000", purchaseNominal: "5000", bankNominal: "1200", department: "0", standardTax: "T1", zeroTax: "T0", noVatTax: "T9" };
+export type SageSettings = { salesNominal: string; purchaseNominal: string; bankNominal: string; department: string; standardTax: string; zeroTax: string; noVatTax: string; badDebtNominal: string };
+export const SAGE_DEFAULTS: SageSettings = { salesNominal: "4000", purchaseNominal: "5000", bankNominal: "1200", department: "0", standardTax: "T1", zeroTax: "T0", noVatTax: "T9", badDebtNominal: "8100" };
 
 /** Sage 50 account codes: up to 8 letters or numbers, upper case. */
 export const ACCOUNT_REF_MAX = 8;
@@ -141,3 +141,26 @@ export function adjustmentRows(before: SageRow[], after: SageRow[], o: { referen
 /** The closed-books date (13 Dec 2026): anything dated on or before it can be changed only by an admin. */
 export const inClosedPeriod = (date: Date | string | null | undefined, closedUpTo: string | null | undefined) =>
   !!date && !!closedUpTo && /^\d{4}-\d{2}-\d{2}$/.test(closedUpTo) && new Date(date).toISOString().slice(0, 10) <= closedUpTo;
+
+// ── Write-offs (13 Dec 2026) ────────────────────────────────────────────────────────────────────
+/** UK VAT bad debt relief: claimable 6 months after the later of the supply (invoice) date and when it was due. */
+export function vatReliefFrom(issueDate: Date | string | null | undefined, dueDate: Date | string | null | undefined): Date | null {
+  const ds = [issueDate, dueDate].filter(Boolean).map(d => new Date(d as string | Date));
+  if (!ds.length) return null;
+  const later = new Date(Math.max(...ds.map(d => d.getTime())));
+  const out = new Date(later);
+  out.setUTCMonth(out.getUTCMonth() + 6);
+  return out;
+}
+
+/**
+ * A bad debt written off: a sales credit to the bad debt code, clearing what the client owes. With VAT
+ * relief (6+ months overdue) its VAT share is reclaimed (taxCode with VAT); without, the whole amount goes
+ * with no VAT (the VAT stays paid until relief can be claimed).
+ */
+export function writeOffRow(w: { account: string; date: Date | string; reference: string; amount: number; invNet: number; invVat: number; vatRelief: boolean }, s: SageSettings): SageRow {
+  const gross = r2(w.invNet + w.invVat);
+  const tax = w.vatRelief && gross > 0 && Math.abs(w.invVat) >= 0.005 ? r2(w.amount * w.invVat / gross) : 0;
+  return { type: "SC", account: w.account, nominal: s.badDebtNominal, date: w.date, reference: `${w.reference} W/O`.slice(0, 30), details: `Bad debt written off: ${w.reference}`,
+    net: r2(w.amount - tax), taxCode: tax ? s.standardTax : s.noVatTax, tax };
+}

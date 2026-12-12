@@ -1,5 +1,12 @@
 [
  {
+  "key": "bad-debts-refunds",
+  "shippedAt": "2026-12-16T04:00:00Z",
+  "area": "business",
+  "title": "Write off bad debts and record refunds",
+  "summary": "A sales invoice that won't be paid can now be written off as a bad debt: it asks why, shows Written off, and leaves money owed. The next Sage export credits it to bad debts (8100). VAT bad debt relief is handled for you: if the invoice is 6 months past its date and due date, the VAT is reclaimed in the same export; if not, the Sage page tells you the date you can claim it. When a client has paid more than an invoice is for (a credit note after they paid), it says Overpaid with Record a refund, for the money you've paid back. Client statements show both."
+ },
+ {
   "key": "finance-tabs-split",
   "shippedAt": "2026-12-16T03:00:00Z",
   "area": "business",

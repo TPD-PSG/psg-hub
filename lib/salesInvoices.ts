@@ -72,13 +72,14 @@ export async function settle(invoiceId: number) {
   const inv = await prisma.companyInvoice.findUnique({
     where: { id: invoiceId },
     select: { id: true, type: true, kind: true, status: true, netAmount: true, vatAmount: true, paidAt: true, sentAt: true, number: true, expenseId: true,
-      payments: { select: { amount: true, paidOn: true } }, creditNotes: { where: { number: { not: null }, status: { not: "void" } }, select: { netAmount: true, vatAmount: true } } },
+      payments: { select: { amount: true, paidOn: true, kind: true } }, creditNotes: { where: { number: { not: null }, status: { not: "void" } }, select: { netAmount: true, vatAmount: true } } },
   });
   if (!inv || inv.kind === "credit" || inv.status === "void") return null;
-  const paid = r2(inv.payments.reduce((s, p) => s + p.amount, 0) + inv.creditNotes.reduce((s, c) => s + c.netAmount + c.vatAmount, 0));
+  // A write-off settles it like a payment; a refund (money paid back) takes away (13 Dec 2026)
+  const paid = r2(inv.payments.reduce((s, p) => s + (p.kind === "refund" ? -p.amount : p.amount), 0) + inv.creditNotes.reduce((s, c) => s + c.netAmount + c.vatAmount, 0));
   const gross = r2(inv.netAmount + inv.vatAmount);
   const full = gross > 0 && paid >= gross - 0.005;
-  const last = inv.payments.map(p => p.paidOn).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+  const last = inv.payments.filter(p => p.kind !== "refund").map(p => p.paidOn).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
   const notPaid = inv.type === "purchase" ? "received" : inv.sentAt || inv.number ? "sent" : "draft";
   const status = full ? "paid" : inv.status === "paid" ? notPaid : inv.status;
   // A supplier invoice for a show cost: the show's spend item follows whether it's been paid

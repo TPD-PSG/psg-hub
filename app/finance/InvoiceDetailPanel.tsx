@@ -29,7 +29,8 @@ type Props = {
 type Detail = Omit<Invoice, "lines" | "creditFor" | "client"> & {
   number: string | null; kind: string; paidAmount: number; sentAt: string | null; sentTo: string | null; sentCc?: string | null; bouncedAt?: string | null; bounceNote?: string | null; changedSinceSentAt?: string | null;
   lines: { id: number; description: string; quantity: number; unitPrice: number; vatRate: number }[];
-  payments: { id: number; amount: number; paidOn: string; method: string | null; note: string | null; by: { name: string } | null }[];
+  payments: { id: number; amount: number; paidOn: string; method: string | null; note: string | null; kind?: string; vatRelief?: boolean; by: { name: string } | null }[];
+  writtenOffAt?: string | null;
   creditNotes: { id: number; number: string | null; status: string; netAmount: number; vatAmount: number; issueDate: string | null }[];
   creditFor: { id: number; number: string | null; reference: string | null } | null;
   client: { id: number; name: string; billingEmail: string | null } | null;
@@ -40,7 +41,7 @@ type Detail = Omit<Invoice, "lines" | "creditFor" | "client"> & {
 };
 const fmtWhen = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const ACTION: Record<string, string> = {
-  created: "Created", edited: "Changed", issued: "Numbered", sent: "Emailed", bounced: "Didn't arrive", credited: "Credit note", payment: "Payment",
+  created: "Created", edited: "Changed", issued: "Numbered", sent: "Emailed", bounced: "Didn't arrive", written_off: "Written off", refund: "Refund", credited: "Credit note", payment: "Payment",
   payment_removed: "Payment taken off", approval: "Approval", void: "Voided", file: "Their file", sage: "Sage", run: "Payment run", linked: "Linked",
 };
 const today = () => londonToday();
@@ -50,7 +51,7 @@ const btn = "border py-2 px-3 rounded text-sm hover:bg-white/5 disabled:opacity-
 export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invStatuses, setInvStatus, openEditInv, confirmDelete, setConfirmDelete, delInv, onChanged, inline }: Props) {
   const [d, setD] = useState<Detail | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [pay, setPay] = useState<{ amount: string; paidOn: string; method: string; note: string } | null>(null);
+  const [pay, setPay] = useState<{ amount: string; paidOn: string; method: string; note: string; refund?: boolean } | null>(null);
   const [credit, setCredit] = useState<{ amount: string; reason: string } | null>(null);
   // The email, and the crew expenses sheets that go with it (ticked to attach; 12 Dec 2026)
   const [send, setSend] = useState<{ to: string; cc: string; ccSuggest: { name: string; email: string }[]; subject: string; body: string; from: string | null; rechargePct: number; sheets: (SheetGroup & { attach: boolean })[] } | null>(null);
@@ -76,6 +77,8 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
   // Void ones and "view only" Finance can't be changed (6 Dec 2026)
   const locked = isVoid || viewOnly;
   const left = inv.status === "paid" || isVoid ? 0 : Math.max(0, Math.round((gross - paid) * 100) / 100);
+  // Paid more than it's for (a credit note after it was paid): a refund can be recorded (13 Dec 2026)
+  const over = sales && !isCredit && !isVoid ? Math.max(0, Math.round((paid - gross) * 100) / 100) : 0;
   const overdue = !isCredit && isOverdue(inv.dueDate, inv.status);
   const changed = async () => { await load(); onChanged?.(); };
 
@@ -130,8 +133,15 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
   }
   async function savePayment() {
     if (!pay) return;
-    const j = await call("pay", `/api/invoices/${inv.id}/payments`, { method: "POST", body: JSON.stringify(pay) });
+    const { refund, ...body } = pay;
+    const j = await call("pay", `/api/invoices/${inv.id}/${refund ? "refund" : "payments"}`, { method: "POST", body: JSON.stringify(body) });
     if (j) { setPay(null); await changed(); }
+  }
+  async function writeOff() {
+    const reason = await promptDialog(`Write off the ${fmt(left)} left on ${inv.number} as a bad debt? It's cleared here and the next Sage export credits it to bad debts. Its VAT is reclaimed only once it's 6 months overdue. Why is it being written off?`, { confirmLabel: "Write it off", placeholder: "e.g. company dissolved" });
+    if (!reason) return;
+    const j = await call("writeoff", `/api/invoices/${inv.id}/write-off`, { method: "POST", body: JSON.stringify({ reason }) });
+    if (j) { await changed(); if (j.vatNote) await alertDialog(j.vatNote); }
   }
   async function removePayment(pid: number) {
     if (!(await confirmDialog("Take this payment off? Do this only if it was put in by mistake.", { danger: true, confirmLabel: "Take it off" }))) return;
@@ -270,13 +280,21 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
               <div className="space-y-1.5">
                 {d.payments.map(p => (
                   <div key={p.id} className="flex items-center justify-between gap-2 text-sm group">
-                    <span className="text-white">{fmt(p.amount)} <span className="text-xs" style={{ color: "var(--psg-muted)" }}>on {fmtDate(p.paidOn)}{p.method ? ` · ${p.method}` : ""}{p.note ? ` · ${p.note}` : ""}{p.by ? ` · ${p.by.name}` : ""}</span></span>
+                    <span className="text-white">{p.kind === "refund" ? `−${fmt(p.amount)} refund` : p.kind === "write_off" ? `${fmt(p.amount)} written off` : fmt(p.amount)} <span className="text-xs" style={{ color: "var(--psg-muted)" }}>on {fmtDate(p.paidOn)}{p.method ? ` · ${p.method}` : ""}{p.note ? ` · ${p.note}` : ""}{p.by ? ` · ${p.by.name}` : ""}</span></span>
                     {!viewOnly && <button onClick={() => removePayment(p.id)} className="text-xs text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100">Remove</button>}
                   </div>
                 ))}
               </div>
             ) : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>{inv.status === "paid" ? "Marked paid before payments were recorded." : "None yet."}</p>}
-            {left > 0 && !pay && !viewOnly && <button onClick={() => setPay({ amount: String(left), paidOn: today(), method: "bank", note: "" })} className="mt-2 text-xs text-blue-400 hover:text-blue-300">+ Record a payment</button>}
+            {left > 0 && !pay && !viewOnly && (
+              <div className="mt-2 flex flex-wrap gap-4">
+                <button onClick={() => setPay({ amount: String(left), paidOn: today(), method: "bank", note: "" })} className="text-xs text-blue-400 hover:text-blue-300">+ Record a payment</button>
+                {sales && !isCredit && inv.number && <button onClick={writeOff} disabled={busy === "writeoff"} className="text-xs text-red-400 hover:text-red-300">Write off as a bad debt</button>}
+              </div>
+            )}
+            {over > 0 && !pay && !viewOnly && (
+              <p className="mt-2 text-xs" style={{ color: "#f59e0b" }}>Overpaid by {fmt(over)} (a credit note after it was paid). <button onClick={() => setPay({ amount: String(over), paidOn: today(), method: "bank", note: "", refund: true })} className="underline text-blue-400">Record a refund</button></p>
+            )}
             {pay && (
               <div className="mt-2 rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
                 <div className="grid grid-cols-2 gap-2">
@@ -288,7 +306,7 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
                   <label className="text-xs" style={{ color: "var(--psg-muted)" }}>Note<input className={inp} style={inpStyle} value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} placeholder="optional" /></label>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={savePayment} disabled={busy === "pay"} className="text-white px-3 py-1.5 rounded text-sm font-medium" style={{ backgroundColor: "#10b981" }}>Save payment</button>
+                  <button onClick={savePayment} disabled={busy === "pay"} className="text-white px-3 py-1.5 rounded text-sm font-medium" style={{ backgroundColor: "#10b981" }}>{pay.refund ? "Save refund" : "Save payment"}</button>
                   <button onClick={() => setPay(null)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
                 </div>
               </div>

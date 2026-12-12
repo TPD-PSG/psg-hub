@@ -3,11 +3,11 @@
 // only what hasn't gone before and marks it; a batch can be put back if Sage's import fails.
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
-import { SAGE_DEFAULTS, adjustmentRows, expenseRow, goodAccountRef, invoiceRows, paymentRow, reversalRows, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
+import { SAGE_DEFAULTS, writeOffRow, adjustmentRows, expenseRow, goodAccountRef, invoiceRows, paymentRow, reversalRows, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
 
 const KEYS: Record<keyof SageSettings, string> = {
   salesNominal: "sage.salesNominal", purchaseNominal: "sage.purchaseNominal", bankNominal: "sage.bankNominal",
-  department: "sage.department", standardTax: "sage.standardTax", zeroTax: "sage.zeroTax", noVatTax: "sage.noVatTax",
+  department: "sage.department", standardTax: "sage.standardTax", zeroTax: "sage.zeroTax", noVatTax: "sage.noVatTax", badDebtNominal: "sage.badDebtNominal",
 };
 
 export async function sageSettings(): Promise<SageSettings> {
@@ -89,8 +89,8 @@ export async function pending() {
     select: INV_SELECT, orderBy: { id: "asc" }, take: 5000,
   });
   const pays = await prisma.invoicePayment.findMany({
-    where: { sageExportId: null },
-    select: { id: true, amount: true, paidOn: true, method: true, invoice: { select: INV_SELECT } },
+    where: { sageExportId: null, kind: { not: "refund" } }, // refunds go on the "fix by hand" list instead
+    select: { id: true, amount: true, paidOn: true, method: true, kind: true, vatRelief: true, invoice: { select: INV_SELECT } },
     orderBy: { id: "asc" }, take: 5000,
   });
 
@@ -114,7 +114,9 @@ export async function pending() {
       held.push({ kind: "payment", id: p.id, type: i.type as "sales" | "purchase", party: i.party, partyId: i.type === "sales" ? i.clientId : i.supplierId, reference: refOf(i), amount: p.amount, why });
       continue;
     }
-    rows.push(paymentRow({ type: i.type as "sales" | "purchase", account: accountOf(i)!, date: p.paidOn, reference: refOf(i), amount: p.amount, method: p.method }, s));
+    rows.push(p.kind === "write_off"
+      ? writeOffRow({ account: accountOf(i)!, date: p.paidOn, reference: refOf(i), amount: p.amount, invNet: i.netAmount, invVat: i.vatAmount, vatRelief: p.vatRelief }, s)
+      : paymentRow({ type: i.type as "sales" | "purchase", account: accountOf(i)!, date: p.paidOn, reference: refOf(i), amount: p.amount, method: p.method }, s));
     payIds.push(p.id);
   }
   // Paid expenses (7 Dec 2026): a bank payment each, to its nominal code. Only ones marked paid since then

@@ -1771,6 +1771,7 @@ model CompanyInvoice {
   bounceNote          String?
   // Its money, date or client changed after it was emailed (13 Dec 2026): cleared when it's sent again
   changedSinceSentAt  DateTime?
+  writtenOffAt        DateTime? // a bad debt written off (13 Dec 2026)
   sageAdjustments     SageAdjustment[]
   lines               CompanyInvoiceLine[]
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
@@ -1850,6 +1851,11 @@ model InvoicePayment {
   paidOn       DateTime
   method       String? // bank | card | cash | cheque | other
   note         String?
+  // payment (money in, or out for a supplier) | write_off (a bad debt, never coming) | refund (money paid
+  // back to the client, e.g. after a credit note), 13 Dec 2026. vatRelief: a write-off 6+ months overdue,
+  // so Sage reclaims its VAT (bad debt relief).
+  kind         String         @default("payment")
+  vatRelief    Boolean        @default(false)
   byId         Int?
   by           User?          @relation("InvoicePaymentBy", fields: [byId], references: [id], onDelete: SetNull)
   createdAt    DateTime       @default(now())

@@ -85,6 +85,7 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
                 <td className="px-4 py-3 text-sm" style={{ color: overdue ? "#ef4444" : "var(--psg-muted)" }}>{overdue && "⚠ "}{fmtDate(inv.dueDate)}</td>
                 <td className="px-4 py-3">{inv.kind !== "credit" && inv.status !== "paid" && (inv.paidAmount ?? 0) > 0
                   ? <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: "#f59e0b22", color: "#f59e0b" }}>Part paid</span>
+                  : inv.writtenOffAt ? <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: "#ef444422", color: "#f87171" }}>Written off</span>
                   : <StatusBadge status={inv.status} statuses={invStatuses} />}
                   {inv.type === "purchase" && (inv.approval === "waiting" || inv.approval === "queried") && (
                     <div className="mt-1"><span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: inv.approval === "queried" ? "#f59e0b22" : "#5b8def22", color: inv.approval === "queried" ? "#f59e0b" : "#93b4f5" }}>{inv.approval === "queried" ? "Queried" : "Waiting approval"}</span></div>

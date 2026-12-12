@@ -57,7 +57,7 @@ export function agedTotals(parties: AgedParty[]) {
 export type StatementInvoice = {
   kind: "invoice" | "credit"; number: string | null; reference: string | null; description: string;
   issueDate: Date | null; createdAt: Date; dueDate: Date | null; gross: number; paidAmount: number; creditForNumber?: string | null;
-  payments: { amount: number; paidOn: Date; method: string | null }[];
+  payments: { amount: number; paidOn: Date; method: string | null; kind?: string }[];
 };
 export type OpenLine = { date: Date; number: string; details: string; due: Date | null; amount: number; paid: number; left: number; daysOver: number };
 export type ActivityLine = { date: Date; type: "invoice" | "credit" | "payment"; number: string; details: string; debit: number; credit: number; balance: number };
@@ -93,7 +93,9 @@ export function activity(invs: StatementInvoice[], from: Date, to: Date) {
     if (i.kind === "credit") evs.push({ date: dateOf(i), type: "credit", number: n, details: i.creditForNumber ? `Credit against invoice ${i.creditForNumber}` : i.description, amount: -r2(i.gross), order: 1 });
     else {
       evs.push({ date: dateOf(i), type: "invoice", number: n, details: i.reference ? `${i.description} (order ${i.reference})` : i.description, amount: r2(i.gross), order: 0 });
-      for (const p of i.payments) evs.push({ date: p.paidOn, type: "payment", number: n, details: `Payment received${p.method ? ` (${p.method})` : ""}`, amount: -r2(p.amount), order: 2 });
+      for (const p of i.payments) evs.push({ date: p.paidOn, type: "payment", number: n,
+      details: p.kind === "write_off" ? "Written off" : p.kind === "refund" ? `Refund paid${p.method ? ` (${p.method})` : ""}` : `Payment received${p.method ? ` (${p.method})` : ""}`,
+      amount: p.kind === "refund" ? r2(p.amount) : -r2(p.amount), order: 2 });
     }
   }
   const start = dayStart(from), end = dayStart(to);

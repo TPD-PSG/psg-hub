@@ -89,7 +89,7 @@ export async function statementData(clientId: number) {
       where: { type: "sales", clientId, number: { not: null }, status: { not: "void" } },
       select: {
         kind: true, number: true, reference: true, description: true, issueDate: true, createdAt: true, dueDate: true, netAmount: true, vatAmount: true, paidAmount: true,
-        creditFor: { select: { number: true } }, payments: { select: { amount: true, paidOn: true, method: true } },
+        creditFor: { select: { number: true } }, payments: { select: { amount: true, paidOn: true, method: true, kind: true } },
       },
       orderBy: { id: "asc" }, take: 5000,
     }),

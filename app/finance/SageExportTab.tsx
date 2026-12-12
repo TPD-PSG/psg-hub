@@ -10,7 +10,7 @@ import NominalSettings from "./NominalSettings";
 type Totals = Record<string, { count: number; net: number; tax: number }>;
 type Held = { kind: "invoice" | "payment" | "expense"; id: number; type: "sales" | "purchase"; party: string; partyId: number | null; reference: string; amount: number; why: string };
 type Exp = { id: number; createdAt: string; rows: number; invoices: number; payments: number; summary: Totals; undoneAt: string | null; by: string | null; undoneBy: string | null };
-type Settings = { salesNominal: string; purchaseNominal: string; bankNominal: string; department: string; standardTax: string; zeroTax: string; noVatTax: string };
+type Settings = { salesNominal: string; purchaseNominal: string; bankNominal: string; department: string; standardTax: string; zeroTax: string; noVatTax: string; badDebtNominal: string };
 type Fix = { id: number; createdAt: string; note: string; reason: string | null; invoiceId: number; by: string | null };
 type Data = { settings: Settings; ready: { rows: number; invoices: number; payments: number; byType: Totals }; held: Held[]; exports: Exp[];
   corrections: { id: number; note: string; reason: string | null; invoiceId: number }[]; toFix: Fix[] };
@@ -206,7 +206,7 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
       <p className="text-sm" style={muted}>The codes from your Sage 50 chart of accounts. Check them with your accountant.</p>
       <div className="grid gap-2 sm:grid-cols-4">
         {field("salesNominal", "Sales nominal")}{field("purchaseNominal", "Purchases nominal")}{field("bankNominal", "Bank nominal")}{field("department", "Department")}
-        {field("standardTax", "Tax code with VAT")}{field("zeroTax", "Tax code, no VAT")}{field("noVatTax", "Tax code for payments")}
+        {field("standardTax", "Tax code with VAT")}{field("zeroTax", "Tax code, no VAT")}{field("noVatTax", "Tax code for payments")}{field("badDebtNominal", "Bad debt write-off nominal")}
       </div>
       {err && <p role="alert" className="text-xs text-red-400">{err}</p>}
       <button type="button" onClick={save} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Save</button>

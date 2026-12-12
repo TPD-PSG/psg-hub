@@ -1,0 +1,52 @@
+# Finance › Projections + purchase tests — plan (12 Dec 2026)
+
+Moves the company projections workbooks (Finance OneDrive `060 Forecasts/<COMPANY>/V*/YE 31st March YY/…Projections…xlsx`)
+into the Hub, then adds "what if we buy X" tests on top.
+
+## Toby's answers (12 Dec 2026)
+- Projections live in the Hub; purchase tests run against them (not against the 13-week Cash flow).
+- **Weekly cash, monthly P&L**, like the workbook: cash typed or worked out by week (w/c Monday), P&L adds weeks into calendar months, income shown ex VAT.
+- **Import the latest version of each workbook** (PSG Ltd V8 for YE 27/28/29 + V7 for YE 26; The Workshop Stoke V2 folder for YE 26–29).
+- **Staff plan in the Hub**: roles + pay + months paid; only people with a separate **See salaries** tick can open it; others see wage/NI/pension totals only.
+- **Hub figures offered, not forced**: next to each line the Hub shows what it already knows (PM fee stages, sales + repeating invoices, hires, weighted pipeline, purchase invoices + POs, Cash flow regular items, real Wise balance) with a "Use these" button.
+- Access: **admins + anyone with a new Projections tick** (for the Finance Manager). Not all Finance staff.
+- Purchase tests: **all at once, deposit + balance, monthly finance (deposit then £Y × N months), VAT back at the next VAT quarter**. Both **saved ideas** (named, switch on/off, compare) and a **quick test** (nothing saved). Warning when the lowest cash point goes below a level (default £0).
+
+- **Staff NI + pension worked out automatically** (12 Dec): employer NI 15% above £5,000 a year (rates in one settings box, editable each April); **pension 3.5% of the whole salary**; per-person override. **Employment Allowance** (£10,500/yr) taken off employer NI from April until used, **each employing company separately** (a tick per company — told Toby HMRC usually allows only one per connected group, worth checking with the accountant). Imported NI/pension figures are replaced by the worked-out ones (old workbook rows used the pre-April-2025 13.8% over £9,100).
+
+- **P&L worked out completely from the weekly cash lines, counted when paid** (like the workbook): receipts ÷ VAT, payments ex VAT, staff plan, depreciation only when switched on.
+- **Balance sheet worked out too, from last year end** (12 Dec): each company's year-end figures entered once (typed or a Sage trial balance CSV); Hub works out debtors + creditors (unpaid invoices rolled forward on payment days), VAT owed (quarterly VAT), corporation tax (profit × 25% / small-profits rate, paid 9 months after year end), loans (start − repayment lines + new loan lines), fixed assets (start + purchases − depreciation), reserves (b/f + profit − dividends). Stock typed. Any figure can be typed over. Goes in stage 3.
+
+- **Every line against a Sage code** (12 Dec) from the Hub's NominalCode list; lines may share a code but keep their own name; investments/loans/VAT/CT use balance-sheet codes (0020/0030/0040/0050, 2300, 2310, 2202, 2110); purchase-test ideas pick a code too (+ depreciation code 8001–8004). The workbook's income codes are OLD (4100 PM → Sage 4000; 4110 → 4001; 4150 → 4008; 4160 → 4007; 4200/4210 → 4002/4003; 4400 → 4051; 4420 → 4050; 4500 → 4009; 4601 → 4010) and its cost lines have no codes: the importer suggests a code per line, Toby confirms, choices remembered.
+- **Production Solutions Group Ltd includes Rental/Crew and PSG Apps** (12 Dec; they share its bank, `bankWithId`): one projection, one balance sheet, but each line tagged to a part (PSG / Rental/Crew / PSG Apps = the Hub entities) so the P&L splits by part; Hub figures offered from all three.
+- **P&L monthly** (Apr–Mar + year), with a part-of-business switch.
+- Mockup (made-up figures): https://claude.ai/artifact/DrFcHwxVuUEtJE9hVV99n8 — boards: Cash, P&L, Staff plan, Purchase tests, Import + Sage matching, Settings + starting balances.
+
+## What the workbook holds (layout the importer reads)
+- **Cashflow** tab: row 12 = week-commencing dates (cols G…BG, 53 weeks), rows 2–9 = per-week notes for each income type (show names). Lines in col B (nominal code in col A for income):
+  Receipts (4100–4601 income codes) · Other receipts (grant, bank loan, RCF, VAT rebate, MediaLease, Theatre Tax Relief, refunds, property deposit return) ·
+  Payments: Investments (equipment, vehicles, office, warehouse, workshop, building improvements, acquisitions) · Taxes (corporation tax, VAT) · Debt servicing (MediaLease, RCF, bank loan) · Cost of goods (some as % of income, e.g. staffing/crewing = income ÷1.2 × 94%; sales/storage COG = 90%) · Operational costs (~50 lines).
+  Rows 140–144 surplus, opening, closing. BK/BL = VAT earned/spent/payable (year totals only).
+- **P&L** tab: monthly; each month sums 4–5 Cashflow weeks; income ÷1.2.
+- **Balance sheet** tab: one year-end column; cash from Cashflow, profit from P&L, the rest typed.
+- **Staff Salaries** tab: role, name, employing company, office, salary, NIC, pension, then Wages/NIC/Pension per month (Apr–Mar); row 85 headcount.
+- Hidden "Notes & queries" tab is an old template note — ignored.
+
+## Things noticed in the workbook (told Toby)
+Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mostly £0 · VAT only as a year total (Hub works out quarterly VAT payments) · balance sheet check cell not zero · property deposits sit in P&L · PM row has a check against PM salaries + half CEO (purpose asked).
+
+## Defaults chosen (Toby can change)
+- Financial year April–March; up to 4 years per company; group view adds companies up (shared bank accounts follow Cash flow's rule).
+- Versions: each import or "Save as new version" keeps a copy (V1, V2…); compare any two.
+- Line kinds: typed per week · "£X every week/month/quarter/year from…to…" · "% of another line (ex VAT)".
+- VAT: lines marked "with VAT" (20%) or not; VAT payable worked out per quarter and paid one month + 7 days after quarter end (quarter months set per company).
+- Capital purchases in the P&L: optional depreciation, straight line over N years (default off → P&L unchanged, cash only).
+
+## Stages
+1. **Data + import** — tables (projection, version, line, weekly amounts, notes, staff rows), Projections + See salaries ticks, workbook importer (upload .xlsx, preview, import), tests with ZZ Example data.
+2. **Projections tab: cash view** — company + year + version pickers, weekly grid grouped like the workbook, edit cells/lines, line rules (repeat, % of), opening balance, VAT quarters, group view.
+3. **P&L + balance sheet views** — monthly P&L from weeks, balance sheet year-end, export to Excel/PDF.
+4. **Staff plan** — roles, company, pay, NI, pension, start/leave months → wages/NI/pension lines; salaries hidden without the tick.
+5. **Hub figures offered** — per line, what the Hub knows for the same weeks, "Use these"; real Wise balance as opening.
+6. **Purchase tests** — saved ideas + quick test, four ways to pay, VAT back, optional depreciation, compare chart/table, lowest-point warning.
+7. **Versions compare + help + What's new** (help/notes also added per stage).

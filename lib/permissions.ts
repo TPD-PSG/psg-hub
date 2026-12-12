@@ -3,7 +3,21 @@
 // editProductions (3 Dec 2026): a PSG staff login ticked in Admin → Users can edit and archive the
 // productions they can open (the Edit and Archive buttons). Deleting a production stays admin-only.
 // financeViewOnly (6 Dec 2026): with the Finance section, sees all of Finance and can download, but changes nothing.
-export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean };
+// projections / seeSalaries (12 Dec 2026): Finance › Projections is for admins and Finance staff with the
+// Projections tick; pay in its staff plan only for admins and those with See salaries too.
+export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean };
+
+/** How much of Finance › Projections this login has: "edit", "view" (Finance view only) or null. */
+export function projectionsLevel(role: string | null | undefined, rawPerms: string | null | undefined): "edit" | "view" | null {
+  if (role === "admin") return "edit";
+  if (role !== "member") return null;
+  const p = parsePerms(rawPerms);
+  if (!p.modules.includes("finance") || p.projections !== true) return null;
+  return p.financeViewOnly ? "view" : "edit";
+}
+/** Can this login see pay in a projection's staff plan? */
+export const canSeeSalaries = (role: string | null | undefined, rawPerms: string | null | undefined) =>
+  role === "admin" || (projectionsLevel(role, rawPerms) !== null && parsePerms(rawPerms).seeSalaries === true);
 
 /** Can this login edit a production's settings (name, dates, venue…) and archive it? */
 export const canEditProductions = (role: string | null | undefined, rawPerms: string | null | undefined) =>

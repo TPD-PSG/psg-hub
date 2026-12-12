@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-import",
+  "shippedAt": "2026-12-13T02:00:00Z",
+  "area": "business",
+  "title": "Projections in Finance",
+  "summary": "Finance › Reports & Sage has a new Projections page for admins and anyone with the new Projections tick. Import a company's projections workbook and the Hub reads the weekly cash lines and staff plan, puts every line on a Sage code (matched by name, with guesses for you to check) and saves it as a version of that year. Pay in the staff plan only shows with the See salaries tick. The weekly grid, P&L, balance sheet and purchase tests come next."
+ },
+ {
   "key": "supplier-insurance",
   "shippedAt": "2026-12-12T21:00:00Z",
   "area": "business",

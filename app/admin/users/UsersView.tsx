@@ -43,7 +43,7 @@ const MODULES = [
   { key: "fun", label: "Fun Corner" },
 ];
 
-type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean };
+type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean };
 export type User = {
   id: number; name: string; email: string; role: string; avatarUrl?: string | null;
   color?: string | null; permissions: string | null; createdAt: string; costDayRate?: number | null; homeEntityId?: number | null; clientId?: number | null;
@@ -545,6 +545,25 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                               <div>
                                 <div className="text-sm">View only</div>
                                 <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Sees all of Finance and can download, but can&apos;t add, change, approve or pay anything.</div>
+                              </div>
+                            </label>
+                          )}
+                          {/* Projections (12 Dec 2026): the company projections, and pay in their staff plan */}
+                          {m.key === "finance" && perms.modules.includes("finance") && (
+                            <label className="flex items-start gap-3 cursor-pointer ml-7 mt-1.5">
+                              <input type="checkbox" checked={!!perms.projections} onChange={e => setPerms(p => ({ ...p, projections: e.target.checked, seeSalaries: e.target.checked ? p.seeSalaries : false }))} className="w-4 h-4 rounded mt-0.5" />
+                              <div>
+                                <div className="text-sm">Projections</div>
+                                <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Sees and changes the company projections and purchase tests (Finance › Projections).</div>
+                              </div>
+                            </label>
+                          )}
+                          {m.key === "finance" && perms.modules.includes("finance") && perms.projections && (
+                            <label className="flex items-start gap-3 cursor-pointer ml-14 mt-1.5">
+                              <input type="checkbox" checked={!!perms.seeSalaries} onChange={e => setPerms(p => ({ ...p, seeSalaries: e.target.checked }))} className="w-4 h-4 rounded mt-0.5" />
+                              <div>
+                                <div className="text-sm">See salaries</div>
+                                <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Sees each person&apos;s pay in the projections&apos; staff plan. Without it, only the totals.</div>
                               </div>
                             </label>
                           )}

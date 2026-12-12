@@ -21,6 +21,7 @@ import MatchInvoicesTab from "./MatchInvoicesTab";
 import EmailedInvoicesTab from "./EmailedInvoicesTab";
 import MoneyOwedTab from "./MoneyOwedTab";
 import CashFlowTab from "./CashFlowTab";
+import ProjectionsTab from "./ProjectionsTab";
 import InvoiceList from "./InvoiceList";
 import PaymentRunsTab from "./PaymentRunsTab";
 import PurchaseOrdersTab from "./PurchaseOrdersTab";
@@ -31,7 +32,7 @@ import IntercompanyTab from "./IntercompanyTab";
 import { alertDialog, promptDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
-const OWN_TABS = new Set<FinanceTab>(["summary", "sage-receipts", "todo", "rentals", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat", "bank", "statements-in"]);
+const OWN_TABS = new Set<FinanceTab>(["summary", "sage-receipts", "todo", "rentals", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat", "bank", "statements-in", "projections"]);
 // The tabs, grouped by which way the money goes, with checking one record against another in
 // Reconciliation (regrouped 13 Dec 2026, Toby). Tab keys (the ?tab= in links) never change.
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string; count?: "bank" | "emailed" | "payruns" | "todos" }[] }[] = [
@@ -40,7 +41,7 @@ const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string; count
   { label: "Money out", tabs: [{ key: "purchase", label: "Supplier invoices" }, { key: "emailed", label: "Emailed in", count: "emailed" }, { key: "selfbills", label: "Crew self-bills" }, { key: "payruns", label: "Payment runs", count: "payruns" }, { key: "creditors", label: "Aged creditors" }] },
   { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }] },
   { label: "Reconciliation", tabs: [{ key: "bank", label: "Bank (Wise)", count: "bank" }, { key: "statements-in", label: "Supplier statements" }, { key: "sage-receipts", label: "Payments from Sage" }, { key: "match", label: "Match to budgets" }] },
-  { label: "Reports & Sage", tabs: [{ key: "cashflow", label: "Cash flow" }, { key: "vat", label: "VAT summary" }, { key: "intercompany", label: "Inter-company" }, { key: "sage", label: "Sage 50 export" }] },
+  { label: "Reports & Sage", tabs: [{ key: "cashflow", label: "Cash flow" }, { key: "projections", label: "Projections" }, { key: "vat", label: "VAT summary" }, { key: "intercompany", label: "Inter-company" }, { key: "sage", label: "Sage 50 export" }] },
 ];
 // A tab the address can ask for (sales, purchase and expenses are the invoice and expense lists)
 const isTab = (t: string | null | undefined): t is FinanceTab => !!t && (t === "sales" || t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab));
@@ -56,7 +57,9 @@ import { FinanceViewOnly } from "./viewOnly";
 
 export type { Invoice, Expense, Production, FinanceInitial } from "./financeTypes";
 
-function FinancePageInner({ initial, viewOnly, startTab }: { initial: FinanceInitial; viewOnly: boolean; startTab?: string }) {
+function FinancePageInner({ initial, viewOnly, startTab, projections }: { initial: FinanceInitial; viewOnly: boolean; startTab?: string; projections: boolean }) {
+  // Projections (12 Dec 2026): only admins and people with the Projections tick see its tab
+  const groups = projections ? TAB_GROUPS : TAB_GROUPS.map(g => ({ ...g, tabs: g.tabs.filter(t => t.key !== "projections") }));
   // Admins and full Finance members handle everyone's claims; "view only" just looks (6 Dec 2026)
   const handlesExpenses = !viewOnly;
   const searchParams = useSearchParams();
@@ -286,7 +289,7 @@ function FinancePageInner({ initial, viewOnly, startTab }: { initial: FinanceIni
       {/* Tabs, in four groups so the bar isn't one long strip (tidied 6 Dec 2026, split 13 Dec 2026) */}
       <div className="space-y-3">
         <div role="tablist" aria-label="Finance area" className="inline-flex rounded-lg border p-0.5 gap-0.5 max-w-full overflow-x-auto" style={{ borderColor: "var(--psg-card-border)" }}>
-          {TAB_GROUPS.map(g => {
+          {groups.map(g => {
             const on = g.tabs.some(x => x.key === tab);
             return (
               <button key={g.label} role="tab" aria-selected={on} onClick={() => { if (!on) switchTab(g.tabs[0].key); }} className="px-4 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap shrink-0" style={{ backgroundColor: on ? "var(--psg-blue)" : "transparent", color: on ? "#fff" : "var(--psg-muted)" }}>
@@ -298,7 +301,7 @@ function FinancePageInner({ initial, viewOnly, startTab }: { initial: FinanceIni
         <div className="flex items-end gap-x-6 gap-y-2 flex-wrap border-b" style={{ borderColor: "var(--psg-card-border)" }}>
           {/* Scrolls sideways on a phone rather than cutting tabs off (round 4 audit) */}
           <div role="tablist" aria-label="Finance" className="flex gap-5 overflow-x-auto max-w-full">
-            {(TAB_GROUPS.find(g => g.tabs.some(x => x.key === tab)) ?? TAB_GROUPS[0]).tabs.map(t => (
+            {(groups.find(g => g.tabs.some(x => x.key === tab)) ?? groups[0]).tabs.map(t => (
               <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => switchTab(t.key)} className="pb-2 -mb-px text-sm transition-colors whitespace-nowrap shrink-0 border-b-2" style={{ borderColor: tab === t.key ? "var(--psg-blue)" : "transparent", color: tab === t.key ? "#fff" : "var(--psg-muted)", fontWeight: tab === t.key ? 600 : 400 }}>
                 {t.label}
                 {t.count && (summary?.waiting[t.count] ?? 0) > 0 && <span className="ml-1.5 rounded-full px-1.5 text-[11px] font-semibold" style={{ backgroundColor: "rgba(245,158,11,0.15)", color: "#fbbf24" }} aria-label={`${summary!.waiting[t.count]} waiting`}>{summary!.waiting[t.count]}</span>}
@@ -328,6 +331,7 @@ function FinancePageInner({ initial, viewOnly, startTab }: { initial: FinanceIni
       {tab === "tws" && <TwsFlagsTab />}
       {tab === "recurring" && <RecurringTab />}
       {tab === "vat" && <VatTab />}
+      {tab === "projections" && projections && <ProjectionsTab />}
       {tab === "bank" && <BankTab />}
       {tab === "statements-in" && <SupplierStatementTab />}
       {tab === "sage-receipts" && <SageReceipts />}
@@ -404,6 +408,6 @@ function FinancePageInner({ initial, viewOnly, startTab }: { initial: FinanceIni
 }
 
 // Invoices, expenses, productions and to-dos arrive with the page (loaded on the server by page.tsx)
-export default function FinanceView({ initial, viewOnly = false, startTab }: { initial: FinanceInitial; viewOnly?: boolean; startTab?: string }) {
-  return <FinanceViewOnly.Provider value={viewOnly}><Suspense><FinancePageInner initial={initial} viewOnly={viewOnly} startTab={startTab} /></Suspense></FinanceViewOnly.Provider>;
+export default function FinanceView({ initial, viewOnly = false, startTab, projections = false }: { initial: FinanceInitial; viewOnly?: boolean; startTab?: string; projections?: boolean }) {
+  return <FinanceViewOnly.Provider value={viewOnly}><Suspense><FinancePageInner initial={initial} viewOnly={viewOnly} startTab={startTab} projections={projections} /></Suspense></FinanceViewOnly.Provider>;
 }

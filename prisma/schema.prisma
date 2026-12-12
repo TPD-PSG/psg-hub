@@ -190,6 +190,7 @@ model User {
   meetingPollInvites      MeetingPollInvitee[]
   emailedInvoicesDone     EmailedInvoice[]         @relation("EmailedInvoiceDoneBy")
   moneyChases             MoneyChase[]             @relation("MoneyChaseBy")
+  projectionVersions      ProjectionVersion[]      @relation("ProjectionVersionBy")
   invoicePayments         InvoicePayment[]         @relation("InvoicePaymentBy")
   invoicesToApprove       CompanyInvoice[]         @relation("InvoiceApprover")
   invoicesApproved        CompanyInvoice[]         @relation("InvoiceApprovedBy")
@@ -902,6 +903,8 @@ model Entity {
   companyInvoices     CompanyInvoice[]     @relation("CompanyInvoiceEntity")
   bankBalances        BankBalance[]
   cashFlowItems       CashFlowItem[]
+  projections         Projection[] // Finance › Projections (12 Dec 2026)
+  projectionLineParts ProjectionLine[] @relation("ProjectionLinePart")
   // Cash flow (6 Dec 2026): uses another company's bank account (e.g. Rental/Crew and PSG Apps share
   // Production Solutions Group's), so one balance covers them all
   bankWithId          Int?
@@ -1992,6 +1995,86 @@ model BankBalance {
 }
 
 // Cash flow (5 Dec 2026): regular money in or out the Hub can't see (wages, rent, loans, VAT), per company
+// Finance › Projections (12 Dec 2026): each company's projections for a financial year (April–March),
+// moved in from the projection workbooks. A version is one saved copy (V1, V2…); its lines are weekly
+// amounts (including VAT, as the workbook has them), each against a Sage code and a part of the company
+// (PSG, Rental/Crew or PSG Apps share Production Solutions Group's books). Staff rows are the salary plan:
+// pay is only shown to admins and people with the See salaries tick.
+model Projection {
+  id        Int                 @id @default(autoincrement())
+  entityId  Int // the company whose books these are (one that holds its own bank account)
+  entity    Entity              @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  yearEnd   DateTime // 31 March
+  createdAt DateTime            @default(now())
+  versions  ProjectionVersion[]
+
+  @@unique([entityId, yearEnd])
+}
+
+model ProjectionVersion {
+  id           Int               @id @default(autoincrement())
+  projectionId Int
+  projection   Projection        @relation(fields: [projectionId], references: [id], onDelete: Cascade)
+  number       Int
+  label        String // "V8"
+  source       String? // the workbook's file name, when imported
+  firstWeek    DateTime // Monday of the first week
+  weeks        Int
+  weekNotes    String            @default("[]") // [{ label, week, text }]: which show lands when
+  createdById  Int?
+  createdBy    User?             @relation("ProjectionVersionBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now())
+  lines        ProjectionLine[]
+  staff        ProjectionStaff[]
+
+  @@unique([projectionId, number])
+}
+
+model ProjectionLine {
+  id           Int               @id @default(autoincrement())
+  versionId    Int
+  version      ProjectionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  section      String // income | other_in | investment | tax | debt | cost_of_sales | overhead
+  dir          String // in | out
+  nominalCode  String
+  name         String
+  partEntityId Int?
+  part         Entity?           @relation("ProjectionLinePart", fields: [partEntityId], references: [id], onDelete: SetNull)
+  rule         String            @default("typed") // typed (stage 2 adds repeat, percent, staff)
+  ruleData     String?
+  vat          Boolean           @default(true) // its amounts include VAT at 20%
+  amounts      String // JSON number[], one per week
+  sortOrder    Int               @default(0)
+
+  @@index([versionId])
+}
+
+model ProjectionStaff {
+  id              Int               @id @default(autoincrement())
+  versionId       Int
+  version         ProjectionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  role            String
+  name            String?
+  company         String? // as the workbook names it
+  entityId        Int?
+  office          String?
+  salary          Float
+  director        Boolean           @default(false)
+  months          String // JSON boolean[12], April first: the months they're paid
+  niOverride      Float? // a year, when their deal differs
+  pensionOverride Float?
+  sortOrder       Int               @default(0)
+
+  @@index([versionId])
+}
+
+// The Sage code Finance chose for a workbook line, remembered for the next import
+model ProjectionCodeMatch {
+  key         String   @id // section + the line's name, tidied
+  nominalCode String
+  updatedAt   DateTime @updatedAt
+}
+
 model CashFlowItem {
   id        Int       @id @default(autoincrement())
   entityId  Int

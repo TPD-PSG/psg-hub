@@ -18,7 +18,7 @@ The tabs are in six groups, by which way the money goes:
 - **Money out:** **Supplier invoices**, **Emailed in**, **Crew self-bills**, **Payment runs** and **Aged creditors**.
 - **Spending:** **Purchase orders**, **Expenses** and **Production expenses**. Expenses has its own guide: [Expenses](/help/expenses), and so do [Purchase orders](/help/purchase-orders).
 - **Reconciliation** (checking one record against another): **Bank (Wise)**, **Supplier statements**, **Payments from Sage** and **Match to budgets**.
-- **Reports & Sage:** **Cash flow**, **VAT summary**, **Inter-company** and **Sage 50 export**.
+- **Reports & Sage:** **Cash flow**, **Projections** (admins and anyone with the Projections tick), **VAT summary**, **Inter-company** and **Sage 50 export**.
 
 A small amber number on **To-do**, **Emailed in**, **Payment runs** and **Bank (Wise)** shows how many are waiting there.
 
@@ -107,6 +107,20 @@ Wise only lets the Hub read the account's activity list without a person passing
 **The Wise balances** show at the top of the page, read every hour. Each company's bank balance on **Cash flow** is filled in from its account's pounds, jars included, so the forecast starts from the real figure. Leave an account's company as **Not chosen yet** if that company also banks elsewhere, and keep typing its total on Cash flow.
 
 **Connecting it (once):** an admin presses **Make the key** on that page. In Wise, add the Hub's public key (Settings › API tokens › Manage public keys), then make an API token with Read only access and put it in Railway as WISE_API_TOKEN.
+
+## Projections
+
+**Reports & Sage › Projections** holds each company's yearly projections: the weekly cash, the staff plan and, as it's built, the monthly P&L, balance sheet and purchase tests (what buying something would do to the cash). Only admins and people with the **Projections** tick see it. Finance staff on **View only** can look but not import or delete.
+
+**Pay is private.** The staff plan shows each person's pay only to admins and people with the **See salaries** tick as well. Everyone else sees the roles and the months they're paid, with the pay hidden. Both ticks are in **Admin › Users**, under Finance.
+
+**Importing a workbook:** press **Import a workbook** and pick the company's projections spreadsheet (the one with the Cashflow and Staff Salaries tabs). The Hub reads the weeks, every line on the Cashflow tab (not the totals), the show notes above the weeks and the staff plan, and finds the company from the name at the top. Production Solutions Group also covers Rental/Crew and PSG Apps: each line is put on a part of the company (rentals and crew income go on Rental/Crew), which you can change.
+
+**Sage codes:** every line goes on a Sage code. The workbook's own codes are older than Sage's (it has 4100 for Production Management where Sage has 4000), so the Hub matches by the line's name instead and shows how: **Matched** lines are sure, **A guess – check** lines are its best idea, and lines with no good match need you to choose a code or **Leave this line out**. Nothing can be imported until every line has a code. Your choices are remembered, so the next import of the same workbook needs far less checking.
+
+**Versions:** each import is saved as a new version of that company's year, labelled from the file name (V8, for example), and the newest is marked **latest**. Open one to see its lines by section with their year totals. Deleting the last version of a year removes that year.
+
+If a staff row's NI was worked out on the rate from before April 2025, the import tells you how many: NI and pension will be worked out again on today's rates in the staff plan.
 
 ## VAT summary
 

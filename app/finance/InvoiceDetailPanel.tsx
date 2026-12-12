@@ -11,6 +11,7 @@ import type { Invoice } from "./financeTypes";
 import { inp, inpStyle, isDraftInvoice, isOverdue } from "./financeTypes";
 import { useFinanceViewOnly } from "./viewOnly";
 import { londonToday } from "@/lib/today";
+import { sheetFileName, type SheetGroup } from "@/lib/crewExpenseSheet";
 
 type Props = {
   selectedInv: Invoice;
@@ -51,7 +52,8 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
   const [busy, setBusy] = useState<string | null>(null);
   const [pay, setPay] = useState<{ amount: string; paidOn: string; method: string; note: string } | null>(null);
   const [credit, setCredit] = useState<{ amount: string; reason: string } | null>(null);
-  const [send, setSend] = useState<{ to: string; subject: string; body: string; from: string | null } | null>(null);
+  // The email, and the crew expenses sheets that go with it (ticked to attach; 12 Dec 2026)
+  const [send, setSend] = useState<{ to: string; subject: string; body: string; from: string | null; rechargePct: number; sheets: (SheetGroup & { attach: boolean })[] } | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const viewOnly = useFinanceViewOnly();
@@ -102,16 +104,21 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
       await changed();
     }
     const j = await call("send", `/api/invoices/${inv.id}/send`);
-    if (j) setSend({ to: j.to, subject: j.subject, body: j.body, from: j.from });
+    if (j) setSend({ to: j.to, subject: j.subject, body: j.body, from: j.from, rechargePct: j.rechargePct ?? 0, sheets: (j.sheets ?? []).map((g: SheetGroup) => ({ ...g, attach: true })) });
   }
   async function doSend() {
     if (!send) return;
     setBusy("sending");
     let pdfB64 = "";
-    try { pdfB64 = await (await import("@/lib/salesInvoicePdf")).invoicePdfBase64(inv.id); }
-    catch { setBusy(null); await alertDialog("Couldn't make the PDF to attach"); return; }
+    let sheets: { name: string; pdf: string }[] = [];
+    try {
+      pdfB64 = await (await import("@/lib/salesInvoicePdf")).invoicePdfBase64(inv.id);
+      const { expenseSheetPdfBase64 } = await import("@/lib/crewExpenseSheetPdf");
+      sheets = await Promise.all(send.sheets.filter(g => g.attach).map(g => expenseSheetPdfBase64(g, send.rechargePct)));
+    }
+    catch { setBusy(null); await alertDialog("Couldn't make the PDFs to attach"); return; }
     setBusy(null);
-    const j = await call("sending", `/api/invoices/${inv.id}/send`, { method: "POST", body: JSON.stringify({ to: send.to, subject: send.subject, body: send.body, pdf: pdfB64 }) });
+    const j = await call("sending", `/api/invoices/${inv.id}/send`, { method: "POST", body: JSON.stringify({ to: send.to, subject: send.subject, body: send.body, pdf: pdfB64, sheets }) });
     if (j) { setSend(null); await changed(); await alertDialog(`Sent to ${j.sentTo.join(", ")}${j.sentFrom !== "the Hub" ? ` from ${j.sentFrom}` : ""}.`); }
   }
   async function savePayment() {
@@ -339,6 +346,18 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
           <input aria-label="To" className={inp} style={inpStyle} value={send.to} onChange={e => setSend({ ...send, to: e.target.value })} placeholder="accounts@client.com (commas for more)" />
           <input aria-label="Subject" className={inp} style={inpStyle} value={send.subject} onChange={e => setSend({ ...send, subject: e.target.value })} />
           <textarea aria-label="Message" rows={7} className={inp} style={inpStyle} value={send.body} onChange={e => setSend({ ...send, body: e.target.value })} />
+          <p className="text-xs" style={{ color: "var(--psg-muted)" }}>The Finance email signature goes underneath.</p>
+          {send.sheets.length > 0 && (
+            <fieldset className="text-xs space-y-1" style={{ color: "var(--psg-muted)" }}>
+              <legend className="mb-1">Also attached: the crew expenses sheet{send.sheets.length === 1 ? "" : "s"}</legend>
+              {send.sheets.map((g, i) => (
+                <label key={g.project ?? i} className="flex items-center gap-2">
+                  <input type="checkbox" checked={g.attach} onChange={e => setSend({ ...send, sheets: send.sheets.map((x, j) => (j === i ? { ...x, attach: e.target.checked } : x)) })} />
+                  <span className="text-white">{sheetFileName(g, "pdf")}</span> <span>({g.items.length} claim{g.items.length === 1 ? "" : "s"})</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="flex gap-2">
             <button onClick={doSend} disabled={!!busy} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy === "sending" ? "Sending…" : "Send"}</button>
             <button onClick={() => setSend(null)} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>

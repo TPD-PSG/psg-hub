@@ -54,6 +54,12 @@ Workshop managers flag a TWS build's invoices here once the build is confirmed: 
 
 TWS invoices print on TWS's own invoice: its name, address, company number and logo (from its company profile and space logo), not PSG's. Fill in TWS's company profile so they're right. Give each draft its number and send it from **Sales**: that ticks it off here. Or do them in Sage and press **Mark invoiced**.
 
+## Emailing sales invoices
+
+**Send to client** on an invoice drafts the email: "Good morning," (or "Good afternoon,"), "Please see attached invoice 3140 for payment." and "Thank you." Change it if you need to. The Finance email signature (Kind regards, Finance, the PSG logo, phone, email, website and the notice) goes underneath when it's sent. The invoice PDF is attached, with the crew expenses sheet for each job number the invoice covers: the same PDF as **Expenses sheet (PDF)** on Crew expenses. Untick a sheet to leave it out.
+
+**Send several** puts a client's invoices to the same address in one email: "Please see attached invoices 3140 and 3144 for payment.", with every invoice PDF and their crew expenses sheets.
+
 ## Searching emailed invoices
 
 In **Emailed in**, type in the search box to find an invoice by who it's from, its invoice number, PO number, subject, what it's for, where it was filed or an amount (e.g. £1,200). It searches whichever list you're on (**Waiting to check** or **Filed or set aside**), including older filed invoices.

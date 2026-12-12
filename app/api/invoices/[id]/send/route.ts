@@ -8,7 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { textToHtml } from "@/lib/moneyOwed";
 import { sendEmail } from "@/lib/mail";
-import { fmtDate, fmtMoney } from "@/lib/format";
+import { invoiceEmail, invoiceEmailHtml } from "@/lib/invoiceEmail";
+import { expenseSheetsFor, sheetAttachments } from "@/lib/invoiceExpenseSheets";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MAX_PDF = 6 * 1024 * 1024;
@@ -28,29 +29,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if ("error" in who) return who.error;
   const inv = await load(Number((await params).id));
   if (!inv || inv.type !== "sales") return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const me = await prisma.user.findUnique({ where: { id: who.userId }, select: { name: true } });
   const company = inv.entity?.name ?? "Production Solutions Group";
-  const credit = inv.kind === "credit";
-  const what = credit ? `credit note ${inv.number ?? ""}`.trim() : `invoice ${inv.number ?? ""}`.trim();
-  const gross = fmtMoney(inv.netAmount + inv.vatAmount);
-  // Part paid already: say what's left
-  const left = Math.round((inv.netAmount + inv.vatAmount - inv.paidAmount) * 100) / 100;
-  const amount = !credit && inv.paidAmount > 0 && left > 0 ? `${gross}, of which ${fmtMoney(left)} is left to pay` : gross;
-  const subject = `${credit ? "Credit note" : "Invoice"} ${inv.number ?? ""} from ${company}`.replace(/\s+/g, " ");
-  const body = [
-    `Hello,`,
-    ``,
-    credit
-      ? `Please find attached ${what} for ${gross}${inv.creditFor?.number ? `, against invoice ${inv.creditFor.number}` : ""}.`
-      : `Please find attached ${what} for ${amount}${inv.dueDate ? `, due by ${fmtDate(inv.dueDate.toISOString())}` : ""}. Our bank details are on the invoice.`,
-    ``,
-    `Any questions, just reply to this email.`,
-    ``,
-    `Kind regards,`,
-    me?.name ?? "Accounts",
-    `${company}`,
-  ].join("\n");
-  return NextResponse.json({ to: inv.client?.billingEmail ?? "", subject, body, from: process.env.FINANCE_INVOICES_MAILBOX?.trim() || null, sentAt: inv.sentAt });
+  // Short, like Finance's own emails; the Finance signature goes under it as it's sent (12 Dec 2026)
+  const { subject, body } = invoiceEmail([{ number: inv.number, credit: inv.kind === "credit" }], company);
+  // Its crew expenses sheets go with it (12 Dec 2026): the browser draws them
+  const { rechargePct, sheets } = await expenseSheetsFor([inv.id]);
+  return NextResponse.json({ to: inv.client?.billingEmail ?? "", subject, body, from: process.env.FINANCE_INVOICES_MAILBOX?.trim() || null, sentAt: inv.sentAt, rechargePct, sheets });
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -74,16 +58,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const company = inv.entity?.name ?? "Production Solutions Group";
   // Named like the Sage ones: "PSG INV3145 - Hackney Empire Trading Limited.pdf"
   const name = `${inv.entity?.shortName ? `${inv.entity.shortName} ` : ""}${inv.kind === "credit" ? "CN" : "INV"}${inv.number} - ${inv.party}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
-  const attachments = [{ name, contentType: "application/pdf", base64: bytes.toString("base64") }];
+  const sheets = sheetAttachments(b.sheets);
+  if ("error" in sheets) return NextResponse.json({ error: sheets.error }, { status: 400 });
+  const attachments = [{ name, contentType: "application/pdf", base64: bytes.toString("base64") }, ...sheets];
   const me = await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } });
   let sentFrom = "the Hub";
+  const html = invoiceEmailHtml(textToHtml(body), finance);
   try {
     for (const addr of to) {
       if (finance) {
-        try { await sendEmail({ to: addr, subject, html: textToHtml(body), attachments, from: finance, fromName: `${company} accounts` }); sentFrom = finance; }
-        catch { await sendEmail({ to: addr, subject, html: textToHtml(body), attachments, fromName: `${company} accounts`, replyTo: finance }); }
+        try { await sendEmail({ to: addr, subject, html, attachments, from: finance, fromName: `${company} accounts` }); sentFrom = finance; }
+        catch { await sendEmail({ to: addr, subject, html, attachments, fromName: `${company} accounts`, replyTo: finance }); }
       } else {
-        await sendEmail({ to: addr, subject, html: textToHtml(body), attachments, fromName: `${company} accounts`, replyTo: me?.email ?? undefined });
+        await sendEmail({ to: addr, subject, html, attachments, fromName: `${company} accounts`, replyTo: me?.email ?? undefined });
       }
     }
   } catch (e) {

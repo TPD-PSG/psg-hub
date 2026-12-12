@@ -1,12 +1,14 @@
 "use client";
 // Send several sales invoices at once (6 Dec 2026). Finance checks who each one goes to first; then
 // each is numbered (if it's a draft), made into its PDF and emailed from finance@, one after another,
-// using the same email as sending it on its own.
+// using the same email as sending it on its own. A client's invoices going to the same address go in
+// one email ("Please see attached invoices 3140 and 3144 for payment."), with their crew expenses
+// sheets (12 Dec 2026).
 import { useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import type { Invoice } from "./financeTypes";
 
-type Row = { id: number; party: string; number: string | null; gross: number; credit: boolean; to: string; sentAt: string | null; state: "ready" | "sending" | "sent" | "failed"; error?: string };
+type Row = { id: number; clientKey: string; party: string; number: string | null; gross: number; credit: boolean; to: string; sentAt: string | null; state: "ready" | "sending" | "sent" | "failed"; error?: string };
 
 const inp = "w-full rounded px-2 py-1 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
@@ -23,34 +25,47 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
     Promise.all(invoices.map(async i => {
       const d = await fetch(`/api/invoices/${i.id}/send`).then(r => (r.ok ? r.json() : null)).catch(() => null);
       if (d?.from) setFrom(d.from);
-      return { id: i.id, party: i.client?.name ?? i.party, number: i.number ?? null, gross: i.netAmount + i.vatAmount, credit: i.kind === "credit", to: d?.to ?? "", sentAt: d?.sentAt ?? null, state: "ready" as const };
+      return { id: i.id, clientKey: i.client?.id ? `c${i.client.id}` : `p${i.party.trim().toLowerCase()}`, party: i.client?.name ?? i.party, number: i.number ?? null, gross: i.netAmount + i.vatAmount, credit: i.kind === "credit", to: d?.to ?? "", sentAt: d?.sentAt ?? null, state: "ready" as const };
     })).then(r => { if (live) setRows(r); });
     return () => { live = false; };
   }, [invoices]);
 
   const set = (id: number, x: Partial<Row>) => setRows(rs => rs?.map(r => (r.id === id ? { ...r, ...x } : r)) ?? null);
 
+  // One email per client and address
+  const groupKey = (r: Row) => `${r.clientKey}|${r.to.split(/[,;]/).map(s => s.trim().toLowerCase()).filter(Boolean).sort().join(",")}`;
   async function sendAll() {
     if (!rows) return;
     setRunning(true);
     const pdfLib = await import("@/lib/salesInvoicePdf");
-    for (const row of rows) {
-      if (row.state === "sent" || !row.to.trim()) continue;
-      set(row.id, { state: "sending", error: undefined });
+    const sheetLib = await import("@/lib/crewExpenseSheetPdf");
+    const groups = new Map<string, Row[]>();
+    for (const row of rows) if (row.state !== "sent" && row.to.trim()) groups.set(groupKey(row), [...(groups.get(groupKey(row)) ?? []), row]);
+    for (const group of groups.values()) {
+      const ids = group.map(r => r.id);
+      for (const r of group) set(r.id, { state: "sending", error: undefined });
       try {
-        if (!row.number) {
+        for (const row of group) {
+          if (row.number) continue;
           const r = await fetch(`/api/invoices/${row.id}/issue`, { method: "POST" });
           if (!r.ok) throw new Error(await errOf(r));
           set(row.id, { number: (await r.json()).number ?? null });
         }
-        // The email as it reads once numbered, then the PDF
-        const d = await fetch(`/api/invoices/${row.id}/send`).then(r => (r.ok ? r.json() : Promise.reject(new Error("Couldn't get the email"))));
-        const pdf = await pdfLib.invoicePdfBase64(row.id);
-        const r = await fetch(`/api/invoices/${row.id}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: row.to, subject: d.subject, body: d.body, pdf }) });
+        // The email as it reads once numbered, every PDF, and the crew expenses sheets
+        const one = ids.length === 1;
+        const draftUrl = one ? `/api/invoices/${ids[0]}/send` : `/api/invoices/send-together?ids=${ids.join(",")}`;
+        const d = await fetch(draftUrl).then(r => (r.ok ? r.json() : Promise.reject(new Error("Couldn't get the email"))));
+        const pdfs: Record<number, string> = {};
+        for (const id of ids) pdfs[id] = await pdfLib.invoicePdfBase64(id);
+        const sheets = await Promise.all((d.sheets ?? []).map((g: Parameters<typeof sheetLib.expenseSheetPdfBase64>[0]) => sheetLib.expenseSheetPdfBase64(g, d.rechargePct ?? 0)));
+        const payload = { to: group[0].to, subject: d.subject, body: d.body, sheets };
+        const r = one
+          ? await fetch(`/api/invoices/${ids[0]}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, pdf: pdfs[ids[0]] }) })
+          : await fetch("/api/invoices/send-together", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, ids, pdfs }) });
         if (!r.ok) throw new Error(await errOf(r));
-        set(row.id, { state: "sent" });
+        for (const id of ids) set(id, { state: "sent" });
       } catch (e) {
-        set(row.id, { state: "failed", error: e instanceof Error ? e.message : "It didn't send" });
+        for (const id of ids) set(id, { state: "failed", error: e instanceof Error ? e.message : "It didn't send" });
       }
     }
     setRunning(false);
@@ -65,7 +80,7 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg border p-4 space-y-3" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
         <h2 className="text-lg font-semibold text-white">Send {invoices.length} invoice{invoices.length === 1 ? "" : "s"}</h2>
         <p className="text-sm" style={muted}>
-          Check who each one goes to. Drafts get the next number first. Each goes with its PDF and the usual email{from ? `, from ${from}` : ""}.
+          Check who each one goes to. Drafts get the next number first. Each goes with its PDF, any crew expenses sheets and the Finance signature{from ? `, from ${from}` : ""}. A client&apos;s invoices to the same address go together in one email.
           {noEmail > 0 && <span style={{ color: "#fbbf24" }}> {noEmail} ha{noEmail === 1 ? "s" : "ve"} no email address and won&apos;t be sent unless you add one.</span>}
         </p>
         {!rows ? <p className="text-sm" style={muted}>Loading…</p> : (
@@ -74,7 +89,7 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
               <li key={r.id} className="rounded border p-2 space-y-1" style={{ borderColor: "var(--psg-card-border)" }}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium text-white">{r.party}</span>
-                  <span style={muted}>{r.credit ? "Credit note" : "Invoice"} {r.number ?? "(draft)"} · {fmtMoney(r.gross)}{r.sentAt ? ` · sent before on ${fmtDate(r.sentAt)}` : ""}</span>
+                  <span style={muted}>{r.credit ? "Credit note" : "Invoice"} {r.number ?? "(draft)"} · {fmtMoney(r.gross)}{r.sentAt ? ` · sent before on ${fmtDate(r.sentAt)}` : ""}{(() => { const n = r.to.trim() ? rows.filter(x => x.id !== r.id && x.state !== "sent" && x.to.trim() && groupKey(x) === groupKey(r)).length : 0; return n ? ` · in one email with ${n} other${n === 1 ? "" : "s"}` : ""; })()}</span>
                   <span className="ml-auto text-xs" style={{ color: r.state === "sent" ? "#10b981" : r.state === "failed" ? "#f87171" : "var(--psg-muted)" }}>
                     {r.state === "sent" ? "Sent" : r.state === "sending" ? "Sending…" : r.state === "failed" ? "Didn't send" : ""}
                   </span>

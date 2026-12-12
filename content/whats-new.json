@@ -1,5 +1,12 @@
 [
  {
+  "key": "invoice-email-signature-sheets",
+  "shippedAt": "2026-12-16T00:00:00Z",
+  "area": "business",
+  "title": "Invoice emails: shorter, signed, with the expenses sheets",
+  "summary": "The email that goes with a sales invoice now reads like Finance's own: Good morning (or Good afternoon), Please see attached invoice 3140 for payment, Thank you. The Finance email signature goes underneath, with the PSG logo, phone, email, website and the notice, all in Aptos. The crew expenses sheet for each job number on the invoice is attached too: the proper expenses sheet PDF, the same as Expenses sheet (PDF) on Crew expenses. Untick it to leave it out. Send several now puts a client's invoices to the same address in one email (Please see attached invoices 3140 and 3144 for payment), with all their PDFs and expenses sheets."
+ },
+ {
   "key": "client-billing-emails",
   "shippedAt": "2026-12-15T23:00:00Z",
   "area": "business",

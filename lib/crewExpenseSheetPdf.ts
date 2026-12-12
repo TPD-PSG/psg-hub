@@ -6,14 +6,24 @@
 // Approved claims only.
 import jsPDF from "jspdf";
 import { addFooters, autoTable, drawHeaderBar, fetchLogoAsset, pdfSafe } from "@/lib/exports";
-import { expenseSheet, type SheetClaim } from "@/lib/crewExpenseSheet";
+import { expenseSheet } from "@/lib/crewExpenseSheet";
 
-type SheetGroup = { project: string | null; for: string | null; items: SheetClaim[] };
+import { sheetFileName as fileName, type SheetGroup } from "@/lib/crewExpenseSheet";
+export type { SheetGroup };
 const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const money = (n: number) => (n ? gbp(n) : "£   -");
-const fileName = (g: SheetGroup, ext: string) => `STAFF EXPENSES ${g.project ?? "no job number"}${g.for ? ` ${g.for}` : ""}.${ext}`.replace(/[\\/:*?"<>|]/g, "-");
 
 export async function downloadExpenseSheetPDF(g: SheetGroup, rechargePct: number) {
+  (await expenseSheetDoc(g, rechargePct)).save(fileName(g, "pdf"));
+}
+
+/** The sheet as base64, to attach to an invoice email (12 Dec 2026). */
+export async function expenseSheetPdfBase64(g: SheetGroup, rechargePct: number) {
+  const doc = await expenseSheetDoc(g, rechargePct);
+  return { name: fileName(g, "pdf"), pdf: doc.output("datauristring").replace(/^data:application\/pdf;[^,]*,/, "") };
+}
+
+async function expenseSheetDoc(g: SheetGroup, rechargePct: number) {
   const sheet = expenseSheet(g.items, rechargePct);
   const logo = await fetchLogoAsset();
   const doc = pdfSafe(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }));
@@ -57,5 +67,5 @@ export async function downloadExpenseSheetPDF(g: SheetGroup, rechargePct: number
   doc.text(gbp(sheet.totals.recharge), x + 16.5, y + 6.6, { align: "center" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90, 90, 90);
   addFooters(doc);
-  doc.save(fileName(g, "pdf"));
+  return doc;
 }

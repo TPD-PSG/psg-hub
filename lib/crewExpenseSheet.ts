@@ -12,6 +12,11 @@ export type SheetClaim = {
   fromCode?: string | null; toCode?: string | null; // postcode areas, e.g. SW19 (11 Dec 2026)
   job?: { role: string; date: string } | null; status: string;
 };
+/** One job number's claims, for its sheet. */
+export type SheetGroup = { project: string | null; for: string | null; items: SheetClaim[] };
+/** "STAFF EXPENSES CR-26-428 CURIOUS - York.pdf" */
+export const sheetFileName = (g: SheetGroup, ext: string) => `STAFF EXPENSES ${g.project ?? "no job number"}${g.for ? ` ${g.for}` : ""}.${ext}`.replace(/[\\/:*?"<>|]/g, "-");
+
 export type SheetRow = {
   crew: string; shift: string; train: number; trainNote: string; mileage: number; mileageNote: string; other: number; otherNote: string;
   total: number; recharge: number;

@@ -79,7 +79,7 @@ export default () => run("sales-invoices", async ({ db, users, login, results })
 
     // ── Emailing it (no email is sent: the checks stop it first) ──────────
     const dr = await json(await a(`/api/invoices/${inv.id}/send`));
-    ok(dr.to === "accounts@example.test" && dr.subject.includes(`${tag}-5001`) && dr.body.includes("£1,300.00"), "the email is drafted to the client's accounts address");
+    ok(dr.to === "accounts@example.test" && dr.subject.includes(`${tag}-5001`) && /^Good (morning|afternoon),\n\nPlease see attached invoice \S+ for payment\.\n\nThank you\.$/.test(dr.body), "the email is drafted to the client's accounts address: Good morning/afternoon, Please see attached invoice N for payment. Thank you.");
     ok((await send(a, `/api/invoices/${inv.id}/send`, "POST", { to: "not an email", subject: "s", body: "b", pdf: "JVBERi0xLjQK".padEnd(200, "A") })).status === 400, "a bad address is turned down");
     ok((await send(a, `/api/invoices/${inv.id}/send`, "POST", { to: "a@example.test", subject: "s", body: "b", pdf: Buffer.from("not a pdf".repeat(20)).toString("base64") })).status === 400, "only a real PDF is attached");
 

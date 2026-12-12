@@ -8,6 +8,7 @@ import path from "node:path";
 export const INLINE_IMAGES = [
   { file: "psg-white.png", cid: "psg-logo" },
   { file: "tws-logo.png", cid: "tws-logo" },
+  { file: "psg-logo.png", cid: "psg-signature-logo" }, // the Finance signature on invoice emails (12 Dec 2026)
 ] as const;
 
 export type InlineAttachment = { name: string; contentType: string; base64: string; contentId: string };

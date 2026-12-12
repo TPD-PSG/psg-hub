@@ -37,7 +37,7 @@ Haulage movements linked to a line count towards it. See [Haulage](/help/haulage
 
 ## PSG expenses
 
-Click **+ PSG Expense** for money PSG paid itself. Add the costs, payment date and method, and a **Receipt / Invoice**. Finance recharge it to the client at cost from **Finance › Expense recharges** once money is spent, unless they leave it out. See [Finance](/help/finance). Each PSG expense shows where it stands: **To recharge**, **Recharged** with the invoice number, **Invoiced** (billed outside the Hub) or **Not recharged**.
+Click **+ PSG Expense** for money PSG paid itself. Add the costs, payment date and method, and a **Receipt / Invoice**. Finance recharge it to the client at cost from **Finance › Expense recharges** at its Net Cost (VAT is added on the invoice), unless they leave it out. See [Finance](/help/finance). Each PSG expense shows where it stands: **To recharge**, **Recharged** with the invoice number, **Invoiced** (billed outside the Hub) or **Not recharged**.
 
 ## Reallocations
 

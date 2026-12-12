@@ -34,7 +34,7 @@ function rechargeLabel(x: Expense) {
   if (inv) return <span style={{ color: inv.status === "paid" ? "#4ade80" : "#fbbf24" }} title="Recharged to the client">{inv.number ? `Recharged · ${inv.number}` : "Recharge drafted"}</span>;
   if (x.invoicedToClient) return <span style={{ color: "var(--psg-muted)" }} title="Invoiced to the client outside the Hub">Invoiced</span>;
   if (x.recharge === false) return <span style={{ color: "var(--psg-muted)" }}>Not recharged</span>;
-  return x.spent > 0 ? <span style={{ color: "var(--psg-muted)" }} title="Finance will recharge it to the client">To recharge</span> : null;
+  return x.committed > 0 ? <span style={{ color: "var(--psg-muted)" }} title="Finance will recharge it to the client">To recharge</span> : null;
 }
 
 export default function BudgetTab({ prod, reload, isAdmin, userRole }: TabProps & { isAdmin: boolean; userRole: string }) {

@@ -242,7 +242,7 @@ Finish and send the drafts from **Sales invoices**. Invoiced and paid then show 
 
 Costs PSG has paid on a show, to recharge to the client at cost (no markup), show by show:
 
-- **PSG expenses** from the show's Budget tab, at what's been spent. One that's only committed waits until money is spent.
+- **PSG expenses** from the show's Budget tab, at their **Net Cost** (before VAT; VAT goes on the invoice). One with only a Gross Cost waits until its Net Cost is added.
 - **Haulage** ticked **Rechargeable to client**, at its actual cost. One with only an estimate waits for the actual cost.
 - **Expense claims** linked to the show, at their net amount, once approved (or paid).
 

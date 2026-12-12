@@ -32,10 +32,11 @@ function stateOf(x: { invoice: Inv; byHand: boolean; leftOut: boolean; amount: n
 }
 const inv = (i: Inv) => (liveInvoice(i) ? { id: i!.id, number: i!.number, status: i!.status } : null);
 
-/** A PSG expense on the Budget tab: billed at what's been spent. */
+/** A PSG expense on the Budget tab: billed at its Net Cost (committed, before VAT); spent is the Gross Cost,
+ *  with VAT, so it's never billed (VAT goes on the invoice). Fixed 12 Dec 2026. */
 export function psgItem(e: { id: number; description: string; supplier: string | null; spent: number; committed: number; paymentDue: Date | string | null; createdAt: Date | string; invoicedToClient: boolean; recharge: boolean; rechargeInvoice?: Inv }): RechargeItem {
-  const amount = r2(e.spent || 0);
-  const s = stateOf({ invoice: e.rechargeInvoice, byHand: e.invoicedToClient, leftOut: !e.recharge, amount, notReady: amount > 0 ? null : e.committed > 0 ? "Committed but nothing spent yet" : null });
+  const amount = r2(e.committed || 0);
+  const s = stateOf({ invoice: e.rechargeInvoice, byHand: e.invoicedToClient, leftOut: !e.recharge, amount, notReady: amount > 0 ? null : e.spent > 0 ? "Add its Net Cost (before VAT)" : null });
   return { kind: "psg", id: e.id, date: day(e.paymentDue ?? e.createdAt), description: e.description, supplier: e.supplier, amount, ...s, invoice: inv(e.rechargeInvoice) };
 }
 

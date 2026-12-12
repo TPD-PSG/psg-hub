@@ -9,17 +9,17 @@ export default () => run("expense-recharge", async ({ db, users, login, results 
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   // The rules
   const base = { description: "Paint", supplier: "ZZ Paints", committed: 0, paymentDue: null, createdAt: "2026-11-02T10:00:00Z", invoicedToClient: false, recharge: true };
-  ok(psgItem({ ...base, id: 1, spent: 120.5 }).state === "ready" && psgItem({ ...base, id: 1, spent: 120.5 }).amount === 120.5, "a PSG expense with money spent is ready, at what was spent");
-  ok(psgItem({ ...base, id: 1, spent: 0, committed: 50 }).why?.includes("nothing spent"), "…committed but not spent isn't ready yet");
-  ok(psgItem({ ...base, id: 1, spent: 10, invoicedToClient: true }).state === "outside", "ticked 'Invoiced to client' counts as billed outside the Hub");
-  ok(psgItem({ ...base, id: 1, spent: 10, recharge: false }).state === "left_out", "a cost Finance left out isn't recharged");
-  ok(psgItem({ ...base, id: 1, spent: 10, rechargeInvoice: { id: 9, number: "S-1", status: "sent" } }).state === "invoiced", "a cost on a live invoice is invoiced");
-  ok(psgItem({ ...base, id: 1, spent: 10, rechargeInvoice: { id: 9, number: "S-1", status: "void" } }).state === "ready", "…on a void one it's ready again");
+  ok(psgItem({ ...base, id: 1, committed: 100.5, spent: 120.6 }).state === "ready" && psgItem({ ...base, id: 1, committed: 100.5, spent: 120.6 }).amount === 100.5, "a PSG expense is billed at its Net Cost, not the Gross (VAT goes on the invoice)");
+  ok(psgItem({ ...base, id: 1, spent: 60, committed: 0 }).why?.includes("Net Cost"), "…one with only a Gross Cost waits for its Net Cost");
+  ok(psgItem({ ...base, id: 1, committed: 10, invoicedToClient: true }).state === "outside", "ticked 'Invoiced to client' counts as billed outside the Hub");
+  ok(psgItem({ ...base, id: 1, committed: 10, recharge: false }).state === "left_out", "a cost Finance left out isn't recharged");
+  ok(psgItem({ ...base, id: 1, committed: 10, rechargeInvoice: { id: 9, number: "S-1", status: "sent" } }).state === "invoiced", "a cost on a live invoice is invoiced");
+  ok(psgItem({ ...base, id: 1, committed: 10, rechargeInvoice: { id: 9, number: "S-1", status: "void" } }).state === "ready", "…on a void one it's ready again");
   const h = { id: 2, haulageCompany: "ZZ Trucks", fromLocation: "Yard", toLocation: "Theatre", cargo: "Set", departureAt: "2026-11-05T08:00:00Z", rechargeable: true, invoicedToClient: false };
   ok(haulageItem({ ...h, actualCost: null, estimatedCost: 800 }).why?.includes("estimate") && haulageItem({ ...h, actualCost: 750, estimatedCost: 800 }).amount === 750, "haulage is billed at its actual cost, not an estimate");
   const c = { id: 3, description: "Taxi", supplier: null, netAmount: 40, date: "2026-11-04", createdAt: "2026-11-04", invoicedToClient: false, recharge: true };
   ok(claimItem({ ...c, status: "pending" }).why === "Waiting for approval" && claimItem({ ...c, status: "approved" }).state === "ready" && claimItem({ ...c, status: "rejected" }).state === "left_out", "a claim is ready once approved; a rejected one never is");
-  const lines = rechargeLines("ZZ Show", [psgItem({ ...base, id: 1, spent: 100, paymentDue: "2026-11-10" }), claimItem({ ...c, status: "paid" })]);
+  const lines = rechargeLines("ZZ Show", [psgItem({ ...base, id: 1, committed: 100, paymentDue: "2026-11-10" }), claimItem({ ...c, status: "paid" })]);
   ok(lines.length === 2 && lines[0].description.includes("Expense claim: Taxi") && lines.every(l => l.nominalCode === "4906" && l.vatRate === 20 && l.quantity === 1) && lines[1].unitPrice === 100, "a line per cost, oldest first, at cost, 4906 with 20% VAT");
   ok(parseKeys(["psg:1", "claim:22", "bad", "haulage:x"]).length === 2 && parseKeys("x") === null, "only proper cost keys are taken");
 
@@ -36,9 +36,9 @@ export default () => run("expense-recharge", async ({ db, users, login, results 
     made.prod = await db.production.create({ data: { name: `ZZ Example Show ${tag}`, type: "Musical", entityId: made.ent.id, bdClientId: made.client.id } });
     const pid = made.prod.id;
     const line = await db.budgetLine.create({ data: { productionId: pid, department: "Set", description: "Set build", budgeted: 10000 } });
-    const e1 = await db.expense.create({ data: { budgetLineId: line.id, description: "Timber", supplier: "ZZ Timber", spent: 400, isPSGExpense: true } });
-    const e2 = await db.expense.create({ data: { budgetLineId: line.id, description: "Screws", spent: 25, isPSGExpense: true } });
-    const e3 = await db.expense.create({ data: { budgetLineId: line.id, description: "Old one", spent: 60, isPSGExpense: true, invoicedToClient: true } });
+    const e1 = await db.expense.create({ data: { budgetLineId: line.id, description: "Timber", supplier: "ZZ Timber", committed: 400, spent: 480, isPSGExpense: true } });
+    const e2 = await db.expense.create({ data: { budgetLineId: line.id, description: "Screws", committed: 25, spent: 30, isPSGExpense: true } });
+    const e3 = await db.expense.create({ data: { budgetLineId: line.id, description: "Old one", committed: 60, isPSGExpense: true, invoicedToClient: true } });
     await db.expense.create({ data: { budgetLineId: line.id, description: "Client paid this", spent: 900, isPSGExpense: false } });
     const hm = await db.haulageMovement.create({ data: { productionId: pid, haulageCompany: "ZZ Trucks", fromLocation: "Yard", toLocation: "Theatre", departureAt: new Date("2026-11-05T08:00:00Z"), estimatedCost: 800, rechargeable: true } });
     const cl = await db.productionExpense.create({ data: { productionId: pid, description: "Taxi", netAmount: 40, vatAmount: 8, status: "pending" } });

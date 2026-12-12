@@ -111,7 +111,7 @@ export default function RechargeTab() {
   return (
     <div className="space-y-4">
       <p className="text-sm max-w-3xl" style={muted}>
-        Costs PSG has paid on a show, to recharge to the client at cost: <b className="text-white">PSG expenses</b> from the show&apos;s Budget tab (what&apos;s been spent), <b className="text-white">haulage</b> ticked rechargeable (once its actual cost is in) and <b className="text-white">expense claims</b> linked to the show (once approved). Untick a cost to keep it for a later invoice, or press <b className="text-white">Don&apos;t recharge</b> if PSG is paying for it. <b className="text-white">Make the invoice</b> makes one draft sales invoice for the show, a line per cost, coded 4906 with VAT at 20%. Finish and send it from <b className="text-white">Sales invoices</b>; deleting or voiding the draft puts its costs back here.
+        Costs PSG has paid on a show, to recharge to the client at cost: <b className="text-white">PSG expenses</b> from the show&apos;s Budget tab (their Net Cost, before VAT), <b className="text-white">haulage</b> ticked rechargeable (once its actual cost is in) and <b className="text-white">expense claims</b> linked to the show (once approved). Untick a cost to keep it for a later invoice, or press <b className="text-white">Don&apos;t recharge</b> if PSG is paying for it. <b className="text-white">Make the invoice</b> makes one draft sales invoice for the show, a line per cost, coded 4906 with VAT at 20%. Finish and send it from <b className="text-white">Sales invoices</b>; deleting or voiding the draft puts its costs back here.
       </p>
       {!waiting.length && <p className="text-sm" style={muted}>Nothing to recharge right now.</p>}
       {waiting.map(showCard)}

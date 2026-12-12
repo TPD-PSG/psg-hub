@@ -14,9 +14,11 @@ type Months = number[];
 export type StaffPerson = {
   id: number; role: string; name: string | null; company: string | null; entityId: number | null; office: string | null; director: boolean; months: boolean[]; counted: boolean;
   salary: number | null; niOverride: number | null; pensionOverride: number | null; worked: { wages: number; ni: number; pension: number } | null;
+  /** pay review: their own salary from 1 April (null = salary + the review %), and what's paid this year */
+  reviewedSalary?: number | null; paid?: number | null;
 };
 export type StaffPlanData = {
-  rates: { niRate: number; niThreshold: number; pensionRate: number; ea: number }; eaClaim: boolean;
+  rates: { niRate: number; niThreshold: number; pensionRate: number; ea: number; reviewPct?: number }; eaClaim: boolean;
   months: { wages: Months; niBefore: Months; ea: Months; ni: Months; pension: Months };
   totals: { wages: number; niBefore: number; ea: number; ni: number; pension: number };
   employers: { id: number; name: string; company: number }[]; linked: number[]; guess: Partial<Record<Kind, number>>;
@@ -171,6 +173,9 @@ export function StaffPlan({ v, onChanged }: { v: V; onChanged: () => Promise<voi
       </div>
 
       <div className="flex flex-wrap items-end gap-4 text-sm">
+        <label className="flex flex-col gap-1 text-xs" style={muted}>Pay review from 1 April
+          <Field label="Pay review from 1 April, percent" value={sp.rates.reviewPct ?? 0} disabled={!canRates} width="w-16" suffix="%" onSave={n => void patchVersion({ staffRates: { reviewPct: n ?? 0 } })} />
+        </label>
         <label className="flex flex-col gap-1 text-xs" style={muted}>Employer NI
           <span className="inline-flex items-center gap-1"><Field label="Employer NI rate" value={sp.rates.niRate} disabled={!canRates} width="w-16" suffix="% over" onSave={n => void patchVersion({ staffRates: { niRate: n } })} />
             <Field label="NI threshold a year" value={sp.rates.niThreshold} disabled={!canRates} width="w-24" suffix="a year" onSave={n => void patchVersion({ staffRates: { niThreshold: n } })} /></span>
@@ -187,7 +192,8 @@ export function StaffPlan({ v, onChanged }: { v: V; onChanged: () => Promise<voi
         </label>
       </div>
       <p className="text-xs" style={muted}>
-        These are for {v.company}&apos;s year (every version shares them): check them each April. NI is worked out a month at a time on pay above the threshold ÷ 12
+        These are for {v.company}&apos;s year (every version shares them): check them each April. Salaries in the plan are last year&apos;s: the pay review
+        from 1 April lifts them all for the whole year (type someone&apos;s own salary from 1 April where theirs differs). NI is worked out a month at a time on pay above the threshold ÷ 12
         (directors on the year&apos;s running total). The allowance comes off this company&apos;s NI from April until it&apos;s used; HMRC usually allows only one claim across connected companies, so check with the accountant.
       </p>
 
@@ -200,7 +206,8 @@ export function StaffPlan({ v, onChanged }: { v: V; onChanged: () => Promise<voi
           <thead><tr className="text-xs text-left" style={muted}>
             <th scope="col" className="px-2 py-1.5 font-medium">Role</th><th scope="col" className="px-2 py-1.5 font-medium">Name</th>
             <th scope="col" className="px-2 py-1.5 font-medium">Employed by</th><th scope="col" className="px-2 py-1.5 font-medium">Paid (Apr–Mar)</th>
-            <th scope="col" className="px-2 py-1.5 font-medium text-right">Salary</th>
+            <th scope="col" className="px-2 py-1.5 font-medium text-right">Salary (last year)</th>
+            <th scope="col" className="px-2 py-1.5 font-medium text-right">From 1 April</th>
             <th scope="col" className="px-2 py-1.5 font-medium text-right">NI a year</th><th scope="col" className="px-2 py-1.5 font-medium text-right">Pension a year</th>
             <th scope="col" className="px-2 py-1.5 font-medium">Director</th>{canPeople && <th scope="col"><span className="sr-only">Take out</span></th>}
           </tr></thead>
@@ -231,6 +238,12 @@ export function StaffPlan({ v, onChanged }: { v: V; onChanged: () => Promise<voi
                     : canPeople ? <Field label={`Salary of ${p.role}`} value={p.salary} disabled={false} onSave={n => void patchPerson(p.id, { salary: n ?? 0 })} />
                     : whole(p.salary)}
                 </td>
+                <td className="px-2 py-1.5 text-right">
+                  {p.paid == null ? <span style={muted} aria-label="Hidden">•••••</span>
+                    : canPeople ? <Field label={`Salary from 1 April for ${p.role}`} value={p.reviewedSalary ?? null} placeholder={cell(p.paid) || "0"} disabled={false} onSave={n => void patchPerson(p.id, { reviewedSalary: n })} />
+                    : whole(p.paid)}
+                  {p.paid != null && p.reviewedSalary != null && <div className="text-[11px]" style={muted}>their own figure</div>}
+                </td>
                 {(["ni", "pension"] as const).map(k => {
                   const over = k === "ni" ? p.niOverride : p.pensionOverride;
                   return (
@@ -247,13 +260,13 @@ export function StaffPlan({ v, onChanged }: { v: V; onChanged: () => Promise<voi
                 {canPeople && <td className="px-2 py-1.5"><button type="button" onClick={() => void remove(p)} className="text-xs underline" style={{ color: "#f87171" }}>Take out</button></td>}
               </tr>
             ))}
-            {!v.staff.length && <tr><td colSpan={9} className="px-2 py-2" style={muted}>No one in the staff plan yet.</td></tr>}
+            {!v.staff.length && <tr><td colSpan={10} className="px-2 py-2" style={muted}>No one in the staff plan yet.</td></tr>}
           </tbody>
         </table>
       </div>
       {canPeople && <AddPerson v={v} onDone={onChanged} />}
       {!v.seeSalaries && <p className="text-xs" style={muted}>Each person&apos;s pay is hidden: it needs the See salaries tick (Admin › Users). The totals below are the whole company&apos;s.</p>}
-      {canPeople && <p className="text-xs" style={muted}>NI and pension show the worked-out figure in grey: type a yearly figure to use their own instead (clear it to go back).</p>}
+      {canPeople && <p className="text-xs" style={muted}>From 1 April, NI and pension show the worked-out figure in grey: type a figure to use their own instead (clear it to go back).</p>}
 
       <div className="overflow-x-auto rounded border" style={border}>
         <table className="w-full text-xs">

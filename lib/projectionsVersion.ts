@@ -43,7 +43,7 @@ export const settingsOf = (v: Pick<LoadedVersion, "firstWeek" | "weeks" | "openi
 export function staffRowsOf(v: Pick<LoadedVersion, "staff" | "staffCompanyOf" | "projection">): StaffRow[] {
   const own = v.projection.entityId;
   return v.staff.map(s => ({
-    id: s.id, salary: s.salary, director: s.director, months: parseArr<boolean>(s.months, []), niOverride: s.niOverride, pensionOverride: s.pensionOverride,
+    id: s.id, salary: s.salary, director: s.director, months: parseArr<boolean>(s.months, []), niOverride: s.niOverride, pensionOverride: s.pensionOverride, reviewed: s.reviewedSalary,
     entityId: s.entityId, counted: s.entityId == null || s.entityId === own || v.staffCompanyOf[s.entityId] === own,
   }));
 }

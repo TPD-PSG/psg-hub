@@ -63,6 +63,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
       return {
         id: s.id, role: s.role, name: s.name, company: s.company, entityId: s.entityId, office: s.office, director: s.director, months: parseArr<boolean>(s.months, []), counted: p.counted,
         salary: who.seeSalaries ? s.salary : null, niOverride: who.seeSalaries ? s.niOverride : null, pensionOverride: who.seeSalaries ? s.pensionOverride : null,
+        reviewedSalary: who.seeSalaries ? s.reviewedSalary : null, paid: who.seeSalaries ? p.paid : null,
         worked: who.seeSalaries ? p.totals : null,
       };
     }),
@@ -156,7 +157,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const raw = (b.staffRates && typeof b.staffRates === "object" ? b.staffRates : {}) as Record<string, unknown>;
     const had = await prisma.projection.findUnique({ where: { id: v.projectionId }, select: { staffRates: true } });
     const out = ratesOf(had?.staffRates);
-    const limits = { niRate: [0, 50, "Give the employer NI rate as a percentage (0 to 50)"], niThreshold: [0, 1e6, "Give the NI threshold as £0 or more a year"], pensionRate: [0, 50, "Give the pension rate as a percentage (0 to 50)"], ea: [0, 1e6, "Give the Employment Allowance as £0 or more"] } as const;
+    const limits = { niRate: [0, 50, "Give the employer NI rate as a percentage (0 to 50)"], niThreshold: [0, 1e6, "Give the NI threshold as £0 or more a year"], pensionRate: [0, 50, "Give the pension rate as a percentage (0 to 50)"], ea: [0, 1e6, "Give the Employment Allowance as £0 or more"], reviewPct: [-50, 100, "Give the pay review as a percentage (−50 to 100; 0 for no change)"] } as const;
     for (const k of Object.keys(limits) as (keyof typeof limits)[]) {
       if (raw[k] === undefined) continue;
       const n = Number(raw[k]);

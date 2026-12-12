@@ -2152,6 +2152,8 @@ model ProjectionStaff {
   months          String // JSON boolean[12], April first: the months they're paid
   niOverride      Float? // a year, when their deal differs
   pensionOverride Float?
+  // pay review (13 Dec 2026): their salary from 1 April when it isn't last year's + the review %
+  reviewedSalary  Float?
   sortOrder       Int               @default(0)
 
   @@index([versionId])

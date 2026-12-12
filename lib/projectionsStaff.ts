@@ -6,25 +6,29 @@
 // used, when the company claims it. Rates live in one box per company and year, changed each April.
 // A line "from the staff plan" (wages, NI or pension) is paid in each month's last week (its Thursday in
 // the month), or for NI and pension optionally the month after, in the week holding the 22nd.
+// Pay review (13 Dec 2026): reviews are on 1 April, the first month of the year. Salaries typed or imported
+// are last year's; the plan pays salary × (1 + review %) all year, or a person's own salary from 1 April.
 
 const DAY = 86400e3;
 const p2 = (n: number) => Math.round(n * 100) / 100;
 const utc = (s: string) => new Date(`${s}T00:00:00Z`);
 
-export type StaffRates = { niRate: number; niThreshold: number; pensionRate: number; ea: number };
-export const DEFAULT_RATES: StaffRates = { niRate: 15, niThreshold: 5000, pensionRate: 3.5, ea: 10500 };
+export type StaffRates = { niRate: number; niThreshold: number; pensionRate: number; ea: number; reviewPct: number };
+export const DEFAULT_RATES: StaffRates = { niRate: 15, niThreshold: 5000, pensionRate: 3.5, ea: 10500, reviewPct: 0 };
 export const STAFF_KINDS = ["wages", "ni", "pension"] as const;
 export type StaffKind = (typeof STAFF_KINDS)[number];
 export type StaffRule = { kind: StaffKind; who: "all" | "part"; later: boolean };
 export type StaffRow = {
   id: number; salary: number; director: boolean; months: boolean[]; niOverride: number | null; pensionOverride: number | null;
+  /** their salary from 1 April, when it isn't salary + the review % */
+  reviewed?: number | null;
   /** the person's employing company or part; null = the projection's own company */
   entityId: number | null;
   /** false when they're employed by another company (not counted in this projection) */
   counted: boolean;
 };
 type Months = number[];
-export type PersonCalc = { id: number; counted: boolean; wages: Months; ni: Months; pension: Months; totals: { wages: number; ni: number; pension: number } };
+export type PersonCalc = { id: number; counted: boolean; paid: number; wages: Months; ni: Months; pension: Months; totals: { wages: number; ni: number; pension: number } };
 export type StaffCalc = {
   people: PersonCalc[];
   months: { wages: Months; niBefore: Months; ea: Months; ni: Months; pension: Months };
@@ -37,8 +41,13 @@ const fin = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite
 export function ratesOf(raw: string | null | undefined): StaffRates {
   let o: Record<string, unknown> = {};
   try { o = raw ? JSON.parse(raw) ?? {} : {}; } catch { /* defaults */ }
-  return { niRate: fin(o.niRate, DEFAULT_RATES.niRate), niThreshold: fin(o.niThreshold, DEFAULT_RATES.niThreshold), pensionRate: fin(o.pensionRate, DEFAULT_RATES.pensionRate), ea: fin(o.ea, DEFAULT_RATES.ea) };
+  const review = typeof o.reviewPct === "number" && Number.isFinite(o.reviewPct) && o.reviewPct > -100 ? o.reviewPct : 0;
+  return { niRate: fin(o.niRate, DEFAULT_RATES.niRate), niThreshold: fin(o.niThreshold, DEFAULT_RATES.niThreshold), pensionRate: fin(o.pensionRate, DEFAULT_RATES.pensionRate), ea: fin(o.ea, DEFAULT_RATES.ea), reviewPct: review };
 }
+
+/** The salary paid this year: their own salary from 1 April, else last year's plus the review. */
+export const paidSalary = (r: Pick<StaffRow, "salary" | "reviewed">, rates: Pick<StaffRates, "reviewPct">) =>
+  r.reviewed != null ? r.reviewed : Math.round(r.salary * (1 + (rates.reviewPct ?? 0) / 100) * 100) / 100;
 
 const sum = (a: number[]) => p2(a.reduce((x, y) => x + y, 0));
 const twelve = () => Array(12).fill(0) as number[];
@@ -47,7 +56,8 @@ const twelve = () => Array(12).fill(0) as number[];
 export function personMonths(r: StaffRow, rates: StaffRates): PersonCalc {
   const paid = Array.from({ length: 12 }, (_, m) => r.months[m] === true);
   const n = paid.filter(Boolean).length;
-  const wages = paid.map(p => (p ? p2(r.salary / 12) : 0));
+  const salary = paidSalary(r, rates);
+  const wages = paid.map(p => (p ? p2(salary / 12) : 0));
   const spread = (year: number) => paid.map(p => (p && n ? p2(year / n) : 0));
   let ni: number[];
   if (r.niOverride != null) ni = spread(r.niOverride);
@@ -61,7 +71,7 @@ export function personMonths(r: StaffRow, rates: StaffRates): PersonCalc {
     });
   } else ni = wages.map(w => (w ? p2(Math.max(0, w - rates.niThreshold / 12) * rates.niRate / 100) : 0));
   const pension = r.pensionOverride != null ? spread(r.pensionOverride) : wages.map(w => p2(w * rates.pensionRate / 100));
-  return { id: r.id, counted: r.counted, wages, ni, pension, totals: { wages: sum(wages), ni: sum(ni), pension: sum(pension) } };
+  return { id: r.id, counted: r.counted, paid: salary, wages, ni, pension, totals: { wages: sum(wages), ni: sum(ni), pension: sum(pension) } };
 }
 
 /** Everyone, and the company's months: Employment Allowance comes off its NI from April until used. */

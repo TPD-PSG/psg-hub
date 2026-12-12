@@ -166,6 +166,8 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       const person = (o) => ({ id: 1, salary: 36000, director: false, months: yr, niOverride: null, pensionOverride: null, entityId: null, counted: true, ...o });
       const p1 = S.personMonths(person({}), R);
       ok(p1.wages[0] === 3000 && p1.ni[0] === 387.5 && p1.pension[0] === 105 && p1.totals.ni === 4650 && p1.totals.pension === 1260, "NI is 15% of pay above £5,000 ÷ 12 a month; pension 3.5% of the whole salary");
+      const rv = S.personMonths(person({}), { ...R, reviewPct: 10 }), own = S.personMonths(person({ reviewed: 30000 }), { ...R, reviewPct: 10 });
+      ok(rv.paid === 39600 && rv.wages[0] === 3300 && rv.pension[0] === 115.5 && own.paid === 30000 && own.wages[0] === 2500 && S.ratesOf('{"reviewPct":5}').reviewPct === 5 && S.ratesOf("{}").reviewPct === 0, "pay review from 1 April: salary + the % all year (NI and pension follow), or their own salary from 1 April");
       const d1 = S.personMonths(person({ salary: 60000, director: true }), R);
       ok(d1.ni[0] === 0 && d1.ni[1] === 750 && d1.totals.ni === 8250, "a director's NI starts once the year's pay passes £5,000");
       const o1 = S.personMonths(person({ months: yr.map((_, i) => i < 6), niOverride: 600, pensionOverride: 0 }), R);
@@ -467,6 +469,18 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     s4 = await json(await a(V));
     ok(r.status === 200 && s4.staffPlan.rates.niRate === 13.8 && s4.staffPlan.rates.pensionRate === 3.5 && s4.staff.find(x => x.id === hire).worked.ni === Math.round(12 * Math.round((2000 - 9100 / 12) * 0.138 * 100) / 100 * 100) / 100, "changing one rate keeps the others and works NI out again");
     await a(V, { method: "PATCH", body: JSON.stringify({ staffRates: { niRate: 15, niThreshold: 5000 } }) });
+    // pay review from 1 April
+    ok((await a(V, { method: "PATCH", body: JSON.stringify({ staffRates: { reviewPct: 500 } }) })).status === 400, "the pay review is checked");
+    r = await a(V, { method: "PATCH", body: JSON.stringify({ staffRates: { reviewPct: 10 } }) });
+    s4 = await json(await a(V));
+    let hr = s4.staff.find(x => x.id === hire);
+    ok(r.status === 200 && s4.staffPlan.rates.reviewPct === 10 && hr.salary === 24000 && hr.paid === 26400 && hr.worked.wages === 26400 && hr.reviewedSalary === null, "a 10% review lifts the year's pay; the salary typed stays as last year's");
+    r = await a(`${SP}/${hire}`, { method: "PATCH", body: JSON.stringify({ reviewedSalary: 25000 }) });
+    hr = (await json(await a(V))).staff.find(x => x.id === hire);
+    ok(r.status === 200 && hr.paid === 25000 && Math.abs(hr.worked.wages - 25000) < 0.1 && (await a(`${SP}/${hire}`, { method: "PATCH", body: JSON.stringify({ reviewedSalary: -5 }) })).status === 400, "someone's own salary from 1 April replaces the review for them");
+    ok((await json(await ns(V))).staff.every(x => x.reviewedSalary === null && x.paid === null), "without See salaries the reviewed pay is hidden too");
+    await a(`${SP}/${hire}`, { method: "PATCH", body: JSON.stringify({ reviewedSalary: null }) });
+    await a(V, { method: "PATCH", body: JSON.stringify({ staffRates: { reviewPct: 0 } }) });
     const pp = (id, body) => a(`${SP}/${id}`, { method: "PATCH", body: JSON.stringify(body) });
     r = await pp(hire, { niOverride: 1200, months: Array(12).fill(false).map((_, i) => i >= 6), director: true });
     s4 = await json(await a(V));

@@ -101,3 +101,6 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 ## Extras: PDF notes (13 Dec 2026)
 - GET versions/[id]/pdf (opens inline, new tab). lib/projectionsPdfFor.ts assembles; lib/projectionsPdf.ts draws (jsPDF, landscape A4, Helvetica, brackets for negatives in red, header + page numbers, header row repeats on new pages). lib/projectionsMonthly.ts adds weeks up by month (Thursday rule, 53rd week left out).
 - Pages: summary (in-year money in/out, lowest point, year-end cash, cash after an extra week, profit), cash by month, P&L, balance sheet, weekly cash 13 weeks a page. No pay.
+
+## Extras: pay review notes (13 Dec 2026)
+- StaffRates.reviewPct (in Projection.staffRates JSON, −50 to 100, default 0) and ProjectionStaff.reviewedSalary (migration 20261228990000_projections_pay_review). paidSalary = reviewedSalary ?? salary × (1 + review %); wages, NI and pension use it. Copy keeps reviewedSalary. Reviewed pay hidden without See salaries.

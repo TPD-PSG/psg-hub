@@ -22,7 +22,7 @@ export async function checkPart(entityId: number, raw: unknown): Promise<{ part:
 }
 
 // ── stage 4 (13 Dec 2026): checking a staff plan row sent from the page ──
-export type StaffData = { role?: string; name?: string | null; entityId?: number | null; company?: string | null; office?: string | null; salary?: number; director?: boolean; months?: string; niOverride?: number | null; pensionOverride?: number | null };
+export type StaffData = { role?: string; name?: string | null; entityId?: number | null; company?: string | null; office?: string | null; salary?: number; director?: boolean; months?: string; niOverride?: number | null; pensionOverride?: number | null; reviewedSalary?: number | null };
 
 /** `full` = adding (role and salary needed). Employers can be any company or part in the Hub. */
 export async function checkStaff(b: Record<string, unknown>, full: boolean): Promise<{ data: StaffData } | { error: string }> {
@@ -45,10 +45,11 @@ export async function checkStaff(b: Record<string, unknown>, full: boolean): Pro
     if (!Array.isArray(b.months) || b.months.length !== 12 || b.months.some(m => typeof m !== "boolean")) return { error: "Tick the months they're paid (April to March)" };
     data.months = JSON.stringify(b.months);
   } else if (full) data.months = JSON.stringify(Array(12).fill(true));
-  for (const k of ["niOverride", "pensionOverride"] as const) {
+  for (const k of ["niOverride", "pensionOverride", "reviewedSalary"] as const) {
     if (b[k] === undefined) continue;
     if (b[k] === null || b[k] === "") { data[k] = null; continue; }
     const n = pay(b[k]);
+    if (n == null && k === "reviewedSalary") return { error: "Give their salary from 1 April as £0 or more (or leave it blank for the review %)" };
     if (n == null) return { error: k === "niOverride" ? "Give their NI for the year as £0 or more (or leave it blank to work it out)" : "Give their pension for the year as £0 or more (or leave it blank to work it out)" };
     data[k] = n;
   }

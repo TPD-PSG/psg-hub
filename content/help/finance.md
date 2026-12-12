@@ -43,6 +43,10 @@ You can still change an invoice after it's been emailed or sent to Sage. If you 
 
 **Money › VAT summary** shows the VAT return boxes (1 to 9) for a period, from the Hub's own records on the invoice basis: numbered sales invoices and credit notes by their date, purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. It starts on the last complete quarter; change the dates for your VAT period. **Sage 50 is still what you file from**: use this to check Sage's return. Inter-company bills and anything typed straight into Sage aren't included, and sales drafts not yet numbered aren't counted (it tells you how many).
 
+## Payments from Sage
+
+If a payment is entered in Sage rather than the Hub, bring it across so the Hub's invoice shows as paid too. In Sage 50, export the customer receipts for a date range (the audit trail or a customer activity report) as a CSV file. On **Money › Sage 50 export**, under **Payments from Sage**, upload it. The Hub works out which columns hold the invoice number, amount and date (change them if it guessed wrong), uses only receipt rows (Sage types SR and SA) when there's a type column, and shows what will happen to each: **Will record**, **Already in the Hub**, **No match**, **Void invoice** or **Check** (more than is left to pay). **Record payments** records the matches. Sage has them already, so they're never sent back in the next export, and uploading the same report twice is safe.
+
 ## Bad debts and refunds
 
 **Write off as a bad debt** (on a sales invoice with money left on it) clears what's left, after asking why. It shows **Written off** and drops out of money owed. The next Sage export credits it to the bad debt code (8100, changeable under Sage codes). UK VAT bad debt relief can only be claimed 6 months after the later of the invoice date and its due date: if it's that old, the VAT is reclaimed in the same export; if not, it goes to Sage without VAT, and the Sage page's **Fix by hand in Sage** list says the date from which you can claim it. Taking the write-off off (Remove, in its payments) puts the invoice back as owed.

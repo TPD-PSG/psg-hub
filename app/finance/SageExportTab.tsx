@@ -6,6 +6,7 @@ import { fmtDate, fmtMoney } from "@/lib/format";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { saveFile } from "./InvoiceBulkBar";
 import NominalSettings from "./NominalSettings";
+import SageReceipts from "./SageReceipts";
 
 type Totals = Record<string, { count: number; net: number; tax: number }>;
 type Held = { kind: "invoice" | "payment" | "expense"; id: number; type: "sales" | "purchase"; party: string; partyId: number | null; reference: string; amount: number; why: string };
@@ -124,6 +125,8 @@ export default function SageExportTab() {
           </ul>
         </section>
       )}
+
+      <SageReceipts />
 
       <ClosedBooks />
 

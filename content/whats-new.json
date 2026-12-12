@@ -1,5 +1,12 @@
 [
  {
+  "key": "payments-from-sage",
+  "shippedAt": "2026-12-16T07:00:00Z",
+  "area": "business",
+  "title": "Bring payments across from Sage",
+  "summary": "Payments entered in Sage can now be brought into the Hub so its invoices show as paid. Export customer receipts from Sage 50 as a CSV and upload it under Money › Sage 50 export › Payments from Sage. The Hub matches each receipt to its invoice by number, shows what it will record and what it's skipping, and never sends these payments back to Sage. Uploading the same report twice is safe."
+ },
+ {
   "key": "vat-summary",
   "shippedAt": "2026-12-16T06:00:00Z",
   "area": "business",

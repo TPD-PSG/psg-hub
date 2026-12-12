@@ -89,7 +89,7 @@ export async function pending() {
     select: INV_SELECT, orderBy: { id: "asc" }, take: 5000,
   });
   const pays = await prisma.invoicePayment.findMany({
-    where: { sageExportId: null, kind: { not: "refund" } }, // refunds go on the "fix by hand" list instead
+    where: { sageExportId: null, kind: { not: "refund" }, fromSage: false }, // refunds go on the "fix by hand" list instead; ones read in from Sage are there already
     select: { id: true, amount: true, paidOn: true, method: true, kind: true, vatRelief: true, invoice: { select: INV_SELECT } },
     orderBy: { id: "asc" }, take: 5000,
   });

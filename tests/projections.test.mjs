@@ -3,7 +3,7 @@ import { createRequire } from "module";
 const require = createRequire(process.cwd() + "/package.json");
 const ExcelJS = require("exceljs");
 
-// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) stage 3 (P&L, balance sheet, Excel), stage 4 (staff plan), stage 5 (Hub figures), stage 6 (purchase tests) and stage 7 (compare versions): a projections workbook read and matched to Sage codes by
+// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) stage 3 (P&L, balance sheet, Excel), stage 4 (staff plan), stage 5 (Hub figures), stage 6 (purchase tests), stage 7 (compare versions) and the extras (PDF, pay review, actuals): a projections workbook read and matched to Sage codes by
 // line name (never the workbook's old codes), saved as versions, with access for admins and the
 // Projections tick only, and pay shown only with See salaries. ZZ Example data throughout.
 const D = s => new Date(`${s}T00:00:00Z`);
@@ -253,6 +253,16 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       const up = C.lineUp(A, B);
       ok(up.dates.length === 3 && up.a.join() === "10,20," && up.b.join() === ",25,5", "weeks lined up by date, with gaps");
       ok(C.biggestGap(up.dates, up.a, up.b).diff === 5 && C.biggestGap(["x"], [1], [1]) === null, "the week they differ most");
+    }
+
+    // ── Extras: cash by month for the PDF ────────────────────────────────────
+    {
+      const M = await import("../lib/projectionsMonthly.ts");
+      const d = K.weekDates("2026-03-30", 53);
+      const one = d.map(() => 1);
+      const m = M.monthlyCash({ dates: d, sections: [{ section: "income", amounts: one }], moneyIn: one, moneyOut: d.map(() => 0), opening: d.map((_, i) => i), closing: d.map((_, i) => i + 1) }, "2027-03-31");
+      ok(m.left === 1 && m.moneyIn.reduce((a, b) => a + b, 0) === 52 && m.moneyIn[0] === 5 && m.sections[0].months[0] === 5, "weeks go to the month of their Thursday (30 Mar 2026 counts in April); the 53rd week is left out");
+      ok(m.opening[0] === 0 && m.closing[0] === 5 && m.closing[11] === 52 && m.net[1] === m.moneyIn[1], "each month opens with its first week and closes with its last");
     }
 
     // ── Set up: a company sharing its bank with a Rental/Crew part ─────────
@@ -558,6 +568,15 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(c6.ideas.length === 2 && c6.warnBelow === 500000 && c6.ideas.some(i => i.appliedAt), "Save as new version keeps the ideas and the warning level");
       await a(`/api/finance/projections/versions/${cp6.versionId}`, { method: "DELETE" });
       ok((await a(`${IV}/${lights}`, { method: "DELETE" })).status === 200 && (await json(await a(IV))).ideas.length === 1, "an idea can be deleted");
+    }
+
+    // ── Extras: PDF ──────────────────────────────────────────────────────────
+    {
+      const r = await view(`${V}/pdf`);
+      const b = new Uint8Array(await r.arrayBuffer());
+      const head = new TextDecoder("latin1").decode(b.slice(0, 5));
+      ok(r.status === 200 && r.headers.get("content-type") === "application/pdf" && head === "%PDF-" && b.length > 5000, "a version downloads as a PDF (view-only too)");
+      ok((await f(`${V}/pdf`)).status === 403 && (await a("/api/finance/projections/versions/99999999/pdf")).status === 404, "freelancers can't; a missing version is a 404");
     }
 
     // ── Stage 7: compare versions ────────────────────────────────────────────

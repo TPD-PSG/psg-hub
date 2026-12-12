@@ -146,7 +146,7 @@ Figures from a rule are blue and can't be typed over; switching the line back to
 
 Stock, money owed to us and money we owe carry on from the start unless you type this year end's figure; the change then goes into the P&L. A line at the bottom says whether it balances.
 
-**Download Excel** saves the version as a workbook with the weekly cash, the P&L and the balance sheet (no pay).
+**Download Excel** saves the version as a workbook with the weekly cash, the P&L and the balance sheet (no pay). **Download PDF** opens it as a landscape PDF to save or print: a summary, cash by month, the P&L, the balance sheet and the weekly cash (13 weeks a page), also with no pay. The monthly pages and the summary cover the year itself; a week after the year end is left out of them and noted.
 
 **Staff plan:** under the weekly cash. Each person has a role, a name (or "New post"), who employs them, the months they're paid (April to March: click a month to switch it) and a yearly salary, paid as a twelfth each month. The Hub works out the rest:
 - **employer NI**: 15% of pay above £5,000 a year, a month at a time (above £5,000 ÷ 12). Directors are worked out on the year's running total, as payroll does.

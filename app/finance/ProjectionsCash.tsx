@@ -8,6 +8,7 @@
 // Stage 4 (13 Dec 2026): the staff plan (ProjectionsStaff.tsx) and lines "from the staff plan".
 // Stage 5 (13 Dec 2026): "What the Hub knows" (ProjectionsHub.tsx) under the grid, and which line took Hub figures.
 // Stage 6 (13 Dec 2026): the Purchase tests tab (ProjectionsIdeas.tsx).
+// Extras (13 Dec 2026): Download PDF (cash by month, P&L, balance sheet, weekly cash; no pay).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
@@ -161,6 +162,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
           </div>
           <div className="flex gap-2 flex-wrap">
             <a href={`/api/finance/projections/versions/${v.id}/export`} className={`${btn} border`} style={{ ...border, ...muted }}>Download Excel</a>
+            <a href={`/api/finance/projections/versions/${v.id}/pdf`} target="_blank" rel="noopener" className={`${btn} border`} style={{ ...border, ...muted }}>Download PDF</a>
             {edit && <>
               <button type="button" onClick={() => void rename()} className={`${btn} border`} style={{ ...border, ...muted }}>Rename</button>
               <button type="button" onClick={() => void copy()} className={`${btn} text-white`} style={blue}>Save as new version</button>

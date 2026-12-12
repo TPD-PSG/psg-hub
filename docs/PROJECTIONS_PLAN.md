@@ -90,4 +90,14 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - Summary per version: opening, money in/out (all weeks), lowest point, cash at the end, P&L net profit and after tax (accountsOf, in-year weeks); difference coloured better/worse.
 - Chart (shared WeeklyChart in ProjectionsChart.tsx, also used by Purchase tests): both weekly closings lined up by date (gaps where a version has no week), plus the week they differ most.
 - What changed: year totals by section + Sage code + part (no part = the company itself), line names listed, worked-out VAT as its own 2202 row, replaced VAT lines left out; changed rows first, biggest change first.
-- All 7 stages built. Not built (later ideas): pay rises part-way through the year, actuals vs projection for past weeks, PDF export.
+- All 7 stages built and pushed (afddb13c).
+
+## Extras: Toby's answers (13 Dec 2026)
+- **PDF** of a version: cash by month, P&L, balance sheet and the weekly cash grid (landscape pages). No pay.
+- **Pay review**: reviews are on 1 April (the first month of each projection year). Staff plan setting "Pay review from 1 April: +X%" (default 0%) plus a new salary per person where it differs; salaries typed/imported stay as last year's and the plan pays the reviewed figure all year; NI and pension follow.
+- **Actuals vs projection**: real figures from Hub records (paid sales + purchase invoices, expenses, crew pay — already on Sage codes) and the Wise feed (real bank balance). Shown side by side with the projection (projected, actual, difference) for past weeks; the cash line runs from the real bank balance from this week on. Nothing replaced.
+- Order: PDF → pay review → actuals.
+
+## Extras: PDF notes (13 Dec 2026)
+- GET versions/[id]/pdf (opens inline, new tab). lib/projectionsPdfFor.ts assembles; lib/projectionsPdf.ts draws (jsPDF, landscape A4, Helvetica, brackets for negatives in red, header + page numbers, header row repeats on new pages). lib/projectionsMonthly.ts adds weeks up by month (Thursday rule, 53rd week left out).
+- Pages: summary (in-year money in/out, lowest point, year-end cash, cash after an extra week, profit), cash by month, P&L, balance sheet, weekly cash 13 weeks a page. No pay.

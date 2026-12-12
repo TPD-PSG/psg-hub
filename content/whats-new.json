@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-pdf",
+  "shippedAt": "2026-12-13T19:00:00Z",
+  "area": "business",
+  "title": "Projections as a PDF",
+  "summary": "Each projection version now has Download PDF beside Download Excel: a summary, cash by month, the P&L, the balance sheet and the weekly cash, ready to save or print. Pay is never in it."
+ },
+ {
   "key": "projections-compare-versions",
   "shippedAt": "2026-12-13T18:00:00Z",
   "area": "business",

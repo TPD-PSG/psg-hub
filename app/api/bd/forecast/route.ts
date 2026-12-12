@@ -18,8 +18,8 @@ export async function GET(req: Request) {
     prisma.entity.findMany({ select: { id: true, name: true, archived: true, sortOrder: true, targets: { select: { year: true, amount: true } } } }),
     prisma.production.findMany({
       where: { OR: [{ pmFee: { not: null } }, { feeStages: { some: {} } }] },
-      select: { id: true, entityId: true, startDate: true, pmFee: true, feeStages: { select: { amount: true, dueDate: true, paidAt: true } } },
-    }),
+      select: { id: true, entityId: true, startDate: true, pmFee: true, feeStages: { select: { amount: true, dueDate: true, paidAt: true, invoice: { select: { status: true, paidAt: true } } } } },
+    }).then(ps => ps.map(p => ({ ...p, feeStages: p.feeStages.map(({ invoice, ...s }) => ({ ...s, paidAt: s.paidAt ?? (invoice?.status === "paid" ? invoice.paidAt ?? s.dueDate : null) })) }))), // paid through its invoice (12 Dec 2026)
     prisma.opportunity.findMany({
       where: { stage: { not: "lost" } },
       select: { id: true, entityId: true, stage: true, value: true, probability: true, closeDate: true, stageChangedAt: true, updatedAt: true, productionId: true },

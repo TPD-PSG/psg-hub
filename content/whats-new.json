@@ -1,5 +1,12 @@
 [
  {
+  "key": "pm-fee-billing",
+  "shippedAt": "2026-12-16T20:00:00Z",
+  "area": "business",
+  "title": "Finance: production management fees and retainers",
+  "summary": "Finance has a new Production Management tab, next to Rentals & Crew, listing each show's PM fee stages and retainer months still to invoice. A show's fee can be one payment or several stages, each payable on a date or on a milestone of the show (fit-up, first preview, opening night…), so its date moves when the show's date moves. Make the invoices makes a draft sales invoice for each stage, due on its date (code 4000). A retainer per playing week is billed monthly: one invoice a month with a line per playing week (code 4001); weeks with no performances aren't charged unless you tick them. Finish and send the drafts from Sales invoices; invoiced and paid then show on the show's Budget tab. Only Finance can set up or change a PM fee now."
+ },
+ {
   "key": "projections-weekly-cash",
   "shippedAt": "2026-12-13T05:00:00Z",
   "area": "business",

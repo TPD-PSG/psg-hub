@@ -28,7 +28,7 @@ export async function moneyOwed(opts: { entityId?: number | "none" | null; today
       },
     }),
     prisma.feeStage.findMany({
-      where: { invoicedAt: { not: null }, paidAt: null },
+      where: { invoicedAt: { not: null }, paidAt: null, OR: [{ invoiceId: null }, { invoice: { status: "void" } }] }, // linked ones are owed through their invoice (12 Dec 2026)
       select: {
         id: true, label: true, amount: true, dueDate: true, invoicedAt: true,
         production: { select: { name: true, entity: { select: { id: true, name: true } }, bdClient: { select: { name: true, billingEmail: true } } } },

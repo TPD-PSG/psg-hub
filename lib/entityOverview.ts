@@ -20,7 +20,7 @@ export type OverviewProduction = {
   tourStops: { loadInDate: D; startDate: D; venue: { name: string } }[];
   crew: { crewId: number; startDate: D; endDate: D }[];
   staffAssignments: { userId: number; startDate: D; endDate: D }[];
-  feeStages?: { label: string; amount: number; dueDate: D; invoicedAt: D }[];
+  feeStages?: { label: string; amount: number; dueDate: D; invoicedAt: D; invoiceId?: number | null }[];
   pendingVariations?: number;
   pendingExpenses?: number;
 };
@@ -103,7 +103,7 @@ export function buildEntityOverview(
       };
     }
     if (see.budget || see.finance) {
-      const due = see.budget ? shows.flatMap(p => (p.feeStages ?? []).filter(s => !s.invoicedAt && !isNaN(t(s.dueDate)) && t(s.dueDate) < soon)) : [];
+      const due = see.budget ? shows.flatMap(p => (p.feeStages ?? []).filter(s => !s.invoicedAt && !s.invoiceId && !isNaN(t(s.dueDate)) && t(s.dueDate) < soon)) : [];
       row.waiting = {
         variations: see.budget ? shows.reduce((s, p) => s + (p.pendingVariations ?? 0), 0) : 0,
         expenses: see.finance ? shows.reduce((s, p) => s + (p.pendingExpenses ?? 0), 0) : 0,

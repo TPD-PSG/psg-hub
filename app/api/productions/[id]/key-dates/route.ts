@@ -3,6 +3,7 @@ import { requireProductionAccess } from "@/lib/access";
 import { missingDates, toDate } from "@/lib/parse";
 import { prisma } from "@/lib/prisma";
 import { END_BEFORE_START, sentOr, wrongWayRound } from "@/lib/dateOrder";
+import { syncFeeStageDates } from "@/lib/pmBilling";
 
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -35,5 +36,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       notes: body.notes || null,
     },
   });
+  await syncFeeStageDates(keyDate.productionId); // PM fee stages on this milestone follow it (12 Dec 2026)
   return NextResponse.json(keyDate);
 }

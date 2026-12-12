@@ -30,7 +30,7 @@ export async function debtorItems(entity: EntityFilter = null): Promise<AgedItem
     }),
     prisma.feeStage.findMany({
       where: {
-        invoicedAt: { not: null }, paidAt: null,
+        invoicedAt: { not: null }, paidAt: null, OR: [{ invoiceId: null }, { invoice: { status: "void" } }], // linked ones count through their invoice (12 Dec 2026)
         ...(entity == null ? {} : { production: entity === "none" ? { entityId: null } : { entityId: entity } }),
       },
       select: { id: true, label: true, amount: true, dueDate: true, invoicedAt: true, production: { select: { name: true, bdClient: { select: { id: true, name: true, accountRef: true, billingEmail: true } } } } },
@@ -94,7 +94,7 @@ export async function statementData(clientId: number) {
       orderBy: { id: "asc" }, take: 5000,
     }),
     prisma.feeStage.findMany({
-      where: { invoicedAt: { not: null }, production: { bdClientId: clientId } },
+      where: { invoicedAt: { not: null }, production: { bdClientId: clientId }, OR: [{ invoiceId: null }, { invoice: { status: "void" } }] },
       select: { label: true, amount: true, dueDate: true, invoicedAt: true, paidAt: true, production: { select: { name: true } } },
     }),
     // Statements cover every company (one VAT registration, one shared bank): the bank and logo of

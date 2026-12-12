@@ -174,6 +174,15 @@ The rentals team flags what needs invoicing or paying here, instead of doing it 
 
 Or do it in Sage. Then type the Sage invoice number or payment reference (if you want to) and choose **Mark invoiced** or **Mark paid**. The rentals team sees it's done, with your reference. **Done** shows what's been dealt with; **Open it again** puts one back on the list. If the rentals team changes a hire after flagging it, the amount here is brought up to date until you mark it done. Marking it invoiced by hand removes any unused draft. You only see flags for companies you can see.
 
+## Production Management
+
+PSG's production management fees and retainers to invoice, show by show. Set a show's fee up here (**Set up the fee**) or on its Budget tab, from its PM contract: one payment or several stages, each payable on a date or a milestone (fit-up, first preview, opening night…) so its date follows the show, plus the retainer per playing week if it has one.
+
+- **Stages:** a show's stage invoices usually go together. **Make the invoices** makes a draft sales invoice for each stage still to invoice, for the show's client and company, due on the stage's date, coded **4000 Production Management**. A stage with no date yet stops it: give the show its date, or type one on the stage. The show needs its client first.
+- **Retainer:** billed monthly. Each month after it starts lists its playing weeks (Monday to Sunday) with their performances. Weeks with no performances aren't charged; tick one to charge it, or untick a playing week to leave it off. **Make the invoice** makes one draft for the month, a line per week, coded **4001 Retainer Production Management**. A tour's weeks come from its venues' performance dates; otherwise from the show's performance schedule between opening and get-out.
+
+Finish and send the drafts from **Sales invoices**. Invoiced and paid then show here and on the show. Deleting or voiding a draft puts its stage or month back to invoice. Stages invoiced outside the Hub (marked by hand on the fee) count as done.
+
 ## TWS
 
 Workshop managers flag a TWS build's invoices here once the build is confirmed: staged payments (each due on its own date), one payment upfront, or one after delivery. A build's invoices come together and go out together. Press **Make the draft sales invoices** on the build to put them all in **Sales**. Each draft has one line: the build number, its name and which payment (for example **Stage payment 1 of 3 (50%)**). **Order No** is the client's PO from the quote, or the build number.

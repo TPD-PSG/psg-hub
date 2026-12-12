@@ -23,7 +23,7 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
       select: { id: true, type: true, party: true, reference: true, number: true, netAmount: true, vatAmount: true, paidAmount: true, issueDate: true, dueDate: true, createdAt: true, entityId: true, rentalHire: { select: { entityId: true } } },
     }),
     prisma.feeStage.findMany({
-      where: { paidAt: null, amount: { gt: 0 } },
+      where: { paidAt: null, amount: { gt: 0 }, OR: [{ invoiceId: null }, { invoice: { status: { in: ["draft", "void"] } } }] }, // an issued invoice counts instead (12 Dec 2026)
       select: { id: true, label: true, amount: true, dueDate: true, invoicedAt: true, productionId: true, production: { select: { name: true, entityId: true, archived: true } } },
     }),
     prisma.rentalHire.findMany({

@@ -9,6 +9,7 @@ import { BLANK_EXP, BLANK_INV, EXPENSE_STATUSES, PURCHASE_STATUSES, SALES_STATUS
 import { useExpenseDocs, useInvoiceTodos, useProdSpend } from "./financeHooks";
 import InvoiceTodoTab from "./InvoiceTodoTab";
 import RentalsFlagsTab from "./RentalsFlagsTab";
+import PmBillingTab from "./PmBillingTab";
 import TwsFlagsTab from "./TwsFlagsTab";
 import RecurringTab from "./RecurringTab";
 import { fromGbp } from "@/lib/currencyCore";
@@ -32,12 +33,12 @@ import IntercompanyTab from "./IntercompanyTab";
 import { alertDialog, promptDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
-const OWN_TABS = new Set<FinanceTab>(["summary", "sage-receipts", "todo", "rentals", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat", "bank", "statements-in", "projections"]);
+const OWN_TABS = new Set<FinanceTab>(["summary", "sage-receipts", "todo", "rentals", "pmfees", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat", "bank", "statements-in", "projections"]);
 // The tabs, grouped by which way the money goes, with checking one record against another in
 // Reconciliation (regrouped 13 Dec 2026, Toby). Tab keys (the ?tab= in links) never change.
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string; count?: "bank" | "emailed" | "payruns" | "todos" }[] }[] = [
   { label: "Summary", tabs: [{ key: "summary", label: "Summary" }, { key: "todo", label: "To-do", count: "todos" }] },
-  { label: "Money in", tabs: [{ key: "sales", label: "Sales invoices" }, { key: "rentals", label: "Rentals & Crew" }, { key: "tws", label: "TWS" }, { key: "recurring", label: "Repeating" }, { key: "owed", label: "Money owed" }, { key: "debtors", label: "Aged debtors" }] },
+  { label: "Money in", tabs: [{ key: "sales", label: "Sales invoices" }, { key: "rentals", label: "Rentals & Crew" }, { key: "pmfees", label: "Production Management" }, { key: "tws", label: "TWS" }, { key: "recurring", label: "Repeating" }, { key: "owed", label: "Money owed" }, { key: "debtors", label: "Aged debtors" }] },
   { label: "Money out", tabs: [{ key: "purchase", label: "Supplier invoices" }, { key: "emailed", label: "Emailed in", count: "emailed" }, { key: "selfbills", label: "Crew self-bills" }, { key: "payruns", label: "Payment runs", count: "payruns" }, { key: "creditors", label: "Aged creditors" }] },
   { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }] },
   { label: "Reconciliation", tabs: [{ key: "bank", label: "Bank (Wise)", count: "bank" }, { key: "statements-in", label: "Supplier statements" }, { key: "sage-receipts", label: "Payments from Sage" }, { key: "match", label: "Match to budgets" }] },
@@ -328,6 +329,8 @@ function FinancePageInner({ initial, viewOnly, startTab, projections }: { initia
 
       {/* ── RENTALS & CREW: flagged to invoice or pay (3 Dec 2026) ───────── */}
       {tab === "rentals" && <RentalsFlagsTab />}
+      {/* ── PRODUCTION MANAGEMENT: PM fee stages and retainers to invoice (12 Dec 2026) ── */}
+      {tab === "pmfees" && <PmBillingTab />}
       {tab === "tws" && <TwsFlagsTab />}
       {tab === "recurring" && <RecurringTab />}
       {tab === "vat" && <VatTab />}

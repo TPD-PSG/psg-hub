@@ -4,6 +4,7 @@ import { requireRecordAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse";
 import { prisma } from "@/lib/prisma";
 import { END_BEFORE_START, sentOr, wrongWayRound } from "@/lib/dateOrder";
+import { syncFeeStageDates } from "@/lib/pmBilling";
 
 
 export async function PUT(req: Request, {
@@ -27,6 +28,7 @@ export async function PUT(req: Request, {
       notes: body.notes || null,
     },
   });
+  await syncFeeStageDates(keyDate.productionId); // PM fee stages on this milestone follow it (12 Dec 2026)
   return NextResponse.json(keyDate);
 }
 
@@ -37,6 +39,7 @@ export async function DELETE(_: Request, {
   const { id } = await params;
   const rec = await requireRecordAccess("keyDate", id);
   if ("error" in rec) return rec.error;
-  await prisma.productionKeyDate.delete({ where: { id: Number(id) } });
+  const gone = await prisma.productionKeyDate.delete({ where: { id: Number(id) } });
+  await syncFeeStageDates(gone.productionId);
   return NextResponse.json({ ok: true });
 }

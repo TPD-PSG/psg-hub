@@ -38,7 +38,7 @@ export async function GET() {
             tourStops: { select: { loadInDate: true, startDate: true, venue: { select: { name: true } } } },
             crew: { select: { crewId: true, ...range } },
             staffAssignments: { select: { userId: true, ...range } },
-            feeStages: see.budget ? { select: { label: true, amount: true, dueDate: true, invoicedAt: true } } : false,
+            feeStages: see.budget ? { select: { label: true, amount: true, dueDate: true, invoicedAt: true, invoiceId: true } } : false,
             _count: {
               select: {
                 budgetVariations: see.budget ? { where: { status: "pending_approval" } } : false,

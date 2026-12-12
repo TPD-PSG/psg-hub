@@ -1,0 +1,130 @@
+// PM fee and retainer billing rules (12 Dec 2026, Toby), with no database so the tests can use them.
+// Fee stages are payable on a production milestone (its key date), plus or minus days; a show with no date
+// for it yet uses the date Finance typed. Retainers are a weekly amount for each playing week (Monday to
+// Sunday with at least one performance), billed monthly; Finance can charge a week with none or skip one.
+
+export const MILESTONES: { key: string; label: string }[] = [
+  { key: "pre_production", label: "Start of pre-production" },
+  { key: "first_rehearsal", label: "First rehearsal" },
+  { key: "load_in", label: "Get-in / load-in" },
+  { key: "fit_up", label: "First day of fit-up" },
+  { key: "technical_rehearsal", label: "Technical rehearsal" },
+  { key: "dress_rehearsal", label: "Dress rehearsal" },
+  { key: "preview", label: "First preview" },
+  { key: "press_night", label: "Opening / press night" },
+  { key: "performance", label: "First performance" },
+  { key: "get_out", label: "Get-out" },
+];
+export const milestoneLabel = (k: string | null | undefined) => MILESTONES.find(m => m.key === k)?.label ?? null;
+
+const DAY = 86400000;
+export const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const atNoon = (s: string) => new Date(`${s.slice(0, 10)}T12:00:00Z`);
+
+type KD = { type: string; startDate: Date | string };
+/** The production's date for a milestone: the earliest key date of that type. */
+export function milestoneDate(keyDates: KD[], milestone: string | null | undefined): string | null {
+  if (!milestone) return null;
+  const ds = keyDates.filter(k => k.type === milestone).map(k => ymd(new Date(k.startDate))).sort();
+  return ds[0] ?? null;
+}
+
+/** When a stage is due: its milestone's date plus its days, else the date typed in. */
+export function stageDue(s: { milestone?: string | null; offsetDays?: number | null; dueDate?: Date | string | null }, keyDates: KD[]): string | null {
+  const m = milestoneDate(keyDates, s.milestone);
+  if (m) return ymd(new Date(atNoon(m).getTime() + (s.offsetDays ?? 0) * DAY));
+  return s.dueDate ? ymd(new Date(s.dueDate)) : null;
+}
+
+/** The Monday of a date's week. */
+export function mondayOf(d: string): string {
+  const t = atNoon(d);
+  const back = (t.getUTCDay() + 6) % 7;
+  return ymd(new Date(t.getTime() - back * DAY));
+}
+
+/** Performance days from a weekly pattern (bit 0 = Monday) between two dates, with added and removed days. */
+export function performanceDays(weekPattern: number, matineePattern: number, overrides: { date: string; type: string }[], from: string, to: string): string[] {
+  const out: string[] = [];
+  const ov = new Map<string, string>();
+  for (const o of overrides) ov.set(`${o.date}:${o.type.startsWith("matinee") ? "m" : "e"}`, o.type);
+  for (let t = atNoon(from).getTime(); t <= atNoon(to).getTime(); t += DAY) {
+    const d = ymd(new Date(t)), bit = (new Date(t).getUTCDay() + 6) % 7;
+    const e = ov.get(`${d}:e`), m = ov.get(`${d}:m`);
+    const eve = e === "add" ? true : e === "remove" ? false : !!(weekPattern & (1 << bit));
+    const mat = m === "matinee_add" ? true : m === "matinee_remove" ? false : !!(matineePattern & (1 << bit));
+    if (eve || mat) out.push(d);
+  }
+  for (const o of overrides) if ((o.type === "add" || o.type === "matinee_add") && !out.includes(o.date)) out.push(o.date);
+  return [...new Set(out)].sort();
+}
+
+export type RunInfo = {
+  isTour: boolean;
+  startDate: Date | string | null;
+  endDate: Date | string | null;
+  keyDates: (KD & { endDate?: Date | string | null })[];
+  schedule: { weekPattern: number; matineePattern: number } | null;
+  overrides: { date: string; type: string }[];
+  tourStops: { performanceStart: Date | string | null; performanceEnd: Date | string | null }[];
+};
+
+/** The production's performance days: each tour date's run, or the weekly pattern from opening to closing. */
+export function playingDays(p: RunInfo): string[] {
+  const d = (v: Date | string | null | undefined) => (v ? ymd(new Date(v)) : null);
+  if (p.isTour) {
+    const days: string[] = [];
+    for (const s of p.tourStops) {
+      const a = d(s.performanceStart), b = d(s.performanceEnd) ?? a;
+      if (!a || !b) continue;
+      for (let t = atNoon(a).getTime(); t <= atNoon(b).getTime(); t += DAY) days.push(ymd(new Date(t)));
+    }
+    return [...new Set(days)].sort();
+  }
+  const sch = p.schedule ?? { weekPattern: 0, matineePattern: 0 };
+  const open = ["preview", "press_night", "performance"].map(k => milestoneDate(p.keyDates, k)).filter((x): x is string => !!x).sort()[0] ?? d(p.startDate);
+  const getOut = milestoneDate(p.keyDates, "get_out");
+  const perfEnds = p.keyDates.filter(k => k.type === "performance").map(k => d(k.endDate ?? k.startDate)).filter((x): x is string => !!x).sort();
+  const close = getOut ?? perfEnds[perfEnds.length - 1] ?? d(p.endDate);
+  if (!sch.weekPattern && !sch.matineePattern) return performanceDays(0, 0, p.overrides, "2000-01-01", "1999-12-31"); // added days only
+  if (!open || !close) return performanceDays(0, 0, p.overrides, "2000-01-01", "1999-12-31");
+  return performanceDays(sch.weekPattern, sch.matineePattern, p.overrides, open, close);
+}
+
+export type Week = { start: string; performances: number; charge: boolean; chosen: boolean };
+/** Every week from the first to the last performance week: charged when it has a performance, unless
+ *  Finance chose otherwise (a week with none is shown so it can be charged). */
+export function retainerWeeks(days: string[], choices: { weekStart: string; charge: boolean }[]): Week[] {
+  if (!days.length && !choices.some(c => c.charge)) return [];
+  const count = new Map<string, number>();
+  for (const x of days) { const w = mondayOf(x); count.set(w, (count.get(w) ?? 0) + 1); }
+  const starts = [...count.keys(), ...choices.filter(c => c.charge).map(c => c.weekStart)].sort();
+  const out: Week[] = [];
+  for (let t = atNoon(starts[0]).getTime(); t <= atNoon(starts[starts.length - 1]).getTime(); t += 7 * DAY) {
+    const start = ymd(new Date(t)), performances = count.get(start) ?? 0;
+    const c = choices.find(x => x.weekStart === start);
+    out.push({ start, performances, charge: c ? c.charge : performances > 0, chosen: !!c });
+  }
+  return out;
+}
+
+/** A week belongs to the month its Monday is in. Months up to and including this one are ready to bill. */
+export function retainerMonths(weeks: Week[], billed: string[], today: string): { month: string; weeks: Week[] }[] {
+  const by = new Map<string, Week[]>();
+  for (const w of weeks) { const m = w.start.slice(0, 7); by.set(m, [...(by.get(m) ?? []), w]); }
+  return [...by.entries()].filter(([m, ws]) => m <= today.slice(0, 7) && !billed.includes(m) && ws.some(w => w.charge)).map(([month, ws]) => ({ month, weeks: ws }));
+}
+
+/** A one-off payment or the default deposit/fit-up/opening split, as stages tied to milestones. */
+export function stagePreset(kind: "one" | "three", total: number): { label: string; amount: number; milestone: string | null }[] {
+  if (kind === "one") return [{ label: "Production management fee", amount: Math.round(total * 100) / 100, milestone: null }];
+  const a = [Math.round(total * 0.3), Math.round(total * 0.4)];
+  return [
+    { label: "Deposit", amount: a[0], milestone: null },
+    { label: "Fit-up", amount: a[1], milestone: "fit_up" },
+    { label: "Opening", amount: Math.round((total - a[0] - a[1]) * 100) / 100, milestone: "press_night" },
+  ];
+}
+
+export const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+export const weekName = (w: string) => new Date(`${w}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

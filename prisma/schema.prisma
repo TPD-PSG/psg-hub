@@ -258,6 +258,10 @@ model Production {
   entity                  Entity?                  @relation(fields: [entityId], references: [id], onDelete: SetNull)
   pmFee                   Float? // PM fee for this show; FeeStage rows split it into payments
   feeStages               FeeStage[]
+  // A weekly PM retainer for each playing week, billed monthly (12 Dec 2026); only some shows have one
+  retainerWeekly          Float?
+  retainerBills           RetainerBill[]
+  retainerWeeks           RetainerWeek[]
   fromOpportunity         Opportunity?             @relation("OpportunityProduction")
   job                     Job?
   builds                  Job[]                    @relation("JobForProduction")
@@ -1010,8 +1014,41 @@ model FeeStage {
   invoicedAt   DateTime?
   paidAt       DateTime?
   sortOrder    Int        @default(0)
+  // Payable on a production milestone (12 Dec 2026): a key date type (fit_up, preview, press_night…), plus or
+  // minus days; dueDate follows it, or is the date Finance typed while the production has none
+  milestone    String?
+  offsetDays   Int        @default(0)
+  // The sales invoice made for it: invoiced and paid then come from the invoice
+  invoiceId    Int?            @unique
+  invoice      CompanyInvoice? @relation("FeeStageInvoice", fields: [invoiceId], references: [id], onDelete: SetNull)
 
   @@index([productionId])
+}
+
+// A month of a production's playing-week retainer, invoiced (12 Dec 2026): weeks is a JSON list of the
+// Monday dates it covers. Deleting the draft invoice deletes this, so the month is ready again.
+model RetainerBill {
+  id           Int            @id @default(autoincrement())
+  productionId Int
+  production   Production     @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  month        String // YYYY-MM
+  weeks        String
+  invoiceId    Int            @unique
+  invoice      CompanyInvoice @relation("RetainerBillInvoice", fields: [invoiceId], references: [id], onDelete: Cascade)
+  createdAt    DateTime       @default(now())
+
+  @@index([productionId, month])
+}
+
+// Finance's choice for one playing week (12 Dec 2026): charge a week with no performances, or skip one that has
+model RetainerWeek {
+  id           Int        @id @default(autoincrement())
+  productionId Int
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  weekStart    String // the Monday, YYYY-MM-DD
+  charge       Boolean
+
+  @@unique([productionId, weekStart])
 }
 
 model BDTask {
@@ -1794,6 +1831,8 @@ model CompanyInvoice {
   bankLines           BankLine[]
   sageAdjustments     SageAdjustment[]
   lines               CompanyInvoiceLine[]
+  feeStage            FeeStage?            @relation("FeeStageInvoice") // a PM fee stage it bills (12 Dec 2026)
+  retainerBill        RetainerBill?        @relation("RetainerBillInvoice") // a month of a PM retainer it bills
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
   payments            InvoicePayment[]
   paymentRunItems     PaymentRunItem[]

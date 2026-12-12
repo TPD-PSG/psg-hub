@@ -124,7 +124,7 @@ Wise only lets the Hub read the account's activity list without a person passing
 
 **Changing figures:** click a week on a line to type a new figure (Enter or Tab moves to the next week, Esc cancels). Click a line's name to change its name, Sage code, part of the company or VAT, to delete it, or to change how it's worked out:
 - **Typed week by week** (as imported). "Set every week to" fills the whole year in one go.
-- **The same amount repeating**: every week, every month (in the week that holds the 1st), every quarter (every third month from the first) or once, from one week to another. The year runs 53 weeks, from the end of March to the start of April, so "every month" lands 13 times: both 1 Aprils fall inside it.
+- **The same amount repeating**: every week, every month (in its first week: the week whose Thursday is in that month, so a month that starts on a Friday to Sunday is paid the week after), every quarter (every third month from the first) or once, from one week to another. The year runs 53 weeks, from the end of March to the start of April, so "every month" lands 13 times: the last week is the next April's first. That last week is left out of the P&L and balance sheet, which run April to March.
 - **A percentage of other lines**, for costs that follow income: for example crewing at 94% of the crew income with the VAT taken off first (÷ 1.2). It follows when those lines change.
 
 Figures from a rule are blue and can't be typed over; switching the line back to typed keeps them so you can change them week by week. **+ Add a line** in a section adds a new one (at £0 every week).
@@ -134,6 +134,19 @@ Figures from a rule are blue and can't be typed over; switching the line back to
 **Cash at the start** is the bank balance at the start of the first week (the workbooks start at £0, so put the real figure in).
 
 **Whole group** adds up each company's newest version for a year: each company's net cash and cash at the end of each week, and the group's total, with the group's lowest point. Rental/Crew and PSG Apps are inside Production Solutions Group, so they aren't counted twice. Money between the companies isn't taken out.
+
+**P&L:** the **P&L** tab adds the weeks into months (April to March), worked out from the weekly cash and counted when paid, like the workbook. Figures are shown without VAT. It's set out by Sage code: 4xxx is sales, 5xxx and 6xxx cost of sales (giving the gross profit), and 7xxx to 9xxx overheads (giving the net profit). Lines on balance-sheet codes (purchases of equipment and vans, loans, VAT, corporation tax, dividends) aren't in the P&L; they move the balance sheet instead. A week counts in the month its Thursday falls in. For Production Solutions Group, the buttons at the top show the whole company or one part (PSG, Rental/Crew or PSG Apps) on its own lines. Hover over a Sage code to see which lines are in it.
+
+**Corporation tax** is an estimate for the whole company: 19% on profits up to £50,000, 25% over £250,000, with marginal relief between, the limits shared with associated companies (blank means the other companies in the Hub). Depreciation is added back, and with **Annual Investment Allowance** ticked, purchases come off taxable profit in full (cars don't get it). Losses aren't carried. Check it with the accountant.
+
+**Balance sheet:** the **Balance sheet** tab shows last year end and this year end. Put last year end's figures in once for the year (every version shares them): type them, or press **Load a Sage trial balance** and choose the trial balance exported from Sage as a CSV (or .xlsx). Its bank and VAT figures can also become the version's cash and VAT at the start. Reserves at the start are what's left, so the start always balances. Through the year:
+- purchases on fixed-asset codes (0xxx) add to fixed assets, less depreciation if it's switched on (straight line over the years you choose, from the month bought, plus a year's depreciation on what's held at the start)
+- loans in and repayments move the loans; VAT owed follows the VAT; corporation tax adds this year's estimate (paid next year) and comes down with corporation tax payments (Sage 2110)
+- the profit after tax adds to reserves, and dividends (3xxx lines) come off.
+
+Stock, money owed to us and money we owe carry on from the start unless you type this year end's figure; the change then goes into the P&L. A line at the bottom says whether it balances.
+
+**Download Excel** saves the version as a workbook with the weekly cash, the P&L and the balance sheet (no pay).
 
 If a staff row's NI was worked out on the rate from before April 2025, the import tells you how many: NI and pension will be worked out again on today's rates in the staff plan.
 

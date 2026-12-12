@@ -3,7 +3,7 @@ import { createRequire } from "module";
 const require = createRequire(process.cwd() + "/package.json");
 const ExcelJS = require("exceljs");
 
-// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid): a projections workbook read and matched to Sage codes by
+// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) and stage 3 (P&L, balance sheet, Excel): a projections workbook read and matched to Sage codes by
 // line name (never the workbook's old codes), saved as versions, with access for admins and the
 // Projections tick only, and pay shown only with See salaries. ZZ Example data throughout.
 const D = s => new Date(`${s}T00:00:00Z`);
@@ -90,8 +90,8 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     ok(K.quarterEnd("2026-04-06", 3) === "2026-06-30" && K.quarterEnd("2026-04-06", 1) === "2026-04-30" && K.quarterEnd("2026-12-28", 2) === "2027-02-28", "the VAT quarter a week falls in, for each set of quarters");
     const yr = K.weekDates("2026-03-30", 53);
     const monthly = K.repeatAmounts({ amount: 100, every: "month", from: 0, to: null }, yr);
-    ok(monthly.filter(Boolean).length === 13 && monthly[0] === 100 && monthly[4] === 100 && !monthly[1] && !monthly[5], "monthly lands in the week with the 1st (53 weeks hold two 1 Aprils)");
-    ok(yr.filter((_, i) => K.repeatAmounts({ amount: 1, every: "quarter", from: 1, to: null }, yr)[i]).join() === "2026-04-27,2026-07-27,2026-10-26,2027-02-01", "quarterly is every third month from the start (1 Feb 2027 is a Monday)");
+    ok(monthly.filter(Boolean).length === 13 && monthly[0] === 100 && monthly[5] === 100 && !monthly[4] && !monthly[1], "monthly lands in each month's first week (its Thursday in the month; 53 weeks hold two Aprils)");
+    ok(yr.filter((_, i) => K.repeatAmounts({ amount: 1, every: "quarter", from: 1, to: null }, yr)[i]).join() === "2026-05-04,2026-08-03,2026-11-02,2027-02-01", "quarterly is every third month from the start");
     ok(K.repeatAmounts({ amount: 5, every: "week", from: 2, to: 4 }, yr).filter(Boolean).length === 3 && K.repeatAmounts({ amount: 9, every: "year", from: 7, to: null }, yr)[7] === 9, "weekly between two weeks, and once");
     const ln = (id, section, dir, extra = {}) => ({ id, section, dir, nominalCode: "4000", vat: true, rule: "typed", ruleData: null, amounts: Array(53).fill(0), ...extra });
     const sales = ln(1, "income", "in", { amounts: [0, 1200, ...Array(51).fill(0)] });
@@ -116,6 +116,48 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       { entityId: 2, name: "B", grid: K.cashGrid({ firstWeek: "2026-04-06", weeks: 2, openingBalance: 50, openingVat: 0, vatWorked: false, vatStagger: 3 }, [ln(1, "overhead", "out", { vat: false, amounts: [5, 5] })]) },
     ]);
     ok(gg.dates.length === 3 && gg.closing.join() === "160,165,170" && gg.net.join() === "10,5,5" && gg.opening === 150, "the group adds companies up week by week, a later start joining from its first week");
+
+    // ── Stage 3: P&L and balance sheet rules, on their own ───────────────────
+    const P = await import("../lib/projectionsPL.ts");
+    ok(P.monthOfWeek("2026-03-30", "2027-03-31") === 0 && P.monthOfWeek("2026-04-27", "2027-03-31") === 0 && P.monthOfWeek("2026-05-04", "2027-03-31") === 1 && P.monthOfWeek("2027-03-29", "2027-03-31") === 11, "a week counts in its Thursday's month, kept inside April–March");
+    ok(P.weeksInYear(K.weekDates("2026-03-30", 53), "2027-03-31").length === 52 && P.weeksInYear(K.weekDates("2026-03-23", 54), "2027-03-31")[0] === 0, "the 53rd week (into April) is next year's; an early week stays in");
+    ok(P.corporationTax(40000) === 7600 && P.corporationTax(300000) === 75000 && P.corporationTax(100000) === 22750 && P.corporationTax(40000, 1) === 8725 && P.corporationTax(-5) === 0, "corporation tax: 19%, 25%, marginal relief, limits shared with associated companies, nothing on a loss");
+    ok(P.groupOf("0050") === "fixed" && P.groupOf("1100") === "debtors" && P.groupOf("1250") === "bank" && P.groupOf("2110") === "ct" && P.groupOf("2202") === "vat" && P.groupOf("2211") === "payroll" && P.groupOf("2310") === "loans" && P.groupOf("3200") === "reserves" && P.groupOf("4000") === null, "balance-sheet codes go to their accounts; 4000 and up are the P&L");
+    {
+      const W = 53, z = () => Array(W).fill(0), at = (i, v) => { const a = z(); a[i] = v; return a; };
+      const L = (id, section, dir, code, vat, amounts, extra = {}) => ({ id, section, dir, nominalCode: code, vat, rule: "typed", ruleData: null, amounts, ...extra });
+      const src = [
+        L(1, "income", "in", "4000", true, z().map((_, i) => (i % 4 === 1 ? 12000 : 0))),
+        L(2, "other_in", "in", "2300", false, at(5, 30000)),
+        L(3, "investment", "out", "0050", true, at(10, 24000)),
+        L(4, "tax", "out", "2202", false, at(6, 999)),
+        L(5, "tax", "out", "2110", false, at(40, 8000)),
+        L(6, "debt", "out", "2300", false, z(), { rule: "repeat", ruleData: JSON.stringify({ amount: 1000, every: "month", from: 8, to: null }) }),
+        L(7, "cost_of_sales", "out", "5000", false, z(), { rule: "percent", ruleData: JSON.stringify({ of: [1], pct: 40, exVat: true }) }),
+        L(8, "overhead", "out", "7100", true, z(), { rule: "repeat", ruleData: JSON.stringify({ amount: 3000, every: "quarter", from: 0, to: null }) }),
+        L(9, "overhead", "out", "3200", false, at(30, 5000)),
+      ];
+      for (const vatWorked of [true, false]) {
+        const g = K.cashGrid({ firstWeek: "2026-03-30", weeks: W, openingBalance: 15000, openingVat: 4000, vatWorked, vatStagger: 3 }, src);
+        const ls = src.map(l => { const x = g.lines.find(y => y.id === l.id); return { ...l, partEntityId: l.id === 8 ? 99 : 7, amounts: x.amounts, replaced: x.replaced }; });
+        const st = { dates: g.dates, yearEnd: "2027-03-31", entityId: 7, openingBalance: 15000, openingVat: 4000, vatWorked, vatPaid: g.vat?.total ?? 0, closingCash: g.yearEnd,
+          start: { fixed: 20000, stock: 5000, debtors: 18000, creditors: 9000, ct: 8000, loans: 10000, capital: 100 }, yearEndTyped: { stock: 7500, debtors: null, creditors: 12000 }, depYears: 4, depOpening: 5000, aia: true, associated: 1 };
+        const pl = P.profitAndLoss(ls, st), bs = P.balanceSheet(ls, st, pl);
+        ok(Math.abs(bs.check) < 0.01 && bs.equity.start === bs.net.start, `the balance sheet balances, start and year end (VAT ${vatWorked ? "worked out" : "typed"})`);
+        if (vatWorked) {
+          const r = g2 => bs.rows.find(x => x.group === g2);
+          ok(r("loans").end === 10000 + 30000 - 11000 && r("ct").end === 8000 - 8000 + pl.ct.tax && r("vat").end === g.vat.later && r("stock").end === 7500 && r("creditors").end === 12000, "loans, corporation tax, VAT owed and typed year-end figures roll on");
+          ok(pl.extras.find(e => e.label === "Change in stock").total === -2500 && pl.extras.find(e => e.label === "Change in money we owe").total === 3000 && Math.round(pl.extras.find(e => e.label === "Depreciation").total) === 9167, "stock and creditor changes and depreciation go in the P&L");
+          ok(pl.ct.taxable === Math.round((pl.netTotal + 9166.67 - 20000) * 100) / 100 || Math.abs(pl.ct.taxable - (pl.netTotal + 9166.67 - 20000)) < 0.05, "taxable profit adds depreciation back and takes purchases off (AIA)");
+          ok(pl.sections[0].total === 130000 && pl.sections[1].total === 52000 - 2500 && Math.abs(r("reserves").end - (r("reserves").start + pl.afterTax - 5000)) < 0.02, "P&L ex VAT: sales, cost of sales (less the stock rise); reserves take the profit after tax less a dividend");
+          const part = P.profitAndLoss(ls, st, 99);
+          ok(part.sections[0].total === 0 && part.sections[2].total === 12500 && part.ct === null, "a part of the company shows only its own lines, with no tax");
+        }
+      }
+      const tb = P.readTrialBalance([["Trial Balance"], ["N/C", "Name", "Debit", "Credit"], ["0050", "Motor Vehicles", "20,000.00", ""], ["0051", "MV Depreciation", "", "5000"], ["1100", "Debtors", "12000", ""], ["1200", "Bank", "8000", ""], ["2100", "Creditors", "", "6000"], ["2202", "VAT", "", "3000"], ["3000", "Shares", "", "100"], ["3200", "P&L", "", "10000"], ["4000", "Sales", "", "50000"], ["7100", "Rent", "34100", ""]]);
+      ok(tb.start.fixed === 15000 && tb.start.debtors === 12000 && tb.start.creditors === 6000 && tb.start.capital === 100 && tb.bank === 8000 && tb.vat === 3000 && tb.reserves === 25900 && tb.codes === 10, "a Sage trial balance: accounts by code, bank and VAT apart, the open year's profit into reserves");
+      ok("error" in P.readTrialBalance([["nothing", "here"]]), "a file with no codes is turned away");
+    }
 
     // ── Set up: a company sharing its bank with a Rental/Crew part ─────────
     const holder = await db.entity.create({ data: { name: "ZZ Example Projections Ltd" } });
@@ -240,6 +282,41 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     ok(gc?.versionId === cp.versionId && gc.closing.at(-1) === (await json(await a(`/api/finance/projections/versions/${cp.versionId}`))).grid.yearEnd && !gr.companies.some(c => c.entityId === rental.id), "the group uses each company's newest version (parts aren't counted twice)");
     await a(`/api/finance/projections/versions/${cp.versionId}`, { method: "DELETE" });
     await a(V, { method: "PATCH", body: JSON.stringify({ label: "V3" }) });
+
+    // ── Stage 3: P&L, balance sheet, trial balance, Excel ─────────────────────
+    let pv3 = await json(await a(V));
+    ok(pv3.pl?.all.sections[0].total === 2500 && pv3.pl.all.sections[2].total === 1375 && pv3.pl.all.netTotal === 1125 && pv3.pl.all.ct.tax === 0 && pv3.pl.all.afterTax === 1125, "the P&L: sales and costs without VAT, net profit; purchases take taxable profit below nothing, so no tax");
+    ok(pv3.pl.parts[rental.id]?.sections[0].total === 1000 && pv3.pl.parts[rental.id].netTotal === 875, "Rental/Crew's own P&L");
+    ok(Math.abs(pv3.bs.check) < 0.01 && pv3.bs.rows.find(r => r.group === "fixed").end === 7500 && pv3.bs.rows.find(r => r.group === "loans").end === 5000, "the balance sheet balances, with the van and the loan");
+    ok((await view(V, { method: "PATCH", body: JSON.stringify({ depYears: 5 }) })).status === 403, "view-only can't change the P&L settings");
+    ok((await a(V, { method: "PATCH", body: JSON.stringify({ depYears: 99 }) })).status === 400 && (await a(V, { method: "PATCH", body: JSON.stringify({ associated: -1 }) })).status === 400 && (await a(V, { method: "PATCH", body: JSON.stringify({ yearEndTyped: { stock: "lots" } }) })).status === 400, "P&L settings are checked");
+    r = await a(V, { method: "PATCH", body: JSON.stringify({ depYears: 5, aia: false, associated: 0, yearEndTyped: { stock: 2000 }, startBalances: { stock: 1500, capital: 100 } }) });
+    pv3 = await json(await a(V));
+    const dep = pv3.pl.all.extras.find(e => e.label === "Depreciation");
+    ok(r.status === 200 && dep.total === 1500 && pv3.pl.all.extras.find(e => e.label === "Change in stock").total === -500 && pv3.plSettings.startSource === "Typed in", "depreciation over 5 years, and a typed year-end stock goes through the P&L");
+    ok(pv3.pl.all.ct.taxable === 1125 + 500 && pv3.pl.all.ct.tax === Math.round(1625 * 0.19 * 100) / 100 && Math.abs(pv3.bs.check) < 0.01, "without the allowance the purchase isn't taken off; still balances");
+    r = await a(V, { method: "PATCH", body: JSON.stringify({ yearEndTyped: { stock: null } }) });
+    ok(!(await json(await a(V))).pl.all.extras.some(e => e.label === "Change in stock"), "clearing a year-end figure carries the start on again");
+    const tbCsv = "Trial Balance,,,\nN/C,Name,Debit,Credit\n0050,Vans,20000,\n1100,Debtors,5000,\n1200,Bank,7000,\n2100,Creditors,,4000\n2202,VAT,,1500\n3000,Shares,,100\n3200,\"Profit and Loss, b/f\",,26400\n";
+    const tbUp = body => a(`${V}/trial-balance`, { method: "POST", body: JSON.stringify(body) });
+    ok((await view(`${V}/trial-balance`, { method: "POST", body: JSON.stringify({ file: Buffer.from(tbCsv).toString("base64"), fileName: "tb.csv" }) })).status === 403 && (await tbUp({ file: Buffer.from("no codes here").toString("base64"), fileName: "x.csv" })).status === 400, "a trial balance: view-only can't load one; one without codes is turned away");
+    r = await tbUp({ file: Buffer.from(tbCsv).toString("base64"), fileName: "ZZ Example TB.csv", setCash: true });
+    const tbr = await json(r);
+    pv3 = await json(await a(V));
+    const rs = g2 => pv3.bs.rows.find(x => x.group === g2);
+    ok(r.status === 200 && tbr.codes === 7 && pv3.settings.openingBalance === 7000 && pv3.settings.openingVat === 1500 && pv3.plSettings.startSource.includes("ZZ Example TB.csv"), "loading a Sage trial balance sets last year end, and this version's cash and VAT at the start");
+    ok(rs("fixed").start === 20000 && rs("debtors").start === 5000 && rs("creditors").start === 4000 && rs("reserves").start === 26400 && rs("stock").start === 0 && Math.abs(pv3.bs.check) < 0.01, "the trial balance's figures are the start of the balance sheet, and it balances");
+    let x = await view(`${V}/export`);
+    const xbuf = Buffer.from(await x.arrayBuffer());
+    ok(x.status === 200 && xbuf.subarray(0, 2).toString() === "PK" && (x.headers.get("content-disposition") ?? "").includes(".xlsx"), "view-only can download the version as Excel");
+    const xwb = new ExcelJS.Workbook(); await xwb.xlsx.load(xbuf);
+    ok(xwb.worksheets.map(w => w.name).join() === "Cashflow,P&L,Balance sheet" && !JSON.stringify(xwb.getWorksheet("Cashflow").getSheetValues()).includes("31234"), "the Excel file has the cash, P&L and balance sheet, and no pay");
+    ok((await f(`${V}/export`)).status === 403, "freelancers can't download it");
+    r = await a(`${V}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ P&L copy" }) });
+    const cp3 = await json(r);
+    const c3 = await json(await a(`/api/finance/projections/versions/${cp3.versionId}`));
+    ok(c3.plSettings.depYears === 5 && c3.plSettings.aia === false && c3.plSettings.start.fixed === 20000, "Save as new version keeps the P&L settings; last year end is shared by the year");
+    await a(`/api/finance/projections/versions/${cp3.versionId}`, { method: "DELETE" });
 
     // ── A second import is the next version ──────────────────────────────────
     r = await imp(a, { apply: true, choices: { [mystery]: "skip" } });

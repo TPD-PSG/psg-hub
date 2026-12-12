@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-pl-balance-sheet",
+  "shippedAt": "2026-12-13T09:00:00Z",
+  "area": "business",
+  "title": "Projections: P&L and balance sheet",
+  "summary": "Each projection now has a monthly P&L (by Sage code, for the whole company or one part such as Rental/Crew) and a balance sheet from last year end to this, both worked out from the weekly cash. Load last year end from a Sage trial balance or type it in, switch on depreciation, type year-end stock, debtors and creditors, and see an estimate of corporation tax. Download any version as Excel. Monthly lines now land in each month's first week, so the cash and P&L agree."
+ },
+ {
   "key": "pm-fee-billing",
   "shippedAt": "2026-12-16T20:00:00Z",
   "area": "business",

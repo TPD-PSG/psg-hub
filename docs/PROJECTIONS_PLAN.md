@@ -44,8 +44,8 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 
 ## Stages
 1. **Data + import** (built + pushed 2ae0533c, 13 Dec 2026) — tables (projection, version, line, weekly amounts, notes, staff rows), Projections + See salaries ticks, workbook importer (upload .xlsx, preview, import), tests with ZZ Example data.
-2. **Projections tab: cash view** (built 13 Dec 2026) — company + year + version pickers, weekly grid grouped like the workbook, edit cells/lines, line rules (repeat, % of), opening balance, VAT quarters, group view.
-3. **P&L + balance sheet views** — monthly P&L from weeks, balance sheet year-end, export to Excel/PDF.
+2. **Projections tab: cash view** (built + pushed fc9a3afd, 13 Dec 2026) — company + year + version pickers, weekly grid grouped like the workbook, edit cells/lines, line rules (repeat, % of), opening balance, VAT quarters, group view.
+3. **P&L + balance sheet views** (built 13 Dec 2026) — monthly P&L from weeks, balance sheet year-end, export to Excel/PDF.
 4. **Staff plan** — roles, company, pay, NI, pension, start/leave months → wages/NI/pension lines; salaries hidden without the tick.
 5. **Hub figures offered** — per line, what the Hub knows for the same weeks, "Use these"; real Wise balance as opening.
 6. **Purchase tests** — saved ideas + quick test, four ways to pay, VAT back, optional depreciation, compare chart/table, lowest-point warning.
@@ -53,6 +53,13 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 
 ## Stage 2 notes (13 Dec 2026)
 - Edits change the open version; "Save as new version" copies it (lines, rules, staff, notes, settings; percentage lines re-pointed at the copy's own lines).
-- Rules: repeat (week / month = week holding the 1st / quarter = every 3rd month from the first / once) and percent of other lines (÷1.2 first for VAT-able lines when ticked). Loops refused; a line others are worked out from can't be deleted. Back to typed keeps the rule's figures.
+- Rules: repeat (week / month = first week of the month, i.e. the week whose Thursday is in it — changed in stage 3 to match the P&L / quarter = every 3rd month from the first / once) and percent of other lines (÷1.2 first for VAT-able lines when ticked). Loops refused; a line others are worked out from can't be deleted. Back to typed keeps the rule's figures.
 - VAT worked out per quarter (stagger per company/year: quarters end Mar/Jun/Sep/Dec, Jan/Apr/Jul/Oct or Feb/May/Aug/Nov), week counts in the quarter of its Monday, due end of next month + 7 days; VAT owed at the start joins the quarter running when the year begins; typed 2202 tax lines greyed out while on. VAT due after the year shown as "due after the year".
 - Group view: each bank-holding company's newest version for the year, lined up by week date.
+
+## Stage 3 notes (13 Dec 2026)
+- P&L by Sage code: 4xxx sales, 5–6xxx cost of sales, 7–9xxx overheads; codes below 4000 are balance sheet. Counted when paid, ex VAT; week → month by its Thursday; weeks after the year end (the 53rd) left out of P&L + balance sheet.
+- Balance sheet groups by code: 0xxx fixed, 1000–1099 stock, 11xx debtors, 12xx bank (moves to other assets), 13–19xx other assets, 2110 CT, 21xx creditors, 2200–2209 VAT, 2210–2299 payroll, 23–29xx loans, 30xx capital, 31xx+ reserves. Start reserves = balancing figure; cash and VAT at the start come from the version. Start figures per company-year (typed or Sage trial balance CSV/xlsx; P&L codes on the TB go to reserves).
+- Year-end stock/debtors/creditors typed → change through the P&L (posted in March). Depreciation off by default (straight line N years from month bought + a year's figure on assets held at the start). CT estimate: 19/25% + marginal relief, limits ÷ (1 + associated companies; default = other Hub companies), depreciation added back, AIA (default on) takes purchases off in full; no loss relief.
+- Monthly repeats changed to "first week of the month (its Thursday in the month)" so cash and P&L agree.
+- Excel download: Cashflow, P&L, Balance sheet sheets (no pay). PDF not built (browser print works).

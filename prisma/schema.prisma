@@ -2046,6 +2046,12 @@ model Projection {
   yearEnd   DateTime // 31 March
   createdAt DateTime            @default(now())
   vatStagger Int                @default(3) // stage 2: VAT quarters end in this month (1, 2 or 3) and every 3 months after
+  // stage 3 (13 Dec 2026): last year end's figures by account (fixed, stock, debtors, otherAssets, creditors,
+  // ct, payroll, loans, capital; typed or from a Sage trial balance), and associated companies for the
+  // corporation tax limits (null = the other companies in the Hub)
+  startBalances String          @default("{}")
+  startSource   String?
+  associated    Int?
   versions  ProjectionVersion[]
 
   @@unique([entityId, yearEnd])
@@ -2069,6 +2075,13 @@ model ProjectionVersion {
   openingBalance Float           @default(0)
   openingVat     Float           @default(0)
   vatWorked      Boolean         @default(true)
+  // stage 3 (13 Dec 2026): year-end stock / debtors / creditors typed ({} = carried on), depreciation of
+  // purchases over this many years (0 = off), a year's depreciation on assets held at the start, and whether
+  // purchases come off taxable profit in full (Annual Investment Allowance)
+  yearEndTyped   String          @default("{}")
+  depYears       Int             @default(0)
+  depOpening     Float           @default(0)
+  aia            Boolean         @default(true)
   lines        ProjectionLine[]
   staff        ProjectionStaff[]
 

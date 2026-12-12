@@ -1,5 +1,5 @@
 // Finance › Projections stage 2 (13 Dec 2026): working out a version's weekly cash, with no database.
-// Lines are typed week by week, or follow a rule: "£X every week / month / quarter / year from … to …" or
+// Lines are typed week by week, or follow a rule: "£X every week / month / quarter / once from … to …" or
 // "% of other lines (optionally ex VAT)" (the workbook's crewing cost is income ÷ 1.2 × 94%). Amounts
 // include VAT where the line is marked so. When the Hub works out VAT, each quarter's VAT (20/120 of
 // VAT-able money in, less the same of money out) is paid one month and seven days after the quarter ends,
@@ -73,8 +73,8 @@ export function checkRule(raw: { rule?: unknown; data?: unknown }, weeks: number
   return { error: "Choose how the line is worked out" };
 }
 
-/** The weeks a repeat lands in: every week; the week holding the 1st of each month (every 3rd for
- *  quarterly, counted from the first); or once, in the first week, for yearly. */
+/** The weeks a repeat lands in: every week; the first week of each month — the week whose Thursday is in
+ *  that month (every 3rd for quarterly, counted from the first); or once, in the first week, for yearly. */
 export function repeatAmounts(r: RepeatRule, dates: string[]): number[] {
   const out = dates.map(() => 0);
   const last = Math.min(r.to ?? dates.length - 1, dates.length - 1);
@@ -82,10 +82,11 @@ export function repeatAmounts(r: RepeatRule, dates: string[]): number[] {
   let monthly = 0;
   for (let i = r.from; i <= last; i++) {
     if (r.every === "week") { out[i] = r.amount; continue; }
-    const mon = utc(dates[i]);
-    const sun = new Date(mon.getTime() + 6 * DAY);
-    const hasFirst = mon.getUTCDate() === 1 || sun.getUTCMonth() !== mon.getUTCMonth();
-    if (!hasFirst) continue;
+    // the first week of a month: its Thursday is in a different month from the week before's (the same
+    // rule the P&L uses to put a week in a month, so a monthly cost is one a month in both)
+    const thu = new Date(utc(dates[i]).getTime() + 3 * DAY);
+    const before = new Date(thu.getTime() - 7 * DAY);
+    if (thu.getUTCMonth() === before.getUTCMonth()) continue;
     if (r.every === "month" || monthly % 3 === 0) out[i] = r.amount;
     monthly++;
   }

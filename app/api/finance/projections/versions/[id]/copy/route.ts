@@ -1,5 +1,5 @@
 // Finance › Projections stage 2 (13 Dec 2026): "Save as new version" — copies a version (lines, rules,
-// staff plan, notes and settings) as the year's next version, so the old one stays as it was.
+// staff plan, notes and settings, including the P&L ones) as the year's next version, so the old one stays as it was.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const nv = await tx.projectionVersion.create({
       data: {
         projectionId: v.projectionId, number, label, source: v.source, firstWeek: v.firstWeek, weeks: v.weeks, weekNotes: v.weekNotes, createdById: who.userId,
-        openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked,
+        openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked, yearEndTyped: v.yearEndTyped, depYears: v.depYears, depOpening: v.depOpening, aia: v.aia,
         staff: { create: v.staff.map(({ role, name, company, entityId, office, salary, director, months, niOverride, pensionOverride, sortOrder }) => ({ role, name, company, entityId, office, salary, director, months, niOverride, pensionOverride, sortOrder })) },
       },
     });

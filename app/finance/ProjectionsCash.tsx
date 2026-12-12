@@ -4,10 +4,12 @@
 // or be a percentage of other lines. Settings: cash at the start, VAT owed at the start, whether the Hub
 // works out each quarter's VAT (paid a month and 7 days after the quarter) and when the quarters end.
 // "Save as new version" keeps the old one as it was. GroupView adds the companies' newest versions up.
+// Stage 3 (13 Dec 2026): tabs for the monthly P&L and the balance sheet (ProjectionsAccounts.tsx), and Download Excel.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { SECTIONS, SECTION_LABELS, codeFits, type Section } from "@/lib/projectionsCore";
+import { BSView, PLView, type BS, type PL, type PLSettings } from "./ProjectionsAccounts";
 
 type Every = "week" | "month" | "quarter" | "year";
 type RuleData = { amount: number; every: Every; from: number; to: number | null } | { of: number[]; pct: number; exVat: boolean } | null;
@@ -26,6 +28,8 @@ type Version = {
   };
   staff: { id: number; role: string; name: string | null; company: string | null; director: boolean; months: boolean[]; salary: number | null }[];
   seeSalaries: boolean; canEdit: boolean;
+  pl: { all: PL; parts: Record<string, PL> }; bs: BS; plSettings: PLSettings; nominalNames: Record<string, string>;
+  yearWeeks: { count: number; left: number; lastWeek: string | null };
 };
 type Nominal = { code: string; name: string };
 
@@ -67,6 +71,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
   const [nominals, setNominals] = useState<Nominal[]>([]);
   const [editing, setEditing] = useState<{ line: Line | null; section: Section } | null>(null);
   const [cellEdit, setCellEdit] = useState<{ line: number; week: number; value: string } | null>(null);
+  const [tab, setTab] = useState<"cash" | "pl" | "bs">("cash");
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/finance/projections/versions/${id}`).catch(() => null);
@@ -143,12 +148,13 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
             <div className="text-white font-semibold">{v.company} · Year to {fmtDate(v.yearEnd)} · {v.label}{v.latest && <span className="ml-2 text-xs font-normal" style={muted}>latest</span>}</div>
             <div className="text-xs mt-1" style={muted}>{v.weeks.length} weeks from w/c {fmtDate(v.weeks[0])}{v.source ? ` · from ${v.source}` : ""} · saved {fmtDate(v.createdAt)}{v.by ? ` by ${v.by}` : ""}. Figures include VAT, as the workbook has them.</div>
           </div>
-          {edit && (
-            <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
+            <a href={`/api/finance/projections/versions/${v.id}/export`} className={`${btn} border`} style={{ ...border, ...muted }}>Download Excel</a>
+            {edit && <>
               <button type="button" onClick={() => void rename()} className={`${btn} border`} style={{ ...border, ...muted }}>Rename</button>
               <button type="button" onClick={() => void copy()} className={`${btn} text-white`} style={blue}>Save as new version</button>
-            </div>
-          )}
+            </>}
+          </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
           <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Cash at the start</div><div className="text-white text-lg font-semibold">{fmtMoney(s.openingBalance, { whole: true })}</div></div>
@@ -165,6 +171,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
           </div>
         </div>
         {low.amount < 0 && <p className="text-sm" style={{ color: red }} role="alert">Cash goes below £0: lowest {fmtMoney(low.amount, { whole: true })} in w/c {fmtDate(v.weeks[low.week])}.</p>}
+        {tab === "cash" && <>
         <div className="flex flex-wrap gap-4 items-end text-sm">
           <MoneyField label="Cash at the start" value={s.openingBalance} disabled={!edit} onSave={n => void saveSetting({ openingBalance: n })} />
           <label className="flex items-center gap-2 text-sm pb-1"><input type="checkbox" className="w-4 h-4" disabled={!edit} checked={s.vatWorked} onChange={e => void saveSetting({ vatWorked: e.target.checked })} /> Work out VAT each quarter</label>
@@ -182,9 +189,20 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
             ? "The Hub works out each quarter's VAT (a sixth of VAT-able money in, less a sixth of VAT-able money out) and pays it a month and 7 days after the quarter ends; typed VAT lines are left out so it isn't counted twice. VAT owed at the start is paid with the quarter it belongs to."
             : "VAT comes from the typed VAT lines, as in the workbook."}
         </p>
+        </>}
         {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
       </div>
 
+      <div className="flex gap-1 border-b" style={border} role="tablist" aria-label="View">
+        {([["cash", "Weekly cash"], ["pl", "P&L"], ["bs", "Balance sheet"]] as const).map(([k, t]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="px-3 py-1.5 text-sm -mb-px border-b-2"
+            style={{ borderColor: tab === k ? "var(--psg-blue)" : "transparent", color: tab === k ? "#fff" : "var(--psg-muted)" }}>{t}</button>
+        ))}
+      </div>
+      {tab === "pl" && <PLView v={v} />}
+      {tab === "bs" && <BSView v={v} onChanged={load} />}
+
+      {tab === "cash" && <>
       <div className="rounded-lg border overflow-auto max-h-[75vh]" style={card}>
         <table className="text-xs border-separate border-spacing-0">
           <thead className="sticky top-0 z-20" style={nameBg}>
@@ -275,6 +293,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
       </div>
       {edit && <p className="text-xs" style={muted}>Click a week to change it (Enter or Tab moves on, Esc cancels). Blue figures come from the line&apos;s rule: click the line&apos;s name to change it.</p>}
 
+      </>}
       {editing && <LineEditor v={v} nominals={nominals} line={editing.line} section={editing.section} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await load(); }} />}
       <StaffPlan v={v} />
     </div>
@@ -411,7 +430,7 @@ function LineEditor({ v, nominals, line, section, onClose, onDone }: { v: Versio
             </label>
             <label className="flex flex-col gap-1 text-xs" style={muted}>How often
               <select className={inp} style={inpStyle} value={every} onChange={e => setEvery(e.target.value as Every)}>
-                <option value="week">Every week</option><option value="month">Every month (the week with the 1st)</option>
+                <option value="week">Every week</option><option value="month">Every month (its first week)</option>
                 <option value="quarter">Every quarter (every 3rd month)</option><option value="year">Once</option>
               </select>
             </label>

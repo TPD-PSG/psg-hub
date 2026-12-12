@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-actuals",
+  "shippedAt": "2026-12-13T21:00:00Z",
+  "area": "business",
+  "title": "Projections: actual figures so far",
+  "summary": "Each projection version has an Actual so far tab: the real money from the Wise feed and invoice payments next to the projection for the weeks that are over, by month and Sage code, and the cash running on from the real bank balance."
+ },
+ {
   "key": "projections-pay-review",
   "shippedAt": "2026-12-13T19:30:00Z",
   "area": "business",

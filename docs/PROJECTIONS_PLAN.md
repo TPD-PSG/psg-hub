@@ -104,3 +104,7 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 
 ## Extras: pay review notes (13 Dec 2026)
 - StaffRates.reviewPct (in Projection.staffRates JSON, −50 to 100, default 0) and ProjectionStaff.reviewedSalary (migration 20261228990000_projections_pay_review). paidSalary = reviewedSalary ?? salary × (1 + review %); wages, NI and pension use it. Copy keeps reviewedSalary. Reviewed pay hidden without See salaries.
+
+## Extras: actual figures notes (13 Dec 2026)
+- lib/projectionsActualsCore.ts (pure): pastWeeks, splitByLines, actualsCompare, pastMonths, fromBank. lib/projectionsActuals.ts gathers: BankLine (GBP, the company and its parts, not ignored; coded via matched invoice lines, expense code or its own code) + InvoicePayment (payment/refund, not on credit notes) not covered by a bank line's paymentId. Bank balance: latest per company added up, taken as the start of its week.
+- GET versions/[id]/actuals (view-only allowed); "Actual so far" tab (app/finance/ProjectionsActuals.tsx). Read-only. Production expenses only count through the bank feed (they carry no company).

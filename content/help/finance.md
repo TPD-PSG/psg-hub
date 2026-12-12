@@ -170,6 +170,12 @@ Nothing changes unless you ask. Choose a line and press **Use these** to put tha
 
 If a staff row's NI was worked out on the rate from before April 2025, the import tells you how many: NI and pension are worked out again on today's rates in the staff plan.
 
+### Actual so far
+
+**Actual so far** (a tab on each version) puts the real money next to the projection for the weeks that are over, without changing anything. It shows money in, money out and net (projected, actual, difference), then the same by month and by Sage code, biggest difference first. Actual figures come from the Wise feed, each line coded by the invoice, expense or Sage code it's matched to, plus payments recorded on the company's invoices that no bank line covers (a cheque, cash, another bank). Bank lines set aside on Bank (Wise) are left out; lines not matched or coded yet count in the totals under **Not coded yet**. Like the bank, actual figures include VAT.
+
+**Cash from the real bank balance:** the latest bank balance (from the Wise feed, or typed on Cash flow) is taken as the start of its week, and the projection's weeks run on from there. The chart shows both lines, and the year end and lowest point are given from the real figure. To start the projection itself from the bank, use **What the Hub knows** under the weekly cash.
+
 ### Purchase tests
 
 **Purchase tests** (a tab on each version) shows what buying something would do to the cash, without changing the projection. Give it a name, the price before VAT, a fixed-asset Sage code (and the part of the company, for Production Solutions Group), and how it's paid:

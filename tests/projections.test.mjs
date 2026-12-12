@@ -267,6 +267,28 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(m.opening[0] === 0 && m.closing[0] === 5 && m.closing[11] === 52 && m.net[1] === m.moneyIn[1], "each month opens with its first week and closes with its last");
     }
 
+    // ── Extras: actual figures against the projection (rules) ──────────────
+    {
+      const AC = await import("../lib/projectionsActualsCore.ts");
+      const d = K.weekDates("2026-03-30", 6);
+      ok(AC.pastWeeks(d, "2026-04-15") === 2 && AC.pastWeeks(d, "2026-03-01") === 0 && AC.pastWeeks(d, "2027-01-01") === 6, "the weeks that are over: those before the week holding today");
+      const sp = AC.splitByLines(120, [{ net: 75, code: "4000" }, { net: 25, code: null }], "4900");
+      ok(sp.find(x => x.code === "4000").amount === 90 && sp.find(x => x.code === "4900").amount === 30 && AC.splitByLines(50, [], "4000")[0].amount === 50, "a payment splits across its invoice's lines by value (no code = the invoice's)");
+      const moves = [
+        { date: "2026-03-31", dir: "in", amount: 900, code: "4000", source: "payment" },
+        { date: "2026-04-08", dir: "out", amount: 300, code: "7100", source: "wise" },
+        { date: "2026-04-09", dir: "in", amount: 50, code: null, source: "wise" },
+        { date: "2026-04-14", dir: "in", amount: 9999, code: "4000", source: "wise" },
+      ];
+      const c = AC.actualsCompare(d, "2026-04-15", { moneyIn: [1000, 1000, 1000, 0, 0, 0], moneyOut: [200, 200, 200, 0, 0, 0] }, [{ dir: "in", code: "4000", amounts: [1000, 1000, 1000] }, { dir: "out", code: "7100", amounts: [200, 200, 200] }], [0, -40, 0], moves);
+      ok(c.weeks === 2 && c.totals.projIn === 2000 && c.totals.actIn === 950 && c.totals.actOut === 300 && c.week.actIn.join() === "900,50" && c.movements === 3, "past weeks only: projected and actual money in and out");
+      ok(c.rows[0].code === "4000" && c.rows[0].diff === -1100 && c.rows.find(r => r.dir === "in" && r.code === "2202")?.projected === 40 && c.unmatched.count === 1 && c.unmatched.in === 50, "by Sage code, biggest difference first; a VAT refund as money in; lines not coded yet counted apart");
+      const m = AC.pastMonths(d, c.week);
+      ok(m.length === 1 && m[0].month === "2026-04" && m[0].actIn === 950 && m[0].projIn === 2000, "weeks to months by their Thursday (30 Mar 2026 counts in April)");
+      const fb = AC.fromBank(d, [10, 10, 10, 10, 10, 10], { amount: 500, asOf: "2026-04-14" });
+      ok(fb.week === 2 && fb.closing[1] === null && fb.closing[2] === 510 && fb.yearEnd === 540 && AC.fromBank(d, [0], { amount: 1, asOf: "2025-01-01" }) === null, "the cash runs on from the real bank balance's week");
+    }
+
     // ── Set up: a company sharing its bank with a Rental/Crew part ─────────
     const holder = await db.entity.create({ data: { name: "ZZ Example Projections Ltd" } });
     const rental = await db.entity.create({ data: { name: "ZZ Example Rental/Crew", bankWithId: holder.id } });
@@ -540,6 +562,39 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok((await f(`${HV}/hub`)).status === 403, "freelancers can't see the Hub's figures");
       await a(`/api/finance/projections/versions/${hc.versionId}`, { method: "DELETE" });
       await a(HV, { method: "DELETE" });
+    }
+
+    // ── Extras: actual figures against the projection ──────────────────────
+    {
+      const DAYMS = 86400e3;
+      const now = new Date(), todayT = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+      const monday = todayT - ((new Date(todayT).getUTCDay() + 6) % 7) * DAYMS;
+      const av = await db.projectionVersion.create({ data: { projectionId: v1.projectionId, number: 91, label: "ZZ Actuals test", firstWeek: new Date(monday - 14 * DAYMS), weeks: 6, createdById: admin.id, openingBalance: 1000, vatWorked: false, weekNotes: "[]" } });
+      const AV = `/api/finance/projections/versions/${av.id}`;
+      await db.projectionLine.create({ data: { versionId: av.id, section: "income", dir: "in", nominalCode: "4000", name: "ZZ Sales", vat: false, amounts: JSON.stringify([1000, 1000, 1000, 1000, 1000, 1000]), sortOrder: 1 } });
+      await db.projectionLine.create({ data: { versionId: av.id, section: "overhead", dir: "out", nominalCode: "7100", name: "ZZ Rent", vat: false, amounts: JSON.stringify([200, 200, 200, 200, 200, 200]), sortOrder: 2 } });
+      const inv = await db.companyInvoice.create({ data: { type: "sales", description: "ZZ Example invoice", party: "ZZ Example client", entityId: holder.id, netAmount: 1000, vatAmount: 200, status: "paid", lines: { create: [{ description: "ZZ work", quantity: 1, unitPrice: 1000, nominalCode: "4000" }] } } });
+      const p1 = await db.invoicePayment.create({ data: { invoiceId: inv.id, amount: 960, paidOn: new Date(monday - 13 * DAYMS) } });
+      const p2 = await db.invoicePayment.create({ data: { invoiceId: inv.id, amount: 240, paidOn: new Date(monday - 6 * DAYMS) } });
+      const p0 = await db.invoicePayment.create({ data: { invoiceId: inv.id, amount: 500, paidOn: new Date(monday - 40 * DAYMS) } });
+      const bl = (o) => db.bankLine.create({ data: { externalId: `ZZ-actuals-${Math.random()}`, currency: "GBP", ...o } });
+      const bank = [
+        await bl({ date: new Date(monday - 6 * DAYMS), amount: 240, direction: "in", status: "matched", invoiceId: inv.id, paymentId: p2.id, entityId: holder.id }),
+        await bl({ date: new Date(monday - 5 * DAYMS), amount: 250, direction: "out", status: "coded", nominalCode: "7100", entityId: rental.id }),
+        await bl({ date: new Date(monday - 5 * DAYMS), amount: 100, direction: "in", status: "new", entityId: holder.id }),
+        await bl({ date: new Date(monday - 5 * DAYMS), amount: 999, direction: "out", status: "ignored", entityId: holder.id }),
+      ];
+      const x = await json(await view(`${AV}/actuals`));
+      const row = (dir, code) => x.rows?.find(r => r.dir === dir && r.code === code);
+      ok(x.weeks === 2 && x.totals?.projIn === 2000 && x.totals.projOut === 400 && x.totals.actIn === 1300 && x.totals.actOut === 250, "actual money so far: invoice payments and the bank feed, the company's and its parts', set-aside lines and earlier payments left out (view-only too)");
+      ok(row("in", "4000")?.actual === 1200 && row("in", "4000").diff === -800 && row("out", "7100")?.actual === 250 && row("in", null)?.actual === 100 && x.unmatched.count === 1, "by Sage code: a payment the bank feed matched counts once; unmatched lines apart");
+      ok(x.bank?.amount === 5000 && x.cash?.week === 2 && x.cash.closing[2] === 5800 && x.cash.yearEnd === 8200 && x.cash.projectedYearEnd === 1000 + 6 * 800, "the cash from the real bank balance on, against the projection's year end");
+      ok(x.months.reduce((t, m) => t + m.actIn, 0) === 1300 && x.dates.length === 2, "by month as well");
+      ok((await f(`${AV}/actuals`)).status === 403 && (await a("/api/finance/projections/versions/99999999/actuals")).status === 404, "freelancers can't; a missing version is a 404");
+      await db.bankLine.deleteMany({ where: { id: { in: bank.map(b => b.id) } } });
+      await db.invoicePayment.deleteMany({ where: { id: { in: [p0.id, p1.id, p2.id] } } });
+      await db.companyInvoice.delete({ where: { id: inv.id } });
+      await a(AV, { method: "DELETE" });
     }
 
     // ── Stage 6: purchase tests ──────────────────────────────────────────────

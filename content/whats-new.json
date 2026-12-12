@@ -1,5 +1,12 @@
 [
  {
+  "key": "expense-recharges",
+  "shippedAt": "2026-12-16T22:00:00Z",
+  "area": "business",
+  "title": "Recharge a show's expenses to the client from Finance",
+  "summary": "Finance › Money in › Expense recharges lists, show by show, the costs PSG has paid: PSG expenses from the Budget tab, haulage ticked rechargeable and approved expense claims linked to the show. Untick any to keep for later, or leave one out if PSG is paying. Make the invoice makes one draft sales invoice for the show's client, a line per cost at cost, coded 4906 with VAT. Each cost shows its invoice, so nothing is billed twice."
+ },
+ {
   "key": "projections-staff-plan",
   "shippedAt": "2026-12-13T12:00:00Z",
   "area": "business",

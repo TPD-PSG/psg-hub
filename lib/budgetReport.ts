@@ -42,6 +42,7 @@ export type ReportMovement = {
   actualCost: number | null;
   rechargeable: boolean;
   invoicedToClient?: boolean;
+  rechargeInvoiceId?: number | null; // on a Hub recharge invoice (12 Dec 2026)
   budgetLineId: number | null;
 };
 export type ReportTourStop = {

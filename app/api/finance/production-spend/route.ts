@@ -30,6 +30,7 @@ export async function GET() {
         documents: {
           select: { id: true, type: true, name: true, invoiceDate: true, invoiceAmount: true, invoiceNumber: true, issuedForPayment: true },
         },
+        rechargeInvoice: { select: { id: true, number: true, status: true, voidedAt: true } }, // a Hub recharge invoice (12 Dec 2026)
       },
     }),
     prisma.haulageMovement.findMany({
@@ -37,6 +38,7 @@ export async function GET() {
       orderBy: { departureAt: "desc" },
       include: {
         production: { select: { id: true, name: true } },
+        rechargeInvoice: { select: { id: true, number: true, status: true, voidedAt: true } }, // a Hub recharge invoice (12 Dec 2026)
       },
     }),
     prisma.productionExpense.findMany({
@@ -45,6 +47,7 @@ export async function GET() {
       include: {
         productionLink: { select: { id: true, name: true } },
         submittedByUser: { select: { id: true, name: true } },
+        rechargeInvoice: { select: { id: true, number: true, status: true, voidedAt: true } }, // a Hub recharge invoice (12 Dec 2026)
       },
     }),
   ]);

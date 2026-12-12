@@ -80,9 +80,12 @@ export type Production = { id: number; name: string };
 
 export type FinanceInitial = { invoices: Invoice[]; expenses: Expense[]; productions: Production[]; todos: unknown[] } | null;
 
-export type FinanceTab = "sales" | "purchase" | "expenses" | "todo" | "rentals" | "tws" | "prod-spend" | "match" | "emailed" | "owed" | "cashflow" | "payruns" | "selfbills" | "sage" | "debtors" | "creditors" | "pos" | "intercompany" | "recurring" | "vat" | "bank" | "statements-in" | "summary" | "sage-receipts" | "projections" | "pmfees";
+export type FinanceTab = "sales" | "purchase" | "expenses" | "todo" | "rentals" | "tws" | "prod-spend" | "match" | "emailed" | "owed" | "cashflow" | "payruns" | "selfbills" | "sage" | "debtors" | "creditors" | "pos" | "intercompany" | "recurring" | "vat" | "bank" | "statements-in" | "summary" | "sage-receipts" | "projections" | "pmfees" | "recharges";
 
 // Production Expenses (budget spend)
+// The Hub recharge invoice a cost went on (12 Dec 2026); a void one doesn't count
+export type RechargeInv = { id: number; number: string | null; status: string; voidedAt: string | null } | null;
+export const onRecharge = (x: { rechargeInvoice?: RechargeInv }) => !!x.rechargeInvoice && x.rechargeInvoice.status !== "void" && !x.rechargeInvoice.voidedAt;
 export type PSGExpense = {
   id: number;
   description: string;
@@ -93,6 +96,7 @@ export type PSGExpense = {
   issuedForPayment: boolean;
   isPSGExpense: boolean;
   invoicedToClient: boolean;
+  rechargeInvoice?: RechargeInv;
   notes: string | null;
   budgetLine: {
     id: number;
@@ -114,6 +118,7 @@ export type RechargeableMovement = {
   actualCost: number | null;
   rechargeable: boolean;
   invoicedToClient: boolean;
+  rechargeInvoice?: RechargeInv;
   notes: string | null;
   production: { id: number; name: string };
 };
@@ -130,6 +135,7 @@ export type ProdExpense = {
   reference: string | null;
   notes: string | null;
   invoicedToClient: boolean;
+  rechargeInvoice?: RechargeInv;
   productionLink: { id: number; name: string } | null;
   submittedByUser: { id: number; name: string } | null;
 };

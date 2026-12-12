@@ -478,11 +478,16 @@ model HaulageMovement {
   estimatedCost    Float?
   actualCost       Float?
   rechargeable     Boolean     @default(false)
-  invoicedToClient Boolean     @default(false)
+  invoicedToClient Boolean     @default(false) // ticked by hand: billed outside the Hub
   budgetLineId     Int?
   budgetLine       BudgetLine? @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
+  // The recharge invoice it went on (12 Dec 2026)
+  rechargeInvoiceId Int?
+  rechargeInvoice   CompanyInvoice? @relation("HaulageRecharge", fields: [rechargeInvoiceId], references: [id], onDelete: SetNull)
+
+  @@index([rechargeInvoiceId])
 }
 
 model Hotel {
@@ -1632,12 +1637,19 @@ model Expense {
   approvedDate     DateTime?
   approvalMethod   String?
   isPSGExpense     Boolean    @default(false)
-  invoicedToClient Boolean    @default(false)
+  invoicedToClient Boolean    @default(false) // ticked by hand: billed outside the Hub
   paymentMethod    String?
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
+  // Recharged to the client (12 Dec 2026): every PSG expense is, unless Finance leave it out; the sales invoice
+  // it went on (one invoice, a line per cost). Deleting or voiding the draft frees it to bill again.
+  recharge          Boolean         @default(true)
+  rechargeInvoiceId Int?
+  rechargeInvoice   CompanyInvoice? @relation("ExpenseRecharge", fields: [rechargeInvoiceId], references: [id], onDelete: SetNull)
 
   documents SpendDocument[]
+
+  @@index([rechargeInvoiceId])
 }
 
 model SpendDocument {
@@ -1839,6 +1851,9 @@ model CompanyInvoice {
   lines               CompanyInvoiceLine[]
   feeStage            FeeStage?            @relation("FeeStageInvoice") // a PM fee stage it bills (12 Dec 2026)
   retainerBill        RetainerBill?        @relation("RetainerBillInvoice") // a month of a PM retainer it bills
+  rechargedExpenses   Expense[]            @relation("ExpenseRecharge") // production expenses it recharges (12 Dec 2026)
+  rechargedHaulage    HaulageMovement[]    @relation("HaulageRecharge")
+  rechargedClaims     ProductionExpense[]  @relation("ProductionExpenseRecharge")
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
   payments            InvoicePayment[]
   paymentRunItems     PaymentRunItem[]
@@ -2187,6 +2202,12 @@ model ProductionExpense {
   paidAt            DateTime?
   sageExportId      Int?
   sageExport        SageExport?                 @relation(fields: [sageExportId], references: [id], onDelete: SetNull)
+  // Recharged to the client (12 Dec 2026): approved claims are, unless Finance leave one out; the invoice it went on
+  recharge          Boolean                     @default(true)
+  rechargeInvoiceId Int?
+  rechargeInvoice   CompanyInvoice?             @relation("ProductionExpenseRecharge", fields: [rechargeInvoiceId], references: [id], onDelete: SetNull)
+
+  @@index([rechargeInvoiceId])
 }
 
 model ProductionExpenseDocument {

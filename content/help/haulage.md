@@ -18,7 +18,7 @@ Open the production and choose **Haulage**. Each row is one movement: a truck or
 5. Describe the load in **Cargo / Description**, and add any **Notes**.
 6. Enter the **Estimated Cost (£)**, and the **Actual Cost (£)** once you have it.
 7. Pick a **Budget Line** if the cost belongs to one.
-8. Tick **Rechargeable to client** if the client is paying for it.
+8. Tick **Rechargeable to client** if the client is paying for it. Once its actual cost is in, Finance recharge it from **Finance › Expense recharges**.
 9. Click **Add Movement**.
 
 The list shows the company, route, departure and arrival, driver and vehicle, cargo, estimated and actual cost. Rechargeable movements are marked **Invoice**. Use **Edit** to change a movement, or **×** to delete it.

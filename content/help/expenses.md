@@ -49,4 +49,4 @@ Open a claim to see who submitted it, the totals and the receipts.
 
 Use the status buttons above the list (**Pending**, **Approved**, **Paid**, **Rejected**) to filter. Pending claims can also appear on the Home page, in the list of things waiting for you.
 
-Claims linked to a production also show in the **Production Expenses** tab, where finance can tick them off once they have been recharged. See [Finance](/help/finance).
+Claims linked to a production also show in the **Production Expenses** tab. Once approved, Finance recharge them to the client at cost from **Expense recharges**, unless they leave one out. See [Finance](/help/finance).

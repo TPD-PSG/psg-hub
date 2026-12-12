@@ -5,6 +5,13 @@ import { fmtDate, fmtMoney as fmt } from "@/lib/format";
 import { Fragment, useCallback } from "react";
 import type { useProdSpend } from "./financeHooks";
 import { HaulageDetailPanel, PsgExpenseDetailPanel } from "./ProdSpendDetailPanels";
+import Link from "next/link";
+import { onRecharge, type RechargeInv } from "./financeTypes";
+
+// On a Hub recharge invoice (12 Dec 2026): its number instead of the hand tick
+function RechargedLink({ inv }: { inv: NonNullable<RechargeInv> }) {
+  return <Link href={`/finance?tab=sales&q=${encodeURIComponent(inv.number ?? "")}`} className="text-xs hover:underline" style={{ color: inv.status === "paid" ? "#4ade80" : "#fbbf24" }} title="Recharged from Finance › Expense recharges">{inv.number ?? "Draft"}</Link>;
+}
 
 type Props = ReturnType<typeof useProdSpend>;
 
@@ -20,19 +27,19 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
   const filteredExpenses = psgExpenses.filter(e =>
     (prodSpendFilter.productionId === "all" || String(e.budgetLine.production.id) === prodSpendFilter.productionId) &&
     (prodSpendFilter.type === "all" || prodSpendFilter.type === "psg") &&
-    (!prodSpendFilter.uninvoicedOnly || !e.invoicedToClient) &&
+    (!prodSpendFilter.uninvoicedOnly || (!e.invoicedToClient && !onRecharge(e))) &&
     (!prodSpendFilter.search || e.description.toLowerCase().includes(prodSpendFilter.search.toLowerCase()) || (e.supplier ?? "").toLowerCase().includes(prodSpendFilter.search.toLowerCase()))
   );
   const filteredMovements = rechargeableMovements.filter(m =>
     (prodSpendFilter.productionId === "all" || String(m.production.id) === prodSpendFilter.productionId) &&
     (prodSpendFilter.type === "all" || prodSpendFilter.type === "haulage") &&
-    (!prodSpendFilter.uninvoicedOnly || !m.invoicedToClient) &&
+    (!prodSpendFilter.uninvoicedOnly || (!m.invoicedToClient && !onRecharge(m))) &&
     (!prodSpendFilter.search || m.haulageCompany.toLowerCase().includes(prodSpendFilter.search.toLowerCase()) || m.fromLocation.toLowerCase().includes(prodSpendFilter.search.toLowerCase()) || m.toLocation.toLowerCase().includes(prodSpendFilter.search.toLowerCase()))
   );
   const filteredProdExp = productionExpenses.filter(e =>
     (prodSpendFilter.productionId === "all" || String(e.productionLink?.id) === prodSpendFilter.productionId) &&
     (prodSpendFilter.type === "all" || prodSpendFilter.type === "prod-exp") &&
-    (!prodSpendFilter.uninvoicedOnly || !e.invoicedToClient) &&
+    (!prodSpendFilter.uninvoicedOnly || (!e.invoicedToClient && !onRecharge(e))) &&
     (!prodSpendFilter.search || e.description.toLowerCase().includes(prodSpendFilter.search.toLowerCase()) || (e.supplier ?? "").toLowerCase().includes(prodSpendFilter.search.toLowerCase()) || e.category.toLowerCase().includes(prodSpendFilter.search.toLowerCase()))
   );
 
@@ -74,9 +81,9 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
               prodSpendFilter.uninvoicedOnly ? "Not yet invoiced" : null,
             ].filter(Boolean).join(" · ");
             void (kind === "pdf" ? exportProductionSpendPDF : exportProductionSpendXLSX)(
-              filteredExpenses.map(e => ({ production: e.budgetLine.production.name, department: e.budgetLine.department, description: e.description, supplier: e.supplier, spent: e.spent, paymentDue: e.paymentDue, invoicedToClient: e.invoicedToClient })),
-              filteredMovements.map(m => ({ production: m.production.name, haulageCompany: m.haulageCompany, route: `${m.fromLocation} → ${m.toLocation}`, cargo: m.cargo, departureAt: m.departureAt, actualCost: m.actualCost, estimatedCost: m.estimatedCost, invoicedToClient: m.invoicedToClient })),
-              filteredProdExp.map(e => ({ production: e.productionLink?.name ?? "—", category: e.category, description: e.description, supplier: e.supplier, submittedBy: e.submittedByUser?.name ?? null, date: e.date, netAmount: e.netAmount, vatAmount: e.vatAmount, status: e.status, invoicedToClient: e.invoicedToClient })),
+              filteredExpenses.map(e => ({ production: e.budgetLine.production.name, department: e.budgetLine.department, description: e.description, supplier: e.supplier, spent: e.spent, paymentDue: e.paymentDue, invoicedToClient: e.invoicedToClient || onRecharge(e) })),
+              filteredMovements.map(m => ({ production: m.production.name, haulageCompany: m.haulageCompany, route: `${m.fromLocation} → ${m.toLocation}`, cargo: m.cargo, departureAt: m.departureAt, actualCost: m.actualCost, estimatedCost: m.estimatedCost, invoicedToClient: m.invoicedToClient || onRecharge(m) })),
+              filteredProdExp.map(e => ({ production: e.productionLink?.name ?? "—", category: e.category, description: e.description, supplier: e.supplier, submittedBy: e.submittedByUser?.name ?? null, date: e.date, netAmount: e.netAmount, vatAmount: e.vatAmount, status: e.status, invoicedToClient: e.invoicedToClient || onRecharge(e) })),
               filterLabel || "All",
             );
           },
@@ -123,6 +130,7 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                         : <span className="text-xs" style={{ color: "var(--psg-muted)" }}>No</span>}
                     </td>
                     <td className="px-4 py-3 text-center">
+                      {onRecharge(e) ? <RechargedLink inv={e.rechargeInvoice!} /> : (
                       <input
                         type="checkbox"
                         checked={e.invoicedToClient}
@@ -134,6 +142,7 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                         className="w-4 h-4 cursor-pointer accent-blue-500"
                         title={e.invoicedToClient ? "Invoiced to client" : "Not yet invoiced"}
                       />
+                      )}
                     </td>
                   </tr>
                   {open && <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={9} className="px-4 pb-4 pt-1"><PsgExpenseDetailPanel inline selectedPsgExpense={e} setSelectedPsgExpense={setSelectedPsgExpense} /></td></tr>}
@@ -180,6 +189,7 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                     <td className="px-4 py-3 text-right text-xs" style={{ color: "var(--psg-muted)" }}>{m.estimatedCost != null ? fmt(m.estimatedCost) : "—"}</td>
                     <td className="px-4 py-3 text-right font-medium text-white">{m.actualCost != null ? fmt(m.actualCost) : "—"}</td>
                     <td className="px-4 py-3 text-center">
+                      {onRecharge(m) ? <RechargedLink inv={m.rechargeInvoice!} /> : (
                       <input
                         type="checkbox"
                         checked={m.invoicedToClient}
@@ -191,6 +201,7 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                         className="w-4 h-4 cursor-pointer accent-blue-500"
                         title={m.invoicedToClient ? "Invoiced to client" : "Not yet invoiced"}
                       />
+                      )}
                     </td>
                   </tr>
                   {open && <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={8} className="px-4 pb-4 pt-1"><HaulageDetailPanel inline selectedHaulage={m} setSelectedHaulage={setSelectedHaulage} /></td></tr>}
@@ -248,6 +259,7 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                       </span>
                     </td>
                     <td className="px-4 py-3 text-center">
+                      {onRecharge(e) ? <RechargedLink inv={e.rechargeInvoice!} /> : (
                       <input
                         type="checkbox"
                         checked={e.invoicedToClient}
@@ -259,6 +271,7 @@ export default function ProdSpendTab({ psgExpenses, setPsgExpenses, rechargeable
                         className="w-4 h-4 cursor-pointer accent-blue-500"
                         title={e.invoicedToClient ? "Invoiced to client" : "Not yet invoiced"}
                       />
+                      )}
                     </td>
                   </tr>
                 ))}

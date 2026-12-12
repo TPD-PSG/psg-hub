@@ -14,7 +14,7 @@ Finance opens on **Summary**: what clients owe us (and how much is overdue), sup
 The tabs are in six groups, by which way the money goes:
 
 - **Summary:** **Summary** and **To-do** (invoices to raise).
-- **Money in:** **Sales invoices**, **Rentals & Crew**, **TWS**, **Repeating**, **Money owed** and **Aged debtors**.
+- **Money in:** **Sales invoices**, **Rentals & Crew**, **Production Management**, **Expense recharges**, **TWS**, **Repeating**, **Money owed** and **Aged debtors**.
 - **Money out:** **Supplier invoices**, **Emailed in**, **Crew self-bills**, **Payment runs** and **Aged creditors**.
 - **Spending:** **Purchase orders**, **Expenses** and **Production expenses**. Expenses has its own guide: [Expenses](/help/expenses), and so do [Purchase orders](/help/purchase-orders).
 - **Reconciliation** (checking one record against another): **Bank (Wise)**, **Supplier statements**, **Payments from Sage** and **Match to budgets**.
@@ -208,6 +208,20 @@ PSG's production management fees and retainers to invoice, show by show. Set a s
 
 Finish and send the drafts from **Sales invoices**. Invoiced and paid then show here and on the show. Deleting or voiding a draft puts its stage or month back to invoice. Stages invoiced outside the Hub (marked by hand on the fee) count as done.
 
+## Expense recharges
+
+Costs PSG has paid on a show, to recharge to the client at cost (no markup), show by show:
+
+- **PSG expenses** from the show's Budget tab, at what's been spent. One that's only committed waits until money is spent.
+- **Haulage** ticked **Rechargeable to client**, at its actual cost. One with only an estimate waits for the actual cost.
+- **Expense claims** linked to the show, at their net amount, once approved (or paid).
+
+Every cost is recharged unless you leave it out. All the ready costs are ticked: untick one to keep it for a later invoice, or press **Don't recharge** if PSG is paying for it (**Recharge after all** puts it back; for haulage it unticks **Rechargeable to client**, so tick that again on the movement). Costs that aren't ready yet show why.
+
+Press **Make the invoice** whenever you're ready. It makes one draft sales invoice for the show's client and company, a line per cost (date, what it was, supplier), coded **4906 Rechargable Expenses** with VAT at 20%. You can change a line's code on the draft. The show needs its client first. Finish and send it from **Sales invoices**.
+
+Each cost is linked to its invoice, so it can't be billed twice; the invoice number shows against it here and in **Production expenses**. Deleting or voiding the draft puts its costs back. Costs ticked **Invoiced** in Production expenses before (billed outside the Hub) count as done.
+
 ## TWS
 
 Workshop managers flag a TWS build's invoices here once the build is confirmed: staged payments (each due on its own date), one payment upfront, or one after delivery. A build's invoices come together and go out together. Press **Make the draft sales invoices** on the build to put them all in **Sales**. Each draft has one line: the build number, its name and which payment (for example **Stage payment 1 of 3 (50%)**). **Order No** is the client's PO from the quote, or the build number.
@@ -254,6 +268,6 @@ This tab gathers spend on productions that may need recharging to the client:
 - **Rechargeable Haulage**: haulage movements marked rechargeable, with estimated and actual cost.
 - **Production Expenses**: expense claims linked to a production.
 
-Filter by production, type or a search word. Tick **Not yet invoiced** to see only what still needs billing. Tick the **Invoiced** box on a row once it has gone on a client invoice.
+Filter by production, type or a search word. Tick **Not yet invoiced** to see only what still needs billing. To bill them, use **Money in › Expense recharges**: costs recharged there show their invoice number instead of the **Invoiced** box. Tick the box only for something billed outside the Hub.
 
 Click a PSG expense or haulage row for its details and a link back to the production's budget or logistics. Use the export menu to download the filtered list as a PDF or Excel file.

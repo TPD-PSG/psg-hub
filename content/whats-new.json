@@ -1,5 +1,12 @@
 [
  {
+  "key": "wise-money-out",
+  "shippedAt": "2026-12-16T13:00:00Z",
+  "area": "business",
+  "title": "Wise: money out, and matching by itself",
+  "summary": "Reconciliation › Bank (Wise) now has money out as well as money in. The Hub matches whatever it's sure of by itself: payments in to invoices, transfers out to supplier invoices (ticking off ones already paid through a payment run), card spend to expenses, and payees you've coded before. Each shows as Matched automatically, with Undo. What's left waits for you: match it, or Code it… with a nominal code and VAT for direct debits, fees and anything with no invoice, and add a receipt. Coded payments go to Sage as bank payments and count in the VAT summary."
+ },
+ {
   "key": "finance-regrouped",
   "shippedAt": "2026-12-16T12:00:00Z",
   "area": "business",

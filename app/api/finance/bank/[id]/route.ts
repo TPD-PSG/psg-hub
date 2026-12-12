@@ -1,61 +1,54 @@
-// One line of money in from Wise (13 Dec 2026). PUT { action: "match", invoiceId } records it as a payment
-// on that invoice (it goes to Sage in the next export, like any payment); "ignore" sets it aside (not a
-// client payment); "undo" puts it back as new (taking the payment off, if it hasn't gone to Sage).
+// One Wise line (13 Dec 2026). PUT actions:
+//  money in:  { action: "match", invoiceId | invoiceNumber } records it on a sales invoice
+//  money out: { action: "match", invoiceId } pays (or ticks off) a supplier invoice; { action: "expense", expenseId }
+//             matches card spend to an expense; { action: "code", nominalCode, tax, vat?, details?, remember? }
+//             codes it straight to the books (direct debits, fees, anything with no invoice)
+//  either:    "ignore" sets it aside; "undo" puts it back (taking off what matching did, if not in Sage yet)
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceEditor } from "@/lib/emailedInvoices";
-import { settle } from "@/lib/salesInvoices";
-import { logInvoice } from "@/lib/invoiceHistory";
-import { closedBlock } from "@/lib/financeLock";
+import { codeLine, matchBill, matchExpense, matchIn, undoLine, type Done } from "@/lib/bankMatch";
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
+const reply = (d: Done) => "ok" in d ? NextResponse.json(d) : NextResponse.json({ error: d.error }, { status: d.status });
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const who = await requireFinanceEditor();
-  if ("error" in who) return who.error;
+  const w = await requireFinanceEditor();
+  if ("error" in w) return w.error;
+  const who = { userId: w.userId, admin: w.admin };
   const id = Number((await params).id);
   const line = Number.isInteger(id) && id > 0 ? await prisma.bankLine.findUnique({ where: { id } }) : null;
   if (!line) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const b = await req.json().catch(() => ({})) as { action?: string; invoiceId?: unknown; invoiceNumber?: unknown };
+  const b = await req.json().catch(() => ({})) as { action?: string; invoiceId?: unknown; invoiceNumber?: unknown; expenseId?: unknown; nominalCode?: unknown; tax?: unknown; vat?: unknown; details?: unknown; remember?: unknown };
 
   if (b.action === "ignore") {
     if (line.status !== "new") return NextResponse.json({ error: "It's already been dealt with" }, { status: 409 });
-    await prisma.bankLine.update({ where: { id }, data: { status: "ignored", byId: who.userId, doneAt: new Date() } });
+    await prisma.bankLine.update({ where: { id }, data: { status: "ignored", byId: who.userId, doneAt: new Date(), auto: false } });
     return NextResponse.json({ ok: true });
   }
-  if (b.action === "undo") {
-    if (line.status === "new") return NextResponse.json({ ok: true });
-    if (line.paymentId) {
-      const p = await prisma.invoicePayment.findUnique({ where: { id: line.paymentId }, select: { id: true, invoiceId: true, amount: true, sageExportId: true } });
-      if (p?.sageExportId) return NextResponse.json({ error: "That payment has gone to Sage: take it off on the invoice instead (it asks why)" }, { status: 409 });
-      if (p) {
-        await prisma.invoicePayment.delete({ where: { id: p.id } });
-        await settle(p.invoiceId);
-        await logInvoice(p.invoiceId, "payment_removed", who.userId, { detail: `Took off the payment of £${p.amount.toFixed(2)} from Wise (matched by mistake)` });
-      }
-    }
-    await prisma.bankLine.update({ where: { id }, data: { status: "new", invoiceId: null, paymentId: null, byId: null, doneAt: null } });
-    return NextResponse.json({ ok: true });
+  if (b.action === "undo") return reply(await undoLine(line, who));
+  if (b.action === "code") return reply(await codeLine(line, { nominalCode: b.nominalCode, tax: b.tax, vat: b.vat, details: b.details, remember: b.remember === true }, who));
+  if (b.action === "expense") {
+    if (line.direction !== "out") return NextResponse.json({ error: "Only money out matches an expense" }, { status: 400 });
+    return reply(await matchExpense(line, Number(b.expenseId), who));
   }
   if (b.action !== "match") return NextResponse.json({ error: "Unknown action" }, { status: 400 });
-  if (line.status !== "new") return NextResponse.json({ error: "It's already been dealt with" }, { status: 409 });
-  if (line.currency !== "GBP") return NextResponse.json({ error: `It's in ${line.currency}: record it on the invoice by hand, in pounds` }, { status: 400 });
-  const sel = { id: true, type: true, kind: true, status: true, number: true, netAmount: true, vatAmount: true, paidAmount: true } as const;
-  // By id (a suggestion), or by the number Finance typed
   const typed = typeof b.invoiceNumber === "string" ? b.invoiceNumber.trim() : "";
-  const inv = Number(b.invoiceId) > 0 ? await prisma.companyInvoice.findUnique({ where: { id: Number(b.invoiceId) }, select: sel })
-    : typed ? await prisma.companyInvoice.findFirst({ where: { type: "sales", kind: "invoice", number: typed }, select: sel }) : null;
-  if (!inv && typed) return NextResponse.json({ error: `No sales invoice numbered ${typed}` }, { status: 404 });
-  if (!inv || inv.type !== "sales" || inv.kind === "credit" || !inv.number) return NextResponse.json({ error: "Pick a numbered sales invoice" }, { status: 400 });
-  if (inv.status === "void") return NextResponse.json({ error: "That invoice is void" }, { status: 409 });
-  const left = r2(inv.netAmount + inv.vatAmount - inv.paidAmount);
-  if (line.amount > left + 0.005) return NextResponse.json({ error: `That's £${line.amount.toFixed(2)} but only £${left.toFixed(2)} is left on ${inv.number}: record it on the invoices by hand` }, { status: 400 });
-  const lock = await closedBlock([line.date], who.admin);
-  if (lock.error) return lock.error;
-  const note = `Wise${line.counterparty ? `: ${line.counterparty}` : ""}${line.reference ? ` (${line.reference})` : ""}`.slice(0, 300);
-  const pay = await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount: line.amount, paidOn: line.date, method: "bank", note, byId: who.userId } });
-  await prisma.bankLine.update({ where: { id }, data: { status: "matched", invoiceId: inv.id, paymentId: pay.id, byId: who.userId, doneAt: new Date() } });
-  await settle(inv.id);
-  await logInvoice(inv.id, "payment", who.userId, { detail: `Payment of £${line.amount.toFixed(2)} on ${line.date.toISOString().slice(0, 10)} matched from Wise${line.counterparty ? ` (${line.counterparty})` : ""}` });
-  return NextResponse.json({ ok: true, paymentId: pay.id });
+  if (line.direction === "out") {
+    // By id (a suggestion), or the supplier's invoice number Finance typed
+    let invId = Number(b.invoiceId);
+    if (!(invId > 0) && typed) {
+      const hits = await prisma.companyInvoice.findMany({ where: { type: "purchase", kind: "invoice", reference: typed, status: { not: "void" } }, select: { id: true }, take: 2 });
+      if (!hits.length) return NextResponse.json({ error: `No supplier invoice with the number ${typed}` }, { status: 404 });
+      if (hits.length > 1) return NextResponse.json({ error: `More than one supplier invoice is numbered ${typed}: pick it from the suggestions or match it on the invoice` }, { status: 409 });
+      invId = hits[0].id;
+    }
+    return reply(await matchBill(line, invId, who));
+  }
+  let invId = Number(b.invoiceId);
+  if (!(invId > 0) && typed) {
+    const inv = await prisma.companyInvoice.findFirst({ where: { type: "sales", kind: "invoice", number: typed }, select: { id: true } });
+    if (!inv) return NextResponse.json({ error: `No sales invoice numbered ${typed}` }, { status: 404 });
+    invId = inv.id;
+  }
+  return reply(await matchIn(line, invId, who));
 }

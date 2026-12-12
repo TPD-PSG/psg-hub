@@ -51,10 +51,10 @@ export default () => run("wise-feed", async ({ db, users, login, results }) => {
       : res(200, { cursor: "c2", activities: [{ id: "a", type: "TRANSFER", title: "ZZ One", primaryAmount: "<positive>+ 100 GBP</positive>", status: "COMPLETED", createdOn: "2026-12-10T09:00:00Z" }, { id: "x", type: "CARD_PAYMENT", title: "ZZ Café", primaryAmount: "3 GBP", status: "COMPLETED" }] }))
     : res(404, {});
   const act = await wiseActivitiesIn(new Date("2026-12-01"), new Date("2026-12-12"), { token: "zz-token", privateKey: null, fetch: actFetch });
-  ok(act.txs.length === 2 && act.count.seen === 3 && act.txs[0].externalId === "ACT-a", "the activity list is read page by page, money in kept, with a count of what Wise listed");
+  ok(act.txs.length === 3 && act.count.seen === 3 && act.txs[0].externalId === "ACT-a" && act.txs.filter(t => t.direction === "out").length === 1, "the activity list is read page by page, money in and out kept, with a count of what Wise listed");
   // A Wise statement CSV
   const csv = wiseCsvLines(parseCsv("TransferWise ID,Date,Amount,Currency,Description,Payment Reference,Payer Name\nTRANSFER-1,10-12-2026,1500.00,GBP,Received money,INV 3140,ZZ Example Theatre Ltd\nCARD-2,11-12-2026,-12.00,GBP,Card,,\n"));
-  ok(Array.isArray(csv) && csv.length === 1 && csv[0].reference === "INV 3140" && csv[0].date.getUTCDate() === 10, "a Wise statement CSV gives money in with the reference and payer");
+  ok(Array.isArray(csv) && csv.length === 2 && csv[0].direction === "in" && csv[0].reference === "INV 3140" && csv[0].date.getUTCDate() === 10 && csv[1].direction === "out" && csv[1].amount === 12, "a Wise statement CSV gives money in with the reference and payer, and money out");
   ok("error" in wiseCsvLines(parseCsv("a,b\n1,2\n")), "a file that isn't a Wise statement says so");
   // A refusal says which step and Wise's own reason
   const refuse = async (url, init) => url.includes("/balance-statements/")

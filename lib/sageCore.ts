@@ -29,7 +29,7 @@ export const sageDate = (d: Date | string) => {
 /** Standard rate (T1) when there's VAT, zero rate (T0) when there isn't. */
 export const taxCodeFor = (vat: number, s: SageSettings) => (Math.abs(vat) >= 0.005 ? s.standardTax : s.zeroTax);
 
-export type SageRow = { type: "SI" | "SC" | "PI" | "PC" | "SR" | "PP" | "BP"; account: string; nominal: string; date: Date | string; reference: string; details: string; net: number; taxCode: string; tax: number; extra?: string };
+export type SageRow = { type: "SI" | "SC" | "PI" | "PC" | "SR" | "PP" | "BP" | "BR"; account: string; nominal: string; date: Date | string; reference: string; details: string; net: number; taxCode: string; tax: number; extra?: string };
 
 /**
  * An invoice or credit note, split into one row per nominal code and VAT rate when its lines differ.
@@ -74,6 +74,13 @@ export const expenseRow = (e: { id: number; date: Date | string; details: string
   net: r2(Math.abs(e.net)), taxCode: taxCodeFor(e.vat, s), tax: r2(Math.abs(e.vat)),
 });
 
+/** A Wise line coded straight to the books (13 Dec 2026): money out a bank payment (BP), money in a bank
+ *  receipt (BR), with the VAT choice Finance made. */
+export const bankLineRow = (l: { id: number; direction: string; date: Date | string; details: string; amount: number; vat: number; nominal: string; tax: string }, s: SageSettings): SageRow => ({
+  type: l.direction === "in" ? "BR" : "BP", account: s.bankNominal, nominal: l.nominal, date: l.date, reference: `WISE${l.id}`, details: l.details.slice(0, 60),
+  net: r2(Math.abs(l.amount - l.vat)), taxCode: l.tax === "standard" ? s.standardTax : l.tax === "zero" ? s.zeroTax : l.tax === "exempt" ? "T2" : s.noVatTax, tax: r2(Math.abs(l.vat)),
+});
+
 /** A payment in (SR) or out (PP), to or from the bank, outside the scope of VAT. */
 export const paymentRow = (p: { type: "sales" | "purchase"; account: string; date: Date | string; reference: string; amount: number; method?: string | null }, s: SageSettings): SageRow => ({
   type: p.type === "sales" ? "SR" : "PP", account: p.account, nominal: s.bankNominal, date: p.date, reference: p.reference,
@@ -83,7 +90,7 @@ export const paymentRow = (p: { type: "sales" | "purchase"; account: string; dat
 
 /** The file Sage imports: invoices and credits first, then payments, so each payment has its invoice. */
 export function sageCsv(rows: SageRow[], s: SageSettings, user = "") {
-  const order = { SI: 0, SC: 1, PI: 2, PC: 3, SR: 4, PP: 5, BP: 6 };
+  const order = { SI: 0, SC: 1, PI: 2, PC: 3, SR: 4, PP: 5, BP: 6, BR: 7 };
   const sorted = [...rows].sort((a, b) => order[a.type] - order[b.type] || new Date(a.date).getTime() - new Date(b.date).getTime());
   return toCsv(SAGE_HEADER, sorted.map(r => [
     r.type, r.account, r.nominal, s.department, sageDate(r.date), r.reference.slice(0, 30), r.details.replace(/\s+/g, " ").slice(0, 60),

@@ -7,7 +7,7 @@ import { sign } from "crypto";
 
 export const WISE_API = "https://api.wise.com";
 type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; headers: { get(n: string): string | null }; json(): Promise<unknown>; text(): Promise<string> }>;
-export type WiseTx = { externalId: string; currency: string; date: Date; amount: number; counterparty: string | null; reference: string | null; description: string | null };
+export type WiseTx = { externalId: string; currency: string; date: Date; amount: number; counterparty: string | null; reference: string | null; description: string | null; direction?: "in" | "out"; kind?: string | null };
 
 /** A GET to Wise, signing the one-time token if it asks. */
 export async function wiseGet(path: string, o: { token: string; privateKey: string | null; fetch: Fetch; base?: string }): Promise<unknown> {
@@ -71,9 +71,42 @@ export type ActivityCount = { seen: number; types: Record<string, number> };
 
 const plain = (s: string | undefined) => (s ?? "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
 
+// Moving money between our own Wise balances isn't money in or out
+const OWN_MOVES = new Set(["INTERBALANCE", "AUTO_CONVERSION"]);
+const OUT_TYPES = new Set(["CARD_PAYMENT", "CASH_WITHDRAWAL", "DIRECT_DEBIT_TRANSACTION", "BALANCE_ASSET_FEE", "BALANCE_HOLD_FEE", "CARD_ORDER", "BANK_DETAILS_ORDER", "SCHEDULED_SEND_ORDER", "BATCH_TRANSFER", "CLAIMABLE_SEND_ORDER", "INCORPORATION_ORDER", "PREFUNDING_TRANSFER"]);
+/** What sort of money out an activity is. */
+export function kindOf(type: string): string {
+  if (type === "CARD_PAYMENT" || type === "CASH_WITHDRAWAL" || type === "CARD_CHECK") return "card";
+  if (type === "DIRECT_DEBIT_TRANSACTION") return "direct_debit";
+  if (/FEE|_ORDER$/.test(type) && type !== "SCHEDULED_SEND_ORDER" && type !== "CLAIMABLE_SEND_ORDER") return "fee";
+  if (/TRANSFER|SEND_ORDER/.test(type)) return "transfer";
+  return "other";
+}
+
+/** One activity → money in or out, or null. In: marked + or <positive>, or a deposit with no sign.
+ *  Out: marked − or <negative>, or a kind that only goes out (card, direct debit, fee) with no + sign.
+ *  Completed only; pounds and euros only; moves between our own balances left out. */
+export function activityLine(a: Activity, currencies = ["GBP", "EUR"]): WiseTx | null {
+  if (OWN_MOVES.has(a.type)) return null;
+  const inn = activityIn(a, currencies);
+  if (inn) return { ...inn, direction: "in" };
+  if (a.status && a.status !== "COMPLETED") return null;
+  const raw = a.primaryAmount ?? "";
+  const m = plain(raw).replace(/\u2212/g, "-").match(/([+-])?\s*([A-Z]{3})?\s*([+-])?\s*([\d,]+(?:\.\d+)?)\s*([A-Z]{3})?/);
+  if (!m) return null;
+  const sign = m[1] || m[3] || "";
+  const currency = (m[5] || m[2] || "").toUpperCase();
+  const amount = Math.round(Number(m[4].replace(/,/g, "")) * 100) / 100;
+  const out = sign === "-" || /<negative>/i.test(raw) || (sign !== "+" && OUT_TYPES.has(a.type)) || (sign !== "+" && a.type === "TRANSFER" && !/<positive>/i.test(raw)); // a transfer that isn't marked as in
+  if (!out || !(amount > 0) || !currencies.includes(currency)) return null;
+  return { externalId: `ACT-${a.id}`, currency, date: new Date(a.createdOn ?? Date.now()), amount,
+    counterparty: plain(a.title) || null, reference: null, description: plain(a.description) || null, direction: "out", kind: kindOf(a.type) };
+}
+
 /** One activity → money in, or null. Money in: an amount marked + or <positive>, or a deposit with no
  *  minus sign; completed only; pounds and euros only. */
 export function activityIn(a: Activity, currencies = ["GBP", "EUR"]): WiseTx | null {
+  if (OWN_MOVES.has(a.type)) return null;
   if (a.status && a.status !== "COMPLETED") return null;
   const raw = a.primaryAmount ?? "";
   const m = plain(raw).replace(/\u2212/g, "-").match(/([+-])?\s*([A-Z]{3})?\s*([+-])?\s*([\d,]+(?:\.\d+)?)\s*([A-Z]{3})?/);
@@ -89,7 +122,7 @@ export function activityIn(a: Activity, currencies = ["GBP", "EUR"]): WiseTx | n
     counterparty: plain(a.title) || null, reference: null, description: plain(a.description) || null };
 }
 
-/** Money in on the business account's activity list between two times, with a count of what Wise listed. */
+/** Money in and out on the business account's activity list between two times, with a count of what Wise listed. */
 export async function wiseActivitiesIn(from: Date, to: Date, o: { token: string; privateKey: string | null; fetch: Fetch; base?: string; profileId?: number }): Promise<{ txs: WiseTx[]; count: ActivityCount }> {
   let profileId = o.profileId;
   if (!profileId) {
@@ -106,7 +139,7 @@ export async function wiseActivitiesIn(from: Date, to: Date, o: { token: string;
     for (const a of r.activities ?? []) {
       count.seen++;
       count.types[a.type] = (count.types[a.type] ?? 0) + 1;
-      const t = activityIn(a);
+      const t = activityLine(a);
       if (t) txs.push(t);
     }
     cursor = r.cursor ?? null;
@@ -115,22 +148,28 @@ export async function wiseActivitiesIn(from: Date, to: Date, o: { token: string;
   return { txs, count };
 }
 
-/** Lines from a Wise statement CSV (downloaded from Wise › Statements). Money in only. */
+/** Lines from a Wise statement CSV (downloaded from Wise › Statements): money in and out. */
 export function wiseCsvLines(rows: string[][]): WiseTx[] | { error: string } {
   if (rows.length < 2) return { error: "No rows in that file" };
   const h = rows[0].map(x => x.toLowerCase().replace(/[^a-z]/g, ""));
   const col = (...names: string[]) => { for (const n of names) { const i = h.indexOf(n); if (i >= 0) return i; } return -1; };
   const id = col("transferwiseid", "id", "transactionid"), date = col("date", "createdon", "datetime"), amount = col("amount"), currency = col("currency");
-  const payer = col("payername", "from", "sendername"), ref = col("paymentreference", "reference"), desc = col("description", "details");
+  const payer = col("payername", "from", "sendername"), payee = col("payeename", "to", "recipientname"), merchant = col("merchant"), ref = col("paymentreference", "reference"), desc = col("description", "details");
+  const ttype = col("transactiondetailstype", "transactiontype", "type");
+  const csvKind = (t: string) => { const x = t.toUpperCase(); return /CARD/.test(x) ? "card" : /DIRECT_?DEBIT/.test(x) ? "direct_debit" : /FEE|CHARGE/.test(x) ? "fee" : /TRANSFER/.test(x) ? "transfer" : "other"; };
+  const cell = (r: string[], i: number) => i >= 0 ? (r[i] ?? "").trim() || null : null;
   if (id < 0 || date < 0 || amount < 0 || currency < 0) return { error: "That doesn't look like a Wise statement CSV (it needs the ID, Date, Amount and Currency columns)" };
   const dateOf = (s: string) => { const t = s.trim(); const m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); return m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1], 12)) : new Date(t); };
   const out: WiseTx[] = [];
   for (const r of rows.slice(1)) {
     const amt = Number((r[amount] ?? "").replace(/[,\s£€$]/g, ""));
     const d = dateOf(r[date] ?? "");
-    if (!(amt > 0) || !r[id]?.trim() || isNaN(d.getTime())) continue;
-    out.push({ externalId: r[id].trim(), currency: (r[currency] ?? "").trim().toUpperCase(), date: d, amount: Math.round(amt * 100) / 100,
-      counterparty: payer >= 0 ? (r[payer] ?? "").trim() || null : null, reference: ref >= 0 ? (r[ref] ?? "").trim() || null : null, description: desc >= 0 ? (r[desc] ?? "").trim() || null : null });
+    if (!amt || isNaN(amt) || !r[id]?.trim() || isNaN(d.getTime())) continue;
+    if (/^(BALANCE|CONVERSION)/i.test(r[id].trim()) && ttype >= 0 && /CONVERSION|BALANCE/i.test(r[ttype] ?? "")) continue; // between our own balances
+    const isOut = amt < 0;
+    out.push({ externalId: r[id].trim(), currency: (r[currency] ?? "").trim().toUpperCase(), date: d, amount: Math.round(Math.abs(amt) * 100) / 100,
+      counterparty: isOut ? (cell(r, merchant) ?? cell(r, payee)) : cell(r, payer), reference: cell(r, ref), description: cell(r, desc),
+      direction: isOut ? "out" : "in", kind: isOut ? csvKind(ttype >= 0 ? r[ttype] ?? "" : `${r[desc] ?? ""} ${r[id]}`) : null });
   }
   return out;
 }
@@ -159,3 +198,41 @@ export function suggest(line: { amount: number; counterparty: string | null; ref
   }
   return out.sort((a, b) => b.score - a.score || a.left - b.left).slice(0, max);
 }
+
+// ── Matching money out (13 Dec 2026) ──────────────────────────────────────────────────────────────────
+export type OpenBill = { id: number; ref: string; party: string; left: number; gross: number; paid: boolean };
+export type SpentExp = { id: number; label: string; gross: number; date: Date | null; supplier: string | null; paid: boolean };
+export type OutSuggestion = { kind: "invoice" | "expense"; id: number; label: string; amount: number; already: boolean; score: number; why: string[] };
+
+/** Supplier invoices a transfer out might pay, and expenses a card payment might be, best first.
+ *  An invoice already paid in full (say through a payment run) can still match: it's then just ticked off. */
+export function suggestOut(line: { amount: number; date: Date; counterparty: string | null; reference: string | null; description: string | null; kind?: string | null }, bills: OpenBill[], exps: SpentExp[], max = 3): OutSuggestion[] {
+  const text = `${line.reference ?? ""} ${line.description ?? ""}`.toLowerCase();
+  const payee = new Set(words(line.counterparty ?? ""));
+  const named = (s: string) => payee.size > 0 && words(s).some(w => payee.has(w));
+  const out: OutSuggestion[] = [];
+  for (const b of bills) {
+    const why: string[] = []; let score = 0;
+    const want = b.paid ? b.gross : b.left;
+    const ref = b.ref.toLowerCase();
+    if (ref.length >= 3 && text.includes(ref)) { score += 50; why.push(`${b.ref} in the reference`); }
+    if (Math.abs(want - line.amount) < 0.005) { score += 35; why.push(b.paid ? "same amount (already paid)" : "same amount as is owed"); }
+    if (named(b.party)) { score += 35; why.push("payee's name matches"); }
+    if ((score >= 35 && why.length > 1) || score >= 50) out.push({ kind: "invoice", id: b.id, label: `${b.ref} · ${b.party}`, amount: want, already: b.paid, score, why });
+  }
+  for (const e of exps) {
+    const why: string[] = []; let score = 0;
+    if (Math.abs(e.gross - line.amount) < 0.005) { score += 45; why.push("same amount"); }
+    if (e.date) {
+      const days = Math.abs(e.date.getTime() - line.date.getTime()) / 86400000;
+      if (days <= 3) { score += 30; why.push("within 3 days"); } else if (days <= 10) { score += 10; why.push("within 10 days"); }
+    }
+    if (e.supplier && named(e.supplier)) { score += 25; why.push("shop's name matches"); }
+    if (line.kind === "card") score += 5;
+    if (score >= 55) out.push({ kind: "expense", id: e.id, label: e.label, amount: e.gross, already: e.paid, score, why });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, max);
+}
+
+/** The usual coding for a payee, by its name in lower case. */
+export const payeeKey = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 120);

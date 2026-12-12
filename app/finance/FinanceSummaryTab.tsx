@@ -25,14 +25,14 @@ export default function FinanceSummaryTab({ s, go }: { s: FinanceSummary | null;
   const tiles: { label: string; value: string; note: string; tab: FinanceTab; red?: boolean }[] = [
     { label: "Owed to us", value: fmtMoney(s.owed), note: s.overdue > 0 ? `${fmtMoney(s.overdue)} overdue (${s.overdueCount})` : "Nothing overdue", tab: "owed", red: s.overdue > 0 },
     { label: "To pay this week", value: fmtMoney(s.toPay), note: `${s.toPayCount} supplier invoice${s.toPayCount === 1 ? "" : "s"} due in the next 7 days, overdue included`, tab: "payruns" },
-    { label: "To reconcile", value: String(w.bank), note: w.bank === 1 ? "Wise payment to match" : "Wise payments to match", tab: "bank" },
+    { label: "To reconcile", value: String(w.bank), note: w.bank === 1 ? "Wise payment in or out to reconcile" : "Wise payments in and out to reconcile", tab: "bank" },
     { label: `VAT ${fmtDate(s.vat.from)} – ${fmtDate(s.vat.to)}`, value: vat == null ? "…" : vat < 0 ? `${fmtMoney(-vat)} back` : fmtMoney(vat), note: `Return and payment due ${fmtDate(s.vat.due)}`, tab: "vat" },
   ];
   const all: { n: number; text: string; tab: FinanceTab }[] = [
     { n: w.emailed, text: "invoices emailed in to file", tab: "emailed" },
     { n: w.approvals, text: "supplier invoices waiting for the budget owner's OK", tab: "purchase" },
     { n: w.payruns, text: "payment runs not paid yet", tab: "payruns" },
-    { n: w.bank, text: "Wise payments to match to invoices", tab: "bank" },
+    { n: w.bank, text: "Wise payments in and out to reconcile", tab: "bank" },
     { n: w.drafts, text: "repeating invoices made as drafts, to check and send", tab: "sales" },
     { n: w.todos, text: "invoices to raise on the to-do list", tab: "todo" },
   ];

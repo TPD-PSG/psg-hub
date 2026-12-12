@@ -7,8 +7,13 @@ import { fmtDate, fmtMoney } from "@/lib/format";
 import { alertDialog, confirmDialog, promptDialog } from "@/components/Dialogs";
 
 type Sug = { invoiceId: number; number: string; party: string; left: number; score: number; why: string[] };
-type Line = { id: number; date: string; amount: number; currency: string; counterparty: string | null; reference: string | null; description: string | null; status: string; suggestions?: Sug[]; invoice?: { id: number; number: string | null; party: string } | null; doneAt?: string | null };
-type Data = { status: { token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string; seen?: number } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; done: Line[] };
+type Line = { id: number; date: string; amount: number; currency: string; counterparty: string | null; reference: string | null; description: string | null; status: string; direction?: string; kind?: string | null; auto?: boolean; nominalCode?: string | null; details?: string | null; expenseId?: number | null; hasReceipt?: boolean; suggestions?: Sug[]; invoice?: { id: number; number: string | null; party: string; reference?: string | null } | null; doneAt?: string | null };
+type OutSug = { kind: "invoice" | "expense"; id: number; label: string; amount: number; already: boolean; score: number; why: string[] };
+type OutLine = Omit<Line, "suggestions"> & { suggestions: OutSug[]; rule: { nominalCode: string; taxCode: string; details: string | null } | null };
+type Data = { status: { token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string; seen?: number; matched?: number; coded?: number } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; out: OutLine[]; done: Line[] };
+type Code = { code: string; name: string };
+const KIND: Record<string, string> = { card: "Card", direct_debit: "Direct debit", fee: "Wise fee", transfer: "Transfer", other: "" };
+const TAX = [{ v: "standard", l: "20% VAT" }, { v: "zero", l: "Zero rated" }, { v: "exempt", l: "Exempt (bank charges, insurance)" }, { v: "none", l: "No VAT (wages, HMRC, transfers)" }];
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -18,6 +23,10 @@ const errOf = async (r: Response) => (await r.json().catch(() => ({}))).error ??
 
 export default function BankTab() {
   const [d, setD] = useState<Data | null>(null);
+  const [codes, setCodes] = useState<Code[]>([]);
+  useEffect(() => {
+    fetch("/api/finance/nominal-codes", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (j?.codes) setCodes(j.codes); }).catch(() => {});
+  }, []);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
   const reload = () => setTick(t => t + 1);
@@ -38,13 +47,14 @@ export default function BankTab() {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) await alertDialog(j.error ?? "Couldn't reach Wise");
     else if (!j.added) await alertDialog("Nothing new from Wise.");
+    else if (j.matched || j.coded) await alertDialog(`${j.added} new from Wise: ${j.matched} matched and ${j.coded} coded automatically.`);
     reload();
   }
   async function uploadCsv(f: File | undefined) {
     if (!f) return;
     const r = await post({ action: "csv", csv: await f.text() });
     const j = await r.json().catch(() => ({}));
-    await alertDialog(!r.ok ? (j.error ?? "Couldn't read that file") : j.found ? `${j.found} payment${j.found === 1 ? "" : "s"} in that file, ${j.added} new.` : "No money in (pounds or euros) in that file.");
+    await alertDialog(!r.ok ? (j.error ?? "Couldn't read that file") : j.found ? `${j.found} payment${j.found === 1 ? "" : "s"} in that file, ${j.added} new${j.matched || j.coded ? `: ${j.matched} matched and ${j.coded} coded automatically` : ""}.` : "No payments (pounds or euros) in that file.");
     reload();
   }
   async function makeKey(replace: boolean) {
@@ -53,7 +63,7 @@ export default function BankTab() {
     if (!r.ok) await alertDialog(await errOf(r));
     reload();
   }
-  async function act(l: Line, body: object) {
+  async function act(l: { id: number }, body: object) {
     const r = await fetch(`/api/finance/bank/${l.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) await alertDialog(await errOf(r));
     reload();
@@ -71,7 +81,7 @@ export default function BankTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-sm max-w-2xl" style={muted}>Money paid in to the Wise account (pounds and euros), read from Wise every hour. Match each to the invoice it pays and the Hub records the payment, which then goes to Sage in the next export like any other. Set aside anything that isn&apos;t a client paying an invoice.</p>
+        <p className="text-sm max-w-2xl" style={muted}>Money in and out of the Wise account (pounds and euros), read from Wise every hour. The Hub matches everything it&apos;s sure of by itself (shown under Recently dealt with, with Undo). What&apos;s left waits here: match money in to the invoice it pays, and money out to the supplier invoice or expense, or code it (direct debits, fees, anything with no invoice). It all goes to Sage in the next export.</p>
         <div className="flex flex-wrap items-center gap-2">
         {edit && <label className="px-3 py-1.5 rounded text-sm border cursor-pointer" style={{ borderColor: "var(--psg-card-border)", color: "#fff" }} title="In Wise: Statements › download as CSV, then choose the file here">Upload a Wise CSV<input type="file" accept=".csv,text/csv" className="sr-only" disabled={busy} onChange={e => { void uploadCsv(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         {s.token && edit && <button type="button" disabled={busy} onClick={checkNow} className="px-3 py-1.5 rounded text-sm font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Checking…" : "Check Wise now"}</button>}
@@ -102,8 +112,9 @@ export default function BankTab() {
         </details>
       )}
 
-      <section className="space-y-2" aria-label="Money in to match">
-        <h3 className="font-semibold text-white">To match ({d.fresh.length})</h3>
+      <div className="grid gap-4 lg:grid-cols-2 items-start">
+      <section className="space-y-2 min-w-0" aria-label="Money in to match">
+        <h3 className="font-semibold text-white">Money in to match ({d.fresh.length})</h3>
         {!d.fresh.length ? <p className="text-sm" style={muted}>{s.token ? "Nothing waiting." : "Nothing yet: once Wise is connected, money in shows here."}</p> : (
           <ul className="space-y-2">
             {d.fresh.map(l => (
@@ -129,6 +140,15 @@ export default function BankTab() {
           </ul>
         )}
       </section>
+      <section className="space-y-2 min-w-0" aria-label="Money out to reconcile">
+        <h3 className="font-semibold text-white">Money out to reconcile ({d.out.length})</h3>
+        {!d.out.length ? <p className="text-sm" style={muted}>{s.token ? "Nothing waiting." : "Once Wise is connected, money going out shows here."}</p> : (
+          <ul className="space-y-2">
+            {d.out.map(l => <OutCard key={l.id} l={l} edit={edit} codes={codes} act={act} reload={reload} />)}
+          </ul>
+        )}
+      </section>
+      </div>
 
       {d.done.length > 0 && (
         <details className="text-sm">
@@ -136,8 +156,10 @@ export default function BankTab() {
           <ul className="mt-2 space-y-1">
             {d.done.map(l => (
               <li key={l.id} className="flex flex-wrap gap-x-3 items-baseline" style={muted}>
-                <span className="text-white tabular-nums">{money(l.amount, l.currency)}</span><span>{l.counterparty ?? "Unknown payer"}</span><span>{fmtDate(l.date)}</span>
-                <span>{l.status === "matched" ? `matched to ${l.invoice?.number ?? "an invoice"}` : "set aside"}</span>
+                <span className="text-white tabular-nums">{l.direction === "out" ? "−" : ""}{money(l.amount, l.currency)}</span><span>{l.counterparty ?? "Unknown"}</span><span>{fmtDate(l.date)}</span>
+                <span>{l.status === "matched" ? (l.expenseId ? "matched to an expense" : `matched to ${l.invoice?.number ?? l.invoice?.reference ?? "an invoice"}${l.invoice?.party ? ` (${l.invoice.party})` : ""}`) : l.status === "coded" ? `coded to ${l.nominalCode}${l.details ? `: ${l.details}` : ""}` : "set aside"}</span>
+                {l.auto && <span className="text-xs rounded px-1.5" style={{ backgroundColor: "rgba(16,185,129,0.15)", color: "#34d399" }}>Matched automatically</span>}
+                {l.hasReceipt && <a href={`/api/finance/bank/${l.id}/receipt`} target="_blank" rel="noreferrer" className="text-xs text-blue-400">Receipt</a>}
                 {edit && <button type="button" onClick={() => act(l, { action: "undo" })} className="text-xs text-blue-400">Undo</button>}
               </li>
             ))}
@@ -145,5 +167,77 @@ export default function BankTab() {
         </details>
       )}
     </div>
+  );
+}
+
+/** One payment out: suggested supplier invoices or expenses, another invoice by number, code it, a receipt. */
+function OutCard({ l, edit, codes, act, reload }: { l: OutLine; edit: boolean; codes: Code[]; act: (l: { id: number }, body: object) => Promise<void>; reload: () => void }) {
+  const [coding, setCoding] = useState(false);
+  const [f, setF] = useState({ nominalCode: l.rule?.nominalCode ?? "", tax: l.rule?.taxCode ?? (l.kind === "fee" ? "exempt" : "standard"), vat: "", details: l.rule?.details ?? l.counterparty ?? "", remember: true });
+  const vatShown = f.tax === "standard" ? (f.vat || (l.amount / 6).toFixed(2)) : "";
+  async function anotherBill() {
+    const n = await promptDialog(`Which supplier invoice is the ${money(l.amount, l.currency)} to ${l.counterparty ?? "this payee"} for? Type the supplier's invoice number.`, { confirmLabel: "Find it" });
+    if (n) await act(l, { action: "match", invoiceNumber: n.trim() });
+  }
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    const fd = new FormData(); fd.append("file", file);
+    const r = await fetch(`/api/finance/bank/${l.id}/receipt`, { method: "POST", body: fd });
+    if (!r.ok) await alertDialog(await errOf(r));
+    reload();
+  }
+  async function save() {
+    if (!f.nominalCode) { await alertDialog("Pick a nominal code"); return; }
+    await act(l, { action: "code", nominalCode: f.nominalCode, tax: f.tax, vat: f.tax === "standard" ? vatShown : 0, details: f.details, remember: f.remember });
+  }
+  const inp = "rounded border px-2 py-1 text-sm text-white";
+  const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
+  return (
+    <li className="rounded-lg border p-3 space-y-2" style={card}>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+        <span className="text-white font-semibold tabular-nums">−{money(l.amount, l.currency)}</span>
+        <span className="text-white">{l.counterparty ?? "Unknown payee"}</span>
+        <span style={muted}>{fmtDate(l.date)}{l.kind && KIND[l.kind] ? ` · ${KIND[l.kind]}` : ""}{l.reference ? ` · “${l.reference}”` : ""}</span>
+        {l.hasReceipt && <a href={`/api/finance/bank/${l.id}/receipt`} target="_blank" rel="noreferrer" className="text-xs text-blue-400">Receipt</a>}
+      </div>
+      {edit && (
+        <div className="flex flex-wrap gap-2 items-center">
+          {l.suggestions.map(sg => (
+            <button key={`${sg.kind}${sg.id}`} type="button" onClick={() => act(l, sg.kind === "invoice" ? { action: "match", invoiceId: sg.id } : { action: "expense", expenseId: sg.id })} className={btn} style={{ borderColor: sg.score >= 70 ? "#10b981" : "var(--psg-card-border)", color: "#fff" }} title={sg.why.join(", ")}>
+              {sg.already ? "Tick off" : "Match to"} {sg.kind === "expense" ? "expense " : ""}{sg.label} ({fmtMoney(sg.amount)}){sg.why.length ? <span className="font-normal" style={muted}> · {sg.why[0]}</span> : null}
+            </button>
+          ))}
+          {l.currency === "GBP" && <button type="button" onClick={anotherBill} className="text-xs text-blue-400">Another supplier invoice…</button>}
+          {l.currency === "GBP" && <button type="button" onClick={() => setCoding(c => !c)} className="text-xs text-blue-400">{coding ? "Close" : l.rule ? "Code it (as last time)…" : "Code it…"}</button>}
+          <label className="text-xs text-blue-400 cursor-pointer">{l.hasReceipt ? "Replace receipt" : "Upload receipt"}<input type="file" accept="application/pdf,image/*" className="sr-only" onChange={e => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
+          <button type="button" onClick={async () => { if (await confirmDialog("Set this aside as money moved to another of our own accounts? It won't go to Sage.", { confirmLabel: "Set aside" })) await act(l, { action: "ignore" }); }} className="text-xs ml-auto" style={muted}>Our own account</button>
+        </div>
+      )}
+      {edit && coding && (
+        <div className="grid gap-2 sm:grid-cols-2 pt-1">
+          <label className="text-xs space-y-1" style={muted}>Nominal code
+            <select value={f.nominalCode} onChange={e => setF({ ...f, nominalCode: e.target.value })} className={`${inp} w-full`} style={inpStyle}>
+              <option value="">Pick…</option>
+              {codes.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+            </select>
+          </label>
+          <label className="text-xs space-y-1" style={muted}>VAT
+            <select value={f.tax} onChange={e => setF({ ...f, tax: e.target.value, vat: "" })} className={`${inp} w-full`} style={inpStyle}>
+              {TAX.map(t => <option key={t.v} value={t.v}>{t.l}</option>)}
+            </select>
+          </label>
+          {f.tax === "standard" && <label className="text-xs space-y-1" style={muted}>VAT amount (£)
+            <input inputMode="decimal" value={vatShown} onChange={e => setF({ ...f, vat: e.target.value })} className={`${inp} w-full`} style={inpStyle} />
+          </label>}
+          <label className="text-xs space-y-1" style={muted}>Details (what it was for)
+            <input value={f.details} onChange={e => setF({ ...f, details: e.target.value })} maxLength={200} className={`${inp} w-full`} style={inpStyle} />
+          </label>
+          <label className="text-xs flex items-center gap-2 sm:col-span-2" style={muted}>
+            <input type="checkbox" checked={f.remember} onChange={e => setF({ ...f, remember: e.target.checked })} /> Code {l.counterparty ?? "this payee"} like this automatically from now on
+          </label>
+          <div className="sm:col-span-2"><button type="button" onClick={save} className="px-3 py-1.5 rounded text-sm font-medium text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Save</button></div>
+        </div>
+      )}
+    </li>
   );
 }

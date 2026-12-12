@@ -8158,12 +8158,40 @@ model BankLine {
   counterparty String?
   reference    String?
   description  String?
-  status       String          @default("new") // new | matched | ignored
+  status       String          @default("new") // new | matched | coded | ignored
   invoiceId    Int?
   invoice      CompanyInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   paymentId    Int?
   byId         Int?
   doneAt       DateTime?
+  // Money out too (13 Dec 2026): direction in | out; kind transfer | card | direct_debit | fee | other
+  direction    String          @default("in")
+  kind         String?
+  // Matched to an expense (card spend): the expense, and its status before, if matching marked it paid
+  expenseId    Int?
+  expensePrev  String?
+  // Coded straight to the books (direct debits, fees, anything with no invoice): a Sage bank payment
+  nominalCode  String?
+  taxCode      String? // standard | zero | exempt | none (Sage T1 / T0 / T2 / T9)
+  vat          Float?
+  details      String?
+  receiptName  String?
+  receiptMime  String?
+  receiptFile  String          @default("")
+  receiptKey   String?
+  sageExportId Int?
+  auto         Boolean         @default(false) // matched or coded by the Hub itself (Finance can undo)
 
   @@index([status, date])
+  @@index([direction, status])
+}
+
+// How a payee's money out is usually coded (13 Dec 2026): the Hub codes it this way by itself
+model BankPayeeRule {
+  id          Int      @id @default(autoincrement())
+  payee       String   @unique // lower case
+  nominalCode String
+  taxCode     String
+  details     String?
+  updatedAt   DateTime @updatedAt
 }

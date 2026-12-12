@@ -3,7 +3,7 @@
 // only what hasn't gone before and marks it; a batch can be put back if Sage's import fails.
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
-import { SAGE_DEFAULTS, writeOffRow, adjustmentRows, expenseRow, goodAccountRef, invoiceRows, paymentRow, reversalRows, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
+import { SAGE_DEFAULTS, writeOffRow, adjustmentRows, expenseRow, bankLineRow, goodAccountRef, invoiceRows, paymentRow, reversalRows, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
 
 const KEYS: Record<keyof SageSettings, string> = {
   salesNominal: "sage.salesNominal", purchaseNominal: "sage.purchaseNominal", bankNominal: "sage.bankNominal",
@@ -133,6 +133,14 @@ export async function pending() {
     rows.push(expenseRow({ id: e.id, date: e.date ?? e.paidAt!, details: e.supplier ? `${e.supplier}: ${e.description}` : e.description, net: e.netAmount, vat: e.vatAmount, nominal: e.nominalCode }, s));
     expIds.push(e.id);
   }
+  // Wise lines coded straight to the books (13 Dec 2026): direct debits, fees, anything with no invoice
+  const bankIds: number[] = [];
+  const coded = await prisma.bankLine.findMany({ where: { status: "coded", sageExportId: null, currency: "GBP" }, select: { id: true, direction: true, date: true, details: true, amount: true, vat: true, nominalCode: true, taxCode: true }, orderBy: { id: "asc" }, take: 5000 });
+  for (const l of coded) {
+    if (!l.nominalCode) continue;
+    rows.push(bankLineRow({ id: l.id, direction: l.direction, date: l.date, details: l.details || "Wise", amount: l.amount, vat: l.vat ?? 0, nominal: l.nominalCode, tax: l.taxCode || "none" }, s));
+    bankIds.push(l.id);
+  }
   // Corrections to invoices already in Sage (13 Dec 2026)
   const adjIds: number[] = [];
   const adjs = await prisma.sageAdjustment.findMany({ where: { kind: "rows", sageExportId: null, invoice: { sageExportId: { not: null } } }, select: { id: true, rows: true }, orderBy: { id: "asc" }, take: 2000 });
@@ -142,7 +150,7 @@ export async function pending() {
     if (!list.length) continue;
     rows.push(...list); adjIds.push(a.id);
   }
-  return { settings: s, rows, held, invIds, payIds, expIds, adjIds };
+  return { settings: s, rows, held, invIds, payIds, expIds, adjIds, bankIds };
 }
 
 /** Counts and totals by Sage type, for the screen and the batch list. */
@@ -169,7 +177,8 @@ export async function makeExport(userId: number) {
     const b = await tx.invoicePayment.updateMany({ where: { id: { in: p.payIds }, sageExportId: null }, data: { sageExportId: exp.id } });
     const c = await tx.productionExpense.updateMany({ where: { id: { in: p.expIds }, sageExportId: null }, data: { sageExportId: exp.id } });
     const d = await tx.sageAdjustment.updateMany({ where: { id: { in: p.adjIds }, sageExportId: null }, data: { sageExportId: exp.id } });
-    if (a.count !== p.invIds.length || b.count !== p.payIds.length || c.count !== p.expIds.length || d.count !== p.adjIds.length) throw new Error("Someone else exported at the same time: try again");
+    const e = await tx.bankLine.updateMany({ where: { id: { in: p.bankIds }, sageExportId: null }, data: { sageExportId: exp.id } });
+    if (a.count !== p.invIds.length || b.count !== p.payIds.length || c.count !== p.expIds.length || d.count !== p.adjIds.length || e.count !== p.bankIds.length) throw new Error("Someone else exported at the same time: try again");
     return { id: exp.id };
   });
   await logInvoice(p.invIds, "sage", userId, { detail: `Exported to Sage (export ${made.id})` });
@@ -194,6 +203,7 @@ export async function undoExport(id: number, userId: number) {
     prisma.invoicePayment.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
     prisma.productionExpense.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
     prisma.sageAdjustment.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
+    prisma.bankLine.updateMany({ where: { sageExportId: id }, data: { sageExportId: null } }),
     // An invoice going to Sage again goes as it is now, so its waiting corrections aren't needed
     prisma.sageAdjustment.deleteMany({ where: { invoiceId: { in: ids }, kind: "rows" } }),
     prisma.sageExport.update({ where: { id }, data: { undoneAt: new Date(), undoneById: userId } }),

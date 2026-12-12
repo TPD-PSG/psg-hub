@@ -1,6 +1,7 @@
 // The Wise bank feed (13 Dec 2026): settings, the Hub's signing key, and reading new money in.
 // WISE_API_TOKEN (a read-only personal token from Wise › Settings › API tokens) is a Railway variable;
 // the key pair is made by the Hub, its private half kept sealed in the database.
+import { autoReconcile } from "@/lib/bankMatch";
 import { createPublicKey, generateKeyPairSync } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { seal, unseal } from "@/lib/privateSeal";
@@ -24,7 +25,7 @@ export async function wiseStatus() {
   // Shown before 13 Dec from its own copy: if that differs, the key in Wise needs replacing
   const stored = await get(PUB);
   const changed = !!publicKey && !!stored && stored.replace(/\s/g, "") !== publicKey.replace(/\s/g, "");
-  return { token: !!process.env.WISE_API_TOKEN, publicKey, keyChanged: changed, last: last ? JSON.parse(last) as { at: string; added?: number; error?: string; seen?: number; types?: Record<string, number> } : null };
+  return { token: !!process.env.WISE_API_TOKEN, publicKey, keyChanged: changed, last: last ? JSON.parse(last) as { at: string; added?: number; error?: string; seen?: number; types?: Record<string, number>; matched?: number; coded?: number } : null };
 }
 
 let making: Promise<string> | null = null;
@@ -56,8 +57,10 @@ export async function checkWise(now = new Date()) {
     // The activity list: statements now need a person to pass Wise's check (13 Dec 2026)
     const { txs, count } = await wiseActivitiesIn(from, now, { token, privateKey: unseal(await get(KEY), "wise-key"), fetch: fetch as never, profileId: Number(process.env.WISE_PROFILE_ID) || undefined });
     const added = await addBankLines(txs);
-    await put(LAST, JSON.stringify({ at: now.toISOString(), okAt: now.toISOString(), added, seen: count.seen, types: count.types }));
-    return { added, seen: count.seen };
+    // Then match everything it's sure of (13 Dec 2026)
+    const auto = added ? await autoReconcile().catch(() => ({ matched: 0, coded: 0 })) : { matched: 0, coded: 0 };
+    await put(LAST, JSON.stringify({ at: now.toISOString(), okAt: now.toISOString(), added, seen: count.seen, types: count.types, matched: auto.matched, coded: auto.coded }));
+    return { added, seen: count.seen, ...auto };
   } catch (e) {
     const error = e instanceof Error ? e.message : "Couldn't reach Wise";
     await put(LAST, JSON.stringify({ at: now.toISOString(), okAt: last?.toISOString() ?? null, error }));

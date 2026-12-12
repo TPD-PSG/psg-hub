@@ -60,9 +60,22 @@ On a sales invoice, pick **Currency** (pounds, euros or dollars) and put in the 
 
 ## Bank (Wise)
 
-**Reconciliation › Bank (Wise)** shows money paid in to the Wise business account (pounds and euros), read from Wise every hour, or straight away with **Check Wise now**. Each payment shows the invoices it's probably for: its number in the payment reference, the same amount as is owed, or the payer's name like the client's. **Match to …** records the payment on that invoice (it goes to Sage in the next export like any other payment); **Another invoice…** lets you type the number; **Not a client payment** sets it aside. **Undo** under Recently dealt with puts it back. Payments in euros are recorded on the invoice by hand, in pounds.
+**Reconciliation › Bank (Wise)** shows money in and out of the Wise business account (pounds and euros), read from Wise every hour, or straight away with **Check Wise now**.
 
-Wise only lets the Hub read the account's activity list without a person passing a check, so the hourly feed shows who paid and how much but not the payment reference. For the references, download the statement from Wise as a CSV (Statements › CSV) and press **Upload a Wise CSV**: payments already in the list aren't added twice.
+**The Hub matches what it's sure of by itself**, as soon as Wise is read: money in with the invoice number in the reference (or the same amount from a payer with the client's name), money out to a supplier invoice the same way, card spend to the expense with the same amount within 3 days, and payees you've told it how to code. Only when there's one clear match: anything with two possible matches waits for you. These show under **Recently dealt with** marked **Matched automatically**, each with **Undo**.
+
+**Money in to match:** each payment shows the invoices it's probably for. **Match to …** records the payment on that invoice; **Another invoice…** lets you type the number; **Not a client payment** sets it aside.
+
+**Money out to reconcile:** every payment out needs dealing with, so the books and reports stay right.
+- **Match to** a supplier invoice records the payment on it. If it's already paid (say through a payment run), it says **Tick off**: that just marks it as seen leaving the bank, so nothing is paid twice. **Another supplier invoice…** finds one by the supplier's invoice number.
+- **Match to expense** for card spend (or paying back a claim) marks the expense paid.
+- **Code it…** for anything with no invoice in the Hub: direct debits, Wise fees, bank charges. Pick the nominal code and the VAT (20%, zero rated, exempt for bank charges and insurance, or no VAT for wages, HMRC and transfers) and say what it was for. Leave **Code … like this automatically from now on** ticked and the same payee is coded by itself next time. It goes to Sage as a bank payment and counts in the VAT summary.
+- **Upload receipt** keeps a receipt or other paperwork with the payment (PDF or photo).
+- **Our own account** sets aside money moved to another of our own accounts.
+
+Everything matched or coded goes to Sage in the next export. **Undo** puts a line back (taking off the payment, or putting the expense back as it was), unless it has already gone to Sage.
+
+Wise only lets the Hub read the account's activity list without a person passing a check, so the hourly feed doesn't have payment references. For those, download the statement from Wise as a CSV (Statements › CSV) and press **Upload a Wise CSV**: payments already in the list aren't added twice, and the Hub matches what it can straight away.
 
 **Connecting it (once):** an admin presses **Make the key** on that page. In Wise, add the Hub's public key (Settings › API tokens › Manage public keys), then make an API token with Read only access and put it in Railway as WISE_API_TOKEN.
 

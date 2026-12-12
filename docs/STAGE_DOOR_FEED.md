@@ -23,15 +23,20 @@ Stage Door side: `stage-door/lib/hub/` (its copy: `stage-door/docs/HUB_PEOPLE_FE
 ```
 
 - `group`: `team` = staff logins (admin/member, not deactivated) whose home company is in STAGE_DOOR_TEAM_COMPANIES;
-  `freelancer` = that company's staff profiles booked on a build this week (BuildStaff `booked` overlapping this
-  Monday–Sunday, or a week offer accepted for this Monday), unless already in the team; `psg_staff` = every other
-  staff login (signs in at any site).
+  `freelancer` = that company's staff profiles booked on a build **today** (a BuildStaff `booked` whose dates include
+  today, or a week offer accepted for this week whose dates include today), unless already in the team;
+  `psg_staff` = every other staff login (signs in at any site); `psg_crew` = PSG crew and freelancers (Crew, works
+  for PSG or both) booked **today** on a crewing job at a Stage Door site: a TWS hire, or a job whose location,
+  delivery address or venue names one of STAGE_DOOR_SITE_PLACES (Hub setting; default TWS, PSG Storage, PSG Stoke,
+  Cockshute, ST4 7AW). Runs of days count only on their booked days. Dates are London's.
+- Freelancers and crew only show on the days they're booked (decision 12 Dec 2026), so Stage Door syncs early each
+  morning and through the day (the hub-sync job).
 - `department`: the Hub's key (carpentry, fabrication, scenic, props, crew). Stage Door maps fabrication → Metal and
   crew → Office and stores.
 - `photoVersion` changes whenever the photo does; null = no photo. A team member without a Hub avatar uses the photo
   on their TWS staff profile.
 
-`GET /api/integrations/stage-door/photo?ref=user:12` → the image (JPEG, PNG or WebP), only for someone the feed lists.
+`GET /api/integrations/stage-door/photo?ref=user:12` (or `staff:N`, `crew:N`) → the image (JPEG, PNG or WebP), only for someone the feed lists.
 Stage Door makes it a 400 px square JPEG and stores its own copy, so the tablet can show it offline.
 
 Anyone missing from a sync is marked inactive in Stage Door (kept for past sign-in and roll call records).

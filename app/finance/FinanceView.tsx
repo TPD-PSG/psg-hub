@@ -42,6 +42,8 @@ const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string; count
   { label: "Reconciliation", tabs: [{ key: "bank", label: "Bank (Wise)", count: "bank" }, { key: "statements-in", label: "Supplier statements" }, { key: "sage-receipts", label: "Payments from Sage" }, { key: "match", label: "Match to budgets" }] },
   { label: "Reports & Sage", tabs: [{ key: "cashflow", label: "Cash flow" }, { key: "vat", label: "VAT summary" }, { key: "intercompany", label: "Inter-company" }, { key: "sage", label: "Sage 50 export" }] },
 ];
+// A tab the address can ask for (sales, purchase and expenses are the invoice and expense lists)
+const isTab = (t: string | null | undefined): t is FinanceTab => !!t && (t === "sales" || t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab));
 import InvoicesTable from "./InvoicesTable";
 import ExpensesTable from "./ExpensesTable";
 import ProdSpendTab from "./ProdSpendTab";
@@ -54,7 +56,7 @@ import { FinanceViewOnly } from "./viewOnly";
 
 export type { Invoice, Expense, Production, FinanceInitial } from "./financeTypes";
 
-function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; viewOnly: boolean }) {
+function FinancePageInner({ initial, viewOnly, startTab }: { initial: FinanceInitial; viewOnly: boolean; startTab?: string }) {
   // Admins and full Finance members handle everyone's claims; "view only" just looks (6 Dec 2026)
   const handlesExpenses = !viewOnly;
   const searchParams = useSearchParams();
@@ -63,16 +65,15 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
   const [productions, setProductions] = useState<Production[]>(initial?.productions ?? []);
   // Start on the tab the link asks for, so the right group shows from the first paint
   const [tab, setTab] = useState<FinanceTab>(() => {
-    const t = searchParams.get("tab");
-    return t && (t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab)) ? (t as FinanceTab) : "summary";
+    const t = searchParams.get("tab") ?? startTab;
+    return isTab(t) ? t : "summary";
   });
 
   // Sync tab with URL search param so sidebar nav links work
   useEffect(() => {
     const t = searchParams.get("tab");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the ?tab= in the address when the sidebar link changes it
-    if (t && (t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab))) setTab(t as FinanceTab);
-    else setTab("summary");
+    setTab(isTab(t) ? t : "summary");
   }, [searchParams]);
 
   // Summary figures and the waiting counts on the tabs, fresh on each change of tab
@@ -403,6 +404,6 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
 }
 
 // Invoices, expenses, productions and to-dos arrive with the page (loaded on the server by page.tsx)
-export default function FinanceView({ initial, viewOnly = false }: { initial: FinanceInitial; viewOnly?: boolean }) {
-  return <FinanceViewOnly.Provider value={viewOnly}><Suspense><FinancePageInner initial={initial} viewOnly={viewOnly} /></Suspense></FinanceViewOnly.Provider>;
+export default function FinanceView({ initial, viewOnly = false, startTab }: { initial: FinanceInitial; viewOnly?: boolean; startTab?: string }) {
+  return <FinanceViewOnly.Provider value={viewOnly}><Suspense><FinancePageInner initial={initial} viewOnly={viewOnly} startTab={startTab} /></Suspense></FinanceViewOnly.Provider>;
 }

@@ -2,7 +2,7 @@ import { run } from "./lib.mjs";
 import { headline, vatDue } from "../lib/financeSummaryCore.ts";
 
 // Finance summary front page (13 Dec 2026): the headline sums, then the page's figures from the server.
-export default () => run("finance-summary", async ({ users, login, results }) => {
+export default () => run("finance-summary", async ({ users, login, anon, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const today = new Date("2026-12-13T15:00:00Z");
   const h = headline(
@@ -16,6 +16,6 @@ export default () => run("finance-summary", async ({ users, login, results }) =>
   const r = await a("/api/finance/summary");
   const j = await r.json();
   ok(r.status === 200 && typeof j.owed === "number" && j.waiting && ["bank", "emailed", "payruns", "approvals", "drafts", "todos"].every(k => typeof j.waiting[k] === "number") && /^\d{4}-\d{2}-\d{2}$/.test(j.vat.due), "the summary page gets its figures and waiting counts");
-  const anon = await fetch("http://localhost:3000/api/finance/summary");
-  ok(anon.status === 401 || anon.status === 403 || anon.redirected, "not open without signing in");
+  const out = await anon("/api/finance/summary");
+  ok(out.status === 401 || out.status === 403 || (out.status >= 300 && out.status < 400), "not open without signing in");
 });

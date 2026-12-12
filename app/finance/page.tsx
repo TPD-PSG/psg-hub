@@ -6,7 +6,8 @@ import { serverApi } from "@/lib/serverApi";
 import { financeLevel } from "@/lib/permissions";
 import FinanceView, { type Invoice, type Expense, type Production } from "./FinanceView";
 
-export default async function FinancePage() {
+export default async function FinancePage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
+  const t = (await searchParams).tab;
   // Only people with the Finance section (6 Dec 2026); "view only" sees it all but changes nothing
   const u = (await auth())?.user as { role?: string; permissions?: string | null } | undefined;
   const level = financeLevel(u?.role, u?.permissions);
@@ -18,5 +19,6 @@ export default async function FinancePage() {
     serverApi<unknown[]>("/api/invoice-todos"),
   ]);
   const ok = [invoices, expenses, productions, todos].every(Array.isArray);
-  return <FinanceView viewOnly={level === "view"} initial={ok ? { invoices: invoices!, expenses: expenses!, productions: productions!, todos: todos! } : null} />;
+  // The tab in the link, so the first paint is already the right tab (13 Dec 2026)
+  return <FinanceView startTab={typeof t === "string" ? t : undefined} viewOnly={level === "view"} initial={ok ? { invoices: invoices!, expenses: expenses!, productions: productions!, todos: todos! } : null} />;
 }

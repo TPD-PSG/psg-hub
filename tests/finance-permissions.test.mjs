@@ -56,11 +56,11 @@ export default () => run("finance-permissions", async ({ db, users, login, resul
     ok(r.status === 200 && (await json(r)).status === "pending", "but can't approve their own");
     const p = await db.companyInvoice.create({ data: { type: "purchase", party: `${tag} Lamps`, description: "Gel", netAmount: 10, status: "received", approval: "queried" } });
     ok((await send(v, `/api/invoice-approvals/${p.id}`, "POST", { action: "again", note: "x" })).status === 403, "view only: can't send a queried invoice back for approval");
-    const page = await fetch(`${BASE}/finance`, { headers: { cookie: v.cookie }, redirect: "manual" });
+    const page = await fetch(`${BASE}/finance?tab=sales`, { headers: { cookie: v.cookie }, redirect: "manual" });
     const html = page.status === 200 ? await page.text() : "";
     ok(page.status === 200, "view only: the Finance page opens");
     ok(/view-only access to Finance/.test(html) && !/\+ (<!-- -->)?Sales Invoice/.test(html), "and says it's view only, with no button to add an invoice");
-    const full = await fetch(`${BASE}/finance`, { headers: { cookie: a.cookie } }).then(x => x.text());
+    const full = await fetch(`${BASE}/finance?tab=sales`, { headers: { cookie: a.cookie } }).then(x => x.text()); // Finance opens on Summary (13 Dec 2026)
     ok(!/view-only access to Finance/.test(full) && /\+ (<!-- -->)?Sales Invoice/.test(full), "full Finance sees no such note, and the add button");
 
     // ── Without Finance ───────────────────────────────────────────────────

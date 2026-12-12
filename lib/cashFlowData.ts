@@ -1,11 +1,13 @@
 // Cash flow (5 Dec 2026): everything the Hub knows is due in or out, from the database, as FlowLines.
-//   In:  unpaid sales invoices (not drafts), PM fee stages not yet paid, confirmed hires not yet invoiced,
-//        and Finance's own regular money in.
+//   In:  unpaid sales invoices (not drafts), repeating invoices still to be made (13 Dec 2026), PM fee
+//        stages not yet paid, confirmed hires not yet invoiced, and Finance's own regular money in.
 //   Out: unpaid purchase invoices, open crew pay / sub-hire / repair flags, purchase orders not yet
 //        invoiced, show costs PSG pays that haven't gone for payment, and regular money out.
 import { prisma } from "@/lib/prisma";
 import { hireTotals } from "./rentals.ts";
 import { expectedOn, occurrences, type FlowLine } from "./cashFlow.ts";
+import { isEvery, upcomingDates } from "./recurringCore.ts";
+import { cleanLines, lineTotals } from "./salesInvoiceCore.ts";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const DAY = 86400e3;
@@ -16,7 +18,8 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
   const recent = new Date(today.getTime() - 180 * DAY);
   const [invoices, fees, hires, flags, pos, expenses, items] = await Promise.all([
     prisma.companyInvoice.findMany({
-      where: { kind: "invoice", status: { notIn: ["draft", "paid", "void"] } },
+      // Drafts don't count, except a repeating invoice's draft waiting to be checked and sent (13 Dec 2026)
+      where: { kind: "invoice", OR: [{ status: { notIn: ["draft", "paid", "void"] } }, { status: "draft", recurringId: { not: null } }] },
       select: { id: true, type: true, party: true, reference: true, number: true, netAmount: true, vatAmount: true, paidAmount: true, issueDate: true, dueDate: true, createdAt: true, entityId: true, rentalHire: { select: { entityId: true } } },
     }),
     prisma.feeStage.findMany({
@@ -97,6 +100,22 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
     const net = e.spent > 0 ? e.spent : e.committed;
     const date = expectedOn(e.paymentDue, e.createdAt, 30);
     if (date) add({ date, amount: net * (e.vatExempt ? 1 : 1.2), dir: "out", group: "Show costs we pay", label: `${prod.name} · ${e.supplier ?? e.description}`, entityId: prod.entityId, link: `/productions/${prod.id}` });
+  }
+  // Repeating invoices (13 Dec 2026): each draft still to be made, expected when it falls due (the
+  // client's terms from its invoice date). Drafts already made are sales invoices above once numbered.
+  const reps = await prisma.recurringInvoice.findMany({ where: { active: true }, select: { id: true, description: true, lines: true, every: true, nextDate: true, endDate: true, entityId: true, client: { select: { name: true, paymentTermsDays: true } } } });
+  const toDay = new Date(`${opts.to}T00:00:00Z`);
+  for (const r of reps) {
+    if (!isEvery(r.every)) continue;
+    let raw: unknown = [];
+    try { raw = JSON.parse(r.lines); } catch { raw = []; }
+    const ls = cleanLines(raw);
+    if ("error" in ls || !ls.length) continue;
+    const gross = lineTotals(ls).gross;
+    const terms = r.client.paymentTermsDays ?? 0;
+    for (const on of upcomingDates(r.nextDate, r.every, toDay, r.endDate)) {
+      add({ date: expectedOn(null, on, terms)!, amount: gross, dir: "in", group: "Repeating invoices", label: `${r.client.name} · ${r.description} (made ${iso(on)})`, entityId: r.entityId, link: "/finance?tab=recurring" });
+    }
   }
   const from = iso(today);
   for (const it of items) {

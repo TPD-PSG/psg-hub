@@ -5,7 +5,7 @@
 
 export type Period = { key: string; label: string; start: string; end: string }; // dates yyyy-mm-dd, end inclusive
 export type FlowLine = { date: string; amount: number; dir: "in" | "out"; group: string; label: string; entityId: number | null; link?: string | null };
-export const IN_GROUPS = ["Sales invoices", "PM fees", "Hires to invoice", "Regular money in"] as const;
+export const IN_GROUPS = ["Sales invoices", "Repeating invoices", "PM fees", "Hires to invoice", "Regular money in"] as const;
 export const OUT_GROUPS = ["Purchase invoices", "Crew pay and sub-hires", "Purchase orders", "Show costs we pay", "Regular money out"] as const;
 
 const DAY = 86400e3;

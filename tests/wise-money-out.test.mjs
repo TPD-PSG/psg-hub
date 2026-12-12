@@ -33,6 +33,7 @@ export default () => run("wise-money-out", async ({ db, users, login, results })
 
   // Through the Hub: upload a Wise CSV and watch what it matches by itself
   const a = await login(users[3].email);
+  const saved = {}; let ent = null;
   const json = r => r.json().catch(() => ({}));
   const tag = crypto.randomBytes(3).toString("hex");
   // Each made-up name gets its own word, so they don't look alike to the matcher
@@ -85,7 +86,29 @@ export default () => run("wise-money-out", async ({ db, users, login, results })
     ok(upR.status === 200 && got.status === 200 && (await got.arrayBuffer()).byteLength === png.length, "a receipt is uploaded on a payment and can be opened");
     const view = await json(await a("/api/finance/bank"));
     ok(Array.isArray(view.out) && view.out.some(l => l.externalId === `ZZT1-${tag}`), "money out waiting shows in its own list");
+
+    // The Wise balance fills in a company's bank balance on Cash flow (13 Dec 2026)
+    const keep = await db.setting.findMany({ where: { key: { in: ["wise.balances", "wise.entityId"] } } });
+    saved.settings = keep;
+    ent = await db.entity.create({ data: { name: `ZZ Example Bank Co ${tag}` } });
+    await db.setting.upsert({ where: { key: "wise.balances" }, update: { value: JSON.stringify({ at: new Date().toISOString(), list: [{ currency: "GBP", value: 4321.5 }] }) }, create: { key: "wise.balances", value: JSON.stringify({ at: new Date().toISOString(), list: [{ currency: "GBP", value: 4321.5 }] }) } });
+    const post = body => a("/api/finance/bank", { method: "POST", body: JSON.stringify(body) });
+    ok((await post({ action: "entity", entityId: 999999 })).status === 400, "the Wise account has to belong to a real company");
+    ok((await post({ action: "entity", entityId: ent.id })).status === 200, "Finance chooses whose bank balance Wise fills in");
+    let bb = await db.bankBalance.findMany({ where: { entityId: ent.id } });
+    ok(bb.length === 1 && bb[0].amount === 4321.5 && bb[0].notes?.includes("Wise"), "the pounds balance goes straight in as that company's bank balance");
+    await post({ action: "entity", entityId: ent.id });
+    bb = await db.bankBalance.findMany({ where: { entityId: ent.id } });
+    ok(bb.length === 1, "choosing it again the same day updates it rather than adding another");
+    const st = await json(await a("/api/finance/bank"));
+    ok(st.status?.entityId === ent.id && st.status.balances?.list?.[0]?.value === 4321.5 && st.entities?.some(e => e.id === ent.id), "the Bank tab shows the balance and the company chosen");
+    ok((await post({ action: "entity", entityId: null })).status === 200 && !(await db.setting.findUnique({ where: { key: "wise.entityId" } })), "and it can be switched off");
   } finally {
+    if (saved.settings) {
+      await db.setting.deleteMany({ where: { key: { in: ["wise.balances", "wise.entityId"] } } });
+      for (const s of saved.settings) await db.setting.create({ data: { key: s.key, value: s.value } });
+    }
+    if (ent) { await db.bankBalance.deleteMany({ where: { entityId: ent.id } }); await db.entity.delete({ where: { id: ent.id } }); }
     const ls = await db.bankLine.findMany({ where: { externalId: { endsWith: tag } }, select: { id: true, paymentId: true } });
     await db.invoicePayment.deleteMany({ where: { invoiceId: { in: invIds } } }).catch(() => {});
     await db.bankLine.deleteMany({ where: { id: { in: ls.map(l => l.id) } } }).catch(() => {});

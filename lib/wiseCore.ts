@@ -236,3 +236,16 @@ export function suggestOut(line: { amount: number; date: Date; counterparty: str
 
 /** The usual coding for a payee, by its name in lower case. */
 export const payeeKey = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 120);
+
+// ── Balances (13 Dec 2026): read without a person's check, so cash flow can start from the real figure ──
+/** What's in each of the business account's balances now. */
+export async function wiseBalances(o: { token: string; privateKey: string | null; fetch: Fetch; base?: string; profileId?: number }): Promise<{ currency: string; value: number }[]> {
+  let profileId = o.profileId;
+  if (!profileId) {
+    const ps = await wiseGet("/v2/profiles", o) as Profile[];
+    profileId = (ps.find(p => p.type?.toUpperCase() === "BUSINESS") ?? ps[0])?.id;
+    if (!profileId) throw new Error("No Wise profile found for that token");
+  }
+  const list = await wiseGet(`/v4/profiles/${profileId}/balances?types=STANDARD`, o) as { currency: string; amount?: { value?: number; currency?: string } }[];
+  return list.filter(b => typeof b.amount?.value === "number").map(b => ({ currency: b.currency, value: Math.round(b.amount!.value! * 100) / 100 }));
+}

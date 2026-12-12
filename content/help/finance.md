@@ -54,6 +54,8 @@ On a sales invoice, pick **Currency** (pounds, euros or dollars) and put in the 
 
 **Money in › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.
 
+On **Cash flow**, each one still to be made shows under **Repeating invoices** (with VAT, expected on the client's payment terms), and its draft counts while it waits to be sent. Paused ones aren't counted.
+
 ## Supplier statements
 
 **Reconciliation › Supplier statements** checks a supplier's statement against the Hub. Pick the supplier and upload the statement: a PDF (read by the Hub's AI reader, which only takes what's printed) or a CSV (the Hub guesses the columns; change them if needed). Each line shows **Matches**, **Not in the Hub** (ask for a copy, or it may still be waiting in Emailed in), **Different amount**, **We've paid it** (send them the remittance) or **Void in the Hub**, and the Hub's unpaid invoices they don't list show as **Not on their statement**. Both balances are shown. Nothing is saved.
@@ -76,6 +78,8 @@ On a sales invoice, pick **Currency** (pounds, euros or dollars) and put in the 
 Everything matched or coded goes to Sage in the next export. **Undo** puts a line back (taking off the payment, or putting the expense back as it was), unless it has already gone to Sage.
 
 Wise only lets the Hub read the account's activity list without a person passing a check, so the hourly feed doesn't have payment references. For those, download the statement from Wise as a CSV (Statements › CSV) and press **Upload a Wise CSV**: payments already in the list aren't added twice, and the Hub matches what it can straight away.
+
+**The Wise balance** shows at the top of the page, read every hour. Choose the company the Wise account belongs to next to it, and that company's bank balance on **Cash flow** is filled in from the pounds balance, so the forecast starts from the real figure. Choose no company if that company also banks elsewhere, and keep typing its total on Cash flow.
 
 **Connecting it (once):** an admin presses **Make the key** on that page. In Wise, add the Hub's public key (Settings › API tokens › Manage public keys), then make an API token with Read only access and put it in Railway as WISE_API_TOKEN.
 

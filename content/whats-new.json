@@ -1,5 +1,12 @@
 [
  {
+  "key": "cash-flow-repeating-wise-balance",
+  "shippedAt": "2026-12-16T14:00:00Z",
+  "area": "business",
+  "title": "Cash flow: repeating invoices and the Wise balance",
+  "summary": "Cash flow now shows the repeating invoices still to be made (like monthly storage) as money in, each expected on the client's payment terms, and counts a repeating invoice's draft while it waits to be sent. On Reconciliation › Bank (Wise), choose the company the Wise account belongs to and the Hub fills in its bank balance on Cash flow from the Wise balance every hour, so the forecast starts from the real figure."
+ },
+ {
   "key": "wise-money-out",
   "shippedAt": "2026-12-16T13:00:00Z",
   "area": "business",

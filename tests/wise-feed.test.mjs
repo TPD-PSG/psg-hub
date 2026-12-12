@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { run } from "./lib.mjs";
-import { wiseMoneyIn, suggest, activityIn, wiseActivitiesIn, wiseCsvLines } from "../lib/wiseCore.ts";
+import { wiseMoneyIn, suggest, activityIn, wiseActivitiesIn, wiseCsvLines, wiseBalances } from "../lib/wiseCore.ts";
 import { parseCsv } from "../lib/teamtrackImportCore.ts";
 
 // The Wise bank feed (13 Dec 2026). A stand-in Wise (never the real one) that wants statements signed,
@@ -50,6 +50,15 @@ export default () => run("wise-feed", async ({ db, users, login, results }) => {
       ? res(200, { cursor: null, activities: [{ id: "b", type: "BALANCE_DEPOSIT", title: "ZZ Two", primaryAmount: "+ 80 GBP", status: "COMPLETED", createdOn: "2026-12-11T09:00:00Z" }] })
       : res(200, { cursor: "c2", activities: [{ id: "a", type: "TRANSFER", title: "ZZ One", primaryAmount: "<positive>+ 100 GBP</positive>", status: "COMPLETED", createdOn: "2026-12-10T09:00:00Z" }, { id: "x", type: "CARD_PAYMENT", title: "ZZ Café", primaryAmount: "3 GBP", status: "COMPLETED" }] }))
     : res(404, {});
+  // Balances (13 Dec 2026): read without a check, so cash flow can start from them
+  const balFetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith("/v2/profiles")) return new Response(JSON.stringify([{ id: 1, type: "PERSONAL" }, { id: 7, type: "BUSINESS" }]), { status: 200 });
+    if (u.includes("/v4/profiles/7/balances")) return new Response(JSON.stringify([{ currency: "GBP", amount: { value: 12345.678, currency: "GBP" } }, { currency: "EUR", amount: { value: 50, currency: "EUR" } }, { currency: "USD" }]), { status: 200 });
+    return new Response("{}", { status: 404 });
+  };
+  const bals = await wiseBalances({ token: "zz-token", privateKey: null, fetch: balFetch });
+  ok(bals.length === 2 && bals[0].currency === "GBP" && bals[0].value === 12345.68 && bals[1].value === 50, "the business account's balances are read, to the penny");
   const act = await wiseActivitiesIn(new Date("2026-12-01"), new Date("2026-12-12"), { token: "zz-token", privateKey: null, fetch: actFetch });
   ok(act.txs.length === 3 && act.count.seen === 3 && act.txs[0].externalId === "ACT-a" && act.txs.filter(t => t.direction === "out").length === 1, "the activity list is read page by page, money in and out kept, with a count of what Wise listed");
   // A Wise statement CSV

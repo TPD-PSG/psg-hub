@@ -145,10 +145,26 @@ export default () => run("cash-flow", async ({ db, users, login, results }) => {
     ok((await share({ entityId: made.entity2.id, bankWithId: null })).status === 200, "a sharer can go back to its own account");
     d = await json(await a(`/api/finance/cash-flow?entity=${made.entity2.id}`));
     ok(d.opening === null && !d.lines.some(l => l.label.includes("CF Wages")), "…and is on its own again");
+    // Repeating invoices (13 Dec 2026): each draft still to come is projected, and a made draft counts too
+    made.client = await db.client.create({ data: { name: "ZZ Example Repeat Client", type: "other", paymentTermsDays: 14 } });
+    made.rep = await db.recurringInvoice.create({ data: { clientId: made.client.id, entityId: made.entity.id, description: "ZZ storage", lines: JSON.stringify([{ description: "Storage", quantity: 1, unitPrice: 500, vatRate: 20 }]), every: "month", nextDate: new Date(Date.now() + 3 * DAY) } });
+    const repDraft = await db.companyInvoice.create({ data: { type: "sales", party: "ZZ Example Repeat Client", description: "ZZ storage", netAmount: 500, vatAmount: 100, status: "draft", recurringId: made.rep.id, issueDate: new Date(), dueDate: new Date(Date.now() + 14 * DAY), entityId: made.entity.id } });
+    made.inv.push(repDraft.id);
+    d = await json(await a(`/api/finance/cash-flow?view=month&entity=${made.entity.id}`));
+    const reps = d.lines.filter(l => l.group === "Repeating invoices" && l.label.includes("ZZ storage"));
+    ok(reps.length >= 2 && reps.every(l => l.amount === 600) && reps[0].date === ymd(Date.now() + 17 * DAY), "a monthly repeating invoice is projected each month, inc VAT, due on the client's terms");
+    ok(d.lines.some(l => l.group === "Sales invoices" && l.amount === 600 && l.label.includes("ZZ Example Repeat Client")) && !d.lines.some(l => l.label.includes("CF Draft Client")), "its draft waiting to be sent counts; other drafts don't");
+    await db.recurringInvoice.update({ where: { id: made.rep.id }, data: { active: false } });
+    d = await json(await a(`/api/finance/cash-flow?view=month&entity=${made.entity.id}`));
+    ok(!d.lines.some(l => l.group === "Repeating invoices" && l.label.includes("ZZ storage")), "a paused one isn't projected");
+
     ok((await a(`/api/finance/cash-flow/items/${item.id}`, { method: "DELETE" })).status === 200, "a regular item can be removed");
     d = await json(await a(`/api/finance/cash-flow?entity=${made.entity.id}`));
     ok(!d.lines.some(l => l.label === "CF Wages"), "and it's off the forecast");
   } finally {
+    if (made.inv.length) await db.companyInvoice.updateMany({ where: { id: { in: made.inv } }, data: { recurringId: null } });
+    if (made.rep) await db.recurringInvoice.delete({ where: { id: made.rep.id } });
+    if (made.client) await db.client.delete({ where: { id: made.client.id } });
     if (made.inv.length) {
       await db.moneyChase.deleteMany({ where: { key: { in: made.inv.map(i => `inv:${i}`) } } });
       await db.companyInvoice.deleteMany({ where: { id: { in: made.inv } } });

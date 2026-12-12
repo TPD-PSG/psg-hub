@@ -10,7 +10,7 @@ type Sug = { invoiceId: number; number: string; party: string; left: number; sco
 type Line = { id: number; date: string; amount: number; currency: string; counterparty: string | null; reference: string | null; description: string | null; status: string; direction?: string; kind?: string | null; auto?: boolean; nominalCode?: string | null; details?: string | null; expenseId?: number | null; hasReceipt?: boolean; suggestions?: Sug[]; invoice?: { id: number; number: string | null; party: string; reference?: string | null } | null; doneAt?: string | null };
 type OutSug = { kind: "invoice" | "expense"; id: number; label: string; amount: number; already: boolean; score: number; why: string[] };
 type OutLine = Omit<Line, "suggestions"> & { suggestions: OutSug[]; rule: { nominalCode: string; taxCode: string; details: string | null } | null };
-type Data = { status: { token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string; seen?: number; matched?: number; coded?: number } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; out: OutLine[]; done: Line[] };
+type Data = { entities: { id: number; name: string }[]; status: { entityId: number | null; balances: { at: string; list: { currency: string; value: number }[] } | null; token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string; seen?: number; matched?: number; coded?: number } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; out: OutLine[]; done: Line[] };
 type Code = { code: string; name: string };
 const KIND: Record<string, string> = { card: "Card", direct_debit: "Direct debit", fee: "Wise fee", transfer: "Transfer", other: "" };
 const TAX = [{ v: "standard", l: "20% VAT" }, { v: "zero", l: "Zero rated" }, { v: "exempt", l: "Exempt (bank charges, insurance)" }, { v: "none", l: "No VAT (wages, HMRC, transfers)" }];
@@ -88,6 +88,19 @@ export default function BankTab() {
         </div>
       </div>
       {s.last && <p className="text-xs" style={s.last.error ? { color: "#f87171" } : muted}>Last checked {fmtDate(s.last.at)} {new Date(s.last.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}{s.last.error ? `: ${s.last.error}` : s.last.added != null ? `: ${s.last.added} new${s.last.seen != null ? ` (of ${s.last.seen} on the activity list)` : ""}` : ""}</p>}
+
+      {s.token && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm rounded-lg border px-3 py-2" style={card}>
+          <span className="text-white">Wise balance{s.balances ? <> <b className="tabular-nums">{s.balances.list.map(b => money(b.value, b.currency)).join(" · ") || "–"}</b> <span className="text-xs" style={muted}>at {new Date(s.balances.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}</span></> : <span style={muted}> shows after the next check</span>}</span>
+          <label className="flex items-center gap-2 text-xs" style={muted}>Fills in the bank balance on Cash flow for
+            <select disabled={!edit || busy} value={s.entityId ?? ""} onChange={async e => { const r = await post({ action: "entity", entityId: e.target.value || null }); if (!r.ok) await alertDialog(await errOf(r)); reload(); }} className="rounded border px-2 py-1 text-sm text-white" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }}>
+              <option value="">No company (don&apos;t fill it in)</option>
+              {d.entities.map(en => <option key={en.id} value={en.id}>{en.name}</option>)}
+            </select>
+          </label>
+          <span className="text-xs w-full" style={muted}>The pounds balance, updated every hour. Choose no company if that company banks elsewhere as well, and keep typing its total on Cash flow.</span>
+        </div>
+      )}
 
       {(!s.token || !s.publicKey) && (
         <section className="rounded-lg border p-4 space-y-2" style={card} aria-label="Connect Wise">

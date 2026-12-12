@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-fees-before-the-job",
+  "shippedAt": "2026-12-15T16:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew job fees invoiced before the job, expenses after",
+  "summary": "Clients now have Crew job fees on their client page: Pay before the job or On account. Finance set it, and new clients start as Pay before the job. When you confirm a crew job for a client who pays first, its fees go to Finance to invoice straight away, due the day before the job. Finance mark them invoiced, then paid, and until they're paid the job, the Hires list and the crew booking say Fees not paid yet (a warning only). A job can be set differently with When the fees are invoiced. After the job, Flag expenses and extras to invoice sends only the expenses and anything added since."
+ },
+ {
   "key": "guide-crew-job-start-to-finish",
   "shippedAt": "2026-12-15T15:00:00Z",
   "area": "quotes_crew",

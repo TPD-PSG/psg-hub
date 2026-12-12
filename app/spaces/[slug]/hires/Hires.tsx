@@ -31,7 +31,8 @@ const BOOKING_STATUS: Record<string, string> = { quote: "Quote", pencil: "Pencil
 const gapsOf = (raw: string | null | undefined): { role: string; date: string | null }[] => { try { const v = raw ? JSON.parse(raw) : []; return Array.isArray(v) ? v : []; } catch { return []; } };
 type Full = HireRow & Omit<HireForPdf, "lines" | "charges" | "sections" | "pdfDetail"> & { lines: (HireForPdf["lines"][number] & { productId: number })[]; shortages: Short[]; totals?: { net: number; gross: number };
   invoice: { id: number; status: string; reference: string | null; netAmount: number; vatAmount: number; dueDate: string | null } | null;
-  financeFlags: Flag[]; // its "ready to invoice" flag
+  financeFlags: Flag[]; // its "ready to invoice" flag, and a crew job's fees before the job (12 Dec 2026)
+  feesFirst?: boolean | null; client?: { id: number; name: string; creditTerms: string } | null;
   crewPlans?: { id: number; status: string; quoteGaps: string | null }[]; // its crew booking (11 Dec 2026)
   flexNumber?: string | null; // for crew expenses
   photos: PhotoRow[]; // damage photos from its check-in
@@ -47,7 +48,7 @@ const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered
 type Charge = ChargeForm;
 type Kind = "hire" | "crew";
 type Form = { id?: number; kind: Kind; status: string; title: string; clientId: string; clientName: string; clientEmail: string; clientAddress: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
-  chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
+  chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; feesFirst: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
   sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["pricing", "Needs pricing"], ["done", "Returned / done"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
@@ -73,7 +74,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   const S = `/api/spaces/${space.slug}/rentals`;
   // A new quote: a kit hire (its kit, and crew if it needs it), an event quote in sections, or a crew-only job (8 Dec 2026)
   const fresh = (event = false, kind: Kind = "hire"): Form => ({ kind, status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", clientAddress: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
-    chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), quoteValidDays(kind)), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
+    chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", feesFirst: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), quoteValidDays(kind)), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
     sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
   const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent, startCrew ? "crew" : "hire") : null);
   // Crew jobs: venues from the Venues directory to pick from (8 Dec 2026), loaded once a crew job is open
@@ -108,7 +109,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     const at = (sid: number | null | undefined) => { const i = sid == null ? -1 : h.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
     return { id: h.id, kind: h.kind === "crew" ? "crew" : "hire", status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", clientAddress: h.clientAddress ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
       lines: h.lines.map(l => ({ productId: l.productId, accessoryOf: l.accessoryOf ?? null, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, rateBasis: l.rateBasis ?? null, note: l.note, section: at(l.sectionId) })),
-      chargeDays: str(h.chargeDays), chargeWeeks: str(h.chargeWeeks), rateBasis: h.rateBasis ?? "", discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", flexNumber: h.flexNumber ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
+      chargeDays: str(h.chargeDays), chargeWeeks: str(h.chargeWeeks), rateBasis: h.rateBasis ?? "", discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", feesFirst: h.feesFirst == null ? "" : h.feesFirst ? "yes" : "no", flexNumber: h.flexNumber ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
       validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
       charges: h.charges.filter(c => !c.crewJobId && !c.costId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId),
         ...(c.crewRole ? { crew: crewForm(c) } : h.kind === "crew" && /^Travel(:|$)/.test(c.description) ? { travel: { note: c.description.replace(/^Travel:?\s*/, "") } } : {}) })),
@@ -173,7 +174,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   };
   const body = (f: Form) => ({ kind: f.kind, ...crewSpan(f), title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, clientAddress: f.clientAddress, productionId: f.productionId || null, notes: f.notes,
     sections: f.sections.map(x => ({ id: x.id ?? null, name: x.name, outDate: x.ownDates ? x.outDate : null, returnDate: x.ownDates ? x.returnDate : null, chargeDays: x.chargeDays, chargeWeeks: x.chargeWeeks ?? "" })), pdfDetail: f.pdfDetail,
-    ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, chargeWeeks: f.chargeWeeks, rateBasis: f.rateBasis || null, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo, flexNumber: f.flexNumber,
+    ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, chargeWeeks: f.chargeWeeks, rateBasis: f.rateBasis || null, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo, feesFirst: f.feesFirst === "yes" ? true : f.feesFirst === "no" ? false : null, flexNumber: f.flexNumber,
     delivery: f.delivery, deliveryTo: f.deliveryTo, validUntil: f.validUntil, terms: f.terms,
     charges: f.charges.filter(c => (c.crew ? c.crew.role.trim() : c.travel ? Number(c.quantity) > 0 : c.description.trim())).map(c => c.travel
       ? { description: c.travel.note.trim() ? `Travel: ${c.travel.note.trim()}` : "Travel", quantity: c.quantity, unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section }
@@ -205,16 +206,24 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     }
     if (!r.ok) { await alertDialog(j.error ?? "That didn't save. Try again."); return false; }
     loaded(j);
+    // A client who pays before the job: the fees went to Finance on confirming (12 Dec 2026)
+    const feesNote = j.fees === "flagged" ? "The fees have gone to Finance to invoice before the job. " : "";
+    if (typeof j.fees === "string" && !["no", "already", "flagged"].includes(j.fees)) await alertDialog(`The fees didn't go to Finance: ${j.fees}`);
     // Confirmed with crew lines: a booking is started in Crew › Bookings too, at Quote (8 Dec 2026)
     if (j.bookingId) {
-      const open = await confirmDialog(j.bookingConfirmed
+      const open = await confirmDialog(feesNote + (j.bookingConfirmed
         ? "Its crew booking is now Confirmed, with the quote's latest days and crew. People pencilled on it are still pencilled: open the booking and press Send as confirmed to tell them."
-        : `The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade || "its"} crew jobs`} to fill, and a booking has been started in Crew › Bookings at Quote (nobody's told yet).`, { confirmLabel: "Open the booking", cancelLabel: "Stay here" });
+        : `The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade || "its"} crew jobs`} to fill, and a booking has been started in Crew › Bookings at Quote (nobody's told yet).`), { confirmLabel: "Open the booking", cancelLabel: "Stay here" });
       if (open) { router.push(`/spaces/${space.slug}/crew/bookings/${j.bookingId}`); return true; }
-    } else if (j.crewMade) await alertDialog(`The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade} crew jobs`} to fill. Ask people and book them under Crew, below the charges.`);
+    } else if (feesNote) await alertDialog(feesNote.trim());
+    else if (j.crewMade) await alertDialog(`The quote's crew ${j.crewMade === 1 ? "line is now a crew job" : `lines are now ${j.crewMade} crew jobs`} to fill. Ask people and book them under Crew, below the charges.`);
     await reload();
     return true;
   }
+  // A crew job's fees before the job, and its invoice flag (12 Dec 2026)
+  const feesFlag = full?.financeFlags?.find(f => f.kind === "fees") ?? null;
+  const invoiceFlag = full?.financeFlags?.find(f => f.kind === "invoice") ?? null;
+  const feesFirst = !!form && form.kind === "crew" && (form.feesFirst === "yes" || (form.feesFirst === "" && (() => { const c = (data.clients ?? []).find(x => String(x.id) === form.clientId); return c ? c.creditTerms !== "account" : true; })()));
   // Send to Crew bookings (11 Dec 2026): a crew quote's booking before it's confirmed, to pencil people
   async function toBookings() {
     if (!form?.id || !(await save())) return;
@@ -366,7 +375,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                     {h.source === "friday_email" && <span className="text-[11px] font-bold px-2 py-0.5" style={{ background: "var(--tws-accent-light)", color: "var(--tws-accent-ink)" }}>{SOURCE_LABEL.friday_email}</span>}
                     {pricingOverdue(h) && <span className="text-[11px] font-bold px-2 py-0.5" style={{ background: "var(--tws-bad-bg, #fee2e2)", color: "var(--tws-bad-ink)" }}>Overdue: price it (due {fmtDate(pricingDue(h.requestedAt!).toISOString())})</span>}
                   </span>}
-                  {h.kind === "crew" && h.status === "returned" && !h.invoiceFlagged && !h.invoice && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>Done: flag it ready to invoice</span>}
+                  {h.kind === "crew" && ["confirmed", "out"].includes(h.status) && h.fees && !h.fees.paid && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{h.fees.net == null ? "Fees to flag to Finance" : "Fees not paid yet"}</span>}
+                  {h.kind === "crew" && h.status === "returned" && !h.invoiceFlagged && !h.invoice && (h.fees?.net == null || (h.net ?? 0) - h.fees.net > 0.005) && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>Done: flag it ready to invoice</span>}
                   {(h.status === "quote" && (h.acceptedAt || h.requestedAt)) && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{h.acceptedAt ? `Accepted by ${h.acceptedBy ?? "the client"}${h.acceptedVersion ? ` (v${h.acceptedVersion})` : ""}: confirm it` : "Requested by the client: price it"}</span>}
                 </button>
               </li>
@@ -386,6 +396,10 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               <div><label style={lbl} htmlFor="h-clientco">Client company <span className="font-normal">(their client logins see this hire)</span></label>
                 <select id="h-clientco" style={input} value={form.clientId} onChange={e => { const c = (data.clients ?? []).find(x => String(x.id) === e.target.value); setForm({ ...form, clientId: e.target.value, clientName: c ? c.name : form.clientName, clientEmail: c?.billingEmail && !form.clientEmail ? c.billingEmail : form.clientEmail, clientAddress: c ? clientAddressText(c) || form.clientAddress : form.clientAddress }); }}>
                   <option value="">Not one of our clients yet</option>{(data.clients ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+              {/* Crew job fees before the job (12 Dec 2026): from the client's credit terms, or set for this job */}
+              {form.kind === "crew" && (() => { const c = (data.clients ?? []).find(x => String(x.id) === form.clientId); const theirs = c ? (c.creditTerms === "account" ? "on account: invoice after the job" : "pay before the job") : "not one of our clients yet: pay before the job";
+                return <div><label style={lbl} htmlFor="h-fees">When the fees are invoiced</label>
+                  <select id="h-fees" style={input} {...set("feesFirst")}><option value="">As the client&apos;s terms ({theirs})</option><option value="yes">Before the job, this time</option><option value="no">After the job, this time</option></select></div>; })()}
               <div><label style={lbl} htmlFor="h-client">Client name (on the quote)</label><input id="h-client" style={input} maxLength={160} {...set("clientName")} /></div>
               <div><label style={lbl} htmlFor="h-email">Client email</label><input id="h-email" type="email" style={input} maxLength={160} {...set("clientEmail")} /></div>
               {/* The client's billing address on the quote (8 Dec 2026): from the client company, changed here if need be */}
@@ -602,11 +616,19 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                 {["confirmed", "out", "returned"].includes(form.status) && (full?.invoice && !full.financeFlags?.length
                   // Hires invoiced before 3 Dec 2026 keep their link to the invoice raised in Finance
                   ? <a href="/finance?tab=sales" className="font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Invoice in Finance ({full.invoice.status})</a>
-                  : <FinanceFlag hireId={form.id} flag={full?.financeFlags?.[0]} body={{ kind: "invoice" }} label="Flag ready to invoice" now={totals?.net} before={() => save()} onChange={() => { open(form.id!); reload(); }} />)}
+                  : <>
+                    {feesFlag && <FinanceFlag hireId={form.id} flag={feesFlag} body={{ kind: "fees" }} label="Flag fees to invoice (before the job)" now={totals?.net} before={() => save()} onChange={() => { open(form.id!); reload(); }} />}
+                    {!feesFlag && feesFirst && <FinanceFlag hireId={form.id} flag={null} body={{ kind: "fees" }} label="Flag fees to invoice (before the job)" before={() => save()} onChange={() => { open(form.id!); reload(); }} />}
+                    {feesFlag?.status === "done" && <span className="text-sm" style={{ color: feesFlag.paidAt ? "var(--tws-ink)" : "var(--tws-warn-ink)" }}>{feesFlag.paidAt ? `Fees paid ${fmtDate(feesFlag.paidAt)}` : "Fees not paid yet"}</span>}
+                    {(!feesFirst || feesFlag?.status === "done" || form.status === "returned") && <FinanceFlag hireId={form.id} flag={invoiceFlag} body={{ kind: "invoice" }} label={feesFlag ? "Flag expenses and extras to invoice" : "Flag ready to invoice"} now={totals ? (feesFlag ? Math.round((totals.net - feesFlag.netAmount) * 100) / 100 : totals.net) : undefined} before={() => save()} onChange={() => { open(form.id!); reload(); }} />}
+                  </>)}
               </div>
             )}
 
-            {form.kind === "crew" && form.status === "returned" && full && !full.invoice && !full.financeFlags?.length && <p role="status" className="px-3 py-2 text-sm" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>This job is done. Check its charges and crew expenses, then press <strong>Flag ready to invoice</strong> above so Finance invoice it.</p>}
+            {form.kind === "crew" && form.status === "returned" && full && !full.invoice && !invoiceFlag && (!feesFlag || (totals && totals.net - feesFlag.netAmount > 0.005)) && <p role="status" className="px-3 py-2 text-sm" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{feesFlag
+              ? <>This job is done and its fees were invoiced before it. Put any crew expenses on the client&apos;s bill, then press <strong>Flag expenses and extras to invoice</strong> above.</>
+              : <>This job is done. Check its charges and crew expenses, then press <strong>Flag ready to invoice</strong> above so Finance invoice it.</>}</p>}
+            {form.kind === "crew" && ["confirmed", "out"].includes(form.status) && feesFirst && !(feesFlag?.paidAt) && <p role="status" className="px-3 py-2 text-sm" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{!feesFlag ? <>The client pays before the job: press <strong>Flag fees to invoice (before the job)</strong> above.</> : feesFlag.status === "open" ? "Fees not paid yet: they're with Finance to invoice." : "Fees not paid yet: invoiced, waiting for the client to pay. Finance mark them paid."}</p>}
             {(() => { const g = gapsOf(full?.crewPlans?.[0]?.quoteGaps); return g.length ? <p role="status" className="px-3 py-2 text-sm" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>The crew booking still has people on {g.map(x => `${x.role}${x.date ? ` on ${fmtDate(x.date)}` : ""}`).join(", ")}, which this quote no longer has. Release them on the booking, or put {g.length === 1 ? "it" : "them"} back here.</p> : null; })()}
             {dup && (
               <div className="flex gap-2 items-end flex-wrap p-3" style={{ background: "var(--tws-tint)" }} aria-label="Duplicate">

@@ -1,5 +1,6 @@
 // Replacing TeamTrack, stage 2a: one crew booking. GET it with its summary and checks; PUT its details
 // and plan; DELETE it. The proxy lets only the Crew area change it (Productions can look).
+import { feesFirstOf } from "@/lib/rentals";
 import { cleanBriefing } from "@/lib/crewBriefingCore";
 import { NextRequest, NextResponse } from "next/server";
 import { numberUnlinkedPlan } from "@/lib/crewNumbers";
@@ -34,7 +35,17 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     const picks = await prisma.crewPlanPick.findMany({ where: { planId: p.id, status: { in: FILLS } }, select: { roleId: true, dayIds: true } });
     plan.quoteGaps = plan.quoteGaps.filter(g => picks.some(k => plan.content.roles.find(r => r.id === k.roleId)?.role === g.role && readDayIds(k.dayIds).some(d => plan.content.days.find(x => x.id === d)?.date === g.date)));
   }
-  return NextResponse.json({ plan, rates: await rateMap(), uplift, safe, standardBriefing: briefing, canEdit: u.canEdit });
+  // Its crew job's client pays the fees before the job and hasn't yet (12 Dec 2026): warn, never block
+  const feesUnpaid = p.hireId ? await feesUnpaidFor(p.hireId) : null;
+  return NextResponse.json({ plan, rates: await rateMap(), uplift, safe, standardBriefing: briefing, canEdit: u.canEdit, feesUnpaid });
+}
+
+async function feesUnpaidFor(hireId: number): Promise<"unflagged" | "with_finance" | "invoiced" | null> {
+  const h = await prisma.rentalHire.findUnique({ where: { id: hireId }, select: { kind: true, status: true, feesFirst: true, client: { select: { creditTerms: true } }, financeFlags: { where: { kind: "fees" }, select: { status: true, paidAt: true } } } });
+  if (!h || !["confirmed", "out"].includes(h.status)) return null;
+  const f = h.financeFlags[0];
+  if (!f) return feesFirstOf(h) ? "unflagged" : null;
+  return f.paidAt ? null : f.status === "done" ? "invoiced" : "with_finance";
 }
 
 const optId = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);

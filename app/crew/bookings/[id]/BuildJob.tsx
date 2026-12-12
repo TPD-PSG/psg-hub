@@ -33,7 +33,7 @@ type Plan = {
   venue: { id: number; name: string; city: string | null } | null; venueText: string | null; entity: { id: number; name: string; shortName: string | null } | null; pm: { id: number; name: string | null } | null;
   notes: string | null; wear: string | null; briefing?: string | null; quoted: number | null; startedFrom: string | null; quoteGaps?: { role: string; date: string | null }[]; content: PlanContent; updatedAt: string; updatedBy: string | null;
 };
-export type PlanData = { plan: Plan; rates: Record<string, RoleRate>; uplift?: number; safe?: SafeRules; standardBriefing?: string; canEdit: boolean };
+export type PlanData = { plan: Plan; rates: Record<string, RoleRate>; uplift?: number; safe?: SafeRules; standardBriefing?: string; canEdit: boolean; feesUnpaid?: "unflagged" | "with_finance" | "invoiced" | null };
 type Options = {
   productions: { id: number; name: string }[]; hires: { id: number; label: string }[]; jobs: { id: number; number: string; title: string }[];
   venues: { id: number; name: string; city: string | null }[]; entities: { id: number; name: string; shortName: string | null }[]; pms: { id: number; name: string | null }[];
@@ -206,6 +206,11 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
       <Steps template={tpl} />
       {plan.startedFrom && <p className="rounded border px-3 py-2 text-sm m-0" style={card}><strong className="text-white">Started from:</strong> <span style={muted}>{plan.startedFrom}</span></p>}
       {plan.hire && <p className="text-xs m-0" style={muted}>Its days, crew, numbers and times follow crew quote {plan.hire.number}: change them on the quote and they come over here. People only hear when you press Send.</p>}
+      {initial.feesUnpaid && (
+        <p role="status" className="rounded px-3 py-2 text-sm m-0" style={{ backgroundColor: "rgba(251,191,36,0.12)", color: "#fde68a" }}>
+          Fees not paid yet: the client pays before the job. {initial.feesUnpaid === "unflagged" ? "They haven't gone to Finance: press Flag fees to invoice on the crew quote." : initial.feesUnpaid === "with_finance" ? "They're with Finance to invoice." : "Invoiced, waiting for the client to pay."} You can still send crew.
+        </p>
+      )}
       {!!plan.quoteGaps?.length && (
         <p role="alert" className="rounded px-3 py-2 text-sm m-0" style={{ backgroundColor: "rgba(251,191,36,0.12)", color: "#fde68a" }}>
           The quote no longer has {plan.quoteGaps.map(g => `${g.role}${g.date ? ` on ${new Date(`${g.date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}`).join(", ")}, but people are still on {plan.quoteGaps.length === 1 ? "it" : "them"}. Release them here, or put {plan.quoteGaps.length === 1 ? "it" : "them"} back on the quote.

@@ -318,6 +318,11 @@ export function hireTotals(h: {
 }
 
 /** When the invoice is due, from the payment terms: "30 days" → 30 days after issue; "In advance" → the day it goes out. */
+/** A crew job's fees are invoiced before the job (12 Dec 2026): as set on the job, otherwise by the
+ *  client's credit terms. A client that isn't one of ours yet pays first. Kit hires: never. */
+export const feesFirstOf = (h: { kind?: string | null; feesFirst?: boolean | null; client?: { creditTerms: string } | null }) =>
+  h.kind === "crew" && (h.feesFirst ?? (h.client ? h.client.creditTerms !== "account" : true));
+
 export function invoiceDue(terms: string | null | undefined, issued: Date, outDate: Date) {
   const t = (terms ?? "").toLowerCase();
   const m = /(\d{1,3})\s*days?/.exec(t);

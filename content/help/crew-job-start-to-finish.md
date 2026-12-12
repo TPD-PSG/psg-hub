@@ -70,9 +70,20 @@ When the client says yes (or presses **Accept quote** on their login), press **C
 
 - The quoted price is locked in on the job.
 - Its booking moves to **Confirmed**. If there wasn't a booking yet, one is made now, with the venue from the quote.
+- **If the client pays before the job**, the fees go to Finance to invoice straight away (see *Fees before the job* below).
 - People you pencilled **stay pencilled** until you send them as confirmed (step 6).
 
 If the client cancels, cancelling the job cancels its booking too.
+
+## Fees before the job
+
+Some clients pay the crew fees before the job; others are **on account** and are invoiced after it. Finance set this on the client's page in Business Development, under **Crew job fees**: **Pay before the job** or **On account: invoiced after the job**. New clients start as **Pay before the job**, and so does anyone who isn't one of our clients yet.
+
+On a crew quote, **When the fees are invoiced** follows the client, or choose **Before the job, this time** or **After the job, this time** for just this job.
+
+- **On Confirm job**, a pay-first job's fees (everything on the quote) go to Finance to invoice, due the day before the job. If that didn't happen, press **Flag fees to invoice (before the job)** on the job.
+- Finance raise the invoice, press **Mark invoiced**, then **Mark paid** when the money is in.
+- Until it's paid, the job, the Hires list and its crew booking say **Fees not paid yet**. It's a warning only: you can still send crew as confirmed.
 
 ## 6. POs and confirming crew
 
@@ -105,7 +116,7 @@ Before the job, press **Send info pack**: one PDF briefing for everyone, with no
 *Automatic, then the PM*
 
 - **You don't mark it as returned either.** The day after its last day, the job goes to **Done** by itself.
-- Whoever made the quote gets a notification: **flag it ready to invoice**. Until it's flagged, the Hires list shows the job with an amber **Done: flag it ready to invoice** tag.
+- Whoever made the quote gets a notification: **flag it ready to invoice** (or, if the fees were invoiced before the job, **flag its expenses ready to invoice**). Until it's flagged, the Hires list shows the job with an amber **Done: flag it ready to invoice** tag.
 - Crew agree or query their worked times in the app. The PM confirms them on the booking: **Confirm these** does every agreed day at once.
 - Then **Rate the crew**.
 
@@ -128,7 +139,7 @@ Do this **before** step 10, so the expenses are on the invoice. Approved claims 
 *Crewing or the PM · on the crew job*
 
 1. Open the crew job in **Hires** and check its charges: the crew, travel and the recharged expenses.
-2. Press **Flag ready to invoice**.
+2. Press **Flag ready to invoice**. If the fees were invoiced before the job, the button is **Flag expenses and extras to invoice**, and it sends only what's been added since: the recharged expenses and anything else. If nothing has been added, there's nothing more to do.
 3. Finance see it under **To invoice** in Finance, with the client, the total and VAT, when it's due, the client's PO and who to send it to. Finance raise and send the invoice.
 
 **How the crew are paid:**

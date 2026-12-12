@@ -9,7 +9,7 @@ import { shortages, HIRE_STATUS, holdsKit, hireTotals, ourShare, hasOwnDates, da
 import { readFlexNumber } from "@/lib/crewExpensesCore";
 
 // What the rentals side sees of a Finance flag (lib/financeFlags)
-export const FLAG_SELECT = { id: true, kind: true, status: true, netAmount: true, vatAmount: true, reference: true, flaggedAt: true, doneAt: true, flaggedBy: { select: { name: true } }, doneBy: { select: { name: true } } } as const;
+export const FLAG_SELECT = { id: true, kind: true, status: true, netAmount: true, vatAmount: true, reference: true, flaggedAt: true, doneAt: true, paidAt: true, flaggedBy: { select: { name: true } }, doneBy: { select: { name: true } } } as const;
 
 // What the hire screen gets of each quote version (lib/rentalQuoteVersions); the snapshot is fetched on its own
 export const VERSION_SELECT = { id: true, number: true, netAmount: true, grossAmount: true, sentAt: true, note: true, fingerprint: true, createdAt: true, createdBy: { select: { name: true } } } as const;
@@ -21,7 +21,8 @@ export const HIRE_INCLUDE = {
   invoice: { select: { id: true, status: true, reference: true, netAmount: true, vatAmount: true, issueDate: true, dueDate: true } },
   costs: { select: { quantity: true, unitCost: true, sectionId: true } }, // travel and stay, for the margin (the panel loads them in full)
   subHires: { orderBy: { createdAt: "asc" as const }, include: { product: { select: { id: true, name: true } }, supplier: { select: { id: true, name: true } }, financeFlag: { select: FLAG_SELECT } } },
-  financeFlags: { where: { kind: "invoice" }, select: FLAG_SELECT }, // the hire's own "ready to invoice" flag (3 Dec 2026)
+  financeFlags: { where: { kind: { in: ["invoice", "fees"] } }, select: FLAG_SELECT }, // its "ready to invoice" flag (3 Dec 2026), and a crew job's fees before the job (12 Dec)
+  client: { select: { id: true, name: true, creditTerms: true } },
   photos: { orderBy: { id: "asc" as const }, select: { id: true, caption: true, createdAt: true, unit: { select: { barcode: true, product: { select: { name: true } } } } } }, // damage photos from check-in
   versions: { orderBy: { number: "desc" as const }, select: VERSION_SELECT },
   entity: { select: { name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true, rentalTerms: true } },
@@ -103,6 +104,8 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
     else { const n = Number(b.chargeWeeks); if (!isFinite(n) || n < 0 || n > 200) return { error: "Weeks charged is 0 to 200" }; data.chargeWeeks = Math.round(n * 100) / 100; }
   }
   for (const k of ["paymentTerms", "customerPo"] as const) if (k in b) data[k] = text(b[k], 80);
+  // Crew job: fees before the job? true / false, or null to follow the client (12 Dec 2026)
+  if ("feesFirst" in b) data.feesFirst = b.feesFirst === true ? true : b.feesFirst === false ? false : null;
   // The Flex job number, for crew expenses (6 Dec 2026), until Flex is switched off
   if ("flexNumber" in b) { const fx = readFlexNumber(b.flexNumber); if ("error" in fx) return { error: fx.error }; data.flexNumber = fx.value; }
   if ("deliveryTo" in b) data.deliveryTo = typeof b.deliveryTo === "string" && b.deliveryTo.trim() ? b.deliveryTo.trim().slice(0, 500) : null;

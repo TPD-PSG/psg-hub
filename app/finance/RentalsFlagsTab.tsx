@@ -9,14 +9,14 @@ import { fmtDate } from "@/lib/format";
 import { inp, inpStyle } from "./financeTypes";
 
 type Flag = {
-  id: number; kind: "invoice" | "crew_pay" | "subhire" | "repair" | "cost"; status: "open" | "done"; party: string; description: string; netAmount: number; vatAmount: number;
+  id: number; kind: "invoice" | "fees" | "crew_pay" | "subhire" | "repair" | "cost"; status: "open" | "done"; paidAt: string | null; party: string; description: string; netAmount: number; vatAmount: number;
   dueDate: string | null; details: string | null; reference: string | null; notes: string | null; flaggedAt: string; doneAt: string | null;
   entity: { id: number; name: string; slug: string }; hire: { id: number; number: string; title: string } | null;
   flaggedBy: { name: string } | null; doneBy: { name: string } | null;
 };
 
 const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const KIND = { invoice: "Invoice", crew_pay: "Crew pay", subhire: "Sub-hire", repair: "Repair", cost: "Travel and stay" } as const;
+const KIND = { invoice: "Invoice", fees: "Fees before the job", crew_pay: "Crew pay", subhire: "Sub-hire", repair: "Repair", cost: "Travel and stay" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
 
 export default function RentalsFlagsTab() {
@@ -44,7 +44,10 @@ export default function RentalsFlagsTab() {
   if (!flags) return <p className="text-sm" style={muted}>Loading…</p>;
   const shown = flags.filter(f => f.status === show);
   const open = flags.filter(f => f.status === "open");
-  const toInvoice = shown.filter(f => f.kind === "invoice"), toPay = shown.filter(f => f.kind !== "invoice");
+  const billing = (f: Flag) => f.kind === "invoice" || f.kind === "fees";
+  const toInvoice = shown.filter(billing), toPay = shown.filter(f => !billing(f));
+  // Fees invoiced before a crew job, not paid yet (12 Dec 2026): kept in front of Finance until they're paid
+  const feesDue = flags.filter(f => f.kind === "fees" && f.status === "done" && !f.paidAt);
   const sum = (fs: Flag[]) => fs.reduce((s, f) => s + f.netAmount + f.vatAmount, 0);
 
   const row = (f: Flag) => (
@@ -67,15 +70,20 @@ export default function RentalsFlagsTab() {
       {f.status === "open" ? (
         <div className="flex gap-2 flex-wrap items-center">
           <label className="sr-only" htmlFor={`ref-${f.id}`}>Sage reference</label>
-          <input id={`ref-${f.id}`} className={inp} style={{ ...inpStyle, width: 200 }} maxLength={100} placeholder={f.kind === "invoice" ? "Sage invoice no. (optional)" : "Payment ref (optional)"}
+          <input id={`ref-${f.id}`} className={inp} style={{ ...inpStyle, width: 200 }} maxLength={100} placeholder={billing(f) ? "Sage invoice no. (optional)" : "Payment ref (optional)"}
             value={refs[f.id] ?? ""} onChange={e => setRefs(r => ({ ...r, [f.id]: e.target.value }))} />
           <button type="button" disabled={busy === f.id} onClick={() => patch(f, { status: "done", reference: refs[f.id] ?? "" })}
             className="text-sm px-3 py-1.5 rounded font-medium text-white hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>
-            {f.kind === "invoice" ? "Mark invoiced" : "Mark paid"}
+            {billing(f) ? "Mark invoiced" : "Mark paid"}
           </button>
         </div>
       ) : (
-        <button type="button" disabled={busy === f.id} onClick={() => patch(f, { status: "open" })} className="self-start text-xs underline" style={muted}>Open it again</button>
+        <div className="flex gap-3 flex-wrap items-center">
+          {f.kind === "fees" && (f.paidAt
+            ? <span className="text-xs" style={{ color: "var(--psg-ok, #4ade80)" }}>✓ Paid {fmtDate(f.paidAt)} <button type="button" disabled={busy === f.id} onClick={() => patch(f, { paid: false })} className="underline" style={muted}>Not paid after all</button></span>
+            : <button type="button" disabled={busy === f.id} onClick={() => patch(f, { paid: true })} className="text-sm px-3 py-1.5 rounded font-medium text-white hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>Mark paid</button>)}
+          <button type="button" disabled={busy === f.id} onClick={() => patch(f, { status: "open" })} className="text-xs underline" style={muted}>Open it again</button>
+        </div>
       )}
     </li>
   );
@@ -86,7 +94,7 @@ export default function RentalsFlagsTab() {
         <div>
           <p className="text-sm font-semibold text-white">Flagged by Rentals &amp; Crew</p>
           <p className="text-xs mt-0.5" style={muted}>
-            {open.filter(f => f.kind === "invoice").length} to invoice ({gbp(sum(open.filter(f => f.kind === "invoice")))}) · {open.filter(f => f.kind !== "invoice").length} to pay ({gbp(sum(open.filter(f => f.kind !== "invoice")))}). Do them in Sage, then tick them off here.
+            {open.filter(billing).length} to invoice ({gbp(sum(open.filter(billing)))}) · {open.filter(f => !billing(f)).length} to pay ({gbp(sum(open.filter(f => !billing(f))))}){feesDue.length ? ` · ${feesDue.length} crew job fees not paid yet` : ""}. Do them in Sage, then tick them off here.
           </p>
         </div>
         <div className="flex gap-1">
@@ -95,6 +103,13 @@ export default function RentalsFlagsTab() {
           ))}
         </div>
       </div>
+      {show === "open" && feesDue.length > 0 && (
+        <section className="space-y-2" aria-label="Fees not paid yet">
+          <h2 className="text-sm font-semibold text-white">Crew job fees not paid yet <span className="font-normal" style={muted}>· {feesDue.length}</span></h2>
+          <p className="text-xs" style={muted}>Invoiced before the job. Press Mark paid when the money is in: the crew job and its booking show a warning until then.</p>
+          <ul className="space-y-2">{feesDue.map(row)}</ul>
+        </section>
+      )}
       <section className="space-y-2" aria-label="To invoice">
         <h2 className="text-sm font-semibold text-white">To invoice <span className="font-normal" style={muted}>· {toInvoice.length}</span></h2>
         {toInvoice.length ? <ul className="space-y-2">{toInvoice.map(row)}</ul> : <p className="text-xs" style={muted}>Nothing here.</p>}

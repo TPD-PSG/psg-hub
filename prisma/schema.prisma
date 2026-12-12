@@ -818,6 +818,8 @@ model Client {
   rentalHires      RentalHire[]
   // Finance (6 Dec 2026): days to pay our invoices (blank = 30), and the sales invoices linked to it
   paymentTermsDays Int?
+  // Crew jobs (12 Dec 2026): "advance" = pay the fees before the job, "account" = invoiced after. Finance set it.
+  creditTerms      String  @default("advance")
   // Their account code in Sage 50 (e.g. HACKEMP), printed on invoices as Account Ref
   accountRef       String?
   statementsSent   StatementSent[]
@@ -4265,6 +4267,7 @@ model RentalHire {
   discountPct     Float? // off the kit, for the whole hire
   vatRate         Float                @default(20)
   paymentTerms    String?
+  feesFirst       Boolean? // crew job: invoice the fees before the job (null = as the client's credit terms), 12 Dec 2026
   customerPo      String?
   delivery        String? // collection | delivery
   deliveryTo      String? // where we deliver to
@@ -4658,7 +4661,7 @@ model FinanceFlag {
   key         String          @unique // invoice:<hireId> | crew:<offerId> | subhire:<subHireId> | repair:<repairId>: one flag each
   entityId    Int
   entity      Entity          @relation(fields: [entityId], references: [id], onDelete: Cascade)
-  kind        String // invoice | crew_pay | subhire | repair
+  kind        String // invoice | fees (crew job fees before the job) | crew_pay | subhire | repair
   hireId      Int? // none for a repair that didn't come from a hire
   hire        RentalHire?     @relation(fields: [hireId], references: [id], onDelete: Cascade)
   crewOfferId Int?            @unique
@@ -4676,6 +4679,7 @@ model FinanceFlag {
   dueDate     DateTime? // invoices: from the payment terms
   details     String? // dates, PO and so on, for Finance
   status      String          @default("open") // open | done
+  paidAt      DateTime? // fees invoiced before a crew job: when Finance saw it paid (12 Dec 2026)
   reference   String? // the Sage invoice or payment reference
   notes       String? // Finance's note
   flaggedById Int?

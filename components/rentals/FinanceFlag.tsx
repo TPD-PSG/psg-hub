@@ -8,7 +8,7 @@ import { api } from "@/components/rentals/shared";
 import { gbp } from "@/components/rentals/format";
 import { muted } from "@/lib/twsUi";
 
-export type Flag = { id: number; kind: string; status: string; netAmount: number; vatAmount: number; reference: string | null; flaggedAt: string; doneAt: string | null; flaggedBy?: { name: string } | null; doneBy?: { name: string } | null };
+export type Flag = { id: number; kind: string; status: string; netAmount: number; vatAmount: number; reference: string | null; flaggedAt: string; doneAt: string | null; paidAt?: string | null; flaggedBy?: { name: string } | null; doneBy?: { name: string } | null };
 
 const link = { color: "var(--tws-accent-ink)" } as const;
 

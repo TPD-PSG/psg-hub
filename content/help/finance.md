@@ -37,7 +37,7 @@ Tick the box when the invoice has been raised. Hover over a row to **Edit** or *
 
 The rentals team flags what needs invoicing or paying here, instead of doing it themselves. You're told when something is flagged (change how in **My notifications → Settings**).
 
-- **To invoice**: hires ready to invoice, with the client, the total and VAT, when it's due, the customer's PO and who to send it to.
+- **To invoice**: hires ready to invoice, with the client, the total and VAT, when it's due, the customer's PO and who to send it to. **Fees before the job** are a crew job's fees for a client who pays first, sent when the job is confirmed: press **Mark invoiced**, then **Mark paid** when the money is in. Until then they stay at the top under **Crew job fees not paid yet**, and the job warns that they're not paid. A second invoice after the job has only its expenses and anything added since. Set each client's **Crew job fees** (**Pay before the job** or **On account**) on their client page.
 - **To pay**: crew ready to pay (one line for each person), sub-hires ready to pay their supplier, repairs a supplier has done, and travel and stay (hotels, tickets, mileage, per diems and expenses for the crew on a hire).
 
 Do each one in Sage. Then type the Sage invoice number or payment reference (if you want to) and choose **Mark invoiced** or **Mark paid**. The rentals team sees it's done, with your reference. **Done** shows what's been dealt with; **Open it again** puts one back on the list. If the rentals team changes a hire after flagging it, the amount here is brought up to date until you mark it done. You only see flags for companies you can see.

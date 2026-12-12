@@ -2,7 +2,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffInRentals, ownedFor } from "@/lib/rentalAccess";
-import { holdsKit, hireTotals, datedLines, dayOf } from "@/lib/rentals";
+import { holdsKit, hireTotals, datedLines, dayOf, feesFirstOf } from "@/lib/rentals";
+
+// A crew job's fees before the job (12 Dec 2026), for the list: due first? flagged? invoiced? paid?
+function feesOut(h: { kind: string; feesFirst: boolean | null }, client: { creditTerms: string } | null, flags: { kind: string; netAmount: number; status: string; paidAt: Date | null }[]) {
+  const f = flags.find(x => x.kind === "fees");
+  if (!f && !feesFirstOf({ ...h, client })) return null;
+  return { net: f?.netAmount ?? null, invoiced: f?.status === "done", paid: !!f?.paidAt };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +24,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     prisma.rentalPackage.findMany({ where: { entityId: space.id, archived: false }, include: { items: { include: { product: { select: { id: true, name: true } } } } }, orderBy: { name: "asc" } }),
     prisma.rentalHire.findMany({
       where: { entityId: space.id, OR: [{ status: { in: ["quote", "confirmed", "out"] } }, { returnDate: { gte: new Date(now.getTime() - 30 * 86_400_000) } }] },
-      include: { lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true, rateBasis: true } }, charges: { select: { quantity: true, unitPrice: true, sectionId: true } }, sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true } }, production: { select: { id: true, name: true } }, invoice: { select: { id: true, status: true } }, financeFlags: { where: { kind: "invoice" }, select: { id: true } } },
+      include: { lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true, rateBasis: true } }, charges: { select: { quantity: true, unitPrice: true, sectionId: true } }, sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true } }, production: { select: { id: true, name: true } }, invoice: { select: { id: true, status: true } }, financeFlags: { where: { kind: { in: ["invoice", "fees"] } }, select: { kind: true, netAmount: true, status: true, paidAt: true } }, client: { select: { creditTerms: true } } },
       orderBy: { outDate: "asc" }, take: 300,
     }),
     prisma.production.findMany({ where: { archived: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
-  const clients = await prisma.client.findMany({ select: { id: true, name: true, billingEmail: true, billingAddress: true, address: true }, orderBy: { name: "asc" } });
+  const clients = await prisma.client.findMany({ select: { id: true, name: true, billingEmail: true, billingAddress: true, address: true, creditTerms: true }, orderBy: { name: "asc" } });
   const owned = await ownedFor(space.id);
   const counts = new Map<number, Record<string, number>>();
   for (const r of unitRows) counts.set(r.productId, { ...(counts.get(r.productId) ?? {}), [r.status]: r._count });
@@ -42,7 +49,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       return { ...rest, accessories: accessories.map(x => ({ productId: x.accessoryId, quantity: x.quantity })), units: { total, available: owned.get(p.id) ?? 0, repair: c.repair ?? 0, lost: c.lost ?? 0, retired: c.retired ?? 0 }, outToday: heldToday.get(p.id) ?? 0 };
     }),
     packages,
-    hires: hires.map(({ lines, charges, sections, financeFlags, ...h }) => ({ ...h, invoiceFlagged: financeFlags.length > 0, items: lines.reduce((a, l) => a + l.quantity, 0), sections: sections.length, net: hireTotals({ ...h, lines, charges, sections }).net })),
+    hires: hires.map(({ lines, charges, sections, financeFlags, client, ...h }) => ({ ...h, invoiceFlagged: financeFlags.some(f => f.kind === "invoice"), fees: feesOut(h, client, financeFlags), items: lines.reduce((a, l) => a + l.quantity, 0), sections: sections.length, net: hireTotals({ ...h, lines, charges, sections }).net })),
     productions, clients,
   });
 }

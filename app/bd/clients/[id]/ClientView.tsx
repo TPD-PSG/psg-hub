@@ -15,7 +15,7 @@ type Invoice = { id: number; reference: string | null; description: string; netA
 type Production = { id: number; name: string; status: string; startDate: string | null; endDate: string | null; archived: boolean; pmFee?: number | null; entity: { name: string } | null };
 export type ClientDetail = {
   id: number; name: string; type: string; website: string | null; address: string | null; notes: string | null;
-  billingName: string | null; billingAddress: string | null; billingEmail: string | null; paymentTermsDays?: number | null; accountRef?: string | null;
+  billingName: string | null; billingAddress: string | null; billingEmail: string | null; paymentTermsDays?: number | null; accountRef?: string | null; creditTerms?: string;
   targetAccount: boolean; targetOwnerId: number | null; targetOwner: { id: number; name: string } | null; targetSource: string | null;
   contacts: Contact[]; opportunities: Opportunity[]; productions: Production[]; invoices: Invoice[] | null;
 };
@@ -26,7 +26,7 @@ const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-ca
 const gbp = (n: number | null | undefined) => (n ? new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n) : "—");
 const BLANK_CONTACT = { name: "", role: "", email: "", phone: "" };
 
-export default function ClientView({ initial, users }: { initial: ClientDetail; users: UserOption[] }) {
+export default function ClientView({ initial, users, canCredit = false }: { initial: ClientDetail; users: UserOption[]; canCredit?: boolean }) {
   const { data: session } = useSession();
   const role = (session?.user as { role?: string } | undefined)?.role;
   const staff = !role || role === "admin" || role === "member";
@@ -226,6 +226,19 @@ export default function ClientView({ initial, users }: { initial: ClientDetail; 
           </section>
         )}
       </div>
+
+      {/* Crew jobs: fees before the job, or on account (12 Dec 2026). Finance set it. */}
+      <section className="rounded-lg border px-4 py-3 text-sm flex flex-wrap gap-3 items-center" style={card} aria-label="Crew job fees">
+        <span className="text-xs uppercase tracking-wide" style={{ color: "var(--psg-muted)" }}>Crew job fees</span>
+        {canCredit
+          ? <select aria-label="Crew job fees" className="rounded px-2 py-1 text-sm" style={{ background: "var(--psg-input-bg, #111827)", color: "#fff", border: "1px solid var(--psg-card-border)" }} value={c.creditTerms ?? "advance"} onChange={async e => {
+              const v = e.target.value;
+              const r = await fetch("/api/finance/parties/credit", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, creditTerms: v }) }).catch(() => null);
+              if (r?.ok) setC(x => ({ ...x, creditTerms: v })); else await alertDialog((await r?.json().catch(() => ({})))?.error ?? "That didn't save. Try again.");
+            }}><option value="advance">Pay before the job</option><option value="account">On account: invoiced after the job</option></select>
+          : <span className="text-white">{c.creditTerms === "account" ? "On account: invoiced after the job" : "Pay before the job"}</span>}
+        <span className="text-xs" style={{ color: "var(--psg-muted)" }}>{canCredit ? "Confirming a crew job for a client who pays first sends its fees to Finance to invoice straight away. A job can be set differently." : "Finance set this."}</span>
+      </section>
 
       {(c.notes || c.billingName || c.billingEmail || c.address) && (
         <section className="rounded-lg border p-4 text-sm grid md:grid-cols-2 gap-4" style={card}>

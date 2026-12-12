@@ -23,5 +23,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (b.status !== "open" && b.status !== "done") return NextResponse.json({ error: "Open or done" }, { status: 400 });
     if (b.status !== f.status) Object.assign(data, b.status === "done" ? { status: "done", doneAt: new Date(), doneById: userId } : { status: "open", doneAt: null, doneById: null });
   }
+  // A crew job's fees before the job (12 Dec 2026): Finance mark them paid (or not) once invoiced
+  if ("paid" in b) {
+    if (f.kind !== "fees") return NextResponse.json({ error: "Only fees invoiced before a job are marked paid here" }, { status: 400 });
+    if (b.paid === true && (data.status ?? f.status) !== "done") return NextResponse.json({ error: "Mark it invoiced first" }, { status: 400 });
+    data.paidAt = b.paid === true ? f.paidAt ?? new Date() : null;
+  }
+  if (data.status === "open") data.paidAt = null;
   return NextResponse.json(await prisma.financeFlag.update({ where: { id: f.id }, data, include: FLAG_OUT }));
 }

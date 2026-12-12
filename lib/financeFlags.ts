@@ -6,9 +6,9 @@ import { jobPay, parseRun } from "@/lib/crewRun";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { notify } from "@/lib/clientPortal";
 import { HIRE_INCLUDE } from "@/lib/rentalHires";
-import { hireTotals, invoiceDue } from "@/lib/rentals";
+import { hireTotals, invoiceDue, feesFirstOf } from "@/lib/rentals";
 
-export const FLAG_KINDS = { invoice: "Ready to invoice", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay", cost: "Travel or stay ready to pay" } as const;
+export const FLAG_KINDS = { invoice: "Ready to invoice", fees: "Fees to invoice before the job", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay", cost: "Travel or stay ready to pay" } as const;
 export type FlagKind = keyof typeof FLAG_KINDS;
 
 
@@ -22,6 +22,7 @@ export const FLAG_OUT = {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const day = (d: Date) => d.toISOString().slice(0, 10);
+const gbpTxt = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** What one booked person on a job is paid, ex VAT (null if the job has no pay). */
 export const payEach = (j: { payRate: number | null; payUnit: string; hours: number | null; runDays?: string | null }) => jobPay(j);
@@ -33,12 +34,32 @@ export async function draftFlag(hireId: number, b: { kind?: unknown; offerId?: u
   const hire = await prisma.rentalHire.findUnique({ where: { id: hireId }, include: HIRE_INCLUDE });
   if (!hire) return { error: "Not found", status: 404 };
   const base = { entityId: hire.entityId, hireId: hire.id };
+  // A crew job's fees, invoiced before the job (12 Dec 2026): what the job comes to when it's confirmed
+  if (b.kind === "fees") {
+    if (hire.kind !== "crew") return { error: "Only crew jobs have their fees invoiced before the job" };
+    if (!["confirmed", "out", "returned"].includes(hire.status)) return { error: "Confirm the job before flagging its fees" };
+    if (!hire.clientName) return { error: "Add the client's name first" };
+    const t = hireTotals({ ...hire, lines: hire.lines.map(l => ({ ...l, weightKg: l.product.weightKg })) });
+    if (t.net <= 0) return { error: "There's nothing to invoice: the job comes to £0" };
+    const now = new Date(); now.setUTCHours(0, 0, 0, 0);
+    const before = new Date(hire.outDate.getTime() - 86400000);
+    return { draft: { ...base, key: `fees:${hire.id}`, kind: "fees", party: hire.clientName, description: `Crew job ${hire.number}: ${hire.title} · fees, to be paid before the job`, netAmount: t.net, vatAmount: t.vat, dueDate: before < now ? now : before,
+      details: [`${hire.entity.name} · first day ${day(hire.outDate)}, last day ${day(hire.returnDate)}`, "The client pays before the job. Crew expenses and anything added later go on a second invoice after it.", hire.customerPo ? `Customer PO ${hire.customerPo}` : null, hire.clientEmail ? `Invoice to ${hire.clientEmail}` : null, hire.production ? `Production: ${hire.production.name}` : null].filter(Boolean).join("\n") } };
+  }
   if (b.kind === "invoice") {
     if (!["confirmed", "out", "returned"].includes(hire.status)) return { error: "Confirm the hire before flagging it to invoice" };
     if (!hire.clientName) return { error: "Add the client's name first" };
     const t = hireTotals({ ...hire, lines: hire.lines.map(l => ({ ...l, weightKg: l.product.weightKg })) });
     if (t.net <= 0) return { error: "There's nothing to invoice: the hire comes to £0" };
     const now = new Date(); now.setUTCHours(0, 0, 0, 0);
+    // Fees already invoiced before the job: this one is only what's been added since (expenses, extras)
+    const fees = hire.financeFlags.find(f => f.kind === "fees");
+    if (fees) {
+      const net = r2(t.net - fees.netAmount), vat = r2(t.vat - fees.vatAmount);
+      if (net <= 0.005) return { error: "There's nothing more to invoice: the fees invoice before the job covers it all" };
+      return { draft: { ...base, key: `invoice:${hire.id}`, kind: "invoice", party: hire.clientName, description: `Crew job ${hire.number}: ${hire.title} · expenses and anything added after the fees invoice`, netAmount: net, vatAmount: Math.max(0, vat), dueDate: invoiceDue(hire.paymentTerms, now, now),
+        details: [`${hire.entity.name} · first day ${day(hire.outDate)}, last day ${day(hire.returnDate)}`, `The job comes to ${gbpTxt(t.net)} + VAT; the fees invoice before the job was ${gbpTxt(fees.netAmount)} + VAT${fees.reference ? ` (ref ${fees.reference})` : ""}.`, hire.customerPo ? `Customer PO ${hire.customerPo}` : null, hire.clientEmail ? `Invoice to ${hire.clientEmail}` : null].filter(Boolean).join("\n") } };
+    }
     return { draft: { ...base, key: `invoice:${hire.id}`, kind: "invoice", party: hire.clientName, description: `Hire ${hire.number}: ${hire.title}`, netAmount: t.net, vatAmount: t.vat, dueDate: invoiceDue(hire.paymentTerms, now, hire.outDate),
       details: [`${hire.entity.name} · out ${day(hire.outDate)}, back ${day(hire.returnDate)} · ${t.days} day${t.days === 1 ? "" : "s"} charged`, hire.paymentTerms ? `Terms: ${hire.paymentTerms}` : null, hire.customerPo ? `Customer PO ${hire.customerPo}` : null, hire.clientEmail ? `Invoice to ${hire.clientEmail}` : null, hire.production ? `Production: ${hire.production.name}` : null].filter(Boolean).join("\n") } };
   }
@@ -75,6 +96,18 @@ export async function draftFlag(hireId: number, b: { kind?: unknown; offerId?: u
       details: [hire.title, c.date ? `${day(c.date)}${c.endDate ? ` to ${day(c.endDate)}` : ""}` : null, c.reference ? `Ref ${c.reference}` : null, c.notes].filter(Boolean).join("\n") } };
   }
   return { error: "Flag an invoice, crew pay, a sub-hire or a travel and stay cost" };
+}
+
+/** On confirming a crew job whose fees come first: flag them to Finance (12 Dec 2026). Quietly
+ *  does nothing for other jobs, or when the fees are already flagged. */
+export async function flagFeesOnConfirm(hireId: number, userId: number): Promise<"flagged" | "already" | "no" | string> {
+  const h = await prisma.rentalHire.findUnique({ where: { id: hireId }, select: { kind: true, feesFirst: true, client: { select: { creditTerms: true } }, financeFlags: { where: { kind: "fees" }, select: { id: true } } } });
+  if (!h || !feesFirstOf(h)) return "no";
+  if (h.financeFlags.length) return "already";
+  const d = await draftFlag(hireId, { kind: "fees" });
+  if ("error" in d) return d.error;
+  const r = await raiseFlag(d.draft, userId);
+  return "error" in r ? r.error : "flagged";
 }
 
 /** Raise the flag, or bring an open one up to date. A done one is left alone (409). */

@@ -40,9 +40,9 @@ export function psgItem(e: { id: number; description: string; supplier: string |
 }
 
 /** A haulage movement ticked rechargeable: billed at its actual cost; an estimate alone isn't billed. */
-export function haulageItem(m: { id: number; haulageCompany: string; fromLocation: string; toLocation: string; cargo: string | null; departureAt: Date | string; actualCost: number | null; estimatedCost: number | null; rechargeable: boolean; invoicedToClient: boolean; rechargeInvoice?: Inv }): RechargeItem {
+export function haulageItem(m: { id: number; haulageCompany: string; fromLocation: string; toLocation: string; cargo: string | null; departureAt: Date | string; actualCost: number | null; estimatedCost: number | null; rechargeable: boolean; recharge?: boolean; invoicedToClient: boolean; rechargeInvoice?: Inv }): RechargeItem {
   const amount = r2(m.actualCost ?? 0);
-  const s = stateOf({ invoice: m.rechargeInvoice, byHand: m.invoicedToClient, leftOut: !m.rechargeable, amount, notReady: m.actualCost == null ? (m.estimatedCost ? "Only an estimate: add the actual cost" : "No cost yet") : null });
+  const s = stateOf({ invoice: m.rechargeInvoice, byHand: m.invoicedToClient, leftOut: !m.rechargeable || m.recharge === false, amount, notReady: m.actualCost == null ? (m.estimatedCost ? "Only an estimate: add the actual cost" : "No cost yet") : null });
   return { kind: "haulage", id: m.id, date: day(m.departureAt), description: `${m.fromLocation} → ${m.toLocation}${m.cargo ? ` (${m.cargo})` : ""}`, supplier: m.haulageCompany, amount, ...s, invoice: inv(m.rechargeInvoice) };
 }
 

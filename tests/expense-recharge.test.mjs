@@ -68,6 +68,18 @@ export default () => run("expense-recharge", async ({ db, users, login, results 
     show = (await json(await a("/api/finance/recharges"))).shows.find(s => s.id === pid);
     ok(r.status === 200 && show.ready === 0 && show.items.find(x => x.id === e2.id && x.kind === "psg").state === "left_out", "Don't recharge leaves a cost out");
     await post(a, { action: "recharge", productionId: pid, key: `psg:${e2.id}`, recharge: true });
+    // Haulage left out stays listed (its "Rechargeable to client" tick isn't touched) and can come back
+    const h2 = await db.haulageMovement.create({ data: { productionId: pid, haulageCompany: "ZZ Vans", fromLocation: "Theatre", toLocation: "Yard", departureAt: new Date("2026-11-30T08:00:00Z"), actualCost: 200, rechargeable: true } });
+    await post(a, { action: "recharge", productionId: pid, key: `haulage:${h2.id}`, recharge: false });
+    show = (await json(await a("/api/finance/recharges"))).shows.find(s => s.id === pid);
+    ok(show.items.find(x => x.kind === "haulage" && x.id === h2.id)?.state === "left_out" && (await db.haulageMovement.findUnique({ where: { id: h2.id } })).rechargeable, "haulage left out stays on the list, still ticked rechargeable");
+    await post(a, { action: "recharge", productionId: pid, key: `haulage:${h2.id}`, recharge: true });
+    ok((await json(await a("/api/finance/recharges"))).shows.find(s => s.id === pid).items.find(x => x.kind === "haulage" && x.id === h2.id)?.state === "ready", "…and Recharge after all puts it back");
+    await db.haulageMovement.delete({ where: { id: h2.id } });
+    // The show's Budget tab shows where each PSG expense stands
+    const pd = await json(await a(`/api/productions/${pid}`));
+    const pe = (pd.budgetLines ?? []).flatMap(l => l.expenses ?? []).find(x => x.id === e1.id);
+    ok(!!pe && pe.rechargeInvoice?.id === inv.id, "the show's budget knows the recharge invoice");
     ok((await post(a, { action: "recharge", productionId: pid + 100000, key: `psg:${e2.id}`, recharge: false })).status === 404, "…only on a show that's there");
 
     // Deleting the draft frees its costs; voiding an issued one does too

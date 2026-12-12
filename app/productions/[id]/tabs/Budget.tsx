@@ -28,6 +28,15 @@ const PSG_PAYMENT_METHODS = ["Soldo", "Personal Card", "PSG Trade Account", "TWS
 
 const sum = <T,>(items: T[], f: (x: T) => number) => items.reduce((s, x) => s + f(x), 0);
 
+// Where a PSG expense stands with the client (12 Dec 2026): Finance recharge it from Finance › Expense recharges
+function rechargeLabel(x: Expense) {
+  const inv = x.rechargeInvoice && x.rechargeInvoice.status !== "void" && !x.rechargeInvoice.voidedAt ? x.rechargeInvoice : null;
+  if (inv) return <span style={{ color: inv.status === "paid" ? "#4ade80" : "#fbbf24" }} title="Recharged to the client">{inv.number ? `Recharged · ${inv.number}` : "Recharge drafted"}</span>;
+  if (x.invoicedToClient) return <span style={{ color: "var(--psg-muted)" }} title="Invoiced to the client outside the Hub">Invoiced</span>;
+  if (x.recharge === false) return <span style={{ color: "var(--psg-muted)" }}>Not recharged</span>;
+  return x.spent > 0 ? <span style={{ color: "var(--psg-muted)" }} title="Finance will recharge it to the client">To recharge</span> : null;
+}
+
 export default function BudgetTab({ prod, reload, isAdmin, userRole }: TabProps & { isAdmin: boolean; userRole: string }) {
   const id = String(prod.id);
   const [matching, setMatching] = useState(false); // the Match an invoice window
@@ -563,7 +572,7 @@ export default function BudgetTab({ prod, reload, isAdmin, userRole }: TabProps 
                                         <td className="px-3 py-2 text-right" />
                                         <td className="px-3 py-2 text-right text-orange-300 font-medium">{x.committed > 0 ? fmt(x.committed) : "—"}</td>
                                         <td className="px-3 py-2 text-right text-green-400 font-medium">{x.spent > 0 ? fmt(x.spent) : "—"}</td>
-                                        <td className="px-3 py-2" />
+                                        <td className="px-3 py-2 whitespace-nowrap">{rechargeLabel(x)}</td>
                                         <td className="px-3 py-2 opacity-0 group-hover:opacity-100 flex gap-2 transition-opacity">
                                           <button onClick={() => { setPSGExpenseForm({ description: x.description, supplier: x.supplier ?? "", committed: String(x.committed), spent: String(x.spent), paymentDue: x.paymentDue ? x.paymentDue.slice(0, 10) : "", notes: x.notes ?? "", paymentMethod: x.paymentMethod ?? "", id: x.id }); setEditingPSGExpense(x); setPsgReceiptFile(null); setShowPSGExpenseForm(null); }} className="text-blue-400 hover:text-blue-300">Edit</button>
                                           <button onClick={() => deletePSGExpense(x.id)} className="text-red-400 hover:text-red-300">×</button>

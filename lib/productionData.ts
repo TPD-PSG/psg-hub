@@ -24,6 +24,7 @@ export async function loadProductionForViewer(id: string) {
                 select: { id: true, type: true, name: true, mime: true, invoiceDate: true, invoiceAmount: true, invoiceNumber: true, issuedForPayment: true, createdAt: true },
                 orderBy: { createdAt: "asc" },
               },
+              rechargeInvoice: { select: { id: true, number: true, status: true, voidedAt: true } }, // recharged to the client (12 Dec 2026)
             },
           },
         },

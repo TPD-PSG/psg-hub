@@ -87,7 +87,7 @@ export default function RechargeTab() {
                     <td className="py-1.5 text-right text-white tabular-nums">{x.amount ? gbp(x.amount) : "—"}</td>
                     <td className="py-1.5 pl-4 text-xs">{status(x)}</td>
                     <td className="py-1.5 text-right text-xs whitespace-nowrap">
-                      {edit && (x.state === "ready" || x.state === "not_ready") && <button type="button" disabled={busy} onClick={() => post({ action: "recharge", productionId: s.id, key: key(x), recharge: false })} className="text-red-400 hover:text-red-300" title={x.kind === "haulage" ? "Unticks Rechargeable to client on the movement" : "PSG absorbs this cost"}>Don&apos;t recharge</button>}
+                      {edit && (x.state === "ready" || x.state === "not_ready") && <button type="button" disabled={busy} onClick={() => post({ action: "recharge", productionId: s.id, key: key(x), recharge: false })} className="text-red-400 hover:text-red-300" title="PSG absorbs this cost">Don&apos;t recharge</button>}
                       {edit && x.state === "left_out" && <button type="button" disabled={busy} onClick={() => post({ action: "recharge", productionId: s.id, key: key(x), recharge: true })} className="text-blue-400">Recharge after all</button>}
                     </td>
                   </tr>

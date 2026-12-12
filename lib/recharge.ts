@@ -17,7 +17,7 @@ async function itemsFor(where: { productionId?: number; entityIds?: number[] | n
   const prodWhere = { ...(where.productionId ? { id: where.productionId } : {}), ...(where.entityIds ? { entityId: { in: where.entityIds } } : {}) };
   const [psg, haul, claims] = await Promise.all([
     prisma.expense.findMany({ where: { isPSGExpense: true, budgetLine: { production: prodWhere } }, select: { id: true, description: true, supplier: true, spent: true, committed: true, paymentDue: true, createdAt: true, invoicedToClient: true, recharge: true, rechargeInvoice: INV, budgetLine: { select: { production: PROD } } } }),
-    prisma.haulageMovement.findMany({ where: { rechargeable: true, production: prodWhere }, select: { id: true, haulageCompany: true, fromLocation: true, toLocation: true, cargo: true, departureAt: true, actualCost: true, estimatedCost: true, rechargeable: true, invoicedToClient: true, rechargeInvoice: INV, production: PROD } }),
+    prisma.haulageMovement.findMany({ where: { rechargeable: true, production: prodWhere }, select: { id: true, haulageCompany: true, fromLocation: true, toLocation: true, cargo: true, departureAt: true, actualCost: true, estimatedCost: true, rechargeable: true, recharge: true, invoicedToClient: true, rechargeInvoice: INV, production: PROD } }),
     prisma.productionExpense.findMany({ where: { productionId: { not: null }, productionLink: prodWhere }, select: { id: true, description: true, supplier: true, netAmount: true, date: true, createdAt: true, status: true, invoicedToClient: true, recharge: true, rechargeInvoice: INV, productionLink: PROD } }),
   ]);
   const out: { prod: Prod; item: RechargeItem }[] = [];
@@ -78,9 +78,9 @@ export async function makeRechargeInvoice(productionId: number, userId: number |
   return { made: 1, invoiceId: invoice.id, costs: got.length };
 }
 
-/** Leave a cost out of recharging, or put it back. Haulage uses its own "Rechargeable to client" tick. */
+/** Leave a cost out of recharging, or put it back. Haulage keeps its "Rechargeable to client" tick, so it stays listed. */
 export async function setRecharge(kind: RechargeKind, id: number, recharge: boolean, productionId: number) {
   if (kind === "psg") return (await prisma.expense.updateMany({ where: { id, isPSGExpense: true, budgetLine: { productionId } }, data: { recharge } })).count > 0;
-  if (kind === "haulage") return (await prisma.haulageMovement.updateMany({ where: { id, productionId }, data: { rechargeable: recharge } })).count > 0;
+  if (kind === "haulage") return (await prisma.haulageMovement.updateMany({ where: { id, productionId }, data: { recharge } })).count > 0;
   return (await prisma.productionExpense.updateMany({ where: { id, productionId }, data: { recharge } })).count > 0;
 }

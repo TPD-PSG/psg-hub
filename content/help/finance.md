@@ -222,7 +222,7 @@ Costs PSG has paid on a show, to recharge to the client at cost (no markup), sho
 - **Haulage** ticked **Rechargeable to client**, at its actual cost. One with only an estimate waits for the actual cost.
 - **Expense claims** linked to the show, at their net amount, once approved (or paid).
 
-Every cost is recharged unless you leave it out. All the ready costs are ticked: untick one to keep it for a later invoice, or press **Don't recharge** if PSG is paying for it (**Recharge after all** puts it back; for haulage it unticks **Rechargeable to client**, so tick that again on the movement). Costs that aren't ready yet show why.
+Every cost is recharged unless you leave it out. All the ready costs are ticked: untick one to keep it for a later invoice, or press **Don't recharge** if PSG is paying for it (**Recharge after all** puts it back). Costs that aren't ready yet show why.
 
 Press **Make the invoice** whenever you're ready. It makes one draft sales invoice for the show's client and company, a line per cost (date, what it was, supplier), coded **4906 Rechargable Expenses** with VAT at 20%. You can change a line's code on the draft. The show needs its client first. Finish and send it from **Sales invoices**.
 

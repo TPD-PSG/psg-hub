@@ -32,6 +32,10 @@ export type Expense = {
   isPSGExpense: boolean;
   paymentMethod: string | null;
   documents: SpendDoc[];
+  // Recharged to the client from Finance › Expense recharges (12 Dec 2026)
+  recharge?: boolean;
+  invoicedToClient?: boolean;
+  rechargeInvoice?: { id: number; number: string | null; status: string; voidedAt: string | null } | null;
 };
 export type BudgetLine = {
   id: number;

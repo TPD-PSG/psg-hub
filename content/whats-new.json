@@ -1,5 +1,12 @@
 [
  {
+  "key": "expense-recharge-status",
+  "shippedAt": "2026-12-16T22:05:00Z",
+  "area": "business",
+  "title": "See which PSG expenses have been recharged",
+  "summary": "On a show's Budget tab, each PSG expense now says whether it's still to recharge, recharged (with the invoice number), invoiced outside the Hub or not recharged. In Finance › Expense recharges, haulage you leave out now stays on the list, so Recharge after all can put it back."
+ },
+ {
   "key": "projections-hub-figures",
   "shippedAt": "2026-12-13T15:00:00Z",
   "area": "business",

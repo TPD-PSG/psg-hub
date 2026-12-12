@@ -19,7 +19,7 @@ export default () => run("access", async ({ db, users, login, anon, check }) => 
   const p2 = await db.production.findUnique({ where: { id: 2 }, select: { status: true, announcementStatus: true, archived: true } });
   await db.production.update({ where: { id: 2 }, data: { status: "in-production", announcementStatus: "open", archived: false } }); // old numeric toolbox links only open live shows
   const restoreP2 = () => db.production.update({ where: { id: 2 }, data: p2 }).catch(() => {});
-  await check("public", "toolbox info, old numeric link to a show in production (no login)", anon("/api/productions/2/toolbox-info"), 200);
+  await check("public", "toolbox info, old numeric link no longer works (no login)", anon("/api/productions/2/toolbox-info"), 404);
   await check("public", "toolbox info for a planning / NDA show by number (no login)", anon("/api/productions/1/toolbox-info"), 404);
   await check("public", "full production (no login)", anon("/api/productions/1"), 307);
   await restoreP2();

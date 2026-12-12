@@ -51,6 +51,14 @@ Click a row's **New look** button to turn the new look on or off for that person
 
 For admins and members, the **Home** menu sets which panels the new look's Home shows them: **Director**, **PM** or **Office**. Admins default to Director and members to PM. See [Home](/help/home).
 
+## Two-step sign-in
+
+Every admin and member login has to use two-step sign-in. The list shows **Two-step on** or **No two-step yet** beside each name. Someone without it is asked to set it up the next time they open the Hub, and can't use anything else until they have. Crew, freelancer and client logins don't need it.
+
+If someone loses their phone and their recovery codes, click **Reset two-step** on their row. Check it's really them first. They're signed out everywhere and set it up again, with a new QR code, when they next sign in.
+
+Setting a new password for someone also signs them out everywhere, phones included.
+
 ## Deleting and deactivating
 
 **Delete** removes someone for good. If they have time logged on jobs, the Hub offers to hand over their work and deactivate them instead. Deactivated people can't sign in, but their history stays. **Reactivate** lets them back in.

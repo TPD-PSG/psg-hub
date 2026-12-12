@@ -13,6 +13,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const user = session.user as { role?: string; permissions?: string | null };
   const role = user.role ?? "member";
   const staff = role === "admin" || role === "member";
+  // PSG staff only (13 Dec 2026, round 5 audit): client and freelancer logins don't see clients' records
+  if (!staff) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const id = parseInt((await params).id);
   const client = await prisma.client.findUnique({
     where: { id },

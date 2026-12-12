@@ -24,7 +24,7 @@ type Session =
 type Ctx = {
   session: Session;
   askForCode: (email: string) => Promise<void>;
-  signInWithCode: (email: string, code: string) => Promise<void>;
+  signInWithCode: (email: string, code: string, appCode?: string) => Promise<void>;
   unlock: () => Promise<boolean>;
   signOut: () => Promise<void>;
   reloadMe: () => Promise<void>;
@@ -113,10 +113,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await api("/api/app/v1/auth/code", { json: { email, app: APP }, noAuth: true });
   }, []);
 
-  const signInWithCode = useCallback(async (email: string, code: string) => {
+  // appCode: staff logins' authenticator app code (two-step sign-in, 13 Dec 2026)
+  const signInWithCode = useCallback(async (email: string, code: string, appCode?: string) => {
     const res = await api<{ token: string; me: Me }>("/api/app/v1/auth/verify", {
       noAuth: true,
-      json: { email, code, app: APP, platform: Platform.OS === "android" ? "android" : "ios", deviceName: Device.deviceName ?? Device.modelName ?? undefined },
+      json: { email, code, ...(appCode ? { appCode } : {}), app: APP, platform: Platform.OS === "android" ? "android" : "ios", deviceName: Device.deviceName ?? Device.modelName ?? undefined },
     });
     await setToken(res.token);
     await writeCache("me", res.me);

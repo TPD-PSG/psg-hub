@@ -26,8 +26,14 @@ export default () => run("finance-permissions", async ({ db, users, login, resul
     ok((await json(await a(`/api/invoices/${inv.id}`))).history?.some(h => h.action === "edited"), "and it's in the invoice's history");
     let list = await json(await m("/api/expenses"));
     ok(Array.isArray(list) && list.some(e => e.id === exp.id), "Finance members see everyone's expense claims");
+    // Approval limits (round 5 audit): within their limit
+    const limitsBefore = await db.setting.findUnique({ where: { key: "finance.approvalLimits" } });
     r = await send(m, `/api/expenses/${exp.id}`, "PUT", { status: "approved", description: `${tag} taxi` });
-    ok(r.status === 200 && (await json(r)).status === "approved", "and can approve someone else's claim");
+    ok(r.status === 403, "with no approval limit set, they can't approve a claim");
+    await db.setting.upsert({ where: { key: "finance.approvalLimits" }, create: { key: "finance.approvalLimits", value: JSON.stringify({ [member.id]: 100 }) }, update: { value: JSON.stringify({ [member.id]: 100 }) } });
+    r = await send(m, `/api/expenses/${exp.id}`, "PUT", { status: "approved", description: `${tag} taxi` });
+    if (limitsBefore) await db.setting.update({ where: { key: "finance.approvalLimits" }, data: { value: limitsBefore.value } }); else await db.setting.delete({ where: { key: "finance.approvalLimits" } });
+    ok(r.status === 200 && (await json(r)).status === "approved", "and within their limit can approve someone else's claim");
     ok((await m(`/api/expenses/${exp.id}/documents`)).status === 200, "and see its receipts");
     const own = await json(await send(m, "/api/expenses", "POST", { description: `${tag} own`, netAmount: 5 }));
     made.expenseIds.push(own.id);

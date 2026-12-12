@@ -37,8 +37,8 @@ export default () => run("bd-clients", async ({ db, users, login, results }) => 
     ok(d.invoices?.some(i => i.id === inv.id), "sales invoice matched by name (any case)");
     const md = await json(await m(`/api/clients/${clientId}`));
     ok(md.invoices === null && md.productions?.[0]?.pmFee === 30000, "member without finance: no invoices, but sees PM fee");
-    const fd = await json(await f(`/api/clients/${clientId}`));
-    ok(fd.invoices === null && fd.productions?.[0] && !("pmFee" in fd.productions[0]), "freelancer: no invoices, no PM fee");
+    // Round 5 audit (13 Dec 2026): client records are for PSG staff only
+    ok((await f(`/api/clients/${clientId}`)).status === 403, "freelancer: can't open a client's record");
 
     ok((await a(`/api/clients/${clientId}/contacts/${contact.id}`, { method: "DELETE" })).status === 200, "admin removes a contact");
 

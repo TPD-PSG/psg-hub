@@ -1,12 +1,14 @@
 // Crew expenses for Crewing and Finance (stage 2, 6 Dec 2026). GET lists claims grouped by job
 // number (?show=waiting|queried|approved|rejected|all, ?q= crew, job or number). POST adds one for a
 // crew member (from their invoice, say): staff checking it themselves, so it's approved as added.
+import { loadRules } from "@/lib/approvalLimits";
+import { approvalOutcome } from "@/lib/approvalLimitsCore";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { saveFile } from "@/lib/storage";
 import { expenseRates } from "@/lib/crewExpenses";
 import { readClaim, readReceipt, needsReceipt, readFlexNumber } from "@/lib/crewExpensesCore";
-import { requireExpenseChecker, EXPENSE_INCLUDE, expenseView, groupByProject, loadExpense } from "@/lib/crewExpenseStaff";
+import { requireExpenseWriter, requireExpenseChecker, EXPENSE_INCLUDE, expenseView, groupByProject, loadExpense } from "@/lib/crewExpenseStaff";
 
 const SHOW: Record<string, string[] | null> = { waiting: ["submitted"], queried: ["queried"], approved: ["approved"], rejected: ["rejected"], all: null };
 
@@ -29,7 +31,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const c = await requireExpenseChecker();
+  const c = await requireExpenseWriter();
   if ("error" in c) return c.error;
   const b = await req.json().catch(() => null);
   if (!b || typeof b !== "object") return NextResponse.json({ error: "Nothing came through" }, { status: 400 });
@@ -66,10 +68,13 @@ export async function POST(req: Request) {
   if (needsReceipt(claim.data.kind) && !r.file) return NextResponse.json({ error: "Add a photo or PDF of the receipt" }, { status: 400 });
   const saved = r.file ? await saveFile("crew-expenses", r.file.name, r.file.buffer, r.file.mime) : null;
   const source = b.source === "invoice" ? "invoice" : "staff";
+  const out = approvalOutcome(await loadRules(), { id: c.userId, role: c.role }, claim.data.amount, { asOwner: !c.finance });
+  const within = out.result === "approved";
   const made = await prisma.crewExpense.create({
     data: {
       ...claim.data, crewId: crew.id, offerId: offer?.id ?? null, productionId, hireId, flexNumber: fx.value,
-      source, addedById: c.userId, status: "approved", checkedById: c.userId, checkedAt: new Date(),
+      // Added by staff: approved by them only within their approval limit (13 Dec 2026), otherwise waiting for someone whose limit covers it
+      source, addedById: c.userId, ...(within ? { status: "approved", checkedById: c.userId, checkedAt: new Date() } : { status: "submitted" }),
       ...(r.file && saved ? { receiptName: r.file.name, receiptMime: r.file.mime, receiptKey: saved.key, receiptData: saved.base64 } : {}),
     },
   });

@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Feather } from "@expo/vector-icons";
-import { errorText } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { APP } from "@/lib/variant";
 
@@ -23,6 +23,9 @@ export default function SignIn() {
   const [step, setStep] = useState<Step>("start");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  // Staff logins (two-step sign-in, 13 Dec 2026): the authenticator app's code after the emailed one
+  const [needApp, setNeedApp] = useState(false);
+  const [appCode, setAppCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -40,7 +43,14 @@ export default function SignIn() {
   });
   const checkCode = () => run(async () => {
     if (!/^\d{6}$/.test(code.trim())) throw new Error("Type the 6 figures from the email.");
-    await signInWithCode(email.trim(), code.trim());
+    if (needApp && !appCode.trim()) throw new Error("Type the code from your authenticator app.");
+    try {
+      await signInWithCode(email.trim(), code.trim(), needApp ? appCode.trim() : undefined);
+    } catch (e) {
+      // The Hub asks for the authenticator code: show its box (the emailed code still works)
+      if (e instanceof ApiError && e.body.twoStep) { setNeedApp(true); if (!needApp) { setAppCode(""); return; } }
+      throw e;
+    }
   });
   const useFace = () => run(async () => { if (!(await unlock())) setError(`${faceId.label} didn't work. Try again, or sign in with a code.`); });
   const useCodeInstead = () => run(async () => { if (locked) await signOut(); setStep("email"); });
@@ -107,7 +117,15 @@ export default function SignIn() {
               <TextInput value={code} onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))} autoFocus keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code"
                 returnKeyType="done" onSubmitEditing={checkCode} accessibilityLabel="Sign-in code" placeholder="6 figures" placeholderTextColor="#8A90A8" maxLength={6}
                 style={{ backgroundColor: "#FFFFFF", color: "#000C3B", minHeight: 56, paddingHorizontal: 12, fontSize: 26, letterSpacing: 8, fontWeight: "700", borderRadius: 4, textAlign: "center" }} />
-              <BigButton label="Sign in" icon="log-in" onPress={checkCode} busy={busy} disabled={code.length !== 6} />
+              {needApp && (
+                <>
+                  <Text style={{ color: LOOK.soft, fontSize: 14, lineHeight: 20 }}>Now the code from your authenticator app (or a recovery code).</Text>
+                  <TextInput value={appCode} onChangeText={(v) => setAppCode(v.slice(0, 12))} autoFocus keyboardType="default" autoCapitalize="none" autoCorrect={false}
+                    returnKeyType="done" onSubmitEditing={checkCode} accessibilityLabel="Authenticator code" placeholder="Authenticator code" placeholderTextColor="#8A90A8"
+                    style={{ backgroundColor: "#FFFFFF", color: "#000C3B", minHeight: 56, paddingHorizontal: 12, fontSize: 22, letterSpacing: 4, fontWeight: "700", borderRadius: 4, textAlign: "center" }} />
+                </>
+              )}
+              <BigButton label="Sign in" icon="log-in" onPress={checkCode} busy={busy} disabled={code.length !== 6 || (needApp && !appCode.trim())} />
               <LinkButton label="Send a new code" onPress={sendCode} />
               <LinkButton label="Use a different email" onPress={() => { setStep("email"); setError(null); }} />
             </View>

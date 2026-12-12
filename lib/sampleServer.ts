@@ -109,7 +109,11 @@ export async function designerByLogin(jobId: number) {
 /** The designer behind a private link, or null. */
 export async function designerByToken(token: string) {
   if (!/^[\w-]{20,64}$/.test(token)) return null;
-  return prisma.jobContact.findFirst({ where: { portalToken: token, role: { in: DESIGNER_ROLES } }, select: { id: true, name: true, jobId: true } });
+  // A finished or cancelled build's links stop working 90 days after it was last changed (13 Dec 2026, round 5 audit)
+  const d = await prisma.jobContact.findFirst({ where: { portalToken: token, role: { in: DESIGNER_ROLES } }, select: { id: true, name: true, jobId: true, job: { select: { status: true, updatedAt: true } } } });
+  if (!d) return null;
+  if (d.job && d.job.status !== "active" && Date.now() - d.job.updatedAt.getTime() > 90 * 86400e3) return null;
+  return { id: d.id, name: d.name, jobId: d.jobId };
 }
 
 /** Tell the designers a round is waiting: their Hub notifications, and email (with their link) when the Hub can send it. */

@@ -1,4 +1,10 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
+import { checkTwoStep } from "@/lib/twoStep";
+import { needsTwoStep } from "@/lib/totpCore";
+
+// Two-step sign-in (13 Dec 2026): the sign-in form asks for the app's code when it gets these back
+class TwoStepNeeded extends CredentialsSignin { code = "two-step"; }
+class TwoStepWrong extends CredentialsSignin { code = "two-step-wrong"; }
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +20,7 @@ const nextAuth = NextAuth({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        code: { label: "Code", type: "text" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
@@ -36,14 +43,22 @@ const nextAuth = NextAuth({
         const typed = String(credentials.email).trim();
         const user = (await prisma.user.findUnique({ where: { email: typed } })) ?? (typed !== email ? await prisma.user.findUnique({ where: { email } }) : null)
           ?? (await prisma.user.findMany({ where: { email: { contains: email.split("@")[1] ?? email } }, take: 200 })).find(u => u.email.toLowerCase() === email) ?? null;
-        if (!user) return null;
+        // An unknown email takes as long as a wrong password (13 Dec 2026, round 5 audit), so timing
+        // doesn't tell anyone which emails have a login
+        if (!user) { await compare(String(credentials.password), DUMMY_HASH); return null; }
         const valid = await compare(String(credentials.password), user.passwordHash);
         if (!valid) return null;
         if (user.deactivatedAt) return null; // deactivated by an admin
+        // Two-step on: the authenticator app's code (or a recovery code) as well
+        if (user.totpOnAt && user.totpSecret) {
+          const typedCode = String(credentials.code ?? "").trim();
+          if (!typedCode) throw new TwoStepNeeded();
+          if (!(await checkTwoStep(user, typedCode))) throw new TwoStepWrong();
+        }
 
         resetRateLimit(`ip:${ip}`);
         resetRateLimit(`email:${email}`);
-        return { id: String(user.id), name: user.name, email: user.email, role: user.role, permissions: user.permissions, avatarUrl: user.avatarUrl ?? null };
+        return { id: String(user.id), name: user.name, email: user.email, role: user.role, permissions: user.permissions, avatarUrl: user.avatarUrl ?? null, twoStepSetup: needsTwoStep(user.role) && !user.totpOnAt };
       },
     }),
   ],
@@ -52,12 +67,14 @@ const nextAuth = NextAuth({
     async jwt({ token, user, trigger, session }) {
       if (user) {
         // authorize() above returns these extra fields alongside the standard ones
-        const u = user as { role?: string; permissions?: string | null; avatarUrl?: string | null };
+        const u = user as { role?: string; permissions?: string | null; avatarUrl?: string | null; twoStepSetup?: boolean };
         token.role = u.role;
         token.id = user.id;
         token.permissions = u.permissions ?? null;
         token.avatarUrl = u.avatarUrl ?? null;
         token.permissionsCheckedAt = Date.now();
+        token.signedInAt = Date.now();
+        token.twoStepSetup = !!u.twoStepSetup;
       }
       if (trigger === "update" && session) {
         if (session.avatarUrl !== undefined) token.avatarUrl = session.avatarUrl;
@@ -71,14 +88,17 @@ const nextAuth = NextAuth({
         try {
           const dbUser = await prisma.user.findUnique({
             where: { id: Number(token.id) },
-            select: { role: true, permissions: true, avatarUrl: true, deactivatedAt: true },
+            select: { role: true, permissions: true, avatarUrl: true, deactivatedAt: true, sessionsFrom: true, totpOnAt: true },
           });
-          // Deleted or deactivated since they signed in: end the session
+          // Deleted or deactivated since they signed in, or their password changed since (13 Dec 2026): end the session
           if (!dbUser || dbUser.deactivatedAt) return null;
+          if (dbUser.sessionsFrom && ((token.signedInAt as number | undefined) ?? 0) < dbUser.sessionsFrom.getTime()) return null;
           if (dbUser) {
             token.role = dbUser.role;
             token.permissions = dbUser.permissions ?? null;
             token.avatarUrl = dbUser.avatarUrl ?? null;
+            // Staff who haven't set up two-step yet can only open the set-up page (13 Dec 2026)
+            token.twoStepSetup = needsTwoStep(dbUser.role) && !dbUser.totpOnAt;
           }
         } catch {}
         token.permissionsCheckedAt = Date.now();
@@ -87,16 +107,20 @@ const nextAuth = NextAuth({
     },
     session({ session, token }) {
       if (session.user) {
-        const u = session.user as { role?: unknown; id?: unknown; permissions?: unknown; avatarUrl?: unknown };
+        const u = session.user as { role?: unknown; id?: unknown; permissions?: unknown; avatarUrl?: unknown; twoStepSetup?: unknown };
         u.role = token.role;
         u.id = token.id;
         u.permissions = token.permissions ?? null;
         u.avatarUrl = token.avatarUrl ?? null;
+        u.twoStepSetup = !!token.twoStepSetup;
       }
       return session;
     },
   },
 });
+
+// A bcrypt hash of nothing in particular, cost 12 like real ones
+const DUMMY_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO7Q1k3rJjzLwW5r5mJfYxJ8yBqvQZ2.e";
 
 export const { handlers, signIn, signOut } = nextAuth;
 

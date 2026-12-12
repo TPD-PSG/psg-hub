@@ -1,6 +1,8 @@
 // Move a purchase order on: submit, approve, send back, mark ordered, mark delivered (stock goes
 // up), cancel, tick "in Sage", or edit/delete while it's a draft. PSG POs always wait for Finance;
 // TWS ones keep their approval limit (8 Dec 2026). Whoever raised it is told when it's decided.
+import { approversFor, loadRules } from "@/lib/approvalLimits";
+import { approvalOutcome, money } from "@/lib/approvalLimitsCore";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePoUser, PO_INCLUDE, poLines, poTotal, submitStatus, tellFinanceOfPo, isTwsEntity } from "@/lib/purchaseOrders";
@@ -21,6 +23,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const body = await req.json().catch(() => ({}));
   const action = body.action as string;
   const now = new Date();
+  // Someone else's PO (13 Dec 2026, round 5 audit): only whoever raised it, the job's or booking's PM,
+  // Finance or an admin edits, sends, cancels or brings it back (anyone in the space can still mark it ordered or delivered)
+  if (["edit", "submit", "cancel", "reopen"].includes(action) && !(await ownsPo(po, u))) return bad("It's someone else's PO: ask them, or Finance", 403);
 
   if (action === "edit") {
     if (po.status !== "draft") return bad("Only a draft can be edited");
@@ -57,6 +62,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const side = (await isTwsEntity(po.entityId)) ? "tws" : "psg";
     const what = `PO ${po.number}: £${poTotal(po.lines).toFixed(2)} to ${po.supplier?.name ?? po.supplierName ?? "the supplier"}`;
     if (action === "approve") {
+      // Approval limits (13 Dec 2026): within the approver's limit, and never a PO they raised (unless they can pay alone)
+      const out = approvalOutcome(await loadRules(), { id: u.userId, role: u.role ?? "" }, poTotal(po.lines), { madeBy: po.raisedById, what: "this PO" });
+      if (out.result === "refused") return bad(out.error, 403);
+      if (out.result === "ok") {
+        const ids = await approversFor(poTotal(po.lines), [po.raisedById, u.userId]);
+        await notify(ids, { kind: "po_decided", title: `Approve ${what}`, body: `Over ${money(out.limit)}, so it needs someone whose approval limit covers it.`, link: `/finance?tab=pos&side=${side}&po=${id}` }).catch(() => null);
+        return bad(`${what} is over your approval limit of ${money(out.limit)}: we've asked someone whose limit covers it`, 403);
+      }
       await prisma.purchaseOrder.update({ where: { id }, data: { status: "approved", approvedAt: now, approvedById: u.userId, sentBackNote: null } });
       if (po.raisedById && po.raisedById !== u.userId) await notify([po.raisedById], { kind: "po_decided", title: `${what} is approved`, link: po.crewPlanId ? `/crew/bookings/${po.crewPlanId}#people` : `/finance?tab=pos&side=${side}&po=${id}` }).catch(() => null);
       // A crew booking's PO: the PM can now confirm them; the freelancer can invoice against it
@@ -131,10 +144,19 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const u = await requirePoUser();
   if ("error" in u) return u.error;
   const id = parseInt((await params).id);
-  const po = await prisma.purchaseOrder.findUnique({ where: { id }, select: { status: true, entityId: true } });
+  const po = await prisma.purchaseOrder.findUnique({ where: { id }, select: { status: true, entityId: true, raisedById: true, jobId: true, crewPlanId: true } });
   if (!po) return bad("Not found", 404);
   if (!(await canSeeCompanyRecord({ id: u.userId, role: u.role }, po.entityId))) return bad("This space isn't yours", 403);
+  if (!(await ownsPo(po, u))) return bad("It's someone else's PO: ask them, or Finance", 403);
   if (po.status !== "draft") return bad("Only a draft can be deleted (cancel it instead)");
   await prisma.purchaseOrder.delete({ where: { id } });
   return NextResponse.json({ ok: true });
+}
+
+/** Whoever raised it, the job's PM, the crew booking's PM, Finance or an admin. */
+async function ownsPo(po: { raisedById: number | null; jobId: number | null; crewPlanId: number | null }, u: { userId: number; role?: string; canApprove: boolean }) {
+  if (u.role === "admin" || u.canApprove || po.raisedById === u.userId) return true;
+  if (po.jobId && (await prisma.job.findUnique({ where: { id: po.jobId }, select: { pmUserId: true } }))?.pmUserId === u.userId) return true;
+  if (po.crewPlanId) { const p = await prisma.crewPlan.findUnique({ where: { id: po.crewPlanId }, select: { pmId: true, createdById: true } }); if (p && (p.pmId === u.userId || p.createdById === u.userId)) return true; }
+  return false;
 }

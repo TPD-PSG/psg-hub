@@ -28,7 +28,9 @@ const FREELANCER_MODULES = new Set(["productions", "venues", "tasks", "suppliers
 export const CREW_PERMS = JSON.stringify({ modules: [], allProductions: false, entityIds: [] });
 
 export function parsePerms(raw: string | null | undefined): UserPerms {
-  if (!raw) return { modules: ["bd", "productions", "crew", "venues", "tasks", "property", "finance", "sales", "marketing", "roadmap", "suppliers", "storage", "fun", "ask"], allProductions: true };
+  // Nothing saved (13 Dec 2026, round 5 audit): the everyday sections, but never Finance, which an admin
+  // has to tick in Admin › Users (it opens bank details and payments)
+  if (!raw) return { modules: ["bd", "productions", "crew", "venues", "tasks", "property", "sales", "marketing", "roadmap", "suppliers", "storage", "fun", "ask"], allProductions: true };
   try { return JSON.parse(raw); } catch { return { modules: [], allProductions: false }; }
 }
 

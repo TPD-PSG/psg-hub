@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { compare, hash } from "bcryptjs";
+import { endSessions } from "@/lib/endSessions";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ export async function PUT(req: Request) {
 
   const passwordHash = await hash(newPassword, 12);
   await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+  // Signed out everywhere else, phones included (13 Dec 2026); this browser too, so they sign in with the new one
+  await endSessions(userId);
 
   return NextResponse.json({ ok: true });
 }

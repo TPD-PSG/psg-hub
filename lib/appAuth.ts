@@ -5,6 +5,8 @@ import type { Session } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { isReviewEmail, reviewCodeMatches } from "@/lib/appReview";
 import { sendEmail, mailConfigured } from "@/lib/mail";
+import { checkTwoStep } from "@/lib/twoStep";
+import { needsTwoStep } from "@/lib/totpCore";
 import { appsFor, codeHash, newCode, newDeviceToken, sha256, CODE_MINUTES, CODE_TRIES, type AppName } from "@/lib/appAuthCore";
 
 const findUser = async (email: string) => {
@@ -55,10 +57,10 @@ export async function sendSignInCode(email: string, app: AppName): Promise<boole
   return true;
 }
 
-export type VerifyResult = { ok: true; token: string; deviceId: number; userId: number } | { ok: false; error: string; status: number };
+export type VerifyResult = { ok: true; token: string; deviceId: number; userId: number } | { ok: false; error: string; status: number; twoStep?: boolean };
 
 /** Check a code and, if right, sign this phone in: a new token, shown once. */
-export async function verifySignInCode(email: string, code: string, device: { app: AppName; name?: string | null; platform?: string | null }): Promise<VerifyResult> {
+export async function verifySignInCode(email: string, code: string, device: { app: AppName; name?: string | null; platform?: string | null }, appCode?: string | null): Promise<VerifyResult> {
   const user = await findUser(email);
   const addr = (user?.email ?? email).trim().toLowerCase();
   const row = await prisma.appSignInCode.findFirst({ where: { email: addr, usedAt: null }, orderBy: { id: "desc" } });
@@ -73,6 +75,17 @@ export async function verifySignInCode(email: string, code: string, device: { ap
   if (row.codeHash !== codeHash(addr, code)) {
     await prisma.appSignInCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
     return wrong;
+  }
+  // Staff (13 Dec 2026, round 5 audit): the authenticator app's code as well as the emailed one. The
+  // emailed code stays usable while they type it.
+  if (needsTwoStep(user.role)) {
+    if (!user.totpOnAt) return { ok: false, error: "Set up two-step sign-in on the Hub website first (it asks when you sign in there), then sign in here.", status: 403 };
+    const typed = String(appCode ?? "").trim();
+    if (!typed) return { ok: false, error: "Now type the code from your authenticator app.", status: 401, twoStep: true };
+    if (!(await checkTwoStep(user, typed))) {
+      await prisma.appSignInCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
+      return { ok: false, error: "That authenticator code isn't right. Type the one showing now.", status: 400, twoStep: true };
+    }
   }
   // Used once only (a second request with the same code finds it used)
   const used = await prisma.appSignInCode.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
@@ -98,6 +111,8 @@ export async function sessionForAppToken(token: string): Promise<AppDeviceSessio
     select: { id: true, app: true, revokedAt: true, lastUsedAt: true, user: { select: { id: true, name: true, email: true, role: true, permissions: true, avatarUrl: true, deactivatedAt: true } } },
   });
   if (!d || d.revokedAt || d.user.deactivatedAt) return null;
+  // Not used for 60 days (13 Dec 2026, round 5 audit): ended, so a lost phone doesn't stay signed in for ever
+  if (Date.now() - d.lastUsedAt.getTime() > 60 * 86400e3) { await prisma.appDevice.update({ where: { id: d.id }, data: { revokedAt: new Date(), pushToken: null } }).catch(() => {}); return null; }
   // Note when it was last used (at most every 10 minutes, so every request isn't a write)
   if (Date.now() - d.lastUsedAt.getTime() > 10 * 60_000) await prisma.appDevice.update({ where: { id: d.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
   const u = d.user;

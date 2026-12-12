@@ -9,9 +9,17 @@ import { canAccess, parsePerms } from "@/lib/permissions";
 import { spacesFor } from "@/lib/spaces";
 import { projectNumberOf, recharge, KIND_LABEL, STATUS_LABEL, type ExpenseKind, type ExpenseStatus, chargeOf, placeCode, homePostcodeOf, type PlaceVenue } from "@/lib/crewExpensesCore";
 
-export type Checker = { userId: number; role: string; finance: boolean };
+export type Checker = { userId: number; role: string; finance: boolean; viewOnly?: boolean };
 
 /** Crewing or Finance: admins, staff with the Finance section, or staff who can open a Rentals & Crew space. */
+/** The same, for changing anything: view-only Finance can look but not change (13 Dec 2026, round 5 audit). */
+export async function requireExpenseWriter(): Promise<Checker | { error: NextResponse }> {
+  const c = await requireExpenseChecker();
+  if ("error" in c) return c;
+  if (c.viewOnly) return { error: NextResponse.json({ error: "You have view-only access to Finance" }, { status: 403 }) };
+  return c;
+}
+
 export async function requireExpenseChecker(): Promise<Checker | { error: NextResponse }> {
   const session = await auth();
   if (!session) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
@@ -21,7 +29,7 @@ export async function requireExpenseChecker(): Promise<Checker | { error: NextRe
   if (role !== "member") return { error: NextResponse.json({ error: "PSG staff only" }, { status: 403 }) };
   const perms = parsePerms(u.permissions);
   // Finance "view only" (6 Dec 2026) can look but doesn't get Finance's extra powers
-  if (canAccess(perms, "finance", role)) return { userId, role, finance: !perms.financeViewOnly };
+  if (canAccess(perms, "finance", role)) return { userId, role, finance: !perms.financeViewOnly, viewOnly: !!perms.financeViewOnly };
   const finance = false;
   const rentals = (await spacesFor({ id: userId, role })).some(s => s.kind === "rentals");
   if (!rentals) return { error: NextResponse.json({ error: "Crew expenses are for Crewing and Finance" }, { status: 403 }) };

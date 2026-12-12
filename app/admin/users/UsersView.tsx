@@ -48,6 +48,7 @@ export type User = {
   id: number; name: string; email: string; role: string; avatarUrl?: string | null;
   color?: string | null; permissions: string | null; createdAt: string; costDayRate?: number | null; homeEntityId?: number | null; clientId?: number | null;
   deactivatedAt?: string | null;
+  totpOnAt?: string | null; // two-step sign-in on (13 Dec 2026)
   newLook?: boolean; // New look (beta) switched on for them
   homeRole?: string | null; // new look Home: director | pm | office
 };
@@ -274,6 +275,13 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
     const res = await fetch(`/api/users/${id}/home-role`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ homeRole: homeRole || null }) });
     if (res.ok) setUsers(us => us.map(x => (x.id === id ? { ...x, homeRole: homeRole || null } : x)));
   }
+  async function resetTwoStep(u: User) {
+    if (!(await confirmDialog(`Reset two-step sign-in for ${u.name}? They'll be signed out everywhere and set it up again, with a new QR code, the next time they sign in. Do this only once you're sure it's them (a lost or new phone).`))) return;
+    const res = await fetch(`/api/users/${u.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resetTwoStep: true }) });
+    if (!res.ok) { alertDialog((await res.json().catch(() => ({}))).error ?? "That didn't work"); return; }
+    await reload();
+  }
+
   async function setDeactivated(id: number, deactivated: boolean) {
     const res = await fetch(`/api/users/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deactivated }) });
     if (!res.ok) { alertDialog((await res.json().catch(() => ({}))).error ?? "That didn't work"); return; }
@@ -324,6 +332,9 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                       <UserAvatar name={u.name} avatarUrl={u.avatarUrl} size={28} />
                       {u.name}
                       {u.deactivatedAt && <span className="text-[11px] px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(248,113,113,0.15)", color: "#fca5a5" }}>Deactivated</span>}
+                      {!u.deactivatedAt && (u.role === "admin" || u.role === "member") && (u.totpOnAt
+                        ? <span className="text-[11px] px-1.5 py-0.5 rounded" title="Two-step sign-in is on" style={{ backgroundColor: "rgba(74,222,128,0.12)", color: "#86efac" }}>Two-step on</span>
+                        : <span className="text-[11px] px-1.5 py-0.5 rounded" title="They'll be asked to set up two-step sign-in when they next open the Hub" style={{ backgroundColor: "rgba(251,191,36,0.12)", color: "#fcd34d" }}>No two-step yet</span>)}
                     </span>
                   </td>
                   <td className="px-4 py-3" style={{ color: "var(--psg-muted)" }}>{u.email}</td>
@@ -373,6 +384,7 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                         </select>
                       )}
                       <button onClick={() => setHandover(u)} className="text-xs px-2 py-1 rounded" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>{u.deactivatedAt ? "Hand over" : "Leaving…"}</button>
+                      {u.totpOnAt && !u.deactivatedAt && <button onClick={() => resetTwoStep(u)} className="text-xs px-2 py-1 rounded" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>Reset two-step</button>}
                       {u.deactivatedAt
                         ? <button onClick={() => setDeactivated(u.id, false)} className="text-xs px-2 py-1 rounded" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>Reactivate</button>
                         : <button onClick={() => deleteUser(u.id)} className="text-xs px-2 py-1 rounded" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>Delete</button>}

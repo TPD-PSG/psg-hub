@@ -5,6 +5,8 @@ import { auth } from "@/auth";
 import { money, toDate } from "@/lib/parse";
 import { financeLevel } from "@/lib/permissions";
 import { categoryNominals, checkNominal } from "@/lib/nominalCodes";
+import { loadRules } from "@/lib/approvalLimits";
+import { approvalOutcome, money as moneyText } from "@/lib/approvalLimitsCore";
 
 // Admins and Finance (not view only) handle everyone's claims: approve, mark paid, edit, delete (6 Dec 2026)
 const handles = (u: { role?: string; permissions?: string | null }) => financeLevel(u.role, u.permissions) === "full";
@@ -50,6 +52,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (moved) return NextResponse.json({ error: "It's gone to Sage, so its code, amounts and status can't change here: put that Sage export back first" }, { status: 409 });
   }
   const status: string | undefined = handler ? body.status ?? undefined : undefined;
+  // Your own claim (13 Dec 2026, round 5 audit): someone else approves and pays it, unless you can pay alone;
+  // anyone else's within your approval limit
+  if (status && (status === "approved" || status === "paid") && status !== existing.status) {
+    const role = (session.user as { role?: string }).role ?? "";
+    const total = (body.netAmount !== undefined ? money(body.netAmount) ?? 0 : existing.netAmount) + (body.vatAmount !== undefined ? money(body.vatAmount) ?? 0 : existing.vatAmount);
+    const out = approvalOutcome(await loadRules(), { id: userId, role }, total, { madeBy: existing.submittedByUserId, what: "this claim" });
+    if (out.result === "refused") return NextResponse.json({ error: out.error }, { status: 403 });
+    if (out.result === "ok") return NextResponse.json({ error: `${moneyText(total)} is over your approval limit of ${moneyText(out.limit)}: ask someone whose limit covers it` }, { status: 403 });
+  }
   // Marked paid now: it goes to Sage as a bank payment. Taken off paid: it doesn't.
   const paidAt = status === "paid" && existing.status !== "paid" ? new Date() : status && status !== "paid" ? null : undefined;
   const expense = await prisma.productionExpense.update({

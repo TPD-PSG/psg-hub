@@ -12,13 +12,13 @@ import { expenseRates } from "@/lib/crewExpenses";
 import { chargeOf, recharge } from "@/lib/crewExpensesCore";
 import { HIRE_COST_KIND, mileageNote } from "@/lib/crewExpenseSheet";
 import { saveCost } from "@/lib/hireCostsServer";
-import { requireExpenseChecker, EXPENSE_INCLUDE, expenseView } from "@/lib/crewExpenseStaff";
+import { requireExpenseWriter, EXPENSE_INCLUDE, expenseView } from "@/lib/crewExpenseStaff";
 import { CREW_EXPENSES_NOMINAL } from "@/lib/flagInvoices";
 
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 export async function POST(req: Request) {
-  const c = await requireExpenseChecker();
+  const c = await requireExpenseWriter();
   if ("error" in c) return c.error;
   const b = await req.json().catch(() => null) as { project?: unknown } | null;
   if (!b || !("project" in b)) return NextResponse.json({ error: "Which job number?" }, { status: 400 });

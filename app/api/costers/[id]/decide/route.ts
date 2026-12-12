@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { costerFor, costerOut, decide } from "@/lib/staffingCosterServer";
+import { canPayAlone } from "@/lib/approvalLimits";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const r = await costerFor((await params).id);
@@ -10,6 +11,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (c.status !== "sent" || c.route !== "psg") return NextResponse.json({ error: "It isn't waiting for sign-off at PSG" }, { status: 409 });
   if (r.user.userId !== c.approverId && r.user.role !== "admin") return NextResponse.json({ error: "Only the person asked (or an admin) can sign it off" }, { status: 403 });
   const b = await req.json().catch(() => ({}));
+  // Not your own coster (13 Dec 2026, round 5 audit), unless you can pay alone
+  if (b.decision === "approve" && c.createdById === r.user.userId && !(await canPayAlone({ id: r.user.userId, role: r.user.role ?? "" })))
+    return NextResponse.json({ error: "You made this coster, so someone else signs it off" }, { status: 403 });
   if (b.decision !== "approve" && b.decision !== "changes") return NextResponse.json({ error: "Sign it off or ask for changes" }, { status: 400 });
   const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 1000) : null;
   if (b.decision === "changes" && !note) return NextResponse.json({ error: "Say what needs changing" }, { status: 400 });

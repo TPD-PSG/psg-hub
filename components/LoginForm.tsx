@@ -16,6 +16,9 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
+  // Two-step sign-in (13 Dec 2026): after the password, staff type their authenticator app's code
+  const [needCode, setNeedCode] = useState(false);
+  const [code, setCode] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,14 +27,23 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
     // The button always comes back, even if the Hub can't be reached (round 4 audit)
     let result: Awaited<ReturnType<typeof signIn>> | null = null;
     try {
-      result = await signIn("credentials", { email, password, redirect: false });
+      result = await signIn("credentials", { email, password, ...(needCode ? { code } : {}), redirect: false });
     } catch {
       setLoading(false);
       setError("Couldn't reach the Hub. Check your connection and try again.");
       return;
     }
-    if (!result || result.error) {
+    const why = (result as { code?: string } | null)?.code;
+    if (result?.error && why === "two-step") {
       setLoading(false);
+      setNeedCode(true);
+      setCode("");
+    } else if (result?.error && why === "two-step-wrong") {
+      setLoading(false);
+      setError("That code isn't right. Type the code showing in your authenticator app now, or a recovery code.");
+    } else if (!result || result.error) {
+      setLoading(false);
+      setNeedCode(false);
       setError("That email and password don't match. Check them and try again.");
     } else {
       // A full page load into the Hub, so it arrives signed in straight away (roadmap, 30 Nov: the
@@ -94,6 +106,13 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
                   <label htmlFor="tws-password" className="block text-xs font-semibold mb-1.5" style={{ color: "var(--tws-muted)" }}>Password</label>
                   <input id="tws-password" required type="password" autoComplete="current-password" className={fieldCls} style={field} value={password} onChange={e => setPassword(e.target.value)} />
                 </div>
+                {needCode && (
+                  <div>
+                    <label htmlFor="tws-code" className="block text-xs font-semibold mb-1.5" style={{ color: "var(--tws-muted)" }}>Code from your authenticator app</label>
+                    <input id="tws-code" required autoFocus inputMode="numeric" autoComplete="one-time-code" className={fieldCls} style={field} value={code} onChange={e => setCode(e.target.value.slice(0, 12))} />
+                    <p className="text-xs mt-1.5 m-0" style={{ color: "var(--tws-muted)" }}>Lost your phone? Type one of your recovery codes instead.</p>
+                  </div>
+                )}
                 {error && <p role="alert" className="text-sm px-3 py-2 m-0" style={{ background: "var(--tws-bad-bg)", border: "1px solid var(--tws-bad-line)", color: "var(--tws-bad-ink)" }}>{error}</p>}
                 <button type="submit" disabled={loading} className="group w-full flex items-center justify-center gap-2 py-3.5 text-[15px] font-bold transition-opacity hover:opacity-90 disabled:opacity-50"
                   style={{ background: "var(--tws-char)", color: "var(--tws-on-char, #fff)", border: "2px solid var(--tws-char)", boxShadow: "inset 0 -4px 0 var(--tws-accent)" }}>
@@ -165,6 +184,14 @@ export function LoginForm({ brand }: { brand?: LoginBrand }) {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+
+            {needCode && (
+              <div>
+                <label htmlFor="psg-code" className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Code from your authenticator app</label>
+                <input id="psg-code" required autoFocus inputMode="numeric" autoComplete="one-time-code" className={inp} style={inpStyle} value={code} onChange={(e) => setCode(e.target.value.slice(0, 12))} />
+                <p className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>Lost your phone? Type one of your recovery codes instead.</p>
+              </div>
+            )}
 
             {error && (
               <p role="alert" className="text-sm text-red-400 bg-red-900/20 border border-red-800/40 rounded px-3 py-2">{error}</p>

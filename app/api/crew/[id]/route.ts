@@ -1,4 +1,5 @@
 import { readPostcode } from "@/lib/crewExpensesCore";
+import { closeCrewLogin } from "@/lib/endSessions";
 import { NextRequest, NextResponse } from "next/server";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -55,6 +56,9 @@ export async function DELETE(_: NextRequest, {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
+  // Their crew app login closes with them (13 Dec 2026, round 5 audit)
+  const was = await prisma.crew.findUnique({ where: { id: Number(id) }, select: { userId: true } });
   await prisma.crew.delete({ where: { id: Number(id) } });
+  await closeCrewLogin(was?.userId ?? null).catch(() => {});
   return NextResponse.json({ ok: true });
 }

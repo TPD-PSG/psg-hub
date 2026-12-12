@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { endSessions } from "@/lib/endSessions";
+import { resetTwoStep } from "@/lib/twoStep";
 import { blanked } from "@/lib/required";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +19,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const blank = blanked(body, { name: "The name can't be blank", email: "The email address can't be blank" });
   if (blank) return blank;
   const data: Record<string, unknown> = { name: body.name, email: body.email, role: body.role };
-  if (body.password) data.passwordHash = await hash(body.password, 12);
+  if (body.password) { data.passwordHash = await hash(body.password, 12); data.sessionsFrom = new Date(); } // their old sign-ins end (13 Dec 2026)
   if (body.permissions !== undefined) data.permissions = JSON.stringify(body.permissions);
   if (body.color !== undefined) data.color = body.color || null;
   // Home company: their company's space (if it has one) becomes their home page and theme
@@ -43,6 +45,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     data,
     select: { id: true, name: true, email: true, role: true, permissions: true, color: true, costDayRate: true, homeEntityId: true, clientId: true, createdAt: true },
   });
+  if (body.password) await endSessions(user.id); // phones too
   return NextResponse.json(user);
 }
 
@@ -53,6 +56,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if ((session?.user as { role?: string } | undefined)?.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const id = Number((await params).id);
   const body = await req.json().catch(() => ({}));
+  // Two-step sign-in reset (13 Dec 2026): a lost phone. They're signed out and set it up again when they next sign in.
+  if (body.resetTwoStep === true) {
+    if (!(await prisma.user.count({ where: { id } }))) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    await resetTwoStep(id);
+    await endSessions(id);
+    return NextResponse.json({ ok: true });
+  }
   if (typeof body.deactivated !== "boolean") return NextResponse.json({ error: "Say whether to deactivate" }, { status: 400 });
   if (body.deactivated && id === Number((session!.user as { id?: string }).id)) return NextResponse.json({ error: "You can't deactivate yourself" }, { status: 400 });
   const u = await prisma.user.update({ where: { id }, data: { deactivatedAt: body.deactivated ? new Date() : null }, select: { id: true, deactivatedAt: true } }).catch(() => null);

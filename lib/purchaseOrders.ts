@@ -23,7 +23,7 @@ export async function poApprovalLimit(): Promise<number> {
 }
 
 export const canApprovePOs = (user: { role?: string; permissions?: string | null }) =>
-  user.role === "admin" || (user.role === "member" && canAccess(parsePerms(user.permissions ?? null), "finance", "member"));
+  user.role === "admin" || (user.role === "member" && canAccess(parsePerms(user.permissions ?? null), "finance", "member") && !parsePerms(user.permissions ?? null).financeViewOnly); // view-only Finance can't approve (13 Dec 2026)
 
 /** Value of stock booked out to each job (book-outs less returns), at the cost when it moved. */
 export async function stockUsedByJob(jobIds: number[]) {

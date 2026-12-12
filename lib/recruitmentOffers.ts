@@ -418,7 +418,9 @@ export async function makeStaff(applicantId: number, byUserId: number | null, no
   } else {
     await prisma.userInvite.updateMany({ where: { email, usedAt: null }, data: { expiresAt: new Date() } });
     const token = newInviteToken();
-    await prisma.userInvite.create({ data: { token, email, name: a.name, role: "member", expiresAt: inviteExpiry(), homeEntityId: company.entityId } });
+    await prisma.userInvite.create({ data: { token, email, name: a.name, role: "member", expiresAt: inviteExpiry(), homeEntityId: company.entityId,
+      // A starter's login (13 Dec 2026): the basics only, and only the productions they're added to; an admin gives them more in Admin › Users
+      permissions: JSON.stringify({ modules: ["productions", "venues", "tasks", "fun", "ask"], allProductions: false }) } });
     let mailed = false;
     if (mailConfigured() && !/\.test$/i.test(email)) {
       try { await sendInviteEmail(a.name, email, token); mailed = true; } catch (e) { console.error("[recruitment] invite email failed", (e as Error)?.message ?? e); }

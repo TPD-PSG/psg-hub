@@ -125,7 +125,8 @@ function handle(req: ProxyReq) {
   // Already signed in: the sign-in page goes straight on to the Hub (roadmap, 30 Nov)
   if (pathname === "/login" && isLoggedIn) {
     const back = req.nextUrl.searchParams.get("callbackUrl");
-    const dest = back && back.startsWith("/") && !back.startsWith("//") && !back.startsWith("/login") ? back : "/";
+    // Only a page on the Hub itself (13 Dec 2026, round 5 audit): "/\\other.site" and the like are refused
+    const dest = back && back.startsWith("/") && !/^\/[\/\\]/.test(back) && !/[\x00-\x1f]/.test(back) && !back.startsWith("/login") && sameSite(back, req.url) ? back : "/";
     return NextResponse.redirect(new URL(dest, req.url));
   }
 
@@ -150,6 +151,12 @@ function handle(req: ProxyReq) {
     return NextResponse.redirect(new URL("/crew-app", req.url));
   }
 
+  // Two-step sign-in (13 Dec 2026, round 5 audit): staff who haven't set it up yet can only set it up
+  if ((req.auth?.user as { twoStepSetup?: boolean } | undefined)?.twoStepSetup && !twoStepMayOpen(pathname)) {
+    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Set up two-step sign-in first", twoStep: true }, { status: 403 });
+    return NextResponse.redirect(new URL("/two-step", req.url));
+  }
+
   if (pathname.startsWith("/api/") && moduleDenied(pathname, req.method, (req.auth?.user ?? {}) as { role?: string; email?: string | null; permissions?: string | null })) {
     return NextResponse.json({ error: "Your account doesn't have access to this area" }, { status: 403 });
   }
@@ -160,7 +167,36 @@ function handle(req: ProxyReq) {
   return NextResponse.next();
 }
 
-const withCookie = auth(req => handle(req as ProxyReq));
+/** What staff can open before they've set up two-step sign-in. */
+function twoStepMayOpen(pathname: string) {
+  return pathname === "/two-step" || pathname === "/api/two-step" || pathname.startsWith("/api/auth") || pathname === "/terms" || pathname === "/privacy" || pathname === "/api/terms";
+}
+
+/** Does this path stay on the Hub? */
+function sameSite(path: string, base: string) {
+  try { return new URL(path, base).origin === new URL(base).origin; } catch { return false; }
+}
+
+/**
+ * A change sent with the Hub's sign-in cookie must come from the Hub's own pages (13 Dec 2026, round 5
+ * audit): another site can't make a signed-in browser change things. Browsers say where a request came
+ * from (Origin); a request that says another site is refused.
+ */
+function foreignOrigin(req: NextRequest) {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS" || !req.nextUrl.pathname.startsWith("/api/")) return false;
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  let host: string;
+  try { host = new URL(origin).host.toLowerCase(); } catch { return true; }
+  const ours = [req.headers.get("x-forwarded-host"), req.headers.get("host"), req.nextUrl.host].filter((h): h is string => !!h).flatMap(h => h.split(",")).map(h => h.trim().toLowerCase());
+  return !ours.includes(host);
+}
+
+const withCookie = auth(req => {
+  // Only when the sign-in cookie came with it: public forms on our websites send none and check their own origin
+  if (req.auth && foreignOrigin(req)) return NextResponse.json({ error: "That came from another website" }, { status: 403 });
+  return handle(req as ProxyReq);
+});
 
 /**
  * PSG Hub / TWS Hub phone apps (9 Dec 2026): a request carrying the phone's own token is checked here

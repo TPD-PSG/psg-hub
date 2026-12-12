@@ -79,6 +79,14 @@ model User {
   name                    String
   email                   String                  @unique
   passwordHash            String
+  sessionsFrom            DateTime? // 13 Dec 2026: sign-ins from before this (a password change) are ended
+  // Two-step sign-in (13 Dec 2026): the authenticator app's secret (sealed), one being set up, when it was
+  // switched on, the last 30-second step used (no code twice) and the recovery codes (hashed)
+  totpSecret              String?
+  totpPending             String?
+  totpOnAt                DateTime?
+  totpLastStep            Int?
+  totpRecovery            String?
   role                    String                  @default("member") // admin | member | client | freelancer
   preferences             String? // JSON: { widgets: string[] }
   permissions             String? // JSON: { modules: string[], allProductions: boolean }

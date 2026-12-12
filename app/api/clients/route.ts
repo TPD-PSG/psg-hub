@@ -6,6 +6,9 @@ import { clientData } from "@/lib/clients";
 export async function GET() {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // PSG staff only (13 Dec 2026): client and freelancer logins don't see other clients' details and billing
+  const role = (session.user as { role?: string }).role;
+  if (role !== "admin" && role !== "member") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const clients = await prisma.client.findMany({
     include: {
       contacts: true,

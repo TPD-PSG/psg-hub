@@ -39,6 +39,12 @@ You can still change an invoice after it's been emailed or sent to Sage. If you 
 
 **Invoicing › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.
 
+## Bank (Wise)
+
+**Money › Bank (Wise)** shows money paid in to the Wise business account (pounds and euros), read from Wise every hour, or straight away with **Check Wise now**. Each payment shows the invoices it's probably for: its number in the payment reference, the same amount as is owed, or the payer's name like the client's. **Match to …** records the payment on that invoice (it goes to Sage in the next export like any other payment); **Another invoice…** lets you type the number; **Not a client payment** sets it aside. **Undo** under Recently dealt with puts it back. Payments in euros are recorded on the invoice by hand, in pounds.
+
+**Connecting it (once):** an admin presses **Make the key** on that page. In Wise, add the Hub's public key (Settings › API tokens › Manage public keys), then make an API token with Read only access and put it in Railway as WISE_API_TOKEN.
+
 ## VAT summary
 
 **Money › VAT summary** shows the VAT return boxes (1 to 9) for a period, from the Hub's own records on the invoice basis: numbered sales invoices and credit notes by their date, purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. It starts on the last complete quarter; change the dates for your VAT period. **Sage 50 is still what you file from**: use this to check Sage's return. Inter-company bills and anything typed straight into Sage aren't included, and sales drafts not yet numbered aren't counted (it tells you how many).

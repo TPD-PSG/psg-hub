@@ -12,6 +12,7 @@ import RentalsFlagsTab from "./RentalsFlagsTab";
 import TwsFlagsTab from "./TwsFlagsTab";
 import RecurringTab from "./RecurringTab";
 import VatTab from "./VatTab";
+import BankTab from "./BankTab";
 import MatchInvoicesTab from "./MatchInvoicesTab";
 import EmailedInvoicesTab from "./EmailedInvoicesTab";
 import MoneyOwedTab from "./MoneyOwedTab";
@@ -26,14 +27,14 @@ import IntercompanyTab from "./IntercompanyTab";
 import { alertDialog, promptDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
-const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat"]);
+const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat", "bank"]);
 // The tabs, grouped: invoicing our clients, invoices we get (and pay), what's been spent, and money overall
 // (Invoicing / Supplier invoices split 13 Dec 2026, Toby)
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string }[] }[] = [
   { label: "Invoicing", tabs: [{ key: "sales", label: "Sales" }, { key: "rentals", label: "Rentals & Crew" }, { key: "tws", label: "TWS" }, { key: "recurring", label: "Repeating" }, { key: "todo", label: "To-do" }] },
   { label: "Supplier invoices", tabs: [{ key: "purchase", label: "Purchase" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "payruns", label: "Payment runs" }, { key: "selfbills", label: "Crew self-bills" }] },
   { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }] },
-  { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "debtors", label: "Aged debtors" }, { key: "creditors", label: "Aged creditors" }, { key: "cashflow", label: "Cash flow" }, { key: "intercompany", label: "Inter-company" }, { key: "vat", label: "VAT summary" }, { key: "sage", label: "Sage 50 export" }] },
+  { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "bank", label: "Bank (Wise)" }, { key: "debtors", label: "Aged debtors" }, { key: "creditors", label: "Aged creditors" }, { key: "cashflow", label: "Cash flow" }, { key: "intercompany", label: "Inter-company" }, { key: "vat", label: "VAT summary" }, { key: "sage", label: "Sage 50 export" }] },
 ];
 import InvoicesTable from "./InvoicesTable";
 import ExpensesTable from "./ExpensesTable";
@@ -304,6 +305,7 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       {tab === "tws" && <TwsFlagsTab />}
       {tab === "recurring" && <RecurringTab />}
       {tab === "vat" && <VatTab />}
+      {tab === "bank" && <BankTab />}
 
       {/* Invoice Table */}
       {(tab === "sales" || tab === "purchase") && (

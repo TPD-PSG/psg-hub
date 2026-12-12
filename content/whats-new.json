@@ -1,5 +1,12 @@
 [
  {
+  "key": "wise-bank-feed",
+  "shippedAt": "2026-12-16T08:00:00Z",
+  "area": "business",
+  "title": "Money in from Wise, matched to invoices",
+  "summary": "Finance › Money › Bank (Wise) shows money paid in to the Wise account, read every hour once it's connected. Each payment shows the invoices it's probably for (its number in the reference, the same amount, or the payer's name), and one press records the payment on the invoice. Anything that isn't a client payment can be set aside, and Undo puts it back. Connecting Wise takes an admin a few minutes: the steps are on that page."
+ },
+ {
   "key": "payments-from-sage",
   "shippedAt": "2026-12-16T07:00:00Z",
   "area": "business",

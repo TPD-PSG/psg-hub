@@ -1776,6 +1776,7 @@ model CompanyInvoice {
   // Made by a repeating invoice (13 Dec 2026)
   recurringId         Int?
   recurring           RecurringInvoice?    @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  bankLines           BankLine[]
   sageAdjustments     SageAdjustment[]
   lines               CompanyInvoiceLine[]
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
@@ -8138,4 +8139,27 @@ model RecurringInvoice {
   invoices    CompanyInvoice[]
 
   @@index([active, nextDate])
+}
+
+// Money in from the bank feed (13 Dec 2026, Toby: live Wise feed). Read from Wise's balance statements;
+// Finance match each to its invoice (which records the payment) or set it aside.
+model BankLine {
+  id           Int             @id @default(autoincrement())
+  createdAt    DateTime        @default(now())
+  source       String          @default("wise")
+  externalId   String          @unique // Wise's referenceNumber
+  currency     String
+  date         DateTime
+  amount       Float
+  counterparty String?
+  reference    String?
+  description  String?
+  status       String          @default("new") // new | matched | ignored
+  invoiceId    Int?
+  invoice      CompanyInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  paymentId    Int?
+  byId         Int?
+  doneAt       DateTime?
+
+  @@index([status, date])
 }

@@ -1,0 +1,138 @@
+"use client";
+// The Wise bank feed (13 Dec 2026, Toby: live bank feed). Money in, read from Wise every hour (or
+// Check now), with the invoices it's probably for. Match records the payment; Not a client payment sets
+// it aside.
+import { useEffect, useState } from "react";
+import { fmtDate, fmtMoney } from "@/lib/format";
+import { alertDialog, confirmDialog, promptDialog } from "@/components/Dialogs";
+
+type Sug = { invoiceId: number; number: string; party: string; left: number; score: number; why: string[] };
+type Line = { id: number; date: string; amount: number; currency: string; counterparty: string | null; reference: string | null; description: string | null; status: string; suggestions?: Sug[]; invoice?: { id: number; number: string | null; party: string } | null; doneAt?: string | null };
+type Data = { status: { token: boolean; publicKey: string | null; last: { at: string; added?: number; error?: string } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; done: Line[] };
+
+const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
+const muted = { color: "var(--psg-muted)" };
+const btn = "px-2.5 py-1 rounded text-xs font-medium border";
+const money = (n: number, c: string) => c === "GBP" ? fmtMoney(n) : `${c} ${n.toFixed(2)}`;
+const errOf = async (r: Response) => (await r.json().catch(() => ({}))).error ?? "That didn't work";
+
+export default function BankTab() {
+  const [d, setD] = useState<Data | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  const reload = () => setTick(t => t + 1);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/finance/bank", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (live && j) setD(j); }).catch(() => {});
+    return () => { live = false; };
+  }, [tick]);
+
+  async function post(body: object) {
+    setBusy(true);
+    const r = await fetch("/api/finance/bank", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    setBusy(false);
+    return r;
+  }
+  async function checkNow() {
+    const r = await post({ action: "check" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) await alertDialog(j.error ?? "Couldn't reach Wise");
+    else if (!j.added) await alertDialog("Nothing new from Wise.");
+    reload();
+  }
+  async function makeKey(replace: boolean) {
+    if (replace && !(await confirmDialog("Make a new key? The old one stops working, so you'll need to add the new public key in Wise.", { confirmLabel: "Make a new key", danger: true }))) return;
+    const r = await post({ action: "key", replace });
+    if (!r.ok) await alertDialog(await errOf(r));
+    reload();
+  }
+  async function act(l: Line, body: object) {
+    const r = await fetch(`/api/finance/bank/${l.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) await alertDialog(await errOf(r));
+    reload();
+  }
+  async function matchOther(l: Line) {
+    const n = await promptDialog(`Which invoice is the ${money(l.amount, l.currency)} from ${l.counterparty ?? "this payer"} for? Type its number.`, { confirmLabel: "Find it", placeholder: "e.g. 3140" });
+    if (n) await act(l, { action: "match", invoiceNumber: n.trim() });
+  }
+  async function copy(text: string) {
+    try { await navigator.clipboard.writeText(text); await alertDialog("Copied."); } catch { await alertDialog("Couldn't copy: select the key and copy it."); }
+  }
+
+  if (!d) return <p className="text-sm" style={muted}>Loading…</p>;
+  const s = d.status, edit = !s.viewOnly;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-sm max-w-2xl" style={muted}>Money paid in to the Wise account (pounds and euros), read from Wise every hour. Match each to the invoice it pays and the Hub records the payment, which then goes to Sage in the next export like any other. Set aside anything that isn&apos;t a client paying an invoice.</p>
+        {s.token && edit && <button type="button" disabled={busy} onClick={checkNow} className="px-3 py-1.5 rounded text-sm font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Checking…" : "Check Wise now"}</button>}
+      </div>
+      {s.last && <p className="text-xs" style={s.last.error ? { color: "#f87171" } : muted}>Last checked {fmtDate(s.last.at)} {new Date(s.last.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}{s.last.error ? `: ${s.last.error}` : s.last.added != null ? `: ${s.last.added} new` : ""}</p>}
+
+      {(!s.token || !s.publicKey) && (
+        <section className="rounded-lg border p-4 space-y-2" style={card} aria-label="Connect Wise">
+          <h3 className="font-semibold text-white">Connecting Wise</h3>
+          <ol className="text-sm list-decimal pl-5 space-y-1" style={muted}>
+            <li className={s.publicKey ? "line-through" : ""}>An admin makes the Hub&apos;s key here{!s.publicKey && s.admin && edit && <> · <button type="button" disabled={busy} onClick={() => makeKey(false)} className="text-blue-400 underline">Make the key</button></>}.</li>
+            <li>In Wise (business account), go to Settings › API tokens › Manage public keys, and add the Hub&apos;s public key below.</li>
+            <li>In Wise, add an API token with <b className="text-white">Read only</b> access.</li>
+            <li className={s.token ? "line-through" : ""}>Put the token in Railway as the variable WISE_API_TOKEN.</li>
+          </ol>
+        </section>
+      )}
+      {s.publicKey && (
+        <details className="rounded-lg border p-3 text-sm" style={card}>
+          <summary className="cursor-pointer text-white">The Hub&apos;s public key for Wise</summary>
+          <pre className="mt-2 text-xs whitespace-pre-wrap break-all p-2 rounded" style={{ backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-muted)" }}>{s.publicKey}</pre>
+          <div className="mt-2 flex gap-3">
+            <button type="button" onClick={() => copy(s.publicKey!)} className="text-xs text-blue-400">Copy</button>
+            {s.admin && edit && <button type="button" onClick={() => makeKey(true)} className="text-xs text-red-400">Make a new key</button>}
+          </div>
+        </details>
+      )}
+
+      <section className="space-y-2" aria-label="Money in to match">
+        <h3 className="font-semibold text-white">To match ({d.fresh.length})</h3>
+        {!d.fresh.length ? <p className="text-sm" style={muted}>{s.token ? "Nothing waiting." : "Nothing yet: once Wise is connected, money in shows here."}</p> : (
+          <ul className="space-y-2">
+            {d.fresh.map(l => (
+              <li key={l.id} className="rounded-lg border p-3 space-y-2" style={card}>
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                  <span className="text-white font-semibold tabular-nums">{money(l.amount, l.currency)}</span>
+                  <span className="text-white">{l.counterparty ?? "Unknown payer"}</span>
+                  <span style={muted}>{fmtDate(l.date)}{l.reference ? ` · “${l.reference}”` : ""}</span>
+                </div>
+                {edit && (
+                  <div className="flex flex-wrap gap-2 items-center">
+                    {l.suggestions?.map(sg => (
+                      <button key={sg.invoiceId} type="button" onClick={() => act(l, { action: "match", invoiceId: sg.invoiceId })} className={btn} style={{ borderColor: sg.score >= 60 ? "#10b981" : "var(--psg-card-border)", color: "#fff" }} title={sg.why.join(", ")}>
+                        Match to {sg.number} · {sg.party} ({fmtMoney(sg.left)} left){sg.why.length ? <span className="font-normal" style={muted}> · {sg.why[0]}</span> : null}
+                      </button>
+                    ))}
+                    {l.currency === "GBP" && <button type="button" onClick={() => matchOther(l)} className="text-xs text-blue-400">Another invoice…</button>}
+                    <button type="button" onClick={() => act(l, { action: "ignore" })} className="text-xs ml-auto" style={muted}>Not a client payment</button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {d.done.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-white">Recently dealt with ({d.done.length})</summary>
+          <ul className="mt-2 space-y-1">
+            {d.done.map(l => (
+              <li key={l.id} className="flex flex-wrap gap-x-3 items-baseline" style={muted}>
+                <span className="text-white tabular-nums">{money(l.amount, l.currency)}</span><span>{l.counterparty ?? "Unknown payer"}</span><span>{fmtDate(l.date)}</span>
+                <span>{l.status === "matched" ? `matched to ${l.invoice?.number ?? "an invoice"}` : "set aside"}</span>
+                {edit && <button type="button" onClick={() => act(l, { action: "undo" })} className="text-xs text-blue-400">Undo</button>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}

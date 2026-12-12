@@ -23,6 +23,14 @@ export async function register() {
     .catch(e => console.error("[crew jobs]", e instanceof Error ? e.message : e));
   setTimeout(crewJobs, 140e3);
   setInterval(crewJobs, 3600e3);
+  // Wise bank feed (13 Dec 2026): once an hour, read new money in, once WISE_API_TOKEN is set
+  if (process.env.WISE_API_TOKEN) {
+    const wise = () => import("./lib/wiseFeed").then(m => m.checkWise())
+      .then(r => { if ("error" in r) console.error("[wise]", r.error); else if (r.added) console.log(`[wise] ${r.added} new`); })
+      .catch(e => console.error("[wise]", e instanceof Error ? e.message : e));
+    setTimeout(wise, 160e3);
+    setInterval(wise, 3600e3);
+  }
   // Repeating invoices (13 Dec 2026): once an hour, make the drafts whose date has come and tell Finance
   const recurring = () => import("./lib/recurringInvoices").then(m => m.runRecurringInvoices())
     .then(r => { if (r.made) console.log(`[repeating invoices] made ${r.made} draft(s)`); })

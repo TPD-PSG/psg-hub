@@ -4,7 +4,7 @@
 // so the tests use it directly. If AUTH_SECRET ever changes, sealed values can no longer be opened.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
-export type SealPurpose = "crew-private" | "supplier-bank" | "rec-starter"; // rec-starter: Recruitment stage 5 new starter forms
+export type SealPurpose = "crew-private" | "supplier-bank" | "rec-starter" | "wise-key"; // rec-starter: Recruitment stage 5 new starter forms
 
 function key(purpose: SealPurpose, secret: string): Buffer {
   if (!secret || secret.length < 16) throw new Error("AUTH_SECRET isn't set, so private details can't be stored safely");

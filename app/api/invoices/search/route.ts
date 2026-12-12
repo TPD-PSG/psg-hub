@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const p = req.nextUrl.searchParams;
-  const { and, where, orderBy } = invoiceSearch(p);
+  const { and, where, orderBy } = invoiceSearch(p, fin.limit);
   const skip = Math.max(0, Math.min(100000, Number(p.get("skip")) || 0));
 
   const [items, total, sums, credits, unpaid] = await Promise.all([

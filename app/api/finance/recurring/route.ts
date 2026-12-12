@@ -1,4 +1,5 @@
 // Repeating invoices (13 Dec 2026). GET: all of them. POST: a new one. Finance (editing: not view only).
+import { limitWhere } from "@/lib/financeScope";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
@@ -10,6 +11,7 @@ export async function GET() {
   const who = await requireFinanceStaff();
   if ("error" in who) return who.error;
   const list = await prisma.recurringInvoice.findMany({
+    where: limitWhere(who.limit), // company limits (13 Dec 2026)
     orderBy: [{ active: "desc" }, { nextDate: "asc" }], take: 500,
     include: { client: { select: { id: true, name: true } }, invoices: { select: { id: true, number: true, issueDate: true, status: true }, orderBy: { id: "desc" }, take: 3 } },
   });

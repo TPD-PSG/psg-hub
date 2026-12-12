@@ -2,6 +2,7 @@
 // separate from PSG"). GET lists one side's POs (psg or tws) with what each is for, its total and
 // what's been invoiced against it; POST raises a PSG PO (TWS raise theirs in their space, as now).
 // Every PSG PO waits for Finance to approve; approving and sending back use /api/purchase-orders/[id].
+import { companyLimit } from "@/lib/companyScope";
 import { spaceLogoUrl } from "@/lib/entities";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
@@ -24,7 +25,10 @@ export async function GET(req: NextRequest) {
   if (u.role !== "admin" && u.role !== "member") return NextResponse.json({ error: "PSG staff only" }, { status: 403 });
   const side = req.nextUrl.searchParams.get("side") === "tws" ? "tws" : "psg";
   const tws = await twsEntityIds();
-  const where = side === "tws" ? { entityId: { in: tws } } : { OR: [{ entityId: null }, { entityId: { notIn: tws } }] };
+  const sideWhere = side === "tws" ? { entityId: { in: tws } } : { OR: [{ entityId: null }, { entityId: { notIn: tws } }] };
+  // Company limits (13 Dec 2026): only their companies' POs
+  const limit = await companyLimit(u.id);
+  const where = limit === null ? sideWhere : { AND: [sideWhere, { entityId: { in: limit } }] };
   const rows = await prisma.purchaseOrder.findMany({
     where, orderBy: { createdAt: "desc" }, take: 1000,
     select: {

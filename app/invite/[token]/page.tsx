@@ -33,7 +33,7 @@ export default function InvitePage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
-    if (password.length < 8) { setFormError("Password must be at least 8 characters"); return; }
+    if (password.length < 10) { setFormError("Password must be at least 10 characters"); return; }
     if (password !== confirm) { setFormError("Passwords do not match"); return; }
     if (terms && !agreed) { setFormError("Tick to agree to the terms and conditions"); return; }
 
@@ -104,7 +104,7 @@ export default function InvitePage() {
                   style={inpStyle}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder="At least 8 characters"
+                  placeholder="At least 10 characters"
                 />
               </div>
               <div>

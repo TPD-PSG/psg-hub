@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const who = await requireFinanceStaff();
   if ("error" in who) return who.error;
   const p = req.nextUrl.searchParams;
-  const { type, where, orderBy } = invoiceSearch(p);
+  const { type, where, orderBy } = invoiceSearch(p, who.limit);
   const ids = idsParam(p.get("ids"));
   const rows = await prisma.companyInvoice.findMany({
     where: ids.length ? { AND: [{ type }, { id: { in: ids } }] } : where,

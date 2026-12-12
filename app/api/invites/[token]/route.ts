@@ -31,8 +31,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   if (invite.expiresAt < new Date()) return NextResponse.json({ error: "This invitation has expired" }, { status: 410 });
 
   const { password, acceptTerms, termsVersion } = await req.json().catch(() => ({}));
-  if (!password || password.length < 8) {
-    return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+  if (!password || password.length < 10) {
+    return NextResponse.json({ error: "Password must be at least 10 characters" }, { status: 400 });
   }
   // Signing up means agreeing to the current terms and conditions
   const terms = await currentTerms();

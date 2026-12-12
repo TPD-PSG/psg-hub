@@ -113,7 +113,7 @@ function SpaceAccessPicker({ perms, setPerms, companies, name }: { perms: Permis
             {ids.length === 0 && <p className="text-xs" style={{ color: "#fbbf24" }}>Nothing ticked: they won&apos;t see any company&apos;s productions, deals, jobs or spaces.</p>}
           </div>
         )}
-        <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Limits productions, business development, quotes, jobs and company spaces to these companies. Records with no company set are hidden from them, so tag older productions and deals.</p>
+        <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Limits productions, business development, quotes, jobs, company spaces and Finance (invoices, payment runs, POs, money owed) to these companies. Pages that cover every company at once, such as the bank, VAT, Sage and cash flow, are closed to them. Records with no company set are hidden from them, so tag older productions and deals.</p>
       </div>
     </div>
   );

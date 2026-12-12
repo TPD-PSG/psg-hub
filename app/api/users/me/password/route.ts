@@ -15,8 +15,8 @@ export async function PUT(req: Request) {
   if (!currentPassword || !newPassword) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
   }
-  if (newPassword.length < 8) {
-    return NextResponse.json({ error: "New password must be at least 8 characters" }, { status: 400 });
+  if (newPassword.length < 10) {
+    return NextResponse.json({ error: "New password must be at least 10 characters" }, { status: 400 });
   }
 
   const user = await prisma.user.findUnique({ where: { id: userId } });

@@ -8,7 +8,7 @@ class TwoStepWrong extends CredentialsSignin { code = "two-step-wrong"; }
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, noteFail, resetRateLimit, tooManyFails } from "@/lib/rate-limit";
 import { headers } from "next/headers";
 import { appTokenFrom } from "@/lib/appAuthCore";
 import { sessionForAppToken } from "@/lib/appAuth";
@@ -30,8 +30,11 @@ const nextAuth = NextAuth({
         const ip = headersList.get("x-forwarded-for")?.split(",").pop()?.trim() || headersList.get("x-real-ip") || "unknown";
         const email = String(credentials.email).trim().toLowerCase();
         const byIp = checkRateLimit(`ip:${ip}`);
-        const byEmail = checkRateLimit(`email:${email}`);
-        const allowed = byIp.allowed && byEmail.allowed;
+        // Wrong tries count per email from each address (13 Dec 2026, round 5 audit), so someone elsewhere can't
+        // keep a person locked out; a looser cap per email across every address slows guessing from many
+        const byEmail = checkRateLimit(`email:${email}:${ip}`);
+        const anywhere = !tooManyFails(`login-email:${email}`, 60, 15 * 60_000);
+        const allowed = byIp.allowed && byEmail.allowed && anywhere;
         const retryAfterMs = Math.max(byIp.retryAfterMs, byEmail.retryAfterMs);
         if (!allowed) {
           const minutes = Math.ceil(retryAfterMs / 60000);
@@ -45,19 +48,19 @@ const nextAuth = NextAuth({
           ?? (await prisma.user.findMany({ where: { email: { contains: email.split("@")[1] ?? email } }, take: 200 })).find(u => u.email.toLowerCase() === email) ?? null;
         // An unknown email takes as long as a wrong password (13 Dec 2026, round 5 audit), so timing
         // doesn't tell anyone which emails have a login
-        if (!user) { await compare(String(credentials.password), DUMMY_HASH); return null; }
+        if (!user) { await compare(String(credentials.password), DUMMY_HASH); noteFail(`login-email:${email}`); return null; }
         const valid = await compare(String(credentials.password), user.passwordHash);
-        if (!valid) return null;
+        if (!valid) { noteFail(`login-email:${email}`); return null; }
         if (user.deactivatedAt) return null; // deactivated by an admin
         // Two-step on: the authenticator app's code (or a recovery code) as well
         if (user.totpOnAt && user.totpSecret) {
           const typedCode = String(credentials.code ?? "").trim();
           if (!typedCode) throw new TwoStepNeeded();
-          if (!(await checkTwoStep(user, typedCode))) throw new TwoStepWrong();
+          if (!(await checkTwoStep(user, typedCode))) { noteFail(`login-email:${email}`); throw new TwoStepWrong(); }
         }
 
         resetRateLimit(`ip:${ip}`);
-        resetRateLimit(`email:${email}`);
+        resetRateLimit(`email:${email}:${ip}`);
         return { id: String(user.id), name: user.name, email: user.email, role: user.role, permissions: user.permissions, avatarUrl: user.avatarUrl ?? null, twoStepSetup: needsTwoStep(user.role) && !user.totpOnAt };
       },
     }),

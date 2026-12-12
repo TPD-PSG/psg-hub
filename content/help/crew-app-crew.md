@@ -12,7 +12,7 @@ This is the guide to send PSG crew: people paid by the hour and self-billed. It'
 ## Getting into the app
 
 1. The office sends you an email: **Your PSG crew app login**. Press **Set up your login**. The link works for 7 days.
-2. Choose a password (8 characters or more), type it again, tick the terms if asked, and press **Activate account**.
+2. Choose a password (10 characters or more), type it again, tick the terms if asked, and press **Activate account**.
 3. From then on, sign in at **hub.production-solutions.group** with your email and password. You go straight to the crew app.
 4. On your phone, add it to your home screen (Share › Add to Home Screen on iPhone; the menu › Add to home screen on Android). It opens like an app, called **PSG crew**.
 

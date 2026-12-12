@@ -1,5 +1,6 @@
 // Aged debtors and creditors (6 Dec 2026), Finance only. One line per client or supplier with what's
 // in each age band, the invoices behind each line, and when each client last had a statement.
+import { scopedEntity } from "@/lib/financeScope";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
@@ -14,8 +15,11 @@ export async function GET(req: NextRequest) {
   if ("error" in who) return who.error;
   const side = req.nextUrl.searchParams.get("side") === "creditors" ? "creditors" : "debtors";
   const today = new Date();
+  // Company limits (13 Dec 2026): one of their companies
+  const sc = scopedEntity(who.limit, entityParam(req));
+  if ("error" in sc) return NextResponse.json({ error: sc.error }, { status: 403 });
   const [{ items, parties }, entities] = await Promise.all([
-    aged(side, entityParam(req), today),
+    aged(side, sc.entity, today),
     prisma.entity.findMany({ where: { archived: false }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, shortName: true } }),
   ]);
   const ids = parties.map(p => p.partyId).filter((x): x is number => x != null);

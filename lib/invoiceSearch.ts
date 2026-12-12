@@ -5,10 +5,12 @@
 import type { Prisma } from "@prisma/client";
 import { toDate } from "@/lib/parse";
 
-export function invoiceSearch(p: URLSearchParams) {
+export function invoiceSearch(p: URLSearchParams, limit: number[] | null = null) {
   const type = p.get("type") === "purchase" ? "purchase" : "sales";
   const now = new Date();
   const and: Prisma.CompanyInvoiceWhereInput[] = [{ type }];
+  // Company limits (13 Dec 2026): only the companies the person can see
+  if (limit !== null) and.push({ entityId: { in: limit } });
 
   const q = (p.get("q") ?? "").trim().slice(0, 100);
   if (q) {

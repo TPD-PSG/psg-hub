@@ -29,7 +29,7 @@ The photo updates straight away. Until you add one, the Hub shows your initials.
 
 1. Open **My Profile**.
 2. Under **Change Password**, enter your **Current password**.
-3. Enter your **New password** twice. It must be at least 8 characters.
+3. Enter your **New password** twice. It must be at least 10 characters.
 4. Click **Change password**.
 
 If you have forgotten your password, you can't change it here. Ask an admin to set a new one in **Admin → Users**.

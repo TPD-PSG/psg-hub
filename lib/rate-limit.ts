@@ -40,3 +40,18 @@ export function allowUse(key: string, max: number, windowMs: number): boolean {
   buckets.set(key, hits);
   return true;
 }
+
+/** Wrong tries only (13 Dec 2026): a cap that a right answer never uses up. */
+const fails = new Map<string, number[]>();
+export function tooManyFails(key: string, max: number, windowMs: number): boolean {
+  const now = Date.now();
+  const list = (fails.get(key) ?? []).filter(t => now - t < windowMs);
+  fails.set(key, list);
+  return list.length >= max;
+}
+export function noteFail(key: string) {
+  const list = fails.get(key) ?? [];
+  list.push(Date.now());
+  if (list.length > 500) list.splice(0, list.length - 500);
+  fails.set(key, list);
+}

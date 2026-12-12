@@ -6,6 +6,7 @@ import { isReviewEmail } from "@/lib/appReviewCore";
 import { sessionForAppToken } from "@/lib/appAuth";
 import { parsePerms, canAccess, FINANCE_VIEW_ONLY_MESSAGE } from "@/lib/permissions";
 import { crewMayOpen } from "@/lib/crewAppCore";
+import { financeScopeDenied } from "@/lib/financeScope";
 
 // Which module each API area belongs to. `read` lists modules that may also GET it
 // (e.g. a production's budget picks a client from BD). "staff" = admin or member only.
@@ -49,6 +50,15 @@ const RULES: Rule[] = [
   { prefixes: ["/api/venues", "/api/venue-contacts", "/api/venue-documents"], write: ["venues"], read: ["venues", "productions"] },
 ];
 
+// PSG-only areas with no section of their own (round 5 audit, 13 Dec 2026): their routes check who's
+// asking too, but the door refuses client and freelancer logins first, so a loose route can't leak.
+// (Areas clients, designers and workshop freelancers use, such as the spaces, builds and pieces, are left to their routes.)
+const STAFF_AREAS = [
+  "/api/admin", "/api/bd", "/api/intercompany", "/api/tenders", "/api/recruitment", "/api/invoice-approvals",
+  "/api/coster-setup", "/api/costers", "/api/contacts", "/api/user-invites", "/api/staff-hours",
+  "/api/compliance", "/api/compliance-documents", "/api/hotel-search", "/api/crew-expenses",
+];
+
 // Upload size caps, checked before any route reads the body
 const MB = 1024 * 1024;
 function maxBodyBytes(pathname: string): number {
@@ -67,6 +77,7 @@ function moduleDenied(pathname: string, method: string, user: { role?: string; e
   // only their own sample work
   const reviewer = !!user.email && isReviewEmail(user.email);
   if (reviewer && ["/api/users", "/api/search"].some(p => pathname === p || pathname.startsWith(p + "/"))) return true;
+  if (role !== "member" && STAFF_AREAS.some(p => pathname === p || pathname.startsWith(p + "/"))) return true;
   const rule = RULES.find(r => r.prefixes.some(p => pathname === p || pathname.startsWith(p.endsWith("-") ? p : p + "/")));
   if (!rule) return false;
   if (reviewer) return true;
@@ -192,11 +203,20 @@ function foreignOrigin(req: NextRequest) {
   return !ours.includes(host);
 }
 
-const withCookie = auth(req => {
+const withCookie = auth(async req => {
   // Only when the sign-in cookie came with it: public forms on our websites send none and check their own origin
   if (req.auth && foreignOrigin(req)) return NextResponse.json({ error: "That came from another website" }, { status: 403 });
-  return handle(req as ProxyReq);
+  const scoped = await scopeCheck(req as ProxyReq);
+  return scoped ?? handle(req as ProxyReq);
 });
+
+/** Company limits across Finance (13 Dec 2026): refused before the route runs. */
+async function scopeCheck(req: ProxyReq) {
+  const u = req.auth?.user as { role?: string; permissions?: string | null } | undefined;
+  if (!u || !req.nextUrl.pathname.startsWith("/api/")) return null;
+  const why = await financeScopeDenied(req.nextUrl.pathname, u).catch(() => null);
+  return why ? NextResponse.json({ error: why }, { status: 403 }) : null;
+}
 
 /**
  * PSG Hub / TWS Hub phone apps (9 Dec 2026): a request carrying the phone's own token is checked here
@@ -210,7 +230,8 @@ export async function proxy(req: NextRequest, ctx: unknown) {
   if (token) {
     const s = await sessionForAppToken(token);
     if (!s) return NextResponse.json({ error: "Signed out. Sign in again." }, { status: 401 });
-    return handle(Object.assign(req, { auth: s.session }) as ProxyReq);
+    const r = Object.assign(req, { auth: s.session }) as ProxyReq;
+    return (await scopeCheck(r)) ?? handle(r);
   }
   return (withCookie as unknown as (r: NextRequest, c: unknown) => Promise<Response>)(req, ctx);
 }

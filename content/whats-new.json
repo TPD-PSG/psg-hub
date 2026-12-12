@@ -1,5 +1,12 @@
 [
  {
+  "key": "company-limits-finance",
+  "shippedAt": "2026-12-16T17:00:00Z",
+  "area": "business",
+  "title": "Company limits now cover Finance",
+  "summary": "Someone limited to some of the group's companies in Admin › Users now only sees those companies' invoices, payment runs, POs, money owed and aged debts in Finance. Pages that cover every company at once (the bank, VAT, Sage export, cash flow, closed books and our bank details) are for people who see every company. Admins are never limited. Also: new passwords need at least 10 characters, and too many wrong sign-in tries now only pause sign-ins from that one place, so nobody can lock someone else out from elsewhere."
+ },
+ {
   "key": "crew-availability-whatsapp",
   "shippedAt": "2026-12-12T15:00:00Z",
   "area": "business",

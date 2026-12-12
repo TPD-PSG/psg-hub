@@ -1,4 +1,5 @@
 import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
+import { limitWhere } from "@/lib/financeScope";
 import { bodyInGbp, currencyOf } from "@/lib/currencyCore";
 import { NextRequest, NextResponse } from "next/server";
 import { checkInvoiceCodes } from "@/lib/nominalCodes";
@@ -19,7 +20,7 @@ export async function GET() {
   if ("error" in fin) return fin.error;
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const invoices = await prisma.companyInvoice.findMany({ orderBy: { dueDate: "asc" }, omit: { fileData: true, fileKey: true } });
+  const invoices = await prisma.companyInvoice.findMany({ where: limitWhere(fin.limit), orderBy: { dueDate: "asc" }, omit: { fileData: true, fileKey: true } });
   return NextResponse.json(invoices);
 }
 
@@ -38,6 +39,8 @@ export async function POST(req: NextRequest) {
   const bad = missing(body, picked ? { type: "Say whether it's a sales or purchase invoice", description: "Add a description" } : { type: "Say whether it's a sales or purchase invoice", party: "Who's the invoice with?", description: "Add a description" });
   if (bad) return bad;
   if (body.type !== "sales" && body.type !== "purchase") return NextResponse.json({ error: "Say whether it's a sales or purchase invoice" }, { status: 400 });
+  // Company limits (13 Dec 2026): only for a company they can see
+  if (fin.limit !== null) { const e = entityOf(body.entityId); if (e == null || !fin.limit.includes(e)) return NextResponse.json({ error: "Pick one of your companies" }, { status: 403 }); }
   // Who it's with: the picked client or supplier, or a typed name that matches one (6 Dec 2026)
   const who = await resolveParty(body.type, body.party, body.type === "sales" ? body.clientId : body.supplierId);
   if ("error" in who) return NextResponse.json({ error: who.error }, { status: 400 });

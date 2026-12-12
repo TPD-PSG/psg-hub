@@ -1,5 +1,6 @@
 // Payment runs (6 Dec 2026). GET: the runs, newest first. POST { payOn, entityId (the bank account's company), note?, items: [{ invoiceId, amount? }] }
 // makes a draft run of approved supplier invoices (amount blank = all that's left to pay).
+import { limitWhere } from "@/lib/financeScope";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { toDate } from "@/lib/parse";
@@ -12,6 +13,7 @@ export async function GET() {
   const who = await requireFinanceStaff();
   if ("error" in who) return who.error;
   const runs = await prisma.paymentRun.findMany({
+    where: limitWhere(who.limit), // company limits (13 Dec 2026)
     orderBy: [{ number: "desc" }], take: 100,
     include: { entity: { select: { name: true } }, items: { select: { amount: true, remittanceSentAt: true, invoice: { select: { supplierId: true, party: true } } } } },
   });
@@ -35,6 +37,7 @@ export async function POST(req: NextRequest) {
   const group = Number(b.entityId) > 0 ? await bankGroup(Number(b.entityId)) : null;
   if (!group) return NextResponse.json({ error: "Pick which bank account this run is paid from" }, { status: 400 });
   const entityId = group.id;
+  if (who.limit !== null && !who.limit.includes(entityId)) return NextResponse.json({ error: "Your login can't see that company" }, { status: 403 });
   const raw = Array.isArray(b.items) ? b.items as Record<string, unknown>[] : [];
   const checked = await checkItems(raw.map(i => ({ invoiceId: Number(i.invoiceId), amount: i.amount == null || i.amount === "" ? null : Number(i.amount) })).filter(i => Number.isInteger(i.invoiceId)), entityId, null);
   if ("error" in checked) return NextResponse.json({ error: checked.error }, { status: 400 });

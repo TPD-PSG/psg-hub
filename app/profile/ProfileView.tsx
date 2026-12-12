@@ -66,8 +66,8 @@ export default function ProfileView({ initial }: { initial: ProfileUser | null }
       setPwError("New passwords don't match");
       return;
     }
-    if (pwForm.next.length < 8) {
-      setPwError("New password must be at least 8 characters");
+    if (pwForm.next.length < 10) {
+      setPwError("New password must be at least 10 characters");
       return;
     }
     setPwLoading(true);

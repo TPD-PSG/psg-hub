@@ -83,3 +83,28 @@ Railway redeploys. Leave them unset and the Hub simply doesn't send WhatsApp mes
 
 If the test doesn't arrive, **Latest failures** in the WhatsApp section shows `WhatsApp said <status>`: 401 means the
 token is wrong or expired; 404 or a template error means the name or language doesn't match what Meta approved.
+
+## 6. Crew availability checks (last-minute jobs)
+
+On a crew job's **Ask people**, tick **Also send by WhatsApp** (it starts unticked) and the Hub WhatsApps each
+person picked, at the mobile on their crew record, as well as emailing them. The message has three buttons:
+**Yes, I'm free**, **Can't do it** and **Stop WhatsApps**. A tap answers the offer straight away (the PM is told,
+the same as when they use their link); Stop means they're never WhatsApped again; anything they type goes on the
+offer as their note.
+
+**Set up (12 Dec 2026):** the number is 020 7362 9000 (phone number ID `1552426324615138`), on the prodsolgroup
+WhatsApp account. The wording is the template **`crew_availability`** (English UK, submitted as Utility). If Meta
+files it as Marketing or rejects it, ask for a review in Business Support Home: these are work-availability notices to
+our own crew directory, only sent when a PM picks them for a job.
+
+For the buttons to come back to the Hub:
+
+1. Railway → Hub service → **Variables**, one at a time:
+   - `WHATSAPP_APP_SECRET`: the PSG Hub app's **App secret** (developers.facebook.com → PSG Hub → App settings → Basic → Show).
+   - `WHATSAPP_VERIFY_TOKEN`: any long random phrase you make up (it only has to match step 2).
+2. developers.facebook.com → PSG Hub → **WhatsApp → Configuration → Webhook → Edit**:
+   - Callback URL: `https://hub.production-solutions.group/api/crew-offer/whatsapp`
+   - Verify token: the same phrase as `WHATSAPP_VERIFY_TOKEN`
+   - Click **Verify and save**, then under **Webhook fields** subscribe to **messages**.
+
+Optional: `WHATSAPP_CREW_TEMPLATE` if the template is ever renamed (default `crew_availability`).

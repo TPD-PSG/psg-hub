@@ -9,6 +9,7 @@ import { staffForEntity, parseDay, text } from "@/lib/rentalAccess";
 import { requireProductionAccess } from "@/lib/access";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
+import { crewOfferParams } from "@/lib/whatsappRules";
 import { FLAG_SELECT } from "@/lib/rentalHires";
 import { readFlexNumber } from "@/lib/crewExpensesCore";
 import { parseRun, runLabel, runLines, runPayLabel, runPay, runSpan, runTotal, type RunDay } from "@/lib/crewRun";
@@ -123,6 +124,13 @@ export async function tellCrew(kind: "offer" | "booked" | "released" | "changed"
     if (users.length) await notify(users.map(u => u.id), { title: subject, body: `${what(job)} · ${when}`, link: `/crew-offer/${offer.token}`, kind: "crew_offer" });
   }
   return emailed;
+}
+
+/** The values for the "crew_availability" WhatsApp (12 Dec 2026): the job, when, and their own link. */
+export function offerWhatsAppParams(job: JobForMail, token: string) {
+  const run = parseRun(job.runDays);
+  const when = `${run ? runLabel(run, true) : dayLabel(job.date)}${job.callTime ? `, call ${job.callTime}${job.endTime ? ` to ${job.endTime}` : ""}` : ""}`;
+  return crewOfferParams(`${job.role} for ${what(job)}${job.location ? ` at ${job.location}` : ""}`, when, `${ORIGIN()}/crew-offer/${token}`);
 }
 
 /**

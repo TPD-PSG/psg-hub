@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-availability-whatsapp",
+  "shippedAt": "2026-12-12T15:00:00Z",
+  "area": "business",
+  "title": "Crew availability by WhatsApp for last-minute jobs",
+  "summary": "When you Ask people for a crew job, there's a new tick box: Also send by WhatsApp. It starts unticked: use it for last-minute jobs. Each person gets a WhatsApp at the mobile on their crew record, as well as the usual email, with three buttons: Yes, I'm free, Can't do it, and Stop WhatsApps. Their tap updates the job straight away and you're told, just like when they use their link. Anything they type back shows on their offer as a note. After you click Ask, the Hub tells you who it couldn't WhatsApp and why (no mobile number, asked for no WhatsApps, or WhatsApp not switched on yet). It starts working once Meta approves the message wording."
+ },
+ {
   "key": "two-step-sign-in",
   "shippedAt": "2026-12-16T16:00:00Z",
   "area": "hub",

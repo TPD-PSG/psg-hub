@@ -17,7 +17,7 @@ type Offer = { id: number; status: string; reply: string | null; financeFlag?: F
   crew: { id: number; name: string; discipline: string; email: string | null; phone: string | null } };
 type Job = { id: number; sectionId?: number | null; role: string; date: string; callTime: string | null; endTime: string | null; places: number; payRate: number | null; payUnit: string; hours: number | null; chargeRate: number | null; location: string | null; notes: string | null; flexNumber?: string | null;
   costerId?: number | null; offers: Offer[]; summary: { run?: RunDay[] | null; booked: number; open: number; full: boolean; available: number; waiting: number; payTotal: number | null; chargeTotal: number | null } };
-type CrewPick = { id: number; name: string; discipline: string; email: string | null };
+type CrewPick = { id: number; name: string; discipline: string; email: string | null; phone?: string | null };
 type Form = { run?: boolean; id?: number; sectionId?: string; role: string; date: string; callTime: string; endTime: string; places: string; payRate: string; payUnit: string; hours: string; chargeRate: string; location: string; notes: string; flexNumber?: string; rateId?: number };
 type Rate = CrewRateLike & { id: number };
 
@@ -41,6 +41,7 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
   const [form, setForm] = useState<Form | null>(null);
   const [asking, setAsking] = useState<number | null>(null); // job id
   const [picked, setPicked] = useState<number[]>([]);
+  const [byWhatsApp, setByWhatsApp] = useState(false); // last-minute jobs only: off by default (12 Dec 2026)
   const [crew, setCrew] = useState<CrewPick[] | null>(null);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,18 +103,26 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
     if (await call(`/api/crew-jobs/${j.id}`, "DELETE")) { setJobs(js => (js ?? []).filter(x => x.id !== j.id)); onChange?.(); }
   }
   async function openAsk(j: Job) {
-    setAsking(j.id); setPicked([]); setQ("");
+    setAsking(j.id); setPicked([]); setQ(""); setByWhatsApp(false);
     if (!crew) { const r = await fetch("/api/crew"); setCrew(r.ok ? await r.json() : []); }
   }
   async function ask() {
     if (!asking || !picked.length) return;
     setBusy(true);
-    const r = await call<{ job: Job; sent: { name: string; emailed: string | null }[]; skipped: number }>(`/api/crew-jobs/${asking}/offers`, "POST", { crewIds: picked });
+    const r = await call<{ job: Job; sent: { name: string; emailed: string | null; whatsapp?: string }[]; skipped: number }>(`/api/crew-jobs/${asking}/offers`, "POST", { crewIds: picked, whatsapp: byWhatsApp });
     setBusy(false);
     if (!r) return;
     put(r.job); setAsking(null);
     const noEmail = r.sent.filter(s => !s.emailed).map(s => s.name);
-    if (noEmail.length) await alertDialog(`Asked ${r.sent.length}. ${noEmail.join(", ")} ${noEmail.length === 1 ? "wasn't" : "weren't"} emailed (no address, or email isn't set up): use Copy link to send them theirs.`);
+    const notes: string[] = [];
+    if (noEmail.length) notes.push(`${noEmail.join(", ")} ${noEmail.length === 1 ? "wasn't" : "weren't"} emailed (no address, or email isn't set up): use Copy link to send them theirs.`);
+    if (byWhatsApp) {
+      const sent = r.sent.filter(s => s.whatsapp === "sent").length;
+      const why: Record<string, string> = { off: "WhatsApp isn't switched on for the Hub yet", no_number: "no mobile number on their crew record", stopped: "they asked for no WhatsApps", limit: "this month's WhatsApp limit is reached", failed: "WhatsApp didn't take it" };
+      const missed = r.sent.filter(s => s.whatsapp && s.whatsapp !== "sent").map(s => `${s.name} (${why[s.whatsapp!] ?? "not sent"})`);
+      notes.push(`WhatsApp sent to ${sent} of ${r.sent.length}.${missed.length ? ` Not sent: ${missed.join(", ")}.` : ""}`);
+    }
+    if (notes.length) await alertDialog(`Asked ${r.sent.length}. ${notes.join(" ")}`);
   }
   async function act(o: Offer, body: Record<string, unknown>, ask?: string) {
     if (ask && !(await confirmDialog(ask))) return;
@@ -212,11 +221,15 @@ export default function CrewJobs({ hireId, productionId, look = "space", default
                   {choices.map(c => (
                     <label key={c.id} className="flex items-center gap-2 py-1 text-sm">
                       <input type="checkbox" checked={picked.includes(c.id)} onChange={e => setPicked(p => (e.target.checked ? [...p, c.id] : p.filter(x => x !== c.id)))} />
-                      <span className="font-semibold">{c.name}</span><span className="text-xs" style={{ color: L.muted }}>{c.discipline}{c.email ? "" : " · no email: copy their link"}</span>
+                      <span className="font-semibold">{c.name}</span><span className="text-xs" style={{ color: L.muted }}>{c.discipline}{c.email ? "" : " · no email: copy their link"}{byWhatsApp && !c.phone ? " · no mobile for WhatsApp" : ""}</span>
                     </label>
                   ))}
                 </div>
               )}
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={byWhatsApp} onChange={e => setByWhatsApp(e.target.checked)} />
+                <span>Also send by WhatsApp <span className="text-xs" style={{ color: L.muted }}>(last-minute jobs: to the mobile on their crew record, with Yes / Can&apos;t do it buttons)</span></span>
+              </label>
               <div className="flex gap-2 items-center"><button type="button" style={btn} disabled={busy || !picked.length} onClick={ask}>Ask {picked.length || ""}</button>
                 <button type="button" style={linkBtn(L.muted)} onClick={() => setAsking(null)}>Cancel</button></div>
             </div>

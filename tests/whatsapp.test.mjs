@@ -1,5 +1,6 @@
 import { run } from "./lib.mjs";
-import { waNumber, templateParams, ukMonthStart } from "../lib/whatsappRules.ts";
+import { createHmac } from "crypto";
+import { waNumber, templateParams, ukMonthStart, crewOfferParams, crewButtonPayloads, parseCrewReply, readStopped, signatureOk } from "../lib/whatsappRules.ts";
 
 // WhatsApp notifications, ready to switch on (1 Dec 2026). Nothing is really sent: WhatsApp isn't set
 // up locally or in CI, so these check the number rules, the wording, the profile opt-in, the admin
@@ -19,6 +20,21 @@ export default () => run("whatsapp", async ({ db, users, login, anon, results })
     const [t2, b2] = templateParams("x".repeat(100), "y".repeat(1000), "/tasks", "https://hub.example.test");
     ok(t2.length === 60 && b2.length <= 300 && b2.endsWith("https://hub.example.test/tasks") && b2.includes("…"), "long text is shortened but the link is always kept");
     ok(ukMonthStart(new Date("2026-07-15T12:00:00Z")).toISOString() === "2026-06-30T23:00:00.000Z" && ukMonthStart(new Date("2026-12-15T12:00:00Z")).toISOString() === "2026-12-01T00:00:00.000Z", "the monthly limit resets at midnight UK time, summer and winter");
+
+    // ── Crew availability by WhatsApp (12 Dec 2026) ──────────────────────────
+    const [cj, cw, cl] = crewOfferParams("Lighting technician\nfor Gala", "Sat 14 Dec,\tcall 22:00", "https://hub.example.test/crew-offer/abc");
+    ok(cj === "Lighting technician for Gala" && cw === "Sat 14 Dec, call 22:00" && cl === "https://hub.example.test/crew-offer/abc", "crew availability values are one line each (WhatsApp refuses new lines and tabs)");
+    ok(crewOfferParams("x".repeat(500), "y", "z")[0].length === 160, "a very long job name is shortened");
+    const tok = "A".repeat(32);
+    const [yes, no, stop] = crewButtonPayloads(tok, 42);
+    ok(parseCrewReply(yes)?.answer === "available" && parseCrewReply(no)?.answer === "unavailable" && parseCrewReply(yes)?.token === tok, "the Yes and Can't do it buttons carry the offer and the answer");
+    ok(parseCrewReply(stop)?.kind === "stop" && parseCrewReply(stop)?.crewId === 42, "Stop WhatsApps carries who to stop");
+    ok(parseCrewReply("offer:short:yes") === null && parseCrewReply("hello") === null && parseCrewReply(undefined) === null, "anything else isn't a reply we act on");
+    ok(readStopped("[3,4,\"x\"]").join() === "3,4" && readStopped("not json").length === 0 && readStopped(null).length === 0, "the stopped list is read safely");
+    const sig = "sha256=" + createHmac("sha256", "s3cret").update("{}").digest("hex");
+    ok(await signatureOk("{}", sig, "s3cret") && !(await signatureOk("{}", sig, "other")) && !(await signatureOk("{ }", sig, "s3cret")) && !(await signatureOk("{}", null, "s3cret")), "only replies signed by Meta with our app secret are accepted");
+    ok((await anon("/api/crew-offer/whatsapp?hub.mode=subscribe&hub.verify_token=guess&hub.challenge=1")).status === 403, "Meta's set-up check needs our verify token");
+    ok([401, 503].includes((await anon("/api/crew-offer/whatsapp", { method: "POST", body: JSON.stringify({ entry: [] }) })).status), "an unsigned reply is refused");
 
     // ── My Profile ───────────────────────────────────────────────────────────
     before.member = await db.user.findUnique({ where: { id: member.id }, select: { mobile: true, whatsappOptIn: true } });

@@ -36,6 +36,10 @@ export default () => run("crew-offers", async ({ db, users, login, results }) =>
     r = await send(m, `/api/crew-jobs/${job.id}/offers`, "POST", { crewIds: [ann.id, bob.id, cat.id] });
     let j = await json(r);
     ok(r.status === 201 && j.sent.length === 3 && j.sent.every(s => s.link.startsWith("/crew-offer/")), "three people asked, each with their own link");
+    ok(j.sent.every(s => s.whatsapp === undefined), "no WhatsApp unless the PM ticks it (off by default)");
+    const dee = await db.crew.create({ data: { name: "Dee Fresnel", discipline: "Lighting", phone: "07700 900456" } }).then(c => (crewIds.push(c.id), c));
+    const wj = await json(await send(m, `/api/crew-jobs/${job.id}/offers`, "POST", { crewIds: [dee.id], whatsapp: true }));
+    ok(wj.sent.length === 1 && wj.sent[0].whatsapp === "off", "ticked, it says WhatsApp isn't switched on for the Hub yet (nothing is really sent in tests)");
     r = await send(m, `/api/crew-jobs/${job.id}/offers`, "POST", { crewIds: [ann.id] });
     ok((await json(r)).skipped === 1, "asking someone twice doesn't make a second offer");
     const offers = Object.fromEntries((await db.crewOffer.findMany({ where: { jobId: job.id }, include: { crew: true } })).map(o => [o.crew.name.split(" ")[0], o]));

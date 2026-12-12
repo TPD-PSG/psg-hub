@@ -15,6 +15,8 @@ import { fromGbp } from "@/lib/currencyCore";
 import VatTab from "./VatTab";
 import BankTab from "./BankTab";
 import SupplierStatementTab from "./SupplierStatementTab";
+import SageReceipts from "./SageReceipts";
+import FinanceSummaryTab, { type FinanceSummary } from "./FinanceSummaryTab";
 import MatchInvoicesTab from "./MatchInvoicesTab";
 import EmailedInvoicesTab from "./EmailedInvoicesTab";
 import MoneyOwedTab from "./MoneyOwedTab";
@@ -29,14 +31,16 @@ import IntercompanyTab from "./IntercompanyTab";
 import { alertDialog, promptDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
-const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat", "bank", "statements-in"]);
-// The tabs, grouped: invoicing our clients, invoices we get (and pay), what's been spent, and money overall
-// (Invoicing / Supplier invoices split 13 Dec 2026, Toby)
-const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string }[] }[] = [
-  { label: "Invoicing", tabs: [{ key: "sales", label: "Sales" }, { key: "rentals", label: "Rentals & Crew" }, { key: "tws", label: "TWS" }, { key: "recurring", label: "Repeating" }, { key: "todo", label: "To-do" }] },
-  { label: "Supplier invoices", tabs: [{ key: "purchase", label: "Purchase" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "payruns", label: "Payment runs" }, { key: "selfbills", label: "Crew self-bills" }, { key: "statements-in", label: "Statements" }] },
+const OWN_TABS = new Set<FinanceTab>(["summary", "sage-receipts", "todo", "rentals", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat", "bank", "statements-in"]);
+// The tabs, grouped by which way the money goes, with checking one record against another in
+// Reconciliation (regrouped 13 Dec 2026, Toby). Tab keys (the ?tab= in links) never change.
+const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string; count?: "bank" | "emailed" | "payruns" | "todos" }[] }[] = [
+  { label: "Summary", tabs: [{ key: "summary", label: "Summary" }, { key: "todo", label: "To-do", count: "todos" }] },
+  { label: "Money in", tabs: [{ key: "sales", label: "Sales invoices" }, { key: "rentals", label: "Rentals & Crew" }, { key: "tws", label: "TWS" }, { key: "recurring", label: "Repeating" }, { key: "owed", label: "Money owed" }, { key: "debtors", label: "Aged debtors" }] },
+  { label: "Money out", tabs: [{ key: "purchase", label: "Supplier invoices" }, { key: "emailed", label: "Emailed in", count: "emailed" }, { key: "selfbills", label: "Crew self-bills" }, { key: "payruns", label: "Payment runs", count: "payruns" }, { key: "creditors", label: "Aged creditors" }] },
   { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }] },
-  { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "bank", label: "Bank (Wise)" }, { key: "debtors", label: "Aged debtors" }, { key: "creditors", label: "Aged creditors" }, { key: "cashflow", label: "Cash flow" }, { key: "intercompany", label: "Inter-company" }, { key: "vat", label: "VAT summary" }, { key: "sage", label: "Sage 50 export" }] },
+  { label: "Reconciliation", tabs: [{ key: "bank", label: "Bank (Wise)", count: "bank" }, { key: "statements-in", label: "Supplier statements" }, { key: "sage-receipts", label: "Payments from Sage" }, { key: "match", label: "Match to budgets" }] },
+  { label: "Reports & Sage", tabs: [{ key: "cashflow", label: "Cash flow" }, { key: "vat", label: "VAT summary" }, { key: "intercompany", label: "Inter-company" }, { key: "sage", label: "Sage 50 export" }] },
 ];
 import InvoicesTable from "./InvoicesTable";
 import ExpensesTable from "./ExpensesTable";
@@ -60,7 +64,7 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
   // Start on the tab the link asks for, so the right group shows from the first paint
   const [tab, setTab] = useState<FinanceTab>(() => {
     const t = searchParams.get("tab");
-    return t && (t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab)) ? (t as FinanceTab) : "sales";
+    return t && (t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab)) ? (t as FinanceTab) : "summary";
   });
 
   // Sync tab with URL search param so sidebar nav links work
@@ -68,8 +72,16 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
     const t = searchParams.get("tab");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the ?tab= in the address when the sidebar link changes it
     if (t && (t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab))) setTab(t as FinanceTab);
-    else setTab("sales");
+    else setTab("summary");
   }, [searchParams]);
+
+  // Summary figures and the waiting counts on the tabs, fresh on each change of tab
+  const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/finance/summary", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (live && j) setSummary(j); }).catch(() => {});
+    return () => { live = false; };
+  }, [tab]);
 
   // Production Expenses (budget spend)
   const prodSpend = useProdSpend(tab);
@@ -239,8 +251,10 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
 
   const invStatuses = tab === "purchase" ? PURCHASE_STATUSES : SALES_STATUSES;
 
-  const outstanding = invoices.filter(i => i.type === "sales" && i.kind !== "credit" && i.status !== "paid").reduce((s, i) => s + i.netAmount + i.vatAmount - (i.paidAmount ?? 0), 0);
-  const owed = invoices.filter(i => i.type === "purchase" && i.kind !== "credit" && i.status !== "paid").reduce((s, i) => s + i.netAmount + i.vatAmount - (i.paidAmount ?? 0), 0);
+  // Drafts and voids aren't owed either way (13 Dec 2026: matches the Summary page)
+  const live = (s: string) => s !== "paid" && s !== "void" && s !== "draft";
+  const outstanding = invoices.filter(i => i.type === "sales" && i.kind !== "credit" && live(i.status)).reduce((s, i) => s + i.netAmount + i.vatAmount - (i.paidAmount ?? 0), 0);
+  const owed = invoices.filter(i => i.type === "purchase" && i.kind !== "credit" && live(i.status)).reduce((s, i) => s + i.netAmount + i.vatAmount - (i.paidAmount ?? 0), 0);
   const expTotal = expenses.filter(e => e.status !== "paid").reduce((s, e) => s + e.netAmount + e.vatAmount, 0);
   const overdueCount = invoices.filter(i => i.status !== "paid" && isOverdue(i.dueDate, i.status)).length;
 
@@ -286,6 +300,7 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
             {(TAB_GROUPS.find(g => g.tabs.some(x => x.key === tab)) ?? TAB_GROUPS[0]).tabs.map(t => (
               <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => switchTab(t.key)} className="pb-2 -mb-px text-sm transition-colors whitespace-nowrap shrink-0 border-b-2" style={{ borderColor: tab === t.key ? "var(--psg-blue)" : "transparent", color: tab === t.key ? "#fff" : "var(--psg-muted)", fontWeight: tab === t.key ? 600 : 400 }}>
                 {t.label}
+                {t.count && (summary?.waiting[t.count] ?? 0) > 0 && <span className="ml-1.5 rounded-full px-1.5 text-[11px] font-semibold" style={{ backgroundColor: "rgba(245,158,11,0.15)", color: "#fbbf24" }} aria-label={`${summary!.waiting[t.count]} waiting`}>{summary!.waiting[t.count]}</span>}
               </button>
             ))}
           </div>
@@ -314,6 +329,8 @@ function FinancePageInner({ initial, viewOnly }: { initial: FinanceInitial; view
       {tab === "vat" && <VatTab />}
       {tab === "bank" && <BankTab />}
       {tab === "statements-in" && <SupplierStatementTab />}
+      {tab === "sage-receipts" && <SageReceipts />}
+      {tab === "summary" && <FinanceSummaryTab s={summary} go={switchTab} />}
 
       {/* Invoice Table */}
       {(tab === "sales" || tab === "purchase") && (

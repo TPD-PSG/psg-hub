@@ -58,7 +58,7 @@ The **Invoicing** box is on the build's overview, and on the Confirmation and De
 1. Choose how the build is billed: **Staged payments** (the usual), **Fully upfront** or **Billed after**.
 2. Press **Set them up from the quote**. Staged payments follow the quote's payment terms (for example 50 / 30 / 20). Change the names and amounts if you need to, and give each stage payment its **due date**. The payments must add up to the build's price.
 3. Press **Save**.
-4. Once **Confirmation** is done, press **Flag to invoice**. All the invoices go to Finance together, on **Finance › Invoicing › TWS**. Finance make them and send them at the same time, each due on its own date, on TWS's own invoice (its details and logo).
+4. Once **Confirmation** is done, press **Flag to invoice**. All the invoices go to Finance together, on **Finance › Money in › TWS**. Finance make them and send them at the same time, each due on its own date, on TWS's own invoice (its details and logo).
 
 Only workshop managers can change the payments or flag the build. **Take it back** withdraws invoices Finance haven't done yet. If you change a payment after flagging, Finance's copy (and any draft they've made) is brought up to date. A payment Finance have already invoiced can't change. A build **billed after** reminds the workshop managers to flag it once Delivery is done.
 

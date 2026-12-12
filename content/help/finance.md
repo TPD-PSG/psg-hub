@@ -9,7 +9,18 @@ paths: /finance
 
 Finance is open to admins and to staff whose account has the **Finance** module. The line under the page title shows what is outstanding from clients, what we owe suppliers, unpaid expenses and how many invoices are overdue.
 
-The page has six tabs: **Sales Invoices**, **Purchase Invoices**, **Expenses**, **Invoice To-Do**, **Rentals & Crew** and **Production Expenses**. Expenses has its own guide: [Expenses](/help/expenses). Purchase orders, under **Spending**, have their own guide: [Purchase orders](/help/purchase-orders). Finance has four groups of tabs: **Invoicing** (invoices to our clients: **Sales**, **Rentals & Crew**, **TWS** and **To-do**), **Supplier invoices** (invoices we get and pay: **Purchase**, **Emailed in**, **Match to budgets**, **Payment runs** and **Crew self-bills**), **Spending** and **Money**.
+Finance opens on **Summary**: what clients owe us (and how much is overdue), supplier invoices due to pay in the next 7 days, Wise payments waiting to be matched, and the last quarter's VAT with its due date. Under them, **Waiting** lists everything that needs doing, each with a button to the tab where it's done. Press a figure to go to its tab.
+
+The tabs are in six groups, by which way the money goes:
+
+- **Summary:** **Summary** and **To-do** (invoices to raise).
+- **Money in:** **Sales invoices**, **Rentals & Crew**, **TWS**, **Repeating**, **Money owed** and **Aged debtors**.
+- **Money out:** **Supplier invoices**, **Emailed in**, **Crew self-bills**, **Payment runs** and **Aged creditors**.
+- **Spending:** **Purchase orders**, **Expenses** and **Production expenses**. Expenses has its own guide: [Expenses](/help/expenses), and so do [Purchase orders](/help/purchase-orders).
+- **Reconciliation** (checking one record against another): **Bank (Wise)**, **Supplier statements**, **Payments from Sage** and **Match to budgets**.
+- **Reports & Sage:** **Cash flow**, **VAT summary**, **Inter-company** and **Sage 50 export**.
+
+A small amber number on **To-do**, **Emailed in**, **Payment runs** and **Bank (Wise)** shows how many are waiting there.
 
 Sales invoices with no payment terms are **due on receipt**. To give a client longer, set **Payment terms (days)** on the client.
 
@@ -41,15 +52,15 @@ On a sales invoice, pick **Currency** (pounds, euros or dollars) and put in the 
 
 ## Repeating invoices
 
-**Invoicing › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.
+**Money in › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.
 
 ## Supplier statements
 
-**Supplier invoices › Statements** checks a supplier's statement against the Hub. Pick the supplier and upload the statement: a PDF (read by the Hub's AI reader, which only takes what's printed) or a CSV (the Hub guesses the columns; change them if needed). Each line shows **Matches**, **Not in the Hub** (ask for a copy, or it may still be waiting in Emailed in), **Different amount**, **We've paid it** (send them the remittance) or **Void in the Hub**, and the Hub's unpaid invoices they don't list show as **Not on their statement**. Both balances are shown. Nothing is saved.
+**Reconciliation › Supplier statements** checks a supplier's statement against the Hub. Pick the supplier and upload the statement: a PDF (read by the Hub's AI reader, which only takes what's printed) or a CSV (the Hub guesses the columns; change them if needed). Each line shows **Matches**, **Not in the Hub** (ask for a copy, or it may still be waiting in Emailed in), **Different amount**, **We've paid it** (send them the remittance) or **Void in the Hub**, and the Hub's unpaid invoices they don't list show as **Not on their statement**. Both balances are shown. Nothing is saved.
 
 ## Bank (Wise)
 
-**Money › Bank (Wise)** shows money paid in to the Wise business account (pounds and euros), read from Wise every hour, or straight away with **Check Wise now**. Each payment shows the invoices it's probably for: its number in the payment reference, the same amount as is owed, or the payer's name like the client's. **Match to …** records the payment on that invoice (it goes to Sage in the next export like any other payment); **Another invoice…** lets you type the number; **Not a client payment** sets it aside. **Undo** under Recently dealt with puts it back. Payments in euros are recorded on the invoice by hand, in pounds.
+**Reconciliation › Bank (Wise)** shows money paid in to the Wise business account (pounds and euros), read from Wise every hour, or straight away with **Check Wise now**. Each payment shows the invoices it's probably for: its number in the payment reference, the same amount as is owed, or the payer's name like the client's. **Match to …** records the payment on that invoice (it goes to Sage in the next export like any other payment); **Another invoice…** lets you type the number; **Not a client payment** sets it aside. **Undo** under Recently dealt with puts it back. Payments in euros are recorded on the invoice by hand, in pounds.
 
 Wise only lets the Hub read the account's activity list without a person passing a check, so the hourly feed shows who paid and how much but not the payment reference. For the references, download the statement from Wise as a CSV (Statements › CSV) and press **Upload a Wise CSV**: payments already in the list aren't added twice.
 
@@ -57,11 +68,11 @@ Wise only lets the Hub read the account's activity list without a person passing
 
 ## VAT summary
 
-**Money › VAT summary** shows the VAT return boxes (1 to 9) for a period, from the Hub's own records on the invoice basis: numbered sales invoices and credit notes by their date, purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. It starts on the last complete quarter; change the dates for your VAT period. **Sage 50 is still what you file from**: use this to check Sage's return. Inter-company bills and anything typed straight into Sage aren't included, and sales drafts not yet numbered aren't counted (it tells you how many).
+**Reports & Sage › VAT summary** shows the VAT return boxes (1 to 9) for a period, from the Hub's own records on the invoice basis: numbered sales invoices and credit notes by their date, purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. It starts on the last complete quarter; change the dates for your VAT period. **Sage 50 is still what you file from**: use this to check Sage's return. Inter-company bills and anything typed straight into Sage aren't included, and sales drafts not yet numbered aren't counted (it tells you how many).
 
 ## Payments from Sage
 
-If a payment is entered in Sage rather than the Hub, bring it across so the Hub's invoice shows as paid too. In Sage 50, export the customer receipts for a date range (the audit trail or a customer activity report) as a CSV file. On **Money › Sage 50 export**, under **Payments from Sage**, upload it. The Hub works out which columns hold the invoice number, amount and date (change them if it guessed wrong), uses only receipt rows (Sage types SR and SA) when there's a type column, and shows what will happen to each: **Will record**, **Already in the Hub**, **No match**, **Void invoice** or **Check** (more than is left to pay). **Record payments** records the matches. Sage has them already, so they're never sent back in the next export, and uploading the same report twice is safe.
+If a payment is entered in Sage rather than the Hub, bring it across so the Hub's invoice shows as paid too. In Sage 50, export the customer receipts for a date range (the audit trail or a customer activity report) as a CSV file. On **Reconciliation › Payments from Sage**, upload it. The Hub works out which columns hold the invoice number, amount and date (change them if it guessed wrong), uses only receipt rows (Sage types SR and SA) when there's a type column, and shows what will happen to each: **Will record**, **Already in the Hub**, **No match**, **Void invoice** or **Check** (more than is left to pay). **Record payments** records the matches. Sage has them already, so they're never sent back in the next export, and uploading the same report twice is safe.
 
 ## Bad debts and refunds
 

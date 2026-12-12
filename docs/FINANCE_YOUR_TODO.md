@@ -2,9 +2,9 @@
 
 Things only you (or Finance) can do, for the finance features built 13 Dec 2026.
 
-## Wise bank feed (Money › Bank (Wise))
+## Wise bank feed (Reconciliation › Bank (Wise))
 
-1. In the Hub, as an admin, open Finance › Money › Bank (Wise) and press **Make the key**.
+1. In the Hub, as an admin, open Finance › Reconciliation › Bank (Wise) and press **Make the key**.
 2. Open **The Hub's public key for Wise** on that page and press **Copy**.
 3. In Wise (the business account): Settings › API tokens › **Manage public keys** › add the key you copied.
 4. In Wise: Settings › API tokens › **Add new token**, with **Read only** access. Copy the token.

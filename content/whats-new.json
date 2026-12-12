@@ -1,5 +1,12 @@
 [
  {
+  "key": "finance-regrouped",
+  "shippedAt": "2026-12-16T12:00:00Z",
+  "area": "business",
+  "title": "Finance regrouped, with a Summary page",
+  "summary": "Finance now opens on a Summary: what clients owe (and what's overdue), supplier invoices due in the next 7 days, Wise payments to match and last quarter's VAT with its due date, then a Waiting list with a button to each job. The tabs are grouped by which way the money goes: Money in, Money out, Spending, Reconciliation (Bank (Wise), Supplier statements, Payments from Sage, Match to budgets) and Reports & Sage. Sales and Purchase are now Sales invoices and Supplier invoices. Amber numbers on To-do, Emailed in, Payment runs and Bank show what's waiting. Old links still open the same tabs."
+ },
+ {
   "key": "wise-activity-csv",
   "shippedAt": "2026-12-16T11:00:00Z",
   "area": "business",

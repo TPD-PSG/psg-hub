@@ -7,7 +7,7 @@ paths: /finance, /intercompany
 ---
 ## What it's for
 
-Production Solutions Group and The Workshop Stoke share people, a building, bills and marketing. **Finance › Money › Inter-company** works out what each charges the other each month, so finance can raise one invoice each way in each company's Sage and net them off. Only the difference is paid. The Hub doesn't post to Sage itself.
+Production Solutions Group and The Workshop Stoke share people, a building, bills and marketing. **Finance › Reports & Sage › Inter-company** works out what each charges the other each month, so finance can raise one invoice each way in each company's Sage and net them off. Only the difference is paid. The Hub doesn't post to Sage itself.
 
 Anyone with Finance can see it. Finance staff who aren't view-only can change the rules. The named approvers can open the month at **Inter-company charges** (from their **Approvals** list) even without Finance.
 

@@ -33,7 +33,7 @@ export default () => run("rentals-clients", async ({ db, users, login, results }
     r = await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { clientAddress: "  Accounts, 2 Other Road\nTesttown  " });
     ok((await json(r)).clientAddress === "Accounts, 2 Other Road\nTesttown", "the address on the quote can be changed by hand");
     ok((await send(m, `${S}/hires`, "POST", { title: "X", clientId: 999999, outDate: "2099-08-01", returnDate: "2099-08-02" })).status === 400, "only real client companies");
-    await db.rentalSubHire.create({ data: { hireId: gala.id, description: "Secret sub-hire", quantity: 1, cost: 123 } });
+    await db.rentalSubHire.create({ data: { hireId: gala.id, description: "Secret sub-hire", quantity: 1, cost: 98765.43 } });
 
     // ── The client's view ────────────────────────────────────────────────────
     ok((await f("/api/my-hires")).status === 403 && (await m("/api/my-hires")).status === 403, "My hires is for client logins only");
@@ -44,7 +44,8 @@ export default () => run("rentals-clients", async ({ db, users, login, results }
     let h = mine.hires.find(x => x.id === gala.id);
     ok(h && h.priced && h.totals.net === 510 && h.canAccept, "once sent, the client sees the quote with its totals (2 × £255 for 3 days) and can accept it");
     const raw = JSON.stringify(mine);
-    ok(!raw.includes("haggle") && !raw.includes("Secret sub-hire") && !raw.includes("123"), "never internal notes, sub-hires or our costs");
+    // a cost no id or timestamp can contain by chance (it was 123, which a time's milliseconds could hold)
+    ok(!raw.includes("haggle") && !raw.includes("Secret sub-hire") && !raw.includes("98765") && !raw.includes('"cost"'), "never internal notes, sub-hires or our costs");
     ok(mine.companies.some(x => x.id === entity.id) && !mine.companies.some(x => x.id === other.id), "the client sees rentals companies that have a space");
     const rivalHire = await db.rentalHire.create({ data: { entityId: entity.id, number: "H-2099-901", title: "Rival", clientId: rival.id, status: "confirmed", outDate: new Date("2099-08-01"), returnDate: new Date("2099-08-02") } });
     ok(!(await json(await c("/api/my-hires"))).hires.some(x => x.id === rivalHire.id), "another company's hires stay hidden");

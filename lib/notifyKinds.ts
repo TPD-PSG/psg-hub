@@ -72,6 +72,7 @@ export const NOTIFY_KINDS = [
   { key: "venue_suggestion", label: "A venue change or new venue suggested from x-over, Night Run or Stagecycle, waiting on Venues › Suggestions (admins)", area: "Productions", audience: "staff", needs: { module: "venues" } },
   { key: "marketing_ads", label: "Google Ads are paused for a brand you approve (cap reached, or cost per click too high)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
+  { key: "recurring_invoice", label: "A repeating invoice's draft is ready to check and send", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "invoice_bounced", label: "An invoice email the Hub sent bounced back (didn't arrive)", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "finance_flag", label: "Rentals & Crew or TWS flag something to invoice or pay", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "invoice_approval", label: "A supplier invoice for you to approve (your PO, job or show)", area: "Business", audience: "staff", email: true }, // addressed to the budget owner, whatever their modules

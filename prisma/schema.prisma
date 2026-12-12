@@ -826,6 +826,7 @@ model Client {
   accountRef       String?
   statementsSent   StatementSent[]
   salesInvoices    CompanyInvoice[] @relation("CompanyInvoiceClient")
+  recurringInvoices RecurringInvoice[]
 }
 
 model Contact {
@@ -1772,6 +1773,9 @@ model CompanyInvoice {
   // Its money, date or client changed after it was emailed (13 Dec 2026): cleared when it's sent again
   changedSinceSentAt  DateTime?
   writtenOffAt        DateTime? // a bad debt written off (13 Dec 2026)
+  // Made by a repeating invoice (13 Dec 2026)
+  recurringId         Int?
+  recurring           RecurringInvoice?    @relation(fields: [recurringId], references: [id], onDelete: SetNull)
   sageAdjustments     SageAdjustment[]
   lines               CompanyInvoiceLine[]
   // Payments (part or whole) and credit notes against it; paidAmount is their total, kept up to date
@@ -8106,4 +8110,30 @@ model JobPayment {
   updatedAt   DateTime     @updatedAt
 
   @@index([jobId])
+}
+
+// A repeating sales invoice (13 Dec 2026, Toby): e.g. monthly storage. On each date the Hub makes the
+// draft (its lines copied) and tells Finance, who check, number and send it.
+model RecurringInvoice {
+  id          Int              @id @default(autoincrement())
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  clientId    Int
+  client      Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  entityId    Int?
+  description String
+  reference   String? // Order No / the client's PO
+  production  String?
+  lines       String // JSON [{ description, quantity, unitPrice, vatRate, nominalCode }]
+  every       String // week | month | quarter | year
+  nextDate    DateTime // the next draft is made on this day
+  endDate     DateTime? // none after this
+  active      Boolean          @default(true)
+  lastMadeAt  DateTime?
+  made        Int              @default(0)
+  notes       String?
+  byId        Int?
+  invoices    CompanyInvoice[]
+
+  @@index([active, nextDate])
 }

@@ -35,6 +35,10 @@ You can still change an invoice after it's been emailed or sent to Sage. If you 
 
 **Closed books:** on the Sage 50 export page an admin can close the books up to a date (say the end of the last VAT quarter). After that, only admins can change, void or take payments off anything dated on or before it, and they give a reason. Finance staff see a message saying so.
 
+## Repeating invoices
+
+**Invoicing › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.
+
 ## Bad debts and refunds
 
 **Write off as a bad debt** (on a sales invoice with money left on it) clears what's left, after asking why. It shows **Written off** and drops out of money owed. The next Sage export credits it to the bad debt code (8100, changeable under Sage codes). UK VAT bad debt relief can only be claimed 6 months after the later of the invoice date and its due date: if it's that old, the VAT is reclaimed in the same export; if not, it goes to Sage without VAT, and the Sage page's **Fix by hand in Sage** list says the date from which you can claim it. Taking the write-off off (Remove, in its payments) puts the invoice back as owed.

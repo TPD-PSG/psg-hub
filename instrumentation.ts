@@ -23,6 +23,12 @@ export async function register() {
     .catch(e => console.error("[crew jobs]", e instanceof Error ? e.message : e));
   setTimeout(crewJobs, 140e3);
   setInterval(crewJobs, 3600e3);
+  // Repeating invoices (13 Dec 2026): once an hour, make the drafts whose date has come and tell Finance
+  const recurring = () => import("./lib/recurringInvoices").then(m => m.runRecurringInvoices())
+    .then(r => { if (r.made) console.log(`[repeating invoices] made ${r.made} draft(s)`); })
+    .catch(e => console.error("[repeating invoices]", e instanceof Error ? e.message : e));
+  setTimeout(recurring, 145e3);
+  setInterval(recurring, 3600e3);
   // Recruitment stage 5 (10 Dec 2026): once an hour, new starters whose start date has come become staff records
   const starters = () => import("./lib/recruitmentOffers").then(m => m.runStarters())
     .then(r => { if (r.made) console.log(`[recruitment] ${r.made} new starter(s) made staff records`); })

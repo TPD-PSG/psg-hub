@@ -1,5 +1,12 @@
 [
  {
+  "key": "repeating-invoices",
+  "shippedAt": "2026-12-16T05:00:00Z",
+  "area": "business",
+  "title": "Repeating invoices",
+  "summary": "Invoices that go out on a schedule, like monthly storage, can now be set up once under Finance › Invoicing › Repeating. Pick the client, how often (weekly, monthly, every 3 months or yearly), the next date and the lines. On each date the Hub makes the draft in Sales, due on the client's terms, and tells Finance, who check, number and send it. Make one now, Pause and an optional last date are there too."
+ },
+ {
   "key": "bad-debts-refunds",
   "shippedAt": "2026-12-16T04:00:00Z",
   "area": "business",

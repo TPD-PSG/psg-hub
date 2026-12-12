@@ -7,7 +7,7 @@ import { inp, inpStyle } from "./financeTypes";
 
 type Bank = { entityId: number; name: string; accountName: string; sortCode: string; accountNumber: string; iban: string };
 type From = { name: string; address: string; phone: string; email: string; vatNumber: string; companyNumber: string };
-type S = { prefix: string; next: number | string; footer: string; from: From; set: boolean; preview: string; lastNumber: string | null; banks: Bank[] };
+type S = { prefix: string; next: number | string; footer: string; from: From; set: boolean; preview: string; lastNumber: string | null; banks: Bank[]; canChangeBanks?: boolean; bankHistory?: { at: string; company: string; before: string | null; after: string | null; by: string | null }[] };
 
 export default function InvoiceSettings({ onClose }: { onClose: () => void }) {
   const [s, setS] = useState<S | null>(null);
@@ -65,19 +65,25 @@ export default function InvoiceSettings({ onClose }: { onClose: () => void }) {
 
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-white">Bank details on invoices</h3>
-              <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Companies that share a bank account (Cash flow › Shared bank accounts) print the same details.</p>
+              <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Companies that share a bank account (Cash flow › Shared bank accounts) print the same details. Only admins can change these; every change is kept below and all admins are told.</p>
               {s.banks.map((b, i) => (
                 <div key={b.entityId} className="rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
                   <div className="text-sm text-white">{b.name}</div>
                   <div className="grid grid-cols-2 gap-2">
-                    <label className={lab} style={{ color: "var(--psg-muted)" }}>Account name<input className={inp} style={inpStyle} value={b.accountName} onChange={e => setBank(i, { accountName: e.target.value })} /></label>
-                    <label className={lab} style={{ color: "var(--psg-muted)" }}>Sort code<input className={inp} style={inpStyle} inputMode="numeric" value={b.sortCode} onChange={e => setBank(i, { sortCode: e.target.value })} placeholder="12-34-56" /></label>
-                    <label className={lab} style={{ color: "var(--psg-muted)" }}>Account number<input className={inp} style={inpStyle} inputMode="numeric" value={b.accountNumber} onChange={e => setBank(i, { accountNumber: e.target.value })} /></label>
-                    <label className={lab} style={{ color: "var(--psg-muted)" }}>IBAN (optional)<input className={inp} style={inpStyle} value={b.iban} onChange={e => setBank(i, { iban: e.target.value })} /></label>
+                    <label className={lab} style={{ color: "var(--psg-muted)" }}>Account name<input className={inp} style={inpStyle} value={b.accountName} disabled={!s.canChangeBanks} onChange={e => setBank(i, { accountName: e.target.value })} /></label>
+                    <label className={lab} style={{ color: "var(--psg-muted)" }}>Sort code<input className={inp} style={inpStyle} inputMode="numeric" value={b.sortCode} disabled={!s.canChangeBanks} onChange={e => setBank(i, { sortCode: e.target.value })} placeholder="12-34-56" /></label>
+                    <label className={lab} style={{ color: "var(--psg-muted)" }}>Account number<input className={inp} style={inpStyle} inputMode="numeric" value={b.accountNumber} disabled={!s.canChangeBanks} onChange={e => setBank(i, { accountNumber: e.target.value })} /></label>
+                    <label className={lab} style={{ color: "var(--psg-muted)" }}>IBAN (optional)<input className={inp} style={inpStyle} value={b.iban} disabled={!s.canChangeBanks} onChange={e => setBank(i, { iban: e.target.value })} /></label>
                   </div>
                 </div>
               ))}
               {!s.banks.length && <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Add your companies under Admin first.</p>}
+              {!!s.bankHistory?.length && (
+                <div className="text-xs space-y-0.5" style={{ color: "var(--psg-muted)" }}>
+                  <div className="font-medium">Changes</div>
+                  {s.bankHistory.map((h, i) => <div key={i}>{new Date(h.at).toLocaleDateString("en-GB")} · {h.company}: {h.before} → {h.after}{h.by ? ` · ${h.by}` : ""}</div>)}
+                </div>
+              )}
             </section>
 
             <section className="space-y-2">

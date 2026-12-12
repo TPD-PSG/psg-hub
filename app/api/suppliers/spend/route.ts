@@ -32,6 +32,6 @@ export async function GET() {
   // Which suppliers have bank details, for the Bank details button on each card (10 Dec 2026).
   // Only whether they're set and checked: never the numbers, so this isn't logged as a look.
   const banks = await prisma.supplierBank.findMany({ select: { supplierId: true, byThemselves: true, checkedAt: true } });
-  const bank = Object.fromEntries(banks.map(b => [b.supplierId, b.byThemselves && !b.checkedAt ? "check" : "set"]));
+  const bank = Object.fromEntries(banks.map(b => [b.supplierId, !b.checkedAt ? "check" : "set"]));
   return NextResponse.json({ since: since.toISOString(), spend, bank });
 }

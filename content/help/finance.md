@@ -24,6 +24,20 @@ A small amber number on **To-do**, **Emailed in**, **Payment runs** and **Bank (
 
 Sales invoices with no payment terms are **due on receipt**. To give a client longer, set **Payment terms (days)** on the client.
 
+## Approval limits and paying safely
+
+An admin sets these in **Admin › Hub Settings › Approval limits**.
+
+- **Can pay alone:** they approve anything, including invoices they typed in and payment runs they made. Their own changes to bank details count as checked.
+- **Everyone else with Finance** approves up to their own limit in pounds, and never something they typed in or made. If an invoice or run is over their limit, their approval counts as an OK, and it waits for someone whose limit covers it (they're told). With no limit set, they can't approve.
+- **Budget owners** (PMs and show teams) can say "we got this" on their own invoices up to the budget-owner amount set there.
+- **Payment runs** need approving before the Wise file can be made or the run marked paid. Changing what a run pays, or when, takes its approval off. Once a run is paid, the Wise file can't be made again, so nobody gets paid twice.
+- **New or changed bank details** are left out of the Wise file until someone has rung the supplier, on a number you already had, and pressed **Mark as checked by phone**. That has to be someone other than whoever typed them in. Crew get an email when their bank details change.
+- **Changing an approved invoice's amount or supplier** sends it back for approval, and any draft run it's on needs approving again.
+- **Our bank details on invoices** (Invoice settings) can only be changed by an admin. Every change is kept and all admins are told.
+- **Remittances** only go to an email address we already have for the supplier, or another address at the same company.
+- **Crew VAT:** when a crew member says they're VAT registered, their self-bills have no VAT until Finance checks the number with HMRC and presses **confirm** under Crew › Rates › Self-billing.
+
 ## Sales and purchase invoices
 
 1. Open the right tab and choose **+ Sales Invoice** or **+ Purchase Invoice**.

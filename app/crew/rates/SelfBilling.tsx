@@ -5,7 +5,7 @@
 // sign again) and where each crew member's agreement is. Freelancers invoice us, so aren't listed.
 import { useCallback, useEffect, useState } from "react";
 
-type Person = { id: number; name: string; hasApp: boolean; state: string; canBill: boolean; label: string; due: string | null; signedAt: string | null; vatRegistered: boolean; vatNumber: string | null };
+type Person = { id: number; name: string; hasApp: boolean; state: string; canBill: boolean; label: string; due: string | null; signedAt: string | null; vatRegistered: boolean; vatNumber: string | null; vatPending?: boolean };
 type Data = { canEdit: boolean; wording: string | null; version: string | null; people: Person[] };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
@@ -27,6 +27,12 @@ export default function SelfBilling() {
   }, []);
   useEffect(load, [load]);
 
+  async function confirmVat(crewId: number) {
+    setErr(null);
+    const r = await fetch("/api/crew/self-billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmVat: crewId }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) setD(j); else setErr(j.error ?? "That didn't work");
+  }
   async function save() {
     if (text == null) return;
     setBusy(true); setErr(null);
@@ -76,7 +82,7 @@ export default function SelfBilling() {
                   <td className="py-1.5 pr-3"><span className={`text-xs px-2 py-0.5 rounded ${CHIP[p.state] ?? ""}`}>{p.label}</span></td>
                   <td className="py-1.5 pr-3" style={muted}>{p.signedAt ? day(p.signedAt) : "–"}</td>
                   <td className="py-1.5 pr-3" style={muted}>{p.due ? day(p.due) : "–"}</td>
-                  <td className="py-1.5" style={muted}>{p.vatRegistered ? p.vatNumber : "No"}</td>
+                  <td className="py-1.5" style={muted}>{p.vatRegistered ? p.vatNumber : "No"}{p.vatPending && <> · <span className="text-yellow-300">not confirmed, so no VAT yet</span>{d.canEdit && <button onClick={() => void confirmVat(p.id)} className="ml-2 text-xs text-sky-300 hover:underline">Checked with HMRC: confirm</button>}</>}</td>
                 </tr>
               ))}
             </tbody>

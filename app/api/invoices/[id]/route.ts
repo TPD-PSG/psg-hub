@@ -16,6 +16,9 @@ import { isDraft, mayChangeInvoice as mayChange } from "@/lib/invoiceVoid";
 import { diffInvoice, invoiceHistory, logInvoice } from "@/lib/invoiceHistory";
 import { invoiceSageRows, recordSageChange } from "@/lib/sageExport";
 import { closedBlock } from "@/lib/financeLock";
+import { canPayAlone } from "@/lib/approvalLimits";
+import { askForApproval } from "@/lib/purchaseApproval";
+import { askToApproveRun, unapproveRuns } from "@/lib/paymentRuns";
 const entityOf = (v: unknown) => (v === null || v === "" ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -163,6 +166,19 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (changes.length) await logInvoice(before.id, "edited", ok.userId, { changes, detail: reason ? `Why: ${reason}${closed ? " (in the closed books)" : ""}` : null });
   }
   if (sageBefore) await recordSageChange(before.id, sageBefore, ok.userId, reason || null);
+  // An approved supplier invoice whose amount or supplier changes (13 Dec 2026): approved again by someone,
+  // unless whoever changed it can pay alone; a draft payment run it's on needs approving again too
+  if (after && before.type === "purchase" && before.approval === "approved"
+    && (r2(after.netAmount + after.vatAmount) !== r2(before.netAmount + before.vatAmount) || after.supplierId !== before.supplierId || after.party !== before.party)
+    && !(await canPayAlone({ id: ok.userId, role: ok.admin ? "admin" : "member" }))) {
+    await prisma.companyInvoice.update({ where: { id: before.id }, data: { approval: "waiting", approvedById: null, approvedAt: null, okById: null, okAt: null, typedById: ok.userId, approvalAskedAt: new Date() } });
+    await logInvoice(before.id, "approval", ok.userId, { detail: "Its amount or supplier changed, so it needs approving again" });
+    await askForApproval(before.id).catch(() => {});
+    const runs = await prisma.paymentRun.findMany({ where: { status: "draft", approvedAt: { not: null }, items: { some: { invoiceId: before.id } } }, select: { id: true } });
+    await unapproveRuns({ invoiceId: before.id });
+    for (const r of runs) await askToApproveRun(r.id, [ok.userId]).catch(() => {});
+    return NextResponse.json(await prisma.companyInvoice.findUnique({ where: { id: before.id }, omit: { fileData: true, fileKey: true } }));
+  }
   return NextResponse.json(after);
 }
 

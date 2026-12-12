@@ -3,7 +3,9 @@
 // GET; PUT { prefix?, next?, footer?, from?: { name, address, phone, email, vatNumber, companyNumber }, banks?: [{ entityId, accountName, sortCode, accountNumber, iban }] }
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFinanceStaff } from "@/lib/emailedInvoices";
+import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
+import { notify } from "@/lib/clientPortal";
+import { maskAccount } from "@/lib/wiseCsv";
 import { FROM_KEYS, INVOICE_KEYS, invoiceSettings } from "@/lib/salesInvoices";
 import { formatNumber } from "@/lib/salesInvoiceCore";
 
@@ -21,11 +23,23 @@ export async function GET() {
   if ("error" in who) return who.error;
   const s = await invoiceSettings();
   const last = await prisma.companyInvoice.findFirst({ where: { number: { not: null } }, orderBy: { id: "desc" }, select: { number: true } });
-  return NextResponse.json({ ...s, preview: formatNumber(s.prefix, s.next), lastNumber: last?.number ?? null, banks: await banks() });
+  return NextResponse.json({ ...s, preview: formatNumber(s.prefix, s.next), lastNumber: last?.number ?? null, banks: await banks(), canChangeBanks: who.admin, bankHistory: await bankHistory() });
 }
 
+/** The last changes to our own bank details (13 Dec 2026), newest first. */
+async function bankHistory() {
+  const rows = await prisma.entityBankChange.findMany({ orderBy: { at: "desc" }, take: 10 });
+  const [ents, users] = await Promise.all([
+    prisma.entity.findMany({ where: { id: { in: rows.map(r => r.entityId) } }, select: { id: true, name: true } }),
+    prisma.user.findMany({ where: { id: { in: rows.map(r => r.byId).filter((x): x is number => !!x) } }, select: { id: true, name: true } }),
+  ]);
+  return rows.map(r => ({ at: r.at, company: ents.find(e => e.id === r.entityId)?.name ?? "A company", before: r.before, after: r.after, by: users.find(u => u.id === r.byId)?.name ?? null }));
+}
+const shown = (sortCode: string | null, accountNumber: string | null, iban: string | null) =>
+  [sortCode, accountNumber ? maskAccount(accountNumber) : null, iban ? `IBAN …${iban.replace(/\s/g, "").slice(-4)}` : null].filter(Boolean).join(" ") || "none";
+
 export async function PUT(req: NextRequest) {
-  const who = await requireFinanceStaff();
+  const who = await requireFinanceEditor();
   if ("error" in who) return who.error;
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const cur = await invoiceSettings();
@@ -49,18 +63,40 @@ export async function PUT(req: NextRequest) {
       fromWrites.push([FROM_KEYS[k], v]);
     }
   }
-  const put = (key: string, value: string) => prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
-  await Promise.all([put(INVOICE_KEYS.prefix, prefix), put(INVOICE_KEYS.next, String(next)), put(INVOICE_KEYS.footer, footer), ...fromWrites.map(([k, v]) => put(k, v))]);
-
+  // Our bank details on invoices (13 Dec 2026): changing them is how a clean invoice gets paid into the
+  // wrong account, so only admins can, every change is kept and every admin is told. Checked before anything saves.
+  const bankWrites: { id: number; name: string; data: { bankAccountName: string | null; bankSortCode: string | null; bankAccountNumber: string | null; bankIban: string | null }; before: string; after: string }[] = [];
   if (Array.isArray(b.banks)) {
+    const now = await prisma.entity.findMany({ where: { bankWithId: null }, select: { id: true, name: true, bankAccountName: true, bankSortCode: true, bankAccountNumber: true, bankIban: true } });
     for (const x of b.banks.slice(0, 20) as Record<string, unknown>[]) {
-      const id = Number(x.entityId);
+      const e = now.find(n => n.id === Number(x.entityId));
+      if (!e) continue;
       const t = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
-      const sortCode = t(x.sortCode, 10), accountNumber = t(x.accountNumber, 12), iban = t(x.iban, 40);
+      const sortCode = t(x.sortCode, 10), accountNumber = t(x.accountNumber, 12), iban = t(x.iban, 40), accountName = t(x.accountName, 100);
+      if (sortCode === e.bankSortCode && accountNumber === e.bankAccountNumber && iban === e.bankIban && accountName === e.bankAccountName) continue;
       if (sortCode && !/^\d{2}-?\d{2}-?\d{2}$/.test(sortCode)) return NextResponse.json({ error: "A sort code is six numbers, like 12-34-56" }, { status: 400 });
       if (accountNumber && !/^\d{6,10}$/.test(accountNumber)) return NextResponse.json({ error: "An account number is 6 to 10 numbers" }, { status: 400 });
-      await prisma.entity.updateMany({ where: { id, bankWithId: null }, data: { bankAccountName: t(x.accountName, 100), bankSortCode: sortCode, bankAccountNumber: accountNumber, bankIban: iban } });
+      bankWrites.push({ id: e.id, name: e.name, data: { bankAccountName: accountName, bankSortCode: sortCode, bankAccountNumber: accountNumber, bankIban: iban },
+        before: `${shown(e.bankSortCode, e.bankAccountNumber, e.bankIban)} (${e.bankAccountName ?? "no name"})`, after: `${shown(sortCode, accountNumber, iban)} (${accountName ?? "no name"})` });
     }
+    if (bankWrites.length && !who.admin) return NextResponse.json({ error: "Only an admin can change our bank details on invoices" }, { status: 403 });
+  }
+  const put = (key: string, value: string) => prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+  await Promise.all([put(INVOICE_KEYS.prefix, prefix), put(INVOICE_KEYS.next, String(next)), put(INVOICE_KEYS.footer, footer), ...fromWrites.map(([k, v]) => put(k, v))]);
+  if (bankWrites.length) {
+    for (const w of bankWrites) {
+      await prisma.$transaction([
+        prisma.entity.update({ where: { id: w.id }, data: w.data }),
+        prisma.entityBankChange.create({ data: { entityId: w.id, before: w.before, after: w.after, byId: who.userId } }),
+      ]);
+    }
+    const me = await prisma.user.findUnique({ where: { id: who.userId }, select: { name: true } });
+    const admins = (await prisma.user.findMany({ where: { role: "admin", deactivatedAt: null }, select: { id: true } })).map(a => a.id);
+    await notify(admins, {
+      title: `${me?.name ?? "Someone"} changed our bank details on invoices`,
+      body: bankWrites.map(w => `${w.name}: from ${w.before} to ${w.after}`).join(". ") + ". If you didn't expect this, check it straight away: clients will pay into the new account.",
+      link: "/finance?tab=sales", kind: "supplier_bank_changed",
+    }).catch(() => {});
   }
   const s = await invoiceSettings();
   return NextResponse.json({ ...s, preview: formatNumber(s.prefix, s.next), banks: await banks() });

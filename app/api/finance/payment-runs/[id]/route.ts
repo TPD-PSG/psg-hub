@@ -2,9 +2,10 @@
 // PATCH (draft only) { payOn?, note?, items? }: change it. DELETE (draft only): throw the draft away.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFinanceStaff } from "@/lib/emailedInvoices";
+import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
+import { canPayAlone } from "@/lib/approvalLimits";
 import { toDate } from "@/lib/parse";
-import { checkItems, loadRun } from "@/lib/paymentRuns";
+import { askToApproveRun, checkItems, loadRun, unapproveRuns } from "@/lib/paymentRuns";
 
 type Ctx = { params: Promise<{ id: string }> };
 const idOf = async (params: Ctx["params"]) => { const n = Number((await params).id); return Number.isInteger(n) && n > 0 ? n : 0; };
@@ -17,7 +18,7 @@ export async function GET(_: NextRequest, { params }: Ctx) {
 }
 
 export async function PATCH(req: NextRequest, { params }: Ctx) {
-  const who = await requireFinanceStaff();
+  const who = await requireFinanceEditor();
   if ("error" in who) return who.error;
   const id = await idOf(params);
   const run = id ? await prisma.paymentRun.findUnique({ where: { id }, select: { id: true, status: true, entityId: true } }) : null;
@@ -39,11 +40,16 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   } else {
     await prisma.paymentRun.update({ where: { id: run.id }, data });
   }
+  // Who or what it pays, or when, changed: it needs approving again, unless the changer can pay alone (13 Dec 2026)
+  if (Array.isArray(b.items) || data.payOn) {
+    if (await canPayAlone({ id: who.userId, role: who.admin ? "admin" : "member" })) await prisma.paymentRun.update({ where: { id: run.id }, data: { approvedById: who.userId, approvedAt: new Date() } });
+    else if (await unapproveRuns({ runId: run.id })) await askToApproveRun(run.id, [who.userId]);
+  }
   return NextResponse.json(await loadRun(run.id));
 }
 
 export async function DELETE(_: NextRequest, { params }: Ctx) {
-  const who = await requireFinanceStaff();
+  const who = await requireFinanceEditor();
   if ("error" in who) return who.error;
   const id = await idOf(params);
   const run = id ? await prisma.paymentRun.findUnique({ where: { id }, select: { status: true } }) : null;

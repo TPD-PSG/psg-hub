@@ -84,7 +84,7 @@ export default function SupplierBankForm({ supplierId, party, onSaved, onClose }
         : <p className="text-xs" style={muted}>Type these from {party}&apos;s own invoice or letterhead, or ask them to add their own in the crew app. If they&apos;ve emailed new details, ring them on a number you already had to check before saving.</p>}
       {bank?.needsCheck && (
         <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "#fbbf24" }}>
-          <span>Not checked yet: ring them on a number you already had before paying.</span>
+          <span>Not checked yet: ring them on a number you already had. The Wise file leaves them out until someone other than whoever typed them ticks this.</span>
           <button type="button" disabled={busy} onClick={markChecked} className={btn} style={{ borderColor: "#fbbf24", color: "#fbbf24" }}>Mark as checked by phone</button>
         </div>
       )}

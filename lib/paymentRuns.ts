@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { settle, invoiceSettings } from "@/lib/salesInvoices";
 import { banksFor } from "@/lib/supplierBank";
 import { amountFor, bySupplier, dueBy, groupKey, r2, remittanceEmail, type RunLine } from "@/lib/paymentRunCore";
+import { loadRules, approversFor } from "@/lib/approvalLimits";
+import { approvalOutcome, money } from "@/lib/approvalLimitsCore";
+import { notify } from "@/lib/clientPortal";
 
 const INV_SELECT = {
   id: true, party: true, reference: true, issueDate: true, dueDate: true, netAmount: true, vatAmount: true, paidAmount: true, status: true,
@@ -113,7 +116,12 @@ export async function loadRun(id: number) {
     };
   });
   const total = r2(run.items.reduce((s, it) => s + it.amount, 0));
+  const names = await prisma.user.findMany({ where: { id: { in: [run.approvedById, run.wiseById].filter((x): x is number => !!x) } }, select: { id: true, name: true } });
+  const nameOf = (id: number | null) => names.find(n => n.id === id)?.name ?? null;
+  // Who'd hold up the Wise file (13 Dec 2026): new or changed bank details nobody has checked by phone yet
+  const holds = groups.filter(g => g.bank?.needsCheck).map(g => g.party);
   return {
+    approvedBy: nameOf(run.approvedById), approvedAt: run.approvedAt, wiseAt: run.wiseAt, wiseBy: nameOf(run.wiseById), holds,
     id: run.id, number: run.number, status: run.status, payOn: run.payOn, note: run.note, entity: run.entity, company,
     createdBy: run.createdBy?.name ?? null, createdAt: run.createdAt, paidAt: run.paidAt, paidBy: run.paidBy?.name ?? null,
     count: run.items.length, total, groups,
@@ -125,13 +133,14 @@ export async function markPaid(runId: number, userId: number) {
   const run = await prisma.paymentRun.findUnique({ where: { id: runId }, include: { items: { include: { invoice: { select: INV_SELECT } } } } });
   if (!run) return { error: "Not found", status: 404 };
   if (run.status !== "draft") return { error: "This run has already been paid", status: 409 };
+  if (!run.approvedAt) return { error: "It needs approving before it's paid", status: 409 };
   // One bank account per run: a run that mixes them (or says none) can't be paid as it stands
   const group = run.entityId ? await bankGroup(run.entityId) : null;
   if (!group) return { error: "This run doesn't say which bank account pays it: delete it and make it again", status: 409 };
   const bad = run.items.find(it => !it.invoice.entityId || !group.companies.some(c => c.id === it.invoice.entityId));
   if (bad) return { error: `${bad.invoice.party}'s ${bad.invoice.reference ?? "invoice"} is paid from a different bank account: take it off this run`, status: 409 };
   // Claim the run first, so two clicks can't pay it twice
-  const claimed = await prisma.paymentRun.updateMany({ where: { id: runId, status: "draft" }, data: { status: "paid", paidAt: new Date(), paidById: userId } });
+  const claimed = await prisma.paymentRun.updateMany({ where: { id: runId, status: "draft", approvedAt: { not: null } }, data: { status: "paid", paidAt: new Date(), paidById: userId } });
   if (!claimed.count) return { error: "This run has already been paid", status: 409 };
   const skipped: string[] = [];
   for (const it of run.items) {
@@ -148,4 +157,47 @@ export async function markPaid(runId: number, userId: number) {
 export async function nextRunNumber() {
   const last = await prisma.paymentRun.findFirst({ orderBy: { number: "desc" }, select: { number: true } });
   return (last?.number ?? 0) + 1;
+}
+
+/**
+ * Approves a draft run (13 Dec 2026): someone other than its maker (unless they can pay alone), within
+ * their approval limit for the run's total. Over their limit: refused, and the people whose limit covers it are told.
+ */
+export async function approveRun(runId: number, user: { id: number; role: string }) {
+  const run = await prisma.paymentRun.findUnique({ where: { id: runId }, select: { id: true, number: true, status: true, createdById: true, approvedAt: true, items: { select: { amount: true, invoice: { select: { party: true, reference: true, approval: true } } } } } });
+  if (!run) return { error: "Not found", status: 404 } as const;
+  if (run.status !== "draft") return { error: "This run has already been paid", status: 409 } as const;
+  if (run.approvedAt) return { error: "It's already approved", status: 409 } as const;
+  const unapproved = run.items.find(i => i.invoice.approval !== "approved");
+  if (unapproved) return { error: `${unapproved.invoice.party}'s ${unapproved.invoice.reference ?? "invoice"} needs approving again (it changed): approve it or take it off the run first`, status: 409 } as const;
+  const total = r2(run.items.reduce((s, i) => s + i.amount, 0));
+  const out = approvalOutcome(await loadRules(), user, total, { madeBy: run.createdById, what: "this run" });
+  if (out.result === "refused") return { error: out.error, status: 403 } as const;
+  if (out.result === "ok") {
+    await askToApproveRun(run.id, [user.id]);
+    return { error: `Payment run ${run.number} is ${money(total)}, over your approval limit of ${money(out.limit)}: we've asked someone whose limit covers it`, status: 403 } as const;
+  }
+  const done = await prisma.paymentRun.updateMany({ where: { id: run.id, status: "draft", approvedAt: null }, data: { approvedById: user.id, approvedAt: new Date() } });
+  if (!done.count) return { error: "It's already approved", status: 409 } as const;
+  return { ok: true } as const;
+}
+
+/** Asks the people whose limit covers a run (not its maker) to approve it. */
+export async function askToApproveRun(runId: number, leaveOut: number[] = []) {
+  const run = await prisma.paymentRun.findUnique({ where: { id: runId }, select: { number: true, createdById: true, items: { select: { amount: true } } } });
+  if (!run) return;
+  const total = r2(run.items.reduce((s, i) => s + i.amount, 0));
+  const ids = await approversFor(total, [run.createdById, ...leaveOut]);
+  await notify(ids, { title: `Approve payment run ${run.number} · ${money(total)}`, body: "Check who's being paid before the Wise file is made.", link: "/finance?tab=payruns", kind: "invoice_approval" }).catch(() => {});
+}
+
+/** Takes a run's approval off (it changed, or an invoice on it did). */
+export async function unapproveRuns(where: { runId?: number; invoiceId?: number }) {
+  const runs = await prisma.paymentRun.findMany({
+    where: { status: "draft", approvedAt: { not: null }, ...(where.runId ? { id: where.runId } : {}), ...(where.invoiceId ? { items: { some: { invoiceId: where.invoiceId } } } : {}) },
+    select: { id: true },
+  });
+  if (!runs.length) return 0;
+  await prisma.paymentRun.updateMany({ where: { id: { in: runs.map(r => r.id) } }, data: { approvedById: null, approvedAt: null } });
+  return runs.length;
 }

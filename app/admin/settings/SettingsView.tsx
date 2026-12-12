@@ -12,6 +12,7 @@ import WhatsAppPanel, { type WhatsAppStatus } from "./WhatsAppPanel";
 import NotificationDefaultsPanel, { type DefaultsData } from "./NotificationDefaultsPanel";
 import TeamsPanel, { type TeamsData } from "./TeamsPanel";
 import MeetingLinksPanel from "./MeetingLinksPanel";
+import ApprovalLimitsPanel from "./ApprovalLimitsPanel";
 import AppReviewPanel from "./AppReviewPanel";
 import AppSwitchoverPanel from "./AppSwitchoverPanel";
 
@@ -240,6 +241,7 @@ export default function SettingsView({ initial }: { initial: SettingsInitial }) 
       </div>
       <NotificationDefaultsPanel initial={initial?.notifyDefaults ?? null} />
       <TeamsPanel initial={initial?.teams ?? null} />
+      <ApprovalLimitsPanel />
       <MeetingLinksPanel />
       <WhatsAppPanel initial={initial?.whatsapp ?? null} />
       <AppReviewPanel />

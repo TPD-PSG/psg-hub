@@ -8,11 +8,12 @@ import { bySupplier, type RunLine } from "@/lib/paymentRunCore";
 import SupplierBankForm from "./SupplierBankForm";
 import { londonToday } from "@/lib/today";
 
-type RunSummary = { id: number; number: number; status: string; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
+type RunSummary = { id: number; number: number; status: string; approved?: boolean; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
 type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: string };
 type Bank = { accountName: string; sortCode: string; masked: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean; needsCheck?: boolean };
 type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
-type Run = { id: number; number: number; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[] };
+type Run = { id: number; number: number; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[];
+  approvedBy: string | null; approvedAt: string | null; wiseAt: string | null; wiseBy: string | null; holds: string[] };
 
 const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
@@ -62,7 +63,7 @@ function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onO
                   <td className="px-4 py-2 text-right text-white">{r.count} · {r.suppliers} supplier{r.suppliers === 1 ? "" : "s"}</td>
                   <td className="px-4 py-2 text-right font-medium text-white">{fmtMoney(r.total)}</td>
                   <td className="px-4 py-2">{r.status === "draft"
-                    ? <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#5b8def22", color: "#93b4f5" }}>Draft</span>
+                    ? <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#5b8def22", color: "#93b4f5" }}>{r.approved ? "Draft · approved" : "Draft · needs approving"}</span>
                     : <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#10b98122", color: "#10b981" }}>Paid{r.remitted < r.suppliers ? ` · ${r.suppliers - r.remitted} remittance${r.suppliers - r.remitted === 1 ? "" : "s"} to send` : " · remittances sent"}</span>}</td>
                 </tr>
               ))}
@@ -223,6 +224,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
   // Wise's batch file: fetched, then saved by the browser
   async function wise() {
     if (!run) return;
+    if (run.wiseAt && !(await confirmDialog(`The Wise file for this run was made ${fmtDate(run.wiseAt)}${run.wiseBy ? ` by ${run.wiseBy}` : ""}. Only make it again if it was never uploaded to Wise: uploading it twice pays everyone twice.`, { confirmLabel: "Make it again" }))) return;
     setBusy(true);
     const r = await fetch(`/api/finance/payment-runs/${run.id}/wise`, { cache: "no-store" });
     setBusy(false);
@@ -234,6 +236,12 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
+  async function approveRun() {
+    if (!run) return;
+    if (!(await confirmDialog(`Approve payment run ${run.number} for ${fmtMoney(run.total)}? Check who's being paid and how much first.`, { confirmLabel: "Approve" }))) return;
+    const j = await call(`/api/finance/payment-runs/${run.id}/approve`, { method: "POST" });
+    if (j) { take(j); onChanged?.(); }
+  }
   async function call(url: string, init: RequestInit) {
     setBusy(true);
     const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
@@ -300,15 +308,16 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
             {draft
               ? <label className="inline-flex items-center gap-1">Pay day <input type="date" aria-label="Pay day" defaultValue={run.payOn.slice(0, 10)} key={run.payOn} disabled={busy} onBlur={e => void setPayDay(e.target.value)} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="rounded px-1.5 py-0.5 text-sm text-white border" style={inpStyle} /></label>
               : <>Pay day {fmtDate(run.payOn)}</>} · {run.count} invoice{run.count === 1 ? "" : "s"} · {run.groups.length} supplier{run.groups.length === 1 ? "" : "s"}{run.entity ? ` · ${run.entity.name}` : ""}
-            {draft ? (run.createdBy ? ` · made by ${run.createdBy}` : "") : ` · paid${run.paidBy ? ` by ${run.paidBy}` : ""}${run.paidAt ? ` on ${fmtDate(run.paidAt)}` : ""}`}
+            {draft ? `${run.createdBy ? ` · made by ${run.createdBy}` : ""}${run.approvedAt ? ` · approved${run.approvedBy ? ` by ${run.approvedBy}` : ""}` : " · needs approving"}${run.wiseAt ? ` · Wise file made ${fmtDate(run.wiseAt)}` : ""}` : ` · paid${run.paidBy ? ` by ${run.paidBy}` : ""}${run.paidAt ? ` on ${fmtDate(run.paidAt)}` : ""}`}
           </p>
         </div>
         {draft && (
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => setAdding(v => !v)} aria-expanded={adding} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "#fff" }}>{adding ? "Close" : "Add invoices"}</button>
-            <button type="button" disabled={busy || missingBank > 0} onClick={wise} title={missingBank ? "Add every supplier's bank details first" : undefined} className={btn} style={{ borderColor: "var(--psg-blue)", color: "#fff" }}>Download Wise file</button>
+            {!run.approvedAt && <button type="button" disabled={busy} onClick={approveRun} className={btn} style={{ borderColor: "#16a34a", color: "#4ade80" }}>Approve run</button>}
+            <button type="button" disabled={busy || missingBank > 0 || !run.approvedAt || run.holds.length > 0} onClick={wise} title={!run.approvedAt ? "Approve the run first" : missingBank ? "Add every supplier's bank details first" : run.holds.length ? "Check the new bank details first" : undefined} className={btn} style={{ borderColor: "var(--psg-blue)", color: "#fff" }}>Download Wise file</button>
             <button type="button" disabled={busy} onClick={del} className={btn} style={{ borderColor: "#f87171", color: "#f87171" }}>Delete draft</button>
-            <button type="button" disabled={busy} onClick={paid} className={btn} style={{ backgroundColor: "#16a34a", borderColor: "#16a34a", color: "#fff" }}>Mark all paid</button>
+            <button type="button" disabled={busy || !run.approvedAt} onClick={paid} title={!run.approvedAt ? "Approve the run first" : undefined} className={btn} style={{ backgroundColor: "#16a34a", borderColor: "#16a34a", color: "#fff" }}>Mark all paid</button>
           </div>
         )}
       </div>
@@ -316,7 +325,8 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
       {draft && adding && run.entity && <AddToRun entityId={run.entity.id} payOn={run.payOn.slice(0, 10)} busy={busy} onAdd={ids => void addInvoices(ids)} />}
       {draft && missingBank > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{missingBank} supplier{missingBank === 1 ? " needs" : "s need"} bank details before the Wise file can be made.</p>}
       {recentBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>Bank details changed in the last 14 days for {recentBank.join(", ")}. Ring them on a number you already had to check before paying.</p>}
-      {uncheckedBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{uncheckedBank.join(", ")} typed in their own bank details and nobody has checked them yet. Ring them on a number you already had, then press Change › Mark as checked by phone.</p>}
+      {draft && !run.approvedAt && <p className="text-sm" style={{ color: "#fbbf24" }}>This run needs approving before the Wise file can be made: by someone other than {run.createdBy ?? "whoever made it"} whose approval limit covers {fmtMoney(run.total)}, or by someone who can pay alone.</p>}
+      {uncheckedBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>New or changed bank details for {uncheckedBank.join(", ")} haven&apos;t been checked yet, so the Wise file waits. Ring them on a number you already had, then press Change › Mark as checked by phone (someone other than whoever typed them in).</p>}
       {draft && !missingBank && <p className="text-sm" style={muted}>Download the Wise file and upload it in Wise Business › Batch payments. Once Wise has sent the payments, come back and press Mark all paid.</p>}
 
       <ul className="space-y-2">
@@ -327,7 +337,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
               {g.bank
                 ? <span style={muted}>Pays to {g.bank.accountName} · {g.bank.sortCode} {g.bank.masked}{g.bank.receiverType === "PERSON" ? " · a person" : ""}</span>
                 : <span style={{ color: "#fbbf24" }}>{g.supplierId ? "No bank details yet" : "Typed name only: link it to a supplier (Purchase › Link them) to add bank details"}</span>}
-              {g.bank?.needsCheck && <span style={{ color: "#fbbf24" }}>· typed in by them, not checked by phone yet</span>}
+              {g.bank?.needsCheck && <span style={{ color: "#fbbf24" }}>· new or changed bank details, not checked by phone yet: the Wise file waits for this</span>}
               {g.bank?.recent && !g.bank?.needsCheck && <span style={{ color: "#fbbf24" }}>· changed {fmtDate(g.bank.changedAt)}{g.bank.updatedBy ? ` by ${g.bank.updatedBy}` : ""}: check by phone before paying</span>}
               {g.supplierId && bankFor !== g.key && <button type="button" onClick={() => setBankFor(g.key)} className="text-blue-400 hover:text-blue-300">{g.bank ? "Change" : "Add bank details"}</button>}
             </div>

@@ -213,7 +213,7 @@ export default function CrewPrivatePanel({ crewId, name }: { crewId: number; nam
               {data.bank ? <span style={muted}> · {data.bank.accountName} · {data.bank.sortCode} {data.bank.masked}</span> : <span style={muted}> · no bank details yet</span>}
             </p>
             {data.bank?.needsCheck
-              ? <p className="text-xs text-yellow-300">{name} typed these in themselves on {fmtDate(data.bank.changedAt)}. Ring them on a number you already had to check, then open Change bank details › Mark as checked by phone.</p>
+              ? <p className="text-xs text-yellow-300">{data.bank.byThemselves ? `${name} typed these in themselves on ${fmtDate(data.bank.changedAt)}.` : `Changed ${fmtDate(data.bank.changedAt)} and not checked yet.`} Ring them on a number you already had to check, then open Change bank details › Mark as checked by phone. They&apos;re left out of the Wise file until then.</p>
               : data.bank?.recent && <p className="text-xs text-yellow-300">Changed {fmtDate(data.bank.changedAt)}. Check it with them by phone before paying.</p>}
             {!data.bank && <p className="text-xs" style={muted}>They can add their own on the private details link or in the crew app (Me › Bank details).</p>}
             <div className="flex gap-4">

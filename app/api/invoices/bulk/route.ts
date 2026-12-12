@@ -5,16 +5,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
-import { requireFinanceStaff } from "@/lib/emailedInvoices";
+import { requireFinanceEditor } from "@/lib/emailedInvoices";
 import { toDate } from "@/lib/parse";
 import { settle } from "@/lib/salesInvoices";
-import { approve } from "@/lib/purchaseApproval";
+import { approveWithinLimit, okWords } from "@/lib/purchaseApproval";
 
 const METHODS = ["bank", "card", "cheque", "cash", "other"];
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export async function POST(req: NextRequest) {
-  const who = await requireFinanceStaff();
+  const who = await requireFinanceEditor(); // view-only Finance changes nothing (13 Dec 2026)
   if ("error" in who) return who.error;
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
@@ -47,8 +47,10 @@ export async function POST(req: NextRequest) {
       if (i.status === "void") { skipped.push({ id: i.id, name: name(i), why: "void" }); continue; }
       if (i.type !== "purchase") { skipped.push({ id: i.id, name: name(i), why: "not a supplier invoice" }); continue; }
       if (i.approval === "approved" || !i.approval) { skipped.push({ id: i.id, name: name(i), why: "already approved" }); continue; }
-      await approve(i.id, who.userId, "Approved by Finance with others");
-      await logInvoice(i.id, "approval", who.userId, { detail: "Approved by Finance with others" });
+      const r = await approveWithinLimit(i.id, { id: who.userId, role: who.admin ? "admin" : "member" }, "Approved by Finance with others");
+      if ("error" in r) { skipped.push({ id: i.id, name: name(i), why: r.error }); continue; }
+      await logInvoice(i.id, "approval", who.userId, { detail: r.result === "approved" ? "Approved by Finance with others" : okWords(r.limit) });
+      if (r.result === "ok") { skipped.push({ id: i.id, name: name(i), why: "over your approval limit: OK'd, and waiting for someone whose limit covers it" }); continue; }
       done++;
     }
   } else {

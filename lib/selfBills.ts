@@ -15,6 +15,9 @@ import { agreementState, STATE_LABEL } from "@/lib/crewSelfBillCore";
 import { selfBill, selfBillRef, type BillDay, type BillExpense, type SelfBillDoc } from "@/lib/selfBillCore";
 import { invoiceSettings } from "@/lib/salesInvoices";
 import { workedOf } from "@/lib/crewTimesCore";
+import { loadRules } from "@/lib/approvalLimits";
+import { limitOf } from "@/lib/approvalLimitsCore";
+import { askForApproval } from "@/lib/purchaseApproval";
 
 type EntityRefs = { entityId: number | null; hire: { entityId: number } | null; job: { entityId: number | null } | null; production: { entityId: number | null } | null };
 /** Which company pays for a booking's work (as planEntity in crewPlans works it out). */
@@ -46,7 +49,7 @@ export async function preview(pd: PayDay, fallbackEntityId: number | null) {
   const crewIds = [...new Set([...times.map(t => t.pick.crewId!), ...expenses.map(e => e.crewId)])];
   const crew = await prisma.crew.findMany({
     where: { id: { in: crewIds } },
-    select: { id: true, name: true, supplierId: true, supplier: { select: { bank: { select: { id: true } } } }, personRates: { select: { position: true, dayRate: true, halfDayRate: true, hourRate: true, notes: true } }, selfBill: { orderBy: { signedAt: "desc" }, take: 1, select: { wordingVersion: true, signedAt: true, vatRegistered: true } } },
+    select: { id: true, name: true, supplierId: true, supplier: { select: { bank: { select: { id: true } } } }, personRates: { select: { position: true, dayRate: true, halfDayRate: true, hourRate: true, notes: true } }, selfBill: { orderBy: { signedAt: "desc" }, take: 1, select: { wordingVersion: true, signedAt: true, vatRegistered: true, vatConfirmedAt: true } } },
     orderBy: { name: "asc" },
   });
   const entityName = (id: number | null) => entities.find(e => e.id === id)?.name ?? "No company";
@@ -63,7 +66,7 @@ export async function preview(pd: PayDay, fallbackEntityId: number | null) {
     for (const e of expenses.filter(x => x.crewId === c.id)) {
       at(e.pick ? planEntity(e.pick.plan) : null).exps.push({ id: e.id, date: e.date?.toISOString().slice(0, 10) ?? null, kind: e.kind, description: e.description, amount: e.amount });
     }
-    const bills = [...groups.entries()].map(([entityId, g]) => ({ entityId, company: entityName(entityId), ...selfBill(g.days, g.exps, a?.vatRegistered ?? false, uplift, safe) })).filter(b => b.lines.length || b.noRate.length);
+    const bills = [...groups.entries()].map(([entityId, g]) => ({ entityId, company: entityName(entityId), ...selfBill(g.days, g.exps, !!a?.vatRegistered && !!a.vatConfirmedAt, uplift, safe) })) // VAT only once Finance has confirmed their number (13 Dec 2026).filter(b => b.lines.length || b.noRate.length);
     const problems = [
       ...(ag.canBill ? [] : [`Self-billing agreement: ${STATE_LABEL[ag.state].toLowerCase()}`]),
       ...(c.supplier?.bank ? [] : ["No bank details yet"]),
@@ -85,6 +88,10 @@ export async function makeSelfBills(pd: PayDay, userId: number, fallbackEntityId
   const p = await preview(pd, fallbackEntityId);
   const made: { invoiceId: number; reference: string; crewId: number; name: string; total: number }[] = [];
   let n = await nextNumber(pd.payDay);
+  // Approval limits (13 Dec 2026): the times were confirmed by the PMs; whoever makes the run approves
+  // each self-bill only up to their own limit, and anything over it waits for someone whose limit covers it
+  const runner = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
+  const myLimit = runner ? limitOf(await loadRules(), runner) : 0;
   for (const person of p.people.filter(x => x.canBill && (!crewIds || crewIds.includes(x.crewId)))) {
     const c = await prisma.crew.findUnique({ where: { id: person.crewId }, select: { id: true, name: true, email: true, phone: true, supplierId: true, userId: true } });
     if (!c) continue;
@@ -102,7 +109,10 @@ export async function makeSelfBills(pd: PayDay, userId: number, fallbackEntityId
             type: "purchase", kind: "invoice", reference, party: c.name, supplierId, entityId: b.entityId,
             description: `Self-billed invoice: crew pay to ${day(pd.shiftsTo)}`, netAmount: b.net, vatAmount: b.vat,
             issueDate: new Date(`${pd.payDay}T00:00:00Z`), dueDate: new Date(`${pd.payDay}T00:00:00Z`), status: "received",
-            approval: "approved", approvedById: userId, approvedAt: new Date(), approvalNote: "Self-bill: times confirmed by the PM", forWhat: `Crew self-bill, pay day ${day(pd.payDay)}`,
+            ...(b.total <= myLimit + 0.004
+              ? { approval: "approved", approvedById: userId, approvedAt: new Date(), approvalNote: "Self-bill: times confirmed by the PM" }
+              : { approval: "waiting", approvalAskedAt: new Date(), approvalNote: "Self-bill: times confirmed by the PM; over the approval limit of whoever made the run" }),
+            typedById: userId, forWhat: `Crew self-bill, pay day ${day(pd.payDay)}`,
             lines: { create: b.lines.map((l, i) => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate, sortOrder: i })) },
           },
         });
@@ -115,6 +125,7 @@ export async function makeSelfBills(pd: PayDay, userId: number, fallbackEntityId
       }).catch(e => { if (!(e instanceof Error && e.message === "Already billed")) console.error("self-bill", reference, e); return null; });
       if (!inv) continue;
       made.push({ invoiceId: inv.id, reference, crewId: c.id, name: c.name, total: b.total });
+      if (inv.approval === "waiting") await askForApproval(inv.id).catch(() => null);
       if (c.userId) await notify([c.userId], { kind: "crew_booking", title: `Your self-billed invoice ${reference}: £${b.total.toFixed(2)}, paid ${day(pd.payDay)}`, body: `${b.days} day${b.days === 1 ? "" : "s"}${b.expenses ? ` and ${b.expenses} expense${b.expenses === 1 ? "" : "s"}` : ""}`, link: "/crew-app/earnings" }).catch(() => null);
     }
   }
@@ -145,11 +156,11 @@ export async function selfBillDoc(invoiceId: number, crewId?: number): Promise<S
   if (!r || r.type !== "purchase" || !r.reference?.startsWith("SB-") || !r.supplierId) return null;
   const c = await prisma.crew.findFirst({ where: { supplierId: r.supplierId, ...(crewId ? { id: crewId } : {}) }, select: { id: true, name: true, email: true } });
   if (!c) return null;
-  const sig = await prisma.crewSelfBillAgreement.findFirst({ where: { crewId: c.id, ...(r.issueDate ? { signedAt: { lte: new Date(r.issueDate.getTime() + 86_400_000) } } : {}) }, orderBy: { signedAt: "desc" }, select: { vatRegistered: true, vatNumber: true } });
+  const sig = await prisma.crewSelfBillAgreement.findFirst({ where: { crewId: c.id, ...(r.issueDate ? { signedAt: { lte: new Date(r.issueDate.getTime() + 86_400_000) } } : {}) }, orderBy: { signedAt: "desc" }, select: { vatRegistered: true, vatNumber: true, vatConfirmedAt: true } });
   const { from } = await invoiceSettings();
   return {
     reference: r.reference, payDay: r.issueDate?.toISOString().slice(0, 10) ?? null, company: r.entity?.name ?? null,
-    from: { name: c.name, email: c.email, vatNumber: sig?.vatRegistered ? sig.vatNumber : null },
+    from: { name: c.name, email: c.email, vatNumber: sig?.vatRegistered && sig.vatConfirmedAt ? sig.vatNumber : null },
     to: { name: from.name, address: from.address, vatNumber: from.vatNumber },
     lines: r.lines, net: r.netAmount, vat: r.vatAmount, total: Math.round((r.netAmount + r.vatAmount) * 100) / 100, paid: r.status === "paid",
   };

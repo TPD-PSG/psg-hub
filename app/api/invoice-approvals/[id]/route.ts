@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { financeLevel } from "@/lib/permissions";
-import { approve, askForApproval, mayApprove, tellFinanceOfQuery } from "@/lib/purchaseApproval";
+import { approveWithinLimit, askForApproval, mayApprove, okWords, tellFinanceOfQuery } from "@/lib/purchaseApproval";
 import { logInvoice } from "@/lib/invoiceHistory";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -15,6 +15,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const u = session.user as { id?: string; role?: string; permissions?: string | null; name?: string | null };
   const user = { id: Number(u.id), role: u.role ?? "", permissions: u.permissions ?? null };
   const finance = financeLevel(user.role, user.permissions) === "full"; // view-only Finance can't send back or pass on
+  const asOwner = !finance; // budget owners approve their own invoices up to the budget-owner limit (13 Dec 2026)
   const id = Number((await params).id);
   const inv = Number.isInteger(id) ? await prisma.companyInvoice.findUnique({ where: { id }, select: { id: true, type: true, status: true, approval: true, approverId: true, approveProductionId: true } }) : null;
   if (!inv || inv.type !== "purchase") return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -26,8 +27,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (b.action === "approve") {
     if (inv.approval === "approved") return NextResponse.json({ error: "It's already approved" }, { status: 409 });
-    await approve(inv.id, user.id, note);
-    detail = "Approved";
+    const r = await approveWithinLimit(inv.id, user, note, { asOwner });
+    if ("error" in r) return NextResponse.json({ error: r.error }, { status: 403 });
+    detail = r.result === "approved" ? "Approved" : okWords(r.limit);
   } else if (b.action === "query") {
     if (inv.approval === "approved") return NextResponse.json({ error: "It's already approved" }, { status: 409 });
     if (!note) return NextResponse.json({ error: "Say what's wrong with it, so Finance can sort it out" }, { status: 400 });
@@ -38,7 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } else if (b.action === "again") {
     if (!finance) return NextResponse.json({ error: "Only Finance can send it back" }, { status: 403 });
     if (inv.approval !== "queried") return NextResponse.json({ error: "It hasn't been queried" }, { status: 409 });
-    await prisma.companyInvoice.update({ where: { id: inv.id }, data: { approval: "waiting", approvalNote: note } });
+    await prisma.companyInvoice.update({ where: { id: inv.id }, data: { approval: "waiting", approvalNote: note, okById: null, okAt: null } });
     await askForApproval(inv.id).catch(() => {});
     detail = "Sent back for approval";
   } else if (b.action === "pass") {
@@ -47,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const to = Number(b.userId);
     const who = Number.isInteger(to) ? await prisma.user.findFirst({ where: { id: to, deactivatedAt: null, role: { in: ["admin", "member"] } }, select: { id: true } }) : null;
     if (!who) return NextResponse.json({ error: "Pick someone at PSG to approve it" }, { status: 400 });
-    await prisma.companyInvoice.update({ where: { id: inv.id }, data: { approval: "waiting", approverId: who.id, approveProductionId: null, ...(note ? { approvalNote: note } : {}) } });
+    await prisma.companyInvoice.update({ where: { id: inv.id }, data: { approval: "waiting", approverId: who.id, approveProductionId: null, okById: null, okAt: null, ...(note ? { approvalNote: note } : {}) } });
     await askForApproval(inv.id).catch(() => {});
     const name = (await prisma.user.findUnique({ where: { id: who.id }, select: { name: true } }))?.name;
     detail = `Passed to ${name ?? "someone else"} to approve`;

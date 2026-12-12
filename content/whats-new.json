@@ -1,5 +1,12 @@
 [
  {
+  "key": "approval-limits-safe-payments",
+  "shippedAt": "2026-12-16T15:00:00Z",
+  "area": "business",
+  "title": "Approval limits and safer payments",
+  "summary": "Each person with Finance now has an approval limit, set by an admin in Admin › Hub Settings › Approval limits. Over their limit, their approval counts as an OK and waits for someone whose limit covers it. Those on the pay-alone list approve anything. Nobody else approves an invoice they typed in or a payment run they made. Payment runs need approving before the Wise file can be made, and a paid run's Wise file can't be made again. New or changed bank details stay out of the Wise file until someone else has checked them by phone. Changing an approved invoice's amount or supplier sends it back for approval. Only admins can change our bank details on invoices. Crew VAT waits for Finance to confirm the number."
+ },
+ {
   "key": "cash-flow-repeating-wise-balance",
   "shippedAt": "2026-12-16T14:00:00Z",
   "area": "business",

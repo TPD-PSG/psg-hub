@@ -6,13 +6,15 @@ import { notify } from "@/lib/clientPortal";
 import { financePeople } from "@/lib/purchaseApproval";
 import { maskAccount, showSortCode } from "@/lib/wiseCsv";
 import { isSealed, seal, unseal } from "@/lib/privateSeal";
+import { canPayAlone } from "@/lib/approvalLimits";
 
 /** Changed this recently: check it with the supplier (by phone, from a number we already had) before paying. */
 export const RECENT_DAYS = 14;
 
 export type BankView = {
   accountName: string; sortCode: string; accountNumber: string; masked: string; receiverType: string; updatedAt: Date; changedAt: Date; updatedBy: string | null; recent: boolean;
-  /** 8 Dec 2026: they typed it themselves; needsCheck until Finance ticks that it's been checked by phone */
+  /** 8 Dec 2026: they typed it themselves. needsCheck (13 Dec 2026: anyone's new or changed account) until
+   *  someone ticks that it's been checked by phone; the Wise file leaves them out until then */
   byThemselves: boolean; needsCheck: boolean; checkedAt: Date | null; checkedBy: string | null;
 };
 
@@ -21,7 +23,7 @@ const view = (b: Row, full: boolean): BankView => ({
   accountName: b.accountName, sortCode: showSortCode(b.sortCode), accountNumber: full ? b.accountNumber : maskAccount(b.accountNumber), masked: maskAccount(b.accountNumber),
   receiverType: b.receiverType, updatedAt: b.updatedAt, changedAt: b.changedAt, updatedBy: b.updatedBy?.name ?? (b.byThemselves ? "them" : null),
   recent: Date.now() - b.changedAt.getTime() < RECENT_DAYS * 86400e3,
-  byThemselves: b.byThemselves, needsCheck: b.byThemselves && !b.checkedAt, checkedAt: b.checkedAt, checkedBy: b.checkedBy?.name ?? null,
+  byThemselves: b.byThemselves, needsCheck: !b.checkedAt, checkedAt: b.checkedAt, checkedBy: b.checkedBy?.name ?? null,
 });
 
 // Stage 1b of replacing TeamTrack (7 Dec 2026): the sort code and account number are stored encrypted.
@@ -68,9 +70,13 @@ export async function saveBank(supplierId: number, userId: number, bank: { accou
   }
   const same = before && before.accountName === bank.accountName && before.sortCode === bank.sortCode && before.accountNumber === bank.accountNumber && before.receiverType === bank.receiverType;
   if (same) return { ok: true, changed: false };
-  // Typed by them: needs Finance's phone check again. Typed by Finance: theirs, from the paperwork.
-  const who = themselves ? { updatedById: null, byThemselves: true, checkedAt: null, checkedById: null } : { updatedById: userId, byThemselves: false };
+  // 13 Dec 2026: a new or changed account needs checking by phone before the Wise file pays it: by
+  // someone other than whoever typed it, unless that's someone who can pay alone (then it's checked now)
   const moved = !before || before.sortCode !== bank.sortCode || before.accountNumber !== bank.accountNumber;
+  const saver = !themselves && userId ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null;
+  const alone = !!saver && await canPayAlone(saver);
+  const check = moved ? (alone ? { checkedAt: new Date(), checkedById: userId } : { checkedAt: null, checkedById: null }) : {};
+  const who = themselves ? { updatedById: null, byThemselves: true, checkedAt: null, checkedById: null } : { updatedById: userId, byThemselves: false, ...check };
   const now = `${showSortCode(bank.sortCode)} ${maskAccount(bank.accountNumber)}`;
   const sealed = { sortCode: sealNo(bank.sortCode), accountNumber: sealNo(bank.accountNumber) };
   await prisma.$transaction([
@@ -85,16 +91,21 @@ export async function saveBank(supplierId: number, userId: number, bank: { accou
   } else if (moved) {
     await tell(supplierId, userId,
       before ? `${me?.name ?? "Someone"} changed ${sup.name}'s bank account` : `${me?.name ?? "Someone"} added ${sup.name}'s bank details`,
-      before ? `From ${showSortCode(before.sortCode)} ${maskAccount(before.accountNumber)} to ${now}. If you didn't expect this, check it with ${sup.name} by phone before paying them.` : `${now}. Check them with ${sup.name} before the first payment.`);
+      before ? `From ${showSortCode(before.sortCode)} ${maskAccount(before.accountNumber)} to ${now}. ${alone ? "If you didn't expect this, check it with them by phone." : `Ring ${sup.name} on a number you already had, then tick it as checked: the Wise file leaves them out until then.`}` : `${now}. ${alone ? "" : "Ring them to check, then tick it as checked: the Wise file leaves them out until then."}`.trim());
   }
   return { ok: true, changed: true };
 }
 
 /** Finance has rung them and checked the details they typed (8 Dec 2026). */
 export async function markBankChecked(supplierId: number, userId: number) {
-  const b = await prisma.supplierBank.findUnique({ where: { supplierId }, select: { id: true, byThemselves: true, checkedAt: true } });
+  const b = await prisma.supplierBank.findUnique({ where: { supplierId }, select: { id: true, byThemselves: true, checkedAt: true, updatedById: true } });
   if (!b) return { error: "There are no bank details to check", status: 404 } as const;
-  if (!b.byThemselves || b.checkedAt) return { ok: true, changed: false } as const;
+  if (b.checkedAt) return { ok: true, changed: false } as const;
+  // Not the person who typed them in (13 Dec 2026), unless they can pay alone
+  if (b.updatedById && b.updatedById === userId) {
+    const me = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
+    if (!me || !(await canPayAlone(me))) return { error: "You typed these in, so someone else checks them", status: 403 } as const;
+  }
   await prisma.$transaction([
     prisma.supplierBank.update({ where: { supplierId }, data: { checkedAt: new Date(), checkedById: userId || null } }),
     prisma.supplierBankChange.create({ data: { supplierId, byId: userId || null, what: "checked", after: "checked by phone" } }),

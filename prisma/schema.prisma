@@ -1802,6 +1802,11 @@ model CompanyInvoice {
   approvedAt          DateTime?
   approvalAskedAt     DateTime? // when approval was last asked for (filed, sent back after a query, passed on), for the Approvals page (11 Dec 2026)
   approvalNote        String?
+  // Approval limits (13 Dec 2026): who typed it in (they can't approve it themselves unless they can
+  // pay alone), and a first "OK" from someone whose limit didn't cover it (it then waits for someone's that does)
+  typedById           Int?
+  okById              Int?
+  okAt                DateTime?
   forWhat             String?
   // Sage 50 export batch it went in (6 Dec 2026); null = not yet in Sage
   sageExportId        Int?
@@ -5620,6 +5625,12 @@ model PaymentRun {
   paidAt      DateTime?
   paidById    Int?
   paidBy      User?            @relation("PaymentRunPaidBy", fields: [paidById], references: [id], onDelete: SetNull)
+  // Approval (13 Dec 2026): someone other than its maker (unless they can pay alone), within their limit,
+  // before the Wise file can be made; any change takes it off. wiseAt: when the Wise file was last made.
+  approvedById Int?
+  approvedAt   DateTime?
+  wiseAt       DateTime?
+  wiseById     Int?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   items       PaymentRunItem[]
@@ -6476,6 +6487,10 @@ model CrewSelfBillAgreement {
   signedAt       DateTime @default(now())
   vatRegistered  Boolean  @default(false)
   vatNumber      String?
+  // 13 Dec 2026: VAT they say they're registered for is only added to their self-bills once Finance has
+  // checked the number (with HMRC) and confirmed it
+  vatConfirmedAt DateTime?
+  vatConfirmedBy Int?
 
   @@index([crewId, signedAt])
 }
@@ -8194,4 +8209,17 @@ model BankPayeeRule {
   taxCode     String
   details     String?
   updatedAt   DateTime @updatedAt
+}
+
+// Changes to our own bank details printed on invoices (13 Dec 2026): admins only, every change kept
+// (sort code and last 4 digits only) and every admin told.
+model EntityBankChange {
+  id       Int      @id @default(autoincrement())
+  entityId Int
+  before   String?
+  after    String?
+  byId     Int?
+  at       DateTime @default(now())
+
+  @@index([entityId])
 }

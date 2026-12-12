@@ -2,9 +2,10 @@
 // makes a draft run of approved supplier invoices (amount blank = all that's left to pay).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { toDate } from "@/lib/parse";
-import { checkItems, nextRunNumber, bankGroup } from "@/lib/paymentRuns";
+import { askToApproveRun, checkItems, nextRunNumber, bankGroup } from "@/lib/paymentRuns";
+import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
+import { canPayAlone } from "@/lib/approvalLimits";
 import { r2 } from "@/lib/paymentRunCore";
 
 export async function GET() {
@@ -15,7 +16,7 @@ export async function GET() {
     include: { entity: { select: { name: true } }, items: { select: { amount: true, remittanceSentAt: true, invoice: { select: { supplierId: true, party: true } } } } },
   });
   return NextResponse.json(runs.map(r => ({
-    id: r.id, number: r.number, status: r.status, payOn: r.payOn, paidAt: r.paidAt, entity: r.entity?.name ?? null,
+    id: r.id, number: r.number, status: r.status, approved: !!r.approvedAt, payOn: r.payOn, paidAt: r.paidAt, entity: r.entity?.name ?? null,
     count: r.items.length, total: r2(r.items.reduce((s, i) => s + i.amount, 0)),
     suppliers: new Set(r.items.map(i => i.invoice.supplierId ?? i.invoice.party.toLowerCase())).size,
     remitted: new Set(r.items.filter(i => i.remittanceSentAt).map(i => i.invoice.supplierId ?? i.invoice.party.toLowerCase())).size,
@@ -23,8 +24,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const who = await requireFinanceStaff();
+  const who = await requireFinanceEditor();
   if ("error" in who) return who.error;
+  // Made by someone who can pay alone: approved as it's made; anyone else's waits for another person (13 Dec 2026)
+  const alone = await canPayAlone({ id: who.userId, role: who.admin ? "admin" : "member" });
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const payOn = toDate(b.payOn);
   if (!payOn) return NextResponse.json({ error: "Pick the day you'll pay" }, { status: 400 });
@@ -38,7 +41,8 @@ export async function POST(req: NextRequest) {
   const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 500) : null;
   for (let tries = 0; tries < 5; tries++) {
     try {
-      const run = await prisma.paymentRun.create({ data: { number: await nextRunNumber(), payOn, entityId, note, createdById: who.userId, items: { create: checked.items } } });
+      const run = await prisma.paymentRun.create({ data: { number: await nextRunNumber(), payOn, entityId, note, createdById: who.userId, ...(alone ? { approvedById: who.userId, approvedAt: new Date() } : {}), items: { create: checked.items } } });
+      if (!alone) await askToApproveRun(run.id);
       return NextResponse.json({ id: run.id, number: run.number }, { status: 201 });
     } catch (e) {
       if (!(e instanceof Error && e.message.includes("Unique constraint"))) throw e;

@@ -4,7 +4,7 @@
 // own (this space's company) are listed.
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
-import { approve } from "@/lib/purchaseApproval";
+import { approveWithinLimit, okWords } from "@/lib/purchaseApproval";
 import { logInvoice } from "@/lib/invoiceHistory";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -55,9 +55,12 @@ export async function actOnTwsInvoice(entityId: number, invoiceId: number, userI
   if (inv.status === "paid") return { error: "It's already paid", status: 409 };
   if (action === "approve") {
     if (!inv.purchaseOrderId) return { error: "It has no TWS PO: send it back instead", status: 400 };
-    await approve(inv.id, userId, note);
-    await logInvoice(inv.id, "approved", userId, { detail: "Approved by a workshop manager on the TWS invoices screen" }).catch(() => null);
-    return { ok: true as const };
+    // Within their approval limit (13 Dec 2026): over it, their OK waits for someone whose limit covers it
+    const role = (await prisma.user.findUnique({ where: { id: userId }, select: { role: true } }))?.role ?? "";
+    const r = await approveWithinLimit(inv.id, { id: userId, role }, note, { asOwner: true });
+    if ("error" in r) return { error: r.error, status: 403 };
+    await logInvoice(inv.id, "approved", userId, { detail: r.result === "approved" ? "Approved by a workshop manager on the TWS invoices screen" : okWords(r.limit) }).catch(() => null);
+    return { ok: true as const, waiting: r.result === "ok" };
   }
   if (!note) return { error: "Say why it's going back", status: 400 };
   await prisma.companyInvoice.update({ where: { id: inv.id }, data: { approval: "queried", approvalNote: `Sent back: ${note}`.slice(0, 500) } });

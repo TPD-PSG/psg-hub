@@ -1,5 +1,6 @@
 // A payment against a sales or purchase invoice, part or whole (6 Dec 2026).
 // POST { amount, paidOn, method?, note? }. It can't be more than what's left.
+import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { NextRequest, NextResponse } from "next/server";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
@@ -30,7 +31,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (lock.error) return lock.error;
   const method = typeof b.method === "string" && METHODS.includes(b.method) ? b.method : null;
   const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 300) : null;
-  const payment = await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount, paidOn, method, note, byId: who.userId } });
+  const payment = await recordPayment(inv.id, inv.paidAmount, { amount, paidOn, method, note, byId: who.userId });
+  if (!payment) return NextResponse.json({ error: CHANGED }, { status: 409 });
   const after = await settle(inv.id);
   await logInvoice(inv.id, "payment", who.userId, { detail: `Payment of £${amount.toFixed(2)} on ${paidOn.toISOString().slice(0, 10)}${method ? ` (${method})` : ""}${note ? `: ${note}` : ""}` });
   return NextResponse.json({ payment, invoice: after }, { status: 201 });

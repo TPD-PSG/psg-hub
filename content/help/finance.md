@@ -38,6 +38,15 @@ An admin sets these in **Admin › Hub Settings › Approval limits**.
 - **Remittances** only go to an email address we already have for the supplier, or another address at the same company.
 - **Crew VAT:** when a crew member says they're VAT registered, their self-bills have no VAT until Finance checks the number with HMRC and presses **confirm** under Crew › Rates › Self-billing.
 
+## Getting the figures right
+
+- **Every payment is recorded once.** Two clicks at once on Record payment, Write off, Refund, Mark paid or Match (or a click while the hourly Wise check runs) record it once; the second gets "Someone else has just changed this", so refresh and look.
+- **A payment run and Wise agree.** A Wise payment for a run's part payment is ticked off against that payment, not recorded again. Taking a payment off an invoice puts its Wise line back on the list to match again.
+- **Closed books apply everywhere:** payments, Money owed, payment runs and expenses dated in the closed period are admins only. An expense that's gone to Sage can't be deleted: reject it, and put it right in Sage.
+- **One credit per invoice:** if two credit notes are raised at once, only the one that fits what's left can be numbered.
+- **Bank dates are London dates:** a card payment just after midnight in summer is dated that day, not the day before.
+- **Sage gets VAT per rate:** an invoice with 20%, 5%, zero-rated and exempt lines goes to Sage as one row each, with its own tax code (T1, T5, T0, T2), and a rounding penny never lands on a zero-rated row.
+
 ## Sales and purchase invoices
 
 1. Open the right tab and choose **+ Sales Invoice** or **+ Purchase Invoice**.
@@ -66,7 +75,7 @@ On a sales invoice, pick **Currency** (pounds, euros or dollars) and put in the 
 
 ## Repeating invoices
 
-**Money in › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.
+**Money in › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. A monthly one keeps its day: one started on the 31st is made on 28 February, then on 31 March again. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.
 
 On **Cash flow**, each one still to be made shows under **Repeating invoices** (with VAT, expected on the client's payment terms), and its draft counts while it waits to be sent. Paused ones aren't counted.
 
@@ -91,7 +100,7 @@ On **Cash flow**, each one still to be made shows under **Repeating invoices** (
 
 Everything matched or coded goes to Sage in the next export. **Undo** puts a line back (taking off the payment, or putting the expense back as it was), unless it has already gone to Sage.
 
-Wise only lets the Hub read the account's activity list without a person passing a check, so the hourly feed doesn't have payment references. For those, download the statement from Wise as a CSV (Statements › CSV) and press **Upload a Wise CSV**: payments already in the list aren't added twice, and the Hub matches what it can straight away.
+Wise only lets the Hub read the account's activity list without a person passing a check, so the hourly feed doesn't have payment references. For those, download the statement from Wise as a CSV (Statements › CSV) and press **Upload a Wise CSV**: payments already in the list aren't added twice, and the Hub matches what it can straight away. A payment the hourly feed has already read gets a different ID in the CSV, so a CSV row with the same day, amount and direction as a payment already in the list is left out (the upload tells you how many). As a CSV can be edited, the Hub only matches CSV payments by itself when the reference has the invoice number in it: card spend, payments ticked off against a run and remembered payees wait for you.
 
 **The Wise balance** shows at the top of the page, read every hour. Choose the company the Wise account belongs to next to it, and that company's bank balance on **Cash flow** is filled in from the pounds balance, so the forecast starts from the real figure. Choose no company if that company also banks elsewhere, and keep typing its total on Cash flow.
 
@@ -99,7 +108,7 @@ Wise only lets the Hub read the account's activity list without a person passing
 
 ## VAT summary
 
-**Reports & Sage › VAT summary** shows the VAT return boxes (1 to 9) for a period, from the Hub's own records on the invoice basis: numbered sales invoices and credit notes by their date, purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. It starts on the last complete quarter; change the dates for your VAT period. **Sage 50 is still what you file from**: use this to check Sage's return. Inter-company bills and anything typed straight into Sage aren't included, and sales drafts not yet numbered aren't counted (it tells you how many).
+**Reports & Sage › VAT summary** shows the VAT return boxes (1 to 9) for a period, from the Hub's own records on the invoice basis: numbered sales invoices and credit notes by their date, purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. It starts on the last complete quarter; change the dates for your VAT period. **Sage 50 is still what you file from**: use this to check Sage's return. Inter-company bills and anything typed straight into Sage aren't included. Sales drafts not yet numbered aren't counted, and nor are supplier invoices still waiting for approval, as the Sage export doesn't send them until they're approved; it tells you how many of each (and the VAT waiting).
 
 ## Payments from Sage
 

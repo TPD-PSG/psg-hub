@@ -1,5 +1,6 @@
 // Payment runs (6 Dec 2026): Finance picks approved supplier invoices to pay together, marks them all
 // paid in one go (a bank payment on each), then checks and sends a remittance email to each supplier.
+import { recordPayment } from "@/lib/invoicePayments";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { settle, invoiceSettings } from "@/lib/salesInvoices";
@@ -144,9 +145,16 @@ export async function markPaid(runId: number, userId: number) {
   if (!claimed.count) return { error: "This run has already been paid", status: 409 };
   const skipped: string[] = [];
   for (const it of run.items) {
-    const amount = amountFor(it.amount, leftOn(it.invoice));
-    if (amount <= 0) { skipped.push(`${it.invoice.party} ${it.invoice.reference ?? ""}`.trim()); continue; }
-    const p = await prisma.invoicePayment.create({ data: { invoiceId: it.invoiceId, amount, paidOn: run.payOn, method: "bank", note: `Payment run ${run.number}`, byId: userId } });
+    // What's left as it is now (a payment may have been recorded since the run was read), recorded once
+    let p = null, amount = 0;
+    for (let tries = 0; tries < 3 && !p; tries++) {
+      const now = tries ? await prisma.companyInvoice.findUnique({ where: { id: it.invoiceId }, select: INV_SELECT }) : it.invoice;
+      if (!now) break;
+      amount = amountFor(it.amount, leftOn(now));
+      if (amount <= 0) break;
+      p = await recordPayment(it.invoiceId, now.paidAmount, { amount, paidOn: run.payOn, method: "bank", note: `Payment run ${run.number}`, byId: userId });
+    }
+    if (!p) { skipped.push(`${it.invoice.party} ${it.invoice.reference ?? ""}`.trim()); continue; }
     await prisma.paymentRunItem.update({ where: { id: it.id }, data: { paymentId: p.id, amount } });
     await settle(it.invoiceId);
     await logInvoice(it.invoiceId, "run", userId, { detail: `Paid £${amount.toFixed(2)} on payment run ${run.number}` });

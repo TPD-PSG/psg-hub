@@ -103,7 +103,7 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
   }
   // Repeating invoices (13 Dec 2026): each draft still to be made, expected when it falls due (the
   // client's terms from its invoice date). Drafts already made are sales invoices above once numbered.
-  const reps = await prisma.recurringInvoice.findMany({ where: { active: true }, select: { id: true, description: true, lines: true, every: true, nextDate: true, endDate: true, entityId: true, client: { select: { name: true, paymentTermsDays: true } } } });
+  const reps = await prisma.recurringInvoice.findMany({ where: { active: true }, select: { id: true, description: true, lines: true, every: true, nextDate: true, dayOfMonth: true, endDate: true, entityId: true, client: { select: { name: true, paymentTermsDays: true } } } });
   const toDay = new Date(`${opts.to}T00:00:00Z`);
   for (const r of reps) {
     if (!isEvery(r.every)) continue;
@@ -113,7 +113,7 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
     if ("error" in ls || !ls.length) continue;
     const gross = lineTotals(ls).gross;
     const terms = r.client.paymentTermsDays ?? 0;
-    for (const on of upcomingDates(r.nextDate, r.every, toDay, r.endDate)) {
+    for (const on of upcomingDates(r.nextDate, r.every, toDay, r.endDate, 120, r.dayOfMonth)) {
       add({ date: expectedOn(null, on, terms)!, amount: gross, dir: "in", group: "Repeating invoices", label: `${r.client.name} · ${r.description} (made ${iso(on)})`, entityId: r.entityId, link: "/finance?tab=recurring" });
     }
   }

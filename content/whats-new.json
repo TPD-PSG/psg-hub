@@ -1,5 +1,12 @@
 [
  {
+  "key": "figures-right",
+  "shippedAt": "2026-12-16T18:00:00Z",
+  "area": "business",
+  "title": "Finance figures right every time",
+  "summary": "Payments are now recorded once however often they're clicked: two clicks at once on Record payment, Write off, Refund, Mark paid or Match, or a click while the hourly Wise check runs, record it once. A Wise payment for a payment run's part payment is ticked off against it, not paid again, and taking a payment off puts its Wise line back to match. Uploading a Wise CSV leaves out payments the feed already read, and only matches CSV payments by itself on an invoice number. Sage gets VAT per rate (T1, T5, T0 and exempt T2). Monthly repeating invoices keep their day of the month. The VAT summary leaves out supplier invoices waiting for approval, as Sage does, and shows them apart. Bank payments just after midnight keep their London date. Closed books now cover Money owed, payment runs and expenses, and an expense in Sage can't be deleted. Only one credit note can be issued for what's left on an invoice."
+ },
+ {
   "key": "company-limits-finance",
   "shippedAt": "2026-12-16T17:00:00Z",
   "area": "business",

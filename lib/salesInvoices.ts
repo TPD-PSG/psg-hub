@@ -39,12 +39,22 @@ export async function invoiceSettings() {
 }
 
 /** Gives an invoice (or credit note) the next number in the run, once. Skips any already used. */
+/** A credit note that would take an invoice's credits past what it was for (round 5 audit, 13 Dec 2026). */
+export class OverCredited extends Error {}
+
 export async function issueNumber(invoiceId: number): Promise<string> {
   for (let tries = 0; tries < 20; tries++) {
     try {
       return await prisma.$transaction(async tx => {
-        const inv = await tx.companyInvoice.findUnique({ where: { id: invoiceId }, select: { number: true } });
+        const inv = await tx.companyInvoice.findUnique({ where: { id: invoiceId }, select: { number: true, kind: true, creditForId: true, netAmount: true, vatAmount: true } });
         if (inv?.number) return inv.number;
+        // A credit note: what's left to credit is checked again now, so two raised at once can't both go out
+        if (inv?.kind === "credit" && inv.creditForId) {
+          const orig = await tx.companyInvoice.findUnique({ where: { id: inv.creditForId }, select: { netAmount: true, vatAmount: true, number: true } });
+          const others = await tx.companyInvoice.findMany({ where: { creditForId: inv.creditForId, id: { not: invoiceId }, number: { not: null }, status: { not: "void" } }, select: { netAmount: true, vatAmount: true } });
+          const room = (orig?.netAmount ?? 0) + (orig?.vatAmount ?? 0) - others.reduce((t, c) => t + c.netAmount + c.vatAmount, 0);
+          if (inv.netAmount + inv.vatAmount > room + 0.005) throw new OverCredited(`${orig?.number ?? "That invoice"} has only £${Math.max(0, room).toFixed(2)} left to credit, so this credit note can't go out as it is: change its amount or delete it`);
+        }
         const rows = await tx.setting.findMany({ where: { key: { in: [INVOICE_KEYS.prefix, INVOICE_KEYS.next] } } });
         const prefix = rows.find(r => r.key === INVOICE_KEYS.prefix)?.value ?? DEFAULT_PREFIX;
         let n = Number(rows.find(r => r.key === INVOICE_KEYS.next)?.value);
@@ -56,7 +66,7 @@ export async function issueNumber(invoiceId: number): Promise<string> {
         return number;
       });
     } catch (e) {
-      if (!(e instanceof Error) || !/Unique constraint|P2002/.test(e.message)) throw e; // someone else took it: try the next
+      if (!((e as { code?: string })?.code === "P2002" || /unique constraint|P2002/i.test(String((e as Error)?.message)))) throw e; // someone else took it: try the next
     }
   }
   throw new Error("Couldn't give it a number: try again");

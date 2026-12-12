@@ -5,7 +5,7 @@ import { fmtMoney } from "@/lib/format";
 import { lastQuarter } from "@/lib/vatSummaryCore";
 
 type Res = { from: string; to: string; boxes: Record<string, number> & { parts: Record<string, number> };
-  counts: { sales: number; purchases: number; expenses: number; reliefs: number; draftsNotCounted: number } };
+  counts: { sales: number; purchases: number; expenses: number; reliefs: number; draftsNotCounted: number; awaitingApproval?: number }; awaitingApprovalVat?: number };
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
 const inp = "rounded px-2 py-1.5 text-sm text-white border";
@@ -57,6 +57,7 @@ export default function VatTab() {
             <p>Box 1: {fmtMoney(res.boxes.parts.salesVat)} on {res.counts.sales} sales invoice{res.counts.sales === 1 ? "" : "s"} and credit notes{res.boxes.parts.creditVat ? `, less ${fmtMoney(res.boxes.parts.creditVat)} credited` : ""}.</p>
             <p>Box 4: {fmtMoney(res.boxes.parts.purchaseVat)} on {res.counts.purchases} purchase invoice{res.counts.purchases === 1 ? "" : "s"}, {fmtMoney(res.boxes.parts.expenseVat)} on {res.counts.expenses} paid expense{res.counts.expenses === 1 ? "" : "s"}{res.counts.reliefs ? `, ${fmtMoney(res.boxes.parts.reliefVat)} bad debt relief on ${res.counts.reliefs} write-off${res.counts.reliefs === 1 ? "" : "s"}` : ""}.</p>
             {res.counts.draftsNotCounted > 0 && <p style={{ color: "#f59e0b" }}>{res.counts.draftsNotCounted} sales draft{res.counts.draftsNotCounted === 1 ? " is" : "s are"} dated in this period but not numbered yet, so not counted.</p>}
+            {(res.counts.awaitingApproval ?? 0) > 0 && <p style={{ color: "#f59e0b" }}>{res.counts.awaitingApproval} supplier invoice{res.counts.awaitingApproval === 1 ? " is" : "s are"} dated in this period but still waiting for approval (£{(res.awaitingApprovalVat ?? 0).toFixed(2)} VAT), so not counted: Sage only gets them once approved.</p>}
           </div>
         </>
       )}

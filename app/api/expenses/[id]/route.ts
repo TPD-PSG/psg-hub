@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { closedBlock } from "@/lib/financeLock";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -52,6 +53,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (moved) return NextResponse.json({ error: "It's gone to Sage, so its code, amounts and status can't change here: put that Sage export back first" }, { status: 409 });
   }
   const status: string | undefined = handler ? body.status ?? undefined : undefined;
+  // Closed books (round 5 audit, 13 Dec 2026): amounts, date or paid state in the closed period, admins only
+  const newDate = body.date ? toDate(body.date) : null;
+  const moneyMoves = (body.netAmount !== undefined && (money(body.netAmount) ?? 0) !== existing.netAmount)
+    || (body.vatAmount !== undefined && (money(body.vatAmount) ?? 0) !== existing.vatAmount)
+    || (status !== undefined && status !== existing.status) || !!newDate || body.date === "";
+  if (moneyMoves) {
+    const lock = await closedBlock([existing.date ?? existing.createdAt, existing.paidAt, newDate], (session.user as { role?: string }).role === "admin");
+    if (lock.error) return lock.error;
+  }
   // Your own claim (13 Dec 2026, round 5 audit): someone else approves and pays it, unless you can pay alone;
   // anyone else's within your approval limit
   if (status && (status === "approved" || status === "paid") && status !== existing.status) {
@@ -103,6 +113,12 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     }
   }
 
+  // Gone to Sage, or in the closed books (round 5 audit): kept, so the Hub and Sage agree
+  const e = await prisma.productionExpense.findUnique({ where: { id: Number(id) }, select: { sageExportId: true, date: true, createdAt: true, paidAt: true } });
+  if (!e) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (e.sageExportId) return NextResponse.json({ error: "It's gone to Sage, so it can't be deleted here: reject it instead, and put it right in Sage" }, { status: 409 });
+  const lock = await closedBlock([e.date ?? e.createdAt, e.paidAt], (session.user as { role?: string }).role === "admin");
+  if (lock.error) return lock.error;
   await prisma.productionExpense.delete({ where: { id: Number(id) } });
   return NextResponse.json({ ok: true });
 }

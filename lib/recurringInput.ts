@@ -30,6 +30,7 @@ export async function recurringFields(b: Record<string, unknown>, partial: boole
     const d = toDate(b.nextDate);
     if (!d) return { error: "Say when the next one is made" };
     out.nextDate = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    out.dayOfMonth = d.getUTCDate(); // kept, so the 31st stays the 31st after a short month
   }
   if (b.endDate !== undefined) out.endDate = b.endDate ? toDate(b.endDate) : null;
   for (const k of ["reference", "production", "notes"] as const) if (b[k] !== undefined) out[k] = typeof b[k] === "string" && (b[k] as string).trim() ? (b[k] as string).trim().slice(0, 300) : null;

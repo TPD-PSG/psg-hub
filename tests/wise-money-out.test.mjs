@@ -57,6 +57,14 @@ export default () => run("wise-money-out", async ({ db, users, login, results })
     ].join("\n");
     const up = await json(await a("/api/finance/bank", { method: "POST", body: JSON.stringify({ action: "csv", csv }) }));
     ok(up.added === 5, "the CSV's five payments out are added");
+    // From a CSV (round 5 audit): only the supplier invoice named in the reference is matched by itself
+    let csvLines = Object.fromEntries((await db.bankLine.findMany({ where: { externalId: { endsWith: tag } } })).map(l => [l.externalId.slice(0, 4), l]));
+    ok(csvLines.ZZT1?.status === "matched" && ["ZZT2", "ZZC3", "ZZD4", "ZZX5"].every(k => csvLines[k]?.status === "new" && csvLines[k].source === "csv"), "from a CSV, only the invoice named in the reference is matched by itself; the rest wait for Finance");
+    const again = await json(await a("/api/finance/bank", { method: "POST", body: JSON.stringify({ action: "csv", csv }) }));
+    ok(again.added === 0, "the same CSV again adds nothing");
+    // The same payments read by the feed are matched by themselves as before
+    await db.bankLine.updateMany({ where: { externalId: { endsWith: tag }, status: "new" }, data: { source: "wise" } });
+    await json(await a("/api/finance/bank", { method: "POST", body: JSON.stringify({ action: "csv", csv: `${csv.split("\n")[0]}\nZZX6-${tag},10-06-2099,-77.00,GBP,Card,,,,ZZ Other ${w5}x,CARD` }) }));
     const lines = Object.fromEntries((await db.bankLine.findMany({ where: { externalId: { endsWith: tag } } })).map(l => [l.externalId.slice(0, 4), l]));
     const owedNow = await db.companyInvoice.findUnique({ where: { id: owed.id }, select: { paidAmount: true, status: true } });
     ok(lines.ZZT1?.status === "matched" && lines.ZZT1.auto && owedNow.paidAmount === 120 && owedNow.status === "paid", "a transfer with the invoice number and right amount pays the supplier invoice by itself");

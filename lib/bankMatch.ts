@@ -3,6 +3,7 @@
 // to the books (direct debits, fees, anything with no invoice). Used by Finance's buttons and by the Hub
 // itself, which matches everything it's sure of as soon as Wise is read.
 import { prisma } from "@/lib/prisma";
+import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { settle } from "@/lib/salesInvoices";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { closedUpTo } from "@/lib/financeLock";
@@ -21,11 +22,35 @@ async function closed(date: Date, who: Who): Promise<Done | null> {
   if (!upTo || date.toISOString().slice(0, 10) > upTo || who.admin) return null;
   return { error: `The books are closed up to ${upTo}, so only an admin can change this`, status: 403 };
 }
+// One click at a time (round 5 audit, 13 Dec 2026): a line is claimed ("busy") before anything is recorded,
+// so a double click, or a click while the hourly Wise check runs, can't record the money twice. If it
+// can't be done after all, the line goes back to how it was.
+async function withClaim(line: Line, fn: () => Promise<Done>): Promise<Done> {
+  const c = await prisma.bankLine.updateMany({ where: { id: line.id, status: line.status, doneAt: line.doneAt }, data: { status: "busy", doneAt: new Date() } });
+  if (!c.count) return { error: "Someone else has just dealt with this line: refresh to see it", status: 409 };
+  const back = () => prisma.bankLine.updateMany({ where: { id: line.id, status: "busy" }, data: { status: line.status, doneAt: line.doneAt } });
+  try {
+    const r = await fn();
+    if (!("ok" in r)) await back();
+    return r;
+  } catch (e) { await back(); throw e; }
+}
+/** Lines left "busy" by a crash part-way (they were new before): back to waiting after 5 minutes. */
+async function freeStuck() {
+  await prisma.bankLine.updateMany({ where: { status: "busy", doneAt: { lt: new Date(Date.now() - 5 * 60_000) }, paymentId: null, expenseId: null, nominalCode: null }, data: { status: "new", doneAt: null } });
+}
+
 const note = (l: Line) => `Wise${l.counterparty ? `: ${l.counterparty}` : ""}${l.reference ? ` (${l.reference})` : ""}`.slice(0, 300);
 const by = (who: Who) => ({ byId: who.userId, doneAt: new Date(), auto: !!who.auto });
 
+export const matchIn = (line: Line, invoiceId: number, who: Who) => withClaim(line, () => matchInNow(line, invoiceId, who));
+export const matchBill = (line: Line, invoiceId: number, who: Who) => withClaim(line, () => matchBillNow(line, invoiceId, who));
+export const matchExpense = (line: Line, expenseId: number, who: Who) => withClaim(line, () => matchExpenseNow(line, expenseId, who));
+export const codeLine = (line: Line, c: Parameters<typeof codeLineNow>[1], who: Who) => withClaim(line, () => codeLineNow(line, c, who));
+export const undoLine = (line: Line, who: Who): Promise<Done> => (line.status === "new" ? Promise.resolve({ ok: true }) : withClaim(line, () => undoLineNow(line, who)));
+
 /** Money in → a numbered sales invoice: records the payment. */
-export async function matchIn(line: Line, invoiceId: number, who: Who): Promise<Done> {
+async function matchInNow(line: Line, invoiceId: number, who: Who): Promise<Done> {
   if (line.status !== "new") return { error: "It's already been dealt with", status: 409 };
   if (line.currency !== "GBP") return { error: `It's in ${line.currency}: record it on the invoice by hand, in pounds`, status: 400 };
   const inv = await prisma.companyInvoice.findUnique({ where: { id: invoiceId }, select: { id: true, type: true, kind: true, status: true, number: true, netAmount: true, vatAmount: true, paidAmount: true } });
@@ -34,7 +59,8 @@ export async function matchIn(line: Line, invoiceId: number, who: Who): Promise<
   const left = r2(inv.netAmount + inv.vatAmount - inv.paidAmount);
   if (line.amount > left + 0.005) return { error: `That's £${line.amount.toFixed(2)} but only £${left.toFixed(2)} is left on ${inv.number}: record it on the invoices by hand`, status: 400 };
   const lock = await closed(line.date, who); if (lock) return lock;
-  const pay = await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount: line.amount, paidOn: line.date, method: "bank", note: note(line), byId: who.userId } });
+  const pay = await recordPayment(inv.id, inv.paidAmount, { amount: line.amount, paidOn: line.date, method: "bank", note: note(line), byId: who.userId });
+  if (!pay) return { error: CHANGED, status: 409 };
   await prisma.bankLine.update({ where: { id: line.id }, data: { status: "matched", invoiceId: inv.id, paymentId: pay.id, ...by(who) } });
   await settle(inv.id);
   await logInvoice(inv.id, "payment", who.userId, { detail: `Payment of £${line.amount.toFixed(2)} on ${line.date.toISOString().slice(0, 10)} matched from Wise${who.auto ? " automatically" : ""}${line.counterparty ? ` (${line.counterparty})` : ""}` });
@@ -43,7 +69,7 @@ export async function matchIn(line: Line, invoiceId: number, who: Who): Promise<
 
 /** Money out → a supplier invoice: records the payment, or (already paid in full, say by a payment run)
  *  just ticks it off against the bank. */
-export async function matchBill(line: Line, invoiceId: number, who: Who): Promise<Done> {
+async function matchBillNow(line: Line, invoiceId: number, who: Who): Promise<Done> {
   if (line.status !== "new") return { error: "It's already been dealt with", status: 409 };
   if (line.currency !== "GBP") return { error: `It's in ${line.currency}: record it on the invoice by hand, in pounds`, status: 400 };
   const inv = await prisma.companyInvoice.findUnique({ where: { id: invoiceId }, select: { id: true, type: true, kind: true, status: true, reference: true, party: true, netAmount: true, vatAmount: true, paidAmount: true } });
@@ -57,8 +83,19 @@ export async function matchBill(line: Line, invoiceId: number, who: Who): Promis
     await logInvoice(inv.id, "note", who.userId, { detail: `Payment seen leaving Wise on ${line.date.toISOString().slice(0, 10)}${who.auto ? " (ticked off automatically)" : ""}` });
     return { ok: true };
   }
+  // Part-paid by a payment run (round 5 audit): the run's payment of this amount that no bank line has yet
+  // is this money leaving, so the line is ticked off against it rather than recording it again
+  const runPays = await prisma.paymentRunItem.findMany({ where: { invoiceId: inv.id, paymentId: { not: null } }, select: { paymentId: true, amount: true } });
+  const taken = new Set((await prisma.bankLine.findMany({ where: { paymentId: { in: runPays.map(r => r.paymentId!) } }, select: { paymentId: true } })).map(b => b.paymentId));
+  const fromRun = runPays.find(r => !taken.has(r.paymentId) && Math.abs(r.amount - line.amount) < 0.005);
+  if (fromRun) {
+    await prisma.bankLine.update({ where: { id: line.id }, data: { status: "matched", invoiceId: inv.id, paymentId: fromRun.paymentId, ...by(who) } });
+    await logInvoice(inv.id, "note", who.userId, { detail: `Payment-run payment of £${line.amount.toFixed(2)} seen leaving Wise on ${line.date.toISOString().slice(0, 10)}${who.auto ? " (ticked off automatically)" : ""}` });
+    return { ok: true, paymentId: fromRun.paymentId! };
+  }
   if (line.amount > left + 0.005) return { error: `That's £${line.amount.toFixed(2)} but only £${left.toFixed(2)} is left to pay on it: record it on the invoices by hand`, status: 400 };
-  const pay = await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount: line.amount, paidOn: line.date, method: "bank", note: note(line), byId: who.userId } });
+  const pay = await recordPayment(inv.id, inv.paidAmount, { amount: line.amount, paidOn: line.date, method: "bank", note: note(line), byId: who.userId });
+  if (!pay) return { error: CHANGED, status: 409 };
   await prisma.bankLine.update({ where: { id: line.id }, data: { status: "matched", invoiceId: inv.id, paymentId: pay.id, ...by(who) } });
   await settle(inv.id);
   await logInvoice(inv.id, "payment", who.userId, { detail: `Payment of £${line.amount.toFixed(2)} on ${line.date.toISOString().slice(0, 10)} matched from Wise${who.auto ? " automatically" : ""}` });
@@ -66,7 +103,7 @@ export async function matchBill(line: Line, invoiceId: number, who: Who): Promis
 }
 
 /** Money out → an expense (card spend, or paying back a claim): marks it paid if it isn't. */
-export async function matchExpense(line: Line, expenseId: number, who: Who): Promise<Done> {
+async function matchExpenseNow(line: Line, expenseId: number, who: Who): Promise<Done> {
   if (line.status !== "new") return { error: "It's already been dealt with", status: 409 };
   const e = await prisma.productionExpense.findUnique({ where: { id: expenseId }, select: { id: true, status: true, netAmount: true, vatAmount: true } });
   if (!e || e.status === "rejected") return { error: "Pick an expense", status: 400 };
@@ -78,7 +115,7 @@ export async function matchExpense(line: Line, expenseId: number, who: Who): Pro
 }
 
 /** Money out (or in) with no invoice → coded to a nominal code: goes to Sage as a bank payment (or receipt). */
-export async function codeLine(line: Line, c: { nominalCode: unknown; tax: unknown; vat?: unknown; details?: unknown; remember?: boolean }, who: Who): Promise<Done> {
+async function codeLineNow(line: Line, c: { nominalCode: unknown; tax: unknown; vat?: unknown; details?: unknown; remember?: boolean }, who: Who): Promise<Done> {
   if (line.status !== "new") return { error: "It's already been dealt with", status: 409 };
   if (line.currency !== "GBP") return { error: `It's in ${line.currency}: put it in Sage by hand, in pounds`, status: 400 };
   const n = await checkNominal(c.nominalCode);
@@ -97,10 +134,12 @@ export async function codeLine(line: Line, c: { nominalCode: unknown; tax: unkno
 }
 
 /** Puts a line back to be dealt with again, undoing what matching or coding did (unless it's gone to Sage). */
-export async function undoLine(line: Line, who: Who): Promise<Done> {
+async function undoLineNow(line: Line, who: Who): Promise<Done> {
   if (line.status === "new") return { ok: true };
   if (line.sageExportId) return { error: "That's gone to Sage: put it right in Sage by hand", status: 409 };
-  if (line.paymentId) {
+  // A payment run's own payment, only ticked off against this line: it stays; the line just lets go of it
+  const runPay = line.paymentId ? await prisma.paymentRunItem.findFirst({ where: { paymentId: line.paymentId }, select: { id: true } }) : null;
+  if (line.paymentId && !runPay) {
     const p = await prisma.invoicePayment.findUnique({ where: { id: line.paymentId }, select: { id: true, invoiceId: true, amount: true, sageExportId: true } });
     if (p?.sageExportId) return { error: "That payment has gone to Sage: take it off on the invoice instead (it asks why)", status: 409 };
     if (p) {
@@ -126,7 +165,16 @@ export async function undoLine(line: Line, who: Who): Promise<Done> {
 const AUTO_IN = 50, AUTO_OUT = 70, GAP = 25;
 export const sureOf = <T extends { score: number }>(list: T[], min: number) => list.length && list[0].score >= min && (list.length === 1 || list[0].score - list[1].score >= GAP) ? list[0] : null;
 
-export async function autoReconcile(): Promise<{ matched: number; coded: number }> {
+// Only one automatic run at a time (the hourly feed and an upload could start together)
+let running: Promise<{ matched: number; coded: number }> | null = null;
+export function autoReconcile(): Promise<{ matched: number; coded: number }> {
+  if (running) return running.then(() => autoReconcile()); // lines added meanwhile get their turn after
+  running = autoReconcileNow().finally(() => { running = null; });
+  return running;
+}
+
+async function autoReconcileNow(): Promise<{ matched: number; coded: number }> {
+  await freeStuck();
   const fresh = await prisma.bankLine.findMany({ where: { status: "new", currency: "GBP" }, orderBy: { date: "asc" }, take: 500 });
   if (!fresh.length) return { matched: 0, coded: 0 };
   const who: Who = { userId: null, admin: false, auto: true };
@@ -139,6 +187,8 @@ export async function autoReconcile(): Promise<{ matched: number; coded: number 
     })).map(i => ({ id: i.id, number: i.number!, party: i.party, left: r2(i.netAmount + i.vatAmount - i.paidAmount), clientName: i.client?.name ?? null, accountRef: i.client?.accountRef ?? null })).filter(i => i.left > 0);
     for (const l of ins) {
       const best = sureOf(suggest(l, open, 5), AUTO_IN);
+      // From an uploaded CSV (round 5 audit): only on the invoice number in the reference, as a CSV can be edited
+      if (l.source === "csv" && best && !best.why.some(w => w.endsWith(" in the reference") && w.startsWith(best.number))) continue;
       // The amount must be right too, so a part payment never closes an invoice by itself
       if (!best || Math.abs(best.left - l.amount) > 0.005) continue;
       const r = await matchIn(l, best.invoiceId, who);
@@ -161,6 +211,13 @@ export async function autoReconcile(): Promise<{ matched: number; coded: number 
     const rule = new Map(rules.map(r => [r.payee, r]));
     for (const l of outs) {
       const best = sureOf(suggestOut(l, bills, exps, 5), AUTO_OUT);
+      // From an uploaded CSV (round 5 audit, 13 Dec 2026): only a supplier invoice whose number is in the
+      // reference; card spend, ticking off and remembered payees wait for Finance, as a CSV can be edited
+      if (l.source === "csv") {
+        const ref = `${l.reference ?? ""}`.toLowerCase();
+        const bill = best?.kind === "invoice" ? bills.find(b => b.id === best.id) : null;
+        if (!bill || bill.paid || !bill.ref || bill.ref.length < 3 || !ref.includes(bill.ref.toLowerCase())) continue;
+      }
       if (best && Math.abs(best.amount - l.amount) < 0.005) {
         const r = best.kind === "invoice" ? await matchBill(l, best.id, who) : await matchExpense(l, best.id, who);
         if ("ok" in r) {

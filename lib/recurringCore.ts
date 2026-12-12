@@ -17,9 +17,9 @@ export function nextAfter(d: Date, every: Every, anchorDay = d.getUTCDate()): Da
 export const dayOf = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 
 /** The days drafts will be made from `next` up to `to` (and not after `end`), for the cash flow forecast. */
-export function upcomingDates(next: Date, every: Every, to: Date, end: Date | null = null, max = 120): Date[] {
+export function upcomingDates(next: Date, every: Every, to: Date, end: Date | null = null, max = 120, dayOfMonth: number | null = null): Date[] {
   const out: Date[] = [];
-  const anchor = next.getUTCDate();
+  const anchor = dayOfMonth ?? next.getUTCDate();
   let d = dayOf(next);
   while (d <= to && (!end || d <= end) && out.length < max) { out.push(d); d = nextAfter(d, every, anchor); }
   return out;

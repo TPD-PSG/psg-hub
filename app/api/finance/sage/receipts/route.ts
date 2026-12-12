@@ -1,6 +1,7 @@
 // Payments from a Sage 50 report (13 Dec 2026). POST { receipts: Receipt[], apply: boolean, lines?: number[] }.
 // Without apply: what would happen to each. With apply: records the ones marked "record" (or just the
 // lines given), as payments that came from Sage, so the Hub never exports them back.
+import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceEditor } from "@/lib/emailedInvoices";
@@ -30,10 +31,14 @@ export async function POST(req: NextRequest) {
 
   const only = Array.isArray(b.lines) ? new Set(b.lines.map(Number)) : null;
   const toRecord = list.filter(v => v.status === "record" && v.invoiceId && (!only || only.has(v.line)));
+  // "Paid so far" as read above: if someone records one meanwhile (or this is sent twice), it's skipped
+  const seen = new Map(invs.map(i => [i.id, i.paidAmount]));
+  let recorded = 0;
   for (const v of toRecord) {
-    await prisma.invoicePayment.create({ data: { invoiceId: v.invoiceId!, amount: v.amount, paidOn: new Date(`${v.date}T12:00:00Z`), method: "bank", note: `From a Sage report (${v.ref})`, fromSage: true, byId: who.userId } });
-    await settle(v.invoiceId!);
+    if (!(await recordPayment(v.invoiceId!, seen.get(v.invoiceId!) ?? -1, { amount: v.amount, paidOn: new Date(`${v.date}T12:00:00Z`), method: "bank", note: `From a Sage report (${v.ref})`, fromSage: true, byId: who.userId }))) continue;
+    recorded++;
+    seen.set(v.invoiceId!, (await settle(v.invoiceId!))?.paidAmount ?? -1);
     await logInvoice(v.invoiceId!, "payment", who.userId, { detail: `Payment of £${v.amount.toFixed(2)} on ${v.date}, read in from a Sage 50 report (Sage has it already)` });
   }
-  return NextResponse.json({ recorded: toRecord.length, verdicts: list });
+  return NextResponse.json({ recorded, verdicts: list });
 }

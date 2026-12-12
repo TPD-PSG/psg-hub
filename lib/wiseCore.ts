@@ -7,6 +7,14 @@ import { sign } from "crypto";
 
 export const WISE_API = "https://api.wise.com";
 type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; headers: { get(n: string): string | null }; json(): Promise<unknown>; text(): Promise<string> }>;
+// The London day it happened, at midday (round 5 audit, 13 Dec 2026): a card payment at 00:30 BST on
+// 1 July is 23:30 UTC on 30 June, and would otherwise land in the June quarter and go to Sage as 30 June
+const londonDayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
+export function londonNoon(when: string | number | Date): Date {
+  const d = new Date(when);
+  return isNaN(d.getTime()) ? d : new Date(`${londonDayFmt.format(d)}T12:00:00Z`);
+}
+
 export type WiseTx = { externalId: string; currency: string; date: Date; amount: number; counterparty: string | null; reference: string | null; description: string | null; direction?: "in" | "out"; kind?: string | null };
 
 /** A GET to Wise, signing the one-time token if it asks. */
@@ -55,7 +63,7 @@ export async function wiseMoneyIn(from: Date, to: Date, o: { token: string; priv
     const st = await wiseGet(`/v1/profiles/${profileId}/balance-statements/${b.id}/statement.json?${q}`, o) as Statement;
     for (const t of st.transactions ?? []) {
       if (t.type !== "CREDIT" || !(t.amount?.value > 0) || !t.referenceNumber) continue;
-      out.push({ externalId: t.referenceNumber, currency: t.amount.currency || b.currency, date: new Date(t.date), amount: Math.round(t.amount.value * 100) / 100,
+      out.push({ externalId: t.referenceNumber, currency: t.amount.currency || b.currency, date: londonNoon(t.date), amount: Math.round(t.amount.value * 100) / 100,
         counterparty: t.details?.senderName?.trim() || null, reference: t.details?.paymentReference?.trim() || null, description: t.details?.description?.trim() || null });
     }
   }
@@ -99,7 +107,7 @@ export function activityLine(a: Activity, currencies = ["GBP", "EUR"]): WiseTx |
   const amount = Math.round(Number(m[4].replace(/,/g, "")) * 100) / 100;
   const out = sign === "-" || /<negative>/i.test(raw) || (sign !== "+" && OUT_TYPES.has(a.type)) || (sign !== "+" && a.type === "TRANSFER" && !/<positive>/i.test(raw)); // a transfer that isn't marked as in
   if (!out || !(amount > 0) || !currencies.includes(currency)) return null;
-  return { externalId: `ACT-${a.id}`, currency, date: new Date(a.createdOn ?? Date.now()), amount,
+  return { externalId: `ACT-${a.id}`, currency, date: londonNoon(a.createdOn ?? Date.now()), amount,
     counterparty: plain(a.title) || null, reference: null, description: plain(a.description) || null, direction: "out", kind: kindOf(a.type) };
 }
 
@@ -118,7 +126,7 @@ export function activityIn(a: Activity, currencies = ["GBP", "EUR"]): WiseTx | n
   const negative = sign === "-" || /<negative>/i.test(raw);
   const incoming = !negative && (positive || a.type === "BALANCE_DEPOSIT");
   if (!incoming || !(amount > 0) || !currencies.includes(currency)) return null;
-  return { externalId: `ACT-${a.id}`, currency, date: new Date(a.createdOn ?? Date.now()), amount,
+  return { externalId: `ACT-${a.id}`, currency, date: londonNoon(a.createdOn ?? Date.now()), amount,
     counterparty: plain(a.title) || null, reference: null, description: plain(a.description) || null };
 }
 

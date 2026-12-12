@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
-import { addBankLines, checkWise, makeWiseKey, setWiseEntity, wiseStatus } from "@/lib/wiseFeed";
+import { addCsvLines, checkWise, makeWiseKey, setWiseEntity, wiseStatus } from "@/lib/wiseFeed";
 import { autoReconcile } from "@/lib/bankMatch";
 import { payeeKey, suggest, suggestOut, wiseCsvLines, type OpenBill, type OpenInv, type SpentExp } from "@/lib/wiseCore";
 import { parseCsv } from "@/lib/teamtrackImportCore";
@@ -76,9 +76,9 @@ export async function POST(req: NextRequest) {
     const lines = wiseCsvLines(parseCsv(b.csv.replace(/^\uFEFF/, "")));
     if ("error" in lines) return NextResponse.json({ error: lines.error }, { status: 400 });
     const keep = lines.filter(l => l.currency === "GBP" || l.currency === "EUR"); // money in and out
-    const added = await addBankLines(keep);
+    const { added, skipped } = await addCsvLines(keep); // rows the feed already read are skipped (round 5 audit)
     const auto = added ? await autoReconcile() : { matched: 0, coded: 0 };
-    return NextResponse.json({ found: keep.length, added, ...auto });
+    return NextResponse.json({ found: keep.length, added, alreadyIn: skipped, ...auto });
   }
   if (b.action === "key") {
     const who = await requireFinanceEditor();

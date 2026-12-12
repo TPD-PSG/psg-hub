@@ -8157,6 +8157,7 @@ model RecurringInvoice {
   lines       String // JSON [{ description, quantity, unitPrice, vatRate, nominalCode }]
   every       String // week | month | quarter | year
   nextDate    DateTime // the next draft is made on this day
+  dayOfMonth  Int? // the day it was set to start on, so monthly ones don't drift to the 28th (13 Dec 2026)
   endDate     DateTime? // none after this
   active      Boolean          @default(true)
   lastMadeAt  DateTime?

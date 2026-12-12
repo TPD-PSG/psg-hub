@@ -5,7 +5,7 @@ import { autoReconcile } from "@/lib/bankMatch";
 import { createPublicKey, generateKeyPairSync } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { seal, unseal } from "@/lib/privateSeal";
-import { wiseActivitiesIn, wiseBalances, type WiseTx } from "@/lib/wiseCore";
+import { wiseActivitiesIn, wiseBalances, type WiseTx, londonNoon } from "@/lib/wiseCore";
 import { bankOf } from "@/lib/cashFlow";
 
 const KEY = "wise.privateKey", PUB = "wise.publicKey", LAST = "wise.lastCheck", BAL = "wise.balances", ENT = "wise.entityId";
@@ -75,6 +75,31 @@ export async function checkWise(now = new Date()) {
 }
 
 /** Saves money-in lines, skipping ones already read (unique per Wise id). Returns how many were new. */
+/**
+ * Lines from an uploaded statement CSV (round 5 audit, 13 Dec 2026). Wise gives the same payment a different
+ * ID in the CSV than in the feed, so a row is skipped when a line already read has the same day, amount,
+ * direction and currency (as many times as it's there already, so two £60 direct debits on a day still
+ * both come in once). They're marked "csv": the Hub only matches them by itself on an invoice number.
+ */
+export async function addCsvLines(txs: WiseTx[]) {
+  const seen = new Map<string, number>();
+  const key = (t: { date: Date; amount: number; currency: string; direction?: string | null }) => `${t.date.toISOString().slice(0, 10)}|${t.amount.toFixed(2)}|${t.currency}|${t.direction ?? "in"}`;
+  if (txs.length) {
+    const ds = txs.map(t => t.date.getTime());
+    const have = await prisma.bankLine.findMany({ where: { date: { gte: new Date(Math.min(...ds) - 2 * 86400000), lte: new Date(Math.max(...ds) + 2 * 86400000) } }, select: { date: true, amount: true, currency: true, direction: true, externalId: true } });
+    const ids = new Set(txs.map(t => t.externalId));
+    for (const h of have) if (!ids.has(h.externalId)) { const k = key({ ...h, date: londonNoon(h.date) }); seen.set(k, (seen.get(k) ?? 0) + 1); }
+  }
+  const fresh: WiseTx[] = [];
+  let skipped = 0;
+  for (const t of txs) {
+    const k = key(t), n = seen.get(k) ?? 0;
+    if (n > 0) { seen.set(k, n - 1); skipped++; continue; }
+    fresh.push({ ...t, source: "csv" } as WiseTx);
+  }
+  return { added: await addBankLines(fresh), skipped };
+}
+
 export async function addBankLines(txs: WiseTx[]) {
   let added = 0;
   for (const t of txs) {

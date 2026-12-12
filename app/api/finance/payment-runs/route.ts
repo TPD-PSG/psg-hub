@@ -1,5 +1,6 @@
 // Payment runs (6 Dec 2026). GET: the runs, newest first. POST { payOn, entityId (the bank account's company), note?, items: [{ invoiceId, amount? }] }
 // makes a draft run of approved supplier invoices (amount blank = all that's left to pay).
+import { closedBlock } from "@/lib/financeLock";
 import { limitWhere } from "@/lib/financeScope";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const payOn = toDate(b.payOn);
   if (!payOn) return NextResponse.json({ error: "Pick the day you'll pay" }, { status: 400 });
+  const lock = await closedBlock([payOn], who.admin); // closed books (round 5 audit)
+  if (lock.error) return lock.error;
   // Paid from one bank account: stored as the company that holds it, so TWS and PSG never share a run
   const group = Number(b.entityId) > 0 ? await bankGroup(Number(b.entityId)) : null;
   if (!group) return NextResponse.json({ error: "Pick which bank account this run is paid from" }, { status: 400 });
@@ -48,7 +51,8 @@ export async function POST(req: NextRequest) {
       if (!alone) await askToApproveRun(run.id);
       return NextResponse.json({ id: run.id, number: run.number }, { status: 201 });
     } catch (e) {
-      if (!(e instanceof Error && e.message.includes("Unique constraint"))) throw e;
+      // Two runs made at once took the same number (round 5 audit): try the next one
+      if (!((e as { code?: string })?.code === "P2002" || /unique constraint/i.test(String((e as Error)?.message)))) throw e;
     }
   }
   return NextResponse.json({ error: "Couldn't number the run: try again" }, { status: 409 });

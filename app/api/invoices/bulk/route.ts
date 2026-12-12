@@ -2,6 +2,7 @@
 //  - "paid" { paidOn, method? }: a payment of what's left on each unpaid invoice (credit notes skipped)
 //  - "approve": supplier invoices waiting for (or queried at) approval, approved by Finance
 // Each invoice is done on its own; the answer says how many were done and which were skipped, and why.
+import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { NextRequest, NextResponse } from "next/server";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
       if (i.kind === "credit") { skipped.push({ id: i.id, name: name(i), why: "a credit note" }); continue; }
       const left = i.status === "paid" ? 0 : r2(i.netAmount + i.vatAmount - (i.paidAmount ?? 0));
       if (left <= 0) { skipped.push({ id: i.id, name: name(i), why: "already paid" }); continue; }
-      await prisma.invoicePayment.create({ data: { invoiceId: i.id, amount: left, paidOn, method, note: "Marked paid with others", byId: who.userId } });
+      if (!(await recordPayment(i.id, i.paidAmount ?? 0, { amount: left, paidOn, method, note: "Marked paid with others", byId: who.userId }))) { skipped.push({ id: i.id, name: name(i), why: "changed by someone else just now" }); continue; }
       await settle(i.id);
       await logInvoice(i.id, "payment", who.userId, { detail: `Marked paid with others: £${left.toFixed(2)} on ${paidOn.toISOString().slice(0, 10)} (${method})` });
       done++;

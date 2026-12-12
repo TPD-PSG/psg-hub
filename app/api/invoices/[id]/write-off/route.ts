@@ -4,6 +4,7 @@
 // of its date and its due date (UK bad debt relief). Before then Sage gets it with no VAT, and the
 // "fix by hand in Sage" list says when the VAT relief can be claimed. Taking the write-off off (as a
 // payment) puts it back.
+import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { mayChangeInvoice } from "@/lib/invoiceVoid";
@@ -30,7 +31,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const from = vatReliefFrom(inv.issueDate ?? inv.createdAt, inv.dueDate);
   const now = new Date();
   const relief = !!from && from.getTime() <= now.getTime() && Math.abs(inv.vatAmount) >= 0.005;
-  await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount: left, paidOn: now, kind: "write_off", vatRelief: relief, note: reason, byId: ok.userId } });
+  const wrote = await recordPayment(inv.id, inv.paidAmount, { amount: left, paidOn: now, kind: "write_off", vatRelief: relief, note: reason, byId: ok.userId });
+  if (!wrote) return NextResponse.json({ error: CHANGED }, { status: 409 });
   await prisma.companyInvoice.update({ where: { id: inv.id }, data: { writtenOffAt: now } });
   const after = await settle(inv.id);
   const vatPart = inv.netAmount + inv.vatAmount > 0 ? r2(left * inv.vatAmount / (inv.netAmount + inv.vatAmount)) : 0;

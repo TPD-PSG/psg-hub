@@ -4,7 +4,7 @@ import { isEvery, nextAfter } from "./recurringCore.ts";
 
 type Db = {
   recurringInvoice: {
-    findMany: (a: object) => Promise<{ id: number; every: string; nextDate: Date; endDate: Date | null; entityId: number | null; description: string; client: { name: string } }[]>;
+    findMany: (a: object) => Promise<{ id: number; every: string; nextDate: Date; dayOfMonth?: number | null; endDate: Date | null; entityId: number | null; description: string; client: { name: string } }[]>;
     updateMany: (a: object) => Promise<{ count: number }>;
     update: (a: object) => Promise<unknown>;
   };
@@ -17,7 +17,7 @@ export async function catchUpRecurring(db: Db, today: Date, makeDraft: (id: numb
   const out: RecurringMade[] = [];
   for (const r of due) {
     const every = isEvery(r.every) ? r.every : "month";
-    const anchor = r.nextDate.getUTCDate();
+    const anchor = r.dayOfMonth ?? r.nextDate.getUTCDate(); // its own day, so the 31st doesn't drift to the 28th
     let next = r.nextDate, count = 0, ended = false;
     const ids: number[] = [];
     while (next.getTime() <= today.getTime() && count < 12) {

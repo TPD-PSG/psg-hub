@@ -2,6 +2,7 @@
 // for (usually a credit note after it was paid), Finance record the refund they've made from the bank.
 // POST { amount, paidOn, method?, note? }. Sage's import can't take a refund, so it goes on the Sage
 // page's "fix by hand" list.
+import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { mayChangeInvoice } from "@/lib/invoiceVoid";
@@ -33,7 +34,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (lock.error) return lock.error;
   const method = typeof b.method === "string" && METHODS.includes(b.method) ? b.method : "bank";
   const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 300) : null;
-  const refund = await prisma.invoicePayment.create({ data: { invoiceId: inv.id, amount, paidOn, method, note, kind: "refund", byId: ok.userId } });
+  const refund = await recordPayment(inv.id, inv.paidAmount, { amount, paidOn, method, note, kind: "refund", byId: ok.userId });
+  if (!refund) return NextResponse.json({ error: CHANGED }, { status: 409 });
   await prisma.sageAdjustment.create({ data: { invoiceId: inv.id, kind: "manual", reason: note, byId: ok.userId,
     note: `Refund of £${amount.toFixed(2)} paid to ${inv.party} on ${paidOn.toISOString().slice(0, 10)} against ${inv.number ?? `HUB${inv.id}`}: record it in Sage as a customer refund.` } });
   const after = await settle(inv.id);

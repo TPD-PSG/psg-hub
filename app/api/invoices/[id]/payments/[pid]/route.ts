@@ -21,6 +21,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return NextResponse.json({ needsReason: true, error: `This payment ${p.sageExportId ? "has gone to Sage" : "is in the closed books"}. Why are you taking it off?${p.sageExportId ? " You'll need to remove it in Sage too: it goes on the Sage page's list of things to fix by hand." : ""}` }, { status: 409 });
   const n = await prisma.invoicePayment.deleteMany({ where: { id: Number(pid), invoiceId: Number(id) } });
   if (!n.count || !p) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // A Wise line it was matched from goes back on the list to match again (round 5 audit, 13 Dec 2026)
+  await prisma.bankLine.updateMany({ where: { paymentId: Number(pid) }, data: { status: "new", invoiceId: null, paymentId: null, byId: null, doneAt: null, auto: false } });
   // A write-off taken off: it's owed again (13 Dec 2026)
   if (p.kind === "write_off") await prisma.companyInvoice.update({ where: { id: Number(id) }, data: { writtenOffAt: null } });
   // A refund taken off: its "record it in Sage" item goes, or if that's been done, Sage needs reversing

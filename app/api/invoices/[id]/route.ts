@@ -1,6 +1,7 @@
 // One sales or purchase invoice. GET: everything about it (lines, payments, credit notes).
 // PUT/DELETE: Finance staff who aren't view only (issued sales invoices too, since 6 Dec 2026). Only drafts delete; anything else
 // is voided (POST ./void), and a void invoice can't be changed. Every change goes in its history.
+import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { NextRequest, NextResponse } from "next/server";
 import { bodyInGbp, currencyOf, type Currency } from "@/lib/currencyCore";
 import { checkInvoiceCodes } from "@/lib/nominalCodes";
@@ -65,11 +66,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (body.status === "void") return NextResponse.json({ error: "Use Void, which asks why" }, { status: 400 });
   const linesBefore = body.lines === undefined ? null : await prisma.companyInvoiceLine.findMany({ where: { invoiceId: before.id }, orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitPrice: true, vatRate: true, nominalCode: true } });
 
-  // Marking it paid records a payment for what's left; it can't be un-paid while payments cover it
-  if (body.status === "paid" && before.status !== "paid" && before.kind !== "credit") {
-    const left = r2(before.netAmount + before.vatAmount - before.paidAmount);
-    if (left > 0) await prisma.invoicePayment.create({ data: { invoiceId: before.id, amount: left, paidOn: new Date(), note: "Marked as paid", byId: ok.userId } });
-  }
+  // It can't be un-paid while payments cover it. (Marking it paid records a payment, below, once every check has passed.)
   if (body.status && body.status !== "paid" && before.status === "paid" && before.kind !== "credit" && before.paidAmount > 0) {
     const pays = await prisma.invoicePayment.count({ where: { invoiceId: before.id } });
     if (pays) return NextResponse.json({ error: "Payments cover it: remove a payment to show it as not paid" }, { status: 409 });
@@ -128,6 +125,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       : sid ? (await prisma.supplier.findUnique({ where: { id: sid }, select: { paymentTermsDays: true } }))?.paymentTermsDays ?? null
       : null;
     dueDate = dueFrom(issueDate, terms, type);
+  }
+  // Marking it paid records a payment for what's left: last, so a refused save never leaves one behind,
+  // and only once however often it's sent (round 5 audit, 13 Dec 2026)
+  if (body.status === "paid" && before.status !== "paid" && before.kind !== "credit") {
+    const left = r2(before.netAmount + before.vatAmount - before.paidAmount);
+    if (left > 0 && !(await recordPayment(before.id, before.paidAmount, { amount: left, paidOn: new Date(), note: "Marked as paid", byId: ok.userId })))
+      return NextResponse.json({ error: CHANGED }, { status: 409 });
   }
   await prisma.companyInvoice.update({
     where: { id: before.id },

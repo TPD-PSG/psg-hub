@@ -54,7 +54,7 @@ export default function BankTab() {
     if (!f) return;
     const r = await post({ action: "csv", csv: await f.text() });
     const j = await r.json().catch(() => ({}));
-    await alertDialog(!r.ok ? (j.error ?? "Couldn't read that file") : j.found ? `${j.found} payment${j.found === 1 ? "" : "s"} in that file, ${j.added} new${j.matched || j.coded ? `: ${j.matched} matched and ${j.coded} coded automatically` : ""}.` : "No payments (pounds or euros) in that file.");
+    await alertDialog(!r.ok ? (j.error ?? "Couldn't read that file") : j.found ? `${j.found} payment${j.found === 1 ? "" : "s"} in that file, ${j.added} new${j.alreadyIn ? ` (${j.alreadyIn} already read from Wise, so left out)` : ""}${j.matched || j.coded ? `: ${j.matched} matched and ${j.coded} coded automatically` : ""}.` : "No payments (pounds or euros) in that file.");
     reload();
   }
   async function makeKey(replace: boolean) {

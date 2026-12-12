@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
-import { invoiceForPdf, issueNumber, settle } from "@/lib/salesInvoices";
+import { invoiceForPdf, issueNumber, OverCredited, settle } from "@/lib/salesInvoices";
 import { dueFrom } from "@/lib/invoiceParties";
 import { londonToday } from "@/lib/today";
 
@@ -24,7 +24,11 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   // An invoice goes out with our bank details on it, so they must be in first
   if (!inv.number && inv.kind !== "credit" && !(await invoiceForPdf(inv.id))?.bank)
     return NextResponse.json({ error: "Add the bank details under Finance › Sales › Invoice settings first, so they print on the invoice" }, { status: 400 });
-  const number = await issueNumber(inv.id);
+  let number: string;
+  try { number = await issueNumber(inv.id); } catch (e) {
+    if (e instanceof OverCredited) return NextResponse.json({ error: e.message }, { status: 409 });
+    throw e;
+  }
   const issueDate = inv.issueDate ?? new Date(londonToday());
   await prisma.companyInvoice.update({
     where: { id: inv.id },

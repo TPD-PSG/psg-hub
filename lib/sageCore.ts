@@ -29,6 +29,10 @@ export const sageDate = (d: Date | string) => {
 /** Standard rate (T1) when there's VAT, zero rate (T0) when there isn't. */
 export const taxCodeFor = (vat: number, s: SageSettings) => (Math.abs(vat) >= 0.005 ? s.standardTax : s.zeroTax);
 
+/** A line's VAT rate as Sage's tax code (round 5 audit, 13 Dec 2026): 20% standard, 5% reduced (T5),
+ *  0% zero rated, exempt (-1 on our lines) T2. */
+export const taxCodeForRate = (rate: number, s: SageSettings) => (rate < 0 ? "T2" : rate === 0 ? s.zeroTax : Math.abs(rate - 5) < 0.001 ? "T5" : s.standardTax);
+
 export type SageRow = { type: "SI" | "SC" | "PI" | "PC" | "SR" | "PP" | "BP" | "BR"; account: string; nominal: string; date: Date | string; reference: string; details: string; net: number; taxCode: string; tax: number; extra?: string };
 
 /**
@@ -54,18 +58,20 @@ export function invoiceRows(inv: {
   }
   if (groups.size <= 1) {
     const only = [...groups.values()][0];
-    return [{ ...base, nominal: only?.nominal ?? nominal, net: r2(Math.abs(inv.net)), taxCode: taxCodeFor(inv.vat, s), tax: r2(Math.abs(inv.vat)) }];
+    const vat = r2(Math.abs(inv.vat));
+    const taxCode = only && (vat >= 0.005 ? only.rate > 0 : only.rate <= 0) ? taxCodeForRate(only.rate, s) : taxCodeFor(inv.vat, s);
+    return [{ ...base, nominal: only?.nominal ?? nominal, net: r2(Math.abs(inv.net)), taxCode, tax: vat }];
   }
-  // More than one code or rate: one row each, the VAT shared so the rows add up to the invoice exactly
-  const rows: SageRow[] = [];
-  let vatLeft = r2(Math.abs(inv.vat));
+  // More than one code or rate: one row each, each with its own rate's VAT; any penny of rounding goes on
+  // the row with the most VAT, so the rows add up to the invoice exactly and a zero-rated row never gets VAT
   const list = [...groups.values()].sort((a, b) => b.rate - a.rate || a.nominal.localeCompare(b.nominal));
-  list.forEach((g, i) => {
-    const tax = i === list.length - 1 ? vatLeft : r2(Math.abs(g.net) * g.rate / 100);
-    vatLeft = r2(vatLeft - tax);
-    rows.push({ ...base, nominal: g.nominal, net: r2(Math.abs(g.net)), taxCode: g.rate > 0 ? s.standardTax : s.zeroTax, tax });
-  });
-  return rows;
+  const taxes = list.map(g => (g.rate > 0 ? r2(Math.abs(g.net) * g.rate / 100) : 0));
+  const diff = r2(Math.abs(inv.vat) - taxes.reduce((t, x) => r2(t + x), 0));
+  if (Math.abs(diff) >= 0.005) {
+    const big = taxes.indexOf(Math.max(...taxes));
+    taxes[big] = Math.max(0, r2(taxes[big] + diff));
+  }
+  return list.map((g, i) => ({ ...base, nominal: g.nominal, net: r2(Math.abs(g.net)), taxCode: taxCodeForRate(g.rate, s), tax: taxes[i] }));
 }
 
 /** A paid expense (7 Dec 2026): a bank payment (BP) from the bank to its nominal code, with its VAT. */

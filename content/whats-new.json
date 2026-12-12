@@ -1,5 +1,12 @@
 [
  {
+  "key": "vat-summary",
+  "shippedAt": "2026-12-16T06:00:00Z",
+  "area": "business",
+  "title": "VAT summary to check Sage's return",
+  "summary": "Finance › Money › VAT summary shows the nine VAT return boxes for any period, worked out from the Hub's invoices, credit notes, paid expenses and bad debt write-offs. It starts on the last complete quarter. Sage 50 is still what you file from: this is there to check Sage's figures before you submit."
+ },
+ {
   "key": "repeating-invoices",
   "shippedAt": "2026-12-16T05:00:00Z",
   "area": "business",

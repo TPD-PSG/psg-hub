@@ -4,7 +4,7 @@ import { run } from "./lib.mjs";
 // crew only show on the days they're booked (gaps in a run included), by London's date.
 export default () => run("stage-door-feed", async ({ results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
-  const F = await import("../lib/stageDoorFeed.ts");
+  const F = await import("../lib/stageDoorRules.ts");
   const d = s => new Date(`${s}T00:00:00.000Z`);
   ok(F.atSite(["Unit 2, Cockshute Industrial Estate, Stoke on Trent"]) && F.atSite(["Load out at TWS"]) && F.atSite(["st4 7aw"]) && F.atSite(["PSG Storage – yard"]), "TWS, PSG Storage and the PSG Stoke address count as a Stage Door site");
   ok(!F.atSite(["Lyceum Theatre, London"]) && !F.atSite(["Twscott Road"]) && !F.atSite([null, undefined]), "other places don't, and TWS only counts as a whole word");

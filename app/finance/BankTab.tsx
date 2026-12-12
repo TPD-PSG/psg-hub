@@ -8,7 +8,7 @@ import { alertDialog, confirmDialog, promptDialog } from "@/components/Dialogs";
 
 type Sug = { invoiceId: number; number: string; party: string; left: number; score: number; why: string[] };
 type Line = { id: number; date: string; amount: number; currency: string; counterparty: string | null; reference: string | null; description: string | null; status: string; suggestions?: Sug[]; invoice?: { id: number; number: string | null; party: string } | null; doneAt?: string | null };
-type Data = { status: { token: boolean; publicKey: string | null; last: { at: string; added?: number; error?: string } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; done: Line[] };
+type Data = { status: { token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; done: Line[] };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -80,8 +80,9 @@ export default function BankTab() {
           </ol>
         </section>
       )}
+      {s.keyChanged && <p role="alert" className="text-sm" style={{ color: "#f59e0b" }}>The Hub&apos;s public key below is different from the one shown before. Add this one in Wise (Manage public keys), then press Check Wise now.</p>}
       {s.publicKey && (
-        <details className="rounded-lg border p-3 text-sm" style={card}>
+        <details className="rounded-lg border p-3 text-sm" style={card} open={s.keyChanged || undefined}>
           <summary className="cursor-pointer text-white">The Hub&apos;s public key for Wise</summary>
           <pre className="mt-2 text-xs whitespace-pre-wrap break-all p-2 rounded" style={{ backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-muted)" }}>{s.publicKey}</pre>
           <div className="mt-2 flex gap-3">

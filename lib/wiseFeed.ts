@@ -1,7 +1,7 @@
 // The Wise bank feed (13 Dec 2026): settings, the Hub's signing key, and reading new money in.
 // WISE_API_TOKEN (a read-only personal token from Wise › Settings › API tokens) is a Railway variable;
 // the key pair is made by the Hub, its private half kept sealed in the database.
-import { generateKeyPairSync } from "crypto";
+import { createPublicKey, generateKeyPairSync } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { seal, unseal } from "@/lib/privateSeal";
 import { wiseMoneyIn } from "@/lib/wiseCore";
@@ -10,19 +10,37 @@ const KEY = "wise.privateKey", PUB = "wise.publicKey", LAST = "wise.lastCheck";
 const get = async (key: string) => (await prisma.setting.findUnique({ where: { key } }))?.value ?? null;
 const put = (key: string, value: string) => prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
 
-export async function wiseStatus() {
-  const last = await get(LAST);
-  return { token: !!process.env.WISE_API_TOKEN, publicKey: await get(PUB), last: last ? JSON.parse(last) as { at: string; added?: number; error?: string } : null };
+/** The public key, always worked out from the private key the Hub signs with, so the one shown to add
+ *  in Wise can never be the other half of a different pair (13 Dec 2026). */
+async function publicKeyNow() {
+  const priv = unseal(await get(KEY), "wise-key");
+  if (!priv) return null;
+  try { return createPublicKey(priv).export({ type: "spki", format: "pem" }).toString(); } catch { return null; }
 }
 
-/** Makes the Hub's key pair (once; again only if asked). Returns the public key to add in Wise. */
-export async function makeWiseKey(replace = false) {
-  const have = await get(PUB);
-  if (have && !replace) return have;
-  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
-  await put(KEY, seal(privateKey, "wise-key"));
-  await put(PUB, publicKey);
-  return publicKey;
+export async function wiseStatus() {
+  const last = await get(LAST);
+  const publicKey = await publicKeyNow();
+  // Shown before 13 Dec from its own copy: if that differs, the key in Wise needs replacing
+  const stored = await get(PUB);
+  const changed = !!publicKey && !!stored && stored.replace(/\s/g, "") !== publicKey.replace(/\s/g, "");
+  return { token: !!process.env.WISE_API_TOKEN, publicKey, keyChanged: changed, last: last ? JSON.parse(last) as { at: string; added?: number; error?: string } : null };
+}
+
+let making: Promise<string> | null = null;
+/** Makes the Hub's key pair (once; again only if asked). Returns the public key to add in Wise.
+ *  Two presses at once make one pair, not two. */
+export async function makeWiseKey(replace = false): Promise<string> {
+  if (making) return making;
+  making = (async () => {
+    const have = await publicKeyNow();
+    if (have && !replace) return have;
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
+    await put(KEY, seal(privateKey, "wise-key"));
+    await put(PUB, publicKey);
+    return publicKey;
+  })().finally(() => { making = null; });
+  return making;
 }
 
 /** Reads money in since the last check (the last 14 days the first time, overlapping by 3 days so

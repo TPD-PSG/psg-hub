@@ -82,6 +82,17 @@ export default () => run("wise-feed", async ({ db, users, login, results }) => {
     r = await put(l4.id, { action: "ignore" });
     ok(r.status === 200 && (await db.bankLine.findUnique({ where: { id: l4.id } })).status === "ignored", "Not a client payment sets it aside");
     ok((await a("/api/finance/bank", { method: "POST", body: JSON.stringify({ action: "check" }) })).status === 502, "Check now without WISE_API_TOKEN says the feed isn't on");
+    // The Hub's key: two presses at once make one pair; the key shown always comes from the private half
+    const hadKey = await db.setting.findMany({ where: { key: { in: ["wise.privateKey", "wise.publicKey"] } } });
+    if (!hadKey.length) {
+      const press = () => a("/api/finance/bank", { method: "POST", body: JSON.stringify({ action: "key" }) }).then(json);
+      const [k1, k2] = await Promise.all([press(), press()]);
+      ok(k1.publicKey && k1.publicKey === k2.publicKey, "two presses of Make the key at once give one key");
+      await db.setting.update({ where: { key: "wise.publicKey" }, data: { value: publicKey } }); // a stale copy from another pair
+      const st = (await json(await a("/api/finance/bank"))).status;
+      ok(st.keyChanged && st.publicKey.replace(/\s/g, "") === k1.publicKey.replace(/\s/g, ""), "a public key that doesn't match the private one is spotted, and the right one shown");
+      await db.setting.deleteMany({ where: { key: { in: ["wise.privateKey", "wise.publicKey"] } } });
+    }
   } finally {
     await db.invoiceHistory.deleteMany({ where: { invoiceId: { in: made.inv } } }).catch(() => {});
     await db.bankLine.deleteMany({ where: { id: { in: made.lines } } }).catch(() => {});

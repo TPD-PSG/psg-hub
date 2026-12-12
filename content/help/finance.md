@@ -52,6 +52,8 @@ For the whole of crew expenses (checking claims, the expenses sheet, recharging 
 
 When you **Add an expense** for someone who wasn't booked through the Hub, pick the **Job** from the list: crew jobs, hires (both from the last six months on) and shows with a job number. The claim is then on that job, so **Put … on the client's bill** puts it on that crew job or hire. If it isn't listed, choose **Not listed: type the job number**.
 
+To put a job's claims in order, drag them by the **⠿** handle at the start of each one (or click the handle and use the up and down arrow keys). The order is saved, and the expenses sheet follows it. New claims go at the end.
+
 On the expenses sheet, each mileage trip shows the first part of the postcode by each place, for example **Home (SW19) to York (YO1)**. Home comes from the person's **Home postcode**, which the office sets in the crew directory or they set in the crew app under **Me**. If that's empty, the postcode in the address on their supplier card (in the supplier register) is used instead, so you only need it in one place. The other end comes from the booking's venue. Where neither fits, press **Postcodes** on the claim and type them. **Shift** on the sheet is typed on each claim: press **Shift** on the claim.
 
 Freelancers' invoices sent to project.invoices@ are read as they arrive, including any **expense lines** on them (train fares, mileage, parking and so on).

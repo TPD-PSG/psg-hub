@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-expense-drag-order",
+  "shippedAt": "2026-12-15T18:00:00Z",
+  "area": "quotes_crew",
+  "title": "Drag crew expenses into order",
+  "summary": "On Crew expenses, each claim has a ⠿ handle at the start. Drag it to put a job's claims in the order you want, or click the handle and use the up and down arrow keys. The order is saved for everyone, and the job's expenses sheet follows it. New claims go at the end."
+ },
+ {
   "key": "crew-expense-job-list",
   "shippedAt": "2026-12-15T17:00:00Z",
   "area": "quotes_crew",

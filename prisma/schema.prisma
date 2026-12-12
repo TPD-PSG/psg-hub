@@ -5479,6 +5479,7 @@ model EmailedInvoice {
 // approved ones make the client's expenses sheet for each Flex job number, recharged at 2.5%.
 model CrewExpense {
   id             Int             @id @default(autoincrement())
+  sortOrder      Int? // where it sits in its job's list and on the expenses sheet, dragged into order (12 Dec 2026)
   crewId         Int
   crew           Crew            @relation(fields: [crewId], references: [id], onDelete: Cascade)
   offerId        Int? // the booking it's for (crew send them from its link)

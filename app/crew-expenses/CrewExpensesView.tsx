@@ -2,7 +2,7 @@
 // Crew expenses (stage 2, 6 Dec 2026): what crew have sent from their booking links, grouped by job
 // number (the Flex number while Flex is in use, else the Hub's), for Crewing or Finance to approve,
 // query (crew see the question) or reject. Staff can add one for someone, e.g. from their invoice.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { downloadExpenseSheetPDF } from "@/lib/crewExpenseSheetPdf";
 
@@ -98,9 +98,7 @@ export default function CrewExpensesView({ addCrewId = null }: { addCrewId?: num
           <GroupActions g={g} pct={data.rates.rechargePct} onDone={load} />
           {isOpen(g) && <>
             {!g.project && <p className="px-4 pt-3 text-xs" style={muted}>Give these a job number (below, or the Flex job no. on the hire or crew job) so they can go on a sheet.</p>}
-            <ul className="divide-y" style={{ borderColor: "var(--psg-card-border)" }}>
-              {g.items.map(c => <ClaimRow key={c.id} c={c} onChanged={load} />)}
-            </ul>
+            <SortableClaims key={g.items.map(c => c.id).join(",")} items={g.items} onChanged={load} />
           </>}
           {!isOpen(g) && <div className="pb-3" />}
         </section>
@@ -136,7 +134,52 @@ function GroupActions({ g, pct, onDone }: { g: Group; pct: number; onDone: () =>
   );
 }
 
-function ClaimRow({ c, onChanged }: { c: Claim; onChanged: () => void }) {
+// Drag the claims into order (12 Dec 2026), by the ⠿ handle, or with the arrow keys on it. The order is
+// saved and used for the expenses sheet too.
+function SortableClaims({ items, onChanged }: { items: Claim[]; onChanged: () => void }) {
+  const [order, setOrderState] = useState(() => items.map(c => c.id));
+  const latest = useRef(order); // the order as it is right now, for the drop
+  const setOrder = (f: number[] | ((o: number[]) => number[])) => setOrderState(o => { const n = typeof f === "function" ? f(o) : f; latest.current = n; return n; });
+  const saved = useRef(false);
+  const [grab, setGrab] = useState<number | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [err, setErr] = useState("");
+  const byId = new Map(items.map(c => [c.id, c]));
+  const before = items.map(c => c.id).join(",");
+  async function save(next: number[]) {
+    if (next.join(",") === before) return;
+    setErr("");
+    const r = await fetch("/api/crew-expenses/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: next }) }).catch(() => null);
+    if (!r?.ok) { setErr((await r?.json().catch(() => null))?.error ?? "Couldn't save the order. Try again."); setOrder(items.map(c => c.id)); return; }
+    onChanged();
+  }
+  const moveTo = (list: number[], id: number, to: number) => { const n = list.filter(x => x !== id); n.splice(Math.max(0, Math.min(to, n.length)), 0, id); return n; };
+  return (
+    <>
+      {err && <p role="alert" className="px-4 pt-2 text-xs" style={{ color: "#f87171" }}>{err}</p>}
+      <ul className="divide-y" style={{ borderColor: "var(--psg-card-border)" }}>
+        {order.map((id, i) => { const c = byId.get(id); if (!c) return null; return (
+          <ClaimRow key={id} c={c} onChanged={onChanged} dragging={dragging === id}
+            li={{
+              draggable: grab === id,
+              onDragStart: e => { saved.current = false; setDragging(id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(id)); },
+              onDragOver: e => { if (dragging == null) return; e.preventDefault(); if (dragging !== id) setOrder(o => moveTo(o, dragging, o.indexOf(id))); },
+              // Dropped on a claim: it goes where that claim is
+              onDrop: e => { e.preventDefault(); const from = Number(e.dataTransfer.getData("text/plain")) || dragging; if (from == null) return;
+                const next = from === id ? latest.current : moveTo(latest.current, from, latest.current.indexOf(id)); setOrder(next); saved.current = true; setDragging(null); setGrab(null); void save(next); },
+              onDragEnd: () => { setDragging(null); setGrab(null); if (!saved.current) void save(latest.current); },
+            }}
+            handle={<button type="button" aria-label={`Move ${c.crew}'s ${c.kindLabel.toLowerCase()} (drag, or use the arrow keys)`} title="Drag to put in order"
+              onMouseDown={() => setGrab(id)} onMouseUp={() => setGrab(null)} onTouchStart={() => setGrab(id)}
+              onKeyDown={e => { if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return; e.preventDefault(); const next = moveTo(order, id, i + (e.key === "ArrowUp" ? -1 : 1)); setOrder(next); void save(next); }}
+              className="mr-2 cursor-grab select-none text-base leading-none align-middle" style={muted}>⠿</button>} />
+        ); })}
+      </ul>
+    </>
+  );
+}
+
+function ClaimRow({ c, onChanged, handle, li, dragging = false }: { c: Claim; onChanged: () => void; handle?: React.ReactNode; li?: React.LiHTMLAttributes<HTMLLIElement>; dragging?: boolean }) {
   const [mode, setMode] = useState<null | "queried" | "rejected" | "number" | "shift" | "postcodes">(null);
   const [pcs, setPcs] = useState({ from: "", to: "" });
   const [note, setNote] = useState("");
@@ -159,10 +202,10 @@ function ClaimRow({ c, onChanged }: { c: Claim; onChanged: () => void }) {
   }
 
   return (
-    <li className="px-4 py-2 space-y-1.5" style={{ borderColor: "var(--psg-card-border)" }}>
+    <li {...li} className="px-4 py-2 space-y-1.5" style={{ borderColor: "var(--psg-card-border)", opacity: dragging ? 0.4 : 1 }}>
       <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-white"><span className="font-semibold">{c.crew}</span> · {c.kindLabel}: {c.description.toLowerCase().startsWith(`${c.kindLabel.toLowerCase()}:`) ? c.description.slice(c.kindLabel.length + 1).trim() : c.description}</p>
+          <p className="text-sm text-white">{handle}<span className="font-semibold">{c.crew}</span> · {c.kindLabel}: {c.description.toLowerCase().startsWith(`${c.kindLabel.toLowerCase()}:`) ? c.description.slice(c.kindLabel.length + 1).trim() : c.description}</p>
           {/* One line of detail (11 Dec 2026, to take less room): route, shift, dates, rate, who added it, paid on, checked by */}
           <p className="text-xs" style={muted}>
             {[

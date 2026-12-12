@@ -52,7 +52,7 @@ export function expenseView(e: Row) {
   return {
     fromCode: e.kind === "mileage" ? placeCode(e.fromPlace, e.fromPostcode, ctx) : null, toCode: e.kind === "mileage" ? placeCode(e.toPlace, e.toPostcode, ctx) : null,
     fromPostcode: e.fromPostcode, toPostcode: e.toPostcode,
-    id: e.id, crewId: e.crewId, crew: e.crew.name, kind: e.kind, kindLabel: KIND_LABEL[e.kind as ExpenseKind] ?? e.kind,
+    id: e.id, sortOrder: e.sortOrder, crewId: e.crewId, crew: e.crew.name, kind: e.kind, kindLabel: KIND_LABEL[e.kind as ExpenseKind] ?? e.kind,
     description: e.description, shift: e.shift, date: e.date?.toISOString().slice(0, 10) ?? null,
     fromPlace: e.fromPlace, toPlace: e.toPlace, miles: e.miles, returnTrip: e.returnTrip, mileRate: e.mileRate, amount: e.amount,
     receipt: !!e.receiptName, receiptName: e.receiptName,
@@ -77,7 +77,9 @@ export function groupByProject(list: ExpenseView[], rechargePct: number) {
   for (const e of list) { const k = e.project ?? ""; groups.set(k, [...(groups.get(k) ?? []), e]); }
   return [...groups.entries()]
     .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : b.localeCompare(a, "en-GB", { numeric: true })))
-    .map(([project, items]) => {
+    // Dragged into order (12 Dec 2026): ordered claims first, in their order; the rest as they came
+    .map(([project, all]) => {
+      const items = all.map((e, i) => ({ e, i })).sort((a, b) => (a.e.sortOrder ?? 1e9) - (b.e.sortOrder ?? 1e9) || a.i - b.i).map(x => x.e);
       const approved = Math.round(items.filter(i => i.status === "approved").reduce((s, i) => s + i.amount, 0) * 100) / 100;
       const charged = Math.round(items.filter(i => i.status === "approved").reduce((s, i) => s + chargeOf(i), 0) * 100) / 100;
       return {

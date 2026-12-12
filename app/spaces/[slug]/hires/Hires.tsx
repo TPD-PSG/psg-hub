@@ -14,7 +14,7 @@ import { fmtDate } from "@/lib/format";
 import { MILE_RATE } from "@/lib/hireCosts";
 import { card, h2, muted, btnSolid, btnLine, input, label as lbl } from "@/lib/twsUi";
 import { RentalsHeader, Chip, api } from "@/components/rentals/shared";
-import { gbp, day, todayIso, addDays, HIRE_TONE, HIRE_LABEL, type RentalsData, type HireRow } from "@/components/rentals/format";
+import { gbp, day, todayIso, addDays, HIRE_TONE, hireLabel, type RentalsData, type HireRow } from "@/components/rentals/format";
 import { SOURCE_LABEL, needsPricing, pricingDue, pricingOverdue } from "@/lib/rentalsWebCore";
 import LineEditor from "@/components/rentals/LineEditor";
 import SectionsEditor, { blankSection, windowOf, marginText, kg, type SecForm, type SecLine, type ChargeForm, type HireWindow } from "@/components/rentals/SectionsEditor";
@@ -50,7 +50,7 @@ type Form = { id?: number; kind: Kind; status: string; title: string; clientId: 
   chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
   sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
-const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["pricing", "Needs pricing"], ["done", "Returned"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
+const FILTERS = [["live", "Coming up & out"], ["quote", "Quotes"], ["pricing", "Needs pricing"], ["done", "Returned / done"], ["cancelled", "Cancelled"], ["all", "All"]] as const;
 
 // A venue from Venues as the quote's "Venue / site" (8 Dec 2026): its name, then its full address a part
 // to a line (street, town, postcode, and the country when it isn't the UK), skipping any part the
@@ -358,7 +358,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                 <button type="button" onClick={() => open(h.id)} className="w-full text-left py-3 flex flex-col gap-1" style={{ borderBottom: "1px solid var(--tws-line)", background: form?.id === h.id ? "var(--tws-accent-light)" : undefined }}>
                   <span className="flex justify-between gap-2 items-center">
                     <span className="font-semibold min-w-0 truncate">{h.number} · {h.title}</span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 shrink-0" style={HIRE_TONE[h.status]}>{HIRE_LABEL[h.status]}</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 shrink-0" style={HIRE_TONE[h.status]}>{hireLabel(h)}</span>
                   </span>
                   <span className="text-xs" style={muted}>{h.kind === "crew" ? "Crew job · " : ""}{h.sections ? `Event · ${h.sections} section${h.sections === 1 ? "" : "s"} · ` : ""}{day(h.outDate)} – {day(h.returnDate)} · {h.kind === "crew" ? "" : `${h.items} item${h.items === 1 ? "" : "s"}`}{h.clientName ? ` · ${h.clientName}` : ""}{h.production ? ` · ${h.production.name}` : ""}{h.net ? ` · ${gbp(h.net)} + VAT` : ""}{h.invoice ? " · invoiced" : ""}</span>
                   {(h.source || pricingOverdue(h)) && <span className="flex gap-1.5 flex-wrap">
@@ -366,6 +366,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                     {h.source === "friday_email" && <span className="text-[11px] font-bold px-2 py-0.5" style={{ background: "var(--tws-accent-light)", color: "var(--tws-accent-ink)" }}>{SOURCE_LABEL.friday_email}</span>}
                     {pricingOverdue(h) && <span className="text-[11px] font-bold px-2 py-0.5" style={{ background: "var(--tws-bad-bg, #fee2e2)", color: "var(--tws-bad-ink)" }}>Overdue: price it (due {fmtDate(pricingDue(h.requestedAt!).toISOString())})</span>}
                   </span>}
+                  {h.kind === "crew" && h.status === "returned" && !h.invoiceFlagged && !h.invoice && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>Done: flag it ready to invoice</span>}
                   {(h.status === "quote" && (h.acceptedAt || h.requestedAt)) && <span className="text-[11px] font-bold self-start px-2 py-0.5" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>{h.acceptedAt ? `Accepted by ${h.acceptedBy ?? "the client"}${h.acceptedVersion ? ` (v${h.acceptedVersion})` : ""}: confirm it` : "Requested by the client: price it"}</span>}
                 </button>
               </li>
@@ -378,7 +379,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
             <button type="button" className="self-start text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }} onClick={() => setForm(null)}>← All hires</button>
             <div className="flex justify-between items-start gap-3 flex-wrap">
               <h2 style={h2}>{form.id ? (data.hires.find(h => h.id === form.id)?.number ?? "Hire") + " · " + form.title : form.kind === "crew" ? "New crew job quote" : form.sections.length ? "New event quote" : "New hire"}</h2>
-              {form.id && <span className="text-[11px] font-bold px-2 py-1" style={HIRE_TONE[form.status]}>{HIRE_LABEL[form.status]}</span>}
+              {form.id && <span className="text-[11px] font-bold px-2 py-1" style={HIRE_TONE[form.status]}>{hireLabel(form)}</span>}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2"><label style={lbl} htmlFor="h-title">{form.kind === "crew" ? "Name of the job" : "Name of the hire"}</label><input id="h-title" style={input} required maxLength={160} {...set("title")} placeholder={form.kind === "crew" ? "e.g. Wembley crew load in" : form.sections.length ? "e.g. Awards dinner, Birmingham ICC" : "e.g. Lighting for the Lowry gala"} /></div>
@@ -605,6 +606,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               </div>
             )}
 
+            {form.kind === "crew" && form.status === "returned" && full && !full.invoice && !full.financeFlags?.length && <p role="status" className="px-3 py-2 text-sm" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>This job is done. Check its charges and crew expenses, then press <strong>Flag ready to invoice</strong> above so Finance invoice it.</p>}
             {(() => { const g = gapsOf(full?.crewPlans?.[0]?.quoteGaps); return g.length ? <p role="status" className="px-3 py-2 text-sm" style={{ background: "var(--tws-warn-bg)", color: "var(--tws-warn-ink)" }}>The crew booking still has people on {g.map(x => `${x.role}${x.date ? ` on ${fmtDate(x.date)}` : ""}`).join(", ")}, which this quote no longer has. Release them on the booking, or put {g.length === 1 ? "it" : "them"} back here.</p> : null; })()}
             {dup && (
               <div className="flex gap-2 items-end flex-wrap p-3" style={{ background: "var(--tws-tint)" }} aria-label="Duplicate">
@@ -635,8 +637,9 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
             <div className="flex gap-2 flex-wrap items-center">
               {!closed && <button type="submit" disabled={busy} style={btnLine}>{form.id ? "Save" : "Save as quote"}</button>}
               {form.status === "quote" && <button type="button" disabled={busy || (!form.lines.length && !form.charges.some(c => c.crew))} style={btnSolid} onClick={confirmNew}>{form.kind === "crew" ? "Confirm job" : "Confirm hire"}</button>}
-              {form.status === "confirmed" && <button type="button" disabled={busy} style={btnSolid} onClick={() => setStatus("out")}>Mark as out</button>}
-              {form.status === "out" && <button type="button" disabled={busy} style={btnSolid} onClick={() => setStatus("returned", "Mark everything on this hire as back in?")}>Mark as returned</button>}
+              {form.status === "confirmed" && (form.kind !== "crew" || form.lines.length > 0) && <button type="button" disabled={busy} style={btnSolid} onClick={() => setStatus("out")}>Mark as out</button>}
+              {["confirmed", "out"].includes(form.status) && form.kind === "crew" && !form.lines.length && <span className="text-sm" style={muted}>{form.status === "confirmed" ? "Goes to Out on its first day" : "Goes to Done after its last day"} by itself.</span>}
+              {form.status === "out" && (form.kind !== "crew" || form.lines.length > 0) && <button type="button" disabled={busy} style={btnSolid} onClick={() => setStatus("returned", "Mark everything on this hire as back in?")}>Mark as returned</button>}
               {form.id && ["confirmed", "out"].includes(form.status) && <button type="button" disabled={busy} className="text-sm font-semibold px-2" style={{ color: "var(--tws-bad-ink)" }} onClick={() => setStatus("cancelled", form.kind === "crew" ? "Cancel this crew job?" : "Cancel this hire? Its kit is freed up for other hires.")}>{form.kind === "crew" ? "Cancel job" : "Cancel hire"}</button>}
               {form.id && closed && <button type="button" disabled={busy} style={btnLine} onClick={() => setStatus("quote", "Reopen this hire as a quote? It stops holding kit until it's confirmed again.")}>Reopen as quote</button>}
               {form.id && ["quote", "cancelled"].includes(form.status) && <button type="button" disabled={busy} className="text-sm font-semibold px-2" style={{ color: "var(--tws-bad-ink)" }} onClick={remove}>Delete</button>}

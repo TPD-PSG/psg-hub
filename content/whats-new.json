@@ -1,5 +1,12 @@
 [
  {
+  "key": "crew-jobs-move-by-date",
+  "shippedAt": "2026-12-15T14:00:00Z",
+  "area": "quotes_crew",
+  "title": "Crew jobs go Out and Done by themselves, then ask to be invoiced",
+  "summary": "Crew-only jobs no longer need Mark as out or Mark as returned. A confirmed crew job goes to Out on its first day and to Done after its last day, on its own. When it's Done, whoever made the quote gets a notification to check it and press Flag ready to invoice, and the Hires list shows it with Done: flag it ready to invoice until it's flagged. Jobs already over are moved along the same way. Hires with kit are still marked out and back by hand."
+ },
+ {
   "key": "crew-expenses-fold-jobs",
   "shippedAt": "2026-12-15T13:00:00Z",
   "area": "quotes_crew",

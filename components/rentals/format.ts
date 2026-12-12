@@ -16,6 +16,7 @@ export type HireRow = {
   net?: number; invoice?: { id: number; status: string } | null; clientId?: number | null; requestedAt?: string | null; acceptedAt?: string | null; acceptedBy?: string | null; acceptedVersion?: number | null;
   sections?: number; // an event quote's number of sections
   kind?: string; // hire (kit, and crew) | crew: a crew-only job (8 Dec 2026)
+  invoiceFlagged?: boolean; // flagged ready to invoice (12 Dec 2026)
   source?: string | null; quoteSentAt?: string | null; quoteToken?: string | null; contactPhone?: string | null; offersOptIn?: boolean; // from the website (11 Dec 2026)
 };
 export type RentalsData = { space: SpaceTheme; isAdmin: boolean; products: Product[]; packages: Pkg[]; hires: HireRow[]; productions: { id: number; name: string }[]; clients?: { id: number; name: string; billingEmail: string | null; billingAddress?: string | null; address?: string | null }[] };
@@ -34,4 +35,6 @@ export const HIRE_TONE: Record<string, React.CSSProperties> = {
   cancelled: { background: "transparent", color: "var(--tws-muted)", textDecoration: "line-through", border: "1px solid var(--tws-line)" },
 };
 export const HIRE_LABEL: Record<string, string> = { quote: "Quote (pencilled)", confirmed: "Confirmed", out: "Out", returned: "Returned", cancelled: "Cancelled" };
+/** A crew-only job that's over is Done, not Returned: no kit came back (12 Dec 2026). */
+export const hireLabel = (h: { status: string; kind?: string | null }) => (h.kind === "crew" && h.status === "returned" ? "Done" : HIRE_LABEL[h.status] ?? h.status);
 

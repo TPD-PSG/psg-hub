@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     prisma.rentalPackage.findMany({ where: { entityId: space.id, archived: false }, include: { items: { include: { product: { select: { id: true, name: true } } } } }, orderBy: { name: "asc" } }),
     prisma.rentalHire.findMany({
       where: { entityId: space.id, OR: [{ status: { in: ["quote", "confirmed", "out"] } }, { returnDate: { gte: new Date(now.getTime() - 30 * 86_400_000) } }] },
-      include: { lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true, rateBasis: true } }, charges: { select: { quantity: true, unitPrice: true, sectionId: true } }, sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true } }, production: { select: { id: true, name: true } }, invoice: { select: { id: true, status: true } } },
+      include: { lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true, rateBasis: true } }, charges: { select: { quantity: true, unitPrice: true, sectionId: true } }, sections: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true } }, production: { select: { id: true, name: true } }, invoice: { select: { id: true, status: true } }, financeFlags: { where: { kind: "invoice" }, select: { id: true } } },
       orderBy: { outDate: "asc" }, take: 300,
     }),
     prisma.production.findMany({ where: { archived: false }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -42,7 +42,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       return { ...rest, accessories: accessories.map(x => ({ productId: x.accessoryId, quantity: x.quantity })), units: { total, available: owned.get(p.id) ?? 0, repair: c.repair ?? 0, lost: c.lost ?? 0, retired: c.retired ?? 0 }, outToday: heldToday.get(p.id) ?? 0 };
     }),
     packages,
-    hires: hires.map(({ lines, charges, sections, ...h }) => ({ ...h, items: lines.reduce((a, l) => a + l.quantity, 0), sections: sections.length, net: hireTotals({ ...h, lines, charges, sections }).net })),
+    hires: hires.map(({ lines, charges, sections, financeFlags, ...h }) => ({ ...h, invoiceFlagged: financeFlags.length > 0, items: lines.reduce((a, l) => a + l.quantity, 0), sections: sections.length, net: hireTotals({ ...h, lines, charges, sections }).net })),
     productions, clients,
   });
 }

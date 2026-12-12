@@ -5,6 +5,7 @@ import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
 import { saveVersion } from "@/lib/rentalQuoteVersions";
 import { crewLinesToJobs } from "@/lib/crewOffers";
 import { bookingForHire, cancelBookingsForHire, syncBookingsFromHire } from "@/lib/crewPlans";
+import { runCrewJobStatuses } from "@/lib/crewJobStatus";
 import { hireFields, HIRE_INCLUDE, shortFor, holdsKit, hireOut, sectionsFor, datedFor, writeContents } from "@/lib/rentalHires";
 
 const load = (id: number) => prisma.rentalHire.findUnique({ where: { id }, select: { id: true, entityId: true, status: true, outDate: true, returnDate: true } });
@@ -58,6 +59,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     bookingId = r?.id ?? null; bookingConfirmed = !!r?.confirmed;
   } else if (status === "cancelled" && h.status !== "cancelled") await cancelBookingsForHire(h.id, a.user.userId);
   else if (status !== "cancelled") await syncBookingsFromHire(h.id, a.user.userId).catch(() => null); // the booking follows the quote
+  // A crew job confirmed on or after its first day goes straight to Out (or Returned once it's over) (12 Dec 2026)
+  if (holdsKit(status)) await runCrewJobStatuses({ hireId: h.id }).catch(() => null);
   if (b.quoteSent === true) await saveVersion(h.id, a.user.userId, { sent: true }); // marked as sent: kept as a quote version
   // A cancelled hire isn't invoiced or paid: its open Finance flags are withdrawn (done ones stay)
   if (status === "cancelled" && h.status !== "cancelled") await prisma.financeFlag.deleteMany({ where: { hireId: h.id, status: "open" } });

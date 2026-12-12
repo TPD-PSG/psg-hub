@@ -17,6 +17,12 @@ export async function register() {
     .catch(e => console.error("[storage deposits]", e instanceof Error ? e.message : e));
   setTimeout(storageCheck, 120e3);
   setInterval(storageCheck, 3600e3);
+  // Crew jobs (12 Dec 2026): once an hour, confirmed crew-only jobs go Out on their first day and Returned after their last
+  const crewJobs = () => import("./lib/crewJobStatus").then(m => m.runCrewJobStatuses())
+    .then(r => { if (r.out || r.returned) console.log(`[crew jobs] ${r.out} out, ${r.returned} returned`); })
+    .catch(e => console.error("[crew jobs]", e instanceof Error ? e.message : e));
+  setTimeout(crewJobs, 140e3);
+  setInterval(crewJobs, 3600e3);
   // Recruitment stage 5 (10 Dec 2026): once an hour, new starters whose start date has come become staff records
   const starters = () => import("./lib/recruitmentOffers").then(m => m.runStarters())
     .then(r => { if (r.made) console.log(`[recruitment] ${r.made} new starter(s) made staff records`); })

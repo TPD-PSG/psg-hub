@@ -52,6 +52,7 @@ export const NOTIFY_KINDS = [
   { key: "weekly_digest", label: "Monday round-up of your shows' week", area: "Productions", audience: "staff", needs: { module: "productions" } },
   { key: "crew_offer_answered", label: "Crew answer an offer", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "crew_expense_sent", label: "Crew send an expense for a job you set up", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
+  { key: "crew_job_done", label: "A crew job you set up is done: flag it ready to invoice", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "rental_request", label: "A client asks for a quote or accepts a hire", area: "Rentals & crew", audience: "staff", needs: { space: "rentals" } },
   { key: "crew_signup", label: "Someone signs up to join the crew list", area: "Rentals & crew", audience: "staff", needs: { module: "crew" } },
   { key: "crew_insurance", label: "Crew add their own insurance", area: "Rentals & crew", audience: "staff", needs: { module: "crew" } },

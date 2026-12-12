@@ -2,7 +2,7 @@
 // out now, open quotes, and kit in repair.
 import Link from "next/link";
 import { card, h2, muted, btnSolid, btnLine, caps } from "@/lib/twsUi";
-import { day, HIRE_TONE, HIRE_LABEL, type RentalsData, type HireRow } from "@/components/rentals/format";
+import { day, HIRE_TONE, hireLabel, type RentalsData, type HireRow } from "@/components/rentals/format";
 
 const DAY = 86_400_000;
 
@@ -29,7 +29,7 @@ export default function RentalsHome({ data, firstName }: { data: RentalsData; fi
       <li key={h.id} style={{ borderBottom: "1px solid var(--tws-line)" }}>
         <Link href={`${base}/hires?hire=${h.id}`} className="py-2.5 flex justify-between gap-3 items-center" style={{ color: "var(--tws-ink)" }}>
           <span className="min-w-0"><span className="font-semibold block truncate">{h.number} · {h.title}</span><span className="text-xs" style={muted}>{when(h)}{h.clientName ? ` · ${h.clientName}` : ""}</span></span>
-          <span className="text-[11px] font-bold px-2 py-0.5 shrink-0" style={HIRE_TONE[h.status]}>{HIRE_LABEL[h.status]}</span>
+          <span className="text-[11px] font-bold px-2 py-0.5 shrink-0" style={HIRE_TONE[h.status]}>{hireLabel(h)}</span>
         </Link>
       </li>))}</ul>
   );

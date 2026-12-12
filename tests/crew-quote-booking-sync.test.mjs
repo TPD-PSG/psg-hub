@@ -70,6 +70,19 @@ export default () => run("crew-quote-booking-sync", async ({ db, users, login, r
     await db.crewPlanPick.deleteMany({ where: { planId: bookingId } });
     r = await send(`/api/rentals/hires/${hire.id}`, "PATCH", { status: "cancelled" });
     ok(r.ok && (await db.crewPlan.findUnique({ where: { id: bookingId } }))?.status === "cancelled", "cancelling the job cancels its booking");
+
+    // Crew jobs move along by date (12 Dec 2026): nobody marks them out or back
+    const iso = n => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const job = async (from, to) => {
+      const j = await json(await send(`${S}/hires`, "POST", { title: `ZZ Sync dated ${tag}`, kind: "crew", outDate: from, returnDate: to, charges: [line(from)] }));
+      return (await json(await send(`/api/rentals/hires/${j.id}`, "PATCH", { status: "confirmed" }))).status;
+    };
+    ok(await job(iso(0), iso(1)) === "out", "a crew job confirmed on its first day goes straight to Out");
+    ok(await job(iso(-5), iso(-3)) === "returned", "…one whose last day has passed is Done (returned)");
+    ok((await db.notification.count({ where: { userId: admin.id, kind: "crew_job_done", title: { contains: `ZZ Sync dated ${tag}` } } })) === 1, "…and whoever set it up is asked to flag it ready to invoice");
+    const list = await json(await a(`/api/spaces/${ent.slug}/rentals`));
+    ok(list.hires?.some(x => x.title === `ZZ Sync dated ${tag}` && x.status === "returned" && x.invoiceFlagged === false), "the hires list knows it isn't flagged yet");
+    ok(await job(iso(10), iso(11)) === "confirmed", "…and one still to come stays Confirmed");
   } finally {
     if (made.entity) {
       const plans = (await db.crewPlan.findMany({ where: { hire: { entityId: made.entity } }, select: { id: true } })).map(p => p.id);
@@ -80,6 +93,7 @@ export default () => run("crew-quote-booking-sync", async ({ db, users, login, r
       await db.crewJob.deleteMany({ where: { hire: { entityId: made.entity } } }).catch(() => {});
       await db.rentalHire.deleteMany({ where: { entityId: made.entity } }).catch(() => {});
       await db.entity.deleteMany({ where: { id: made.entity } }).catch(() => {});
+      await db.notification.deleteMany({ where: { kind: "crew_job_done", title: { contains: `ZZ Sync dated ${tag}` } } }).catch(() => {});
     }
     if (made.crew) await db.crew.deleteMany({ where: { id: made.crew } }).catch(() => {});
   }

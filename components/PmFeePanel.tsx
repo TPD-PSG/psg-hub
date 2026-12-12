@@ -13,7 +13,8 @@ import { stagePreset } from "@/lib/pmBillingCore";
 
 type Inv = { id: number; number: string | null; status: string; sentAt: string | null; paidAt: string | null } | null;
 type Stage = { id: number; label: string; amount: number; dueDate: string | null; invoicedAt: string | null; paidAt: string | null; milestone: string | null; milestoneLabel: string | null; offsetDays: number; invoice: Inv };
-type Fee = { pmFee: number | null; retainerWeekly: number | null; stages: Stage[]; deal: { id: number; title: string } | null; canEdit: boolean; milestones: { key: string; label: string; date: string | null }[] };
+type Fee = { pmFee: number | null; retainerWeekly: number | null; stages: Stage[]; deal: { id: number; title: string } | null; canEdit: boolean; milestones: { key: string; label: string; date: string | null }[]; contract: { name: string; at: string | null } | null; readOn: boolean };
+type Proposal = { pmFee: number | null; retainerWeekly: number | null; stages: { label: string; amount: number; milestone: string | null; offsetDays: number; dueDate: string | null; trigger: string | null }[]; warnings: string[] };
 type Row = { id?: number; label: string; amount: string; when: string; offsetDays: string; dueDate: string; invoicedAt: string; paidAt: string; locked: boolean };
 
 const inp = "w-full rounded px-2 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -30,6 +31,9 @@ export default function PmFeePanel({ productionId, onSaved }: { productionId: nu
   const [failed, setFailed] = useState(false);
   const [edit, setEdit] = useState<{ pmFee: string; retainer: string; rows: Row[] } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [reading, setReading] = useState(false);
+  // What the Hub read from the contract, shown above the editor until saved (12 Dec 2026)
+  const [read, setRead] = useState<{ warnings: string[]; notes: string | null; error: string | null } | null>(null);
 
   useEffect(() => {
     fetch(`/api/productions/${productionId}/fee`)
@@ -58,6 +62,35 @@ export default function PmFeePanel({ productionId, onSaved }: { productionId: nu
     setEdit({ ...edit, rows: stagePreset(kind, Number(edit.pmFee) || 0).map(s => blank(s.label, String(s.amount), s.milestone ?? "")) });
   }
 
+  // Upload the PM contract: it's kept with the fee and read into the editor for Finance to check
+  async function upload(file: File) {
+    setReading(true);
+    const form = new FormData();
+    form.append("file", file);
+    let r: Response;
+    try { r = await fetch(`/api/productions/${productionId}/fee/contract`, { method: "POST", body: form }); }
+    catch { setReading(false); return alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    setReading(false);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return alertDialog(j.error ?? "Couldn't upload the contract");
+    setFee(f => f && { ...f, contract: j.contract });
+    const p = j.proposal as Proposal | undefined;
+    const base = edit ?? { pmFee: fee!.pmFee != null ? String(fee!.pmFee) : "", retainer: fee!.retainerWeekly != null ? String(fee!.retainerWeekly) : "", rows: fee!.stages.map(toRow) };
+    if (p) {
+      // Stages already invoiced stay; the rest are replaced by what the contract says
+      const locked = base.rows.filter(x => x.locked);
+      setEdit({
+        pmFee: p.pmFee != null ? String(p.pmFee) : base.pmFee,
+        retainer: p.retainerWeekly != null ? String(p.retainerWeekly) : base.retainer,
+        rows: [...locked, ...p.stages.map(x => ({ ...blank(x.label, String(x.amount), x.milestone ?? ""), offsetDays: x.offsetDays ? String(x.offsetDays) : "", dueDate: x.dueDate ?? "" }))],
+      });
+      setRead({ warnings: [...(locked.length ? ["Stages already invoiced are kept as they are"] : []), ...p.warnings], notes: j.notes ?? null, error: null });
+    } else {
+      setEdit(base);
+      setRead({ warnings: [], notes: null, error: j.readError ?? null });
+    }
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!edit) return;
@@ -77,6 +110,7 @@ export default function PmFeePanel({ productionId, onSaved }: { productionId: nu
     if (!res.ok) return alertDialog(body.error ?? "Couldn't save the fee");
     setFee(body);
     setEdit(null);
+    setRead(null);
     onSaved?.();
   }
 
@@ -98,6 +132,20 @@ export default function PmFeePanel({ productionId, onSaved }: { productionId: nu
           </button>
         )}
       </div>
+
+      {(fee.contract || fee.canEdit) && (
+        <div className="flex flex-wrap items-center gap-3 text-xs" style={muted}>
+          {fee.contract
+            ? <span>PM contract: <a href={`/api/productions/${productionId}/fee/contract`} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">{fee.contract.name}</a>{fee.contract.at ? ` · uploaded ${fmtDate(fee.contract.at)}` : ""}</span>
+            : <span>No PM contract uploaded yet.</span>}
+          {fee.canEdit && (
+            <label className={`border px-3 py-1.5 rounded hover:bg-white/5 ${reading ? "opacity-50" : "cursor-pointer"}`} style={{ borderColor: "var(--psg-card-border)" }}>
+              {reading ? (fee.readOn ? "Reading the contract…" : "Uploading…") : fee.contract ? "Upload a new contract" : fee.readOn ? "Upload the contract (the Hub reads it)" : "Upload the contract"}
+              <input type="file" accept=".pdf,.doc,.docx,.txt,image/*" className="sr-only" disabled={reading} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
+            </label>
+          )}
+        </div>
+      )}
 
       {!edit && !empty && (
         <>
@@ -139,6 +187,15 @@ export default function PmFeePanel({ productionId, onSaved }: { productionId: nu
 
       {edit && (
         <form onSubmit={save} className="space-y-3">
+          {read && (
+            <div role="status" className="rounded border px-3 py-2 text-xs space-y-1" style={{ borderColor: "#a16207", backgroundColor: "rgba(161,98,7,0.12)", color: "#fde68a" }}>
+              {read.error
+                ? <p>{read.error} The contract is saved; type the fee and stages in below.</p>
+                : <p><b>Read from the contract.</b> Check every amount and date against it before saving: nothing is saved until you press Save.</p>}
+              {read.warnings.map(w => <p key={w}>• {w}</p>)}
+              {read.notes && <p>Also in the contract: {read.notes}</p>}
+            </div>
+          )}
           <div className="flex gap-3 items-end flex-wrap">
             <div>
               <label htmlFor={`pmfee-amount-${productionId}`} className="block text-xs mb-1" style={muted}>PM fee (£)</label>
@@ -194,7 +251,7 @@ export default function PmFeePanel({ productionId, onSaved }: { productionId: nu
           <p className="text-xs" style={muted}>Leave Invoiced and Paid blank: Finance make the invoices from Finance › Production Management and they fill in by themselves. Use them only for a stage invoiced outside the Hub.</p>
           <div className="flex gap-2">
             <button type="submit" disabled={saving} className="text-white px-4 py-1.5 rounded text-sm font-medium hover:opacity-90 disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{saving ? "Saving…" : "Save"}</button>
-            <button type="button" onClick={() => setEdit(null)} className="border px-4 py-1.5 rounded text-sm hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
+            <button type="button" onClick={() => { setEdit(null); setRead(null); }} className="border px-4 py-1.5 rounded text-sm hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>
           </div>
         </form>
       )}

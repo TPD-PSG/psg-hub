@@ -260,6 +260,12 @@ model Production {
   feeStages               FeeStage[]
   // A weekly PM retainer for each playing week, billed monthly (12 Dec 2026); only some shows have one
   retainerWeekly          Float?
+  // The PM contract (12 Dec 2026), kept with the fee (not in documents, which clients can open); read by AI
+  pmContractName          String?
+  pmContractMime          String?
+  pmContractKey           String?
+  pmContractData          String?
+  pmContractAt            DateTime?
   retainerBills           RetainerBill[]
   retainerWeeks           RetainerWeek[]
   fromOpportunity         Opportunity?             @relation("OpportunityProduction")
@@ -2052,6 +2058,10 @@ model Projection {
   startBalances String          @default("{}")
   startSource   String?
   associated    Int?
+  // stage 4 (13 Dec 2026): staff plan rates for the year ({niRate, niThreshold, pensionRate, ea}; {} = the
+  // defaults 15% over £5,000, 3.5%, £10,500) and whether this company claims the Employment Allowance
+  staffRates    String          @default("{}")
+  eaClaim       Boolean         @default(true)
   versions  ProjectionVersion[]
 
   @@unique([entityId, yearEnd])

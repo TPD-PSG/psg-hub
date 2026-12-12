@@ -1,5 +1,12 @@
 [
  {
+  "key": "pm-contract-read",
+  "shippedAt": "2026-12-16T21:00:00Z",
+  "area": "business",
+  "title": "PM fees: upload the contract and the Hub reads it",
+  "summary": "On a show's PM fee (its Budget tab, or Set up the fee in Finance › Production Management), Finance can now upload the production management contract. The Hub keeps it with the fee, where only PSG staff can open it (it isn't put in the show's documents), and reads it: the fee, each payment and what it's payable on (signing, fit-up, first preview, opening…, with days before or after), and any retainer per playing week. These fill in the fee editor with a note of anything to check. Nothing is saved until you've checked it and pressed Save."
+ },
+ {
   "key": "projections-pl-balance-sheet",
   "shippedAt": "2026-12-13T09:00:00Z",
   "area": "business",

@@ -47,6 +47,8 @@ Under **Budget Reallocation**, click **+ New Request**. Choose **Reallocation**,
 
 PSG's fee for managing the show, and any weekly retainer. PSG staff can see it; **Finance** set it up and invoice it (from **Finance → Production Management**).
 
+**The PM contract:** Finance press **Upload the contract**. The Hub keeps it with the fee (PSG staff only: it isn't put in the show's documents, which clients and freelancers can open) and reads it: the fee, each payment with what triggers it, and any weekly retainer. These fill in the fee editor with a yellow note listing anything to check, such as a payment with no date or stages that don't add up. Nothing is saved until Finance check it and press **Save**. If the Hub can't read it, type the stages in.
+
 Finance click **+ Add PM fee** (or **Edit**) and enter the fee. **One payment** makes a single stage for the whole fee; **Split 30/40/30** makes a deposit, fit-up and opening. Each stage is **Payable** on a date or on a milestone of the show (fit-up, first preview, opening night, get-out…), with days before or after if the contract says so. A stage on a milestone takes the show's date and moves when the date moves. If the show has no date for it yet, type one; it follows the show once there is one. Add the **Retainer per playing week** if the show has one.
 
 The panel shows what is paid, invoiced and still to invoice. Once Finance have made a stage's invoice, its status comes from the invoice, and its amount can only be changed on the invoice.

@@ -128,3 +128,37 @@ export function stagePreset(kind: "one" | "three", total: number): { label: stri
 
 export const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 export const weekName = (w: string) => new Date(`${w}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+// ── Reading the PM contract (12 Dec 2026) ──
+// What the AI gives back, and how it becomes the fee editor's stages for Finance to check.
+export type ContractStage = { label: string; amount: number | null; percent: number | null; milestone: string | null; offsetDays: number | null; date: string | null; trigger: string | null };
+export type ContractAnswer = { pmFee: number | null; currency: string | null; stages: ContractStage[]; retainerWeekly: number | null; notes: string | null };
+export type Proposal = { pmFee: number | null; retainerWeekly: number | null; stages: { label: string; amount: number; milestone: string | null; offsetDays: number; dueDate: string | null; trigger: string | null }[]; warnings: string[] };
+
+const money = (n: unknown) => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null);
+
+/** The contract's fee and stages as editor rows: percentages become amounts, a milestone the Hub doesn't know
+ *  is dropped (the stage keeps its typed date), and anything to check is listed in warnings. */
+export function proposalFrom(a: ContractAnswer): Proposal {
+  const warnings: string[] = [];
+  if (a.currency && a.currency.toUpperCase() !== "GBP") warnings.push(`The contract is in ${a.currency.toUpperCase()}: the Hub's PM fees are in pounds, so check the amounts`);
+  const fee = money(a.pmFee);
+  const stages: Proposal["stages"] = [];
+  for (const s of a.stages ?? []) {
+    let amount = money(s.amount);
+    if (amount == null && typeof s.percent === "number" && fee != null) amount = Math.round(fee * s.percent) / 100;
+    if (amount == null) { warnings.push(`"${s.label}": no amount found, so it's left out`); continue; }
+    const known = s.milestone && MILESTONES.some(m => m.key === s.milestone) ? s.milestone : null;
+    const date = s.date && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? s.date : null;
+    const offset = Math.max(-365, Math.min(365, Math.round(s.offsetDays ?? 0)));
+    if (!known && !date) warnings.push(`"${s.label}": choose when it's payable${s.trigger ? ` (the contract says: ${s.trigger})` : ""}`);
+    stages.push({ label: (s.label || "Stage").slice(0, 60), amount, milestone: known, offsetDays: known ? offset : 0, dueDate: date, trigger: s.trigger });
+  }
+  const total = stages.reduce((t, s) => t + s.amount, 0);
+  if (fee != null && stages.length && Math.abs(total - fee) > 0.5) warnings.push(`The stages add up to £${total.toFixed(2)}, not the fee of £${fee.toFixed(2)}`);
+  if (fee != null && !stages.length) {
+    stages.push({ label: "Production management fee", amount: fee, milestone: null, offsetDays: 0, dueDate: null, trigger: null });
+    warnings.push("The contract gives one fee with no stages: choose when it's payable");
+  }
+  return { pmFee: fee ?? (stages.length ? Math.round(total * 100) / 100 : null), retainerWeekly: money(a.retainerWeekly) || null, stages, warnings };
+}

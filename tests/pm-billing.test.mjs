@@ -1,6 +1,6 @@
 import crypto from "crypto";
-import { run } from "./lib.mjs";
-import { mondayOf, playingDays, retainerMonths, retainerWeeks, stageDue, stagePreset } from "../lib/pmBillingCore.ts";
+import { run, BASE } from "./lib.mjs";
+import { mondayOf, playingDays, proposalFrom, retainerMonths, retainerWeeks, stageDue, stagePreset } from "../lib/pmBillingCore.ts";
 
 // PM fee and retainer billing (12 Dec 2026): stages payable on a production milestone, a one-off payment,
 // Finance › Production Management making the draft invoices (a show's stages together, a retainer a month
@@ -30,6 +30,20 @@ export default () => run("pm-billing", async ({ db, users, login, results }) => 
   const tour = playingDays({ isTour: true, startDate: null, endDate: null, keyDates: [], schedule: null, overrides: [], tourStops: [{ performanceStart: "2026-11-03", performanceEnd: "2026-11-07" }, { performanceStart: "2026-11-17", performanceEnd: "2026-11-21" }] });
   const tw = retainerWeeks(tour, []);
   ok(tw.length === 3 && tw[1].performances === 0 && !tw[1].charge && tw[0].charge && tw[2].charge, "on a tour, each venue's week is charged and the travel week between isn't");
+
+  // Reading the contract: what the AI finds becomes stages for Finance to check
+  let pr = proposalFrom({ pmFee: 40000, currency: "GBP", retainerWeekly: 600, notes: null, stages: [
+    { label: "On signing", amount: null, percent: 25, milestone: null, offsetDays: null, date: "2027-01-05", trigger: "on signature" },
+    { label: "Fit-up", amount: null, percent: 50, milestone: "fit_up", offsetDays: -7, date: null, trigger: "one week before fit-up" },
+    { label: "Opening", amount: 10000, percent: null, milestone: "opening_gala", offsetDays: null, date: null, trigger: "on the gala opening" },
+  ] });
+  ok(pr.stages.map(x => x.amount).join() === "10000,20000,10000" && pr.retainerWeekly === 600, "percentages become amounts, and the retainer comes through");
+  ok(pr.stages[1].milestone === "fit_up" && pr.stages[1].offsetDays === -7 && pr.stages[0].dueDate === "2027-01-05", "milestones, days before and fixed dates are kept");
+  ok(pr.stages[2].milestone === null && pr.warnings.some(w => w.includes("Opening") && w.includes("gala")), "a milestone the Hub doesn't know is dropped, with the contract's words to choose from");
+  pr = proposalFrom({ pmFee: 15000, currency: "EUR", retainerWeekly: null, notes: null, stages: [] });
+  ok(pr.stages.length === 1 && pr.stages[0].amount === 15000 && pr.warnings.some(w => w.includes("EUR")) && pr.warnings.some(w => w.includes("one fee")), "a one-off fee becomes one stage; another currency is flagged");
+  pr = proposalFrom({ pmFee: 10000, currency: "GBP", retainerWeekly: null, notes: null, stages: [{ label: "A", amount: 3000, percent: null, milestone: "preview", offsetDays: 0, date: null, trigger: null }] });
+  ok(pr.warnings.some(w => w.includes("add up")), "stages that don't add up to the fee are flagged");
 
   // Through the Hub
   const [free, , member, admin] = users;
@@ -96,6 +110,20 @@ export default () => run("pm-billing", async ({ db, users, login, results }) => 
     await db.companyInvoice.delete({ where: { id: rinv.id } });
     show = (await json(await a("/api/finance/pm-billing"))).shows.find(s => s.id === pid);
     ok(show.months.some(x => x.month === "2026-10"), "deleting the draft puts the month back to bill");
+    // The PM contract: Finance upload it, kept with the fee (not in documents), PSG staff only
+    const up = (who, name, type, body) => { const fd = new FormData(); fd.append("file", new Blob([body], { type }), name); fd.append("read", "0"); return fetch(`${BASE}/api/productions/${pid}/fee/contract`, { method: "POST", body: fd, headers: { cookie: who.cookie } }); };
+    ok((await up(m, "contract.txt", "text/plain", "PM fee £30,000")).status === 403, "only Finance upload the contract");
+    ok((await up(a, "contract.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "x")).status === 400, "a spreadsheet isn't a contract");
+    r = await up(a, `ZZ contract ${tag}.txt`, "text/plain", "PM fee £30,000 payable 30/40/30");
+    ok(r.status === 200 && (await json(r)).contract?.name?.includes(tag), "Finance upload the contract");
+    ok((await db.productionDocument.count({ where: { productionId: pid } })) === 0, "it isn't put in the production's documents");
+    r = await a(`/api/productions/${pid}/fee/contract`);
+    ok(r.status === 200 && (await r.text()).includes("30/40/30") && r.headers.get("content-disposition")?.startsWith("attachment"), "PSG staff open it (a text file downloads)");
+    ok((await f(`/api/productions/${pid}/fee/contract`)).status === 403, "a freelancer can't open it");
+    fee = await json(await a(`/api/productions/${pid}/fee`));
+    ok(fee.contract?.name?.includes(tag), "the fee shows the contract");
+    ok((await a(`/api/productions/${pid}/fee/contract`, { method: "DELETE" })).status === 200 && (await a(`/api/productions/${pid}/fee/contract`)).status === 404, "Finance can remove it");
+
     // A show with no client can't be invoiced
     await db.production.update({ where: { id: pid }, data: { bdClientId: null } });
     ok((await json(await a("/api/finance/pm-billing", { method: "POST", body: JSON.stringify({ action: "retainer", productionId: pid, month: "2026-10" }) }))).error?.includes("its client"), "a show needs its client before invoicing");

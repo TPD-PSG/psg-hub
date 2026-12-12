@@ -9,7 +9,8 @@ import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices
 import { inScope } from "@/lib/companyScope";
 import { parseStages } from "@/lib/feeStages";
 import { MILESTONES, milestoneDate, milestoneLabel, stageDue } from "@/lib/pmBillingCore";
-import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
+import { toDate } from "@/lib/parse";
+import { contractReadOn } from "@/lib/pmContractRead"; // a bad date counts as blank, not a server error (audit round 2)
 
 const live = (i: { status: string; voidedAt: Date | null } | null) => !!i && i.status !== "void" && !i.voidedAt;
 
@@ -17,7 +18,7 @@ async function read(productionId: number, canEdit: boolean) {
   const p = await prisma.production.findUnique({
     where: { id: productionId },
     select: {
-      pmFee: true, retainerWeekly: true,
+      pmFee: true, retainerWeekly: true, pmContractName: true, pmContractAt: true,
       feeStages: { orderBy: { sortOrder: "asc" }, include: { invoice: { select: { id: true, number: true, status: true, voidedAt: true, sentAt: true, paidAt: true } } } },
       fromOpportunity: { select: { id: true, title: true } },
       keyDates: { select: { type: true, startDate: true } },
@@ -26,6 +27,7 @@ async function read(productionId: number, canEdit: boolean) {
   if (!p) return null;
   return {
     pmFee: p.pmFee, retainerWeekly: p.retainerWeekly, deal: p.fromOpportunity, canEdit,
+    contract: p.pmContractName ? { name: p.pmContractName, at: p.pmContractAt } : null, readOn: contractReadOn(),
     stages: p.feeStages.map(({ invoice, ...s }) => ({ ...s, milestoneLabel: milestoneLabel(s.milestone), invoice: live(invoice) ? invoice : null })),
     // The production's date for each milestone, for the editor
     milestones: MILESTONES.map(m => ({ ...m, date: milestoneDate(p.keyDates, m.key) })),

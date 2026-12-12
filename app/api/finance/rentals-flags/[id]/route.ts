@@ -20,7 +20,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const txt = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
   if ("reference" in b) data.reference = txt(b.reference, 100);
   if ("notes" in b) data.notes = txt(b.notes, 1000);
-  // Flagged before drafts were made (12 Dec 2026): make its draft sales invoice now
+  // Finance make its draft sales invoice when they're ready to invoice it (12 Dec 2026)
   if (b.draft === true) {
     if (f.status !== "open" || (f.kind !== "invoice" && f.kind !== "fees")) return NextResponse.json({ error: "Only a hire or job still to invoice gets a draft" }, { status: 400 });
     await draftInvoiceForFlag(f.id, userId);
@@ -38,9 +38,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   if (data.status === "open") data.paidAt = null;
   // Its draft sales invoice (12 Dec 2026): invoiced some other way (Sage) → the unused draft goes;
-  // opened again → a fresh draft. One that's been given a number stays as it is.
+  // opened again → Finance make a fresh one when ready. One that's been given a number stays as it is.
   if (data.status === "done" && f.salesInvoiceId) { await dropFlagDraft(f.salesInvoiceId); }
   await prisma.financeFlag.update({ where: { id: f.id }, data });
-  if (data.status === "open") await draftInvoiceForFlag(f.id, userId).catch(() => null);
   return NextResponse.json(await prisma.financeFlag.findUnique({ where: { id: f.id }, include: FLAG_OUT }));
 }

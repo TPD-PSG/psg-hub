@@ -3,8 +3,8 @@
   "key": "flag-makes-draft-sales-invoice",
   "shippedAt": "2026-12-15T20:00:00Z",
   "area": "quotes_crew",
-  "title": "Flagging a job to invoice makes a draft sales invoice",
-  "summary": "When a hire or crew job is flagged ready to invoice, a draft sales invoice is now made in Finance › Sales, so Finance can check it, give it a number and send it from the Hub. A crew job's fees before the job get one too. It isn't broken down: one line for the job (the job number, then the job name, then the amount) and one for its crew expenses (the job number and name, then Crew expenses). The job's Expenses sheet PDF is the client's breakdown. Order No is the client's PO, or the job number. Giving the invoice a number ticks the flag off in Rentals & Crew, and a fees invoice paid in full shows the fees as paid. Flagging again updates the draft until it has a number. Also: sales invoices with no payment terms are now due on receipt (set a client's payment terms to give them longer), every sales invoice has the PSG logo top right, and Rentals & Crew has moved to Finance › Invoices, next to Sales."
+  "title": "Make a draft sales invoice from Rentals & Crew",
+  "summary": "On Finance › Rentals & Crew, a hire or crew job flagged ready to invoice (or a crew job's fees before the job) now has Make the draft sales invoice. It puts a draft in Sales for Finance to check, number and send from the Hub. It isn't broken down: one line for the job (the job number, then the job name, then the amount) and one for its crew expenses (the job number and name, then Crew expenses). The job's Expenses sheet PDF is the client's breakdown. Order No is the client's PO, or the job number. Giving the invoice a number ticks the flag off, and a fees invoice paid in full shows the fees as paid. If the job is flagged again, the draft is brought up to date until it has a number. Also: sales invoices with no payment terms are now due on receipt (set a client's payment terms to give them longer), every sales invoice has the PSG logo top right, and Rentals & Crew has moved to Finance › Invoices, next to Sales."
  },
  {
   "key": "hires-to-invoice-tab",

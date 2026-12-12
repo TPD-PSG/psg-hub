@@ -1,9 +1,9 @@
 import crypto from "crypto";
 import { run } from "./lib.mjs";
 
-// A hire or crew job flagged ready to invoice makes a draft sales invoice (12 Dec 2026, Toby): not broken
-// down, one line for the job (number, then name) and one for its crew expenses (number, name, "Crew
-// expenses"). Flagging again updates the draft; withdrawing drops it; giving it a number marks the flag
+// A hire or crew job flagged ready to invoice: Finance make its draft sales invoice from Rentals & Crew
+// (12 Dec 2026, Toby). Not broken down: one line for the job (number, then name) and one for its crew expenses (number, name, "Crew
+// expenses"). Flagging never makes one; flagging again updates one Finance made; withdrawing drops it; giving it a number marks the flag
 // invoiced; a fees invoice paid in full marks the fees paid. Own made-up company, clients, crew and jobs
 // (ZZ names), removed at the end.
 export default () => run("flag-sales-invoice", async ({ db, users, login, results }) => {
@@ -37,10 +37,14 @@ export default () => run("flag-sales-invoice", async ({ db, users, login, result
     ok((await expenses(j1)).ok, "the job's crew expenses go on its bill");
     let r = await send(`/api/rentals/hires/${j1.id}/flags`, "POST", { kind: "invoice" });
     let f = await flagOf(j1.id, "invoice");
+    ok(r.status === 201 && f && !f.salesInvoiceId, "flagging it ready to invoice doesn't make an invoice by itself");
+    const mk = id => send(`/api/finance/rentals-flags/${id}`, "PATCH", { draft: true });
+    r = await mk(f.id);
+    f = await flagOf(j1.id, "invoice");
     const inv = f?.salesInvoice;
     if (inv) made.invoices.push(inv.id);
     const head = `${j1.number}\nZZ Inv York ${tag}`;
-    ok(r.status === 201 && inv?.type === "sales" && inv.status === "draft" && !inv.number, "flagging it ready to invoice makes a draft sales invoice");
+    ok(r.ok && inv?.type === "sales" && inv.status === "draft" && !inv.number, "Finance press Make the draft sales invoice: a draft in Sales");
     ok(inv?.lines.length === 2 && inv.lines[0].description === head && inv.lines[0].unitPrice === 500 && inv.lines[1].description === `${head}\nCrew expenses` && inv.lines[1].unitPrice === 102.5,
       "two lines: the job (number, name, £500) and its crew expenses (number, name, Crew expenses, £102.50)");
     ok(inv && Math.abs(inv.netAmount - f.netAmount) < 0.005 && inv.clientId === onAcct.id && inv.party === onAcct.name && inv.entityId === ent.id, `it adds up to the flag, for the client, in the job's company`);
@@ -58,7 +62,11 @@ export default () => run("flag-sales-invoice", async ({ db, users, login, result
     ok(r.ok && !(await db.companyInvoice.findUnique({ where: { id: inv.id } })), "withdrawing the flag removes its draft");
     await send(`/api/rentals/hires/${j1.id}/flags`, "POST", { kind: "invoice" });
     f = await flagOf(j1.id, "invoice");
+    ok(!f.salesInvoiceId, "flagged again: no draft until Finance make one");
+    await mk(f.id);
+    f = await flagOf(j1.id, "invoice");
     if (f?.salesInvoiceId) made.invoices.push(f.salesInvoiceId);
+    ok((await mk(f.id)).ok && (await db.companyInvoice.count({ where: { financeFlag: { hireId: j1.id } } })) === 1, "pressing it twice still makes one");
 
     // Given a number in the Hub: the flag is invoiced with that number
     r = await send(`/api/invoices/${f.salesInvoiceId}/issue`, "POST");
@@ -72,29 +80,30 @@ export default () => run("flag-sales-invoice", async ({ db, users, login, result
     await send(`/api/rentals/hires/${j2.id}`, "PATCH", { status: "confirmed" });
     await send(`/api/rentals/hires/${j2.id}/flags`, "POST", { kind: "invoice" });
     let f2 = await flagOf(j2.id, "invoice");
+    await mk(f2.id);
+    f2 = await flagOf(j2.id, "invoice");
     const draft2 = f2.salesInvoiceId;
     ok(f2.salesInvoice?.lines.length === 1 && f2.salesInvoice.lines[0].description === `${j2.number}\nZZ Inv Leeds ${tag}`, "no crew expenses: just the job line");
     await send(`/api/finance/rentals-flags/${f2.id}`, "PATCH", { status: "done", reference: "ZZ-SAGE-1" });
     ok(!(await db.companyInvoice.findUnique({ where: { id: draft2 } })), "marked invoiced by hand: the unused draft goes");
     await send(`/api/finance/rentals-flags/${f2.id}`, "PATCH", { status: "open" });
     f2 = await flagOf(j2.id, "invoice");
-    if (f2?.salesInvoiceId) made.invoices.push(f2.salesInvoiceId);
-    ok(f2.salesInvoice?.status === "draft", "opened again: a fresh draft");
-
-    // Flagged before drafts were made: Finance can make it
-    await db.companyInvoice.delete({ where: { id: f2.salesInvoiceId } });
-    r = await send(`/api/finance/rentals-flags/${f2.id}`, "PATCH", { draft: true });
+    ok(!f2.salesInvoiceId, "opened again: no draft until Finance make one");
+    r = await mk(f2.id);
     const remade = await flagOf(j2.id, "invoice");
     if (remade?.salesInvoiceId) made.invoices.push(remade.salesInvoiceId);
-    ok(r.ok && remade.salesInvoice?.status === "draft", "a flag with no draft: Finance press Make the draft sales invoice");
+    ok(r.ok && remade.salesInvoice?.status === "draft", "…and they can");
     ok(remade.salesInvoice?.dueDate && remade.dueDate && remade.salesInvoice.dueDate.getTime() === remade.dueDate.getTime() && remade.dueDate.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10), "no payment terms: due on receipt");
 
     // Pay before the job: the fees invoice is one job line; paid in full marks the fees paid
     const j3 = await job(payFirst, `ZZ Inv Bath ${tag}`);
     await send(`/api/rentals/hires/${j3.id}`, "PATCH", { status: "confirmed" });
-    const fees = await flagOf(j3.id, "fees");
+    let fees = await flagOf(j3.id, "fees");
+    ok(fees && !fees.salesInvoiceId, "confirming a pay-first job flags the fees, with no invoice yet");
+    await mk(fees.id);
+    fees = await flagOf(j3.id, "fees");
     if (fees?.salesInvoiceId) made.invoices.push(fees.salesInvoiceId);
-    ok(fees?.salesInvoice?.lines.length === 1 && fees.salesInvoice.lines[0].description === `${j3.number}\nZZ Inv Bath ${tag}` && fees.salesInvoice.lines[0].unitPrice === 500, "confirming a pay-first job makes the fees draft: one job line");
+    ok(fees?.salesInvoice?.lines.length === 1 && fees.salesInvoice.lines[0].description === `${j3.number}\nZZ Inv Bath ${tag}` && fees.salesInvoice.lines[0].unitPrice === 500, "Finance make the fees draft: one job line");
     await db.companyInvoice.update({ where: { id: fees.salesInvoiceId }, data: { number: `ZZ${tag}`, status: "sent" } });
     await db.financeFlag.update({ where: { id: fees.id }, data: { status: "done" } });
     r = await send(`/api/invoices/${fees.salesInvoiceId}/payments`, "POST", { amount: 600, paidOn: "2026-10-30" });
@@ -103,6 +112,7 @@ export default () => run("flag-sales-invoice", async ({ db, users, login, result
     // After: only the crew expenses
     await expenses(j3);
     await send(`/api/rentals/hires/${j3.id}/flags`, "POST", { kind: "invoice" });
+    await mk((await flagOf(j3.id, "invoice")).id);
     const rest = await flagOf(j3.id, "invoice");
     if (rest?.salesInvoiceId) made.invoices.push(rest.salesInvoiceId);
     ok(rest?.salesInvoice?.lines.length === 1 && rest.salesInvoice.lines[0].description === `${j3.number}\nZZ Inv Bath ${tag}\nCrew expenses` && Math.abs(rest.salesInvoice.lines[0].unitPrice - 102.5) < 0.005, "after the job: just the crew expenses line");

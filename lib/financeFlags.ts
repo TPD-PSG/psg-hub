@@ -120,12 +120,11 @@ export async function raiseFlag(d: Draft, userId: number): Promise<{ flag: { id:
   const amounts = { party: d.party, description: d.description, netAmount: d.netAmount, vatAmount: d.vatAmount, dueDate: d.dueDate, details: d.details };
   if (had) {
     const flag = await prisma.financeFlag.update({ where: { id: had.id }, data: amounts });
-    await draftInvoiceForFlag(flag.id, userId).catch(e => console.error("[finance flag] draft invoice", e instanceof Error ? e.message : e));
+    await draftInvoiceForFlag(flag.id, userId, false).catch(e => console.error("[finance flag] draft invoice", e instanceof Error ? e.message : e)); // a draft Finance made follows
     return { flag, created: false };
   }
   try {
     const flag = await prisma.financeFlag.create({ data: { ...d, flaggedById: userId } });
-    await draftInvoiceForFlag(flag.id, userId).catch(e => console.error("[finance flag] draft invoice", e instanceof Error ? e.message : e));
     await tellFinance(flag.id).catch(e => console.error("[finance flag] notify", e instanceof Error ? e.message : e));
     return { flag, created: true };
   } catch (e) {

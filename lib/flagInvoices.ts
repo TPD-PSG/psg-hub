@@ -1,7 +1,7 @@
-// A hire or crew job flagged ready to invoice makes a draft sales invoice (12 Dec 2026, Toby), so Finance
-// can finish and send it from the Hub. Not broken down: one line for the job (its number, then its
+// A hire or crew job flagged ready to invoice: Finance make its draft sales invoice from the Rentals &
+// Crew tab when they're ready (12 Dec 2026, Toby), then finish and send it from the Hub. Not broken down: one line for the job (its number, then its
 // name, then the amount) and one for its crew expenses (number, name, "Crew expenses"); the Crew expenses PDF is the client's breakdown.
-// Flagging again brings a draft up to date; giving it a number marks the flag invoiced; paid in full
+// Flagging again brings a draft that's been made up to date; giving it a number marks the flag invoiced; paid in full
 // marks a crew job's fees paid.
 import { prisma } from "@/lib/prisma";
 import { HIRE_INCLUDE } from "@/lib/rentalHires";
@@ -38,8 +38,9 @@ export async function flagLines(f: { kind: string; hireId: number | null; netAmo
   return lines.length ? lines : [line(job, f.netAmount)];
 }
 
-/** Make the flag's draft sales invoice, or bring it up to date while it's still a draft. */
-export async function draftInvoiceForFlag(flagId: number, userId: number | null): Promise<number | null> {
+/** Make the flag's draft sales invoice (Finance's button), or bring one already made up to date while
+ *  it's still a draft. `make: false` only updates: flagging again never makes one. */
+export async function draftInvoiceForFlag(flagId: number, userId: number | null, make = true): Promise<number | null> {
   const f = await prisma.financeFlag.findUnique({ where: { id: flagId }, include: { salesInvoice: { select: { id: true, status: true, number: true, sentAt: true, voidedAt: true } } } });
   if (!f || f.status !== "open") return null;
   const lines = await flagLines(f);
@@ -57,6 +58,7 @@ export async function draftInvoiceForFlag(flagId: number, userId: number | null)
     await logInvoice(inv.id, "edited", userId, { detail: `Brought up to date from ${hire.number} when it was flagged again` });
     return inv.id;
   }
+  if (!make) return null;
   const made = await prisma.companyInvoice.create({
     data: { type: "sales", status: "draft", reference: hire.customerPo || hire.number, // Order No on the invoice: their PO, else our job number
       entityId: f.entityId, issueDate: null,
@@ -67,7 +69,7 @@ export async function draftInvoiceForFlag(flagId: number, userId: number | null)
   const linked = await prisma.financeFlag.updateMany({ where: { id: f.id, salesInvoiceId: null }, data: { salesInvoiceId: made.id } });
   if (!linked.count) { await prisma.companyInvoice.delete({ where: { id: made.id } }); return null; }
   await saveLines(made.id, lines);
-  await logInvoice(made.id, "created", userId, { detail: `Draft made when ${hire.number} was flagged ${f.kind === "fees" ? "for its fees before the job" : "ready to invoice"}` });
+  await logInvoice(made.id, "created", userId, { detail: `Draft made from ${hire.number}, flagged ${f.kind === "fees" ? "for its fees before the job" : "ready to invoice"}` });
   return made.id;
 }
 

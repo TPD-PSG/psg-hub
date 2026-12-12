@@ -42,7 +42,7 @@ The web address Google will ask for ("redirect URI"):
    - Application type: **Web application**. Name: `PSG Hub`.
    - **Authorised redirect URIs**: add the address above.
    - Create. Copy the **Client ID** and **Client secret**.
-6. In **Railway** (project striking-appreciation → the Hub service → **Variables**), add:
+6. In **Railway** (project psg-hub → the Hub service → **Variables**), add:
    - `GOOGLE_CLIENT_ID` = the Client ID
    - `GOOGLE_CLIENT_SECRET` = the Client secret
 

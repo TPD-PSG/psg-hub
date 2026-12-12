@@ -37,7 +37,7 @@ You need to be an admin of the PSG LinkedIn page (company ID 105539420).
 4. On the **Auth** tab:
    - Under **Authorized redirect URLs for your app**, add the LinkedIn address above.
    - Copy the **Client ID**, and the **Primary Client Secret** (press the eye icon to show it).
-5. In **Railway** (project striking-appreciation → the Hub service → **Variables**), add:
+5. In **Railway** (project psg-hub → the Hub service → **Variables**), add:
    - `LINKEDIN_CLIENT_ID` = the Client ID
    - `LINKEDIN_CLIENT_SECRET` = the Primary Client Secret
 

@@ -5,7 +5,7 @@ Toby's steps to switch the Marketing module on. Written 6 Dec 2026.
 When this was written, the live server had none of the marketing settings below. Only Claude and the Hub's Microsoft mail were set.
 
 **Rules**
-- Secrets go only into Railway: project **striking-appreciation** › the Hub service › **Variables**. Railway redeploys the Hub by itself after each change.
+- Secrets go only into Railway: project **psg-hub** › the Hub service › **Variables**. Railway redeploys the Hub by itself after each change.
 - Never paste a secret into a chat, an email or the Hub.
 - The detailed how-to for each step is in the doc named beside it, in `docs/`.
 

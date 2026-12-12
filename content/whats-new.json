@@ -1,5 +1,12 @@
 [
  {
+  "key": "guide-crew-job-start-to-finish",
+  "shippedAt": "2026-12-15T15:00:00Z",
+  "area": "quotes_crew",
+  "title": "New guide: a crew job from start to finish",
+  "summary": "A new step-by-step guide in Help follows one crew job all the way through: the crew quote, Send to Crew bookings, pencilling crew, making changes, confirming, freelancer POs and confirming crew, the job itself, when it's done, crew expenses and Flag ready to invoice. It says who does each step and where, and there's a printable PDF."
+ },
+ {
   "key": "crew-jobs-move-by-date",
   "shippedAt": "2026-12-15T14:00:00Z",
   "area": "quotes_crew",

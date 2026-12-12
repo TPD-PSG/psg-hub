@@ -9,6 +9,8 @@ This is the guide for the office, PMs and Finance: how to quote a crew job to th
 
 **[Download it as a PDF to print or send](/guides/psg-booking-crew-on-a-job.pdf)** (6 pages, A4).
 
+New to it? [A crew job from start to finish](/help/crew-job-start-to-finish) walks through one job from the first quote to Finance invoicing it.
+
 ## Quoting it to the client
 
 Client charges come from the one crew rate card (**Crew › Rates and IR35**): each position has what we pay and what we charge the client. Clients only ever see the charge.

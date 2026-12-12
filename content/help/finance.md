@@ -51,6 +51,8 @@ On a sales invoice, pick **Currency** (pounds, euros or dollars) and put in the 
 
 **Money › Bank (Wise)** shows money paid in to the Wise business account (pounds and euros), read from Wise every hour, or straight away with **Check Wise now**. Each payment shows the invoices it's probably for: its number in the payment reference, the same amount as is owed, or the payer's name like the client's. **Match to …** records the payment on that invoice (it goes to Sage in the next export like any other payment); **Another invoice…** lets you type the number; **Not a client payment** sets it aside. **Undo** under Recently dealt with puts it back. Payments in euros are recorded on the invoice by hand, in pounds.
 
+Wise only lets the Hub read the account's activity list without a person passing a check, so the hourly feed shows who paid and how much but not the payment reference. For the references, download the statement from Wise as a CSV (Statements › CSV) and press **Upload a Wise CSV**: payments already in the list aren't added twice.
+
 **Connecting it (once):** an admin presses **Make the key** on that page. In Wise, add the Hub's public key (Settings › API tokens › Manage public keys), then make an API token with Read only access and put it in Railway as WISE_API_TOKEN.
 
 ## VAT summary

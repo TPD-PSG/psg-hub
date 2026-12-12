@@ -8,7 +8,7 @@ import { alertDialog, confirmDialog, promptDialog } from "@/components/Dialogs";
 
 type Sug = { invoiceId: number; number: string; party: string; left: number; score: number; why: string[] };
 type Line = { id: number; date: string; amount: number; currency: string; counterparty: string | null; reference: string | null; description: string | null; status: string; suggestions?: Sug[]; invoice?: { id: number; number: string | null; party: string } | null; doneAt?: string | null };
-type Data = { status: { token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; done: Line[] };
+type Data = { status: { token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string; seen?: number } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; done: Line[] };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -40,6 +40,13 @@ export default function BankTab() {
     else if (!j.added) await alertDialog("Nothing new from Wise.");
     reload();
   }
+  async function uploadCsv(f: File | undefined) {
+    if (!f) return;
+    const r = await post({ action: "csv", csv: await f.text() });
+    const j = await r.json().catch(() => ({}));
+    await alertDialog(!r.ok ? (j.error ?? "Couldn't read that file") : j.found ? `${j.found} payment${j.found === 1 ? "" : "s"} in that file, ${j.added} new.` : "No money in (pounds or euros) in that file.");
+    reload();
+  }
   async function makeKey(replace: boolean) {
     if (replace && !(await confirmDialog("Make a new key? The old one stops working, so you'll need to add the new public key in Wise.", { confirmLabel: "Make a new key", danger: true }))) return;
     const r = await post({ action: "key", replace });
@@ -65,9 +72,12 @@ export default function BankTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="text-sm max-w-2xl" style={muted}>Money paid in to the Wise account (pounds and euros), read from Wise every hour. Match each to the invoice it pays and the Hub records the payment, which then goes to Sage in the next export like any other. Set aside anything that isn&apos;t a client paying an invoice.</p>
+        <div className="flex flex-wrap items-center gap-2">
+        {edit && <label className="px-3 py-1.5 rounded text-sm border cursor-pointer" style={{ borderColor: "var(--psg-card-border)", color: "#fff" }} title="In Wise: Statements › download as CSV, then choose the file here">Upload a Wise CSV<input type="file" accept=".csv,text/csv" className="sr-only" disabled={busy} onChange={e => { void uploadCsv(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         {s.token && edit && <button type="button" disabled={busy} onClick={checkNow} className="px-3 py-1.5 rounded text-sm font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Checking…" : "Check Wise now"}</button>}
+        </div>
       </div>
-      {s.last && <p className="text-xs" style={s.last.error ? { color: "#f87171" } : muted}>Last checked {fmtDate(s.last.at)} {new Date(s.last.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}{s.last.error ? `: ${s.last.error}` : s.last.added != null ? `: ${s.last.added} new` : ""}</p>}
+      {s.last && <p className="text-xs" style={s.last.error ? { color: "#f87171" } : muted}>Last checked {fmtDate(s.last.at)} {new Date(s.last.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}{s.last.error ? `: ${s.last.error}` : s.last.added != null ? `: ${s.last.added} new${s.last.seen != null ? ` (of ${s.last.seen} on the activity list)` : ""}` : ""}</p>}
 
       {(!s.token || !s.publicKey) && (
         <section className="rounded-lg border p-4 space-y-2" style={card} aria-label="Connect Wise">

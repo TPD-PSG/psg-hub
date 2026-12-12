@@ -4,7 +4,7 @@
 import { createPublicKey, generateKeyPairSync } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { seal, unseal } from "@/lib/privateSeal";
-import { wiseMoneyIn } from "@/lib/wiseCore";
+import { wiseActivitiesIn, type WiseTx } from "@/lib/wiseCore";
 
 const KEY = "wise.privateKey", PUB = "wise.publicKey", LAST = "wise.lastCheck";
 const get = async (key: string) => (await prisma.setting.findUnique({ where: { key } }))?.value ?? null;
@@ -24,7 +24,7 @@ export async function wiseStatus() {
   // Shown before 13 Dec from its own copy: if that differs, the key in Wise needs replacing
   const stored = await get(PUB);
   const changed = !!publicKey && !!stored && stored.replace(/\s/g, "") !== publicKey.replace(/\s/g, "");
-  return { token: !!process.env.WISE_API_TOKEN, publicKey, keyChanged: changed, last: last ? JSON.parse(last) as { at: string; added?: number; error?: string } : null };
+  return { token: !!process.env.WISE_API_TOKEN, publicKey, keyChanged: changed, last: last ? JSON.parse(last) as { at: string; added?: number; error?: string; seen?: number; types?: Record<string, number> } : null };
 }
 
 let making: Promise<string> | null = null;
@@ -49,20 +49,28 @@ export async function checkWise(now = new Date()) {
   const token = process.env.WISE_API_TOKEN;
   if (!token) return { error: "The Wise feed isn't switched on yet (WISE_API_TOKEN isn't set)" };
   const lastRaw = await get(LAST);
-  const last = lastRaw ? new Date(JSON.parse(lastRaw).okAt ?? 0) : null;
+  const okAt = lastRaw ? JSON.parse(lastRaw).okAt : null;
+  const last = okAt ? new Date(okAt) : null;
   const from = new Date(Math.max((last?.getTime() ?? 0) - 3 * 864e5, now.getTime() - (last ? 60 : 14) * 864e5));
   try {
-    const txs = await wiseMoneyIn(from, now, { token, privateKey: unseal(await get(KEY), "wise-key"), fetch: fetch as never, profileId: Number(process.env.WISE_PROFILE_ID) || undefined });
-    let added = 0;
-    for (const t of txs) {
-      const r = await prisma.bankLine.createMany({ data: [{ ...t }] }).catch(() => ({ count: 0 })); // already read: unique externalId
-      added += r.count;
-    }
-    await put(LAST, JSON.stringify({ at: now.toISOString(), okAt: now.toISOString(), added }));
-    return { added };
+    // The activity list: statements now need a person to pass Wise's check (13 Dec 2026)
+    const { txs, count } = await wiseActivitiesIn(from, now, { token, privateKey: unseal(await get(KEY), "wise-key"), fetch: fetch as never, profileId: Number(process.env.WISE_PROFILE_ID) || undefined });
+    const added = await addBankLines(txs);
+    await put(LAST, JSON.stringify({ at: now.toISOString(), okAt: now.toISOString(), added, seen: count.seen, types: count.types }));
+    return { added, seen: count.seen };
   } catch (e) {
     const error = e instanceof Error ? e.message : "Couldn't reach Wise";
     await put(LAST, JSON.stringify({ at: now.toISOString(), okAt: last?.toISOString() ?? null, error }));
     return { error };
   }
+}
+
+/** Saves money-in lines, skipping ones already read (unique per Wise id). Returns how many were new. */
+export async function addBankLines(txs: WiseTx[]) {
+  let added = 0;
+  for (const t of txs) {
+    const r = await prisma.bankLine.createMany({ data: [{ ...t }] }).catch(() => ({ count: 0 }));
+    added += r.count;
+  }
+  return added;
 }

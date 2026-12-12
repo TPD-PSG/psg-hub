@@ -1,5 +1,12 @@
 [
  {
+  "key": "wise-activity-csv",
+  "shippedAt": "2026-12-16T11:00:00Z",
+  "area": "business",
+  "title": "Wise payments: activity list and CSV upload",
+  "summary": "Finance › Money › Bank (Wise) now reads the Wise account's activity list every hour, because Wise won't let the Hub read statements without a person passing a check. It shows who paid and how much. For the payment references too, download the statement from Wise as a CSV and press Upload a Wise CSV: the Hub suggests the invoices the same way, and payments already listed aren't added twice."
+ },
+ {
   "key": "invoice-currencies",
   "shippedAt": "2026-12-16T10:00:00Z",
   "area": "business",

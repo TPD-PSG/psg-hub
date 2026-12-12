@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { run } from "./lib.mjs";
-import { wiseMoneyIn, suggest } from "../lib/wiseCore.ts";
+import { wiseMoneyIn, suggest, activityIn, wiseActivitiesIn, wiseCsvLines } from "../lib/wiseCore.ts";
+import { parseCsv } from "../lib/teamtrackImportCore.ts";
 
 // The Wise bank feed (13 Dec 2026). A stand-in Wise (never the real one) that wants statements signed,
 // then matching money in to made-up ZZ invoices. All removed at the end.
@@ -36,6 +37,25 @@ export default () => run("wise-feed", async ({ db, users, login, results }) => {
   err = "";
   try { await wiseMoneyIn(new Date(), new Date(), { token: "wrong", privateKey, fetch: fakeWise }); } catch (e) { err = e.message; }
   ok(/WISE_API_TOKEN/.test(err), "a wrong token says so");
+  // The activity list: money in only, completed, pounds/euros, HTML stripped
+  ok(activityIn({ id: "1", type: "TRANSFER", title: "<strong>ZZ Example Theatre Ltd</strong>", primaryAmount: "<positive>+ 1,200.50 GBP</positive>", status: "COMPLETED", createdOn: "2026-12-10T10:00:00Z" })?.amount === 1200.5, "money in on the activity list is read, with the payer from the title");
+  ok(activityIn({ id: "1", type: "TRANSFER", title: "<strong>ZZ Example Theatre Ltd</strong>", primaryAmount: "<positive>+ 1,200.50 GBP</positive>", status: "COMPLETED" })?.counterparty === "ZZ Example Theatre Ltd", "the payer's name has its markup taken off");
+  ok(activityIn({ id: "2", type: "CARD_PAYMENT", title: "ZZ Shop", primaryAmount: "45.00 GBP", status: "COMPLETED" }) === null, "a card payment out is skipped");
+  ok(activityIn({ id: "3", type: "TRANSFER", title: "ZZ Supplier", primaryAmount: "- 300 GBP", status: "COMPLETED" }) === null, "money out is skipped");
+  ok(activityIn({ id: "4", type: "BALANCE_DEPOSIT", title: "ZZ Client", primaryAmount: "500 EUR", status: "IN_PROGRESS" }) === null, "money still on its way is skipped");
+  ok(activityIn({ id: "5", type: "BALANCE_DEPOSIT", title: "ZZ Client", primaryAmount: "500 EUR", status: "COMPLETED" })?.currency === "EUR", "a deposit with no sign counts as money in");
+  ok(activityIn({ id: "6", type: "BALANCE_DEPOSIT", title: "ZZ Client", primaryAmount: "+500 USD", status: "COMPLETED" }) === null, "dollars are skipped");
+  const actFetch = async (url) => url.includes("/v2/profiles") ? res(200, [{ id: 99, type: "BUSINESS" }])
+    : url.includes("/activities") ? (url.includes("nextCursor=c2")
+      ? res(200, { cursor: null, activities: [{ id: "b", type: "BALANCE_DEPOSIT", title: "ZZ Two", primaryAmount: "+ 80 GBP", status: "COMPLETED", createdOn: "2026-12-11T09:00:00Z" }] })
+      : res(200, { cursor: "c2", activities: [{ id: "a", type: "TRANSFER", title: "ZZ One", primaryAmount: "<positive>+ 100 GBP</positive>", status: "COMPLETED", createdOn: "2026-12-10T09:00:00Z" }, { id: "x", type: "CARD_PAYMENT", title: "ZZ Café", primaryAmount: "3 GBP", status: "COMPLETED" }] }))
+    : res(404, {});
+  const act = await wiseActivitiesIn(new Date("2026-12-01"), new Date("2026-12-12"), { token: "zz-token", privateKey: null, fetch: actFetch });
+  ok(act.txs.length === 2 && act.count.seen === 3 && act.txs[0].externalId === "ACT-a", "the activity list is read page by page, money in kept, with a count of what Wise listed");
+  // A Wise statement CSV
+  const csv = wiseCsvLines(parseCsv("TransferWise ID,Date,Amount,Currency,Description,Payment Reference,Payer Name\nTRANSFER-1,10-12-2026,1500.00,GBP,Received money,INV 3140,ZZ Example Theatre Ltd\nCARD-2,11-12-2026,-12.00,GBP,Card,,\n"));
+  ok(Array.isArray(csv) && csv.length === 1 && csv[0].reference === "INV 3140" && csv[0].date.getUTCDate() === 10, "a Wise statement CSV gives money in with the reference and payer");
+  ok("error" in wiseCsvLines(parseCsv("a,b\n1,2\n")), "a file that isn't a Wise statement says so");
   // A refusal says which step and Wise's own reason
   const refuse = async (url, init) => url.includes("/balance-statements/")
     ? (init?.headers?.["x-2fa-approval"] ? res(403, { errors: [{ code: "ZZ_NOT_ALLOWED", message: "ZZ token can't read statements" }] }, { "x-2fa-approval-result": "REJECTED" }) : res(403, {}, { "x-2fa-approval": "zz-ott" }))

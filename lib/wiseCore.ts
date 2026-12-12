@@ -62,6 +62,79 @@ export async function wiseMoneyIn(from: Date, to: Date, o: { token: string; priv
   return out;
 }
 
+// ── Money in from the activity list (13 Dec 2026) ─────────────────────────────────────────────────
+// Wise now wants a person to pass a check (PIN or text code) before a token can read statements, so the
+// hourly feed reads the account's activity list instead, which a read-only token can. It's thinner: a
+// title (usually who it's from) and the amount as text, no separate payment reference.
+type Activity = { id: string; type: string; title?: string; description?: string; primaryAmount?: string; secondaryAmount?: string; status?: string; createdOn?: string };
+export type ActivityCount = { seen: number; types: Record<string, number> };
+
+const plain = (s: string | undefined) => (s ?? "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+
+/** One activity → money in, or null. Money in: an amount marked + or <positive>, or a deposit with no
+ *  minus sign; completed only; pounds and euros only. */
+export function activityIn(a: Activity, currencies = ["GBP", "EUR"]): WiseTx | null {
+  if (a.status && a.status !== "COMPLETED") return null;
+  const raw = a.primaryAmount ?? "";
+  const m = plain(raw).replace(/\u2212/g, "-").match(/([+-])?\s*([A-Z]{3})?\s*([+-])?\s*([\d,]+(?:\.\d+)?)\s*([A-Z]{3})?/);
+  if (!m) return null;
+  const sign = m[1] || m[3] || "";
+  const currency = (m[5] || m[2] || "").toUpperCase();
+  const amount = Math.round(Number(m[4].replace(/,/g, "")) * 100) / 100;
+  const positive = /<positive>/i.test(raw) || /<positive>/i.test(a.title ?? "") || sign === "+";
+  const negative = sign === "-" || /<negative>/i.test(raw);
+  const incoming = !negative && (positive || a.type === "BALANCE_DEPOSIT");
+  if (!incoming || !(amount > 0) || !currencies.includes(currency)) return null;
+  return { externalId: `ACT-${a.id}`, currency, date: new Date(a.createdOn ?? Date.now()), amount,
+    counterparty: plain(a.title) || null, reference: null, description: plain(a.description) || null };
+}
+
+/** Money in on the business account's activity list between two times, with a count of what Wise listed. */
+export async function wiseActivitiesIn(from: Date, to: Date, o: { token: string; privateKey: string | null; fetch: Fetch; base?: string; profileId?: number }): Promise<{ txs: WiseTx[]; count: ActivityCount }> {
+  let profileId = o.profileId;
+  if (!profileId) {
+    const ps = await wiseGet("/v2/profiles", o) as Profile[];
+    profileId = (ps.find(p => p.type?.toUpperCase() === "BUSINESS") ?? ps[0])?.id;
+    if (!profileId) throw new Error("No Wise profile found for that token");
+  }
+  const txs: WiseTx[] = [];
+  const count: ActivityCount = { seen: 0, types: {} };
+  let cursor: string | null = null;
+  for (let page = 0; page < 20; page++) {
+    const q = `since=${encodeURIComponent(from.toISOString())}&until=${encodeURIComponent(to.toISOString())}&size=100${cursor ? `&nextCursor=${encodeURIComponent(cursor)}` : ""}`;
+    const r = await wiseGet(`/v1/profiles/${profileId}/activities?${q}`, o) as { cursor?: string | null; activities?: Activity[] };
+    for (const a of r.activities ?? []) {
+      count.seen++;
+      count.types[a.type] = (count.types[a.type] ?? 0) + 1;
+      const t = activityIn(a);
+      if (t) txs.push(t);
+    }
+    cursor = r.cursor ?? null;
+    if (!cursor || !(r.activities ?? []).length) break;
+  }
+  return { txs, count };
+}
+
+/** Lines from a Wise statement CSV (downloaded from Wise › Statements). Money in only. */
+export function wiseCsvLines(rows: string[][]): WiseTx[] | { error: string } {
+  if (rows.length < 2) return { error: "No rows in that file" };
+  const h = rows[0].map(x => x.toLowerCase().replace(/[^a-z]/g, ""));
+  const col = (...names: string[]) => { for (const n of names) { const i = h.indexOf(n); if (i >= 0) return i; } return -1; };
+  const id = col("transferwiseid", "id", "transactionid"), date = col("date", "createdon", "datetime"), amount = col("amount"), currency = col("currency");
+  const payer = col("payername", "from", "sendername"), ref = col("paymentreference", "reference"), desc = col("description", "details");
+  if (id < 0 || date < 0 || amount < 0 || currency < 0) return { error: "That doesn't look like a Wise statement CSV (it needs the ID, Date, Amount and Currency columns)" };
+  const dateOf = (s: string) => { const t = s.trim(); const m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); return m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1], 12)) : new Date(t); };
+  const out: WiseTx[] = [];
+  for (const r of rows.slice(1)) {
+    const amt = Number((r[amount] ?? "").replace(/[,\s£€$]/g, ""));
+    const d = dateOf(r[date] ?? "");
+    if (!(amt > 0) || !r[id]?.trim() || isNaN(d.getTime())) continue;
+    out.push({ externalId: r[id].trim(), currency: (r[currency] ?? "").trim().toUpperCase(), date: d, amount: Math.round(amt * 100) / 100,
+      counterparty: payer >= 0 ? (r[payer] ?? "").trim() || null : null, reference: ref >= 0 ? (r[ref] ?? "").trim() || null : null, description: desc >= 0 ? (r[desc] ?? "").trim() || null : null });
+  }
+  return out;
+}
+
 // ── Matching money in to invoices ──────────────────────────────────────────────────────────────────
 export type OpenInv = { id: number; number: string; party: string; left: number; clientName: string | null; accountRef: string | null };
 export type Suggestion = { invoiceId: number; number: string; party: string; left: number; score: number; why: string[] };

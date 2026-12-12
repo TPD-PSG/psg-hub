@@ -4,8 +4,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
-import { checkWise, makeWiseKey, wiseStatus } from "@/lib/wiseFeed";
-import { suggest, type OpenInv } from "@/lib/wiseCore";
+import { addBankLines, checkWise, makeWiseKey, wiseStatus } from "@/lib/wiseFeed";
+import { suggest, wiseCsvLines, type OpenInv } from "@/lib/wiseCore";
+import { parseCsv } from "@/lib/teamtrackImportCore";
 
 export const dynamic = "force-dynamic";
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -30,7 +31,17 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const b = await req.json().catch(() => ({})) as { action?: string; replace?: boolean };
+  const b = await req.json().catch(() => ({})) as { action?: string; replace?: boolean; csv?: string };
+  if (b.action === "csv") {
+    // A statement CSV downloaded from Wise: the fallback when the feed can't read it (13 Dec 2026)
+    const who = await requireFinanceEditor();
+    if ("error" in who) return who.error;
+    if (!b.csv || b.csv.length > 5_000_000) return NextResponse.json({ error: "Choose a Wise statement CSV" }, { status: 400 });
+    const lines = wiseCsvLines(parseCsv(b.csv.replace(/^\uFEFF/, "")));
+    if ("error" in lines) return NextResponse.json({ error: lines.error }, { status: 400 });
+    const keep = lines.filter(l => l.currency === "GBP" || l.currency === "EUR");
+    return NextResponse.json({ found: keep.length, added: await addBankLines(keep) });
+  }
   if (b.action === "key") {
     const who = await requireFinanceEditor();
     if ("error" in who) return who.error;

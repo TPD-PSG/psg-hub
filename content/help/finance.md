@@ -182,6 +182,16 @@ VAT at 20% is added unless you untick it, and **VAT back with the next VAT quart
 
 When you decide, **Add to the projection** turns an idea into ordinary lines in that version: the purchase on its code (and on finance, the finance coming in and the monthly payments, on Hire Purchase 2310). Use **Save as new version** first if you want to keep the version as it was. Save as new version keeps the ideas too.
 
+### Compare versions
+
+When a company's year has more than one version, press **Compare versions** beside the year. Choose two versions (the one before the newest and the newest, to start with; **Swap** turns them round). You see:
+
+- **A summary** for each: cash at the start, money in, money out, the lowest point and its week, cash at the end and the P&L profit (and after tax), with the difference. Green is better, red is worse.
+- **A chart** of both versions' cash at the end of each week, and the week they differ most.
+- **What changed**: each version's year total by Sage code (and part of the company, for Production Solutions Group), with the line names under each, and the difference. Lines are matched by Sage code, so a line renamed between versions still lines up. Unchanged codes are hidden unless you tick **Show unchanged too**.
+
+Anyone who can see projections can compare; no pay is shown.
+
 ## VAT summary
 
 **Reports & Sage › VAT summary** shows the VAT return boxes (1 to 9) for a period, from the Hub's own records on the invoice basis: numbered sales invoices and credit notes by their date, purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. It starts on the last complete quarter; change the dates for your VAT period. **Sage 50 is still what you file from**: use this to check Sage's return. Inter-company bills and anything typed straight into Sage aren't included. Sales drafts not yet numbered aren't counted, and nor are supplier invoices still waiting for approval, as the Sage export doesn't send them until they're approved; it tells you how many of each (and the VAT waiting).

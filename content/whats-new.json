@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-compare-versions",
+  "shippedAt": "2026-12-13T18:00:00Z",
+  "area": "business",
+  "title": "Projections: compare two versions",
+  "summary": "Press Compare versions beside a company's year to put two versions side by side: cash at the start, money in and out, the lowest point, cash at the end and P&L profit with the difference, both weekly cash lines on one chart, and what changed by Sage code."
+ },
+ {
   "key": "projections-purchase-tests",
   "shippedAt": "2026-12-13T17:00:00Z",
   "area": "business",

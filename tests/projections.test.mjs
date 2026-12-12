@@ -3,7 +3,7 @@ import { createRequire } from "module";
 const require = createRequire(process.cwd() + "/package.json");
 const ExcelJS = require("exceljs");
 
-// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) stage 3 (P&L, balance sheet, Excel), stage 4 (staff plan), stage 5 (Hub figures) and stage 6 (purchase tests): a projections workbook read and matched to Sage codes by
+// Finance › Projections, stage 1 (12 Dec 2026) and stage 2 (13 Dec 2026, the weekly cash grid) stage 3 (P&L, balance sheet, Excel), stage 4 (staff plan), stage 5 (Hub figures), stage 6 (purchase tests) and stage 7 (compare versions): a projections workbook read and matched to Sage codes by
 // line name (never the workbook's old codes), saved as versions, with access for admins and the
 // Projections tick only, and pay shown only with See salaries. ZZ Example data throughout.
 const D = s => new Date(`${s}T00:00:00Z`);
@@ -237,6 +237,22 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(add2.length === 2 && add2[0].amounts[10] === 1200 && !add2[0].vat && add2[1].nominalCode === "2202" && add2[1].amounts[18] === -200, "without worked-out VAT, the VAT back is its own VAT line");
       const ci = (o) => I.checkIdea({ name: "ZZ", price: 100, way: "once", week: 0, ...o }, 4);
       ok("data" in ci({}) && "error" in ci({ name: "" }) && "error" in ci({ price: 0 }) && "error" in ci({ way: "lease" }) && "error" in ci({ week: 4 }) && "error" in ci({ way: "deposit", depositPct: 100, balanceWeek: 1 }) && "error" in ci({ way: "deposit", depositPct: 20, week: 2, balanceWeek: 1 }) && "error" in ci({ way: "finance", deposit: 10, monthly: 5, months: 0, firstPayWeek: 1 }) && "error" in ci({ way: "finance", deposit: 500, monthly: 5, months: 3, firstPayWeek: 1 }), "ideas are checked");
+    }
+
+    // ── Stage 7: comparing versions, on its own ──────────────────────────────
+    {
+      const C = await import("../lib/projectionsCompare.ts");
+      const L = (o) => ({ section: "overhead", dir: "out", nominalCode: "7100", partEntityId: 1, name: "Rent", total: 100, replaced: false, ...o });
+      const A = { dates: ["2026-04-06", "2026-04-13"], closing: [10, 20], vatTotal: 50, lines: [L({}), L({ name: "Rent store", total: 50 }), L({ section: "income", nominalCode: "4000", name: "Sales", total: 900 }), L({ section: "tax", nominalCode: "2202", total: 999, replaced: true })] };
+      const B = { dates: ["2026-04-13", "2026-04-20"], closing: [25, 5], vatTotal: 70, lines: [L({ name: "Rent (new)", total: 200 }), L({ section: "income", nominalCode: "4000", name: "Sales", total: 900 }), L({ nominalCode: "7200", name: "Light", total: 30 })] };
+      const rows = C.compareRows(A, B);
+      const r7100 = rows.find(r => r.nominalCode === "7100"), vat = rows.find(r => r.section === "tax");
+      ok(r7100.a === 150 && r7100.b === 200 && r7100.diff === 50 && r7100.names.join() === "Rent,Rent store,Rent (new)", "lines are matched by section, Sage code and part, whatever their names");
+      ok(vat.a === 50 && vat.b === 70 && rows.filter(r => r.section === "tax").length === 1 && rows.find(r => r.nominalCode === "7200").a === 0, "a replaced VAT line is left out and the worked-out VAT is its own row; a new code shows £0 before");
+      ok(rows[0].section === "income" && rows.filter(r => r.section === "overhead").map(r => r.nominalCode).join() === "7100,7200", "sections in order, biggest change first");
+      const up = C.lineUp(A, B);
+      ok(up.dates.length === 3 && up.a.join() === "10,20," && up.b.join() === ",25,5", "weeks lined up by date, with gaps");
+      ok(C.biggestGap(up.dates, up.a, up.b).diff === 5 && C.biggestGap(["x"], [1], [1]) === null, "the week they differ most");
     }
 
     // ── Set up: a company sharing its bank with a Rental/Crew part ─────────
@@ -542,6 +558,26 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(c6.ideas.length === 2 && c6.warnBelow === 500000 && c6.ideas.some(i => i.appliedAt), "Save as new version keeps the ideas and the warning level");
       await a(`/api/finance/projections/versions/${cp6.versionId}`, { method: "DELETE" });
       ok((await a(`${IV}/${lights}`, { method: "DELETE" })).status === 200 && (await json(await a(IV))).ideas.length === 1, "an idea can be deleted");
+    }
+
+    // ── Stage 7: compare versions ────────────────────────────────────────────
+    {
+      const CMP = (x, y) => `/api/finance/projections/compare?a=${x}&b=${y}`;
+      const vid = Number(V.split("/").pop());
+      let r7 = await a(`${V}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ Compare copy" }) });
+      const cid = (await json(r7)).versionId;
+      const CV = `/api/finance/projections/versions/${cid}`;
+      let c7 = await json(await view(CMP(vid, cid)));
+      ok(c7.rows.length > 0 && c7.rows.every(r => r.diff === 0) && c7.biggestGap === null && c7.a.yearEnd === c7.b.yearEnd && c7.closingA.join() === c7.closingB.join(), "a copy compares as the same (view-only can compare)");
+      r7 = await a(`${CV}/lines`, { method: "POST", body: JSON.stringify({ section: "overhead", name: "ZZ Example storage", nominalCode: "7100" }) });
+      const sid = (await json(r7)).id;
+      await a(`${CV}/lines/${sid}`, { method: "PATCH", body: JSON.stringify({ amounts: [0, 1000, 0, 0] }) });
+      c7 = await json(await a(CMP(vid, cid)));
+      const row = c7.rows.find(r => r.nominalCode === "7100" && r.diff !== 0);
+      ok(row && row.diff > 0 && row.names.includes("ZZ Example storage") && row.codeName && c7.rows[0].diff !== undefined, "an added line shows under its Sage code with the difference");
+      ok(c7.b.moneyOut > c7.a.moneyOut && c7.b.yearEnd < c7.a.yearEnd && c7.biggestGap && c7.biggestGap.diff < 0 && typeof c7.a.profit === "number" && c7.b.profit < c7.a.profit, "the summary, the biggest gap and P&L profit move with it");
+      ok((await a(CMP(vid, vid))).status === 400 && (await a(CMP(vid, 99999999))).status === 404 && (await f(CMP(vid, cid))).status === 403 && (await a(CMP("x", cid))).status === 400, "two different versions are needed, and freelancers can't compare");
+      await a(CV, { method: "DELETE" });
     }
 
     // ── A second import is the next version ──────────────────────────────────

@@ -3,9 +3,10 @@
 // at once, deposit then balance, or on finance; VAT back with the next VAT quarter — saved (switch each in
 // or out) or tried once without saving. A chart of the weekly cash as it is and with the ideas, the lowest
 // point against a warning level, each idea's effect alone, and "Add to the projection" to make one real.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
+import { SERIES_COLORS, WeeklyChart, type Series } from "./ProjectionsChart";
 
 type Low = { week: number; amount: number };
 type Effect = { id: number; lowest: Low; yearEnd: number; inYear: number; afterYear: number; interest: number; depreciation: number };
@@ -30,8 +31,7 @@ const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--ps
 const btn = "px-3 py-1.5 rounded text-sm font-medium";
 const blue = { backgroundColor: "var(--psg-blue)" };
 const red = "#f87171";
-// series colours (validated for the dark card: lightness, chroma, colour-blind separation, contrast)
-const AS_IT_IS = "#338ced", WITH_IDEAS = "#e76624";
+const [AS_IT_IS, WITH_IDEAS] = SERIES_COLORS;
 const whole = (n: number) => fmtMoney(n, { whole: true });
 const signed = (n: number) => (Math.round(n) === 0 ? "no change" : `${n > 0 ? "+" : "−"}${fmtMoney(Math.abs(n), { whole: true })}`);
 const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -50,67 +50,9 @@ function howPaid(i: Pick<Idea, "way" | "depositPct" | "deposit" | "monthly" | "m
 
 // ── the chart: weekly cash at the end of each week, as it is and with the ideas ──
 function CashChart({ t, tried }: { t: Test; tried: boolean }) {
-  const W = 800, H = 260, L = 64, R = 16, T = 12, B = 28;
-  const [hover, setHover] = useState<number | null>(null);
-  const ref = useRef<SVGSVGElement>(null);
-  const n = t.dates.length;
-  const series = [{ name: "As it is", color: AS_IT_IS, data: t.base.closing }, ...(t.anyOn ? [{ name: tried ? "With the ideas and this test" : "With the ideas", color: WITH_IDEAS, data: t.with.closing }] : [])];
-  const all = [...series.flatMap(s => s.data), t.warnBelow, 0];
-  let lo = Math.min(...all), hi = Math.max(...all);
-  if (hi === lo) { hi += 1000; lo -= 1000; }
-  const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
-  const step = (() => { const raw = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) ?? raw; })();
-  const ticks: number[] = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
-  const x = (i: number) => L + (n <= 1 ? 0 : (i / (n - 1)) * (W - L - R));
-  const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-  const path = (d: number[]) => d.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
-  // a label for each month's first week, leaving out one that would sit on top of the last
-  const months = t.dates.map((d, i) => ({ d, i })).filter(({ d, i }) => i === 0 || new Date(`${d}T00:00:00Z`).getUTCMonth() !== new Date(`${t.dates[i - 1]}T00:00:00Z`).getUTCMonth())
-    .filter((m, k, all) => k === all.length - 1 || x(all[k + 1].i) - x(m.i) >= 34);
-  const fmtK = (v: number) => (Math.abs(v) >= 1000 ? `£${Math.round(v / 1000).toLocaleString("en-GB")}k` : `£${Math.round(v)}`);
-  const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    const r = ref.current?.getBoundingClientRect();
-    if (!r || n < 1) return;
-    const px = ((e.clientX - r.left) / r.width) * W;
-    setHover(Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - R)) * (n - 1)))));
-  };
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-4 text-xs" aria-hidden="true">
-        {series.map(s => <span key={s.name} className="inline-flex items-center gap-1.5"><span className="inline-block w-4 h-0.5 rounded" style={{ backgroundColor: s.color }} />{s.name}</span>)}
-        <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4 border-t border-dashed" style={{ borderColor: "var(--psg-muted)" }} />Warn below {whole(t.warnBelow)}</span>
-      </div>
-      <div className="relative">
-        <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Cash at the end of each week: lowest ${whole(t.base.lowest.amount)} as it is${t.anyOn ? `, ${whole(t.with.lowest.amount)} with the ideas` : ""}`}
-          onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
-          {ticks.map(v => (
-            <g key={v}>
-              <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--psg-card-border)" strokeWidth={v === 0 ? 1.5 : 1} />
-              <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="var(--psg-muted)">{fmtK(v)}</text>
-            </g>
-          ))}
-          {months.map(({ d, i }) => <text key={d} x={x(i)} y={H - 8} fontSize="11" fill="var(--psg-muted)" textAnchor={i === 0 ? "start" : "middle"}>{new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}</text>)}
-          <line x1={L} x2={W - R} y1={y(t.warnBelow)} y2={y(t.warnBelow)} stroke="var(--psg-muted)" strokeDasharray="5 4" strokeWidth={1.5} />
-          {series.map(s => <path key={s.name} d={path(s.data)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />)}
-          {series.map(s => { const lw = s.data.indexOf(Math.min(...s.data)); return <circle key={`${s.name}-low`} cx={x(lw)} cy={y(s.data[lw])} r={4.5} fill={s.color} stroke="var(--psg-card-bg)" strokeWidth={2} />; })}
-          {hover != null && (
-            <g>
-              <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="var(--psg-muted)" strokeWidth={1} />
-              {series.map(s => <circle key={s.name} cx={x(hover)} cy={y(s.data[hover])} r={4} fill={s.color} stroke="var(--psg-card-bg)" strokeWidth={2} />)}
-            </g>
-          )}
-        </svg>
-        {hover != null && (
-          <div className="absolute top-1 pointer-events-none rounded border px-2 py-1 text-xs shadow" style={{ ...card, backgroundColor: "var(--psg-dark-bg)", left: `${(x(hover) / W) * 100}%`, transform: hover > n / 2 ? "translateX(calc(-100% - 8px))" : "translateX(8px)" }}>
-            <div className="text-white mb-0.5">w/c {fmtDate(t.dates[hover])}</div>
-            {series.map(s => (
-              <div key={s.name} className="flex items-center gap-1.5 whitespace-nowrap"><span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />{s.name}: <span className="text-white tabular-nums">{fmtMoney(s.data[hover], { whole: true })}</span></div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  const series: Series[] = [{ name: "As it is", color: AS_IT_IS, data: t.base.closing }, ...(t.anyOn ? [{ name: tried ? "With the ideas and this test" : "With the ideas", color: WITH_IDEAS, data: t.with.closing }] : [])];
+  return <WeeklyChart dates={t.dates} series={series} level={{ value: t.warnBelow, name: `Warn below ${whole(t.warnBelow)}` }}
+    label={`Cash at the end of each week: lowest ${whole(t.base.lowest.amount)} as it is${t.anyOn ? `, ${whole(t.with.lowest.amount)} with the ideas` : ""}`} />;
 }
 
 // ── the idea form: used for a quick test, a new idea and changing one ──

@@ -4,12 +4,13 @@
 // name; the workbook's own codes are older than Sage's), then it's saved as a new version. A version
 // shows its lines by Sage code and part of the company, and the staff plan (pay only with See salaries).
 // Stage 2 (13 Dec 2026): a version opens as the weekly cash grid (ProjectionsCash.tsx), and "Whole group"
-// adds up each company's newest version. P&L, balance sheet and purchase tests come later (docs/PROJECTIONS_PLAN.md).
+// adds up each company's newest version. Stage 7 (13 Dec 2026): Compare versions on each year (ProjectionsCompare.tsx). P&L, balance sheet and purchase tests come later (docs/PROJECTIONS_PLAN.md).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { SECTION_LABELS, type Section } from "@/lib/projectionsCore";
 import { GroupView, VersionView } from "./ProjectionsCash";
+import { CompareVersions } from "./ProjectionsCompare";
 
 type Company = { id: number; name: string; label: string; parts: { id: number; name: string }[] };
 type VersionRow = { id: number; number: number; label: string; source: string | null; createdAt: string; by: string | null; lines: number; staff: number };
@@ -42,6 +43,7 @@ export default function ProjectionsTab() {
   const [err, setErr] = useState("");
   const [company, setCompany] = useState<number | "group" | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const [comparing, setComparing] = useState<number | null>(null);
   const [imp, setImp] = useState<{ file: string; preview: Preview; choices: Record<number, string>; parts: Record<number, number> } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -103,7 +105,7 @@ export default function ProjectionsTab() {
               style={{ backgroundColor: company === "group" ? "rgba(91,141,239,0.2)" : "transparent", color: company === "group" ? "#fff" : "var(--psg-muted)" }}>Whole group</button>
           )}
           {(list?.companies ?? []).map(c => (
-            <button key={c.id} type="button" onClick={() => { setCompany(c.id); setOpen(null); }} aria-pressed={company === c.id} className="px-3 py-1 rounded text-xs"
+            <button key={c.id} type="button" onClick={() => { setCompany(c.id); setOpen(null); setComparing(null); }} aria-pressed={company === c.id} className="px-3 py-1 rounded text-xs"
               style={{ backgroundColor: company === c.id ? "rgba(91,141,239,0.2)" : "transparent", color: company === c.id ? "#fff" : "var(--psg-muted)" }}>{c.label}</button>
           ))}
         </div>
@@ -132,7 +134,11 @@ export default function ProjectionsTab() {
           )}
           {years.map(y => (
             <div key={y.id} className="rounded-lg border" style={card}>
-              <div className="px-4 py-2 text-sm font-semibold text-white">{yearLabel(y.yearEnd)}</div>
+              <div className="px-4 py-2 flex items-center gap-3">
+                <span className="text-sm font-semibold text-white">{yearLabel(y.yearEnd)}</span>
+                {y.versions.length > 1 && <button type="button" className="text-xs underline" style={muted} onClick={() => { setComparing(comparing === y.id ? null : y.id); setOpen(null); }}>{comparing === y.id ? "Stop comparing" : "Compare versions"}</button>}
+              </div>
+              {comparing === y.id && <div className="px-4 pb-3"><CompareVersions versions={y.versions} onClose={() => setComparing(null)} /></div>}
               <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr className="text-xs text-left" style={muted}>
                   <th scope="col" className="px-4 py-1.5 font-medium">Version</th><th scope="col" className="px-2 py-1.5 font-medium">From</th>
@@ -147,7 +153,7 @@ export default function ProjectionsTab() {
                       <td className="px-2 py-1.5" style={muted}><div className="whitespace-nowrap">{fmtDate(v.createdAt)}</div>{v.by && <div className="text-xs truncate max-w-[10rem]">{v.by}</div>}</td>
                       <td className="px-2 py-1.5 text-right">{v.lines}</td><td className="px-2 py-1.5 text-right">{v.staff}</td>
                       <td className="px-4 py-1.5 text-right whitespace-nowrap">
-                        <button type="button" className="text-xs underline mr-3" onClick={() => setOpen(open === v.id ? null : v.id)}>{open === v.id ? "Close" : "Open"}</button>
+                        <button type="button" className="text-xs underline mr-3" onClick={() => { setOpen(open === v.id ? null : v.id); setComparing(null); }}>{open === v.id ? "Close" : "Open"}</button>
                         {list?.canEdit && <button type="button" className="text-xs underline text-red-400" onClick={() => void del(v)}>Delete</button>}
                       </td>
                     </tr>

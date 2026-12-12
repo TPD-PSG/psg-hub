@@ -48,8 +48,8 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 3. **P&L + balance sheet views** (built + pushed 4ddc2b8b, 13 Dec 2026) — monthly P&L from weeks, balance sheet year-end, export to Excel/PDF.
 4. **Staff plan** (built + pushed 8eaff644, 13 Dec 2026) — roles, company, pay, NI, pension, start/leave months → wages/NI/pension lines; salaries hidden without the tick.
 5. **Hub figures offered** (built + pushed c4131e8b, 13 Dec 2026) — per line, what the Hub knows for the same weeks, "Use these"; real Wise balance as opening.
-6. **Purchase tests** (built 13 Dec 2026) — saved ideas + quick test, four ways to pay, VAT back, optional depreciation, compare chart/table, lowest-point warning.
-7. **Versions compare + help + What's new** (help/notes also added per stage).
+6. **Purchase tests** (built + pushed cbf7e669, 13 Dec 2026) — saved ideas + quick test, four ways to pay, VAT back, optional depreciation, compare chart/table, lowest-point warning.
+7. **Versions compare + help + What's new** (built 13 Dec 2026) (help/notes also added per stage).
 
 ## Stage 2 notes (13 Dec 2026)
 - Edits change the open version; "Save as new version" copies it (lines, rules, staff, notes, settings; percentage lines re-pointed at the copy's own lines).
@@ -84,3 +84,10 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - Warn level per version (ProjectionVersion.warnBelow, default £0): red warning + dashed line on the chart.
 - "Add to the projection": purchase line on its code (with VAT; the version's VAT engine claims it back when VAT is worked out, else a typed "VAT back" line on 2202); on finance also "finance" coming in (other in, 2310 Hire Purchase) and the monthly payments (debt, 2310). The idea stays, marked "In the projection". Save as new version copies ideas + warn level.
 - Chart colours checked for the dark card (blue #338ced as it is, orange #e76624 with the ideas).
+
+## Stage 7 notes (13 Dec 2026)
+- "Compare versions" beside a year with 2+ versions (ProjectionsCompare.tsx; GET /api/finance/projections/compare?a=&b=, both versions of the same projection; view access, no pay).
+- Summary per version: opening, money in/out (all weeks), lowest point, cash at the end, P&L net profit and after tax (accountsOf, in-year weeks); difference coloured better/worse.
+- Chart (shared WeeklyChart in ProjectionsChart.tsx, also used by Purchase tests): both weekly closings lined up by date (gaps where a version has no week), plus the week they differ most.
+- What changed: year totals by section + Sage code + part (no part = the company itself), line names listed, worked-out VAT as its own 2202 row, replaced VAT lines left out; changed rows first, biggest change first.
+- All 7 stages built. Not built (later ideas): pay rises part-way through the year, actuals vs projection for past weeks, PDF export.

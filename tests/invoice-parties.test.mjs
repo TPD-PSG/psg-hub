@@ -30,7 +30,7 @@ export default () => run("invoice-parties", async ({ db, users, login, results }
     ok(i3.clientId === null && i3.dueDate.slice(0, 10) === "2026-12-05", "an unknown name stays as typed, and a typed due date is kept");
     r = await send(a, "/api/invoices", "POST", { type: "sales", party: `${tag} Someone New`, description: "Hire 2", netAmount: 100, issueDate: "2026-12-01" });
     const i3b = await json(r);
-    ok(i3b.dueDate.slice(0, 10) === "2026-12-31", "no terms known: 30 days");
+    ok(i3b.dueDate.slice(0, 10) === "2026-12-01", "no terms known: due on receipt (12 Dec 2026)");
     r = await send(a, "/api/invoices", "POST", { type: "purchase", party: `${tag} STAGE steel`, description: "Deck", netAmount: 900, vatAmount: 180, issueDate: "2026-12-01", status: "received" });
     const p1 = await json(r);
     ok(p1.supplierId === su.id && p1.dueDate.slice(0, 10) === "2027-01-15", "purchase invoices link to the supplier and use its 45 days");
@@ -51,7 +51,7 @@ export default () => run("invoice-parties", async ({ db, users, login, results }
     d = await find(`q=${tag}&partyId=none`);
     ok(d.total === 2 && d.items.every(i => i.clientId === null), "…or the ones not linked yet");
     d = await find(`q=${tag}&status=overdue`);
-    ok(d.total === 1 && d.items[0].id === i2.id, "overdue: unpaid and past its due date");
+    ok(d.total === 2 && d.items.some(i => i.id === i2.id) && d.items.some(i => i.id === i3b.id), "overdue: unpaid and past its due date (one with no terms was due on receipt)");
     d = await find(`q=${tag}&status=unpaid&entityId=${ent.id}`);
     ok(d.total === 1 && d.items[0].id === i1.id && d.items[0].entity?.shortName === "ZQR", "by company, not paid");
     d = await find(`q=${tag}&from=2026-12-01&to=2026-12-01&sort=biggest`);

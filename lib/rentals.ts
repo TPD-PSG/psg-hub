@@ -317,7 +317,7 @@ export function hireTotals(h: {
     marginPct: net > 0 ? Math.round(((net - cost) / net) * 1000) / 10 : null, groups };
 }
 
-/** When the invoice is due, from the payment terms: "30 days" → 30 days after issue; "In advance" → the day it goes out. */
+/** When the invoice is due, from the payment terms: "30 days" → 30 days after issue; "In advance" → the day it goes out; none → on receipt. */
 /** A crew job's fees are invoiced before the job (12 Dec 2026): as set on the job, otherwise by the
  *  client's credit terms. A client that isn't one of ours yet pays first. Kit hires: never. */
 export const feesFirstOf = (h: { kind?: string | null; feesFirst?: boolean | null; client?: { creditTerms: string } | null }) =>
@@ -328,7 +328,7 @@ export function invoiceDue(terms: string | null | undefined, issued: Date, outDa
   const m = /(\d{1,3})\s*days?/.exec(t);
   if (m) return new Date(issued.getTime() + Number(m[1]) * DAY);
   if (/advance|on order|before/.test(t)) return outDate < issued ? issued : outDate;
-  return new Date(issued.getTime() + 30 * DAY);
+  return issued; // no terms: due on receipt (12 Dec 2026)
 }
 
 // ── Warehouse (stage 3) ───────────────────────────────────────────────────────────────────────

@@ -38,8 +38,8 @@ export default () => run("rentals-pricing", async ({ db, users, login, results }
       lines: [{ ...wk, sectionId: 1 }, { ...wk, sectionId: 2 }, { ...wk }], charges: [] });
     ok(ev.weeks === 3 && ev.priced[0].each === 24 && ev.priced[1].each === 96 && ev.priced[2].each === 72, "sections: their own dates in whole weeks, or weeks as set, else the hire's");
     const iss = new Date("2027-01-10T00:00:00Z"), out = new Date("2027-02-01T00:00:00Z");
-    ok(L.invoiceDue("30 days", iss, out).toISOString().startsWith("2027-02-09") && L.invoiceDue("In advance", iss, out).toISOString().startsWith("2027-02-01") && L.invoiceDue(null, iss, out).toISOString().startsWith("2027-02-09"),
-      "invoice due: '30 days' after issue, 'In advance' by the day it goes out, else 30 days");
+    ok(L.invoiceDue("30 days", iss, out).toISOString().startsWith("2027-02-09") && L.invoiceDue("In advance", iss, out).toISOString().startsWith("2027-02-01") && L.invoiceDue(null, iss, out).toISOString().startsWith("2027-01-10"),
+      "invoice due: '30 days' after issue, 'In advance' by the day it goes out, else on receipt");
 
     // ── On a hire ────────────────────────────────────────────────────────────
     entity = await db.entity.create({ data: { name: "Rentals pricing co", shortName: "RP", slug: "rentals-price", hasSpace: true, spaceKind: "rentals" } });

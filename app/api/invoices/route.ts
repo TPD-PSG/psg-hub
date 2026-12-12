@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       vatAmount: (money(body.vatAmount) ?? 0),
       issueDate,
       // No due date given: the issue date plus their payment terms
-      dueDate: toDate(body.dueDate) ?? dueFrom(issueDate, who.termsDays),
+      dueDate: toDate(body.dueDate) ?? dueFrom(issueDate, who.termsDays, body.type),
       status: body.status || "draft",
       notes: body.notes || null,
       entityId: entityOf(body.entityId) ?? null,

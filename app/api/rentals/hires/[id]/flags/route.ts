@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffForEntity, notFound, bad } from "@/lib/rentalAccess";
 import { draftFlag, raiseFlag } from "@/lib/financeFlags";
+import { dropFlagDraft } from "@/lib/flagInvoices";
 
 async function access(raw: string) {
   const h = await prisma.rentalHire.findUnique({ where: { id: parseInt(raw) }, select: { id: true, entityId: true } });
@@ -32,5 +33,6 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   // Only while it's still open: once Finance has done it, it stays on record
   const gone = await prisma.financeFlag.deleteMany({ where: { id: f.id, status: "open" } });
   if (!gone.count) return bad("Finance has already dealt with this, so it can't be withdrawn", 409);
+  await dropFlagDraft(f.salesInvoiceId);
   return NextResponse.json({ deleted: true });
 }

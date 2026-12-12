@@ -1740,6 +1740,7 @@ model CompanyInvoice {
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   rentalHire          RentalHire? // raised from a hire (PSG Rentals & Crew)
+  financeFlag         FinanceFlag?         @relation("FinanceFlagInvoice") // a hire or crew job flagged ready to invoice (12 Dec 2026)
   storageDeposit      StorageBooking?      @relation("StorageDeposit") // a storage booking's deposit (9 Dec 2026)
   storageCharge       StorageCharge? // a storage billing run's charge (10 Dec 2026)
   emailedInvoice      EmailedInvoice? // the emailed invoice it was filed from (its PDF)
@@ -4680,6 +4681,9 @@ model FinanceFlag {
   details     String? // dates, PO and so on, for Finance
   status      String          @default("open") // open | done
   paidAt      DateTime? // fees invoiced before a crew job: when Finance saw it paid (12 Dec 2026)
+  // The draft sales invoice made when it was flagged (12 Dec 2026): finished and sent from the Hub
+  salesInvoiceId Int?           @unique
+  salesInvoice   CompanyInvoice? @relation("FinanceFlagInvoice", fields: [salesInvoiceId], references: [id], onDelete: SetNull)
   reference   String? // the Sage invoice or payment reference
   notes       String? // Finance's note
   flaggedById Int?

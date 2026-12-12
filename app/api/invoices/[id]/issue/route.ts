@@ -1,6 +1,7 @@
 // Gives a sales invoice or credit note the next number in the shared run (6 Dec 2026). No issue date
 // yet: today; no due date yet: the issue date plus the client's terms. A credit note counts against
 // its invoice from here on. POST
+import { flagFollowsInvoice } from "@/lib/flagInvoices";
 import { NextRequest, NextResponse } from "next/server";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
@@ -27,12 +28,13 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const issueDate = inv.issueDate ?? new Date(londonToday());
   await prisma.companyInvoice.update({
     where: { id: inv.id },
-    data: { issueDate, dueDate: inv.kind === "credit" ? null : inv.dueDate ?? dueFrom(issueDate, inv.client?.paymentTermsDays), ...(inv.kind === "credit" ? { status: "sent" } : {}) },
+    data: { issueDate, dueDate: inv.kind === "credit" ? null : inv.dueDate ?? dueFrom(issueDate, inv.client?.paymentTermsDays, "sales"), ...(inv.kind === "credit" ? { status: "sent" } : {}) },
   });
   if (inv.creditForId) await settle(inv.creditForId);
   if (!inv.number) {
     await logInvoice(inv.id, "issued", who.userId, { detail: `Given number ${number}` });
     if (inv.creditForId) await logInvoice(inv.creditForId, "credited", who.userId, { detail: `Credit note ${number} issued against it` });
   }
+  await flagFollowsInvoice(inv.id, who.userId); // a hire's flag is invoiced (12 Dec 2026)
   return NextResponse.json({ number });
 }

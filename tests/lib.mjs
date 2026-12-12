@@ -54,6 +54,9 @@ export async function run(name, body) {
   } catch (err) {
     results.push(`FAIL  ${name} crashed: ${err?.message ?? err}`);
   } finally {
+    // Draft sales invoices made by flagging a test's hires (12 Dec 2026): once the hire and its flag are
+    // gone, the unused draft goes too
+    await db.companyInvoice.deleteMany({ where: { type: "sales", status: "draft", number: null, sentAt: null, financeFlag: { is: null }, history: { some: { action: "created", detail: { startsWith: "Draft made when" } } } } }).catch(() => {});
     const ids = users.map(u => u.id).filter(Boolean);
     await db.notification.deleteMany({ where: { userId: { in: ids } } });
     await db.productionTeam.deleteMany({ where: { userId: { in: ids } } });

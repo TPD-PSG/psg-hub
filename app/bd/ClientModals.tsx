@@ -49,7 +49,7 @@ export function EditClientModal({ editClientForm, setEditClientForm, saveEditCli
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Payment terms (days)</label>
-              <input type="number" min="0" max="365" className={inp} style={inpStyle} value={editClientForm.paymentTermsDays ?? ""} onChange={e => setEditClientForm(f => ({ ...f, paymentTermsDays: e.target.value }))} placeholder="30" />
+              <input type="number" min="0" max="365" className={inp} style={inpStyle} value={editClientForm.paymentTermsDays ?? ""} onChange={e => setEditClientForm(f => ({ ...f, paymentTermsDays: e.target.value }))} placeholder="0 = due on receipt" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Sage account ref</label>
@@ -114,7 +114,7 @@ export function AddClientModal({ clientForm, setClientForm, saveClient, setShowC
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Payment terms (days)</label>
-              <input type="number" min="0" max="365" className={inp} style={inpStyle} value={clientForm.paymentTermsDays ?? ""} onChange={e => setClientForm(f => ({ ...f, paymentTermsDays: e.target.value }))} placeholder="30" />
+              <input type="number" min="0" max="365" className={inp} style={inpStyle} value={clientForm.paymentTermsDays ?? ""} onChange={e => setClientForm(f => ({ ...f, paymentTermsDays: e.target.value }))} placeholder="0 = due on receipt" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Sage account ref</label>

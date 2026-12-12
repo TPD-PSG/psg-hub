@@ -247,7 +247,7 @@ export default function ClientView({ initial, users, canCredit = false }: { init
             <div>
               <div className="text-xs uppercase tracking-wide mb-1" style={{ color: "var(--psg-muted)" }}>Billing</div>
               <p className="whitespace-pre-wrap text-white">{[c.billingName, c.billingAddress, c.billingEmail].filter(Boolean).join("\n")}</p>
-              <p className="mt-1 text-xs" style={{ color: "var(--psg-muted)" }}>Pays in {c.paymentTermsDays ?? 30} days{c.paymentTermsDays == null ? " (the usual)" : ""}{c.accountRef ? ` · Sage ref ${c.accountRef}` : ""}</p>
+              <p className="mt-1 text-xs" style={{ color: "var(--psg-muted)" }}>{c.paymentTermsDays ? `Pays in ${c.paymentTermsDays} days` : "Due on receipt"}{c.paymentTermsDays == null ? " (the usual)" : ""}{c.accountRef ? ` · Sage ref ${c.accountRef}` : ""}</p>
             </div>
           )}
         </section>

@@ -563,7 +563,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               <summary className="text-sm font-semibold cursor-pointer">{form.kind === "crew" ? "On the quote: terms, PO" : "On the quote: terms, delivery, PO"}</summary>
               <div className="grid gap-3 sm:grid-cols-2 mt-3">
                 <div><label style={lbl} htmlFor="h-pay">Payment terms</label><input id="h-pay" style={input} list="h-pay-list" maxLength={80} {...set("paymentTerms")} />
-                  <datalist id="h-pay-list"><option value="In advance" /><option value="On collection" /><option value="30 days" /><option value="14 days" /><option value="50 / 50" /></datalist></div>
+                  <datalist id="h-pay-list"><option value="Due on receipt" /><option value="In advance" /><option value="On collection" /><option value="30 days" /><option value="14 days" /><option value="50 / 50" /></datalist></div>
                 {form.sections.length > 0 && <div className="sm:col-span-2"><label style={lbl} htmlFor="h-pdf">On the PDF</label>
                   <select id="h-pdf" style={input} {...set("pdfDetail")}><option value="lines">Every line, with a subtotal for each section</option><option value="sections">One price for each section (the lines stay here)</option></select></div>}
                 <div><label style={lbl} htmlFor="h-po">Client&apos;s PO number</label><input id="h-po" style={input} maxLength={80} {...set("customerPo")} /></div>

@@ -2,16 +2,17 @@
 // rather than just a typed name, and the due date from their payment terms.
 import { prisma } from "@/lib/prisma";
 
-export const DEFAULT_TERMS_DAYS = 30;
+export const DEFAULT_TERMS_DAYS = 30; // suppliers' invoices with no terms
+export const DEFAULT_SALES_TERMS_DAYS = 0; // ours: due on receipt unless the client has terms (12 Dec 2026)
 const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 
 export type PartyLink = { clientId: number | null; supplierId: number | null; party: string; termsDays: number | null };
 
-/** The due date: the issue date plus the terms (30 days when they have none). */
-export function dueFrom(issue: Date | null | undefined, termsDays: number | null | undefined) {
+/** The due date: the issue date plus the terms. None set: ours (sales) are due on receipt, suppliers' in 30 days. */
+export function dueFrom(issue: Date | null | undefined, termsDays: number | null | undefined, type: "sales" | "purchase" = "purchase") {
   if (!issue) return null;
   const d = new Date(issue);
-  d.setUTCDate(d.getUTCDate() + (termsDays ?? DEFAULT_TERMS_DAYS));
+  d.setUTCDate(d.getUTCDate() + (termsDays ?? (type === "sales" ? DEFAULT_SALES_TERMS_DAYS : DEFAULT_TERMS_DAYS)));
   return d;
 }
 

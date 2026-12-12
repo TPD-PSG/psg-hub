@@ -85,10 +85,13 @@ export async function settle(invoiceId: number) {
   if (inv.type === "purchase" && inv.expenseId && full !== (inv.status === "paid")) {
     await prisma.expense.updateMany({ where: { id: inv.expenseId }, data: { issuedForPayment: full } });
   }
-  return prisma.companyInvoice.update({
+  const out = await prisma.companyInvoice.update({
     where: { id: inv.id },
     data: { paidAmount: paid, status, paidAt: full ? (inv.status === "paid" && inv.paidAt ? inv.paidAt : last ?? new Date()) : null },
   });
+  // A crew job's fees invoice paid (or not after all): its flag follows (12 Dec 2026)
+  if (inv.type === "sales") await (await import("@/lib/flagInvoices")).flagFollowsInvoice(inv.id).catch(() => null);
+  return out;
 }
 
 /** Saves an invoice's lines and sets its net and VAT from them. No lines: leaves the figures as typed. */
@@ -133,7 +136,7 @@ export async function invoiceForPdf(id: number) {
     id: inv.id, kind: inv.kind, number: inv.number, status: inv.status, reference: inv.reference, description: inv.description,
     production: inv.production, issueDate: inv.issueDate?.toISOString() ?? null,
     // Every invoice shows a due date: a draft shows the one it would get if issued today
-    dueDate: inv.kind === "credit" ? null : (inv.dueDate ?? dueFrom(inv.issueDate ?? new Date(londonToday()), inv.client?.paymentTermsDays))?.toISOString() ?? null,
+    dueDate: inv.kind === "credit" ? null : (inv.dueDate ?? dueFrom(inv.issueDate ?? new Date(londonToday()), inv.client?.paymentTermsDays, "sales"))?.toISOString() ?? null,
     netAmount: inv.netAmount, vatAmount: inv.vatAmount, paidAmount: inv.paidAmount, notes: inv.notes,
     creditFor: inv.creditFor ? inv.creditFor.number ?? inv.creditFor.reference : null,
     lines: inv.lines.map(l => ({ description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, vatRate: l.vatRate })),
@@ -151,7 +154,7 @@ export async function invoiceForPdf(id: number) {
       address: f.address || p?.tradingAddress || p?.registeredAddress || inv.entity?.address || null,
       companyNumber: f.companyNumber || p?.companyNumber || null, vatNumber: f.vatNumber || vatNumber,
       email: f.email || process.env.FINANCE_INVOICES_MAILBOX?.trim() || p?.email || null, phone: f.phone || p?.phone || null, website: p?.website ?? null,
-      logoUrl: inv.entity && (inv.entity.logoKey || inv.entity.logoData) ? `/api/entities/${inv.entity.id}/logo` : null,
+      logoUrl: null, // always the PSG logo, top right (12 Dec 2026, Toby)
     },
     bank: holder && (holder.bankAccountNumber || holder.bankIban)
       ? { name: holder.bankAccountName || holder.name, sortCode: holder.bankSortCode, accountNumber: holder.bankAccountNumber, iban: holder.bankIban }

@@ -26,8 +26,8 @@ import { alertDialog } from "@/components/Dialogs";
 const OWN_TABS = new Set<FinanceTab>(["todo", "rentals", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany"]);
 // The tabs, grouped: what comes in and goes out on invoices, what's been spent, and money overall
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string }[] }[] = [
-  { label: "Invoices", tabs: [{ key: "sales", label: "Sales" }, { key: "purchase", label: "Purchase" }, { key: "payruns", label: "Payment runs" }, { key: "selfbills", label: "Crew self-bills" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "todo", label: "To-do" }] },
-  { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }, { key: "rentals", label: "Rentals & Crew" }] },
+  { label: "Invoices", tabs: [{ key: "sales", label: "Sales" }, { key: "rentals", label: "Rentals & Crew" }, { key: "purchase", label: "Purchase" }, { key: "payruns", label: "Payment runs" }, { key: "selfbills", label: "Crew self-bills" }, { key: "emailed", label: "Emailed in" }, { key: "match", label: "Match to budgets" }, { key: "todo", label: "To-do" }] },
+  { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }] },
   { label: "Money", tabs: [{ key: "owed", label: "Money owed" }, { key: "debtors", label: "Aged debtors" }, { key: "creditors", label: "Aged creditors" }, { key: "cashflow", label: "Cash flow" }, { key: "intercompany", label: "Inter-company" }, { key: "sage", label: "Sage 50 export" }] },
 ];
 import InvoicesTable from "./InvoicesTable";

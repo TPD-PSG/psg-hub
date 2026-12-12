@@ -23,7 +23,7 @@ export default () => run("finance-flags", async ({ db, users, login, results }) 
     ok((await send(m, F, "POST", { kind: "invoice" })).status === 400, "a quote can't be flagged to invoice until it's confirmed");
     await send(m, `/api/rentals/hires/${hire.id}`, "PATCH", { status: "confirmed" });
     ok((await send(f, F, "POST", { kind: "invoice" })).status === 403, "a freelancer can't flag anything");
-    ok((await send(m, `/api/rentals/hires/${hire.id}/invoice`, "POST")).status === 404, "the old Raise invoice is gone: nothing is created in the Hub's invoices");
+    ok((await send(m, `/api/rentals/hires/${hire.id}/invoice`, "POST")).status === 404, "the old Raise invoice route is gone (flagging makes the draft instead)");
     const before = await db.companyInvoice.count();
     const [r1, r2] = await Promise.all([send(m, F, "POST", { kind: "invoice" }), send(m, F, "POST", { kind: "invoice" })]);
     const inv = await json(r1.status === 201 ? r1 : r2);
@@ -31,7 +31,7 @@ export default () => run("finance-flags", async ({ db, users, login, results }) 
     // 2 × £100 × 2 days = £400 + 20% VAT
     ok(inv.party === PARTY && inv.netAmount === 400 && inv.vatAmount === 80 && inv.status === "open" && /PO-55/.test(inv.details) && /accounts@example\.test/.test(inv.details), "the flag carries the client, the hire's total, VAT and the PO");
     ok(inv.dueDate && Math.round((new Date(inv.dueDate) - new Date(inv.flaggedAt.slice(0, 10))) / 86400000) === 30, "it's due on the payment terms");
-    ok((await db.companyInvoice.count()) === before, "no invoice is made in the Hub");
+    ok((await db.companyInvoice.count({ where: { financeFlag: { hireId: hire.id } } })) === 1, "the flag makes one draft sales invoice in the Hub (12 Dec 2026)"); void before;
     hire = await json(await m(`/api/rentals/hires/${hire.id}`));
     ok(hire.financeFlags.length === 1 && hire.financeFlags[0].id === inv.id && hire.financeFlags[0].status === "open", "the hire shows its flag");
     await send(m, `/api/rentals/hires/${hire.id}`, "PATCH", { charges: [{ description: "Delivery", quantity: 1, unitPrice: 50 }] });

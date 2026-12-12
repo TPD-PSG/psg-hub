@@ -7,6 +7,7 @@ import { canAccess, parsePerms } from "@/lib/permissions";
 import { notify } from "@/lib/clientPortal";
 import { HIRE_INCLUDE } from "@/lib/rentalHires";
 import { hireTotals, invoiceDue, feesFirstOf } from "@/lib/rentals";
+import { draftInvoiceForFlag } from "@/lib/flagInvoices";
 
 export const FLAG_KINDS = { invoice: "Ready to invoice", fees: "Fees to invoice before the job", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay", cost: "Travel or stay ready to pay" } as const;
 export type FlagKind = keyof typeof FLAG_KINDS;
@@ -16,6 +17,7 @@ export type FlagKind = keyof typeof FLAG_KINDS;
 export const FLAG_OUT = {
   entity: { select: { id: true, name: true, slug: true } },
   hire: { select: { id: true, number: true, title: true } },
+  salesInvoice: { select: { id: true, number: true, status: true } },
   flaggedBy: { select: { name: true } },
   doneBy: { select: { name: true } },
 } as const;
@@ -60,8 +62,9 @@ export async function draftFlag(hireId: number, b: { kind?: unknown; offerId?: u
       return { draft: { ...base, key: `invoice:${hire.id}`, kind: "invoice", party: hire.clientName, description: `Crew job ${hire.number}: ${hire.title} · expenses and anything added after the fees invoice`, netAmount: net, vatAmount: Math.max(0, vat), dueDate: invoiceDue(hire.paymentTerms, now, now),
         details: [`${hire.entity.name} · first day ${day(hire.outDate)}, last day ${day(hire.returnDate)}`, `The job comes to ${gbpTxt(t.net)} + VAT; the fees invoice before the job was ${gbpTxt(fees.netAmount)} + VAT${fees.reference ? ` (ref ${fees.reference})` : ""}.`, hire.customerPo ? `Customer PO ${hire.customerPo}` : null, hire.clientEmail ? `Invoice to ${hire.clientEmail}` : null].filter(Boolean).join("\n") } };
     }
-    return { draft: { ...base, key: `invoice:${hire.id}`, kind: "invoice", party: hire.clientName, description: `Hire ${hire.number}: ${hire.title}`, netAmount: t.net, vatAmount: t.vat, dueDate: invoiceDue(hire.paymentTerms, now, hire.outDate),
-      details: [`${hire.entity.name} · out ${day(hire.outDate)}, back ${day(hire.returnDate)} · ${t.days} day${t.days === 1 ? "" : "s"} charged`, hire.paymentTerms ? `Terms: ${hire.paymentTerms}` : null, hire.customerPo ? `Customer PO ${hire.customerPo}` : null, hire.clientEmail ? `Invoice to ${hire.clientEmail}` : null, hire.production ? `Production: ${hire.production.name}` : null].filter(Boolean).join("\n") } };
+    const crewJob = hire.kind === "crew";
+    return { draft: { ...base, key: `invoice:${hire.id}`, kind: "invoice", party: hire.clientName, description: `${crewJob ? "Crew job" : "Hire"} ${hire.number}: ${hire.title}`, netAmount: t.net, vatAmount: t.vat, dueDate: invoiceDue(hire.paymentTerms, now, hire.outDate),
+      details: [crewJob ? `${hire.entity.name} · first day ${day(hire.outDate)}, last day ${day(hire.returnDate)}` : `${hire.entity.name} · out ${day(hire.outDate)}, back ${day(hire.returnDate)} · ${t.days} day${t.days === 1 ? "" : "s"} charged`, hire.paymentTerms ? `Terms: ${hire.paymentTerms}` : null, hire.customerPo ? `Customer PO ${hire.customerPo}` : null, hire.clientEmail ? `Invoice to ${hire.clientEmail}` : null, hire.production ? `Production: ${hire.production.name}` : null].filter(Boolean).join("\n") } };
   }
   if (b.kind === "crew_pay") {
     const offerId = Number(b.offerId);
@@ -115,9 +118,14 @@ export async function raiseFlag(d: Draft, userId: number): Promise<{ flag: { id:
   const had = await prisma.financeFlag.findUnique({ where: { key: d.key } });
   if (had?.status === "done") return { error: "Finance has already dealt with this. Ask them if it needs changing.", status: 409 };
   const amounts = { party: d.party, description: d.description, netAmount: d.netAmount, vatAmount: d.vatAmount, dueDate: d.dueDate, details: d.details };
-  if (had) return { flag: await prisma.financeFlag.update({ where: { id: had.id }, data: amounts }), created: false };
+  if (had) {
+    const flag = await prisma.financeFlag.update({ where: { id: had.id }, data: amounts });
+    await draftInvoiceForFlag(flag.id, userId).catch(e => console.error("[finance flag] draft invoice", e instanceof Error ? e.message : e));
+    return { flag, created: false };
+  }
   try {
     const flag = await prisma.financeFlag.create({ data: { ...d, flaggedById: userId } });
+    await draftInvoiceForFlag(flag.id, userId).catch(e => console.error("[finance flag] draft invoice", e instanceof Error ? e.message : e));
     await tellFinance(flag.id).catch(e => console.error("[finance flag] notify", e instanceof Error ? e.message : e));
     return { flag, created: true };
   } catch (e) {

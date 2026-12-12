@@ -12,6 +12,7 @@ type Flag = {
   id: number; kind: "invoice" | "fees" | "crew_pay" | "subhire" | "repair" | "cost"; status: "open" | "done"; paidAt: string | null; party: string; description: string; netAmount: number; vatAmount: number;
   dueDate: string | null; details: string | null; reference: string | null; notes: string | null; flaggedAt: string; doneAt: string | null;
   entity: { id: number; name: string; slug: string }; hire: { id: number; number: string; title: string } | null;
+  salesInvoice: { id: number; number: string | null; status: string } | null;
   flaggedBy: { name: string } | null; doneBy: { name: string } | null;
 };
 
@@ -67,6 +68,18 @@ export default function RentalsFlagsTab() {
         {f.entity.name} · {f.hire ? <Link href={`/spaces/${f.entity.slug}/hires?hire=${f.hire.id}`} className="underline">{f.hire.number}</Link> : <Link href={`/spaces/${f.entity.slug}/repairs`} className="underline">Repairs</Link>} · flagged {fmtDate(f.flaggedAt)}{f.flaggedBy ? ` by ${f.flaggedBy.name}` : ""}
         {f.status === "done" && <> · done {f.doneAt ? fmtDate(f.doneAt) : ""}{f.doneBy ? ` by ${f.doneBy.name}` : ""}{f.reference ? ` · ref ${f.reference}` : ""}</>}
       </p>
+      {f.salesInvoice && (
+        <p className="text-xs">
+          <Link href={`/finance?tab=sales&q=${encodeURIComponent(f.hire?.number ?? "")}`} className="underline" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>
+            {f.salesInvoice.number ? `Sales invoice ${f.salesInvoice.number}` : "Draft sales invoice ready"}
+          </Link>
+          <span style={muted}>{f.salesInvoice.number ? "" : ` · in Finance › Sales as ${f.hire?.number ?? "the job number"}: check it and send it. Giving it a number ticks this off.`}</span>
+        </p>
+      )}
+      {!f.salesInvoice && f.status === "open" && billing(f) && (
+        <p className="text-xs"><button type="button" disabled={busy === f.id} onClick={() => patch(f, { draft: true })} className="underline" style={{ color: "var(--psg-blue-light, #93c5fd)" }}>Make the draft sales invoice</button>
+          <span style={muted}> · to check, number and send it from the Hub</span></p>
+      )}
       {f.status === "open" ? (
         <div className="flex gap-2 flex-wrap items-center">
           <label className="sr-only" htmlFor={`ref-${f.id}`}>Sage reference</label>
@@ -94,7 +107,7 @@ export default function RentalsFlagsTab() {
         <div>
           <p className="text-sm font-semibold text-white">Flagged by Rentals &amp; Crew</p>
           <p className="text-xs mt-0.5" style={muted}>
-            {open.filter(billing).length} to invoice ({gbp(sum(open.filter(billing)))}) · {open.filter(f => !billing(f)).length} to pay ({gbp(sum(open.filter(f => !billing(f))))}){feesDue.length ? ` · ${feesDue.length} crew job fees not paid yet` : ""}. Do them in Sage, then tick them off here.
+            {open.filter(billing).length} to invoice ({gbp(sum(open.filter(billing)))}) · {open.filter(f => !billing(f)).length} to pay ({gbp(sum(open.filter(f => !billing(f))))}){feesDue.length ? ` · ${feesDue.length} crew job fees not paid yet` : ""}. Hires and crew jobs to invoice come with a draft in Sales: check it, number it and send it (that ticks it off), or do it in Sage and tick it off here.
           </p>
         </div>
         <div className="flex gap-1">

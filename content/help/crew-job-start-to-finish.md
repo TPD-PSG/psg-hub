@@ -82,7 +82,7 @@ Some clients pay the crew fees before the job; others are **on account** and are
 On a crew quote, **When the fees are invoiced** follows the client, or choose **Before the job, this time** or **After the job, this time** for just this job.
 
 - **On Confirm job**, a pay-first job's fees (everything on the quote) go to Finance to invoice, due the day before the job. If that didn't happen, press **Flag fees to invoice (before the job)** on the job.
-- Finance raise the invoice, press **Mark invoiced**, then **Mark paid** when the money is in.
+- The fees get a **draft sales invoice** too, with one line: the job number, the job name and the amount. Finance check it, give it a number and send it; once it's paid in full in the Hub, the fees show as paid. (Invoiced in Sage instead: **Mark invoiced**, then **Mark paid** when the money is in.)
 - Until it's paid, the job, the Hires list and its crew booking say **Fees not paid yet**. It's a warning only: you can still send crew as confirmed.
 
 ## 6. POs and confirming crew
@@ -140,7 +140,8 @@ Do this **before** step 10, so the expenses are on the invoice. Approved claims 
 
 1. Open the crew job in **Hires** and check its charges: the crew, travel and the recharged expenses.
 2. Press **Flag ready to invoice**. If the fees were invoiced before the job, the button is **Flag expenses and extras to invoice**, and it sends only what's been added since: the recharged expenses and anything else. If nothing has been added, there's nothing more to do.
-3. Finance see it under **To invoice** in Finance, with the client, the total and VAT, when it's due, the client's PO and who to send it to. Finance raise and send the invoice.
+3. It also makes a **draft sales invoice** in **Finance › Sales**, not broken down: one line for the job (the job number, then the job name, then the amount) and one for its crew expenses (the job number and name, then **Crew expenses** and the total). The **Expenses sheet (PDF)** is the client's breakdown of the expenses. Flagging again brings the draft up to date until it's given a number; withdrawing the flag removes it.
+4. Finance see it under **To invoice** in **Finance › Invoices › Rentals & Crew**, with a link to the draft. They check it, give it a number and send it from the Hub; giving it a number ticks the flag off. (If they invoice it in Sage instead, **Mark invoiced** removes the unused draft.)
 
 **How the crew are paid:**
 

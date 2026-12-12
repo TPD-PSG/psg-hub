@@ -92,7 +92,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       : cid ? (await prisma.client.findUnique({ where: { id: cid }, select: { paymentTermsDays: true } }))?.paymentTermsDays ?? null
       : sid ? (await prisma.supplier.findUnique({ where: { id: sid }, select: { paymentTermsDays: true } }))?.paymentTermsDays ?? null
       : null;
-    dueDate = dueFrom(issueDate, terms);
+    dueDate = dueFrom(issueDate, terms, type);
   }
   await prisma.companyInvoice.update({
     where: { id: before.id },

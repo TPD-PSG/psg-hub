@@ -60,6 +60,10 @@ TWS invoices print on TWS's own invoice: its name, address, company number and l
 
 **Send several** puts a client's invoices to the same address in one email: "Please see attached invoices 3140 and 3144 for payment.", with every invoice PDF and their crew expenses sheets.
 
+**Who it goes to:** **To** starts with the client's billing email. A client can have up to 5 (set on their client page, separated by commas), and they all go in the To box; add or take out addresses there before sending. Everyone in **To** and **CC** gets the same single email. **CC** starts empty: where the Hub knows the job's production manager, press **+ CC (their name) (PM)** to copy them in, or type any address.
+
+**Knowing it went:** the email goes from finance@, so a copy is in finance@'s **Sent Items** and any bounce comes back to finance@. If the Hub can't send as finance@, it sends from the Hub with a hidden copy to finance@. The **Emailed** column in **Sales** shows the date it went, **Not sent** for an invoice that has a number but hasn't been emailed, or **Didn't arrive**. The Hub checks finance@'s inbox every 15 minutes: when an invoice email bounces (a wrong address, a full mailbox), the invoice shows **Didn't arrive** with the reason, its history notes it, and Finance get a notification. Fix the address and press **Send again**: that clears it. "Sent" means Microsoft took the email; the Hub can't tell whether the client opened it.
+
 ## Searching emailed invoices
 
 In **Emailed in**, type in the search box to find an invoice by who it's from, its invoice number, PO number, subject, what it's for, where it was filed or an amount (e.g. £1,200). It searches whichever list you're on (**Waiting to check** or **Filed or set aside**), including older filed invoices.

@@ -26,6 +26,9 @@ export type Invoice = {
   kind?: string; // invoice | credit
   paidAmount?: number;
   sentAt?: string | null;
+  sentTo?: string | null;
+  bouncedAt?: string | null; // the email bounced (12 Dec 2026)
+  bounceNote?: string | null;
   creditFor?: { id: number; number: string | null } | null;
   lines?: InvoiceLine[];
   nominalCode?: string | null; // Sage nominal code (7 Dec 2026)

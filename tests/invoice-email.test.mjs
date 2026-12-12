@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { run } from "./lib.mjs";
+import { isBounce, numbersInSubject, bounceReason, markBounced } from "../lib/invoiceBounce.ts";
 import { andList, greeting, invoiceEmail, financeSignatureHtml, invoiceEmailHtml } from "../lib/invoiceEmail.ts";
 
 // The invoice email (12 Dec 2026, Toby): "Good morning/afternoon, Please see attached invoices 3140 and
@@ -15,6 +16,10 @@ export default () => run("invoice-email", async ({ db, users, login, results }) 
   ok(/Kind regards/.test(sig) && /Finance/.test(sig) && /psg-logo\.png/.test(sig) && /020 4600 0109|20 4600 0109/.test(sig) && /finance@example\.test/.test(sig) && /legally privileged/.test(sig), "the Finance signature: Kind regards, Finance, the logo, phone, email, website and the notice");
 
   ok(/^<div style="font-family:Aptos/.test(invoiceEmailHtml("<p>x</p>")), "the email is in Aptos");
+  // Bounces (12 Dec 2026)
+  ok(isBounce({ subject: "Undeliverable: Invoice 3140 from Production Solutions Group", fromAddress: "postmaster@example.test" }) && !isBounce({ subject: "Invoice INV-2201 from ZZ Lamps", fromAddress: "accounts@example.test" }) && !isBounce({ subject: "RE: Invoice 3140 from Production Solutions Group", fromAddress: "client@example.test" }), "a bounce is told apart from a supplier's invoice or a client's reply");
+  ok(numbersInSubject("Undeliverable: Invoices 3140, 3141 and 3144 from Production Solutions Group").join() === "3140,3141,3144" && numbersInSubject("Undeliverable: Invoice 3140 and credit note 88 from PSG").join() === "3140,88", "the invoice numbers are read from the bounced subject");
+  ok(/To nobody@example\.test/.test(bounceReason("Your message to nobody@example.test couldn't be delivered. nobody wasn't found at example.test.")), "the bounce says which address failed");
   const a = await login(users[3].email);
   const json = r => r.json().catch(() => ({}));
   const tag = crypto.randomBytes(3).toString("hex");
@@ -40,7 +45,18 @@ export default () => run("invoice-email", async ({ db, users, login, results }) 
     ok(s.sheets?.length === 1 && s.sheets[0].items.length === 1 && s.sheets[0].items[0].amount === 12.5 && typeof s.rechargePct === "number", "the invoice's crew expenses sheet comes with the email, to attach");
     const bad = await a(`/api/invoices/${i1.id}/send`, { method: "POST", body: JSON.stringify({ to: "a@example.test", subject: "s", body: "b", pdf: Buffer.from("%PDF-" + "x".repeat(200)).toString("base64"), sheets: [{ name: "evil.exe", pdf: "AAAA" }] }) });
     ok(bad.status === 400, "only real expenses sheet PDFs are attached");
+    const badCc = await a(`/api/invoices/${i1.id}/send`, { method: "POST", body: JSON.stringify({ to: "a@example.test", cc: "not an address", subject: "s", body: "b", pdf: Buffer.from("%PDF-" + "x".repeat(200)).toString("base64") }) });
+    ok(badCc.status === 400, "a wrong CC address is turned down before anything is sent");
+    ok(Array.isArray(s.ccSuggest), "the PM is offered to copy in, not added");
+    // A bounce marks the invoice and is cleared by sending again
+    await db.companyInvoice.update({ where: { id: i2.id }, data: { sentAt: new Date(Date.now() - 3600e3), sentTo: "accounts@example.test" } });
+    const n = (await markBounced(db, { subject: `Undeliverable: Invoice ZZ${tag}2 from Production Solutions Group`, text: "Your message to accounts@example.test couldn't be delivered.", receivedAt: new Date() })).invs.length;
+    const b2 = await db.companyInvoice.findUnique({ where: { id: i2.id } });
+    ok(n === 1 && b2.bouncedAt && /accounts@example\.test/.test(b2.bounceNote ?? ""), "a bounce in finance@ marks the invoice as didn't arrive, with the reason");
+    ok((await markBounced(db, { subject: `Undeliverable: Invoice ZZ${tag}2 from Production Solutions Group`, text: "", receivedAt: new Date() })).invs.length === 0, "the same bounce isn't counted twice");
   } finally {
+    await db.notification.deleteMany({ where: { kind: "invoice_bounced", title: { contains: tag } } }).catch(() => {});
+    await db.invoiceHistory.deleteMany({ where: { invoiceId: { in: made.invoices } } }).catch(() => {});
     if (made.crew) { await db.crewExpense.deleteMany({ where: { crewId: made.crew } }).catch(() => {}); await db.crew.delete({ where: { id: made.crew } }).catch(() => {}); }
     await db.companyInvoice.deleteMany({ where: { id: { in: made.invoices } } }).catch(() => {});
     await db.client.deleteMany({ where: { id: { in: [made.client, made.other].filter(Boolean) } } }).catch(() => {});

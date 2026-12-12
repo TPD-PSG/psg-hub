@@ -32,7 +32,9 @@ export async function graphAppToken(): Promise<string> {
 
 /** Send an email through the Hub's Microsoft 365 app. Normally from the no-reply address; `from` sends as
  *  another mailbox (e.g. finance@, kept in its Sent Items), `replyTo` points replies elsewhere. */
-export async function sendEmail({ to, subject, html, attachments, from, fromName, replyTo }: { to: string; subject: string; html: string; attachments?: MailAttachment[]; from?: string; fromName?: string; replyTo?: string }) {
+export async function sendEmail({ to, cc, bcc, subject, html, attachments, from, fromName, replyTo }: { to: string | string[]; cc?: string[]; bcc?: string[]; subject: string; html: string; attachments?: MailAttachment[]; from?: string; fromName?: string; replyTo?: string }) {
+  // Several addresses in one email, and copies (12 Dec 2026: invoices CC the PM, BCC finance@)
+  const rcpt = (xs: string[] | string | undefined) => (Array.isArray(xs) ? xs : xs ? [xs] : []).filter(Boolean).map(address => ({ emailAddress: { address } }));
   const tenantId = process.env.AZURE_TENANT_ID;
   const clientId = process.env.AZURE_CLIENT_ID;
   const clientSecret = process.env.AZURE_CLIENT_SECRET;
@@ -58,7 +60,9 @@ export async function sendEmail({ to, subject, html, attachments, from, fromName
       message: {
         subject,
         body: { contentType: "HTML", content: inline.html },
-        toRecipients: [{ emailAddress: { address: to } }],
+        toRecipients: rcpt(to),
+        ...(cc?.length ? { ccRecipients: rcpt(cc) } : {}),
+        ...(bcc?.length ? { bccRecipients: rcpt(bcc) } : {}),
         ...(all.length ? { attachments: all.map(a => ({ "@odata.type": "#microsoft.graph.fileAttachment", name: a.name, contentType: a.contentType, contentBytes: a.base64, ...(a.contentId ? { isInline: true, contentId: a.contentId } : {}) })) } : {}),
         from: { emailAddress: { address: fromEmail, name: fromName ?? "PSG Hub" } },
         ...(replyTo ? { replyTo: [{ emailAddress: { address: replyTo } }] } : {}),

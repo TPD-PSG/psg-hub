@@ -31,7 +31,8 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
   const inList = selectedId != null && visibleInv.some(i => i.id === selectedId);
   // bring the clicked invoice's row to the top so its details sit just below it
   useEffect(() => { if (inList) openRow.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [selectedId, inList]);
-  const cols = pick ? 11 : 10;
+  const sales = tab === "sales";
+  const cols = (pick ? 11 : 10) + (sales ? 1 : 0);
   return (
     <>
     <div className="rounded-lg border overflow-hidden" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
@@ -48,6 +49,7 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
             <th className="px-4 py-3 text-right font-medium text-white">Total</th>
             <th className="px-4 py-3 text-left font-medium text-white">Due</th>
             <th className="px-4 py-3 text-left font-medium text-white">Status</th>
+            {sales && <th className="px-4 py-3 text-left font-medium text-white">Emailed</th>}
             <th className="px-4 py-3" />
           </tr>
         </thead>
@@ -87,6 +89,7 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
                   {inv.type === "purchase" && (inv.approval === "waiting" || inv.approval === "queried") && (
                     <div className="mt-1"><span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: inv.approval === "queried" ? "#f59e0b22" : "#5b8def22", color: inv.approval === "queried" ? "#f59e0b" : "#93b4f5" }}>{inv.approval === "queried" ? "Queried" : "Waiting approval"}</span></div>
                   )}</td>
+                {sales && <td className="px-4 py-3 text-xs whitespace-nowrap">{sentCell(inv)}</td>}
                 <td className="px-4 py-3 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                   <div className="flex gap-3 items-center">
                     {inv.status !== "void" && !viewOnly && <button onClick={() => openEditInv(inv)} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>}
@@ -105,7 +108,7 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
             );
           })}
           {visibleInv.length === 0 && (
-            <tr><td colSpan={10} className="px-4 py-10 text-center text-sm" style={{ color: "var(--psg-muted)" }}>{filtered ? "Nothing matches: try fewer filters" : `No ${tab === "sales" ? "sales invoices" : "purchase invoices"} yet`}</td></tr>
+            <tr><td colSpan={cols} className="px-4 py-10 text-center text-sm" style={{ color: "var(--psg-muted)" }}>{filtered ? "Nothing matches: try fewer filters" : `No ${tab === "sales" ? "sales invoices" : "purchase invoices"} yet`}</td></tr>
           )}
         </tbody>
       </table>
@@ -114,4 +117,12 @@ export default function InvoicesTable({ tab, visibleInv, invStatuses, setSelecte
     {selectedId != null && !inList && detail?.(false)}
     </>
   );
+}
+
+/** The Emailed column on Sales (12 Dec 2026): when it went, didn't arrive, or not sent yet. */
+function sentCell(inv: Invoice) {
+  if (inv.bouncedAt) return <span title={inv.bounceNote ?? undefined} className="px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: "#ef444422", color: "#f87171" }}>Didn&apos;t arrive</span>;
+  if (inv.sentAt) return <span title={inv.sentTo ? `To ${inv.sentTo}` : undefined} style={{ color: "var(--psg-muted)" }}>{fmtDate(inv.sentAt)}</span>;
+  if (inv.status === "void" || inv.status === "paid" || isDraftInvoice(inv)) return <span style={{ color: "var(--psg-muted)" }}>-</span>;
+  return <span className="font-medium" style={{ color: "#f59e0b" }}>Not sent</span>;
 }

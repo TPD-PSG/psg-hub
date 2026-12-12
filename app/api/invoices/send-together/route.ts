@@ -7,11 +7,10 @@ import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { textToHtml } from "@/lib/moneyOwed";
-import { sendEmail } from "@/lib/mail";
+import { addressList, pmSuggestions, sendInvoiceEmail } from "@/lib/invoiceSend";
 import { invoiceEmail, invoiceEmailHtml } from "@/lib/invoiceEmail";
 import { expenseSheetsFor, sheetAttachments } from "@/lib/invoiceExpenseSheets";
 
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const MAX_PDF = 6 * 1024 * 1024, MAX_ALL = 18 * 1024 * 1024;
 
 const idsOf = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? "").split(",")).map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 20);
@@ -36,7 +35,7 @@ export async function GET(req: NextRequest) {
   const company = l.rows[0].entity?.name ?? "Production Solutions Group";
   const { subject, body } = invoiceEmail(l.rows.map(r => ({ number: r.number, credit: r.kind === "credit" })), company);
   const { rechargePct, sheets } = await expenseSheetsFor(l.rows.map(r => r.id));
-  return NextResponse.json({ to: l.rows[0].client?.billingEmail ?? "", subject, body, from: process.env.FINANCE_INVOICES_MAILBOX?.trim() || null, rechargePct, sheets });
+  return NextResponse.json({ to: l.rows[0].client?.billingEmail ?? "", subject, body, from: process.env.FINANCE_INVOICES_MAILBOX?.trim() || null, rechargePct, sheets, ccSuggest: await pmSuggestions(l.rows.map(r => r.id)) });
 }
 
 export async function POST(req: NextRequest) {
@@ -48,10 +47,12 @@ export async function POST(req: NextRequest) {
   const l = await load(ids);
   if ("error" in l) return NextResponse.json({ error: l.error }, { status: l.status });
   if (l.rows.some(r => !r.number)) return NextResponse.json({ error: "Give them all their numbers first" }, { status: 400 });
-  const to = (typeof b.to === "string" ? b.to : "").split(/[,;]/).map(s => s.trim()).filter(Boolean);
+  const to = addressList(b.to, "To", true);
+  if (!Array.isArray(to)) return NextResponse.json({ error: to.error }, { status: 400 });
+  const cc = addressList(b.cc, "CC", false); // e.g. the job's PM, only when Finance add them
+  if (!Array.isArray(cc)) return NextResponse.json({ error: cc.error }, { status: 400 });
   const subject = typeof b.subject === "string" ? b.subject.trim().slice(0, 300) : "";
   const body = typeof b.body === "string" ? b.body.trim().slice(0, 10000) : "";
-  if (!to.length || to.length > 5 || !to.every(t => EMAIL.test(t))) return NextResponse.json({ error: "Put in the email address to send it to (up to 5, separated by commas)" }, { status: 400 });
   if (!subject || !body) return NextResponse.json({ error: "The email needs a subject and a message" }, { status: 400 });
   const pdfs = (b.pdfs && typeof b.pdfs === "object" ? b.pdfs : {}) as Record<string, unknown>;
   const attachments = [];
@@ -73,25 +74,17 @@ export async function POST(req: NextRequest) {
 
   const finance = process.env.FINANCE_INVOICES_MAILBOX?.trim();
   const company = l.rows[0].entity?.name ?? "Production Solutions Group";
-  const me = await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } });
   const html = invoiceEmailHtml(textToHtml(body), finance);
   let sentFrom = "the Hub";
   try {
-    for (const addr of to) {
-      if (finance) {
-        try { await sendEmail({ to: addr, subject, html, attachments, from: finance, fromName: `${company} accounts` }); sentFrom = finance; }
-        catch { await sendEmail({ to: addr, subject, html, attachments, fromName: `${company} accounts`, replyTo: finance }); }
-      } else {
-        await sendEmail({ to: addr, subject, html, attachments, fromName: `${company} accounts`, replyTo: me?.email ?? undefined });
-      }
-    }
+    sentFrom = await sendInvoiceEmail({ to, cc, subject, html, attachments, company, userId: who.userId });
   } catch (e) {
     return NextResponse.json({ error: `It didn't send: ${e instanceof Error ? e.message.slice(0, 200) : "email isn't set up"}` }, { status: 502 });
   }
   const others = (id: number) => l.rows.filter(r => r.id !== id).map(r => r.number).join(", ");
   for (const r of l.rows) {
-    await prisma.companyInvoice.update({ where: { id: r.id }, data: { sentAt: new Date(), sentTo: to.join(", ").slice(0, 500), ...(r.status === "draft" ? { status: "sent" } : {}) } });
-    await logInvoice(r.id, "sent", who.userId, { detail: `Emailed to ${to.join(", ")}${sentFrom ? ` from ${sentFrom}` : ""}, together with ${others(r.id)}` });
+    await prisma.companyInvoice.update({ where: { id: r.id }, data: { sentAt: new Date(), sentTo: to.join(", ").slice(0, 500), sentCc: cc.join(", ").slice(0, 500) || null, bouncedAt: null, bounceNote: null, ...(r.status === "draft" ? { status: "sent" } : {}) } });
+    await logInvoice(r.id, "sent", who.userId, { detail: `Emailed to ${to.join(", ")}${cc.length ? `, copied to ${cc.join(", ")}` : ""} from ${sentFrom}, together with ${others(r.id)}` });
   }
   return NextResponse.json({ sentFrom, sentTo: to }, { status: 201 });
 }

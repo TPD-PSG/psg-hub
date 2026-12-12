@@ -1,5 +1,12 @@
 [
  {
+  "key": "invoice-email-cc-bounces",
+  "shippedAt": "2026-12-16T01:00:00Z",
+  "area": "business",
+  "title": "Invoice emails: CC the PM, and know when one didn't arrive",
+  "summary": "Sending a sales invoice now has a CC box. Where the Hub knows the job's production manager, press + CC (their name) (PM) to copy them in; it's never added by itself. Everyone in To and CC gets one email, so a client with several billing addresses gets it once, all together. Sales has a new Emailed column: the date it went, Not sent for an invoice with a number that hasn't been emailed, or Didn't arrive. The Hub checks finance@'s inbox every 15 minutes and spots bounced invoice emails (a wrong address, a full mailbox): the invoice is marked Didn't arrive with the reason, and Finance get a notification. Fix the address and press Send again. If the Hub ever can't send as finance@, finance@ gets a hidden copy, so it always has a record. The PSG logo in the signature is now inside the email, so it shows without downloading pictures."
+ },
+ {
   "key": "invoice-email-signature-sheets",
   "shippedAt": "2026-12-16T00:00:00Z",
   "area": "business",

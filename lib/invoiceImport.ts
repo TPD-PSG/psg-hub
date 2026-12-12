@@ -11,14 +11,16 @@ import { cleanLines } from "@/lib/invoiceExpensesCore";
 import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { isInvoiceAttachment, mailboxesOn, mimeOf, normPo, type MailboxKey } from "./invoiceInbox.ts";
+import { isBounce } from "./invoiceBounce.ts";
+import { recordBounce } from "@/lib/invoiceBounces";
 
 const G = "https://graph.microsoft.com/v1.0";
 const FOLDER = "Hub imported";
 const BUDGET_MS = 40_000;
 
-type Msg = { id: string; subject?: string; from?: { emailAddress?: { address?: string; name?: string } }; receivedDateTime?: string; hasAttachments?: boolean };
+type Msg = { id: string; subject?: string; bodyPreview?: string; from?: { emailAddress?: { address?: string; name?: string } }; receivedDateTime?: string; hasAttachments?: boolean };
 type Att = { id: string; name?: string; contentType?: string; size?: number; isInline?: boolean };
-export type ImportResult = { mailbox: MailboxKey; read: number; added: number; skipped: number; failed: number; deferred: number; error?: string };
+export type ImportResult = { mailbox: MailboxKey; read: number; added: number; skipped: number; failed: number; deferred: number; bounced?: number; error?: string };
 
 async function g<T>(token: string, path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path.startsWith("http") ? path : `${G}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init?.headers ?? {}) } });
@@ -44,11 +46,18 @@ export async function importEmailedInvoices(started = Date.now()): Promise<Impor
     out.push(r);
     try {
       const u = encodeURIComponent(box.address);
-      const list = await g<{ value: Msg[] }>(token, `/users/${u}/mailFolders/inbox/messages?$filter=isRead eq false&$top=20&$orderby=receivedDateTime asc&$select=id,subject,from,receivedDateTime,hasAttachments`);
+      const list = await g<{ value: Msg[] }>(token, `/users/${u}/mailFolders/inbox/messages?$filter=isRead eq false&$top=20&$orderby=receivedDateTime asc&$select=id,subject,bodyPreview,from,receivedDateTime,hasAttachments`);
       let moveTo: string | null = null;
       for (const m of list.value) {
         if (Date.now() - started > BUDGET_MS) { r.deferred++; continue; }
         r.read++;
+        // A sales invoice email that bounced (12 Dec 2026): mark the invoice, leave the bounce in the inbox
+        if (box.key === "finance" && isBounce({ subject: m.subject, fromAddress: m.from?.emailAddress?.address, fromName: m.from?.emailAddress?.name })) {
+          r.bounced = (r.bounced ?? 0) + await recordBounce({ subject: m.subject ?? "", text: m.bodyPreview ?? "", receivedAt: m.receivedDateTime ? new Date(m.receivedDateTime) : new Date() });
+          await g(token, `/users/${u}/messages/${m.id}`, { method: "PATCH", body: JSON.stringify({ isRead: true }) });
+          r.skipped++;
+          continue;
+        }
         const atts = m.hasAttachments
           ? (await g<{ value: Att[] }>(token, `/users/${u}/messages/${m.id}/attachments?$select=id,name,contentType,size,isInline`)).value.filter(isInvoiceAttachment)
           : [];
@@ -123,4 +132,4 @@ export async function addInvoiceFile(x: {
   });
 }
 
-export const importSummary = (rs: ImportResult[]) => rs.map(r => `${r.mailbox}: ${r.error ? `failed (${r.error})` : `${r.added} added${r.skipped ? `, ${r.skipped} with no invoice` : ""}${r.failed ? `, ${r.failed} couldn't be saved` : ""}${r.deferred ? `, ${r.deferred} left for the next run` : ""}`}`).join(" · ");
+export const importSummary = (rs: ImportResult[]) => rs.map(r => `${r.mailbox}: ${r.error ? `failed (${r.error})` : `${r.added} added${r.bounced ? `, ${r.bounced} invoice email${r.bounced === 1 ? "" : "s"} bounced` : ""}${r.skipped ? `, ${r.skipped} with no invoice` : ""}${r.failed ? `, ${r.failed} couldn't be saved` : ""}${r.deferred ? `, ${r.deferred} left for the next run` : ""}`}`).join(" · ");

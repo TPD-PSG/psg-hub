@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import type { Invoice } from "./financeTypes";
 
-type Row = { id: number; clientKey: string; party: string; number: string | null; gross: number; credit: boolean; to: string; sentAt: string | null; state: "ready" | "sending" | "sent" | "failed"; error?: string };
+type Row = { id: number; clientKey: string; cc: string; ccSuggest: { name: string; email: string }[]; party: string; number: string | null; gross: number; credit: boolean; to: string; sentAt: string | null; state: "ready" | "sending" | "sent" | "failed"; error?: string };
 
 const inp = "w-full rounded px-2 py-1 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
@@ -25,7 +25,7 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
     Promise.all(invoices.map(async i => {
       const d = await fetch(`/api/invoices/${i.id}/send`).then(r => (r.ok ? r.json() : null)).catch(() => null);
       if (d?.from) setFrom(d.from);
-      return { id: i.id, clientKey: i.client?.id ? `c${i.client.id}` : `p${i.party.trim().toLowerCase()}`, party: i.client?.name ?? i.party, number: i.number ?? null, gross: i.netAmount + i.vatAmount, credit: i.kind === "credit", to: d?.to ?? "", sentAt: d?.sentAt ?? null, state: "ready" as const };
+      return { id: i.id, cc: "", ccSuggest: d?.ccSuggest ?? [], clientKey: i.client?.id ? `c${i.client.id}` : `p${i.party.trim().toLowerCase()}`, party: i.client?.name ?? i.party, number: i.number ?? null, gross: i.netAmount + i.vatAmount, credit: i.kind === "credit", to: d?.to ?? "", sentAt: d?.sentAt ?? null, state: "ready" as const };
     })).then(r => { if (live) setRows(r); });
     return () => { live = false; };
   }, [invoices]);
@@ -58,7 +58,8 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
         const pdfs: Record<number, string> = {};
         for (const id of ids) pdfs[id] = await pdfLib.invoicePdfBase64(id);
         const sheets = await Promise.all((d.sheets ?? []).map((g: Parameters<typeof sheetLib.expenseSheetPdfBase64>[0]) => sheetLib.expenseSheetPdfBase64(g, d.rechargePct ?? 0)));
-        const payload = { to: group[0].to, subject: d.subject, body: d.body, sheets };
+        const cc = [...new Set(group.flatMap(r => r.cc.split(/[,;]/).map(s => s.trim()).filter(Boolean)))].join(", ");
+        const payload = { to: group[0].to, cc, subject: d.subject, body: d.body, sheets };
         const r = one
           ? await fetch(`/api/invoices/${ids[0]}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, pdf: pdfs[ids[0]] }) })
           : await fetch("/api/invoices/send-together", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, ids, pdfs }) });
@@ -96,6 +97,13 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
                 </div>
                 <label className="sr-only" htmlFor={`bulk-to-${r.id}`}>Email to for {r.party}</label>
                 <input id={`bulk-to-${r.id}`} className={inp} style={inpStyle} value={r.to} disabled={running || r.state === "sent"} onChange={e => set(r.id, { to: e.target.value })} placeholder="accounts@client.co.uk" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="sr-only" htmlFor={`bulk-cc-${r.id}`}>CC for {r.party}</label>
+                  <input id={`bulk-cc-${r.id}`} className={inp} style={{ ...inpStyle, flex: "1 1 14rem" }} value={r.cc} disabled={running || r.state === "sent"} onChange={e => set(r.id, { cc: e.target.value })} placeholder="CC (optional)" />
+                  {r.ccSuggest.filter(p => !r.cc.toLowerCase().includes(p.email.toLowerCase())).map(p => (
+                    <button key={p.email} type="button" disabled={running || r.state === "sent"} className="text-xs underline" style={{ color: "var(--psg-blue-light, #93c5fd)" }} onClick={() => set(r.id, { cc: [r.cc.trim(), p.email].filter(Boolean).join(", ") })}>+ CC {p.name} (PM)</button>
+                  ))}
+                </div>
                 {r.error && <p className="text-xs text-red-400">{r.error}</p>}
               </li>
             ))}

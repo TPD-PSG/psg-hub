@@ -27,7 +27,7 @@ type Props = {
   inline?: boolean;
 };
 type Detail = Omit<Invoice, "lines" | "creditFor" | "client"> & {
-  number: string | null; kind: string; paidAmount: number; sentAt: string | null; sentTo: string | null;
+  number: string | null; kind: string; paidAmount: number; sentAt: string | null; sentTo: string | null; sentCc?: string | null; bouncedAt?: string | null; bounceNote?: string | null;
   lines: { id: number; description: string; quantity: number; unitPrice: number; vatRate: number }[];
   payments: { id: number; amount: number; paidOn: string; method: string | null; note: string | null; by: { name: string } | null }[];
   creditNotes: { id: number; number: string | null; status: string; netAmount: number; vatAmount: number; issueDate: string | null }[];
@@ -40,7 +40,7 @@ type Detail = Omit<Invoice, "lines" | "creditFor" | "client"> & {
 };
 const fmtWhen = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const ACTION: Record<string, string> = {
-  created: "Created", edited: "Changed", issued: "Numbered", sent: "Emailed", credited: "Credit note", payment: "Payment",
+  created: "Created", edited: "Changed", issued: "Numbered", sent: "Emailed", bounced: "Didn't arrive", credited: "Credit note", payment: "Payment",
   payment_removed: "Payment taken off", approval: "Approval", void: "Voided", file: "Their file", sage: "Sage", run: "Payment run", linked: "Linked",
 };
 const today = () => londonToday();
@@ -53,7 +53,7 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
   const [pay, setPay] = useState<{ amount: string; paidOn: string; method: string; note: string } | null>(null);
   const [credit, setCredit] = useState<{ amount: string; reason: string } | null>(null);
   // The email, and the crew expenses sheets that go with it (ticked to attach; 12 Dec 2026)
-  const [send, setSend] = useState<{ to: string; subject: string; body: string; from: string | null; rechargePct: number; sheets: (SheetGroup & { attach: boolean })[] } | null>(null);
+  const [send, setSend] = useState<{ to: string; cc: string; ccSuggest: { name: string; email: string }[]; subject: string; body: string; from: string | null; rechargePct: number; sheets: (SheetGroup & { attach: boolean })[] } | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const viewOnly = useFinanceViewOnly();
@@ -104,7 +104,7 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
       await changed();
     }
     const j = await call("send", `/api/invoices/${inv.id}/send`);
-    if (j) setSend({ to: j.to, subject: j.subject, body: j.body, from: j.from, rechargePct: j.rechargePct ?? 0, sheets: (j.sheets ?? []).map((g: SheetGroup) => ({ ...g, attach: true })) });
+    if (j) setSend({ to: j.to, cc: "", ccSuggest: j.ccSuggest ?? [], subject: j.subject, body: j.body, from: j.from, rechargePct: j.rechargePct ?? 0, sheets: (j.sheets ?? []).map((g: SheetGroup) => ({ ...g, attach: true })) });
   }
   async function doSend() {
     if (!send) return;
@@ -118,7 +118,7 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
     }
     catch { setBusy(null); await alertDialog("Couldn't make the PDFs to attach"); return; }
     setBusy(null);
-    const j = await call("sending", `/api/invoices/${inv.id}/send`, { method: "POST", body: JSON.stringify({ to: send.to, subject: send.subject, body: send.body, pdf: pdfB64, sheets }) });
+    const j = await call("sending", `/api/invoices/${inv.id}/send`, { method: "POST", body: JSON.stringify({ to: send.to, cc: send.cc, subject: send.subject, body: send.body, pdf: pdfB64, sheets }) });
     if (j) { setSend(null); await changed(); await alertDialog(`Sent to ${j.sentTo.join(", ")}${j.sentFrom !== "the Hub" ? ` from ${j.sentFrom}` : ""}.`); }
   }
   async function savePayment() {
@@ -182,7 +182,8 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="px-3 py-1 rounded-full text-xs font-medium" style={{ backgroundColor: statusPill.color + "22", color: statusPill.color }}>{statusPill.text}</span>
-          {inv.sentAt && <span className="text-xs" style={{ color: "var(--psg-muted)" }}>Emailed {fmtDate(inv.sentAt)}{d?.sentTo ? ` to ${d.sentTo}` : ""}</span>}
+          {inv.sentAt && <span className="text-xs" style={{ color: "var(--psg-muted)" }}>Emailed {fmtDate(inv.sentAt)}{d?.sentTo ? ` to ${d.sentTo}` : ""}{d?.sentCc ? `, copied to ${d.sentCc}` : ""}</span>}
+          {d?.bouncedAt && <span className="text-xs font-medium" style={{ color: "#f87171" }}>⚠ The email didn&apos;t arrive ({fmtDate(d.bouncedAt)}). {d.bounceNote} Check the address and press Send again.</span>}
         </div>
 
         {isVoid && (
@@ -344,6 +345,14 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
           <div className="text-sm font-semibold text-white">Email {isCredit ? "credit note" : "invoice"} {inv.number}</div>
           <p className="text-xs" style={{ color: "var(--psg-muted)" }}>{send.from ? `Sent from ${send.from}` : "Sent from the Hub, replies to you"}, with the PDF attached. Check it before sending.</p>
           <input aria-label="To" className={inp} style={inpStyle} value={send.to} onChange={e => setSend({ ...send, to: e.target.value })} placeholder="accounts@client.com (commas for more)" />
+          <input aria-label="CC" className={inp} style={inpStyle} value={send.cc} onChange={e => setSend({ ...send, cc: e.target.value })} placeholder="CC (optional)" />
+          {send.ccSuggest.filter(p => !send.cc.toLowerCase().includes(p.email.toLowerCase())).length > 0 && (
+            <p className="text-xs flex flex-wrap gap-2">
+              {send.ccSuggest.filter(p => !send.cc.toLowerCase().includes(p.email.toLowerCase())).map(p => (
+                <button key={p.email} type="button" className="underline" style={{ color: "var(--psg-blue-light, #93c5fd)" }} onClick={() => setSend({ ...send, cc: [send.cc.trim(), p.email].filter(Boolean).join(", ") })}>+ CC {p.name} (PM)</button>
+              ))}
+            </p>
+          )}
           <input aria-label="Subject" className={inp} style={inpStyle} value={send.subject} onChange={e => setSend({ ...send, subject: e.target.value })} />
           <textarea aria-label="Message" rows={7} className={inp} style={inpStyle} value={send.body} onChange={e => setSend({ ...send, body: e.target.value })} />
           <p className="text-xs" style={{ color: "var(--psg-muted)" }}>The Finance email signature goes underneath.</p>

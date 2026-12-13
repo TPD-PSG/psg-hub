@@ -21,7 +21,7 @@ export default () => run("space-limits", async ({ db, users, login, results }) =
     made.B = await db.entity.create({ data: { name: "Limit test B", slug: "limit-b", hasSpace: true, shortName: "LTB" } });
     made.item = await db.stockItem.create({ data: { entityId: made.A.id, name: "A ply", quantity: 5 } });
     made.po = await db.purchaseOrder.create({ data: { number: "PO-2099-990", entityId: made.A.id, status: "draft", lines: { create: [{ description: "x", quantity: 1, unitCost: 1 }] } } });
-    made.job = await db.job.create({ data: { number: "J-2099-990", title: "Limit test job", jobType: "workshop", entityId: made.A.id } });
+    made.job = await db.job.create({ data: { number: `J-2099-L${Date.now() % 100000}`, title: "Limit test job", jobType: "workshop", entityId: made.A.id } });
 
     ok((await m("/api/spaces/limit-a")).status === 200, "no limit: staff open every space");
     await setLimit(member.id, [made.B.id]);

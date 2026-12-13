@@ -18,7 +18,7 @@ export default () => run("drawing-signoff", async ({ db, users, login, results }
   const made = { e: null, job: null };
   try {
     made.e = await db.entity.create({ data: { name: "Signoff test co", slug: "signoff-test", hasSpace: true } });
-    made.job = await db.job.create({ data: { number: "J-2099-990", title: "SO revolve", jobType: "workshop", entityId: made.e.id, stage: "technical_design" } });
+    made.job = await db.job.create({ data: { number: `J-2099-S${Date.now() % 100000}`, title: "SO revolve", jobType: "workshop", entityId: made.e.id, stage: "technical_design" } });
     const D = `/api/jobs/${made.job.id}/drawings`;
     const pdf = n => ({ buf: PDF, type: "application/pdf", name: n });
     ok((await form(f, D, { title: "GA" }, pdf("ga.pdf"))).status === 403, "a freelancer can't add drawings");

@@ -53,3 +53,17 @@ export function wrap(text: string, n = 150) {
   }
   return out;
 }
+
+/** The cash at the end of the last week that starts on or before `day` (the opening cash when none does). */
+export function cashAt(dates: string[], closing: number[], opening: number, day: string): number {
+  let at = opening;
+  dates.forEach((d, i) => { if (d <= day) at = closing[i] ?? at; });
+  return at;
+}
+
+/** The lowest end-of-week cash in weeks starting after `day` (null when there are none). */
+export function lowestAfter(dates: string[], closing: number[], day: string): { date: string; amount: number } | null {
+  let low: { date: string; amount: number } | null = null;
+  dates.forEach((d, i) => { if (d > day && (low == null || closing[i] < low.amount)) low = { date: d, amount: closing[i] }; });
+  return low;
+}

@@ -80,7 +80,7 @@ export function previewOf(p: Plan) {
   return {
     fileName: p.fileName, workbookCompany: p.wb.company, entityId: p.company?.id ?? null, guessedEntityId: p.guessed,
     companies: p.companies, parts: p.company?.parts ?? [],
-    yearEnd: p.wb.yearEnd, firstWeek: p.wb.firstWeek, weeks: p.wb.weeks, label: p.label,
+    yearEnd: p.wb.yearEnd, firstWeek: p.wb.firstWeek, weeks: p.wb.weeks, label: p.label, datesMoved: p.wb.datesMoved ?? null,
     versions: p.existing?.versions ?? [],
     lines: p.lines.map(l => ({ row: l.row, section: l.section, dir: l.dir, label: l.label, workbookCode: l.workbookCode, total: l.total, suggestion: l.suggestion, code: l.code, skip: l.skip, part: l.part })),
     notes: p.wb.notes.length, staff: p.staff,

@@ -25,7 +25,9 @@ export const dirOf = (s: Section): "in" | "out" => (s === "income" || s === "oth
 export type ReadLine = { row: number; section: Section; dir: "in" | "out"; label: string; workbookCode: string | null; amounts: number[]; total: number };
 export type ReadNote = { label: string; week: number; text: string };
 export type ReadStaff = { row: number; role: string; name: string | null; company: string | null; office: string | null; salary: number; nic: number | null; pension: number | null; months: boolean[] };
-export type ReadWorkbook = { company: string | null; yearEnd: string; firstWeek: string; weeks: number; lines: ReadLine[]; notes: ReadNote[]; staff: ReadStaff[] };
+export type ReadWorkbook = { company: string | null; yearEnd: string; firstWeek: string; weeks: number; lines: ReadLine[]; notes: ReadNote[]; staff: ReadStaff[];
+  /** the workbook's own first week when it wasn't the year's (its dates not moved on from another year, or not a Monday) */
+  datesMoved?: string };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const DAY = 86400e3;
@@ -146,6 +148,14 @@ export function yearEndOf(sheetName: string, yearHint: string | null, firstWeek:
   return `${y}-03-31`;
 }
 
+/** The year's first week: the Monday on or before the day after the year before's end (1 April). */
+export function yearFirstMonday(yearEnd: string): string {
+  const e = new Date(yearEnd + "T00:00:00Z");
+  const start = Date.UTC(e.getUTCFullYear() - 1, e.getUTCMonth(), e.getUTCDate() + 1);
+  const dow = (new Date(start).getUTCDay() + 6) % 7; // 0 = Monday
+  return iso(start - dow * 86400000);
+}
+
 /** The whole workbook (sheets by name) read for import. */
 export function readWorkbook(sheets: { name: string; grid: Grid }[]): ReadWorkbook | { error: string } {
   const cf = sheets.find(s => /^cash\s*flow/i.test(s.name.trim()));
@@ -153,7 +163,12 @@ export function readWorkbook(sheets: { name: string; grid: Grid }[]): ReadWorkbo
   const c = readCashflow(cf.grid);
   if ("error" in c) return c;
   const st = sheets.find(s => /staff/i.test(s.name));
-  return { company: c.company, yearEnd: yearEndOf(cf.name, c.yearHint, c.firstWeek), firstWeek: c.firstWeek, weeks: c.weeks, lines: c.lines, notes: c.notes, staff: st ? readStaff(st.grid) : [] };
+  const yearEnd = yearEndOf(cf.name, c.yearHint, c.firstWeek);
+  // 14 Dec 2026: real workbooks copied from another year kept that year's week dates (and one started on a
+  // Friday). The year (from the tab's name) is right, so the weeks start on the year's own first Monday.
+  const want = yearFirstMonday(yearEnd);
+  const moved = c.firstWeek !== want ? c.firstWeek : undefined;
+  return { company: c.company, yearEnd, firstWeek: want, weeks: c.weeks, lines: c.lines, notes: c.notes, staff: st ? readStaff(st.grid) : [], ...(moved ? { datesMoved: moved } : {}) };
 }
 
 /** "V8" from a file name like "… Projections 31-03-27 V8.xlsx". */

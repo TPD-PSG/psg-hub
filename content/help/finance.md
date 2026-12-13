@@ -116,6 +116,8 @@ Wise only lets the Hub read the account's activity list without a person passing
 
 **Importing a workbook:** press **Import a workbook** and pick the company's projections spreadsheet (the one with the Cashflow and Staff Salaries tabs). The Hub reads the weeks, every line on the Cashflow tab (not the totals), the show notes above the weeks and the staff plan, and finds the company from the name at the top. Production Solutions Group also covers Rental/Crew and PSG Apps: each line is put on a part of the company (rentals and crew income go on Rental/Crew), which you can change.
 
+**Week dates from another year:** a workbook copied from another year sometimes keeps that year's week dates. The Hub goes by the year in the Cashflow tab's name (Cashflow 31-03-28, say) and starts the weeks on that year's first Monday (the one on or before 1 April). The preview says when it has done this, so check the figures belong to that year. It also says when the workbook names a different company from the one you chose (a copy of another company's workbook, say).
+
 **Sage codes:** every line goes on a Sage code. The workbook's own codes are older than Sage's (it has 4100 for Production Management where Sage has 4000), so the Hub matches by the line's name instead and shows how: **Matched** lines are sure, **A guess – check** lines are its best idea, and lines with no good match need you to choose a code or **Leave this line out**. Nothing can be imported until every line has a code. Your choices are remembered, so the next import of the same workbook needs far less checking.
 
 **A Sage code that isn't on the list yet:** choose **+ New Sage code…** in the line's picker, type the code and its name as they are in Sage (the workbook's own code and the line's name are filled in where they help), and press **Add**. The code goes on that company's list of Sage codes (Sage 50 export › Nominal codes; TWS has its own list) and is picked for that line; add it in Sage too. A code has to suit the line's section (income 4000–4999, cost of sales 5000–6999, running costs 6000–8999, purchases 0001–0999, tax and loans 2000–2999). The same **+ New Sage code** is under the Sage code when you add or change a line, and in **Purchase tests**. Anyone who can change projections can add a code; renaming or hiding one is done on the Nominal codes page.
@@ -259,6 +261,23 @@ A review shows:
 - **How the quarter went** and **What we'll do**.
 
 **Work the figures out again** updates the figures while it's a draft (after coding more bank lines, say, or changing the main version). **Save the re-forecast as a version** saves the re-forecast as a new version of the year. **Download PDF** gives the review pack. An admin signs it off, which fixes it; an admin can unlock it.
+
+**The group review pack:** on **Whole group**, the **Group review pack** buttons (one for each quarter that's over) give one PDF for the whole group. It has:
+- each company's sales, profit and year-end cash, with its review status for the quarter;
+- the quarter projected against real, from each company's review;
+- cash by company at the quarter end, and the lowest point from there;
+- the group's P&L by month and its balance sheet;
+- the comments from each company's review.
+
+A company with no review yet shows as "No review yet". The pack has no pay in it.
+
+### Next 12 months
+
+**Next 12 months** (above a company's years, and on **Whole group**) shows the cash for the 52 weeks from this week. It runs across the year end into the next year's main version, so in January you still see a year ahead. It shows the cash at the start, the lowest point, the cash in 12 months and the weeks below £0, with a chart and a table by month. It tells you when:
+- there's no projection for the next year yet, so the weeks stop short;
+- the next year starts from its own cash instead of following on from this year's end.
+
+It shows the projection, not the bank: the real money so far is on **Actual so far**.
 
 ### The Monday warning
 

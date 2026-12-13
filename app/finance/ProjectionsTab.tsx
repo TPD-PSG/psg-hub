@@ -8,6 +8,7 @@
 // 13 Dec 2026: "+ New Sage code…" in each import line's picker (ProjectionsSageCode.tsx). P&L, balance sheet and purchase tests come later (docs/PROJECTIONS_PLAN.md).
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { YearsAtAGlance } from "./ProjectionsYears";
+import { RollingYear } from "./ProjectionsRolling";
 import { QuarterReviews } from "./ProjectionsReviews";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
@@ -22,8 +23,8 @@ type List = { companies: Company[]; canEdit: boolean; seeSalaries: boolean; proj
 type Sugg = { code: string | null; how: "remembered" | "name" | "guess" | "none" };
 type PLine = { row: number; section: Section; dir: string; label: string; workbookCode: string | null; total: number; suggestion: Sugg; code: string | null; skip: boolean; part: number | null };
 type Preview = {
-  fileName: string; workbookCompany: string | null; entityId: number | null; companies: Company[]; parts: { id: number; name: string }[];
-  yearEnd: string; firstWeek: string; weeks: number; label: string | null; versions: { number: number; label: string }[];
+  fileName: string; workbookCompany: string | null; entityId: number | null; guessedEntityId: number | null; companies: Company[]; parts: { id: number; name: string }[];
+  yearEnd: string; firstWeek: string; weeks: number; label: string | null; versions: { number: number; label: string }[]; datesMoved: string | null;
   lines: PLine[]; notes: number; staff: { count: number; oldRate: number; companies: string[] }; nominals: { code: string; name: string }[];
 };
 
@@ -49,6 +50,7 @@ export default function ProjectionsTab() {
   const [open, setOpen] = useState<number | null>(null);
   const [comparing, setComparing] = useState<number | null>(null);
   const [glance, setGlance] = useState(false);
+  const [ahead, setAhead] = useState(false);
   const [reviews, setReviews] = useState<number | null>(null);
   const [imp, setImp] = useState<{ file: string; preview: Preview; choices: Record<number, string>; parts: Record<number, number> } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -130,7 +132,11 @@ export default function ProjectionsTab() {
       {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
 
       {company === "group" && !imp ? (
-        <GroupView years={[...new Set(list?.projections.map(p => p.yearEnd) ?? [])].sort()} />
+        <>
+          {!!list?.projections.length && <button type="button" className="text-xs underline" style={muted} onClick={() => setAhead(a => !a)}>{ahead ? "Hide the next 12 months" : "Next 12 months"}</button>}
+          {ahead && !!list?.projections.length && <RollingYear entityId="all" />}
+          <GroupView years={[...new Set(list?.projections.map(p => p.yearEnd) ?? [])].sort()} />
+        </>
       ) : imp ? (
         <ImportPanel imp={imp} busy={busy} onCancel={() => setImp(null)} onSave={save}
           setChoice={(row, v) => setImp(s => s && { ...s, choices: { ...s.choices, [row]: v } })}
@@ -139,9 +145,13 @@ export default function ProjectionsTab() {
           setCompany={id => void preview(imp.file, imp.preview.fileName, id, imp.choices, {})} />
       ) : (
         <>
-          {years.length > 1 && typeof company === "number" && (
-            <button type="button" className="text-xs underline" style={muted} onClick={() => setGlance(g => !g)}>{glance ? "Hide years at a glance" : "Years at a glance"}</button>
+          {years.length > 0 && typeof company === "number" && (
+            <div className="flex flex-wrap gap-4">
+              {years.length > 1 && <button type="button" className="text-xs underline" style={muted} onClick={() => setGlance(g => !g)}>{glance ? "Hide years at a glance" : "Years at a glance"}</button>}
+              <button type="button" className="text-xs underline" style={muted} onClick={() => setAhead(a => !a)}>{ahead ? "Hide the next 12 months" : "Next 12 months"}</button>
+            </div>
           )}
+          {ahead && years.length > 0 && typeof company === "number" && <RollingYear key={company} entityId={company} />}
           {glance && years.length > 1 && typeof company === "number" && <YearsAtAGlance key={company} entityId={company} onOpen={id => { setOpen(id); setComparing(null); }} />}
           {list && !years.length && (
             <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>
@@ -235,6 +245,12 @@ function ImportPanel({ imp, busy, onCancel, onSave, setChoice, setPart, setCompa
           <div style={muted}>Saved as {p.label ?? "the next version"}{p.versions.length ? ` (this year has ${p.versions.map(v => v.label).join(", ")})` : ""}</div>
         </div>
         {p.workbookCompany && !p.entityId && <p className="text-sm" style={{ color: "#fbbf24" }}>The workbook says &ldquo;{p.workbookCompany}&rdquo;: choose which company that is.</p>}
+        {p.workbookCompany && p.entityId && p.guessedEntityId && p.guessedEntityId !== p.entityId && (
+          <p className="text-sm" style={{ color: "#fbbf24" }}>The workbook says &ldquo;{p.workbookCompany}&rdquo;, which looks like {p.companies.find(c => c.id === p.guessedEntityId)?.label ?? "another company"}. Check it&apos;s this company&apos;s workbook and not a copy of that one.</p>
+        )}
+        {p.datesMoved && (
+          <p className="text-sm" style={{ color: "#fbbf24" }}>The workbook&apos;s week dates start on {fmtDate(p.datesMoved)}, which isn&apos;t this year (they look copied from another year). The Hub puts the weeks in the year to {fmtDate(p.yearEnd)}, from w/c {fmtDate(p.firstWeek)}: check the figures belong to this year.</p>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
           <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Lines found</div><div className="text-white text-lg font-semibold">{p.lines.length}</div></div>
           <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Matched</div><div className="text-white text-lg font-semibold">{counts.matched}</div></div>

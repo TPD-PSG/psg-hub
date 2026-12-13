@@ -68,6 +68,15 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     ok(w.staff.length === 2 && w.staff[0].months.filter(Boolean).length === 2 && w.staff[0].months[0] && !w.staff[0].months[2] && w.staff[1].months.every(m => !m), "staff rows with the months they're paid (April first)");
     ok(C.oldNiRate(w.staff[0]) && !C.oldNiRate(w.staff[1]), "spots NI worked out on the rule before April 2025");
     ok(C.readWorkbook([{ name: "Sheet1", grid: [["x"]] }]).error?.includes("Cashflow"), "a workbook without a Cashflow tab is turned away");
+    // 14 Dec 2026: real workbooks copied from another year kept its week dates (one began on a Friday)
+    ok(C.yearFirstMonday("2026-03-31") === "2025-03-31" && C.yearFirstMonday("2027-03-31") === "2026-03-30" && C.yearFirstMonday("2028-03-31") === "2027-03-29" && C.yearFirstMonday("2029-03-31") === "2028-03-27", "a year's first week is the Monday on or before 1 April");
+    ok(!w.datesMoved, "a workbook with the year's own week dates isn't changed");
+    {
+      const sheets = await X.workbookGrids(buf);
+      const moved = sheets.map(s => s.name.startsWith("Cashflow") ? { name: s.name.replace("31-03-27", "31-03-28"), grid: s.grid } : s);
+      const w2 = C.readWorkbook(moved);
+      ok(!("error" in w2) && w2.yearEnd === "2028-03-31" && w2.firstWeek === "2027-03-29" && w2.datesMoved === "2026-03-30" && w2.lines.length === w.lines.length, "week dates left over from another year go into the workbook's own year (and the preview says so)");
+    }
 
     const none = new Map();
     const pm = C.suggestCode({ section: "income", label: "Production Management" }, PSG_NOMINALS, none);
@@ -904,6 +913,42 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       await a(R1, { method: "PATCH", body: JSON.stringify({ signOff: false }) });
       ok((await pj(R1, { method: "DELETE" })).status === 200, "a draft can be deleted");
       await db.projectionReview.deleteMany({ where: { projectionId: p27id } });
+
+      // the group review pack for a quarter (14 Dec 2026)
+      ok(RQ.cashAt(["2026-06-22", "2026-06-29", "2026-07-06"], [10, 20, 30], 5, "2026-06-30") === 20 && RQ.cashAt(["2026-07-06"], [30], 5, "2026-06-30") === 5, "(on its own) the cash at a quarter end: the last week starting by then");
+      ok(RQ.lowestAfter(["2026-06-29", "2026-07-06", "2026-07-13"], [-50, 10, 5], "2026-06-30").amount === 5 && RQ.lowestAfter(["2026-06-29"], [1], "2026-06-30") === null, "(on its own) the lowest point after the quarter end");
+      const rvp = await json(await pj(RV27, { method: "POST", body: JSON.stringify({ projectionId: p27id, quarter: 2 }) }));
+      await pj(`${RV27}/${rvp.id}`, { method: "PATCH", body: JSON.stringify({ summary: "ZZ Pack comment", actions: "ZZ Pack action" }) });
+      const GP = "/api/finance/projections/group/pack?yearEnd=2027-03-31";
+      const gpk = await view(`${GP}&quarter=2`);
+      ok(gpk.status === 200 && (gpk.headers.get("content-type") ?? "").includes("pdf") && (await gpk.arrayBuffer()).byteLength > 3000, "the group review pack for an ended quarter downloads as a PDF (view-only can)");
+      ok((await view(`${GP}&quarter=4`)).status === 400 && (await view(`${GP}&quarter=9`)).status === 400 && (await view("/api/finance/projections/group/pack?yearEnd=x&quarter=2")).status === 400, "…not for a quarter that isn't over, or isn't one");
+      ok((await f(`${GP}&quarter=2`)).status === 403, "…freelancers can't");
+      await db.projectionReview.deleteMany({ where: { projectionId: p27id } });
+
+      // rolling 12 months (14 Dec 2026)
+      const RO = await import("../lib/projectionsRollingCore.ts");
+      ok(RO.mondayOf("2026-12-13") === "2026-12-07" && RO.mondayOf("2026-12-14") === "2026-12-14", "(on its own) the Monday on or before a day");
+      const wk = (start, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(start + "T00:00:00Z") + i * 7 * 86400000).toISOString().slice(0, 10));
+      const yA = { yearEnd: "2027-03-31", label: "A", followsOn: false, dates: wk("2026-03-30", 53), opening: 1000 };
+      yA.inYear = yA.dates.map((d, i) => i).filter(i => i < 52); yA.moneyIn = yA.dates.map(() => 100); yA.moneyOut = yA.dates.map(() => 50); yA.closing = yA.dates.map((_, i) => 1000 + 50 * (i + 1));
+      const yB = { yearEnd: "2028-03-31", label: "B", followsOn: true, dates: wk("2027-03-29", 53), opening: yA.closing[51] };
+      yB.inYear = yB.dates.map((d, i) => i).filter(i => i < 52); yB.moneyIn = yB.dates.map(() => 10); yB.moneyOut = yB.dates.map(() => 200); yB.closing = yB.dates.map((_, i) => yB.opening - 190 * (i + 1));
+      const ro = RO.rolling([yB, yA], "2026-12-07");
+      ok(ro.weeks.length === 52 && ro.weeks[0].date === "2026-12-07" && ro.start === yA.closing[35] && ro.weeks.at(-1).yearEnd === "2028-03-31", "(on its own) 52 weeks from this week, starting from last week's cash and running into next year");
+      ok(ro.weeks.filter(w => w.date === "2027-03-29").length === 1 && ro.weeks.find(w => w.date === "2027-03-29").yearEnd === "2028-03-31" && !ro.jumps.length && !ro.stopsAfter, "(on its own) a week both years have counts once, in the year it belongs to; a year that follows on joins without a jump");
+      ok(ro.lowest.amount === ro.weeks.at(-1).closing && ro.belowZero.weeks === ro.weeks.filter(w => w.closing < 0).length && ro.months[0].month === "2026-12" && ro.months.reduce((t, m) => t + m.in, 0) === ro.weeks.reduce((t, w) => t + w.in, 0), "(on its own) the lowest point, weeks below £0 and months add up");
+      const ro2 = RO.rolling([yA, { ...yB, followsOn: false, opening: 0, closing: yB.closing.map(c => c - yB.opening) }], "2026-12-07");
+      ok(ro2.jumps.length === 1 && ro2.jumps[0].yearEnd === "2028-03-31" && ro2.jumps[0].now === 0, "(on its own) a next year with its own starting cash is pointed out");
+      const ro3 = RO.rolling([yA], "2026-12-07");
+      ok(ro3.weeks.length === 17 && ro3.stopsAfter === "2027-03-31", "(on its own) with no next year it stops at this year's end and says so");
+      const sum2 = RO.addRolling([ro, ro3]);
+      ok(sum2.weeks.length === 52 && sum2.start === ro.start + ro3.start && sum2.weeks[0].closing === ro.weeks[0].closing + ro3.weeks[0].closing && sum2.weeks.at(-1).closing === ro.weeks.at(-1).closing + ro3.weeks.at(-1).closing && sum2.stopsAfter === "2027-03-31", "(on its own) the whole group adds companies up by week, a company with no more weeks keeping its last cash");
+      const rr = await json(await view(`/api/finance/projections/rolling?entityId=${holder.id}`));
+      ok(rr.rolling?.weeks?.length > 0 && rr.from && rr.years?.length >= 1, "a company's next 12 months (view-only can)");
+      const rg = await json(await view("/api/finance/projections/rolling?entityId=all"));
+      ok(rg.rolling?.weeks?.length > 0 && Array.isArray(rg.companies), "…and the whole group's");
+      ok((await f(`/api/finance/projections/rolling?entityId=${holder.id}`)).status === 403 && (await view("/api/finance/projections/rolling?entityId=x")).status === 400, "…freelancers can't, and it needs a company");
 
       // the roll-in sum and real weeks in the cash, on their own
       const RI = await import("../lib/projectionsRollInCore.ts");

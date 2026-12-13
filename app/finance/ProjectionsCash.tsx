@@ -11,6 +11,7 @@
 // Extras (13 Dec 2026): Download PDF (cash by month, P&L, balance sheet, weekly cash; no pay); the Actual so far
 // tab (ProjectionsActuals.tsx); "+ New Sage code" under the line's Sage code (ProjectionsSageCode.tsx);
 // a year following on from the year before (ProjectionsFollow.tsx).
+import { quartersOf } from "@/lib/projectionsReviewCore";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { WhatIf } from "./ProjectionsWhatIf";
@@ -617,9 +618,23 @@ export function GroupView({ years }: { years: string[] }) {
       <div className="rounded-lg border p-4 space-y-3" style={card}>
         <div className="flex flex-wrap items-end gap-3 justify-between">
           <div className="text-white font-semibold">Whole group</div>
-          <label className="flex flex-col gap-1 text-xs" style={muted}>Year
-            <select className={inp} style={inpStyle} value={ye} onChange={e => setYe(e.target.value)}>{years.map(y => <option key={y} value={y}>Year to {fmtDate(y)}</option>)}</select>
-          </label>
+          <div className="flex flex-wrap items-end gap-3">
+            {(() => {
+              // 14 Dec 2026: the group review pack for each quarter that's over
+              const today = new Date().toISOString().slice(0, 10);
+              const done = ye ? quartersOf(ye).filter(q => q.end < today) : [];
+              return done.length > 0 && (
+                <div className="flex flex-col gap-1 text-xs" style={muted}>Group review pack (PDF)
+                  <div className="flex gap-1">
+                    {done.map(q => <a key={q.quarter} href={`/api/finance/projections/group/pack?yearEnd=${ye}&quarter=${q.quarter}`} target="_blank" rel="noreferrer" className="px-2 py-1 rounded border text-xs" style={{ ...border, color: "#fff" }} title={`Quarter ${q.quarter}: ${fmtDate(q.start)} to ${fmtDate(q.end)}`}>Q{q.quarter}</a>)}
+                  </div>
+                </div>
+              );
+            })()}
+            <label className="flex flex-col gap-1 text-xs" style={muted}>Year
+              <select className={inp} style={inpStyle} value={ye} onChange={e => setYe(e.target.value)}>{years.map(y => <option key={y} value={y}>Year to {fmtDate(y)}</option>)}</select>
+            </label>
+          </div>
         </div>
         {err && <p className="text-sm text-red-400">{err}</p>}
         {g && (

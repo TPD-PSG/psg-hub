@@ -11,6 +11,7 @@ export type Client = {
   targetAccount?: boolean; targetOwner?: { id: number; name: string } | null; targetSource?: string | null;
   opportunities?: { id: number; stage: string }[];
   archivedAt?: string | null; // archived (13 Dec 2026): hidden from lists and pickers
+  creditLimit?: number | null; // Finance only (13 Dec 2026)
 };
 export type BDTask = { id: number; description: string; dueDate: string | null; completedAt: string | null };
 export type Opportunity = {
@@ -43,7 +44,7 @@ export const todayIso = () => londonToday();
 export const stagesFor = (fee: string, startDate: string) =>
   splitFee(Number(fee) || 0, { today: todayIso(), startDate: startDate || null }).map((s: FeeStageInput) => ({ label: s.label, amount: String(s.amount), dueDate: s.dueDate ?? "" }));
 export const BLANK_TASK = { description: "", dueDate: "" };
-export const BLANK_CLIENT = { name: "", type: "promoter", website: "", address: "", notes: "", billingName: "", billingAddress: "", billingEmail: "", paymentTermsDays: "" as string | number, accountRef: "", companyNumber: "", archived: false };
+export const BLANK_CLIENT = { name: "", type: "promoter", website: "", address: "", notes: "", billingName: "", billingAddress: "", billingEmail: "", paymentTermsDays: "" as string | number, accountRef: "", companyNumber: "", archived: false, creditLimit: "" as string | number };
 export const BLANK_CONTACT = { name: "", role: "", email: "", phone: "" };
 
 export const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";

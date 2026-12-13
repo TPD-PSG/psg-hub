@@ -45,3 +45,26 @@ export function companyNumberOf(v: unknown): string | null {
   if (/^\d{1,8}$/.test(s)) return s.padStart(8, "0");
   return /^[A-Z]{2}\d{6}$/.test(s) ? s : null;
 }
+
+/**
+ * Who a client's invoices and statements go to (13 Dec 2026): their billing email(s), then their billing
+ * contact's, no repeats, up to 5. Null when there are none.
+ */
+export function billingTo(billingEmail: string | null | undefined, contacts?: { billing?: boolean; email?: string | null }[] | null): string | null {
+  const contact = (contacts ?? []).find(c => c.billing)?.email ?? "";
+  return emailList([billingEmail ?? "", contact].filter(Boolean).join(", "));
+}
+
+/** A contact's fields from a form (13 Dec 2026): name required; email may hold several addresses. */
+export function contactData(b: Record<string, unknown>, partial = false) {
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(b, k);
+  const txt = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
+  const d: Record<string, unknown> = {};
+  if (!partial || has("name")) { const n = txt(b.name, 120); if (!n) return { error: "Give the contact a name" } as const; d.name = n; }
+  if (!partial || has("role")) d.role = txt(b.role, 120);
+  if (!partial || has("email")) d.email = emailList(b.email);
+  if (!partial || has("phone")) d.phone = txt(b.phone, 60);
+  if (!partial || has("notes")) d.notes = txt(b.notes, 2000);
+  if (!partial || has("billing")) d.billing = b.billing === true;
+  return { data: d } as const;
+}

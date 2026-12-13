@@ -10,6 +10,7 @@ import { textToHtml } from "@/lib/moneyOwed";
 import { addressList, pmSuggestions, sendInvoiceEmail } from "@/lib/invoiceSend";
 import { invoiceEmail, invoiceEmailHtml } from "@/lib/invoiceEmail";
 import { expenseSheetsFor, sheetAttachments } from "@/lib/invoiceExpenseSheets";
+import { billingTo } from "@/lib/clients";
 
 const MAX_PDF = 6 * 1024 * 1024;
 
@@ -18,7 +19,7 @@ async function load(id: number) {
     where: { id },
     select: {
       id: true, type: true, kind: true, number: true, status: true, party: true, netAmount: true, vatAmount: true, paidAmount: true, dueDate: true, sentAt: true,
-      client: { select: { billingEmail: true } }, entity: { select: { name: true, shortName: true } }, creditFor: { select: { number: true } },
+      client: { select: { billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } } }, entity: { select: { name: true, shortName: true } }, creditFor: { select: { number: true } },
     },
   });
 }
@@ -33,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { subject, body } = invoiceEmail([{ number: inv.number, credit: inv.kind === "credit" }], company);
   // Its crew expenses sheets go with it (12 Dec 2026): the browser draws them
   const { rechargePct, sheets } = await expenseSheetsFor([inv.id]);
-  return NextResponse.json({ to: inv.client?.billingEmail ?? "", subject, body, from: process.env.FINANCE_INVOICES_MAILBOX?.trim() || null, sentAt: inv.sentAt, rechargePct, sheets, ccSuggest: await pmSuggestions([inv.id]) });
+  return NextResponse.json({ to: billingTo(inv.client?.billingEmail, inv.client?.contacts) ?? "", subject, body, from: process.env.FINANCE_INVOICES_MAILBOX?.trim() || null, sentAt: inv.sentAt, rechargePct, sheets, ccSuggest: await pmSuggestions([inv.id]) });
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

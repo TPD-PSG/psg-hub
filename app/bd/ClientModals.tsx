@@ -6,7 +6,8 @@ import CompanyLookup, { type PickedCompany } from "@/components/CompanyLookup";
 // the client's own name and address are filled only if empty.
 const fromCompany = (c: PickedCompany) => (f: typeof BLANK_CLIENT): typeof BLANK_CLIENT => ({ ...f, name: f.name.trim() ? f.name : c.name, billingName: c.name, billingAddress: c.address, address: f.address?.trim() ? f.address : c.address, companyNumber: c.number });
 
-export function EditClientModal({ editClientForm, setEditClientForm, saveEditClient, setEditingClient }: {
+export function EditClientModal({ editClientForm, setEditClientForm, saveEditClient, setEditingClient, showCredit = false }: {
+  showCredit?: boolean; // Finance (not view only) set the credit limit (13 Dec 2026)
   editClientForm: typeof BLANK_CLIENT;
   setEditClientForm: React.Dispatch<React.SetStateAction<typeof BLANK_CLIENT>>;
   saveEditClient: (e: React.FormEvent) => void;
@@ -65,6 +66,13 @@ export function EditClientModal({ editClientForm, setEditClientForm, saveEditCli
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Sage account ref</label>
               <input className={inp} style={inpStyle} value={editClientForm.accountRef ?? ""} onChange={e => setEditClientForm(f => ({ ...f, accountRef: e.target.value.toUpperCase() }))} placeholder="e.g. HACKEMP" maxLength={16} />
             </div>
+            {showCredit && (
+              <div>
+                <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Credit limit (£)</label>
+                <input type="number" min={0} step={100} className={inp} style={inpStyle} value={editClientForm.creditLimit ?? ""} onChange={e => setEditClientForm(f => ({ ...f, creditLimit: e.target.value }))} placeholder="No limit" />
+                <p className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>A warning shows on the client, the Clients list and their quotes when they owe more than this (including VAT). Leave blank for no limit.</p>
+              </div>
+            )}
             {/* Archive (13 Dec 2026): off the list and pickers, history kept */}
             <label className="flex items-start gap-2 text-sm" style={{ color: "var(--psg-muted)" }}>
               <input type="checkbox" className="mt-1" checked={!!editClientForm.archived} onChange={e => setEditClientForm(f => ({ ...f, archived: e.target.checked }))} />

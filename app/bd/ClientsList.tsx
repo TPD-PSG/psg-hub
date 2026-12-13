@@ -7,14 +7,14 @@ import { isOpen } from "@/lib/bdPipeline";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { BLANK_CLIENT, type Client } from "./bdTypes";
 
-export type ClientFigures = { id: number; last: WorkRef | null; next: WorkRef | null; missing: string[]; owed?: number; overdue?: number; salesThisYear?: number; salesLastYear?: number };
+export type ClientFigures = { id: number; last: WorkRef | null; next: WorkRef | null; missing: string[]; overLimit?: boolean; owed?: number; overdue?: number; salesThisYear?: number; salesLastYear?: number; creditLimit?: number | null };
 type WorkRef = { kind: "production" | "job"; id: number; name: string; date: string };
 
 const muted = { color: "var(--psg-muted)" };
 const workHref = (w: WorkRef) => (w.kind === "production" ? `/productions/${w.id}` : `/jobs/${w.id}`);
 
 /** The Edit form's starting values for a client. */
-export const editFormOf = (c: Client): typeof BLANK_CLIENT => ({ name: c.name, type: c.type, website: c.website ?? "", address: c.address ?? "", notes: c.notes ?? "", billingName: c.billingName ?? "", billingAddress: c.billingAddress ?? "", billingEmail: c.billingEmail ?? "", paymentTermsDays: c.paymentTermsDays ?? "", accountRef: c.accountRef ?? "", companyNumber: c.companyNumber ?? "", archived: !!c.archivedAt });
+export const editFormOf = (c: Client): typeof BLANK_CLIENT => ({ name: c.name, type: c.type, website: c.website ?? "", address: c.address ?? "", notes: c.notes ?? "", billingName: c.billingName ?? "", billingAddress: c.billingAddress ?? "", billingEmail: c.billingEmail ?? "", paymentTermsDays: c.paymentTermsDays ?? "", accountRef: c.accountRef ?? "", companyNumber: c.companyNumber ?? "", archived: !!c.archivedAt, creditLimit: c.creditLimit ?? "" });
 
 export default function ClientsList({ clients, figures, finance, onEdit }: {
   clients: Client[];
@@ -37,6 +37,7 @@ export default function ClientsList({ clients, figures, finance, onEdit }: {
               {c.archivedAt && <span className="ml-2 text-[10px] uppercase tracking-wide rounded px-1.5 py-0.5" style={{ backgroundColor: "rgba(255,255,255,0.08)", color: "var(--psg-muted)" }}>Archived</span>}
               <div className="text-xs capitalize" style={muted}>{c.type}{c.opportunities ? ` · ${openDeals} open deal${openDeals === 1 ? "" : "s"}` : ""}</div>
               {c.targetAccount && <div className="text-xs" style={{ color: openDeals ? "var(--psg-muted)" : "#fbbf24" }}>Target · {c.targetOwner?.name ?? "no owner"}{openDeals ? "" : " · no open deal"}</div>}
+              {f?.overLimit && <div className="text-xs mt-0.5" style={{ color: "#f87171" }}>Over credit limit{finance && f.creditLimit != null ? ` (${fmtMoney(f.creditLimit, { whole: true })})` : ""}</div>}
               {!!f?.missing.length && <div className="text-xs mt-0.5" style={{ color: "#fbbf24" }}>Missing: {f.missing.join(", ")}</div>}
             </div>
             <div className="text-xs space-y-0.5 min-w-0" style={muted}>

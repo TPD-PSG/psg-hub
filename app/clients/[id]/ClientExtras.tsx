@@ -35,10 +35,10 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 }
 
 /** What they owe, what's overdue, paid this year, how fast they pay, and a statement. Finance only. */
-export function MoneySummary({ clientId, name, money }: { clientId: number; name: string; money: Money }) {
+export function MoneySummary({ clientId, name, money, creditLimit = null }: { clientId: number; name: string; money: Money; creditLimit?: number | null }) {
   const [statement, setStatement] = useState(false);
   const tiles: [string, string, string | null, boolean][] = [
-    ["Owes", fmtMoney(money.owed), null, false],
+    ["Owes", fmtMoney(money.owed), creditLimit != null ? `credit limit ${fmtMoney(creditLimit, { whole: true })}` : null, creditLimit != null && money.owed > creditLimit + 0.004],
     ["Overdue", fmtMoney(money.overdue), null, money.overdue > 0.004],
     ["Paid this year", fmtMoney(money.paidThisYear, { whole: true }), "from 1 April", false],
     ["Pays in", money.avgDaysToPay == null ? "—" : `${money.avgDaysToPay} days`, money.paidCount ? `average of ${money.paidCount} invoice${money.paidCount === 1 ? "" : "s"}, last 12 months` : "no invoices paid in the last 12 months", false],

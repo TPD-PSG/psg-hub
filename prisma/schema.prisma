@@ -859,6 +859,8 @@ model Client {
   archivedAt       DateTime?
   // Companies House check (13 Dec 2026): when it was checked or marked as not on Companies House
   chCheckedAt      DateTime?
+  // Credit limit (13 Dec 2026): a warning when they owe more than this; Finance set it
+  creditLimit      Float?
   // New accounts set up in Sage from the Hub's export (13 Dec 2026): code chosen here, not yet in Sage / the export that set it up
   sageNew          Boolean @default(false)
   sageSetupId      Int?
@@ -877,7 +879,8 @@ model Contact {
   client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
   name      String
   role      String?
-  email     String?
+  email     String? // one or more addresses, comma-separated (up to 5), 13 Dec 2026
+  billing   Boolean  @default(false) // the billing contact: invoices and statements go to them too (one per client)
   phone     String?
   notes     String?
   createdAt DateTime @default(now())

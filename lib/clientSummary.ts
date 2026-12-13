@@ -5,13 +5,13 @@ import { debtorItems } from "@/lib/aged";
 import { agedByParty } from "@/lib/agedCore";
 import { fyStart, missingOf, salesNet, workAround, type WorkItem, type WorkRef } from "@/lib/clientSummaryCore";
 
-export type ClientSummary = { id: number; last: WorkRef | null; next: WorkRef | null; missing: string[]; owed?: number; overdue?: number; salesThisYear?: number; salesLastYear?: number };
+export type ClientSummary = { id: number; last: WorkRef | null; next: WorkRef | null; missing: string[]; overLimit: boolean; owed?: number; overdue?: number; salesThisYear?: number; salesLastYear?: number; creditLimit?: number | null };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export async function clientSummaries(finance: boolean, today = new Date()): Promise<{ rows: ClientSummary[]; fyStart: string }> {
   const [clients, prods, jobs] = await Promise.all([
-    prisma.client.findMany({ select: { id: true, billingEmail: true, billingAddress: true, address: true, accountRef: true, companyNumber: true }, take: 20000 }),
+    prisma.client.findMany({ select: { id: true, billingEmail: true, billingAddress: true, address: true, accountRef: true, companyNumber: true, creditLimit: true }, take: 20000 }),
     prisma.production.findMany({ where: { bdClientId: { not: null } }, select: { id: true, name: true, startDate: true, endDate: true, bdClientId: true }, take: 20000 }),
     prisma.job.findMany({ where: { clientId: { not: null }, status: { not: "cancelled" } }, select: { id: true, title: true, number: true, startDate: true, endDate: true, clientId: true }, take: 20000 }),
   ]);
@@ -23,8 +23,11 @@ export async function clientSummaries(finance: boolean, today = new Date()): Pro
   const lastFy = new Date(Date.UTC(fy.getUTCFullYear() - 1, 3, 1));
   const owed = new Map<number, { owed: number; overdue: number }>();
   const sales = new Map<number, { now: number; last: number }>();
-  if (finance) {
+  // What they owe: Finance always; everyone else only to tell whether a client is over their credit limit (13 Dec 2026)
+  if (finance || clients.some(c => c.creditLimit != null)) {
     for (const p of agedByParty(await debtorItems(), today)) if (p.partyId) owed.set(p.partyId, { owed: p.total, overdue: r2(p.total - p.bands.not_due) });
+  }
+  if (finance) {
     const invs = await prisma.companyInvoice.findMany({
       where: { type: "sales", clientId: { not: null }, status: { notIn: ["draft", "void"] }, issueDate: { gte: lastFy } },
       select: { clientId: true, kind: true, netAmount: true, issueDate: true }, take: 50000,
@@ -37,7 +40,8 @@ export async function clientSummaries(finance: boolean, today = new Date()): Pro
   }
   const rows = clients.map(c => ({
     id: c.id, ...workAround(work.get(c.id) ?? [], today), missing: missingOf(c),
-    ...(finance ? { owed: owed.get(c.id)?.owed ?? 0, overdue: owed.get(c.id)?.overdue ?? 0, salesThisYear: sales.get(c.id)?.now ?? 0, salesLastYear: sales.get(c.id)?.last ?? 0 } : {}),
+    overLimit: c.creditLimit != null && (owed.get(c.id)?.owed ?? 0) > c.creditLimit + 0.004,
+    ...(finance ? { owed: owed.get(c.id)?.owed ?? 0, overdue: owed.get(c.id)?.overdue ?? 0, salesThisYear: sales.get(c.id)?.now ?? 0, salesLastYear: sales.get(c.id)?.last ?? 0, creditLimit: c.creditLimit } : {}),
   }));
   return { rows, fyStart: fy.toISOString() };
 }

@@ -15,7 +15,7 @@ import { BLANK_CLIENT, type Client } from "@/app/bd/bdTypes";
 import type { ActivityEvent } from "@/lib/clientSummaryCore";
 import { ClientFiles, MoneySummary, NotesAndActivity, QuotesAndJobs, type FileRow, type JobRow, type Money, type QuoteRow } from "./ClientExtras";
 
-type Contact = { id: number; name: string; role: string | null; email: string | null; phone: string | null; notes: string | null };
+type Contact = { id: number; name: string; role: string | null; email: string | null; phone: string | null; notes: string | null; billing?: boolean };
 type Invoice = { id: number; reference: string | null; description: string; netAmount: number; vatAmount: number; issueDate: string | null; dueDate: string | null; status: string };
 type Production = { id: number; name: string; status: string; startDate: string | null; endDate: string | null; archived: boolean; pmFee?: number | null; entity: { name: string } | null };
 export type ClientDetail = {
@@ -26,13 +26,14 @@ export type ClientDetail = {
   archivedAt?: string | null;
   // Stage 2 (13 Dec 2026)
   quotes: QuoteRow[]; jobs: JobRow[]; files: FileRow[]; money: Money | null; activity: ActivityEvent[];
+  credit?: { over: boolean; limit?: number; owed?: number } | null; creditLimit?: number | null;
 };
 
 const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const gbp = (n: number | null | undefined) => (n ? new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(n) : "—");
-const BLANK_CONTACT = { name: "", role: "", email: "", phone: "" };
+const BLANK_CONTACT = { name: "", role: "", email: "", phone: "", billing: false };
 
 export default function ClientView({ initial, users, canCredit = false }: { initial: ClientDetail; users: UserOption[]; canCredit?: boolean }) {
   const { data: session } = useSession();
@@ -41,6 +42,7 @@ export default function ClientView({ initial, users, canCredit = false }: { init
   const [c, setC] = useState(initial);
   const [target, setTarget] = useState<{ targetAccount: boolean; targetOwnerId: string; targetSource: string } | null>(null);
   const [contactForm, setContactForm] = useState<typeof BLANK_CONTACT | null>(null);
+  const [editingContact, setEditingContact] = useState<number | null>(null); // the contact the form is changing, else adding
   const [editForm, setEditForm] = useState<typeof BLANK_CLIENT | null>(null);
   const people = users.filter(u => !u.role || u.role === "admin" || u.role === "member");
 
@@ -63,7 +65,11 @@ export default function ClientView({ initial, users, canCredit = false }: { init
   }
   async function addContact(e: React.FormEvent) {
     e.preventDefault();
-    if (contactForm && await call(`/api/clients/${c.id}/contacts`, "POST", contactForm)) { setContactForm(null); reload(); }
+    if (!contactForm) return;
+    const ok = editingContact
+      ? await call(`/api/clients/${c.id}/contacts/${editingContact}`, "PUT", contactForm)
+      : await call(`/api/clients/${c.id}/contacts`, "POST", contactForm);
+    if (ok) { setContactForm(null); setEditingContact(null); reload(); }
   }
   async function removeContact(ct: Contact) {
     if (!await confirmDialog(`Remove ${ct.name} from ${c.name}'s contacts?`)) return;
@@ -137,7 +143,8 @@ export default function ClientView({ initial, users, canCredit = false }: { init
         ))}
       </div>
 
-      {c.money && <MoneySummary clientId={c.id} name={c.billingName || c.name} money={c.money} />}
+      {c.credit?.over && <p role="alert" className="rounded-lg px-4 py-3 text-sm" style={{ backgroundColor: "rgba(248,113,113,0.12)", color: "#fca5a5" }}>Over their credit limit{c.credit.limit != null && c.credit.owed != null ? `: they owe ${gbp(c.credit.owed)} against a limit of ${gbp(c.credit.limit)}` : ""}. Check with Finance before taking on more work.</p>}
+      {c.money && <MoneySummary clientId={c.id} name={c.billingName || c.name} money={c.money} creditLimit={c.credit?.limit ?? null} />}
 
       <div className="grid lg:grid-cols-2 gap-6">
         <NotesAndActivity clientId={c.id} activity={c.activity ?? []} onChange={reload} />
@@ -179,17 +186,21 @@ export default function ClientView({ initial, users, canCredit = false }: { init
         <section className="rounded-lg border" style={card}>
           <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: "var(--psg-card-border)" }}>
             <h2 className="text-sm font-semibold text-white">Contacts ({c.contacts.length})</h2>
-            {staff && !contactForm && <button type="button" onClick={() => setContactForm(BLANK_CONTACT)} className="text-xs text-blue-400">+ Add</button>}
+            {staff && !contactForm && <button type="button" onClick={() => { setEditingContact(null); setContactForm(BLANK_CONTACT); }} className="text-xs text-blue-400">+ Add</button>}
           </div>
           {contactForm && (
             <form onSubmit={addContact} className="p-4 grid grid-cols-2 gap-2 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
               <input required aria-label="Name" placeholder="Name" className={inp} style={inpStyle} value={contactForm.name} onChange={e => setContactForm({ ...contactForm, name: e.target.value })} />
               <input aria-label="Role" placeholder="Role" className={inp} style={inpStyle} value={contactForm.role} onChange={e => setContactForm({ ...contactForm, role: e.target.value })} />
-              <input aria-label="Email" type="email" placeholder="Email" className={inp} style={inpStyle} value={contactForm.email} onChange={e => setContactForm({ ...contactForm, email: e.target.value })} />
+              <input aria-label="Email" placeholder="Email (several? separate with commas)" className={inp} style={inpStyle} value={contactForm.email} onChange={e => setContactForm({ ...contactForm, email: e.target.value })} />
               <input aria-label="Phone" placeholder="Phone" className={inp} style={inpStyle} value={contactForm.phone} onChange={e => setContactForm({ ...contactForm, phone: e.target.value })} />
+              <label className="col-span-2 flex items-start gap-2 text-xs" style={{ color: "var(--psg-muted)" }}>
+                <input type="checkbox" className="mt-0.5" checked={contactForm.billing} onChange={e => setContactForm({ ...contactForm, billing: e.target.checked })} />
+                <span>Billing contact: invoices and statements go to them as well as the billing email (one per client)</span>
+              </label>
               <div className="col-span-2 flex gap-2">
-                <button type="submit" className="text-white px-3 py-1.5 rounded text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>Add contact</button>
-                <button type="button" onClick={() => setContactForm(null)} className="text-sm" style={{ color: "var(--psg-muted)" }}>Cancel</button>
+                <button type="submit" className="text-white px-3 py-1.5 rounded text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>{editingContact ? "Save contact" : "Add contact"}</button>
+                <button type="button" onClick={() => { setContactForm(null); setEditingContact(null); }} className="text-sm" style={{ color: "var(--psg-muted)" }}>Cancel</button>
               </div>
             </form>
           )}
@@ -198,12 +209,17 @@ export default function ClientView({ initial, users, canCredit = false }: { init
             {c.contacts.map(ct => (
               <li key={ct.id} className="px-4 py-3 flex items-start justify-between gap-3 group" style={{ borderColor: "var(--psg-card-border)" }}>
                 <div className="min-w-0 text-sm">
-                  <div className="text-white">{ct.name}{ct.role && <span style={{ color: "var(--psg-muted)" }}> · {ct.role}</span>}</div>
+                  <div className="text-white">{ct.name}{ct.role && <span style={{ color: "var(--psg-muted)" }}> · {ct.role}</span>}{ct.billing && <span className="ml-2 text-[10px] uppercase tracking-wide rounded px-1.5 py-0.5" style={{ backgroundColor: "rgba(74,222,128,0.15)", color: "#4ade80" }}>Billing</span>}</div>
                   <div className="text-xs break-words" style={{ color: "var(--psg-muted)" }}>
-                    {ct.email && <a href={`mailto:${ct.email}`} className="text-blue-400">{ct.email}</a>}{ct.email && ct.phone ? " · " : ""}{ct.phone}
+                    {(ct.email ?? "").split(/,\s*/).filter(Boolean).map((e, i) => <span key={e}>{i > 0 && ", "}<a href={`mailto:${e}`} className="text-blue-400">{e}</a></span>)}{ct.email && ct.phone ? " · " : ""}{ct.phone}
                   </div>
                 </div>
-                {staff && <button type="button" onClick={() => removeContact(ct)} aria-label={`Remove ${ct.name}`} className="text-xs text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100">Remove</button>}
+                {staff && (
+                  <div className="flex gap-3 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                    <button type="button" onClick={() => { setEditingContact(ct.id); setContactForm({ name: ct.name, role: ct.role ?? "", email: ct.email ?? "", phone: ct.phone ?? "", billing: !!ct.billing }); }} aria-label={`Edit ${ct.name}`} className="text-xs text-blue-400">Edit</button>
+                    <button type="button" onClick={() => removeContact(ct)} aria-label={`Remove ${ct.name}`} className="text-xs text-red-400">Remove</button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -281,7 +297,7 @@ export default function ClientView({ initial, users, canCredit = false }: { init
           <p className="whitespace-pre-wrap" style={{ color: "var(--psg-muted)" }}>{c.notes || "None"}</p>
         </div>
       </section>
-      {editForm && <EditClientModal editClientForm={editForm} setEditClientForm={f => setEditForm(prev => (typeof f === "function" ? f(prev ?? BLANK_CLIENT) : f))} saveEditClient={saveEdit} setEditingClient={() => setEditForm(null)} />}
+      {editForm && <EditClientModal editClientForm={editForm} setEditClientForm={f => setEditForm(prev => (typeof f === "function" ? f(prev ?? BLANK_CLIENT) : f))} saveEditClient={saveEdit} setEditingClient={() => setEditForm(null)} showCredit={canCredit} />}
     </div>
   );
 }

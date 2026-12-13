@@ -10,6 +10,7 @@ import { textToHtml } from "@/lib/moneyOwed";
 import { addressList, pmSuggestions, sendInvoiceEmail } from "@/lib/invoiceSend";
 import { invoiceEmail, invoiceEmailHtml } from "@/lib/invoiceEmail";
 import { expenseSheetsFor, sheetAttachments } from "@/lib/invoiceExpenseSheets";
+import { billingTo } from "@/lib/clients";
 
 const MAX_PDF = 6 * 1024 * 1024, MAX_ALL = 18 * 1024 * 1024;
 
@@ -18,7 +19,7 @@ const idsOf = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? ""
 async function load(ids: number[]) {
   const rows = await prisma.companyInvoice.findMany({
     where: { id: { in: ids } }, orderBy: { number: "asc" },
-    select: { id: true, type: true, kind: true, number: true, status: true, party: true, clientId: true, client: { select: { billingEmail: true } }, entity: { select: { name: true, shortName: true } } },
+    select: { id: true, type: true, kind: true, number: true, status: true, party: true, clientId: true, client: { select: { billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } } }, entity: { select: { name: true, shortName: true } } },
   });
   if (rows.length !== ids.length || rows.some(r => r.type !== "sales")) return { error: "Not found", status: 404 } as const;
   if (rows.some(r => r.status === "void")) return { error: "One of them is void, so it can't be sent", status: 409 } as const;
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
   const company = l.rows[0].entity?.name ?? "Production Solutions Group";
   const { subject, body } = invoiceEmail(l.rows.map(r => ({ number: r.number, credit: r.kind === "credit" })), company);
   const { rechargePct, sheets } = await expenseSheetsFor(l.rows.map(r => r.id));
-  return NextResponse.json({ to: l.rows[0].client?.billingEmail ?? "", subject, body, from: process.env.FINANCE_INVOICES_MAILBOX?.trim() || null, rechargePct, sheets, ccSuggest: await pmSuggestions(l.rows.map(r => r.id)) });
+  return NextResponse.json({ to: billingTo(l.rows[0].client?.billingEmail, l.rows[0].client?.contacts) ?? "", subject, body, from: process.env.FINANCE_INVOICES_MAILBOX?.trim() || null, rechargePct, sheets, ccSuggest: await pmSuggestions(l.rows.map(r => r.id)) });
 }
 
 export async function POST(req: NextRequest) {

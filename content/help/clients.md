@@ -52,6 +52,25 @@ Click anywhere on a client's row in **Clients** to open their page. It brings ev
 
 Adding notes and files needs the **Business Development** module, like changing a client.
 
+## Contacts and the billing contact
+
+On a client's page, **+ Add** a contact or hover over one and choose **Edit**. A contact's email can hold several addresses: separate them with commas.
+
+Tick **Billing contact** for the person who deals with invoices (one per client). When Finance send an invoice or a statement, it goes to the client's billing email **and** the billing contact's addresses. Ticking someone else moves the tick to them.
+
+## Credit limit
+
+People with the **Finance** module can set a **Credit limit** in **Edit details**. When the client owes more than that (including VAT), a red warning shows:
+- on the client's page;
+- on the Clients list, with an **Over credit limit** button to list them;
+- on their quotes, under the client.
+
+Everyone sees the warning; only Finance see the limit and what they owe. Leave it blank for no limit.
+
+## Downloading the list
+
+**Download CSV** on the Clients page saves the client list as a spreadsheet: details, billing contact, Sage code, latest and next work and what's missing. People with Finance also get the credit limit, what's owed and overdue, and this year's and last year's sales. Archived clients are included when you're looking at **Archived**.
+
 ## Tidying the client list
 
 Choose **Tidy up** on the Clients page.

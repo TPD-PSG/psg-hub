@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { invoiceSettings } from "@/lib/salesInvoices";
 import { dueOf } from "./moneyOwed.ts";
 import { agedByParty, dueWithTerms, type AgedItem, type StatementInvoice } from "./agedCore.ts";
+import { billingTo } from "./clients.ts";
 
 type EntityFilter = number | "none" | null;
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -24,7 +25,7 @@ export async function debtorItems(entity: EntityFilter = null): Promise<AgedItem
       where: { type: "sales", kind: "invoice", status: { notIn: ["draft", "void"] }, ...entityWhere(entity) },
       select: {
         id: true, number: true, reference: true, description: true, party: true, issueDate: true, dueDate: true, createdAt: true, netAmount: true, vatAmount: true, paidAmount: true,
-        client: { select: { id: true, name: true, billingName: true, accountRef: true, billingEmail: true } },
+        client: { select: { id: true, name: true, billingName: true, accountRef: true, billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } } },
       },
       take: 10000,
     }),
@@ -33,13 +34,13 @@ export async function debtorItems(entity: EntityFilter = null): Promise<AgedItem
         invoicedAt: { not: null }, paidAt: null, OR: [{ invoiceId: null }, { invoice: { status: "void" } }], // linked ones count through their invoice (12 Dec 2026)
         ...(entity == null ? {} : { production: entity === "none" ? { entityId: null } : { entityId: entity } }),
       },
-      select: { id: true, label: true, amount: true, dueDate: true, invoicedAt: true, production: { select: { name: true, bdClient: { select: { id: true, name: true, accountRef: true, billingEmail: true } } } } },
+      select: { id: true, label: true, amount: true, dueDate: true, invoicedAt: true, production: { select: { name: true, bdClient: { select: { id: true, name: true, accountRef: true, billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } } } } } },
     }),
   ]);
   return [
     ...invs.map(i => ({
       partyKey: i.client ? `c:${i.client.id}` : nameKey(i.party), party: i.client?.name ?? i.party, partyId: i.client?.id ?? null,
-      accountRef: i.client?.accountRef ?? null, email: i.client?.billingEmail ?? null,
+      accountRef: i.client?.accountRef ?? null, email: billingTo(i.client?.billingEmail, i.client?.contacts),
       id: i.id, reference: i.number ?? i.reference, description: i.description, issueDate: i.issueDate ?? i.createdAt, due: dueOf(i),
       left: r2(i.netAmount + i.vatAmount - i.paidAmount),
     })),
@@ -47,7 +48,7 @@ export async function debtorItems(entity: EntityFilter = null): Promise<AgedItem
       const c = f.production.bdClient;
       const party = c?.name ?? f.production.name;
       return {
-        partyKey: c ? `c:${c.id}` : nameKey(party), party, partyId: c?.id ?? null, accountRef: c?.accountRef ?? null, email: c?.billingEmail ?? null,
+        partyKey: c ? `c:${c.id}` : nameKey(party), party, partyId: c?.id ?? null, accountRef: c?.accountRef ?? null, email: c ? billingTo(c.billingEmail, c.contacts) : null,
         id: -f.id, reference: null, description: `PM fee: ${f.label} (${f.production.name})`, issueDate: f.invoicedAt, due: dueOf({ dueDate: f.dueDate, issueDate: f.invoicedAt }),
         left: r2(f.amount),
       };
@@ -81,7 +82,7 @@ export async function aged(side: "debtors" | "creditors", entity: EntityFilter =
 export async function statementData(clientId: number) {
   const client = await prisma.client.findUnique({
     where: { id: clientId },
-    select: { id: true, name: true, billingName: true, billingAddress: true, address: true, billingEmail: true, accountRef: true },
+    select: { id: true, name: true, billingName: true, billingAddress: true, address: true, billingEmail: true, accountRef: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } },
   });
   if (!client) return null;
   const [invs, fees, holder, settings] = await Promise.all([
@@ -125,7 +126,7 @@ export async function statementData(clientId: number) {
   return {
     client: {
       id: client.id, name: client.billingName || client.name, address: client.billingAddress || client.address || null,
-      email: client.billingEmail, accountRef: client.accountRef,
+      email: billingTo(client.billingEmail, client.contacts), accountRef: client.accountRef, // with the billing contact (13 Dec 2026)
     },
     items,
     from: {

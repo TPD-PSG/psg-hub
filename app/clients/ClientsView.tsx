@@ -8,13 +8,13 @@ import { AddClientModal, EditClientModal } from "@/app/bd/ClientModals";
 import { BLANK_CLIENT, inpStyle, type Client } from "@/app/bd/bdTypes";
 import { fmtMoney } from "@/lib/format";
 
-type Filter = "all" | "owes" | "overdue" | "missing" | "targets" | "archived";
+type Filter = "all" | "owes" | "overdue" | "overlimit" | "missing" | "targets" | "archived";
 type Sort = "name" | "owed" | "sales" | "latest";
 
 export default function ClientsView({ initial }: { initial: Client[] | null }) {
   const [clients, setClients] = useState<Client[]>(initial ?? []);
   const [loaded, setLoaded] = useState(!!initial);
-  const [figs, setFigs] = useState<{ finance: boolean; rows: ClientFigures[]; fyStart: string } | null>(null);
+  const [figs, setFigs] = useState<{ finance: boolean; canCredit?: boolean; rows: ClientFigures[]; fyStart: string } | null>(null);
   const [tick, setTick] = useState(0);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -55,9 +55,10 @@ export default function ClientsView({ initial }: { initial: Client[] | null }) {
   const owes = (c: Client) => (figures.get(c.id)?.owed ?? 0) > 0.004;
   const overdue = (c: Client) => (figures.get(c.id)?.overdue ?? 0) > 0.004;
   const missing = (c: Client) => !!figures.get(c.id)?.missing.length;
+  const overLimit = (c: Client) => !!figures.get(c.id)?.overLimit;
   const shown = clients
     .filter(c => (filter === "archived" ? !!c.archivedAt : !c.archivedAt))
-    .filter(c => filter === "owes" ? owes(c) : filter === "overdue" ? overdue(c) : filter === "missing" ? missing(c) : filter === "targets" ? !!c.targetAccount : true)
+    .filter(c => filter === "owes" ? owes(c) : filter === "overdue" ? overdue(c) : filter === "overlimit" ? overLimit(c) : filter === "missing" ? missing(c) : filter === "targets" ? !!c.targetAccount : true)
     .filter(c => !t || [c.name, c.billingName, c.billingEmail, c.accountRef, c.companyNumber].some(v => v?.toLowerCase().includes(t)))
     .sort((a, b) => {
       const fa = figures.get(a.id), fb = figures.get(b.id);
@@ -73,6 +74,7 @@ export default function ClientsView({ initial }: { initial: Client[] | null }) {
     ["all", `All (${live.length})`, true],
     ["owes", `Owes money (${count(owes)})`, finance],
     ["overdue", `Overdue (${count(overdue)})`, finance],
+    ["overlimit", `Over credit limit (${count(overLimit)})`, !!figs && count(overLimit) > 0],
     ["missing", `Missing details (${count(missing)})`, !!figs],
     ["targets", `Target accounts (${count(c => !!c.targetAccount)})`, true],
     ["archived", `Archived (${clients.length - live.length})`, true],
@@ -88,6 +90,7 @@ export default function ClientsView({ initial }: { initial: Client[] | null }) {
           </p>
         </div>
         <div className="flex gap-2">
+          <a href={`/api/clients/export${filter === "archived" ? "?archived=1" : ""}`} className="px-4 py-2 rounded text-sm border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Download CSV</a>
           <Link href="/clients/tidy" className="px-4 py-2 rounded text-sm border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Tidy up</Link>
           <button onClick={() => setShowAdd(true)} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>+ Client</button>
         </div>
@@ -115,7 +118,7 @@ export default function ClientsView({ initial }: { initial: Client[] | null }) {
         : !shown.length ? <p className="text-sm" style={{ color: "var(--psg-muted)" }}>{t || filter !== "all" ? "No clients match." : "No clients yet."}</p>
         : <ClientsList clients={shown} figures={figures} finance={finance} onEdit={c => { setEditing(c); setEditForm(editFormOf(c)); }} />}
       {finance && <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Sales are invoiced net of VAT, less credit notes, in the financial year from 1 April.</p>}
-      {editing && <EditClientModal editClientForm={editForm} setEditClientForm={setEditForm} saveEditClient={saveEdit} setEditingClient={setEditing} />}
+      {editing && <EditClientModal editClientForm={editForm} setEditClientForm={setEditForm} saveEditClient={saveEdit} setEditingClient={setEditing} showCredit={!!figs?.canCredit} />}
       {showAdd && <AddClientModal clientForm={clientForm} setClientForm={setClientForm} saveClient={saveClient} setShowClientForm={setShowAdd} />}
     </div>
   );

@@ -18,6 +18,7 @@ import { fmtDate } from "@/lib/format";
 import { STATUS_STYLE } from "../QuotesView";
 import VoiceDraft from "./VoiceDraft";
 import QuoteKitPicker from "@/components/quotes/QuoteKitPicker";
+import CreditWarning from "@/components/CreditWarning";
 import type { SalesLine } from "@/lib/salesKit";
 
 export type Option = { id: number; name: string; hasSpace?: boolean };
@@ -328,7 +329,8 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
         <div><label htmlFor="q-client" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Client</label>
           <select id="q-client" className={inp} style={inpStyle} value={head.clientId} onChange={e => setH({ clientId: e.target.value })}>
             <option value="">— None —</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select></div>
+          </select>
+          <CreditWarning clientId={head.clientId} className="mt-1" /></div>
         <div><label htmlFor="q-deal" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>BD deal</label>
           <select id="q-deal" className={inp} style={inpStyle} value={head.opportunityId} onChange={e => setH({ opportunityId: e.target.value })}>
             <option value="">— None —</option>{deals.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}

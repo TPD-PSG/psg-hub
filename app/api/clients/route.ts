@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { clientData } from "@/lib/clients";
+import { canAccess, parsePerms } from "@/lib/permissions";
 
 export async function GET(req: Request) {
   const session = await auth();
@@ -21,7 +22,10 @@ export async function GET(req: Request) {
     },
     orderBy: { name: "asc" },
   });
-  return NextResponse.json(clients);
+  // Credit limits (13 Dec 2026) only for people with Finance
+  const pm = parsePerms((session.user as { permissions?: string | null }).permissions ?? null);
+  const finance = role === "admin" || canAccess(pm, "finance", role);
+  return NextResponse.json(finance ? clients : clients.map(c => ({ ...c, creditLimit: undefined })));
 }
 
 export async function POST(req: Request) {

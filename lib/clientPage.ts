@@ -72,5 +72,17 @@ export async function clientExtras(clientId: number, finance: boolean, today = n
     ].filter(Boolean) as ActivityEvent[]),
   ];
 
-  return { quotes: quoteRows, jobs, files, money, activity: timeline(ev) }; // notes come in the activity (the client has its own "notes" text)
+  // Credit limit (13 Dec 2026): everyone sees whether they're over; Finance see the figures
+  const cs = await creditStatus(clientId, today);
+  const credit = cs ? (finance ? cs : { over: cs.over }) : null;
+  return { quotes: quoteRows, jobs, files, money, activity: timeline(ev), credit }; // notes come in the activity (the client has its own "notes" text)
+}
+
+/** Whether a client owes more than their credit limit (13 Dec 2026). Null when they have no limit. */
+export async function creditStatus(clientId: number, today = new Date()) {
+  const c = await prisma.client.findUnique({ where: { id: clientId }, select: { creditLimit: true } });
+  if (c?.creditLimit == null) return null;
+  const d = await statementData(clientId);
+  const owed = d ? openItems(d.items, today).total : 0;
+  return { limit: c.creditLimit, owed, over: owed > c.creditLimit + 0.004 };
 }

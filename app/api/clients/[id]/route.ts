@@ -40,7 +40,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   }
   // Stage 2 (13 Dec 2026): quotes, jobs, notes, files, activity; money summary for Finance
   const extras = await clientExtras(client.id, finance);
-  return NextResponse.json({ ...client, opportunities: client.opportunities.map(shapeOpportunity), invoices, ...extras });
+  return NextResponse.json({ ...client, creditLimit: finance ? client.creditLimit : undefined, opportunities: client.opportunities.map(shapeOpportunity), invoices, ...extras });
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -49,9 +49,19 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const role = (session.user as { role?: string }).role;
   if (role !== "admin" && role !== "member") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
+  const body = await req.json().catch(() => ({}));
+  const data = clientData(body);
+  // Credit limit (13 Dec 2026): only Finance (not view only) change it; anyone else's form leaves it alone
+  const u = session.user as { permissions?: string | null };
+  const p = parsePerms(u.permissions ?? null);
+  if ("creditLimit" in body && (role === "admin" || (canAccess(p, "finance", role) && !p.financeViewOnly))) {
+    const n = body.creditLimit === "" || body.creditLimit == null ? null : Number(body.creditLimit);
+    if (n !== null && (!Number.isFinite(n) || n < 0)) return NextResponse.json({ error: "The credit limit should be an amount, or blank for none" }, { status: 400 });
+    data.creditLimit = n === null ? null : Math.round(n * 100) / 100;
+  }
   const client = await prisma.client.update({
     where: { id: parseInt(id) },
-    data: clientData(await req.json()),
+    data,
     include: { contacts: true, targetOwner: { select: { id: true, name: true } } },
   }).catch(() => null);
   if (!client) return NextResponse.json({ error: "Not found" }, { status: 404 });

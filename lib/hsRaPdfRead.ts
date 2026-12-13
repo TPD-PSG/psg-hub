@@ -23,6 +23,7 @@ Only give what the PDF clearly states. Never guess, fill in, improve or summaris
 - Scores: PSG uses likelihood × severity, each 1–5 (likelihood 1 very unlikely … 5 very likely; severity 1 insignificant … 5 catastrophic). Give a score only where the PDF prints it on that scale. If it uses another scale, a single combined score, or High/Medium/Low only, leave the scores at 0 and say so in the note.
 - Control measures: one measure a line, as printed.
 - Signatures: give a name only if it's printed or typed, not for an empty "Assessed by" line or a placeholder such as "PM NAME".
+- Hazards: list every hazard row printed, all the way to the end, never a sample or just the first few. If the form has tick boxes marking which hazards apply, list only the ticked ones and say so in the note.
 - Leave out pages that aren't risk assessments (cover pages, contents, method statements, maps) and mention them in the note.`;
 
 /** Start reading a PDF; returns the read's id at once and finishes in the background. */
@@ -31,7 +32,7 @@ export async function startPdfRead(userId: number, fileName: string, buf: Buffer
   later(async () => {
     try {
       const answer = await extractJson<AiAnswer>({
-        feature: "hs-ra-pdf-import", model: "claude-sonnet-5-5", maxTokens: 32000,
+        feature: "hs-ra-pdf-import", model: "claude-sonnet-5-5", maxTokens: 64000,
         content: [pdfBlock(buf.toString("base64")), { type: "text", text: PROMPT }], schema: AI_SCHEMA,
       });
       const { ras, note } = fromAiAnswer(answer);

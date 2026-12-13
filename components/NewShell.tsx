@@ -184,7 +184,7 @@ function SidebarNav({ groups, active, pathname, count, spaces, onSearch, expandA
   const [href, setHref] = useState("");
   useEffect(() => { setHref(`${pathname}${window.location.search}`); }, [pathname]); // eslint-disable-line react-hooks/set-state-in-effect -- the query string is only known in the browser
   return (
-    <nav aria-label="Main" className="flex flex-col gap-4 py-4 h-full overflow-y-auto" style={{ width: expandAll ? "100%" : 248 }}>
+    <nav aria-label="Main" className="nl-sidenav flex flex-col gap-3 py-3 h-full overflow-y-auto" style={{ width: expandAll ? "100%" : 264 }}>
       {!expandAll && (
         <Link href="/" className="flex items-center gap-2.5 px-4 pb-1 nl-focus" aria-label="PSG Hub home">
           <Image src="/psg-logo.png" alt="" width={34} height={34} style={{ background: "#fff" }} />
@@ -209,7 +209,7 @@ function SidebarNav({ groups, active, pathname, count, spaces, onSearch, expandA
                   <div className="flex flex-col pb-1">
                     {i.subs.map(s => {
                       const sOn = href === s.href || (!s.href.includes("?") && href === s.href);
-                      return <Link key={s.href} href={s.href} className="nl-navitem" aria-current={sOn ? "page" : undefined} style={{ minHeight: 32, paddingLeft: 46, fontSize: 13, borderLeftColor: "transparent", background: "transparent", color: sOn ? "var(--nl-text)" : undefined }}>{s.label}</Link>;
+                      return <Link key={s.href} href={s.href} className="nl-navitem" aria-current={sOn ? "page" : undefined} style={{ minHeight: 28, paddingLeft: 46, fontSize: 13, borderLeftColor: "transparent", background: "transparent", color: sOn ? "var(--nl-text)" : undefined }}>{s.label}</Link>;
                     })}
                   </div>
                 )}

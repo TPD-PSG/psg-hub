@@ -1,5 +1,12 @@
 [
  {
+  "key": "menu-fits",
+  "shippedAt": "2026-12-17T05:00:00Z",
+  "area": "hub",
+  "title": "The menu fits better",
+  "summary": "The left-hand menu is a little tighter and wider, so it fits on most screens without scrolling and Business Development isn't cut short. On a small screen it still scrolls; the scroll bar only shows when your mouse is over the menu."
+ },
+ {
   "key": "clients-list-figures",
   "shippedAt": "2026-12-17T04:00:00Z",
   "area": "business",

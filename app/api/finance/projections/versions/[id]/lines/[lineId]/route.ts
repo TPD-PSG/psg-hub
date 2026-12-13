@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
+import { lockCheck } from "@/lib/projectionsLock";
 import { checkRule } from "@/lib/projectionsCash";
 import type { Section } from "@/lib/projectionsCore";
 import { checkCode, checkPart, checkOther } from "@/lib/projectionsLines";
@@ -27,6 +28,8 @@ async function find(ctx: Ctx) {
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);
   if ("error" in who) return who.error;
+  const locked = await lockCheck((await ctx.params).id);
+  if (locked) return locked;
   const f = await find(ctx);
   if (!f) return bad("That line isn't there any more", 404);
   const { v, line } = f;
@@ -95,6 +98,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);
   if ("error" in who) return who.error;
+  const locked = await lockCheck((await ctx.params).id);
+  if (locked) return locked;
   const f = await find(ctx);
   if (!f) return bad("That line isn't there any more", 404);
   const users = f.v.lines.filter(l => { const r = ruleOf(l); return r.rule === "percent" && r.data.of.includes(f.line.id); });

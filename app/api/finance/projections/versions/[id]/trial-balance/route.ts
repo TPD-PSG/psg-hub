@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
+import { lockCheck } from "@/lib/projectionsLock";
 import { readTrialBalance } from "@/lib/projectionsPL";
 import { workbookGrids } from "@/lib/projectionsXlsx";
 import { csvRows } from "@/lib/projectionsSageCore";
@@ -14,6 +15,8 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);
   if ("error" in who) return who.error;
+  const locked = await lockCheck((await ctx.params).id, true);
+  if (locked) return locked;
   const id = Number((await ctx.params).id);
   const v = Number.isInteger(id) && id > 0 ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true, projectionId: true } }) : null;
   if (!v) return NextResponse.json({ error: "That version isn't there any more" }, { status: 404 });

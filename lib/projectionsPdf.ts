@@ -5,7 +5,8 @@ import { pdfSafe } from "@/lib/exports";
 
 export type PdfRow = { cells: (string | number | null)[]; bold?: boolean; heading?: boolean; rule?: boolean };
 export type PdfTable = { title: string; note?: string; head: string[]; widths: number[]; rows: PdfRow[]; width?: number }; // width in mm (default: the page)
-export type ProjectionPdfData = { company: string; year: string; version: string; saved: string; summary: [string, string][]; tables: PdfTable[] };
+/** title / kind / contents (13 Dec 2026, quarterly reviews): the first page's heading, the header's kind and the contents line. */
+export type ProjectionPdfData = { company: string; year: string; version: string; saved: string; summary: [string, string][]; tables: PdfTable[]; title?: string; kind?: string; contents?: string };
 
 const W = 297, H = 210, L = 10, R = W - 10, TOP = 22, BOTTOM = H - 12;
 const money = (n: number) => {
@@ -22,18 +23,18 @@ export function buildProjectionPdf(d: ProjectionPdfData): jsPDF {
   const grey = () => doc.setTextColor(100, 100, 110);
   const header = () => {
     ink(); font(true, 9); doc.text(`${d.company} · ${d.year} · ${d.version}`, L, 10);
-    grey(); font(false, 7.5); doc.text(`Projection, saved ${d.saved} · figures in £, brackets are negative`, R, 10, { align: "right" });
+    grey(); font(false, 7.5); doc.text(`${d.kind ?? "Projection, saved"} ${d.saved} · figures in £, brackets are negative`, R, 10, { align: "right" });
     doc.setDrawColor(180, 180, 190); doc.setLineWidth(0.2); doc.line(L, 12.5, R, 12.5);
   };
 
   // first page: the summary
   header();
-  ink(); font(true, 16); doc.text(`${d.company}: projection`, L, 26);
+  ink(); font(true, 16); doc.text(`${d.company}: ${d.title ?? "projection"}`, L, 26);
   font(false, 10); grey(); doc.text(`${d.year} · ${d.version}`, L, 32);
   let y = 44;
   for (const [k, v] of d.summary) { font(false, 10); grey(); doc.text(k, L, y); ink(); font(true, 10); doc.text(v, L + 95, y); y += 7; }
   grey(); font(false, 8);
-  doc.text("Contents: cash by month · P&L · balance sheet · weekly cash · actual so far · purchase tests · compared with the version before. Cash includes VAT where the line does; the P&L is without VAT, counted when paid.", L, y + 6);
+  doc.text(d.contents ?? "Contents: cash by month · P&L · balance sheet · weekly cash · actual so far · purchase tests · compared with the version before. Cash includes VAT where the line does; the P&L is without VAT, counted when paid.", L, y + 6);
 
   for (const t of d.tables) {
     const lineH = t.widths.length > 16 ? 3.6 : 4.4, size = t.widths.length > 16 ? 6.3 : 7.5;

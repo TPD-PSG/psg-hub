@@ -74,6 +74,7 @@ export const NOTIFY_KINDS = [
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "recurring_invoice", label: "A repeating invoice's draft is ready to check and send", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "projections_alert", label: "Projections: Monday warning when the cash goes below a version's warning level, or the real money drifts from the projection", area: "Business", audience: "staff", needs: { module: "finance" }, email: true },
+  { key: "projections_review", label: "Projections: a quarterly review is ready to prepare (when a quarter ends)", area: "Business", audience: "staff", needs: { module: "finance" }, email: true },
   { key: "invoice_bounced", label: "An invoice email the Hub sent bounced back (didn't arrive)", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "finance_flag", label: "Rentals & Crew or TWS flag something to invoice or pay", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "invoice_approval", label: "A supplier invoice for you to approve (your PO, job or show)", area: "Business", audience: "staff", email: true }, // addressed to the budget owner, whatever their modules

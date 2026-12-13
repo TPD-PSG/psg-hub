@@ -17,10 +17,11 @@ type Inv = { type: string; nominalCode: string | null; lines: { quantity: number
 const codesOf = (inv: Inv, amount: number) => splitByLines(amount, inv.lines.map(l => ({ net: l.quantity * l.unitPrice, code: l.nominalCode })), inv.nominalCode);
 const invSelect = { type: true, nominalCode: true, lines: { select: { quantity: true, unitPrice: true, nominalCode: true } } } as const;
 
-export async function actualsFor(v: LoadedVersion, grid: Grid, today = londonToday()) {
+/** The real money from the version's first week to the day before `today` (13 Dec 2026: on its own so rolling
+ *  the real figures in can use it), and the company's latest bank balances. */
+export async function movesFor(v: LoadedVersion, dates: string[], today = londonToday()) {
   const company = (await projectionCompanies()).find(c => c.id === v.projection.entityId);
   const members = company ? company.parts.map(p => p.id) : [v.projection.entityId];
-  const dates = grid.dates;
   const from = dates.length ? new Date(`${dates[0]}T00:00:00Z`) : new Date(`${today}T00:00:00Z`);
   const to = new Date(`${today}T00:00:00Z`);
   const [bank, pays, balances] = await Promise.all([
@@ -52,6 +53,12 @@ export async function actualsFor(v: LoadedVersion, grid: Grid, today = londonTod
     const dir = (sales ? p.kind !== "refund" : p.kind === "refund") ? "in" : "out";
     for (const c of codesOf(p.invoice, Math.abs(p.amount))) moves.push({ date: iso(p.paidOn), dir, amount: c.amount, code: c.code, source: "payment" });
   }
+  return { moves, balances };
+}
+
+export async function actualsFor(v: LoadedVersion, grid: Grid, today = londonToday()) {
+  const dates = grid.dates;
+  const { moves, balances } = await movesFor(v, dates, today);
 
   const lineOf = new Map(v.lines.map(l => [l.id, l]));
   const lines: ProjLine[] = grid.lines.filter(l => !l.replaced).map(l => {

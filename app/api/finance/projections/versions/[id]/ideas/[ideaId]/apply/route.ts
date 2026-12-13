@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
+import { lockCheck } from "@/lib/projectionsLock";
 import { nominalList } from "@/lib/nominalCodes";
 import { linesToAdd } from "@/lib/projectionsIdeas";
 import { ideaOf, loadVersion, positiveId } from "@/lib/projectionsVersion";
@@ -16,6 +17,8 @@ type Ctx = { params: Promise<{ id: string; ideaId: string }> };
 export async function POST(_req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);
   if ("error" in who) return who.error;
+  const locked = await lockCheck((await ctx.params).id);
+  if (locked) return locked;
   const { id, ideaId } = await ctx.params;
   const vid = positiveId(id), iid = positiveId(ideaId);
   const v = vid ? await loadVersion(vid) : null;

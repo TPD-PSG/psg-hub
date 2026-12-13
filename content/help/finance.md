@@ -226,6 +226,40 @@ When a line is money to or from another company in the group (a recharge, a mana
 
 **Group relief:** when one company makes a loss this year and another a profit, the group P&L shows how much tax the loss could save if it were set against the other company's profit (largest profit first). That's only allowed for a 75% group, so check with the accountant. The figures above it don't include it.
 
+### Signing off a version
+
+When a version is agreed (sent to the bank, say, or approved by the board), an admin presses **Sign off** on it and can add a note. It's then locked: nothing in it can change (its lines, staff plan or settings), it can't be deleted, and it opens read-only with who signed it off and when. While any version of a year is signed off, the year's shared figures (last year end, staff rates, tax settings) are locked too. A year that follows on from the year before has its starting figures fixed when it's signed off, so the year before can't move it. You can still rename it, mark it main, and **Save as new version** to make changes in a copy. Only an admin can sign off or **Unlock**.
+
+### Rolling the real figures in
+
+On **Actual so far**, **Roll the real figures in** makes a re-forecast without retyping anything: a new version with the real money in the weeks that are over, and this version's figures for the weeks still to come. It shows what would change first (cash at the end, lowest point, profit), and the version it came from stays as it is.
+
+- Each line takes the real money on its Sage code for the weeks that are over (the first line on a code takes it all; other lines on that code, and lines with no real money, get £0 for those weeks). A line on a rule becomes typed.
+- Real money on a code the version has no line for gets a new line, named "(real)". Bank lines not coded yet go on 9998 Suspense: code them on **Reconciliation** first for a better picture.
+- VAT in those weeks is the VAT really paid (on 2202), in place of the worked-out VAT; the worked-out VAT carries on for the quarters still to pay.
+- The real weeks show in green on the Weekly cash.
+
+### What if
+
+The **What if** tab tries changes without saving anything: sales up or down, cost of sales and running costs up or down (as a percentage), customers paying later and suppliers being paid later (in weeks; wages from the staff plan aren't moved). Changes apply from this week on. Costs worked out as a percentage of income move with it. It shows money in and out, cash at the end, the lowest point from now on and the profit, as it is and with the change, with a chart; money pushed past the year end is in next year instead. To keep a change, make it on the lines and save a new version.
+
+### Years at a glance
+
+When a company has more than one year, **Years at a glance** (above its years) shows each year's main version side by side: cash at the start and end, money in and out, the lowest point, sales, gross profit, profit before and after tax, losses carried on, and the balance sheet at the year end. Click a year to open it.
+
+### Quarterly reviews
+
+**Quarterly reviews** (beside each year) has a review for each quarter of the year. When a quarter ends, the Hub makes a draft review for each company against its main version, and tells everyone who can open Projections (**Projections: a quarterly review is ready** in your notification settings). You can also start one for any quarter that's over.
+
+A review shows:
+- the quarter and the year so far: money in, money out and net, projected against real, with the difference;
+- the quarter by Sage code, biggest difference first, with a comment box for each;
+- a re-forecast: the version with the real figures rolled in to the quarter end, against the version as it was;
+- the cash outlook: the lowest point from the quarter end, and the bank balance;
+- **How the quarter went** and **What we'll do**.
+
+**Work the figures out again** updates the figures while it's a draft (after coding more bank lines, say, or changing the main version). **Save the re-forecast as a version** saves the re-forecast as a new version of the year. **Download PDF** gives the review pack. An admin signs it off, which fixes it; an admin can unlock it.
+
 ### The Monday warning
 
 Each Monday the Hub checks each company's main version for the year we're in, and tells everyone who can open Projections when:

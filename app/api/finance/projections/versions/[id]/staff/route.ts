@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
+import { lockCheck } from "@/lib/projectionsLock";
 import { checkStaff } from "@/lib/projectionsLines";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,8 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);
   if ("error" in who) return who.error;
+  const locked = await lockCheck((await ctx.params).id);
+  if (locked) return locked;
   if (!who.seeSalaries) return NextResponse.json({ error: "Changing the staff plan needs the See salaries tick (Admin › Users)" }, { status: 403 });
   const id = Number((await ctx.params).id);
   const v = Number.isInteger(id) && id > 0 ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true } }) : null;

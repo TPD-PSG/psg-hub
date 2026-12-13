@@ -2091,6 +2091,7 @@ model Projection {
   lossesBrought Float           @default(0)
   alertDrift    Float           @default(10000)
   versions  ProjectionVersion[]
+  reviews   ProjectionReview[]
 
   @@unique([entityId, yearEnd])
 }
@@ -2122,6 +2123,14 @@ model ProjectionVersion {
   aia            Boolean         @default(true)
   // stage 6 (13 Dec 2026): purchase tests warn when the lowest cash point goes below this
   warnBelow      Float           @default(0)
+  // 13 Dec 2026 (Toby: "do all of them"): signed off (agreed) by an admin, which locks it; and, for a
+  // version made by rolling the real figures in, how many of its first weeks are real money (VAT paid in
+  // those weeks is the real VAT, typed on 2202) and the version it came from
+  signedAt       DateTime?
+  signedById     Int?
+  signedNote     String?
+  actualWeeks    Int             @default(0)
+  rolledFromId   Int?
   lines        ProjectionLine[]
   staff        ProjectionStaff[]
   ideas        ProjectionIdea[]
@@ -8488,3 +8497,28 @@ model EntityBankChange {
 
   @@index([entityId])
 }
+
+// Finance › Projections quarterly reviews (13 Dec 2026, Toby: review pack + sign-off, admins sign): one for
+// each quarter of a company's year, made as a draft when the quarter ends. The figures are kept as they were
+// (refreshed while it's a draft); comments by whoever prepares it; an admin signs it off, which fixes it.
+model ProjectionReview {
+  id           Int        @id @default(autoincrement())
+  projectionId Int
+  projection   Projection @relation(fields: [projectionId], references: [id], onDelete: Cascade)
+  quarter      Int // 1 to 4 of the projection's year
+  quarterEnd   DateTime
+  versionId    Int? // the version it was checked against (the main one when made)
+  figures      String     @default("{}") // the review's figures, as worked out
+  figuresAt    DateTime?
+  summary      String     @default("") // comments: how the quarter went
+  actions      String     @default("") // what we'll do about it
+  notes        String     @default("{}") // a comment per Sage code: {"in|4000": "…"}
+  createdById  Int?
+  createdAt    DateTime   @default(now())
+  signedAt     DateTime?
+  signedById   Int?
+  remindedAt   DateTime?
+
+  @@unique([projectionId, quarter])
+}
+

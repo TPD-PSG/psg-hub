@@ -632,6 +632,27 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(x.bank?.amount === 5000 && x.cash?.week === 2 && x.cash.closing[2] === 5800 && x.cash.yearEnd === 8200 && x.cash.projectedYearEnd === 1000 + 6 * 800, "the cash from the real bank balance on, against the projection's year end");
       ok(x.months.reduce((t, m) => t + m.actIn, 0) === 1300 && x.dates.length === 2, "by month as well");
       ok((await f(`${AV}/actuals`)).status === 403 && (await a("/api/finance/projections/versions/99999999/actuals")).status === 404, "freelancers can't; a missing version is a 404");
+      // rolling the real figures in
+      const rp = await json(await view(`${AV}/roll-in`));
+      ok(rp.weeks === 2 && rp.changed === 2 && rp.added.length === 1 && rp.added[0].code === "9998" && rp.uncoded.in === 100 && rp.before.yearEnd === 1000 + 6 * 800 && rp.after.yearEnd === Math.round(1000 + 1300 - 250 + 4 * 800), "roll the real figures in: what it would do (view-only can look)");
+      ok((await view(`${AV}/roll-in`, { method: "POST", body: "{}" })).status === 403, "…saving it needs edit access");
+      const rr = await json(await a(`${AV}/roll-in`, { method: "POST", body: JSON.stringify({ label: "ZZ Rolled" }) }));
+      const RV = `/api/finance/projections/versions/${rr.versionId}`;
+      const rv = await json(await a(RV));
+      const ln = n => rv.lines.find(l => l.name === n);
+      ok(rr.label === "ZZ Rolled" && rv.actual?.weeks === 2 && rv.actual.from === "ZZ Actuals test" && ln("ZZ Sales").amounts.join() === "960,240,1000,1000,1000,1000" && ln("ZZ Rent").amounts.join() === "0,250,200,200,200,200", "…saved as a new version: the weeks that are over take the real money, the rest stay");
+      const sus = rv.lines.find(l => l.nominalCode === "9998");
+      ok(sus && sus.section === "other_in" && sus.amounts[1] === 100 && rv.grid.closing[1] === 1000 + 960 + 240 - 250 + 100 && Math.abs(rv.bs.check) < 0.01, "…money not coded yet goes on 9998, and the balance sheet still balances");
+      ok((await json(await a(AV))).lines.find(l => l.name === "ZZ Sales").amounts[0] === 1000, "…and the version it came from stays as it was");
+      // what if
+      const wi = await json(await view(`${AV}/what-if?sales=-50`));
+      ok(wi.from === 2 && wi.after.moneyIn === wi.before.moneyIn - 2000 && wi.after.yearEnd === wi.before.yearEnd - 2000 && wi.after.closing[1] === wi.before.closing[1], "what if: sales down 50% from this week on (the weeks that are over don't change)");
+      const wl = await json(await view(`${AV}/what-if?inLate=4`));
+      ok(wl.past.in === 4000 && wl.after.yearEnd === wl.before.yearEnd - 4000, "what if: customers paying 4 weeks late pushes this year's money past the year end");
+      const wc = await json(await view(`${AV}/what-if?overheads=100&sales=900`));
+      ok(wc.knobs.sales === 200 && wc.after.moneyOut === wc.before.moneyOut + 800, "what if: running costs doubled; the sliders are kept within their range");
+      ok((await f(`${AV}/what-if`)).status === 403, "freelancers can't try what if");
+      await a(RV, { method: "DELETE" });
       await db.bankLine.deleteMany({ where: { id: { in: bank.map(b => b.id) } } });
       await db.invoicePayment.deleteMany({ where: { id: { in: [p0.id, p1.id, p2.id] } } });
       await db.companyInvoice.delete({ where: { id: inv.id } });
@@ -828,6 +849,92 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok((await f("/api/finance/projections/alerts")).status === 403, "freelancers can't see it");
       await db.projectionVersion.updateMany({ where: { projectionId: p27id }, data: { warnBelow: 0 } });
       ok((await a(V, { method: "PATCH", body: JSON.stringify({ alertDrift: -1 }) })).status === 400 && (await a(V, { method: "PATCH", body: JSON.stringify({ alertDrift: 2500 }) })).status === 200 && (await json(await a(`${V}/actuals`))).alertDrift === 2500, "the year's alert level can be set");
+      // years at a glance
+      const yg = await json(await view(`/api/finance/projections/years?entityId=${holder.id}`));
+      ok(yg.years?.length >= 3 && yg.years.map(y => y.yearEnd).join() === [...yg.years.map(y => y.yearEnd)].sort().join() && yg.years.find(y => y.yearEnd === "2030-03-31")?.followsOn && yg.years.every(y => y.balances), "years at a glance: each year's main version, oldest first");
+      ok((await f(`/api/finance/projections/years?entityId=${holder.id}`)).status === 403, "…freelancers can't");
+
+      // signing off a version locks it (admins only)
+      ok((await pj(V29, { method: "PATCH", body: JSON.stringify({ signOff: true }) })).status === 403 && (await view(V29, { method: "PATCH", body: JSON.stringify({ signOff: true }) })).status === 403, "only an admin can sign a version off");
+      ok((await a(V29, { method: "PATCH", body: JSON.stringify({ signOff: true, note: "ZZ Sent to the bank" }) })).status === 200, "an admin signs it off");
+      const sg = await json(await pj(V29));
+      ok(sg.signed?.note === "ZZ Sent to the bank" && sg.signed.by && sg.canEdit === false && sg.mayEdit === true, "…it opens read-only, with who and when");
+      const fee29 = sg.lines.find(l => l.name === "ZZ Fees");
+      ok((await pj(`${V29}/lines/${fee29.id}`, { method: "PATCH", body: JSON.stringify({ week: 1, amount: 5 }) })).status === 409 && (await pj(`${V29}/lines`, { method: "POST", body: JSON.stringify({ section: "income", name: "ZZ x", nominalCode: "4000" }) })).status === 409, "…its lines can't change");
+      ok((await pj(V29, { method: "PATCH", body: JSON.stringify({ openingBalance: 1 }) })).status === 409 && (await a(V29, { method: "DELETE" })).status === 409, "…nor its settings, and it can't be deleted");
+      ok((await pj(V29, { method: "PATCH", body: JSON.stringify({ label: "ZZ V2 agreed" }) })).status === 200, "…but it can be renamed");
+      const cs = await json(await pj(`${V29}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ After sign-off" }) }));
+      const CS = `/api/finance/projections/versions/${cs.versionId}`;
+      ok(cs.versionId && !(await json(await pj(CS))).signed && (await pj(CS, { method: "PATCH", body: JSON.stringify({ startBalances: { ct: 1 } }) })).status === 409 && (await pj(CS, { method: "PATCH", body: JSON.stringify({ ctAuto: false }) })).status === 409, "a copy isn't signed off, but the year's shared figures stay locked");
+      ok((await pj(CS, { method: "PATCH", body: JSON.stringify({ openingBalance: 123 }) })).status === 200 && (await pj(CS, { method: "PATCH", body: JSON.stringify({ alertDrift: 500 }) })).status === 200, "…its own figures and the alert level can change");
+      ok((await json(await a("/api/finance/projections"))).projections.find(p => p.id === y29.p.id).versions.find(x => x.id === cpy.versionId)?.signed === true, "the list shows it's signed off");
+      await a(`/api/finance/projections/versions/${y30.ver.id}`, { method: "PATCH", body: JSON.stringify({ signOff: true }) });
+      const g30s = await json(await a(y30.U));
+      ok(!g30s.follow.on && g30s.plSettings.lossesBrought === 4800, "signing off a year that follows on fixes its starting figures (the year before can't move it)");
+      await a(y30.U, { method: "PATCH", body: JSON.stringify({ signOff: false }) });
+      ok((await pj(V29, { method: "PATCH", body: JSON.stringify({ signOff: false }) })).status === 403 && (await a(V29, { method: "PATCH", body: JSON.stringify({ signOff: false }) })).status === 200 && (await pj(`${V29}/lines/${fee29.id}`, { method: "PATCH", body: JSON.stringify({ week: 1, amount: 5 }) })).status === 200, "an admin unlocks it, and it can change again");
+      await a(CS, { method: "DELETE" });
+
+      // quarterly reviews (on the year to 31 Mar 2027, whose first two quarters are over)
+      const RQ = await import("../lib/projectionsReviewCore.ts");
+      const qs = RQ.quartersOf("2027-03-31");
+      ok(qs[0].start === "2026-04-01" && qs[0].end === "2026-06-30" && qs[1].end === "2026-09-30" && qs[3].start === "2027-01-01" && qs[3].end === "2027-03-31", "(on its own) the four quarters of the year");
+      ok(RQ.endedRecently("2027-03-31", "2026-10-15").map(q => q.quarter).join() === "2" && !RQ.endedRecently("2027-03-31", "2026-12-13").length, "(on its own) quarters that ended in the last 45 days");
+      const qo = RQ.quarterOnly({ totals: { projIn: 300, projOut: 100, actIn: 250, actOut: 90 }, rows: [{ dir: "in", code: "4000", projected: 300, actual: 250 }] }, { totals: { projIn: 100, projOut: 40, actIn: 120, actOut: 30 }, rows: [{ dir: "in", code: "4000", projected: 100, actual: 120 }] });
+      ok(qo.totals.projIn === 200 && qo.totals.actIn === 130 && qo.rows[0].diff === -70, "(on its own) the quarter alone is the reading to its end less the reading to its start");
+      ok(RQ.wrap("aa bb cc", 5).join("|") === "aa bb|cc", "(on its own) comments wrap for the PDF");
+      const RV27 = "/api/finance/projections/reviews";
+      ok((await a(RV27, { method: "POST", body: JSON.stringify({ projectionId: p27id, quarter: 4 }) })).status === 400 && (await view(RV27, { method: "POST", body: JSON.stringify({ projectionId: p27id, quarter: 2 }) })).status === 403, "a review is for a quarter that's over, by someone with edit access");
+      const rv1 = await json(await pj(RV27, { method: "POST", body: JSON.stringify({ projectionId: p27id, quarter: 2 }) }));
+      ok(rv1.id && (await json(await pj(RV27, { method: "POST", body: JSON.stringify({ projectionId: p27id, quarter: 2 }) }))).id === rv1.id, "starting a review, and not twice for a quarter");
+      const R1 = `${RV27}/${rv1.id}`;
+      let g1 = await json(await view(R1));
+      ok(g1.figures?.start === "2026-07-01" && g1.figures.end === "2026-09-30" && g1.figures.quarterTotals && g1.figures.yearTotals && g1.figures.reforecast?.after && g1.canEdit === false, "the review's figures: the quarter, the year so far, the re-forecast (view-only can read it)");
+      ok((await pj(R1, { method: "PATCH", body: JSON.stringify({ summary: "ZZ A quiet quarter", actions: "ZZ Chase the fees", note: { key: "in|4000", text: "ZZ Late show" } }) })).status === 200 && (await pj(R1, { method: "PATCH", body: JSON.stringify({ note: { key: "bad", text: "x" } }) })).status === 400, "comments, and a comment per Sage code");
+      ok((await pj(R1, { method: "PATCH", body: JSON.stringify({ refresh: true }) })).status === 200, "the figures can be worked out again while it's a draft");
+      g1 = await json(await pj(R1));
+      ok(g1.summary === "ZZ A quiet quarter" && g1.notes["in|4000"] === "ZZ Late show" && g1.canEdit, "…and the comments stay");
+      ok((await pj(R1, { method: "PATCH", body: JSON.stringify({ signOff: true }) })).status === 403 && (await a(R1, { method: "PATCH", body: JSON.stringify({ signOff: true }) })).status === 200, "only an admin signs a review off");
+      ok((await pj(R1, { method: "PATCH", body: JSON.stringify({ summary: "x" }) })).status === 409 && (await pj(R1, { method: "DELETE" })).status === 409 && (await json(await pj(R1))).signed?.by, "a signed-off review is fixed");
+      const pdfR = await view(`${R1}/pdf`);
+      ok(pdfR.status === 200 && (pdfR.headers.get("content-type") ?? "").includes("pdf") && (await pdfR.arrayBuffer()).byteLength > 2000, "the review pack downloads as a PDF");
+      const lq = await json(await view(`${RV27}?projectionId=${p27id}`));
+      ok(lq.quarters.length === 4 && lq.quarters[1].review?.signed && lq.quarters[0].ended && !lq.quarters[3].ended && !lq.quarters[0].review, "the year's quarters and their reviews");
+      ok((await f(`${RV27}?projectionId=${p27id}`)).status === 403 && (await f(R1)).status === 403, "freelancers can't see reviews");
+      await a(R1, { method: "PATCH", body: JSON.stringify({ signOff: false }) });
+      ok((await pj(R1, { method: "DELETE" })).status === 200, "a draft can be deleted");
+      await db.projectionReview.deleteMany({ where: { projectionId: p27id } });
+
+      // the roll-in sum and real weeks in the cash, on their own
+      const RI = await import("../lib/projectionsRollInCore.ts");
+      const d4 = ["2026-04-06", "2026-04-13", "2026-04-20", "2026-04-27"];
+      const ri = RI.rollIn(d4, 2, [
+        { id: 1, section: "income", code: "4000", rule: "typed", amounts: [100, 100, 100, 100], sortOrder: 1 },
+        { id: 2, section: "income", code: "4000", rule: "typed", amounts: [50, 50, 50, 50], sortOrder: 2 },
+        { id: 3, section: "overhead", code: "7100", rule: "repeat", amounts: [10, 10, 10, 10], sortOrder: 3 },
+        { id: 4, section: "tax", code: "2202", rule: "typed", amounts: [0, 0, 0, 0], sortOrder: 4 },
+        { id: 5, section: "cost_of_sales", code: "5000", rule: "percent", amounts: [0, 0, 5, 5], sortOrder: 5 },
+      ], [
+        { date: "2026-04-07", dir: "in", amount: 300, code: "4000", source: "wise" },
+        { date: "2026-04-14", dir: "out", amount: 80, code: "2202", source: "wise" },
+        { date: "2026-04-15", dir: "in", amount: 20, code: "2202", source: "wise" },
+        { date: "2026-04-08", dir: "in", amount: 40, code: null, source: "wise" },
+        { date: "2026-04-16", dir: "out", amount: 25, code: "7500", source: "wise" },
+        { date: "2026-04-21", dir: "out", amount: 999, code: "7100", source: "wise" },
+      ]);
+      ok(ri.changes.get(1).join() === "300,0,100,100" && ri.changes.get(2).join() === "0,0,50,50" && ri.changes.get(3).join() === "0,0,10,10", "(on its own) roll-in: the first line on a code takes the real money; others and lines with none get £0; weeks to come stay");
+      ok(ri.changes.get(4).join() === "0,60,0,0" && ri.changes.get(5).join() === "0,0,5,5", "(on its own) VAT paid less refunded goes on the 2202 line; percentage lines become typed");
+      const add9 = ri.added.find(x => x.code === "9998"), add75 = ri.added.find(x => x.code === "7500");
+      ok(ri.added.length === 2 && add9.section === "other_in" && !add9.vat && add9.amounts.join() === "40,0,0,0" && add75.section === "overhead" && add75.vat && ri.uncoded.in === 40, "(on its own) new lines for codes with no line, and 9998 for money not coded");
+      ok(RI.sectionFor("in", "4000") === "income" && RI.sectionFor("in", "2300") === "other_in" && RI.sectionFor("out", "0050") === "investment" && RI.sectionFor("out", "2110") === "tax" && RI.sectionFor("out", "2300") === "debt" && RI.sectionFor("out", "5000") === "cost_of_sales", "(on its own) the section for a new line");
+      const CG = await import("../lib/projectionsCash.ts");
+      const set = { firstWeek: "2026-04-06", weeks: 20, openingBalance: 0, openingVat: 1000, vatWorked: true, vatStagger: 1 };
+      const vl = [{ id: 1, section: "tax", dir: "out", nominalCode: "2202", vat: false, rule: "typed", ruleData: null, amounts: Array.from({ length: 20 }, (_, i) => (i === 8 ? 900 : i === 12 ? 500 : 0)) }];
+      const g0 = CG.cashGrid(set, vl), gR = CG.cashGrid({ ...set, actualWeeks: 10 }, vl);
+      const tax = g => g.sections.find(x => x.section === "tax").amounts;
+      ok(tax(g0)[8] === 1000 && tax(g0)[12] === 0 && g0.lines[0].replaced, "(on its own) normally the worked-out VAT is paid and a typed VAT line is left out");
+      ok(tax(gR)[8] === 900 && tax(gR)[12] === 0 && gR.vat.amounts[8] === 0 && gR.vat.quarters[0].actual && !gR.lines[0].replaced, "(on its own) in real weeks the VAT really paid counts instead");
+
       await db.projection.deleteMany({ where: { id: { in: [y29.p.id, y30.p.id] } } });
     }
 

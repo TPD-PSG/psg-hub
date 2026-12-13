@@ -61,9 +61,9 @@ export async function loadVersion(id: number, depth = 0): Promise<LoadedVersion 
 export const cashLinesOf = (v: Pick<LoadedVersion, "lines">): CashLine[] =>
   v.lines.map(l => ({ id: l.id, section: l.section as Section, dir: l.dir === "in" ? "in" : "out", nominalCode: l.nominalCode, vat: l.vat, rule: l.rule, ruleData: l.ruleData, amounts: parseArr<number>(l.amounts, []), partEntityId: l.partEntityId }));
 
-export const settingsOf = (v: Pick<LoadedVersion, "firstWeek" | "weeks" | "openingBalance" | "openingVat" | "vatWorked" | "projection">) => ({
+export const settingsOf = (v: Pick<LoadedVersion, "firstWeek" | "weeks" | "openingBalance" | "openingVat" | "vatWorked" | "projection"> & { actualWeeks?: number }) => ({
   firstWeek: v.firstWeek.toISOString().slice(0, 10), weeks: v.weeks, openingBalance: v.openingBalance, openingVat: v.openingVat,
-  vatWorked: v.vatWorked, vatStagger: v.projection.vatStagger,
+  vatWorked: v.vatWorked, vatStagger: v.projection.vatStagger, actualWeeks: v.actualWeeks ?? 0,
 });
 
 // ── stage 4 (13 Dec 2026): the staff plan ──

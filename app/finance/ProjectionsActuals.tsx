@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { SERIES_COLORS, WeeklyChart } from "./ProjectionsChart";
 import { SageActuals, type SageData } from "./ProjectionsSageActuals";
+import { RollIn } from "./ProjectionsRollIn";
 
 type Row = { dir: "in" | "out"; code: string | null; name: string | null; projected: number; actual: number; diff: number };
 type Month = { month: string; projIn: number; projOut: number; actIn: number; actOut: number };
@@ -30,7 +31,7 @@ const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateStrin
 // more money in is good; more money out is bad
 const tone = (n: number, dir: "in" | "out") => (Math.round(n) === 0 ? undefined : (n > 0) === (dir === "in") ? "#4ade80" : "#f87171");
 
-export function ActualsView({ v, dates, closing }: { v: { id: number; canEdit?: boolean }; dates: string[]; closing: number[] }) {
+export function ActualsView({ v, dates, closing, onSaved }: { v: { id: number; label?: string; canEdit?: boolean; mayEdit?: boolean }; dates: string[]; closing: number[]; onSaved?: (newId: number) => void }) {
   const [a, setA] = useState<Actuals | null>(null);
   const [err, setErr] = useState("");
   const [again, setAgain] = useState(0);
@@ -136,6 +137,7 @@ export function ActualsView({ v, dates, closing }: { v: { id: number; canEdit?: 
           </table>
         </div>
       )}
+      <RollIn id={v.id} label={v.label ?? "This version"} mayEdit={!!v.mayEdit} onSaved={onSaved} />
       <AlertLevel id={v.id} canEdit={!!v.canEdit} drift={a.alertDrift ?? 0} warnBelow={a.warnBelow ?? 0} />
       <SageActuals id={v.id} canEdit={!!v.canEdit} sage={a.sage} onChanged={() => setAgain(n => n + 1)} />
     </div>

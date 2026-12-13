@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-reviews-rollin-whatif-signoff",
+  "shippedAt": "2026-12-13T19:00:00Z",
+  "area": "business",
+  "title": "Projections: quarterly reviews, re-forecasts, what if, sign-off and years at a glance",
+  "summary": "A review pack for each quarter, with comments, a PDF and sign-off. Roll the real figures into a new version in one go. Try what-if sliders for sales, costs and paying late. Admins can sign off a version to lock it. See each year side by side."
+ },
+ {
   "key": "projections-main-tax-losses-group",
   "shippedAt": "2026-12-13T15:30:00Z",
   "area": "business",

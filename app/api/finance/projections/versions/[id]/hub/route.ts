@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
+import { lockCheck } from "@/lib/projectionsLock";
 import { hubFiguresFor } from "@/lib/projectionsHub";
 import { applySource } from "@/lib/projectionsHubCore";
 import { gridOf, loadVersion, positiveId } from "@/lib/projectionsVersion";
@@ -42,6 +43,8 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
 export async function POST(req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);
   if ("error" in who) return who.error;
+  const locked = await lockCheck((await ctx.params).id);
+  if (locked) return locked;
   const f = await load(ctx);
   if (!f) return bad("That version isn't there any more", 404);
   const { v, grid, hub } = f;

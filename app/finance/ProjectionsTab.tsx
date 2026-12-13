@@ -7,6 +7,8 @@
 // adds up each company's newest version. Stage 7 (13 Dec 2026): Compare versions on each year (ProjectionsCompare.tsx).
 // 13 Dec 2026: "+ New Sage code…" in each import line's picker (ProjectionsSageCode.tsx). P&L, balance sheet and purchase tests come later (docs/PROJECTIONS_PLAN.md).
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { YearsAtAGlance } from "./ProjectionsYears";
+import { QuarterReviews } from "./ProjectionsReviews";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { SECTION_LABELS, codeFits, type Section } from "@/lib/projectionsCore";
@@ -15,7 +17,7 @@ import { CompareVersions } from "./ProjectionsCompare";
 import { NewSageCode, SECTION_RANGE } from "./ProjectionsSageCode";
 
 type Company = { id: number; name: string; label: string; parts: { id: number; name: string }[] };
-type VersionRow = { id: number; number: number; label: string; source: string | null; createdAt: string; by: string | null; lines: number; staff: number };
+type VersionRow = { id: number; number: number; label: string; source: string | null; createdAt: string; by: string | null; lines: number; staff: number; signed?: boolean; real?: boolean };
 type List = { companies: Company[]; canEdit: boolean; seeSalaries: boolean; projections: { id: number; entityId: number; yearEnd: string; mainId: number | null; mainMarked: boolean; versions: VersionRow[] }[] };
 type Sugg = { code: string | null; how: "remembered" | "name" | "guess" | "none" };
 type PLine = { row: number; section: Section; dir: string; label: string; workbookCode: string | null; total: number; suggestion: Sugg; code: string | null; skip: boolean; part: number | null };
@@ -46,6 +48,8 @@ export default function ProjectionsTab() {
   const [company, setCompany] = useState<number | "group" | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [comparing, setComparing] = useState<number | null>(null);
+  const [glance, setGlance] = useState(false);
+  const [reviews, setReviews] = useState<number | null>(null);
   const [imp, setImp] = useState<{ file: string; preview: Preview; choices: Record<number, string>; parts: Record<number, number> } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -135,6 +139,10 @@ export default function ProjectionsTab() {
           setCompany={id => void preview(imp.file, imp.preview.fileName, id, imp.choices, {})} />
       ) : (
         <>
+          {years.length > 1 && typeof company === "number" && (
+            <button type="button" className="text-xs underline" style={muted} onClick={() => setGlance(g => !g)}>{glance ? "Hide years at a glance" : "Years at a glance"}</button>
+          )}
+          {glance && years.length > 1 && typeof company === "number" && <YearsAtAGlance key={company} entityId={company} onOpen={id => { setOpen(id); setComparing(null); }} />}
           {list && !years.length && (
             <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>
               No projections for this company yet.{list.canEdit ? " Import its projections workbook to start." : ""}
@@ -145,8 +153,10 @@ export default function ProjectionsTab() {
               <div className="px-4 py-2 flex items-center gap-3">
                 <span className="text-sm font-semibold text-white">{yearLabel(y.yearEnd)}</span>
                 {y.versions.length > 1 && <button type="button" className="text-xs underline" style={muted} onClick={() => { setComparing(comparing === y.id ? null : y.id); setOpen(null); }}>{comparing === y.id ? "Stop comparing" : "Compare versions"}</button>}
+                <button type="button" className="text-xs underline" style={muted} onClick={() => setReviews(reviews === y.id ? null : y.id)}>{reviews === y.id ? "Hide quarterly reviews" : "Quarterly reviews"}</button>
               </div>
               {y.versions.length > 1 && <p className="px-4 pb-1 text-xs" style={muted}>The <b>main</b> version is the one the whole group adds up, the year after follows on from, and the weekly alerts watch. Until you mark one, it&apos;s the newest.</p>}
+              {reviews === y.id && <div className="px-4 pb-3"><QuarterReviews projectionId={y.id} onOpenVersion={async vid => { await load(); setOpen(vid); }} /></div>}
               {comparing === y.id && <div className="px-4 pb-3"><CompareVersions versions={y.versions} onClose={() => setComparing(null)} /></div>}
               <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr className="text-xs text-left" style={muted}>
@@ -159,6 +169,7 @@ export default function ProjectionsTab() {
                     <tr key={v.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
                       <th scope="row" className="px-4 py-1.5 text-left font-medium text-white">{v.label}
                         {y.mainId === v.id && <span className="ml-2 text-xs font-semibold px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(91,141,239,0.2)", color: "#fff" }} title={y.mainMarked ? "Marked as the main version" : "The newest, so the main version until one is marked"}>main</span>}
+                        {v.signed && <span className="ml-2 text-xs font-semibold px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(74,222,128,0.15)", color: "#4ade80" }} title="Signed off by an admin, so it's locked">signed off</span>}
                         {i === 0 && <span className="ml-2 text-xs font-normal" style={muted}>latest</span>}</th>
                       <td className="px-2 py-1.5" style={muted}><div className="truncate max-w-[16rem]" title={v.source ?? undefined}>{v.source ?? "Made in the Hub"}</div></td>
                       <td className="px-2 py-1.5" style={muted}><div className="whitespace-nowrap">{fmtDate(v.createdAt)}</div>{v.by && <div className="text-xs truncate max-w-[10rem]">{v.by}</div>}</td>
@@ -168,7 +179,7 @@ export default function ProjectionsTab() {
                         {list?.canEdit && y.versions.length > 1 && (y.mainId !== v.id || y.mainMarked) && (
                           <button type="button" className="text-xs underline mr-3" onClick={() => void makeMain(v, y.mainId !== v.id)}>{y.mainId === v.id ? "Unmark main" : "Make main"}</button>
                         )}
-                        {list?.canEdit && <button type="button" className="text-xs underline text-red-400" onClick={() => void del(v)}>Delete</button>}
+                        {list?.canEdit && !v.signed && <button type="button" className="text-xs underline text-red-400" onClick={() => void del(v)}>Delete</button>}
                       </td>
                     </tr>
                   ))}

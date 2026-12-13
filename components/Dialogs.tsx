@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 type Request = {
   kind: "confirm" | "alert" | "prompt";
   placeholder?: string;
+  optional?: boolean; // a prompt that can be left blank (resolves "")
   message: string;
   confirmLabel: string;
   cancelLabel: string;
@@ -47,10 +48,10 @@ export function alertDialog(message: string): Promise<void> {
 }
 
 /** Asks for a line of text (e.g. a reason, 13 Dec 2026). Resolves to the text, or null if cancelled or left blank. */
-export function promptDialog(message: string, opts: { confirmLabel?: string; placeholder?: string } = {}): Promise<string | null> {
+export function promptDialog(message: string, opts: { confirmLabel?: string; placeholder?: string; optional?: boolean } = {}): Promise<string | null> {
   return new Promise(resolve => {
-    const req: Request = { kind: "prompt", message, confirmLabel: opts.confirmLabel ?? "OK", cancelLabel: "Cancel", danger: false, placeholder: opts.placeholder,
-      resolve: (ok, text) => resolve(ok && text?.trim() ? text.trim() : null) };
+    const req: Request = { kind: "prompt", message, confirmLabel: opts.confirmLabel ?? "OK", cancelLabel: "Cancel", danger: false, placeholder: opts.placeholder, optional: opts.optional,
+      resolve: (ok, text) => resolve(!ok ? null : text?.trim() ? text.trim() : opts.optional ? "" : null) };
     if (show) show(req);
     else pending.push(req);
   });
@@ -142,7 +143,7 @@ export function DialogHost() {
               {current.cancelLabel}
             </button>
           )}
-          <button ref={confirmRef} type="button" disabled={current.kind === "prompt" && !text.trim()} onClick={() => close(true)}
+          <button ref={confirmRef} type="button" disabled={current.kind === "prompt" && !current.optional && !text.trim()} onClick={() => close(true)}
             className="px-4 py-2 rounded text-sm font-semibold hover:opacity-90 transition-opacity"
             style={current.danger ? { ...look.ok, backgroundColor: "#dc2626", color: "#ffffff" } : look.ok}>
             {current.confirmLabel}

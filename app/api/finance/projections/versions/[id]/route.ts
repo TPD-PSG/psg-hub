@@ -15,6 +15,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
+import { lockCheck } from "@/lib/projectionsLock";
 import { nominalList } from "@/lib/nominalCodes";
 import { FOLLOW, projectionCompanies, yearBefore } from "@/lib/projectionsData";
 import { accountsOf, gridOf, loadVersion, parseArr, ruleOf, staffCalcOf, ctPayment } from "@/lib/projectionsVersion";
@@ -42,12 +43,20 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const people = new Map(calc.people.map(p => [p.id, p]));
   const accounts = await accountsOf(v, grid);
   const can = v.followsOn ? null : await yearBefore(v.projection);
+  const [signer, from, yearSigned] = await Promise.all([
+    v.signedById ? prisma.user.findUnique({ where: { id: v.signedById }, select: { name: true } }) : null,
+    v.rolledFromId ? prisma.projectionVersion.findUnique({ where: { id: v.rolledFromId }, select: { label: true } }) : null,
+    prisma.projectionVersion.findFirst({ where: { projectionId: v.projectionId, signedAt: { not: null }, id: { not: v.id } }, select: { label: true } }),
+  ]);
   const byLine = new Map(grid.lines.map(l => [l.id, l]));
   return NextResponse.json({
     id: v.id, label: v.label, number: v.number, source: v.source, createdAt: v.createdAt.toISOString(), by: v.createdBy?.name ?? null, latest: newest?.id === v.id, main: (v.projection.mainVersionId != null && (await prisma.projectionVersion.count({ where: { id: v.projection.mainVersionId, projectionId: v.projectionId } })) > 0 ? v.projection.mainVersionId : newest?.id) === v.id,
     company: v.projection.entity.name, entityId: v.projection.entityId, yearEnd: v.projection.yearEnd.toISOString().slice(0, 10),
     settings: { openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked, vatStagger: v.projection.vatStagger },
     follow: { on: v.followsOn, missing: v.followMissing, can },
+    signed: v.signedAt ? { at: v.signedAt.toISOString(), by: signer?.name ?? null, note: v.signedNote } : null,
+    yearSigned: yearSigned?.label ?? null, admin: who.admin,
+    actual: v.actualWeeks ? { weeks: v.actualWeeks, through: grid.dates[v.actualWeeks - 1] ?? null, from: from?.label ?? null } : null,
     parts: companies.find(c => c.id === v.projection.entityId)?.parts ?? [],
     ct: (() => { const c = ctPayment(v, grid.dates); return { switchOn: c.switchOn, owed: c.owed, due: c.due, typed: c.typed, week: c.week }; })(),
     groupCompanies: companies.filter(c => c.id !== v.projection.entityId).map(c => ({ id: c.id, name: c.label })),
@@ -64,7 +73,8 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     }),
     grid: { sections: grid.sections, vat: grid.vat, auto: grid.lines.filter(l => l.id < 0 && l.id > -10), moneyIn: grid.moneyIn, moneyOut: grid.moneyOut, net: grid.net, opening: grid.opening, closing: grid.closing, lowest: grid.lowest, yearEnd: grid.yearEnd },
     pl: accounts.pl, bs: accounts.bs, plSettings: accounts.plSettings, yearWeeks: accounts.yearWeeks, nominalNames: Object.fromEntries(names),
-    seeSalaries: who.seeSalaries, canEdit: who.canEdit,
+    // a signed-off version opens read-only (13 Dec 2026); mayEdit = can still save it as a new version
+    seeSalaries: who.seeSalaries, canEdit: who.canEdit && !v.signedAt, mayEdit: who.canEdit,
     staff: v.staff.map(s => {
       const p = people.get(s.id)!;
       return {
@@ -87,9 +97,37 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);
   if ("error" in who) return who.error;
   const id = await idOf(ctx);
-  const v = id ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true, projectionId: true, yearEndTyped: true, projection: { select: { startSource: true, entityId: true, yearEnd: true } } } }) : null;
+  const v = id ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true, projectionId: true, yearEndTyped: true, signedAt: true, projection: { select: { startSource: true, entityId: true, yearEnd: true } } } }) : null;
   if (!v) return gone();
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  // keep the followed figures as typed ones, so nothing jumps (for "Type my own instead" and signing off)
+  const freezeFollow = async () => {
+    if (v.projection.startSource !== FOLLOW) return;
+    const now = await loadVersion(v.id);
+    const f = now?.followsOn;
+    await prisma.$transaction([
+      prisma.projection.update({ where: { id: v.projectionId }, data: f ? { startBalances: now!.projection.startBalances, lossesBrought: now!.projection.lossesBrought, startSource: `Typed in (from the year to ${new Date(`${f.yearEnd}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}, ${f.label})` } : { startSource: "Typed in" } }),
+      ...(f ? [prisma.projectionVersion.updateMany({ where: { projectionId: v.projectionId }, data: { openingBalance: f.cash, openingVat: f.vat } })] : []),
+    ]);
+  };
+  // signing off (agreed) and unlocking: admins only (13 Dec 2026)
+  if (b.signOff !== undefined) {
+    if (!who.admin) return NextResponse.json({ error: "Only an admin can sign off or unlock a version" }, { status: 403 });
+    if (b.signOff === true) {
+      if (v.signedAt) return NextResponse.json({ ok: true });
+      await freezeFollow(); // a signed-off year can't move when the year before changes
+      await prisma.projectionVersion.update({ where: { id: v.id }, data: { signedAt: new Date(), signedById: who.userId, signedNote: String(b.note ?? "").trim().slice(0, 300) || null } });
+    } else {
+      await prisma.projectionVersion.update({ where: { id: v.id }, data: { signedAt: null, signedById: null, signedNote: null } });
+    }
+    return NextResponse.json({ ok: true });
+  }
+  // a signed-off version: only its name, the warning levels and main can change; the year's shared figures
+  // are locked while any version of it is signed off
+  const VERSION_KEYS = ["openingBalance", "openingVat", "vatWorked", "depYears", "depOpening", "aia", "yearEndTyped"];
+  const YEAR_KEYS = ["followOn", "vatStagger", "associated", "startBalances", "staffRates", "eaClaim", "ctAuto", "lossesBrought"];
+  if (VERSION_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id); if (locked) return locked; }
+  if (YEAR_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id, true); if (locked) return locked; }
   // the year's main version (13 Dec 2026)
   if (typeof b.makeMain === "boolean") {
     await prisma.projection.update({ where: { id: v.projectionId }, data: { mainVersionId: b.makeMain ? v.id : null } });
@@ -102,14 +140,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({ ok: true });
   }
   if (b.followOn === false) {
-    if (v.projection.startSource !== FOLLOW) return NextResponse.json({ ok: true });
-    // keep today's followed figures as typed ones, so nothing jumps
-    const now = await loadVersion(v.id);
-    const f = now?.followsOn;
-    await prisma.$transaction([
-      prisma.projection.update({ where: { id: v.projectionId }, data: f ? { startBalances: now!.projection.startBalances, startSource: `Typed in (from the year to ${new Date(`${f.yearEnd}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}, ${f.label})` } : { startSource: "Typed in" } }),
-      ...(f ? [prisma.projectionVersion.updateMany({ where: { projectionId: v.projectionId }, data: { openingBalance: f.cash, openingVat: f.vat } })] : []),
-    ]);
+    await freezeFollow();
     return NextResponse.json({ ok: true });
   }
   if (v.projection.startSource === FOLLOW && (b.openingBalance !== undefined || b.openingVat !== undefined || b.startBalances !== undefined))
@@ -224,6 +255,8 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
   const id = await idOf(ctx);
   const v = id ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true, projectionId: true } }) : null;
   if (!v) return gone();
+  const locked = await lockCheck(v.id);
+  if (locked) return locked;
   await prisma.projectionVersion.delete({ where: { id: v.id } });
   await prisma.projection.updateMany({ where: { id: v.projectionId, mainVersionId: v.id }, data: { mainVersionId: null } });
   if (!(await prisma.projectionVersion.count({ where: { projectionId: v.projectionId } }))) await prisma.projection.delete({ where: { id: v.projectionId } });

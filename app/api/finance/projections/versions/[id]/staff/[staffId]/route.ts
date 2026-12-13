@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
+import { lockCheck } from "@/lib/projectionsLock";
 import { checkStaff } from "@/lib/projectionsLines";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ async function guard(ctx: Ctx) {
   const vid = Number(id), sid = Number(staffId);
   const row = Number.isInteger(vid) && vid > 0 && Number.isInteger(sid) && sid > 0 ? await prisma.projectionStaff.findFirst({ where: { id: sid, versionId: vid }, select: { id: true } }) : null;
   if (!row) return { error: NextResponse.json({ error: "That person isn't in this version any more" }, { status: 404 }) };
+  const locked = await lockCheck(vid);
+  if (locked) return { error: locked };
   return { row };
 }
 

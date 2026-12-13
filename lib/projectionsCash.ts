@@ -23,8 +23,10 @@ export type Rule = { rule: "typed"; data: null } | { rule: "repeat"; data: Repea
 export type StaffWeeks = (line: CashLine, rule: StaffRule) => number[];
 
 export type CashLine = { id: number; section: Section; dir: "in" | "out"; nominalCode: string; vat: boolean; rule: string; ruleData: string | null; amounts: number[]; partEntityId?: number | null };
-export type CashSettings = { firstWeek: string; weeks: number; openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number };
-export type VatQuarter = { end: string; due: string; owed: number; week: number | null };
+/** actualWeeks (13 Dec 2026): the first weeks are real money (rolled in). VAT paid in those weeks is what was
+ *  really paid (typed on 2202), so the worked-out VAT is only paid from then on. */
+export type CashSettings = { firstWeek: string; weeks: number; openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number; actualWeeks?: number };
+export type VatQuarter = { end: string; due: string; owed: number; week: number | null; actual?: boolean };
 export type Grid = {
   dates: string[];
   lines: { id: number; amounts: number[]; total: number; replaced: boolean }[];
@@ -181,8 +183,17 @@ export function vatPayments(lines: CashLine[], amounts: Map<number, number[]>, s
 export function cashGrid(s: CashSettings, lines: CashLine[], staff?: StaffWeeks): Grid {
   const dates = weekDates(s.firstWeek, s.weeks);
   const amounts = lineAmounts(lines, dates, staff);
-  const replaced = (l: CashLine) => s.vatWorked && l.section === "tax" && l.nominalCode === VAT_CODE;
+  const real = Math.max(0, Math.min(s.actualWeeks ?? 0, dates.length));
+  const vatLine = (l: CashLine) => s.vatWorked && l.section === "tax" && l.nominalCode === VAT_CODE;
+  // with real weeks rolled in, a typed VAT line counts for those weeks only (the real VAT paid)
+  const replaced = (l: CashLine) => vatLine(l) && !real;
+  if (real) for (const l of lines) if (vatLine(l)) amounts.set(l.id, (amounts.get(l.id) ?? []).map((x, i) => (i < real ? x : 0)));
   const vat = s.vatWorked ? vatPayments(lines, amounts, s, dates) : null;
+  if (vat && real) {
+    for (const q of vat.quarters) if (q.week != null && q.week < real) q.actual = true;
+    vat.amounts = vat.amounts.map((x, i) => (i < real ? 0 : x));
+    vat.total = p2(vat.amounts.reduce((x, y) => x + y, 0));
+  }
   const zero = () => dates.map(() => 0);
   const sections = SECTIONS.map(section => {
     const a = zero();

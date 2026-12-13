@@ -13,6 +13,7 @@
 // a year following on from the year before (ProjectionsFollow.tsx).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
+import { WhatIf } from "./ProjectionsWhatIf";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { SECTIONS, SECTION_LABELS, codeFits, type Section } from "@/lib/projectionsCore";
 import { BSView, PLView, type BS, type PL, type PLSettings } from "./ProjectionsAccounts";
@@ -45,7 +46,9 @@ type Version = {
     moneyIn: number[]; moneyOut: number[]; net: number[]; opening: number[]; closing: number[]; lowest: { week: number; amount: number }; yearEnd: number;
   };
   staff: StaffPerson[]; staffPlan: StaffPlanData;
-  seeSalaries: boolean; canEdit: boolean;
+  seeSalaries: boolean; canEdit: boolean; mayEdit?: boolean; admin?: boolean;
+  signed?: { at: string; by: string | null; note: string | null } | null; yearSigned?: string | null;
+  actual?: { weeks: number; through: string | null; from: string | null } | null;
   pl: { all: PL; parts: Record<string, PL> }; bs: BS; plSettings: PLSettings; nominalNames: Record<string, string>;
   yearWeeks: { count: number; left: number; lastWeek: string | null };
 };
@@ -95,7 +98,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
   const addNominal = useCallback((n: Nominal) => setNominals(list => [...list.filter(x => x.code !== n.code), n].sort((x, y) => x.code.localeCompare(y.code))), []);
   const [editing, setEditing] = useState<{ line: Line | null; section: Section } | null>(null);
   const [cellEdit, setCellEdit] = useState<{ line: number; week: number; value: string } | null>(null);
-  const [tab, setTab] = useState<"cash" | "pl" | "bs" | "actual" | "tests">("cash");
+  const [tab, setTab] = useState<"cash" | "pl" | "bs" | "actual" | "tests" | "whatif">("cash");
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/finance/projections/versions/${id}`).catch(() => null);
@@ -148,6 +151,18 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
     if (!r.ok) { setErr(r.error); return; }
     onSaved(Number(r.data.versionId));
   };
+  // sign-off (13 Dec 2026): admins only; it locks the version
+  const signOff = async (on: boolean) => {
+    if (on) {
+      const note = await promptDialog(`Sign off ${v.label} as agreed? It's then locked: no one can change it until an admin unlocks it. A note (optional, e.g. "Sent to the bank"):`, { confirmLabel: "Sign off", placeholder: "optional", optional: true });
+      if (note === null) return;
+      await saveSetting({ signOff: true, note });
+    } else {
+      if (!(await confirmDialog(`Unlock ${v.label}? It stops being signed off, and people with edit access can change it again.`, { confirmLabel: "Unlock" }))) return;
+      await saveSetting({ signOff: false });
+    }
+    onSaved(v.id); // the list shows the "signed off" badge
+  };
   const rename = async () => {
     const label = await promptDialog(`New name for ${v.label}:`, { confirmLabel: "Rename", placeholder: v.label });
     if (label?.trim()) await saveSetting({ label });
@@ -175,10 +190,9 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
           <div className="flex gap-2 flex-wrap">
             <a href={`/api/finance/projections/versions/${v.id}/export`} className={`${btn} border`} style={{ ...border, ...muted }}>Download Excel</a>
             <a href={`/api/finance/projections/versions/${v.id}/pdf`} target="_blank" rel="noopener" className={`${btn} border`} style={{ ...border, ...muted }}>Download PDF</a>
-            {edit && <>
-              <button type="button" onClick={() => void rename()} className={`${btn} border`} style={{ ...border, ...muted }}>Rename</button>
-              <button type="button" onClick={() => void copy()} className={`${btn} text-white`} style={blue}>Save as new version</button>
-            </>}
+            {edit && <button type="button" onClick={() => void rename()} className={`${btn} border`} style={{ ...border, ...muted }}>Rename</button>}
+            {v.mayEdit && <button type="button" onClick={() => void copy()} className={`${btn} text-white`} style={blue}>Save as new version</button>}
+            {v.admin && !v.signed && <button type="button" onClick={() => void signOff(true)} className={`${btn} border`} style={{ ...border, color: "#4ade80" }}>Sign off</button>}
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
@@ -191,10 +205,18 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
           <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Cash at the end</div><div className="text-lg font-semibold" style={{ color: v.grid.yearEnd < 0 ? red : "#fff" }}>{fmtMoney(v.grid.yearEnd, { whole: true })}</div></div>
           <div className="rounded border p-2" style={card}>
             <div className="text-xs" style={muted}>VAT paid in the year</div>
-            <div className="text-white text-lg font-semibold">{v.grid.vat ? fmtMoney(v.grid.vat.total, { whole: true }) : "Typed lines"}</div>
+            <div className="text-white text-lg font-semibold">{v.grid.vat ? fmtMoney(v.grid.vat.total + (v.actual ? v.lines.filter(l => l.section === "tax" && l.nominalCode === "2202").reduce((t, l) => t + l.total, 0) : 0), { whole: true }) : "Typed lines"}</div>
             {v.grid.vat && v.grid.vat.later !== 0 && <div className="text-xs" style={muted}>{fmtMoney(v.grid.vat.later, { whole: true })} due after the year</div>}
           </div>
         </div>
+        {v.signed && (
+          <div className="rounded border px-3 py-2 text-sm flex flex-wrap items-center gap-3" style={{ borderColor: "rgba(74,222,128,0.4)", backgroundColor: "rgba(74,222,128,0.08)" }}>
+            <span className="text-white">Signed off{v.signed.by ? ` by ${v.signed.by}` : ""} on {fmtDate(v.signed.at)}{v.signed.note ? `: ${v.signed.note}` : ""}. It&apos;s locked, so nothing in it can change.</span>
+            {v.admin && <button type="button" className="text-xs underline" style={muted} onClick={() => void signOff(false)}>Unlock</button>}
+          </div>
+        )}
+        {!v.signed && v.yearSigned && <p className="text-xs" style={muted}>{v.yearSigned} of this year is signed off, so the year&apos;s shared figures (last year end, staff rates, tax settings) are locked.</p>}
+        {v.actual && <p className="text-xs" style={muted}>The weeks to w/c {v.actual.through ? fmtDate(v.actual.through) : "–"} are the real money{v.actual.from ? ` (rolled in from ${v.actual.from})` : ""}; the weeks after are the projection. VAT in those weeks is the VAT really paid (on 2202).</p>}
         {low.amount < 0 && <p className="text-sm" style={{ color: red }} role="alert">Cash goes below £0: lowest {fmtMoney(low.amount, { whole: true })} in w/c {fmtDate(v.weeks[low.week])}.</p>}
         {tab === "cash" && <>
         <FollowOn id={v.id} canEdit={edit} follow={v.follow} onChanged={load} />
@@ -220,14 +242,15 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
       </div>
 
       <div className="flex gap-1 border-b" style={border} role="tablist" aria-label="View">
-        {([["cash", "Weekly cash"], ["pl", "P&L"], ["bs", "Balance sheet"], ["actual", "Actual so far"], ["tests", "Purchase tests"]] as const).map(([k, t]) => (
+        {([["cash", "Weekly cash"], ["pl", "P&L"], ["bs", "Balance sheet"], ["actual", "Actual so far"], ["tests", "Purchase tests"], ["whatif", "What if"]] as const).map(([k, t]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className="px-3 py-1.5 text-sm -mb-px border-b-2"
             style={{ borderColor: tab === k ? "var(--psg-blue)" : "transparent", color: tab === k ? "#fff" : "var(--psg-muted)" }}>{t}</button>
         ))}
       </div>
       {tab === "pl" && <PLView v={v} />}
       {tab === "bs" && <BSView v={v} onChanged={load} />}
-      {tab === "actual" && <ActualsView v={v} dates={v.weeks} closing={v.grid.closing} />}
+      {tab === "actual" && <ActualsView v={v} dates={v.weeks} closing={v.grid.closing} onSaved={onSaved} />}
+      {tab === "whatif" && <WhatIf id={v.id} />}
       {tab === "tests" && <PurchaseTests v={v} nominals={nominals} onNominal={addNominal} onChanged={load} />}
 
       {tab === "cash" && <>
@@ -243,8 +266,10 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
               {v.weeks.map((d, i) => {
                 const n = notesByWeek.get(i);
                 return (
-                  <th key={d} scope="col" className="px-1.5 pb-1 text-right font-normal whitespace-nowrap" title={n ? n.join("\n") : `w/c ${fmtDate(d)}`}>
+                  <th key={d} scope="col" className="px-1.5 pb-1 text-right font-normal whitespace-nowrap" title={`${n ? n.join("\n") : `w/c ${fmtDate(d)}`}${v.actual && i < v.actual.weeks ? "\nReal money" : ""}`}
+                    style={v.actual && i < v.actual.weeks ? { color: "#4ade80" } : undefined}>
                     {short(d)}{n && <span className="ml-0.5" style={{ color: "#fbbf24" }} aria-label={n.join("; ")}>•</span>}
+                    {v.actual && i < v.actual.weeks && <span className="sr-only"> (real money)</span>}
                   </th>
                 );
               })}

@@ -129,6 +129,9 @@ export default () => run("whats-new", async ({ db, users, login, anon, results }
 
     // The page and the dot
     await db.releaseNote.update({ where: { id: A.id }, data: { shippedAt: new Date(Date.now() - 3_600_000) } }); // A is new today
+    // C as well: the page shows a person's newest 200 notes, and with the Hub's real notes piling up a
+    // note from 2025 falls off the end (13 Dec 2026: it failed on CI once enough real notes were due)
+    await db.releaseNote.update({ where: { id: C.id }, data: { shippedAt: new Date(Date.now() - 7_200_000) } });
     await db.user.update({ where: { id: mem.id }, data: { whatsNewSeenAt: new Date(Date.now() - 86_400_000) } });
     ok((await (await m("/api/whats-new?unseen=1")).json()).unseen === true, "the Help dot shows when something new is there for you");
     j = await (await m("/api/whats-new")).json();

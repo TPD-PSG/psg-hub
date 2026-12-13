@@ -1,5 +1,12 @@
 [
  {
+  "key": "cpp-risk-library-controls",
+  "shippedAt": "2026-12-17T14:00:00Z",
+  "area": "safety",
+  "title": "More controls in the CPP risk library",
+  "summary": "The ready-made risks you tick in a Construction Phase Plan now include more of what you need to do: quieter tools and shorter noisy work, a banksman and tail-lift checks when unloading, footed ladders and trained people moving a Tallescope, and arbors loaded and unloaded in the right order with rope locks checked. Plans already written keep their wording."
+ },
+ {
   "key": "recruitment-branded-emails",
   "shippedAt": "2026-12-17T13:00:00Z",
   "area": "hub",

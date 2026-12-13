@@ -53,13 +53,13 @@ export const RISK_LIBRARY: RiskItem[] = [
   { key: "manual-handling", kind: "health", trade: "Health", activity: "Lifting and carrying heavy or awkward materials and equipment", risk: "Manual handling injuries and repetitive strains such as back pain",
     needTo: ["Split loads; ask for help; use dollies, sack barrows and hoists", "Weights marked, or the number of people needed known before lifting"] },
   { key: "noise", kind: "health", trade: "Health", activity: "Using noisy tools, plant and equipment", risk: "Permanent hearing damage or tinnitus",
-    needTo: ["Wear hearing protection whenever using noisy tools"] },
+    needTo: ["Choose quieter tools and methods; keep noisy work short and away from others", "Wear hearing protection whenever using noisy tools"] },
   { key: "unloading", kind: "safety", trade: "Loading", activity: "Unloading vehicles for get-in on the public highway", risk: "Crush injuries, items dropping, slips on ramps, road traffic",
-    needTo: ["Manual handling training and backstage handling briefing for all", "Correct number of people per item; one person calls team lifts", "Hi-vis, safety boots; signs, barriers and cones to keep traffic and public clear"] },
+    needTo: ["Manual handling training and backstage handling briefing for all", "Correct number of people per item; one person calls team lifts", "Hi-vis, safety boots; signs, barriers and cones to keep traffic and public clear", "A banksman guides every vehicle movement", "Tail-lifts and ramps checked before use; wheels chocked or brakes on"] },
   { key: "height-ladders", kind: "safety", trade: "Work at height", activity: "Working at height: ladders, stepladders, Tallescope", risk: "Falls, overreaching, equipment toppling",
-    needTo: ["Ladders for light, short work only; checked before use", "Tallescope moved only when empty, with outriggers and a team"] },
+    needTo: ["Ladders for light, short work only; checked before use", "Ladders footed or tied; three points of contact kept", "Tallescope moved only when empty, with outriggers and a team, by trained people"] },
   { key: "flying-counterweight", kind: "safety", trade: "Flying / Rigging", activity: "Rigging over stage using the counterweight flying system", risk: "Falls, dropped objects, runaway sets",
-    needTo: ["Only competent people operate counterweights; brake on when not in use", "Weights known before flying; moves called clearly; area below kept clear"] },
+    needTo: ["Only competent people operate counterweights; brake on when not in use", "Weights known before flying; moves called clearly; area below kept clear", "Arbors loaded after the set is on and unloaded before it comes off, never out of balance", "Rope locks checked before each session"] },
 ];
 
 const s = (v: unknown, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");

@@ -90,6 +90,17 @@ PSG staff can click **Email** to send the whole schedule as a PDF.
 
 The version number goes up by itself when you send the schedule again after changing it. If nothing has changed, it goes again as the same version. The top of the schedule shows when each version was sent, and who to.
 
+## On the phone app
+
+PSG staff can read and send production schedules on the PSG Hub phone app. Open the show, then **Schedule and production schedules**, and tap a schedule.
+
+- Tap a day along the top to see it. It opens on today, or the next day on the schedule.
+- Each line shows the time, what's happening, crew coming on (+2) or going (-1) by role, and the notes. Under the day are the most people on and the hours, role by role.
+- **Send** works like Email on the website: tick who it goes to, add a message if you want, and send. The phone makes the PDF, a page per day.
+- **Save or share the PDF** saves it or sends it another way, such as WhatsApp.
+
+Make and change schedules on the website. The phone app only reads and sends them.
+
 ## Importing a spreadsheet
 
 Click **Import Excel** and choose a schedule spreadsheet (.xlsx), such as an existing PSG production schedule. The Hub reads:

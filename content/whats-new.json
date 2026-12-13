@@ -1,5 +1,12 @@
 [
  {
+  "key": "phone-production-schedules",
+  "shippedAt": "2026-12-16T23:30:00Z",
+  "area": "productions",
+  "title": "Production schedules on the phone app",
+  "summary": "The PSG Hub phone app now shows a show's production schedules instead of the old call sheets. Read each day: times, what's happening, crew on and off by role, and the people on and hours. You can send the schedule, or save and share its PDF, from your phone. Make and change schedules on the website as before."
+ },
+ {
   "key": "two-step-code-screen",
   "shippedAt": "2026-12-16T23:00:00Z",
   "area": "hub",

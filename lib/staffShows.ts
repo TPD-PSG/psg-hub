@@ -21,6 +21,8 @@ import { notify } from "@/lib/clientPortal";
 import { ukDay } from "@/lib/dateRules";
 import { budgetStatus, remindTitle, showOrder, REMIND_GAP_HOURS } from "@/lib/staffShowsCore";
 import { supplierWhere } from "@/lib/staffOfficeCore";
+import { SCHEDULE_INCLUDE, shapeSchedule } from "@/lib/productionSchedules";
+import { dayTotals } from "@/lib/scheduleGrid";
 
 export type ShowViewer = { id: number; role: string; productions: boolean; hidden: Set<string> };
 type Fail = { error: string; status: number };
@@ -98,7 +100,8 @@ export async function showHome(v: ShowViewer, id: number) {
   const r = h.has("budget") ? null : report(p);
   const [events, sheets, crew, bookings, asks, signs, reports] = await Promise.all([
     prisma.event.findMany({ where: { productionId: id, endAt: { gte: new Date(`${today}T00:00:00Z`) } }, orderBy: { startAt: "asc" }, take: 4, select: { id: true, title: true, type: true, startAt: true, endAt: true, location: true } }),
-    h.has("callsheets") ? [] : prisma.callSheet.findMany({ where: { productionId: id }, orderBy: { date: "asc" }, select: { id: true, date: true, title: true, sentAt: true, changedAt: true } }),
+    // Production schedules (13 Dec 2026, replacing call sheets on the phone too)
+    h.has("callsheets") ? [] : prisma.productionSchedule.findMany({ where: { productionId: id }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, version: true, sentAt: true, changedAt: true, days: { select: { date: true }, orderBy: { date: "asc" } } } }),
     h.has("crew") ? 0 : prisma.productionCrew.count({ where: { productionId: id } }),
     h.has("crew") ? 0 : prisma.crewPlan.count({ where: { productionId: id, isTemplate: false, status: { not: "cancelled" } } }),
     h.has("crew") ? 0 : prisma.showCrewAccess.count({ where: { productionId: id, status: "asked" } }),
@@ -106,13 +109,14 @@ export async function showHome(v: ShowViewer, id: number) {
     // Show reports (phone app stage 7m): how many, and the latest with its flagged sections
     h.has("reports") ? [] : prisma.showReport.findMany({ where: { productionId: id }, orderBy: [{ reportDate: "desc" }, { id: "desc" }], select: { id: true, reportDate: true, performanceNumber: true, flags: true } }),
   ]);
-  const next = sheets.find(s => day(s.date)! >= today) ?? null;
+  // The schedule with the soonest day from today
+  const next = sheets.map(s => ({ s, d: s.days.map(x => day(x.date)!).find(d => d >= today) ?? null })).filter(x => x.d).sort((a, b) => a.d!.localeCompare(b.d!))[0] ?? null;
   return {
     id: p.id, name: p.name, status: p.status, statusLabel: STATUS_LABELS[p.status] ?? p.status, start: day(p.startDate), end: day(p.endDate),
     venue: venueOf(p), isTour: p.isTour, team: p.team.map(t => t.user.name).filter(Boolean),
     budget: r ? { ...budgetStatus(r.totals.allocation, r.totals.net), warnings: budgetWarnings([...r.lineById.values()], r.totals).slice(0, 3).map(w => ({ label: w.label, level: w.level })) } : null,
     schedule: events.map(e => ({ ...e, startAt: e.startAt.toISOString(), endAt: e.endAt.toISOString() })),
-    callSheets: h.has("callsheets") ? null : { count: sheets.length, next: next ? { id: next.id, date: day(next.date), title: next.title, sent: !!next.sentAt, changed: !!(next.sentAt && next.changedAt && next.changedAt > next.sentAt) } : null },
+    schedules: h.has("callsheets") ? null : { count: sheets.length, next: next ? { id: next.s.id, name: next.s.name, date: next.d, version: next.s.version, sent: !!next.s.sentAt, changed: !!(next.s.sentAt && next.s.changedAt && next.s.changedAt > next.s.sentAt) } : null },
     crew: h.has("crew") ? null : { people: crew, bookings, asks },
     hs: h.has("hs") ? null : { toSign: signs.filter(d => d.crewSign).length, waiting: signs.reduce((n, d) => n + d.waiting.length, 0) },
     reports: h.has("reports") ? null : {
@@ -198,7 +202,7 @@ export async function raisePo(v: ShowViewer, id: number, b: Record<string, unkno
   return { po: { id: po.id, number: po.number, status: po.status, statusLabel: PO_STATUS[po.status] ?? po.status, total: po.total }, expenseId };
 }
 
-/** The schedule (from a week ago on) and the call sheets, newest last. */
+/** The schedule (from a week ago on) and the production schedules, oldest first. */
 export async function showSchedule(v: ShowViewer, id: number) {
   const a = await access(id);
   if ("error" in a) return a;
@@ -206,22 +210,43 @@ export async function showSchedule(v: ShowViewer, id: number) {
   const [p, events, sheets] = await Promise.all([
     prisma.production.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, logoUrl: true } }),
     prisma.event.findMany({ where: { productionId: id, endAt: { gte: since } }, orderBy: { startAt: "asc" }, take: 300, select: { id: true, title: true, type: true, startAt: true, endAt: true, location: true, notes: true } }),
-    a.hidden.has("callsheets") ? [] : prisma.callSheet.findMany({
-      where: { productionId: id }, orderBy: { date: "asc" },
-      select: { id: true, date: true, title: true, venue: true, sentAt: true, changedAt: true, _count: { select: { entries: true } }, sends: { orderBy: { sentAt: "desc" }, take: 1, select: { sentAt: true, recipients: true, sentBy: { select: { name: true } } } } },
+    a.hidden.has("callsheets") ? [] : prisma.productionSchedule.findMany({
+      where: { productionId: id }, orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, venue: true, version: true, sentAt: true, changedAt: true, days: { select: { date: true }, orderBy: { date: "asc" } }, sends: { orderBy: { sentAt: "desc" }, take: 1, select: { sentAt: true, recipients: true, sentByName: true } } },
     }),
   ]);
   return {
-    id: p.id, name: p.name, logoUrl: p.logoUrl, callSheetsShown: !a.hidden.has("callsheets"),
+    id: p.id, name: p.name, logoUrl: p.logoUrl, schedulesShown: !a.hidden.has("callsheets"),
     events: events.map(e => ({ ...e, startAt: e.startAt.toISOString(), endAt: e.endAt.toISOString() })),
-    callSheets: sheets.map(s => {
+    schedules: sheets.map(s => {
       const last = s.sends[0];
       let count = 0;
       try { count = last ? (JSON.parse(last.recipients) as unknown[]).length : 0; } catch { count = 0; }
+      const days = s.days.map(d => day(d.date)!);
       return {
-        id: s.id, date: day(s.date)!, title: s.title, venue: s.venue, people: s._count.entries, sentAt: s.sentAt?.toISOString() ?? null,
-        changed: !!(s.sentAt && s.changedAt && s.changedAt > s.sentAt), lastSend: last ? { at: last.sentAt.toISOString(), by: last.sentBy?.name ?? null, count } : null,
+        id: s.id, name: s.name, venue: s.venue, version: s.version, first: days[0] ?? null, last: days[days.length - 1] ?? null, days: days.length,
+        sentAt: s.sentAt?.toISOString() ?? null, changed: !!(s.sentAt && s.changedAt && s.changedAt > s.sentAt),
+        lastSend: last ? { at: last.sentAt.toISOString(), by: last.sentByName, count } : null,
       };
+    }),
+  };
+}
+
+/** One production schedule for the phone: as the website reads it, plus each day's people on and hours. */
+export async function showProductionSchedule(v: ShowViewer, id: number, scheduleId: number) {
+  const a = await access(id);
+  if ("error" in a) return a;
+  if (a.hidden.has("callsheets")) return { error: "Not found", status: 404 };
+  const raw = await prisma.productionSchedule.findFirst({ where: { id: scheduleId, productionId: id }, include: SCHEDULE_INCLUDE });
+  if (!raw) return { error: "That schedule isn't there any more", status: 404 };
+  const sc = shapeSchedule(raw);
+  const p = await prisma.production.findUniqueOrThrow({ where: { id }, select: { name: true } });
+  return {
+    ...sc, show: p.name, sentAt: sc.sentAt?.toISOString() ?? null,
+    lastSend: sc.lastSend ? { ...sc.lastSend, sentAt: sc.lastSend.sentAt.toISOString() } : null,
+    days: sc.days.map(d => {
+      const t = d.noCalls ? null : dayTotals(d.rows, sc.columns);
+      return { ...d, totals: t ? { peak: t.peak, hours: t.hours, start: t.start, end: t.end, roles: sc.columns.filter(c => t.byColumn[c.id]?.peak).map(c => ({ id: c.id, peak: t.byColumn[c.id].peak, hours: t.byColumn[c.id].hours })) } : null };
     }),
   };
 }

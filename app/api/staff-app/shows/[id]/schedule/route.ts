@@ -1,4 +1,4 @@
-// Phone apps stage 6 (9 Dec 2026): a show's schedule and call sheets. Making and sending a sheet use the Hub's own routes.
+// Phone apps stage 6 (9 Dec 2026): a show's schedule and production schedules (call sheets until 13 Dec).
 import { NextRequest, NextResponse } from "next/server";
 import { showViewer, showSchedule } from "@/lib/staffShows";
 

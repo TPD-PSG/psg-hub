@@ -1,14 +1,13 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { BackHeader, Body, Button, Card, Chip, DateField, Divider, Empty, ErrorText, Label, Row, SavedLine, T } from "@/components/ui";
-import { api, errorText } from "@/lib/api";
+import { BackHeader, Body, Card, Chip, Empty, Label, Row, SavedLine, T } from "@/components/ui";
 import { useSaved } from "@/lib/session";
 import { dayLabel, fromIso, isoDay, timeLabel, whenLabel } from "@/lib/format";
 import { showKey, type EventRow, type ShowSchedule } from "@/lib/pmShows";
 
-// A show's schedule and call sheets (stage 6): the schedule by day from a week ago, then the call sheets with
-// whether each has gone out (or changed since). Make a new sheet for a day: the Hub fills in who's booked.
+// A show's schedule and production schedules (stage 6; production schedules replaced call sheets 13 Dec):
+// the production schedules with whether each has gone out (or changed since), then the schedule by day.
 const byDay = (events: EventRow[]) => {
   const m = new Map<string, EventRow[]>();
   for (const e of events) {
@@ -21,23 +20,10 @@ const byDay = (events: EventRow[]) => {
 export default function Schedule() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useSaved<ShowSchedule>(showKey(id, "schedule"), `/api/staff-app/shows/${id}/schedule`);
-  const [date, setDate] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const again = s.refresh;
-  useFocusEffect(useCallback(() => { again(); }, [again])); // back from sending a sheet
+  useFocusEffect(useCallback(() => { again(); }, [again])); // back from sending a schedule
   const d = s.data;
   const today = isoDay(new Date());
-
-  const make = async () => {
-    setBusy(true); setError(null);
-    try {
-      const r = await api<{ id: number }>(`/api/productions/${id}/call-sheets`, { json: { date } });
-      setDate("");
-      router.push(`/production/${id}/callsheet/${r.id}`);
-    } catch (e) { setError(errorText(e)); }
-    setBusy(false);
-  };
 
   return (
     <>
@@ -46,21 +32,17 @@ export default function Schedule() {
         <SavedLine online={s.online} savedAt={s.savedAt} error={s.error} />
         {!d ? <Card><Empty>Loading…</Empty></Card> : (
           <>
-            {d.callSheetsShown && (
+            {d.schedulesShown && (
               <>
-                <Label>Call sheets</Label>
+                <Label>Production schedules</Label>
                 <Card>
-                  {d.callSheets.length === 0 ? <T muted>No call sheets yet.</T> : d.callSheets.map((c) => (
-                    <Row key={c.id} icon="clipboard" title={`${dayLabel(fromIso(c.date))}${c.title ? ` · ${c.title}` : ""}`}
-                      sub={[`${c.people} ${c.people === 1 ? "person" : "people"}`, c.lastSend ? `sent ${whenLabel(c.lastSend.at)} to ${c.lastSend.count}` : null].filter(Boolean).join(" · ")}
+                  {!d.schedules?.length ? <T muted>No production schedules yet.</T> : d.schedules.map((c) => (
+                    <Row key={c.id} icon="clipboard" title={c.name}
+                      sub={[c.venue, c.first ? (c.last && c.last !== c.first ? `${dayLabel(fromIso(c.first))} to ${dayLabel(fromIso(c.last))}` : dayLabel(fromIso(c.first))) : "No days yet", `V${c.version}`, c.lastSend ? `sent ${whenLabel(c.lastSend.at)} to ${c.lastSend.count}` : null].filter(Boolean).join(" · ")}
                       right={<Chip tone={c.changed ? "warn" : c.sentAt ? "ok" : "plain"}>{c.changed ? "Changed since sent" : c.sentAt ? "Sent" : "Not sent"}</Chip>}
-                      onPress={() => router.push(`/production/${id}/callsheet/${c.id}`)} />
+                      onPress={() => router.push(`/production/${id}/prod-schedule/${c.id}`)} />
                   ))}
-                  <Divider />
-                  <DateField label="New call sheet for" value={date} onChange={setDate} />
-                  <ErrorText>{error}</ErrorText>
-                  {!!date && <Button icon="plus" label="Make the call sheet" onPress={make} busy={busy} />}
-                  <T small muted>It fills in the crew and PSG staff booked that day, and the venue. Change it on the website if you need to.</T>
+                  <T small muted>Make and change production schedules on the Hub website. Here you can read them day by day and send them.</T>
                 </Card>
               </>
             )}

@@ -6,7 +6,7 @@ import { dayLabel, dayRange, fromIso, timeLabel } from "@/lib/format";
 import { budgetTone, pounds, showKey, type ShowHome } from "@/lib/pmShows";
 
 // A show's home (stage 6): dates, venue and team, how the budget stands (and lines nearly spent or over),
-// what's next on the schedule, the next call sheet, show reports (7m), crew and H&S, each opening its own screen.
+// what's next on the schedule, the next production schedule, show reports (7m), crew and H&S, each opening its own screen.
 export default function Show() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useSaved<ShowHome>(showKey(id), `/api/staff-app/shows/${id}`);
@@ -49,15 +49,15 @@ export default function Show() {
               {d.schedule.length === 0 ? <T muted>Nothing coming up on the schedule.</T> : d.schedule.map((e) => (
                 <T key={e.id}>{dayLabel(e.startAt)} {timeLabel(e.startAt)}  {e.title}{e.location ? ` · ${e.location}` : ""}</T>
               ))}
-              {d.callSheets && (
+              {d.schedules && (
                 <>
                   <Divider />
-                  <T small muted>{d.callSheets.next
-                    ? `Next call sheet: ${dayLabel(fromIso(d.callSheets.next.date))}${d.callSheets.next.title ? ` · ${d.callSheets.next.title}` : ""} · ${d.callSheets.next.changed ? "changed since it was sent" : d.callSheets.next.sent ? "sent" : "not sent yet"}`
-                    : d.callSheets.count ? "No call sheets coming up" : "No call sheets yet"}</T>
+                  <T small muted>{d.schedules.next
+                    ? `Next production schedule: ${d.schedules.next.name}, ${dayLabel(fromIso(d.schedules.next.date))} · V${d.schedules.next.version} ${d.schedules.next.changed ? "changed since it was sent" : d.schedules.next.sent ? "sent" : "not sent yet"}`
+                    : d.schedules.count ? "No production schedule days coming up" : "No production schedules yet"}</T>
                 </>
               )}
-              <Row icon="calendar" title={d.callSheets ? "Schedule and call sheets" : "Schedule"} onPress={() => go("schedule")} />
+              <Row icon="calendar" title={d.schedules ? "Schedule and production schedules" : "Schedule"} onPress={() => go("schedule")} />
             </Card>
 
             {d.reports && (

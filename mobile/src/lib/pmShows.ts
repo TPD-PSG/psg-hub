@@ -1,5 +1,5 @@
 // Phone apps stage 6 (9 Dec 2026): PMs and their shows. The lists come from /api/staff-app/shows/…; adding
-// spend, making and sending a call sheet, and app access use the Hub's own routes, with the same checks.
+// spend, sending a production schedule, and app access use the Hub's own routes, with the same checks.
 
 export type BudgetStatus = { allocation: number; net: number; left: number; pct: number | null; level: 0 | 90 | 100; words: string };
 export type ShowRow = { id: number; name: string; status: string; statusLabel: string; start: string | null; end: string | null; venue: string | null; budget: BudgetStatus | null; next: { title: string; at: string } | null; mine: boolean };
@@ -10,7 +10,8 @@ export type ShowHome = {
   id: number; name: string; status: string; statusLabel: string; start: string | null; end: string | null; venue: string | null; isTour: boolean; team: string[];
   budget: (BudgetStatus & { warnings: { label: string; level: number }[] }) | null;
   schedule: EventRow[];
-  callSheets: { count: number; next: { id: number; date: string; title: string | null; sent: boolean; changed: boolean } | null } | null;
+  // Production schedules (13 Dec 2026, replacing call sheets)
+  schedules?: { count: number; next: { id: number; name: string; date: string; version: number; sent: boolean; changed: boolean } | null } | null;
   crew: { people: number; bookings: number; asks: number } | null;
   hs: { toSign: number; waiting: number } | null;
   // Stage 7m: show reports (older Hubs don't send this)
@@ -27,13 +28,21 @@ export type ShowBudget = {
   pos: { id: number; number: string; status: string; statusLabel: string; supplier: string; total: number; raisedBy: string | null; createdAt: string; sentBack: string | null }[];
 };
 
-export type SheetRow = { id: number; date: string; title: string | null; venue: string | null; people: number; sentAt: string | null; changed: boolean; lastSend: { at: string; by: string | null; count: number } | null };
-export type ShowSchedule = { id: number; name: string; logoUrl: string | null; callSheetsShown: boolean; events: EventRow[]; callSheets: SheetRow[] };
-// One call sheet, as the Hub's /api/productions/[id]/call-sheets gives it
-export type CallSheet = {
-  id: number; date: string; title: string | null; venue: string | null; generalNotes: string | null; sentAt: string | null; changedSinceSent: boolean;
-  entries: { id: number; discipline: string; name: string | null; role: string | null; callTime: string | null; notes: string | null; hasEmail: boolean }[];
-  schedule: { title: string; type: string; startAt: string; endAt: string; location: string | null }[];
+export type ScheduleRowSummary = { id: number; name: string; venue: string | null; version: number; first: string | null; last: string | null; days: number; sentAt: string | null; changed: boolean; lastSend: { at: string; by: string | null; count: number } | null };
+export type ShowSchedule = { id: number; name: string; logoUrl: string | null; schedulesShown?: boolean; events: EventRow[]; schedules?: ScheduleRowSummary[] };
+// One production schedule, as /api/staff-app/shows/[id]/production-schedules/[sid] gives it. Counts on a
+// row are changes at that time: +2 brings two people on, -1 lets one go.
+export type ScheduleColumn = { id: string; group: string; label: string };
+export type ProdScheduleRow = { id: string; time: string | null; action: string; counts: Record<string, number>; note: string };
+export type ProdScheduleDay = {
+  id: number; date: string; noCalls: boolean; label: string | null; rows: ProdScheduleRow[]; extra: string | null;
+  totals: { peak: number; hours: number; start: string | null; end: string | null; roles: { id: string; peak: number; hours: number }[] } | null;
+};
+export type ProdSchedule = {
+  id: number; show: string; name: string; venue: string | null; managerName: string | null; version: number; nextVersion: number; headerNotes: string | null;
+  columns: ScheduleColumn[]; sentAt: string | null; changedSinceSent: boolean;
+  lastSend: { sentAt: string; version: number; by: string | null; count: number; failed: number } | null;
+  days: ProdScheduleDay[];
 };
 
 export type ShowCrew = {

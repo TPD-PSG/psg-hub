@@ -50,7 +50,12 @@ export default () => run("app-shows-pm", async ({ db, users, login, results }) =
     await db.expense.create({ data: { budgetLineId: set.id, description: "Steel", committed: 950, spent: 1140, supplier: "ZZ Steel" } });
     const otherLine = await db.budgetLine.create({ data: { productionId: other.id, department: "Set", description: "Other build", budgeted: 100 } });
     await db.event.create({ data: { productionId: show.id, title: "Get-in", type: "get-in", startAt: new Date(`${iso(1)}T08:00:00Z`), endAt: new Date(`${iso(1)}T18:00:00Z`), location: "Stage door" } });
-    await db.callSheet.create({ data: { productionId: show.id, date: new Date(`${iso(1)}T00:00:00Z`), title: "Get-in day", entries: { create: [{ discipline: "Carpenter", name: ann.name, crewId: ann.id, callTime: "08:00", sortOrder: 0 }] } } });
+    // A production schedule (13 Dec 2026: the phone reads these instead of call sheets): 2 carps on at 08:00, 1 off at 13:00, end 18:00
+    const psched = await db.productionSchedule.create({ data: { productionId: show.id, name: "Get-in", venue: "ZZ Theatre", columns: JSON.stringify([{ id: "c1", group: "Production Staff", label: "Carp" }, { id: "c2", group: "Venue Staff", label: "Stage" }]),
+      days: { create: [
+        { date: new Date(`${iso(1)}T00:00:00Z`), rows: JSON.stringify([{ id: "r1", time: "08:00", action: "Get-in", counts: { c1: 2 }, note: "" }, { id: "r2", time: "13:00", action: "Lunch", counts: { c1: -1 }, note: "One carp off" }, { id: "r3", time: "18:00", action: "End", counts: {}, note: "" }]) },
+        { date: new Date(`${iso(2)}T00:00:00Z`), noCalls: true },
+      ] } } });
     await db.productionCrew.create({ data: { productionId: show.id, crewId: ann.id, role: "Head carpenter" } });
     const plan = await db.crewPlan.create({ data: { name: `ZZ Shows booking ${tag}`, status: "confirmed", productionId: show.id, pmId: pat.id, content: JSON.stringify({ days: [{ id: "d1", date: iso(1), label: "Get-in" }], roles: [{ id: "r1", role: "Carpenter", type: "freelancer", kit: null }], cells: { "r1:d1": { count: 2, call: "08:00", end: "18:00", split: null, notes: null, kit: null } } }) } });
     made.plans.push(plan.id);
@@ -75,7 +80,7 @@ export default () => run("app-shows-pm", async ({ db, users, login, results }) =
     ok(row?.mine && row.budget?.level === 0 && row.budget.allocation === 1500 && row.budget.words === "£550 left" && row.next?.title === "Get-in" && !list.shows.some(x => x.id === other.id), "Shows: Pat's show with how the whole budget stands (£550 left) and the get-in next; not a show Pat isn't on");
     const home = await json(await p(`/api/staff-app/shows/${show.id}`));
     ok(home.statusLabel === "In Production" && home.team?.includes("ZZ Shows Pat") && home.budget?.warnings.some(w => w.label === "Set: Build" && w.level === 90), "show home: status, team, and the Set line nearly spent");
-    ok(home.callSheets?.next?.title === "Get-in day" && home.callSheets.next.sent === false && home.crew?.asks === 1 && home.crew.people === 1 && home.crew.bookings === 1 && home.hs?.toSign === 1 && home.hs.waiting === 2, "…next call sheet not sent, one app access to answer, two crew still to sign");
+    ok(home.schedules?.next?.name === "Get-in" && home.schedules.next.date === iso(1) && home.schedules.next.sent === false && home.crew?.asks === 1 && home.crew.people === 1 && home.crew.bookings === 1 && home.hs?.toSign === 1 && home.hs.waiting === 2, "…next production schedule not sent, one app access to answer, two crew still to sign");
     ok((await p(`/api/staff-app/shows/${other.id}`)).status === 403, "a show Pat isn't on: refused");
     ok((await s("/api/staff-app/shows")).status === 403 && (await b("/api/staff-app/shows")).status === 403, "no Productions area, or a crew login: refused");
 
@@ -107,15 +112,16 @@ export default () => run("app-shows-pm", async ({ db, users, login, results }) =
     ok((await findSup(`Marka Burnettz ${tag}`)).includes(sup.id) && (await findSup(`burnettz ${tag} marka`)).includes(sup.id) && (await findSup(`timber ${tag}`)).includes(sup.id), "supplier search finds the contact's name too, any order, any case");
     ok(!(await findSup(`Marka Nobodyz ${tag}`)).includes(sup.id), "supplier search: every word must match");
 
-    // ── Schedule and call sheets ──────────────────────────────────────────
-    let sc = await json(await p(`/api/staff-app/shows/${show.id}/schedule`));
-    ok(sc.events?.some(e => e.title === "Get-in") && sc.callSheets?.length === 1 && sc.callSheets[0].people === 1 && sc.callSheetsShown, "schedule and call sheets");
-    r = await p(`/api/productions/${show.id}/call-sheets`, { date: iso(2) });
-    const sheet = await json(r);
-    sc = await json(await p(`/api/staff-app/shows/${show.id}/schedule`));
-    ok(r.status === 201 && sc.callSheets.some(c => c.id === sheet.id && c.date === iso(2)), "make a call sheet for a day from the phone");
-    const rec = await json(await p(`/api/call-sheets/${sc.callSheets[0].id}/send`));
-    ok(Array.isArray(rec.to) && Array.isArray(rec.noEmail) && rec.noEmail.includes(ann.name), "who the sheet goes to (Ann has no email, so she's flagged)");
+    // ── Schedule and production schedules ─────────────────────────────────
+    const sc = await json(await p(`/api/staff-app/shows/${show.id}/schedule`));
+    ok(sc.events?.some(e => e.title === "Get-in") && sc.schedulesShown && sc.schedules?.length === 1 && sc.schedules[0].first === iso(1) && sc.schedules[0].last === iso(2) && sc.schedules[0].days === 2 && sc.schedules[0].version === 1 && !sc.schedules[0].sentAt, "schedule and production schedules");
+    const one = await json(await p(`/api/staff-app/shows/${show.id}/production-schedules/${psched.id}`));
+    const d1 = one.days?.[0];
+    ok(one.show === show.name && d1?.rows.length === 3 && d1.totals?.peak === 2 && d1.totals.hours === 15 && d1.totals.start === "08:00" && d1.totals.end === "18:00" && d1.totals.roles.length === 1 && d1.totals.roles[0].id === "c1", "one schedule with the day's people on (2) and hours (2×5 + 1×5 = 15)");
+    ok(one.days[1].noCalls && one.days[1].totals === null, "a no-calls day has no totals");
+    ok((await p(`/api/staff-app/shows/${other.id}/production-schedules/${psched.id}`)).status !== 200, "a schedule only opens under its own show");
+    const rec = await json(await p(`/api/production-schedules/${psched.id}/send`));
+    ok(rec.version === 1 && rec.people?.some(x => x.name.startsWith(ann.name) && !x.hasEmail), "who it can go to from the phone (Ann has no email, so she can't be ticked)");
 
     // ── Crew ──────────────────────────────────────────────────────────────
     let cr = await json(await p(`/api/staff-app/shows/${show.id}/crew`));

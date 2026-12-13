@@ -65,6 +65,11 @@ export function EditClientModal({ editClientForm, setEditClientForm, saveEditCli
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Sage account ref</label>
               <input className={inp} style={inpStyle} value={editClientForm.accountRef ?? ""} onChange={e => setEditClientForm(f => ({ ...f, accountRef: e.target.value.toUpperCase() }))} placeholder="e.g. HACKEMP" maxLength={16} />
             </div>
+            {/* Archive (13 Dec 2026): off the list and pickers, history kept */}
+            <label className="flex items-start gap-2 text-sm" style={{ color: "var(--psg-muted)" }}>
+              <input type="checkbox" className="mt-1" checked={!!editClientForm.archived} onChange={e => setEditClientForm(f => ({ ...f, archived: e.target.checked }))} />
+              <span>Archived: we don&apos;t work with them any more. They leave the Clients list and the client pickers; their shows, quotes and invoices stay as they are. Untick to bring them back.</span>
+            </label>
             <div className="flex gap-3 pt-2">
               <button type="submit" className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>Save</button>
               <button type="button" onClick={() => setEditingClient(null)} className="border px-4 py-2 rounded text-sm hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>

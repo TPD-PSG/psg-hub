@@ -853,6 +853,8 @@ model Client {
   twsAccountRef    String?
   // Companies House company number (13 Dec 2026), from the lookup or typed
   companyNumber    String?
+  // Archived (13 Dec 2026): hidden from the Clients list and pickers; their history stays
+  archivedAt       DateTime?
   // New accounts set up in Sage from the Hub's export (13 Dec 2026): code chosen here, not yet in Sage / the export that set it up
   sageNew          Boolean @default(false)
   sageSetupId      Int?

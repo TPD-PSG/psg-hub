@@ -15,6 +15,8 @@ export function clientData(body: Record<string, unknown>) {
   if (has("accountRef")) { const r = text(body.accountRef); d.accountRef = r ? r.toUpperCase().replace(/\s+/g, "").slice(0, 16) : null; }
   // Companies House number (13 Dec 2026): 8 characters, e.g. 02203926 or SC123456
   if (has("companyNumber")) d.companyNumber = companyNumberOf(body.companyNumber);
+  // Archive (13 Dec 2026): true hides them from the list and pickers, false brings them back
+  if (has("archived")) d.archivedAt = body.archived === true || body.archived === "true" ? new Date() : null;
   if (has("targetAccount")) d.targetAccount = body.targetAccount === true || body.targetAccount === "true";
   if (has("targetOwnerId")) { const n = Number(body.targetOwnerId); d.targetOwnerId = body.targetOwnerId && Number.isInteger(n) ? n : null; }
   return d;

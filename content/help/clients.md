@@ -22,9 +22,17 @@ The billing details go on the client box of quote PDFs. If they are blank, the c
 
 ## The clients list
 
-**Clients** in the menu lists every client, with a search box (name, billing name, email, Sage code or company number). Each client shows its type, how many open deals it has and who to bill. Choose **Edit** to change its details.
+**Clients** in the menu lists every client. Click anywhere on a client's row to open their page; **Edit** changes their details.
 
-Target accounts are marked with a star and listed first. Tick **Target accounts only** to see just those.
+Each row shows:
+- their type and how many open deals they have (target accounts have a star and come first);
+- **Latest** and **Next**: their most recent show or job and the next one booked, each a link;
+- **Missing**: anything still needed for invoicing: billing email, address, Sage code or company number;
+- for people with the **Finance** module: what they **owe** (with how much is **overdue** in red), and their sales **this year** and **last year**. Sales are invoiced amounts net of VAT, less credit notes, in the financial year from 1 April.
+
+Search by name, billing name, email, Sage code or company number. The buttons above the list show **All**, **Owes money**, **Overdue** (Finance only), **Missing details**, **Target accounts** or **Archived**. **Sort** puts them in name order, most owed, biggest this year or most recent work.
+
+**Archiving a client:** open **Edit** and tick **Archived** when you no longer work with them. They leave the Clients list and the client pickers on deals, quotes and jobs, but their shows, quotes and invoices stay as they are. Find them under **Archived**, and untick it to bring them back.
 
 ## A client's page
 

@@ -1,5 +1,12 @@
 [
  {
+  "key": "clients-list-figures",
+  "shippedAt": "2026-12-17T04:00:00Z",
+  "area": "business",
+  "title": "Clients list: work, money owed and missing details",
+  "summary": "Each client on the Clients page now shows their latest and next show or job and anything missing for invoicing. Finance also see what they owe, what's overdue and this year's sales. Filter by owes money, overdue, missing details, targets or archived, and sort by most owed or biggest client. Click a row to open the client. Clients you no longer work with can be archived from Edit."
+ },
+ {
   "key": "clients-own-section",
   "shippedAt": "2026-12-17T03:00:00Z",
   "area": "business",

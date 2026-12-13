@@ -4,7 +4,7 @@
 // are in lib/appsAccountsCore.ts. Contract: docs/APPS_FEED.md
 import { prisma } from "@/lib/prisma";
 import { requireApps } from "@/lib/appsFeed";
-import { APPS, appBase, type AppDef } from "@/lib/appsFeedCore";
+import { LIVE_APPS, appBase, isBuilding, type AppDef } from "@/lib/appsFeedCore";
 import {
   ACCOUNTS_PATH, OPTIONS_PATH, adminTokenEnv, parseCreateReply, parseOptions, requestedByOf,
   type AccountOptions, type ClientCreateBody, type CreateReply,
@@ -12,7 +12,8 @@ import {
 
 export const ACCOUNTS_TIMEOUT_MS = 10_000;
 
-export const appByKey = (key: string): AppDef | null => APPS.find(a => a.key === key) ?? null;
+/** A live app by key; an app still being built isn't one yet (its routes answer "No such app"). */
+export const appByKey = (key: string): AppDef | null => LIVE_APPS.find(a => a.key === key) ?? null;
 
 const adminToken = (app: AppDef) => process.env[adminTokenEnv(app)]?.trim() || null;
 const isTimeout = (e: unknown) => e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
@@ -20,7 +21,7 @@ const isTimeout = (e: unknown) => e instanceof Error && (e.name === "TimeoutErro
 /** Server to server, with the app's admin token: no cache, never follow a redirect (the token stays put). */
 export async function askAppAdmin(app: AppDef, path: string, init: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<{ status: number; json: unknown } | { noToken: true } | { timedOut: boolean }> {
   const token = adminToken(app);
-  if (!token) return { noToken: true };
+  if (!token || isBuilding(app)) return { noToken: true }; // an app being built is never called
   try {
     const res = await fetch(appBase(app, process.env) + path, {
       method: init.method ?? "GET",

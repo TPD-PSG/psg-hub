@@ -18,7 +18,7 @@ export default async () => {
 
   // ── Where ──
   const xo = F.APPS.find(a => a.key === "x-over"), sd = F.APPS.find(a => a.key === "stage-door");
-  ok(F.APPS.map(A.adminTokenEnv).join() === "APPS_ADMIN_TOKEN_XOVER,APPS_ADMIN_TOKEN_STAGE_DOOR,APPS_ADMIN_TOKEN_STAGECYCLE,APPS_ADMIN_TOKEN_NIGHTRUN", "admin token env names, separate from the feed's");
+  ok(F.APPS.map(A.adminTokenEnv).join() === "APPS_ADMIN_TOKEN_XOVER,APPS_ADMIN_TOKEN_STAGE_DOOR,APPS_ADMIN_TOKEN_STAGECYCLE,APPS_ADMIN_TOKEN_NIGHTRUN,APPS_ADMIN_TOKEN_STAGESTRUCK", "admin token env names, separate from the feed's");
   ok(F.appBase(xo, {}) + A.OPTIONS_PATH === "https://www.x-over.app/api/integrations/psg-hub/accounts/options" && F.appBase(xo, { APPS_FEED_URL_XOVER: "http://localhost:3005/" }) + A.ACCOUNTS_PATH === "http://localhost:3005/api/integrations/psg-hub/accounts", "options and create addresses, with the same local override");
   ok(sd.base === "https://www.stage-door.app" && F.safeAppUrl("https://www.stage-door.app/admin", sd), "Stage Door is asked at www. (the bare domain redirects)");
 

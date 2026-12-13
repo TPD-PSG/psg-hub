@@ -113,7 +113,7 @@ export function activeKey(groups: NavGroup[], pathname: string, search = ""): st
 // Pages found by search but not in the sidebar's groups. PSG Apps (13 Dec 2026) is its own space (listed under
 // Spaces once switched on in Admin › Hub settings); /apps takes you to it.
 const SEARCH_ONLY: (NavLink & { show: (v: Viewer, can: (m: string) => boolean) => boolean })[] = [
-  { label: "PSG Apps", href: "/apps", keywords: ["apps", "psg apps", "x-over", "stage door", "stagecycle", "nightrun", "software", "subscriptions", "mrr", "app support", "customers", "failed payments", "new account"],
+  { label: "PSG Apps", href: "/apps", keywords: ["apps", "psg apps", "x-over", "stage door", "stagecycle", "nightrun", "stagestruck", "software", "subscriptions", "mrr", "app support", "customers", "failed payments", "new account"],
     show: (v, can) => staff(v) && can("apps") },
 ];
 

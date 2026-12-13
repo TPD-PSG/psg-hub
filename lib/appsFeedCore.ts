@@ -1,11 +1,11 @@
 // The Apps space (13 Dec 2026): PSG's own software at a glance. Each app (x-over, Stage Door, Stagecycle,
-// Nightrun) answers GET /api/integrations/psg-hub/overview with the shared contract below (v1; contract:
-// docs/APPS_FEED.md). This file is the plain part: the contract's types, checking a reply (it's untrusted),
+// Nightrun; Stagestruck once it's live) answers GET /api/integrations/psg-hub/overview with the shared contract
+// below (v1; contract: docs/APPS_FEED.md). An app marked `stage: "building"` has no feed yet and is never asked. This file is the plain part: the contract's types, checking a reply (it's untrusted),
 // merging the inboxes and adding up the money. No fetching, no React, so Finance can use it later too.
 // Money is integer pence GBP throughout. Browser-safe and importable by the tests (relative imports only).
 
 // ── The contract (copied exactly from the shared contract, v1) ────────────────────────────────────────────
-export type AppKey = "x-over" | "stage-door" | "stagecycle" | "nightrun";
+export type AppKey = "x-over" | "stage-door" | "stagecycle" | "nightrun" | "stagestruck";
 export type MonthMoney = { billedPence: number; paidPence: number; owedPence: number; failedPence: number }; // totals INCLUDING VAT (totalPence)
 export type InboxItem = {
   id: string;                       // stable, unique within the app, e.g. "ticket-1042"
@@ -40,14 +40,24 @@ export type Overview = {
   failedBills?: FailedBill[];       // wave 2, optional: an app that hasn't added it yet sends none
 };
 
-// ── The four apps ────────────────────────────────────────────────────────────────────────────────────────
-export type AppDef = { key: AppKey; name: string; colour: string; base: string; host: string; env: string };
+// ── The apps ─────────────────────────────────────────────────────────────────────────────────────────────
+/** `stage: "building"`: the app has no Hub feed yet. The Hub never calls it (no feed, health, look-up, actions or
+ *  New account), shows it as "Being built" and leaves it out of totals and "connected" counts. Remove the flag
+ *  (and set APPS_FEED_TOKEN_<env> / APPS_ADMIN_TOKEN_<env>) and it behaves like any other app. */
+export type AppDef = { key: AppKey; name: string; colour: string; base: string; host: string; env: string; stage?: "building" };
 export const APPS: AppDef[] = [
   { key: "x-over", name: "x-over", colour: "#E4572E", base: "https://www.x-over.app", host: "www.x-over.app", env: "XOVER" },
   { key: "stage-door", name: "Stage Door", colour: "#FFB020", base: "https://www.stage-door.app", host: "www.stage-door.app", env: "STAGE_DOOR" },
   { key: "stagecycle", name: "Stagecycle", colour: "#7FD1A3", base: "https://www.stagecycle.app", host: "www.stagecycle.app", env: "STAGECYCLE" },
   { key: "nightrun", name: "Nightrun", colour: "#FF8A3D", base: "https://www.night-run.app", host: "www.night-run.app", env: "NIGHTRUN" },
+  // Being built (step 1 of 13): its step 11, "PSG admin overview", adds the feed. Then remove `stage`.
+  { key: "stagestruck", name: "Stagestruck", colour: "#1FA6A0", base: "https://www.stage-struck.app", host: "www.stage-struck.app", env: "STAGESTRUCK", stage: "building" },
 ];
+/** True while an app has no Hub feed yet: never fetch it. */
+export const isBuilding = (app: Pick<AppDef, "stage">): boolean => app.stage === "building";
+/** The apps the Hub actually talks to. */
+export const LIVE_APPS: AppDef[] = APPS.filter(a => !isBuilding(a));
+export const BUILDING_NOTE = "Connects to the Hub when its PSG admin step is built.";
 export const FEED_PATH = "/api/integrations/psg-hub/overview";
 export const INBOX_KINDS: InboxItem["kind"][] = ["support", "idea", "request", "signup", "fault", "suggestion"];
 export const KIND_LABEL: Record<InboxItem["kind"], string> = { support: "Support", idea: "Idea", request: "Request", signup: "Sign-up", fault: "Fault", suggestion: "Suggestion" };
@@ -62,6 +72,16 @@ export function appBase(app: AppDef, env: Record<string, string | undefined>): s
 /** The feed's address for an app. */
 export function feedUrl(app: AppDef, env: Record<string, string | undefined>): string {
   return appBase(app, env) + FEED_PATH;
+}
+
+/** What asking an app (feed or health, with the read-only feed token) would mean: an app being built is never
+ *  asked, an app with no APPS_FEED_TOKEN_<env> isn't either, otherwise the address and the token. */
+export type FeedPlan = { building: true } | { noToken: true } | { url: string; token: string };
+export function feedPlan(app: AppDef, env: Record<string, string | undefined>, path: string = FEED_PATH): FeedPlan {
+  if (isBuilding(app)) return { building: true };
+  const token = env[`APPS_FEED_TOKEN_${app.env}`]?.trim();
+  if (!token) return { noToken: true };
+  return { url: appBase(app, env) + path, token };
 }
 
 /** Why an app's feed didn't come back, in plain words for the card. */
@@ -195,7 +215,7 @@ export function parseHealth(raw: unknown, app: AppDef): Health | null {
 }
 
 /** One app's health, or why it couldn't say. */
-export type HealthResult = { key: AppKey; name: string; colour: string; checkedAt: string } & ({ ok: true; data: Health } | { ok: false; reason: string });
+export type HealthResult = { key: AppKey; name: string; colour: string; checkedAt: string } & ({ ok: true; data: Health } | { ok: false; reason: string; building?: true });
 
 /** Every app's failed bills as one list, newest first. */
 export type MergedFailedBill = FailedBill & { app: AppKey; appName: string; colour: string };
@@ -207,9 +227,17 @@ export function mergeFailedBills(results: AppResult[]): MergedFailedBill[] {
 
 // ── All the apps together ────────────────────────────────────────────────────────────────────────────────
 /** One app's result: its overview, or why it isn't connected. */
-export type AppResult = { key: AppKey; name: string; colour: string; fetchedAt: string } & ({ ok: true; data: Overview } | { ok: false; reason: string });
+export type AppResult = { key: AppKey; name: string; colour: string; fetchedAt: string } & ({ ok: true; data: Overview } | { ok: false; reason: string; building?: true });
+/** A result for an app that's being built (never asked): shown as "Being built", left out of every total. */
+export const isBuildingResult = (r: { ok: boolean; building?: true }): boolean => !r.ok && r.building === true;
+export function buildingResult(app: AppDef, now = new Date()): AppResult {
+  return { key: app.key, name: app.name, colour: app.colour, fetchedAt: now.toISOString(), ok: false, building: true, reason: BUILDING_NOTE };
+}
+export function buildingHealth(app: AppDef, now = new Date()): HealthResult {
+  return { key: app.key, name: app.name, colour: app.colour, checkedAt: now.toISOString(), ok: false, building: true, reason: BUILDING_NOTE };
+}
 export type MergedInboxItem = InboxItem & { app: AppKey; appName: string; colour: string };
-export type AppsTotals = { recurringPence: number; recurringPartial: boolean; paying: number; trial: number; waiting: number; connected: number };
+export type AppsTotals = { recurringPence: number; recurringPartial: boolean; paying: number; trial: number; waiting: number; connected: number; live: number };
 export type AppsOverview = { generatedAt: string; apps: AppResult[]; inbox: MergedInboxItem[]; failedBills: MergedFailedBill[]; totals: AppsTotals };
 
 /** Every connected app's inbox as one list, newest first. */
@@ -219,16 +247,19 @@ export function mergeInbox(results: AppResult[]): MergedInboxItem[] {
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.app.localeCompare(b.app));
 }
 
-/** The top tiles: recurring revenue (partial if an app couldn't say), paying customers, trials, items waiting. */
+/** The top tiles: recurring revenue (partial if an app couldn't say), paying customers, trials, items waiting.
+ *  Apps being built aren't counted at all: `connected` of `live`. */
 export function appsTotals(results: AppResult[]): AppsTotals {
-  const ok = results.flatMap(r => (r.ok ? [r.data] : []));
+  const live = results.filter(r => !isBuildingResult(r));
+  const ok = live.flatMap(r => (r.ok ? [r.data] : []));
   return {
     recurringPence: ok.reduce((s, d) => s + (d.money.recurringPence ?? 0), 0),
-    recurringPartial: ok.length < results.length || ok.some(d => d.money.recurringPence === null),
+    recurringPartial: ok.length < live.length || ok.some(d => d.money.recurringPence === null),
     paying: ok.reduce((s, d) => s + d.customers.paying, 0),
     trial: ok.reduce((s, d) => s + d.customers.trial, 0),
     waiting: ok.reduce((s, d) => s + d.inbox.length, 0),
     connected: ok.length,
+    live: live.length,
   };
 }
 

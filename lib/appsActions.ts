@@ -1,9 +1,9 @@
 // Acting in PSG's apps (13 Dec 2026, wave 2), server side: an inbox item's detail, doing an action, customer
-// look-up across all four apps, an account's detail, and a support sign-in link. Every call uses that app's admin
+// look-up across every live app, an account's detail, and a support sign-in link. Every call uses that app's admin
 // token (APPS_ADMIN_TOKEN_*), no cache, no redirects, 10 seconds. Every action is logged (AppActionLog), whatever
 // happened. The plain rules are in lib/appsActionsCore.ts. Contract: docs/APPS_FEED.md
 import { prisma } from "@/lib/prisma";
-import { APPS, type AppDef } from "@/lib/appsFeedCore";
+import { LIVE_APPS, type AppDef } from "@/lib/appsFeedCore";
 import { askAppAdmin } from "@/lib/appsAccounts";
 import { adminTokenEnv, requestedByOf } from "@/lib/appsAccountsCore";
 import {
@@ -41,9 +41,9 @@ export async function accountDetail(app: AppDef, target: string): Promise<{ ok: 
   return account ? { ok: true, account } : { ok: false, reason: `${app.name} sent an account the Hub couldn't read` };
 }
 
-/** Search every app at once; one app failing never stops the rest. */
+/** Search every live app at once (not one being built); one app failing never stops the rest. */
 export async function lookupAll(q: string): Promise<AppLookup[]> {
-  return Promise.all(APPS.map(async app => {
+  return Promise.all(LIVE_APPS.map(async app => {
     const head = { key: app.key, name: app.name, colour: app.colour };
     const r = await askAppAdmin(app, LOOKUP_PATH(q));
     const why = readFail(app, r, "search");

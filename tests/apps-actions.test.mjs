@@ -97,6 +97,15 @@ export default async () => {
   const s = S.buildSummary(full, health, "daily", new Date(at));
   ok(s.newSignups.length === 1 && s.waiting === 2 && s.failed.length === 1 && s.billedPence === 10000 && s.paidPence === 8000, "daily: sign-ups and failures since yesterday, everything waiting, this month's money");
   ok(s.down.length === 2 && s.down.some(d => d.startsWith("x-over (Database")) && s.down.some(d => d.startsWith("Nightrun")), "an app down by its health or not answering is named");
+  // An app being built (Stagestruck) in the email: listed as being built, never "down", adds nothing
+  const ssDef = F.APPS.find(a => a.key === "stagestruck");
+  const withB = F.combine([...ov.apps, F.buildingResult(ssDef, new Date(at))], new Date(at));
+  const sb = S.buildSummary(withB, [...health, F.buildingHealth(ssDef, new Date(at))], "daily", new Date(at));
+  const sbApp = sb.apps.find(a => a.name === "Stagestruck");
+  ok(sbApp && sbApp.building === true && sbApp.down === false && sb.down.length === 2 && !sb.down.some(d => d.startsWith("Stagestruck")) && sb.waiting === 2 && sb.billedPence === 10000, "summary: an app being built is never 'down' and adds nothing");
+  const sbHtml = S.summaryHtml(sb, "https://hub.example/x", "https://hub.example/y");
+  ok(sbHtml.includes("Stagestruck <span style=\"color:#5f626a\">(being built)</span>") && S.summarySubject(sb).includes("2 apps down"), "…the email says 'being built', not 'Token not set'");
+  ok(A.appOf("stagestruck") === null && A.appOf("x-over") !== null, "acting in the apps: no such app while it's being built");
   ok(S.buildSummary(full, [], "weekly", new Date(at)).newSignups.length === 1 && S.buildSummary(full, [], "weekly", new Date("2026-12-20T08:00:00Z")).newSignups.length === 1, "weekly looks back seven days");
   const html = S.summaryHtml(s, "https://hub.example/spaces/psg-apps", "https://hub.example/spaces/psg-apps/apps/emails");
   ok(html.includes("New org &lt;b&gt;") && html.includes("Acme &amp; Co") && !html.includes("<b>\"") && S.summarySubject(s).includes("2 apps down"), "the email escapes what the apps send");
@@ -113,6 +122,11 @@ export default async () => {
   ], new Date(at));
   ok(rr.months.join() === "2026-07,2026-08,2026-09,2026-10,2026-11,2026-12" && rr.apps[0].months.map(m => m.billedPence).join() === "0,1000,0,1000,0,1000", "six months, missing ones as 0");
   ok(rr.totals[5].billedPence === 1000 && rr.recurringPence === 5000 && rr.recurringPartial === true && rr.apps[1].ok === false, "totals across connected apps; a missing app makes recurring partial");
+  const rb = R.revenueReport([
+    { key: "x-over", name: "x-over", colour: "#E4572E", fetchedAt: at, ok: true, data: { ...full.apps[0].data, money: { recurringPence: 5000, thisMonth: months[2], months } } },
+    F.buildingResult(ssDef, new Date(at)),
+  ], new Date(at));
+  ok(rb.recurringPartial === false && rb.recurringPence === 5000 && rb.totals[5].billedPence === 1000 && rb.apps[1].ok === false && rb.apps[1].building === true, "Finance: an app being built is listed as such and isn't 'partial'");
   ok(R.lastMonths(new Date("2027-01-15T00:00:00Z"), 3).join() === "2026-11,2026-12,2027-01", "months across the new year");
   return results;
 };

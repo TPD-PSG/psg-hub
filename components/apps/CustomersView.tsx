@@ -1,6 +1,6 @@
 "use client";
 
-// Customer look-up across PSG's apps (13 Dec 2026, wave 2): one search sent to all four apps at once; results by
+// Customer look-up across PSG's apps (13 Dec 2026, wave 2): one search sent to every live app at once; results by
 // app, with the same email or company in more than one app shown together first. Click an account for its
 // contacts, bills, open items and actions, and "Sign in to help" when the customer allows it (and the person has
 // the tick for it). Everything from the apps is plain text; links only to that app's own site.

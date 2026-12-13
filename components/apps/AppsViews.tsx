@@ -3,13 +3,13 @@
 // The Apps space's pages (13 Dec 2026): PSG's own software at a glance and in detail. Home (totals, health, a card
 // per app, failed payments, the newest inbox items), Inbox (every app's, click one to act on it), Failed payments,
 // Health, Revenue (each app's money) and New account. An app that isn't connected shows why and the rest carry
-// on. Everything from the apps is shown as plain text; links only ever go to that app's own site (checked in
+// on. An app still being built (no feed yet) shows as "Being built" and is never asked. Everything from the apps is shown as plain text; links only ever go to that app's own site (checked in
 // lib/appsFeedCore.ts and lib/appsActionsCore.ts).
-import { useCallback, useState } from "react";
+import { useCallback, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { fmtMonthYear } from "@/lib/format";
-import { APPS, KIND_LABEL, ageText, barScale, type AppResult, type AppsOverview, type HealthResult, type MergedInboxItem, type Overview } from "@/lib/appsFeedCore";
+import { KIND_LABEL, LIVE_APPS, ageText, barScale, isBuildingResult, type AppResult, type AppsOverview, type HealthResult, type MergedInboxItem, type Overview } from "@/lib/appsFeedCore";
 import NewAccountDialog from "./NewAccountDialog";
 import ItemPanel from "./ItemPanel";
 import { Dot, OpenLink, PageHead, Panel, Tile, bad, btnGhost, btnGhostStyle, card, gbp, good, muted, useOverview } from "./AppsUi";
@@ -33,20 +33,31 @@ function useHealth(initial: HealthResult[] | null) {
 }
 
 const isUp = (h: HealthResult) => h.ok && h.data.ok && h.data.db.ok;
+const BUILDING_BADGE: CSSProperties = { background: "var(--psg-card-border)", color: "#E6E9F2" };
+/** "Being built" (no feed yet), "Up" or "Down", with the dot's colour and the badge's colours. */
+function healthState(h: HealthResult): { label: string; dot: string; text: CSSProperties; badge: CSSProperties } {
+  if (isBuildingResult(h)) return { label: "Being built", dot: "var(--psg-muted)", text: muted, badge: BUILDING_BADGE };
+  return isUp(h)
+    ? { label: "Up", dot: "#3fbf74", text: good, badge: { background: "#12321f", color: "#7FD1A3" } }
+    : { label: "Down", dot: "#e5484d", text: bad, badge: { background: "#3A1820", color: "#FFB4A8" } };
+}
 
 /** The small status strip: up or down, database time and version for each app. */
 export function HealthStrip({ health, base }: { health: HealthResult[] | null; base: string }) {
   if (!health) return <p className="text-xs m-0" style={muted}>Checking each app…</p>;
   return (
-    <section aria-label="Health" className="grid gap-2 grid-cols-2 lg:grid-cols-4">
-      {health.map(h => (
-        <Link key={h.key} href={`${base}/apps/health`} className="rounded-lg border px-3 py-2 no-underline flex items-center gap-2 text-xs" style={card}>
-          <span aria-hidden className="inline-block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: isUp(h) ? "#3fbf74" : "#e5484d" }} />
-          <span className="text-white font-semibold">{h.name}</span>
-          <span style={isUp(h) ? good : bad}>{isUp(h) ? "Up" : "Down"}</span>
-          <span className="ml-auto tabular-nums" style={muted}>{h.ok ? `DB ${h.data.db.ms} ms${h.data.version ? ` · ${h.data.version.slice(0, 7)}` : ""}` : h.reason}</span>
-        </Link>
-      ))}
+    <section aria-label="Health" className="grid gap-2 grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      {health.map(h => {
+        const st = healthState(h);
+        return (
+          <Link key={h.key} href={`${base}/apps/health`} className="rounded-lg border px-3 py-2 no-underline flex items-center gap-2 text-xs" style={card}>
+            <span aria-hidden className="inline-block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: st.dot }} />
+            <span className="text-white font-semibold">{h.name}</span>
+            <span style={st.text}>{st.label}</span>
+            <span className="ml-auto tabular-nums" style={muted}>{h.ok ? `DB ${h.data.db.ms} ms${h.data.version ? ` · ${h.data.version.slice(0, 7)}` : ""}` : isBuildingResult(h) ? "" : h.reason}</span>
+          </Link>
+        );
+      })}
     </section>
   );
 }
@@ -60,7 +71,7 @@ export function AppsHealthView({ initial }: { initial: HealthResult[] | null }) 
       {!health && <p className="text-sm" style={muted}>Checking each app…</p>}
       <div className="grid gap-3 md:grid-cols-2">
         {health?.map(h => (
-          <Panel key={h.key} title={h.name} right={<span className="text-xs font-bold px-2.5 py-0.5" style={isUp(h) ? { background: "#12321f", color: "#7FD1A3" } : { background: "#3A1820", color: "#FFB4A8" }}>{isUp(h) ? "Up" : "Down"}</span>}>
+          <Panel key={h.key} title={h.name} right={<span className="text-xs font-bold px-2.5 py-0.5" style={healthState(h).badge}>{healthState(h).label}</span>}>
             {h.ok ? (
               <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 m-0 text-sm">
                 <dt style={muted}>Database</dt><dd className="m-0 text-right text-white">{h.data.db.ok ? `${h.data.db.ms} ms` : "Not answering"}</dd>
@@ -98,13 +109,18 @@ function AppCard({ r, onNewAccount }: { r: AppResult; onNewAccount?: () => void 
           <div className="contents"><dt style={muted}>Paying customers</dt><dd className="m-0 text-right tabular-nums text-white font-semibold">{r.data.customers.paying}</dd></div>
           <div className="contents"><dt style={muted}>On trial</dt><dd className="m-0 text-right tabular-nums text-white font-semibold">{r.data.customers.trial}</dd></div>
         </dl>
+      ) : isBuildingResult(r) ? (
+        <div>
+          <span className="text-xs font-bold px-2.5 py-0.5" style={BUILDING_BADGE}>Being built</span>
+          <p className="text-xs m-0 mt-2" style={muted}>{r.reason}</p>
+        </div>
       ) : (
         <div>
           <span className="text-xs font-bold px-2.5 py-0.5" style={{ background: "#3A1820", color: "#FFB4A8" }}>Not connected</span>
           <p className="text-xs m-0 mt-2" style={muted}>{r.reason}</p>
         </div>
       )}
-      {onNewAccount && (
+      {onNewAccount && !isBuildingResult(r) && (
         <div className="mt-auto pt-1">
           <button type="button" onClick={onNewAccount} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border text-white" style={{ ...btnGhostStyle, cursor: "pointer" }} aria-label={`New account in ${r.name}`}>
             <Plus size={13} aria-hidden /> New account
@@ -188,11 +204,11 @@ export function AppsHome({ initial, initialHealth, canManage, base }: { initial:
         <>
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
             <Tile label="Monthly recurring" value={gbp(t.recurringPence, true)} sub={t.recurringPartial ? "Not every app could say" : "Across every app, before VAT"} />
-            <Tile label="Paying customers" value={t.paying} sub={`${t.connected} of ${data.apps.length} apps connected`} />
+            <Tile label="Paying customers" value={t.paying} sub={`${t.connected} of ${t.live} live app${t.live === 1 ? "" : "s"} connected`} />
             <Tile label="On trial" value={t.trial} sub="Trying an app now" />
             <Tile label="Waiting" value={t.waiting} sub="Inbox items for PSG staff" />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{data.apps.map(r => <AppCard key={r.key} r={r} onNewAccount={canManage ? () => setNewIn(r) : undefined} />)}</div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{data.apps.map(r => <AppCard key={r.key} r={r} onNewAccount={canManage ? () => setNewIn(r) : undefined} />)}</div>
           {data.failedBills.length > 0 && (
             <Panel title={`Failed payments (${data.failedBills.length})`} note="Customers' bills that failed in the last 60 days." right={<Link href={`${base}/apps/payments`} className="text-xs font-semibold" style={{ color: "#C9D2F0" }}>All failed payments</Link>}>
               <FailedTable data={data} limit={5} />
@@ -221,14 +237,14 @@ export function AppsInbox({ initial }: { initial: AppsOverview | null }) {
       <PageHead title="Inbox" sub="Every app's support, ideas, requests and sign-ups, newest first. Click one to read it, reply or decide." onRefresh={refresh} busy={busy} at={data?.generatedAt ?? null} />
       <Problem error={error} />
       <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-        {[{ key: "", name: "All apps", colour: "" }, ...APPS].map(a => (
+        {[{ key: "", name: "All apps", colour: "" }, ...LIVE_APPS].map(a => (
           <button key={a.key} type="button" aria-pressed={only === a.key} onClick={() => setOnly(a.key)} className={btnGhost} style={{ ...btnGhostStyle, ...(only === a.key ? { background: "var(--psg-card-border)" } : {}) }}>
             {a.colour && <Dot colour={a.colour} />}{a.name}
           </button>
         ))}
       </div>
       {data && <Panel title={`${items.length} waiting`}><InboxTable items={items} now={now} onOpen={setOpen} /></Panel>}
-      {data?.apps.filter(r => !r.ok).map(r => <p key={r.key} className="text-xs m-0" style={muted}>{r.name}: not connected ({!r.ok && r.reason}).</p>)}
+      {data?.apps.filter(r => !r.ok && !isBuildingResult(r)).map(r => <p key={r.key} className="text-xs m-0" style={muted}>{r.name}: not connected ({!r.ok && r.reason}).</p>)}
       {open && <ItemPanel item={open} onClose={() => setOpen(null)} onChanged={() => void refresh()} />}
     </div>
   );
@@ -247,7 +263,7 @@ export function AppsPayments({ initial }: { initial: AppsOverview | null }) {
           <FailedTable data={data} />
         </Panel>
       )}
-      {data?.apps.filter(r => !r.ok).map(r => <p key={r.key} className="text-xs m-0" style={muted}>{r.name}: not connected ({!r.ok && r.reason}).</p>)}
+      {data?.apps.filter(r => !r.ok && !isBuildingResult(r)).map(r => <p key={r.key} className="text-xs m-0" style={muted}>{r.name}: not connected ({!r.ok && r.reason}).</p>)}
     </div>
   );
 }
@@ -333,12 +349,12 @@ export function AppsRevenue({ initial }: { initial: AppsOverview | null }) {
 
 // ── New account ──────────────────────────────────────────────────────────────────────────────────────────
 export function AppsNewAccount() {
-  const [newIn, setNewIn] = useState<(typeof APPS)[number] | null>(null);
+  const [newIn, setNewIn] = useState<(typeof LIVE_APPS)[number] | null>(null);
   return (
     <div className="max-w-6xl mx-auto space-y-5 w-full">
       <PageHead title="New account" sub="Create a demo, trial or standard customer account in one of PSG's apps. The app sends its usual welcome email." />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {APPS.map(a => (
+        {LIVE_APPS.map(a => (
           <section key={a.key} className="rounded-xl border px-4 py-3 flex flex-col gap-3" style={{ ...card, borderTop: `4px solid ${a.colour}` }} aria-label={a.name}>
             <h2 className="text-base font-bold text-white m-0 flex items-center gap-2"><Dot colour={a.colour} />{a.name}</h2>
             <button type="button" onClick={() => setNewIn(a)} className={btnGhost} style={{ ...btnGhostStyle, cursor: "pointer" }}><Plus size={13} aria-hidden /> New account in {a.name}</button>

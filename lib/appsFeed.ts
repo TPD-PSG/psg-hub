@@ -1,24 +1,25 @@
 // The Apps space (13 Dec 2026), server side: asks each PSG app for its overview (all four at once, 6 seconds
-// each), keeps each answer for 60 seconds so the apps aren't asked on every page load, and says who may look.
+// each; never an app still being built), keeps each answer for 60 seconds so the apps aren't asked on every page load, and says who may look.
 // Server only (it reads the APPS_FEED_TOKEN_* secrets). The plain rules are in lib/appsFeedCore.ts; nothing
 // here knows about the page, so Finance can call appsOverview() later. Contract: docs/APPS_FEED.md
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { canManageApps, canSeeApps, canSupportSignIn } from "@/lib/permissions";
-import { APPS, HEALTH_PATH, appBase, combine, failReason, feedUrl, parseHealth, parseOverview, type AppDef, type AppResult, type AppsOverview, type HealthResult } from "@/lib/appsFeedCore";
+import { APPS, FEED_PATH, HEALTH_PATH, buildingHealth, buildingResult, combine, failReason, feedPlan, parseHealth, parseOverview, type AppDef, type AppResult, type AppsOverview, type HealthResult } from "@/lib/appsFeedCore";
 
 export const FEED_TIMEOUT_MS = 6000;
 const CACHE_MS = 60_000;
 const cache = new Map<string, { at: number; result: AppResult }>();
 
 async function askApp(app: AppDef): Promise<AppResult> {
+  const plan = feedPlan(app, process.env, FEED_PATH);
+  if ("building" in plan) return buildingResult(app); // no feed yet: never asked
   const head = { key: app.key, name: app.name, colour: app.colour, fetchedAt: new Date().toISOString() };
-  const token = process.env[`APPS_FEED_TOKEN_${app.env}`]?.trim();
-  if (!token) return { ...head, ok: false, reason: failReason({ noToken: true }) };
+  if ("noToken" in plan) return { ...head, ok: false, reason: failReason({ noToken: true }) };
   try {
-    const res = await fetch(feedUrl(app, process.env), {
-      headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+    const res = await fetch(plan.url, {
+      headers: { authorization: `Bearer ${plan.token}`, accept: "application/json" },
       cache: "no-store",
       redirect: "error", // never carry the token somewhere else
       signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
@@ -86,12 +87,13 @@ export async function requireAppsViewer(): Promise<{ userId: number } | { error:
 const healthCache = new Map<string, { at: number; result: HealthResult }>();
 
 async function askHealth(app: AppDef): Promise<HealthResult> {
+  const plan = feedPlan(app, process.env, HEALTH_PATH);
+  if ("building" in plan) return buildingHealth(app); // no feed yet: never asked
   const head = { key: app.key, name: app.name, colour: app.colour, checkedAt: new Date().toISOString() };
-  const token = process.env[`APPS_FEED_TOKEN_${app.env}`]?.trim();
-  if (!token) return { ...head, ok: false, reason: failReason({ noToken: true }) };
+  if ("noToken" in plan) return { ...head, ok: false, reason: failReason({ noToken: true }) };
   try {
-    const res = await fetch(appBase(app, process.env) + HEALTH_PATH, {
-      headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+    const res = await fetch(plan.url, {
+      headers: { authorization: `Bearer ${plan.token}`, accept: "application/json" },
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
     });
     // A 503 with a health body is still an answer: the app is up but says it isn't healthy

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { fmtMoney, fmtMonthYear } from "@/lib/format";
 import type { RevenueReport, RevenueMonth } from "@/lib/appsRevenueCore";
+import { BUILDING_NOTE } from "@/lib/appsFeedCore";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -57,7 +58,7 @@ export default function AppRevenueTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-sm max-w-2xl m-0" style={muted}>What PSG&apos;s own apps (x-over, Stage Door, Stagecycle and Nightrun) billed their customers and were paid, month by month, as each app reports it. Bills include VAT; recurring is monthly, before VAT. Read-only: each app&apos;s own billing is the record.</p>
+        <p className="text-sm max-w-2xl m-0" style={muted}>What PSG&apos;s own apps (x-over, Stage Door, Stagecycle and Nightrun; Stagestruck once it&apos;s live) billed their customers and were paid, month by month, as each app reports it. Bills include VAT; recurring is monthly, before VAT. Read-only: each app&apos;s own billing is the record.</p>
         <button type="button" onClick={() => load(true)} disabled={busy} className="px-3 py-1.5 text-sm rounded-lg border text-white disabled:opacity-60" style={{ borderColor: "var(--psg-card-border)", background: "transparent" }}>{busy ? "Refreshing…" : "Refresh"}</button>
       </div>
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
@@ -78,7 +79,8 @@ export default function AppRevenueTab() {
                     <MonthTable months={a.months} label={`${a.name} by month`} />
                     {a.note && <p className="text-[11px] m-0 mt-1" style={muted}>{a.note}</p>}
                   </>
-                ) : <p className="text-sm m-0" style={muted}>Not connected: {a.reason}</p>}
+                ) : a.building ? <p className="text-sm m-0" style={muted}>Being built. {BUILDING_NOTE}</p>
+                  : <p className="text-sm m-0" style={muted}>Not connected: {a.reason}</p>}
               </section>
             ))}
           </div>

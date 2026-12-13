@@ -1,4 +1,4 @@
-// Apps space, wave 2 (13 Dec 2026): customer look-up. One search sent to all four apps at once (company name,
+// Apps space, wave 2 (13 Dec 2026): customer look-up. One search sent to every live app at once (company name,
 // contact name or email, 2–100 characters); results by app, and the same customer across apps together.
 // Anyone who can see Apps (checked fresh). The apps' answers are untrusted (lib/appsActionsCore.ts).
 import { NextResponse } from "next/server";

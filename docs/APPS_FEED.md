@@ -1,7 +1,7 @@
 # PSG Apps feed (the Apps space)
 
 The Hub's **Apps** space (`/apps`, 13 Dec 2026) shows PSG's own software at a glance: support, requests and billing
-from x-over, Stage Door, Stagecycle and Nightrun. The Hub calls each app server to server; the apps never call
+from x-over, Stage Door, Stagecycle and Nightrun (Stagestruck is listed as being built; see below). The Hub calls each app server to server; the apps never call
 the Hub. Read-only both ways. Hub side: `lib/appsFeed.ts` (fetching, 60-second cache, who may look) and
 `lib/appsFeedCore.ts` (the contract's types, checking replies, merging, totals; plain, so Finance can use it later).
 Tests: `tests/apps-space.test.mjs`.
@@ -42,19 +42,45 @@ Each token is the same value as that app's own `PSG_HUB_FEED_TOKEN` (at least 32
 | `APPS_FEED_TOKEN_STAGE_DOOR` | Stage Door | https://www.stage-door.app/api/integrations/psg-hub/overview |
 | `APPS_FEED_TOKEN_STAGECYCLE` | Stagecycle | https://www.stagecycle.app/api/integrations/psg-hub/overview |
 | `APPS_FEED_TOKEN_NIGHTRUN` | Nightrun | https://www.night-run.app/api/integrations/psg-hub/overview |
+| `APPS_FEED_TOKEN_STAGESTRUCK` | Stagestruck (once live) | https://www.stage-struck.app/api/integrations/psg-hub/overview |
 
 Optional, for local testing only: `APPS_FEED_URL_XOVER`, `APPS_FEED_URL_STAGE_DOOR`, `APPS_FEED_URL_STAGECYCLE`,
 `APPS_FEED_URL_NIGHTRUN` replace the app's base address (e.g. `http://localhost:3001`).
+
+Stagestruck (`stagestruck`, Stage teal `#1FA6A0`, https://www.stage-struck.app) is in the list as **being built**:
+see [Apps being built](#apps-being-built-no-feed-yet). Its variables, once it's live, are `APPS_FEED_TOKEN_STAGESTRUCK`,
+`APPS_ADMIN_TOKEN_STAGESTRUCK` and (local testing) `APPS_FEED_URL_STAGESTRUCK`.
 
 An app with no token, a refusal (e.g. 401, 503) or no answer within 6 seconds shows as **Not connected** with the
 reason ("Token not set in the Hub", "App returned 401", "Timed out"); the other apps carry on. Answers are kept for
 60 seconds per app; **Refresh** on the page asks again straight away.
 
+## Apps being built (no feed yet)
+
+An app in `APPS` (`lib/appsFeedCore.ts`) with `stage: "building"` has no Hub feed yet. Today that's Stagestruck,
+whose build step 11 ("PSG admin overview") adds the feed. For such an app the Hub:
+
+- **never calls it**: no overview, health, look-up, item, action, account, options or support-session request
+  (`feedPlan()` returns `{ building: true }`; `appByKey`/`appOf` don't find it, so `/api/apps/stagestruck/*`
+  answers "No such app"; `LIVE_APPS` drives look-up). Tokens set for it are ignored.
+- shows its card (space home, Health, Finance › App revenue, the summary email's table) as **Being built** with
+  "Connects to the Hub when its PSG admin step is built.", no admin link and no **New account** button;
+- leaves it out of the totals, "X of N live apps connected", recurring "partial", the inbox filter, failed
+  payments, look-up, New account and the summary email's "app down" lines;
+- still shows its colour in the space header band.
+
+**Flipping it live** (when the app ships `GET /api/integrations/psg-hub/overview` etc. with its
+`PSG_HUB_FEED_TOKEN` / `PSG_HUB_ADMIN_TOKEN`): delete `stage: "building"` from its line in `APPS`, set
+`APPS_FEED_TOKEN_STAGESTRUCK` (= the app's `PSG_HUB_FEED_TOKEN`) and `APPS_ADMIN_TOKEN_STAGESTRUCK` (= its
+`PSG_HUB_ADMIN_TOKEN`, different from the feed token) on the Hub, and deploy. It then behaves exactly like the
+other four. Add a new app the same way: a line in `APPS` (and its key in `AppKey`), `stage: "building"` until its
+feed exists.
+
 ## The call
 
 `GET {APP_BASE}/api/integrations/psg-hub/overview` with `Authorization: Bearer <token>`, no cache, no redirects.
 The reply (contract v1: money in integer pence GBP, dates ISO 8601) is typed as `Overview` in `lib/appsFeedCore.ts`:
-`version: 1`, `app`, `generatedAt`, `adminUrl`, `inbox` (max 50: `id`, `kind` support | idea | request | signup |
+`version: 1`, `app` (x-over | stage-door | stagecycle | nightrun | stagestruck), `generatedAt`, `adminUrl`, `inbox` (max 50: `id`, `kind` support | idea | request | signup |
 fault | suggestion, `title`, `status`, `from?`, `createdAt`, `url`), `counts` (2–6 headline numbers), `customers`
 (paying, trial, total, newThisMonth), `money` (`recurringPence` monthly ex VAT or null, `thisMonth` and the last 6
 `months` of billed/paid/owed/failed inc VAT, `note?`) and optional `extra` panels (e.g. Nightrun's own haulage).
@@ -94,6 +120,7 @@ A separate secret from the feed: each Hub variable is the same value as that app
 | `APPS_ADMIN_TOKEN_STAGE_DOOR` | Stage Door | `PSG_HUB_ADMIN_TOKEN` |
 | `APPS_ADMIN_TOKEN_STAGECYCLE` | Stagecycle | `PSG_HUB_ADMIN_TOKEN` |
 | `APPS_ADMIN_TOKEN_NIGHTRUN` | Nightrun | `PSG_HUB_ADMIN_TOKEN` |
+| `APPS_ADMIN_TOKEN_STAGESTRUCK` | Stagestruck (once live) | `PSG_HUB_ADMIN_TOKEN` |
 
 The `APPS_FEED_URL_*` overrides apply here too. Without a token the form says so and isn't shown.
 

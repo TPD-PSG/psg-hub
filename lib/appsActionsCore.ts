@@ -3,7 +3,7 @@
 // allows it. This file is the plain part: the contract's types, checking every reply (untrusted) and checking a
 // staff member's action against what the app said can be done, before anything is sent. No fetching, no React.
 // Browser-safe and importable by the tests (relative imports only).
-import { APPS, safeAppUrl, type AppDef, type AppKey } from "./appsFeedCore.ts";
+import { APPS, isBuilding, safeAppUrl, type AppDef, type AppKey } from "./appsFeedCore.ts";
 import { isUuid } from "./appsAccountsCore.ts";
 
 // ── The contract (copied from the shared contract, wave 2) ───────────────────────────────────────────────
@@ -251,4 +251,4 @@ export function crossMatches(results: AppLookup[]): CrossMatch[] {
   return out;
 }
 
-export const appOf = (key: string): AppDef | null => APPS.find(a => a.key === key) ?? null;
+export const appOf = (key: string): AppDef | null => APPS.find(a => a.key === key && !isBuilding(a)) ?? null;

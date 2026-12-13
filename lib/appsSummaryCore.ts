@@ -2,7 +2,7 @@
 // viewer who opts in: new sign-ups, items waiting by app, failed payments, money billed and paid this month, and
 // any app down. This file is the plain part: who gets which by default, when one is due, and building the email
 // from the overview and health. No fetching, no sending. Browser-safe and importable by the tests.
-import type { AppsOverview, HealthResult, MergedFailedBill } from "./appsFeedCore.ts";
+import { isBuildingResult, type AppsOverview, type HealthResult, type MergedFailedBill } from "./appsFeedCore.ts";
 
 export type SummaryPrefs = { daily: boolean; weekly: boolean };
 /** Off unless chosen, except admins, who get the daily one until they turn it off. */
@@ -36,15 +36,17 @@ export function dueNow(now: Date, last: { daily?: string | null; weekly?: string
   };
 }
 
-export type SummaryApp = { name: string; colour: string; connected: boolean; reason?: string; waiting: number; signups: number; billedPence: number; paidPence: number; down: boolean; downWhy?: string };
+export type SummaryApp = { name: string; colour: string; connected: boolean; building?: boolean; reason?: string; waiting: number; signups: number; billedPence: number; paidPence: number; down: boolean; downWhy?: string };
 export type Summary = { kind: "daily" | "weekly"; since: string; apps: SummaryApp[]; newSignups: { app: string; title: string; from?: string; createdAt: string }[]; failed: MergedFailedBill[]; waiting: number; billedPence: number; paidPence: number; down: string[] };
 
 /** What goes in the email: sign-ups since the last day (or week), what's waiting by app, failed payments in that
- *  time, this month's billed and paid, and any app down (health) or not answering (feed). */
+ *  time, this month's billed and paid, and any app down (health) or not answering (feed). An app being built is
+ *  listed as such and is never "down". */
 export function buildSummary(o: AppsOverview, health: HealthResult[], kind: "daily" | "weekly", now = new Date()): Summary {
   const since = new Date(now.getTime() - (kind === "weekly" ? 7 : 1) * 86_400_000);
   const recent = (iso: string) => Date.parse(iso) >= since.getTime();
   const apps: SummaryApp[] = o.apps.map(r => {
+    if (isBuildingResult(r)) return { name: r.name, colour: r.colour, connected: false, building: true, waiting: 0, signups: 0, billedPence: 0, paidPence: 0, down: false };
     const h = health.find(x => x.key === r.key);
     const healthDown = h ? (!h.ok || !h.data.ok || !h.data.db.ok) : false;
     const downWhy = !r.ok ? r.reason : h && !h.ok ? h.reason : h && h.ok && !h.data.db.ok ? "Database not answering" : h && h.ok && !h.data.ok ? "Says it isn't healthy" : undefined;
@@ -81,7 +83,7 @@ export function summaryHtml(s: Summary, link: string, settingsLink: string): str
   const tdr = 'style="padding:4px 8px;border-bottom:1px solid #eee;text-align:right"';
   const h2 = (t: string) => `<h2 style="font-size:16px;margin:20px 0 6px">${esc(t)}</h2>`;
   const down = s.down.length ? `<p style="background:#fbe9e5;color:#a3361f;padding:8px 12px;font-weight:bold">Not working: ${esc(s.down.join("; "))}</p>` : `<p style="color:#2a7a4a">Every app is up.</p>`;
-  const appsTable = `<table style="border-collapse:collapse;width:100%"><tr><th ${th}>App</th><th ${th}>Waiting</th><th ${th}>New sign-ups</th><th ${th}>Billed this month</th><th ${th}>Paid this month</th></tr>${s.apps.map(a => `<tr><td ${td}><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${/^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : "#999"};margin-right:6px"></span>${esc(a.name)}${a.connected ? "" : ` <span style="color:#a3361f">(${esc(a.reason ?? "not connected")})</span>`}</td><td ${tdr}>${a.waiting}</td><td ${tdr}>${a.signups}</td><td ${tdr}>${gbp(a.billedPence)}</td><td ${tdr}>${gbp(a.paidPence)}</td></tr>`).join("")}<tr><td ${td}><b>All apps</b></td><td ${tdr}><b>${s.waiting}</b></td><td ${tdr}><b>${s.newSignups.length}</b></td><td ${tdr}><b>${gbp(s.billedPence)}</b></td><td ${tdr}><b>${gbp(s.paidPence)}</b></td></tr></table>`;
+  const appsTable = `<table style="border-collapse:collapse;width:100%"><tr><th ${th}>App</th><th ${th}>Waiting</th><th ${th}>New sign-ups</th><th ${th}>Billed this month</th><th ${th}>Paid this month</th></tr>${s.apps.map(a => `<tr><td ${td}><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${/^#[0-9a-f]{6}$/i.test(a.colour) ? a.colour : "#999"};margin-right:6px"></span>${esc(a.name)}${a.building ? ` <span style="color:#5f626a">(being built)</span>` : a.connected ? "" : ` <span style="color:#a3361f">(${esc(a.reason ?? "not connected")})</span>`}</td><td ${tdr}>${a.waiting}</td><td ${tdr}>${a.signups}</td><td ${tdr}>${gbp(a.billedPence)}</td><td ${tdr}>${gbp(a.paidPence)}</td></tr>`).join("")}<tr><td ${td}><b>All apps</b></td><td ${tdr}><b>${s.waiting}</b></td><td ${tdr}><b>${s.newSignups.length}</b></td><td ${tdr}><b>${gbp(s.billedPence)}</b></td><td ${tdr}><b>${gbp(s.paidPence)}</b></td></tr></table>`;
   const signups = s.newSignups.length ? `<ul>${s.newSignups.slice(0, 30).map(x => `<li>${esc(x.app)}: ${esc(x.title)}${x.from ? ` (${esc(x.from)})` : ""}</li>`).join("")}</ul>` : "<p>None.</p>";
   const failed = s.failed.length ? `<table style="border-collapse:collapse;width:100%"><tr><th ${th}>App</th><th ${th}>Customer</th><th ${th}>Period</th><th ${th}>Amount</th></tr>${s.failed.slice(0, 30).map(b => `<tr><td ${td}>${esc(b.appName)}</td><td ${td}>${esc(b.account)}</td><td ${td}>${esc(b.period)}</td><td ${tdr}>${gbp(b.totalPence)}</td></tr>`).join("")}</table>` : "<p>None.</p>";
   return `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1a1d21;max-width:640px">

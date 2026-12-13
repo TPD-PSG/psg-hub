@@ -21,11 +21,13 @@ function Tile({ label, n, sign }: { label: string; n: number; sign?: boolean }) 
 }
 
 /** One line per company, with the group's total underneath. */
-function Companies({ rows, show }: { rows: GroupSummary[]; show: "pl" | "bs" }) {
+function Companies({ rows, show, group }: { rows: GroupSummary[]; show: "pl" | "bs"; group?: Partial<Record<keyof GroupSummary, number>> }) {
   const cols: { k: keyof GroupSummary; t: string }[] = show === "pl"
     ? [{ k: "sales", t: "Sales" }, { k: "gross", t: "Gross profit" }, { k: "net", t: "Profit before tax" }, { k: "tax", t: "Corporation tax" }, { k: "afterTax", t: "Profit after tax" }]
     : [{ k: "cashEnd", t: "Cash at the year end" }, { k: "netAssetsEnd", t: "Net assets at the year end" }];
-  const sum = (k: keyof GroupSummary) => rows.reduce((t, r) => t + Number(r[k]), 0);
+  const own = (k: keyof GroupSummary) => rows.reduce((t, r) => t + Number(r[k]), 0);
+  const sum = (k: keyof GroupSummary) => group?.[k] ?? own(k);
+  const taken = cols.some(c => Math.round(own(c.k) - sum(c.k)) !== 0);
   return (
     <div className="rounded-lg border overflow-x-auto" style={card}>
       <table className="w-full text-sm">
@@ -41,6 +43,12 @@ function Companies({ rows, show }: { rows: GroupSummary[]; show: "pl" | "bs" }) 
               {cols.map(c => { const n = Number(r[c.k]); return <td key={c.k} className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap" style={{ color: n < 0 ? red : undefined }}>{whole(n)}</td>; })}
             </tr>
           ))}
+          {taken && (
+            <tr className="border-t" style={border}>
+              <th scope="row" className="px-3 py-1.5 text-left font-normal" style={muted}>Money between the companies</th>
+              {cols.map(c => { const n = sum(c.k) - own(c.k); return <td key={c.k} className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap" style={muted}>{Math.round(n) ? whole(n) : "–"}</td>; })}
+            </tr>
+          )}
           <tr className="border-t" style={border}>
             <th scope="row" className="px-3 py-1.5 text-left font-semibold text-white">Whole group</th>
             {cols.map(c => { const n = sum(c.k); return <td key={c.k} className="px-3 py-1.5 text-right tabular-nums font-semibold whitespace-nowrap" style={{ color: n < 0 ? red : "#fff" }}>{whole(n)}</td>; })}
@@ -51,7 +59,10 @@ function Companies({ rows, show }: { rows: GroupSummary[]; show: "pl" | "bs" }) 
   );
 }
 
-export function GroupPL({ pl, summary, names }: { pl: PL; summary: GroupSummary[]; names: Record<string, string> }) {
+export type InterPair = { from: number; to: number; fromName: string; toName: string; paid: number; got: number; matches: boolean };
+export type Relief = { available: number; used: { entityId: number; name: string; set: number; taxBefore: number; taxAfter: number }[]; saving: number; left: number };
+
+export function GroupPL({ pl, summary, names, inter = [], relief }: { pl: PL; summary: GroupSummary[]; names: Record<string, string>; inter?: InterPair[]; relief?: Relief }) {
   const row = (label: React.ReactNode, months: (number | null)[], total: number | null, o: { strong?: boolean; sign?: boolean; key?: string } = {}) => (
     <tr key={o.key} className="border-t" style={border}>
       <th scope="row" className={`sticky left-0 px-3 py-1 text-left whitespace-nowrap ${o.strong ? "font-semibold text-white" : "font-normal"}`} style={nameBg}>{label}</th>
@@ -67,7 +78,28 @@ export function GroupPL({ pl, summary, names }: { pl: PL; summary: GroupSummary[
         <Tile label="Profit before tax" n={pl.netTotal} sign />
         <Tile label="Profit after tax" n={pl.afterTax ?? pl.netTotal} sign />
       </div>
-      <Companies rows={summary} show="pl" />
+      <Companies rows={summary} show="pl" group={{ sales: pl.sections[0].total, gross: pl.grossTotal, net: pl.netTotal, tax: pl.ct?.tax ?? 0, afterTax: pl.afterTax ?? pl.netTotal }} />
+      {inter.length > 0 && (
+        <div className="rounded-lg border p-3 text-sm space-y-1" style={card}>
+          <div className="text-white font-semibold text-sm">Money between the companies (taken out)</div>
+          {inter.map(p => (
+            <p key={`${p.from}>${p.to}`} style={{ color: p.matches ? "var(--psg-muted)" : "#fbbf24" }}>
+              {p.fromName} → {p.toName}: {p.fromName} pays {whole(p.paid)}, {p.toName} gets {whole(p.got)}{p.matches ? "" : `. These don't agree (${whole(Math.abs(p.paid - p.got))} apart): tag the line on the other company's projection, or check the figures.`}
+            </p>
+          ))}
+        </div>
+      )}
+      {relief && relief.available > 0 && (
+        <div className="rounded-lg border p-3 text-sm space-y-1" style={card}>
+          <div className="text-white font-semibold text-sm">Group relief</div>
+          <p style={muted}>
+            {whole(relief.available)} of this year&apos;s losses {relief.saving > 0
+              ? <>could come off {relief.used.map(u => `${u.name}'s profit (${whole(u.set)})`).join(" and ")}, saving about <b className="text-white">{whole(relief.saving)}</b> of corporation tax.</>
+              : <>could go against another company&apos;s profit, but none has a taxable profit this year.</>}
+            {" "}Only if the companies are a 75% group: check with the accountant. A loss used this way isn&apos;t carried forward too, so it would come off that company&apos;s losses carried to next year. The figures above don&apos;t include it.
+          </p>
+        </div>
+      )}
       <div className="rounded-lg border overflow-auto" style={card}>
         <table className="text-xs border-separate border-spacing-0 w-full">
           <thead><tr style={muted}>
@@ -93,8 +125,8 @@ export function GroupPL({ pl, summary, names }: { pl: PL; summary: GroupSummary[
       </div>
       <p className="text-xs" style={muted}>
         Each company&apos;s P&amp;L added up, Sage code by Sage code: counted when paid and without VAT, as on each company&apos;s own P&amp;L tab. Corporation tax is each
-        company&apos;s own estimate added up (a loss in one company isn&apos;t set against another&apos;s profit). Money between the companies (inter-company charges) isn&apos;t
-        taken out, so it shows as one company&apos;s sales and another&apos;s costs.
+        company&apos;s own estimate added up (group relief is shown on its own, above). Lines marked as money to or from another group company are taken out of the
+        group&apos;s sales and costs; mark them in each line&apos;s settings on the Weekly cash.
       </p>
     </div>
   );

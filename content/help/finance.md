@@ -135,7 +135,7 @@ Figures from a rule are blue and can't be typed over; switching the line back to
 
 **Cash at the start** is the bank balance at the start of the first week (the workbooks start at £0, so put the real figure in).
 
-**Whole group** adds up each company's newest version for a year: each company's net cash and cash at the end of each week, and the group's total, with the group's lowest point. Rental/Crew and PSG Apps are inside Production Solutions Group, so they aren't counted twice. Money between the companies isn't taken out.
+**Whole group** adds up each company's main version for a year (the newest, unless another is marked main): each company's net cash and cash at the end of each week, and the group's total, with the group's lowest point. Rental/Crew and PSG Apps are inside Production Solutions Group, so they aren't counted twice. Money between the companies isn't taken out.
 
 **Group P&L and balance sheet:** the Whole group view has three tabs: **Weekly cash**, **P&L** and **Balance sheet**. The P&L adds each company's P&L up, Sage code by Sage code and month by month, with a table of each company's sales, gross profit, profit before tax, corporation tax and profit after tax and the group's total. Corporation tax is each company's own estimate added up: a loss in one company isn't set against another's profit. The balance sheet adds each company's balance sheet up, line by line, for the start of the year and the year end, with each company's year-end cash and net assets. A company whose own balance sheet doesn't balance is flagged. Money between the companies (inter-company charges, money one owes another, shares one holds in another) isn't taken out, so the group figures are the companies added together rather than consolidated accounts.
 
@@ -209,6 +209,30 @@ When a company's year has more than one version, press **Compare versions** besi
 - **What changed**: each version's year total by Sage code (and part of the company, for Production Solutions Group), with the line names under each, and the difference. Lines are matched by Sage code, so a line renamed between versions still lines up. Unchanged codes are hidden unless you tick **Show unchanged too**.
 
 Anyone who can see projections can compare; no pay is shown.
+
+### The main version
+
+Each year has one **main** version: the one the **Whole group** adds up, the year after follows on from, and the Monday warning checks. Until you choose one it's the newest. To choose, press **Make main** beside a version on the list (**Unmark main** goes back to the newest). Deleting the main version also goes back to the newest. "What if" versions can then be saved without changing the group's figures.
+
+### Last year's corporation tax and losses
+
+**Paying last year's tax:** the corporation tax owed at the start (on the Balance sheet tab, from last year end's figures) is paid automatically 9 months and a day after last year end, as a blue line on the Weekly cash (**Last year's corporation tax**, Sage 2110), and it's in both downloads. It clears the tax owed on the balance sheet. It's left off if any line on 2110 is typed, so it's never paid twice. Untick **Pay last year's corporation tax automatically** on the Balance sheet tab to switch it off.
+
+**Trading losses brought forward:** type them on the Balance sheet tab (under Depreciation and tax). They come off this year's taxable profit before the tax is worked out, and the P&L's corporation tax note says how much was used and how much is carried to next year (what's left, plus any loss this year). A year that follows on from the year before takes its losses carried forward from there.
+
+### Money between the group's companies
+
+When a line is money to or from another company in the group (a recharge, a management fee, rent between the companies), choose that company under **Money to/from another company in the group** on the line. The company's own figures and its tax stay as they are, but the **Whole group** P&L leaves the line out, so money that only moves inside the group isn't counted as sales or costs. The group P&L lists the money between each pair of companies, with a warning when only one side has marked it, or the two sides don't match.
+
+**Group relief:** when one company makes a loss this year and another a profit, the group P&L shows how much tax the loss could save if it were set against the other company's profit (largest profit first). That's only allowed for a 75% group, so check with the accountant. The figures above it don't include it.
+
+### The Monday warning
+
+Each Monday the Hub checks each company's main version for the year we're in, and tells everyone who can open Projections when:
+- the cash from today on goes below that version's warning level (set on the **Purchase tests** tab), worked out from the real bank balance where the Hub has one, or
+- the real money so far is further from the projection than the year's alert level (set on **Actual so far**: £10,000 to start; blank or 0 turns it off).
+
+It comes in the Hub, and by email if you choose (**Projections: Monday warning** in your notification settings). **What would it say today?** on Actual so far shows the warning now, without sending anything.
 
 ## VAT summary
 

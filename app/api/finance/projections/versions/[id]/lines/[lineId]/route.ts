@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { checkRule } from "@/lib/projectionsCash";
 import type { Section } from "@/lib/projectionsCore";
-import { checkCode, checkPart } from "@/lib/projectionsLines";
+import { checkCode, checkPart, checkOther } from "@/lib/projectionsLines";
 import { gridOf, loadVersion, parseArr, ruleOf } from "@/lib/projectionsVersion";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!f) return bad("That line isn't there any more", 404);
   const { v, line } = f;
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const data: { name?: string; nominalCode?: string; partEntityId?: number | null; vat?: boolean; amounts?: string; rule?: string; ruleData?: string | null } = {};
+  const data: { name?: string; nominalCode?: string; partEntityId?: number | null; otherEntityId?: number | null; vat?: boolean; amounts?: string; rule?: string; ruleData?: string | null } = {};
   const typed = ruleOf(line).rule === "typed";
 
   if (b.week !== undefined) {
@@ -64,6 +64,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const part = await checkPart(v.projection.entityId, b.partEntityId);
   if ("error" in part) return bad(part.error);
   if (part.part !== undefined) data.partEntityId = part.part;
+  const other = await checkOther(v.projection.entityId, b.otherEntityId);
+  if ("error" in other) return bad(other.error);
+  if (other.other !== undefined) data.otherEntityId = other.other;
   if (b.vat !== undefined) data.vat = b.vat === true;
   if (b.rule !== undefined) {
     const r = checkRule({ rule: b.rule, data: b.data }, v.weeks, v.lines.map(l => l.id), line.id);

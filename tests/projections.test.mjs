@@ -723,6 +723,114 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok((await view(SA, { method: "DELETE" })).status === 403 && (await a(SA, { method: "DELETE" })).status === 200 && (await json(await a(`${V}/actuals`))).sage === null, "Take these off removes them (not view-only)");
     }
 
+    // ── Main version, last year's tax, losses, inter-company, group relief, the Monday warning ──
+    {
+      const W53 = 53, at = (i, n) => Array.from({ length: W53 }, (_, k) => (k === i ? n : 0));
+      const mkYear = async (ye, first, start = "{}") => {
+        const p = await db.projection.create({ data: { entityId: holder.id, yearEnd: new Date(`${ye}T00:00:00Z`), startBalances: start } });
+        const ver = await db.projectionVersion.create({ data: { projectionId: p.id, number: 1, label: "ZZ V1", firstWeek: new Date(`${first}T00:00:00Z`), weeks: W53, createdById: admin.id, openingBalance: 20000, openingVat: 0, weekNotes: "[]" } });
+        await db.projectionLine.create({ data: { versionId: ver.id, section: "income", dir: "in", nominalCode: "4000", name: "ZZ Fees", vat: false, amounts: JSON.stringify(Array(W53).fill(100)), sortOrder: 1 } });
+        return { p, ver, U: `/api/finance/projections/versions/${ver.id}` };
+      };
+      // last year's corporation tax, paid automatically
+      const y29 = await mkYear("2029-03-31", "2028-04-03", JSON.stringify({ ct: 5000 }));
+      let g29 = await json(await a(y29.U));
+      const auto = g29.grid.auto?.find(l => l.id === -1);
+      const dueWeek = g29.weeks.findIndex(d => d <= "2029-01-01" && "2029-01-01" < new Date(new Date(`${d}T00:00:00Z`).getTime() + 7 * 864e5).toISOString().slice(0, 10));
+      ok(g29.ct?.due === "2029-01-01" && auto && auto.total === 5000 && auto.amounts[dueWeek] === 5000 && g29.ct.week === dueWeek, "last year's corporation tax is paid automatically 9 months and a day after last year end");
+      const ctRow = r => g29.bs.rows.find(x => x.group === r);
+      ok(ctRow("ct").start === 5000 && Math.abs(ctRow("ct").end - g29.pl.all.ct.tax) < 0.01 && Math.abs(g29.bs.check) < 0.01, "…it clears the tax owed on the balance sheet, which still balances");
+      {
+        const xw = new ExcelJS.Workbook(); await xw.xlsx.load(Buffer.from(await (await a(`${y29.U}/export`)).arrayBuffer()));
+        let row = null; xw.getWorksheet("Cashflow")?.eachRow(r => { if (String(r.getCell(2).value ?? "").startsWith("Last year's corporation tax")) row = r; });
+        ok(row && row.getCell(1).value === "2110" && row.getCell(3).value === 5000, "…and it's in the Excel download");
+      }
+      ok((await view(y29.U, { method: "PATCH", body: JSON.stringify({ ctAuto: false }) })).status === 403, "view-only can't switch it off");
+      await a(y29.U, { method: "PATCH", body: JSON.stringify({ ctAuto: false }) });
+      g29 = await json(await a(y29.U));
+      ok(!g29.grid.auto?.length && g29.plSettings.ctAuto === false, "switched off, it isn't paid");
+      await a(y29.U, { method: "PATCH", body: JSON.stringify({ ctAuto: true }) });
+      const typedCt = await db.projectionLine.create({ data: { versionId: y29.ver.id, section: "tax", dir: "out", nominalCode: "2110", name: "ZZ CT typed", vat: false, amounts: JSON.stringify(at(30, 4000)), sortOrder: 9 } });
+      g29 = await json(await a(y29.U));
+      ok(!g29.grid.auto?.length && g29.ct.typed === true, "a typed line on 2110 stops it, so it's never paid twice");
+      await db.projectionLine.delete({ where: { id: typedCt.id } });
+
+      // losses brought forward
+      ok((await a(y29.U, { method: "PATCH", body: JSON.stringify({ lossesBrought: -5 }) })).status === 400, "losses brought forward can't be below £0");
+      await a(y29.U, { method: "PATCH", body: JSON.stringify({ lossesBrought: 10000 }) });
+      g29 = await json(await a(y29.U));
+      const c29 = g29.pl.all.ct;
+      ok(c29.taxable === 5200 && c29.lossIn === 10000 && c29.lossUsed === 5200 && c29.tax === 0 && c29.lossOut === 4800 && g29.pl.all.afterTax === 5200, "losses brought forward come off the profit (52 weeks in the year), and what's left is carried on");
+      const y30 = await mkYear("2030-03-31", "2029-04-02");
+      await a(y30.U, { method: "PATCH", body: JSON.stringify({ followOn: true }) });
+      let g30 = await json(await a(y30.U));
+      ok(g30.plSettings.lossesBrought === 4800 && g30.pl.all.ct.lossIn === 4800 && g30.pl.all.ct.lossUsed === 4800 && g30.pl.all.ct.tax === 76 && g30.pl.all.ct.lossOut === 0, "a year that follows on takes the year before's losses carried forward (tax only on the £400 left)");
+      ok((await a(y30.U, { method: "PATCH", body: JSON.stringify({ lossesBrought: 1 }) })).status === 400, "…and they can't be typed while it follows on");
+
+      // the main version
+      const cpy = await json(await a(`${y29.U}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ V2 what-if" }) }));
+      await db.projectionVersion.update({ where: { id: cpy.versionId }, data: { openingBalance: 99999 } });
+      let lst = (await json(await a("/api/finance/projections"))).projections.find(p => p.id === y29.p.id);
+      ok(lst.mainId === cpy.versionId && lst.mainMarked === false, "until one is marked, the newest version is the main one");
+      g30 = await json(await a(y30.U));
+      ok(g30.follow.on?.versionId === cpy.versionId, "…and the year after follows it");
+      ok((await view(y29.U, { method: "PATCH", body: JSON.stringify({ makeMain: true }) })).status === 403, "view-only can't choose the main version");
+      await a(y29.U, { method: "PATCH", body: JSON.stringify({ makeMain: true }) });
+      lst = (await json(await a("/api/finance/projections"))).projections.find(p => p.id === y29.p.id);
+      g30 = await json(await a(y30.U));
+      const grp29 = await json(await a("/api/finance/projections/group?yearEnd=2029-03-31"));
+      ok(lst.mainId === y29.ver.id && lst.mainMarked && (await json(await a(y29.U))).main === true && (await json(await a(`/api/finance/projections/versions/${cpy.versionId}`))).main === false, "Make main marks a version as the main one");
+      ok(g30.follow.on?.versionId === y29.ver.id && grp29.companies.find(c => c.entityId === holder.id)?.versionId === y29.ver.id, "the year after and the whole group use the main version, not the newest");
+      await a(y29.U, { method: "DELETE" });
+      ok((await db.projection.findUnique({ where: { id: y29.p.id } }))?.mainVersionId === null, "deleting the main version goes back to the newest");
+      // put y29's own version back as the one to work with: use the copy from here on
+      const V29 = `/api/finance/projections/versions/${cpy.versionId}`;
+
+      // inter-company lines
+      const other = await db.entity.create({ data: { name: "ZZ Example Workshop Ltd" } });
+      made.entities.push(other.id);
+      const feeLine = (await json(await a(V29))).lines.find(l => l.name === "ZZ Fees");
+      ok((await a(`${V29}/lines/${feeLine.id}`, { method: "PATCH", body: JSON.stringify({ otherEntityId: holder.id }) })).status === 400 && (await a(`${V29}/lines/${feeLine.id}`, { method: "PATCH", body: JSON.stringify({ otherEntityId: rental.id }) })).status === 400, "a line can't be marked as money with its own company or part");
+      ok((await a(`${V29}/lines/${feeLine.id}`, { method: "PATCH", body: JSON.stringify({ otherEntityId: other.id }) })).status === 200, "a line can be marked as money from another group company");
+      const gi = await json(await a("/api/finance/projections/group?yearEnd=2029-03-31"));
+      const own = gi.summary.find(c => c.entityId === holder.id);
+      ok(own.sales === 5200 && gi.pl.sections[0].total === Math.round((gi.summary.reduce((t, c) => t + c.sales, 0) - 5200) * 100) / 100 && gi.pl.ct.tax === Math.round(gi.summary.reduce((t, c) => t + c.tax, 0) * 100) / 100, "the group's sales leave it out, while each company's own figures and tax stay");
+      const pair = gi.inter.find(p => p.from === other.id && p.to === holder.id);
+      ok(pair && pair.got === 5300 && pair.paid === 0 && pair.matches === false, "…and a one-sided inter-company line is flagged");
+      const cp2 = await json(await a(`${V29}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ V3" }) }));
+      ok((await json(await a(`/api/finance/projections/versions/${cp2.versionId}`))).lines.find(l => l.name === "ZZ Fees")?.otherEntityId === other.id, "Save as new version keeps it");
+      await a(`/api/finance/projections/versions/${cp2.versionId}`, { method: "DELETE" });
+
+      // group relief and inter-company pairs, on their own
+      const G = await import("../lib/projectionsGroupAccounts.ts");
+      const m12 = n => Array(12).fill(n);
+      const plOf = (taxable, tax) => ({ sections: [{ key: "sales", rows: [], months: m12(0), total: 0 }, { key: "cos", rows: [], months: m12(0), total: 0 }, { key: "overheads", rows: [], months: m12(0), total: 0 }], extras: [], gross: m12(0), grossTotal: 0, net: m12(0), netTotal: taxable, ct: { taxable, tax, associated: 1, lossIn: 0, lossUsed: 0, lossOut: Math.max(0, -taxable) }, afterTax: taxable - tax });
+      const co = (id, taxable, tax) => ({ entityId: id, name: `C${id}`, label: "V1", versionId: id, pl: plOf(taxable, tax), bs: {} });
+      const rl = G.groupRelief([co(1, 40000, 7600), co(2, -30000, 0), co(3, 10000, 1900)]);
+      ok(rl.available === 30000 && rl.used.length === 1 && rl.used[0].entityId === 1 && rl.used[0].set === 30000 && rl.used[0].taxAfter === 1900 && rl.saving === 5700 && rl.left === 0, "(on its own) group relief sets a loss against the biggest profit first");
+      ok(G.groupRelief([co(1, 1000, 190)]).available === 0, "(on its own) no losses, no relief");
+      const pr = G.interPairs([{ from: 1, to: 2, amount: 500, saidBy: 1 }, { from: 1, to: 2, amount: 500, saidBy: 2 }, { from: 2, to: 1, amount: 50, saidBy: 2 }], new Map([[1, "A"], [2, "B"]]));
+      ok(pr.find(p => p.from === 1).matches === true && pr.find(p => p.from === 2).matches === false, "(on its own) both sides agreeing match; one side alone doesn't");
+
+      // the Monday warning
+      const AL = await import("../lib/projectionsAlertsCore.ts");
+      const base = { company: "ZZ Co", label: "V1", versionId: 1, dates: ["2026-12-07", "2026-12-14", "2026-12-21"], fromBank: false };
+      ok(AL.alertItems([{ ...base, warnBelow: 1000, drift: 0, closing: [5000, 800, 2000], fromWeek: 0, actual: null }])[0]?.kind === "low", "(on its own) cash going below the warning level is flagged");
+      ok(AL.alertItems([{ ...base, warnBelow: 0, drift: 0, closing: [-100, 800, 2000], fromWeek: 1, actual: null }]).length === 0, "(on its own) only from this week on");
+      const dr = AL.alertItems([{ ...base, warnBelow: 0, drift: 5000, closing: [1, 1, 1], fromWeek: 0, actual: { weeks: 10, through: "2026-12-07", projectedNet: 20000, actualNet: 12000 } }]);
+      ok(dr.length === 1 && dr[0].kind === "drift" && dr[0].text.includes("£8,000 worse"), "(on its own) real money further out than the alert level is flagged");
+      ok(AL.alertItems([{ ...base, warnBelow: 0, drift: 0, closing: [1, 1, 1], fromWeek: 0, actual: { weeks: 10, through: null, projectedNet: 20000, actualNet: 0 } }]).length === 0, "(on its own) an alert level of 0 is off");
+      const p27id = (await db.projectionVersion.findUnique({ where: { id: Number(V.split("/").pop()) } })).projectionId;
+      await db.projectionVersion.updateMany({ where: { projectionId: p27id }, data: { warnBelow: 1e9 } });
+      const alr = await view("/api/finance/projections/alerts");
+      const items = (await json(alr)).items;
+      ok(alr.status === 200 && items.some(i => i.kind === "low" && i.company.includes("ZZ Example Projections")), "what Monday's warning would say: the company in this year below its level (view-only too)");
+      ok((await f("/api/finance/projections/alerts")).status === 403, "freelancers can't see it");
+      await db.projectionVersion.updateMany({ where: { projectionId: p27id }, data: { warnBelow: 0 } });
+      ok((await a(V, { method: "PATCH", body: JSON.stringify({ alertDrift: -1 }) })).status === 400 && (await a(V, { method: "PATCH", body: JSON.stringify({ alertDrift: 2500 }) })).status === 200 && (await json(await a(`${V}/actuals`))).alertDrift === 2500, "the year's alert level can be set");
+      await db.projection.deleteMany({ where: { id: { in: [y29.p.id, y30.p.id] } } });
+    }
+
     // ── Extras: PDF ──────────────────────────────────────────────────────────
     {
       const r = await view(`${V}/pdf`);

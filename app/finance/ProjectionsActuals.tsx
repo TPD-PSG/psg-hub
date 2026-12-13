@@ -16,6 +16,7 @@ type Actuals = {
   unmatched: { in: number; out: number; count: number };
   bank: { amount: number; asOf: string } | null;
   sage: SageData;
+  alertDrift?: number; warnBelow?: number;
   cash: { week: number; asOf: string; amount: number; closing: (number | null)[]; lowest: { week: number; amount: number }; yearEnd: number; projectedYearEnd: number | null; projectedAtBank: number | null } | null;
 };
 
@@ -135,7 +136,40 @@ export function ActualsView({ v, dates, closing }: { v: { id: number; canEdit?: 
           </table>
         </div>
       )}
+      <AlertLevel id={v.id} canEdit={!!v.canEdit} drift={a.alertDrift ?? 0} warnBelow={a.warnBelow ?? 0} />
       <SageActuals id={v.id} canEdit={!!v.canEdit} sage={a.sage} onChanged={() => setAgain(n => n + 1)} />
+    </div>
+  );
+}
+
+/** The Monday warning's level for the year (13 Dec 2026): how far the real money so far may drift. */
+function AlertLevel({ id, canEdit, drift, warnBelow }: { id: number; canEdit: boolean; drift: number; warnBelow: number }) {
+  const [text, setText] = useState(drift ? String(drift) : "");
+  const [msg, setMsg] = useState("");
+  const [now, setNow] = useState<{ company: string; text: string }[] | null>(null);
+  const check = async () => { const r = await fetch("/api/finance/projections/alerts").catch(() => null); const d = r?.ok ? await r.json() : null; setNow(d?.items ?? []); };
+  const save = async () => {
+    const n = text.trim() === "" ? 0 : Number(text.replace(/[£,\s]/g, ""));
+    if (!Number.isFinite(n) || n < 0) { setMsg("Give a figure of £0 or more"); return; }
+    if (n === drift) return;
+    const r = await fetch(`/api/finance/projections/versions/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alertDrift: n }) }).catch(() => null);
+    setMsg(r?.ok ? "Saved" : "That didn't save");
+  };
+  return (
+    <div className="rounded-lg border p-4 space-y-2 text-sm" style={card}>
+      <div className="text-white font-semibold text-sm">Monday warning</div>
+      <p className="text-xs" style={muted}>
+        Each Monday the Hub checks the main version of the year you&apos;re in, for each company, and tells everyone who can open Projections (in the Hub, and by email if they choose)
+        when the cash from today on goes below {whole(warnBelow)} (the warning level on the Purchase tests tab), or when the real money so far is further from the projection than this:
+      </p>
+      <label className="flex items-center gap-2 text-xs" style={muted}>Warn when the real money is out by £
+        <input className="rounded px-2 py-1 text-sm text-white border w-28 text-right" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }} inputMode="decimal" disabled={!canEdit}
+          value={text} placeholder="off" onChange={e => { setText(e.target.value); setMsg(""); }} onBlur={() => void save()} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+        or more (blank or 0 = off; shared by every version of the year)
+      </label>
+      {msg && <p className="text-xs" style={muted} role="status">{msg}</p>}
+      <button type="button" className="text-xs underline" style={muted} onClick={() => void check()}>What would it say today?</button>
+      {now && (now.length ? <ul className="text-xs list-disc pl-5" style={{ color: "#fbbf24" }}>{now.map((i, k) => <li key={k}>{i.text}</li>)}</ul> : <p className="text-xs" style={{ color: "#4ade80" }}>Nothing to warn about today.</p>)}
     </div>
   );
 }

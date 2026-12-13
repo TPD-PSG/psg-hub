@@ -21,6 +21,17 @@ export async function checkPart(entityId: number, raw: unknown): Promise<{ part:
   return { part: id };
 }
 
+/** 13 Dec 2026: the other group company a line's money goes to or comes from (any other company with its own
+ *  books in Projections; not this one or its parts). null takes it off. */
+export async function checkOther(entityId: number, raw: unknown): Promise<{ other: number | null | undefined } | { error: string }> {
+  if (raw === undefined) return { other: undefined };
+  if (raw === null || raw === "") return { other: null };
+  const id = Number(raw);
+  const others = (await projectionCompanies()).filter(c => c.id !== entityId);
+  if (!others.some(c => c.id === id)) return { error: "Choose another company in the group" };
+  return { other: id };
+}
+
 // ── stage 4 (13 Dec 2026): checking a staff plan row sent from the page ──
 export type StaffData = { role?: string; name?: string | null; entityId?: number | null; company?: string | null; office?: string | null; salary?: number; director?: boolean; months?: string; niOverride?: number | null; pensionOverride?: number | null; reviewedSalary?: number | null };
 

@@ -2081,6 +2081,15 @@ model Projection {
   // 13 Dec 2026: Sage's own P&L figures for the year, from an uploaded nominal transactions export
   // ({file, at, by, from, to, rows, byCode: {code: {"YYYY-MM": debit − credit}}}; {} = none yet)
   sageActuals   String          @default("{}")
+  // 13 Dec 2026 (Toby: "do all of them"): the year's main version (null = the newest), used by the whole
+  // group, the year after and the alerts; pay last year's corporation tax owed automatically (9 months and
+  // a day after last year end) unless a 2110 line is typed; trading losses brought forward (typed; a year
+  // that follows on takes the year before's); and the weekly alert when the actual cash so far is this far
+  // from the projection (0 = off)
+  mainVersionId Int?
+  ctAuto        Boolean         @default(true)
+  lossesBrought Float           @default(0)
+  alertDrift    Float           @default(10000)
   versions  ProjectionVersion[]
 
   @@unique([entityId, yearEnd])
@@ -2137,6 +2146,9 @@ model ProjectionLine {
   sortOrder    Int               @default(0)
   // stage 5 (13 Dec 2026): the Hub figures last put on this line ("group|partId"), offered again next time
   hubSource    String?
+  // 13 Dec 2026: money to or from another company in the group (inter-company), taken out of the whole
+  // group's figures
+  otherEntityId Int?
 
   @@index([versionId])
 }

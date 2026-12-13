@@ -20,6 +20,7 @@ import { startFeeds } from "@/lib/tenderFeeds";
 import { deleteOldPolls, loadPoll, remindNonVoters } from "@/lib/meetingPolls";
 import { dueAutoReminder } from "@/lib/meetingPollsCore";
 import { sendWeekly } from "@/lib/whatsNew";
+import { sendProjectionAlerts } from "@/lib/projectionsAlerts";
 import { mondayOfUk } from "@/lib/whatsNewCore";
 import { announceBatch, buildBatch } from "@/lib/marketingBot";
 import { nextWeekStart, ukWeekday } from "@/lib/marketingBotCore";
@@ -508,6 +509,10 @@ async function runDaily(req: NextRequest): Promise<Response> {
     const forced = req.nextUrl.searchParams.get("whatsNewFor");
     if (isMondayUk || (forced && /^\d{4}-\d{2}-\d{2}$/.test(forced))) whatsNew = await sendWeekly({ now, ...(forced ? { week: mondayOfUk(`${forced}T12:00:00Z`) } : {}) });
   });
+
+  // Projections (13 Dec 2026): on Mondays, warn when a company's cash goes below its warning level or the real
+  // money so far has drifted from the projection
+  await section("projections alerts", async () => { if (isMondayUk) await sendProjectionAlerts(now); });
 
   // Marketing bot (stage 1c): next week's batch is drafted in Friday's early run (so it takes in
   // everything up to Thursday night), then the approvers are emailed. Saturday and Sunday catch up

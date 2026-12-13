@@ -32,8 +32,8 @@ export function FollowOn({ id, canEdit, follow, onChanged }: { id: number; canEd
     <div className="rounded border px-3 py-2 text-xs space-y-1" style={{ borderColor: "var(--psg-card-border)" }} role="status">
       {follow.on ? (
         <p style={muted}>
-          <span className="text-white">Follows on from {year(follow.on.yearEnd)} ({follow.on.label}, its newest version).</span>{" "}
-          Cash at the start ({fmtMoney(follow.on.cash, { whole: true })}), VAT owed ({fmtMoney(follow.on.vat, { whole: true })}) and last year end&apos;s
+          <span className="text-white">Follows on from {year(follow.on.yearEnd)} ({follow.on.label}, its main version).</span>{" "}
+          Cash at the start ({fmtMoney(follow.on.cash, { whole: true })}), VAT owed ({fmtMoney(follow.on.vat, { whole: true })}), losses brought forward and last year end&apos;s
           balance sheet are that year&apos;s year-end figures, and change when it does.{" "}
           {canEdit && <button type="button" disabled={busy} onClick={() => void set(false)} className={link} style={{ color: "var(--psg-blue)" }}>Type my own instead</button>}
         </p>

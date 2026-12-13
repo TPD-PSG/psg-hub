@@ -89,6 +89,8 @@ export type PLSettings = {
   dates: string[]; yearEnd: string; entityId: number;
   openingBalance: number; openingVat: number; vatWorked: boolean; vatPaid: number; closingCash: number;
   start: Start; yearEndTyped: YearEndTyped; depYears: number; depOpening: number; aia: boolean; associated: number;
+  /** trading losses brought forward from earlier years (13 Dec 2026), set against this year's taxable profit */
+  lossIn?: number;
 };
 const exVat = (l: PLLine, x: number) => (l.vat ? x / 1.2 : x);
 
@@ -97,7 +99,7 @@ export type PLSection = { key: "sales" | "cos" | "overheads"; rows: PLRow[]; mon
 export type PL = {
   sections: PLSection[]; gross: number[]; grossTotal: number; net: number[]; netTotal: number;
   extras: { code: string; label: string; section: "sales" | "cos" | "overheads"; months: number[]; total: number }[];
-  ct: { taxable: number; tax: number; associated: number } | null; afterTax: number | null;
+  ct: { taxable: number; tax: number; associated: number; lossIn: number; lossUsed: number; lossOut: number } | null; afterTax: number | null;
 };
 
 const sectionOf = (code: string): PLSection["key"] => (code < "5000" ? "sales" : code < "7000" ? "cos" : "overheads");
@@ -162,8 +164,12 @@ export function profitAndLoss(lines: PLLine[], s: PLSettings, part: number | "al
     const capex = lines.filter(l => groupOf(l.nominalCode) === "fixed" && !l.replaced)
       .reduce((t, l) => t + l.amounts.reduce((a, x) => a + exVat(l, x) * (l.dir === "out" ? 1 : -1), 0), 0);
     const taxable = p2(netTotal + sum(dep) - (s.aia ? Math.max(0, capex) : 0));
-    const tax = corporationTax(taxable, s.associated);
-    ct = { taxable, tax, associated: s.associated };
+    // losses brought forward come off a profit; a loss this year adds to what's carried to next year
+    const lossIn = Math.max(0, p2(s.lossIn ?? 0));
+    const lossUsed = p2(Math.min(lossIn, Math.max(0, taxable)));
+    const lossOut = p2(lossIn - lossUsed + Math.max(0, -taxable));
+    const tax = corporationTax(p2(taxable - lossUsed), s.associated);
+    ct = { taxable, tax, associated: s.associated, lossIn, lossUsed, lossOut };
     afterTax = p2(netTotal - tax);
   }
   return { sections, gross, grossTotal: sum(gross), net, netTotal, extras, ct, afterTax };

@@ -131,3 +131,11 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - Projection.sageActuals (JSON, migration 20261229990000_projections_sage_actuals): {file, at, by, from, to, rows, byCode: {code: {"YYYY-MM": debit − credit}}}, shared by the year's versions.
 - lib/projectionsSageCore.ts (pure): csvRows (moved from the trial-balance route), readSageActivity (Date + N/C + Debit/Credit or Net; or "N/C: 4000" headings; P&L codes only), sageCompare (whole months to the export's last date; P&L signs; by code incl. depreciation extras, totals, profit by month). lib/projectionsSage.ts sageFor(v).
 - POST/DELETE versions/[id]/sage-actuals; actuals GET sends sage; From Sage card (app/finance/ProjectionsSageActuals.tsx); "From Sage: against the P&L" table in both downloads.
+
+## The rest of the module (13 Dec 2026, Toby: "do all of them")
+- Migration 20261229990001_projections_main_tax_losses: Projection.mainVersionId (null = newest), ctAuto (default on), lossesBrought, alertDrift (default £10,000; 0 = off); ProjectionLine.otherEntityId.
+- Main version: pickMain/MAIN_SELECT in lib/projectionsData.ts, used by the group, yearBefore (follow-on) and the alerts. PATCH {makeMain}; deleting the main clears it.
+- Last year's CT: ctPayment in lib/projectionsVersion.ts adds an automatic line (id −1, tax/out/2110, no VAT) for the start's CT owed, in the week holding last year end + 9 months + 1 day; off when ctAuto is off or any 2110 line exists. In the grid, P&L lines, both downloads.
+- Losses: profitAndLoss takes lossIn; lossUsed = min(lossIn, taxable), lossOut = lossIn − lossUsed + this year's loss. Follow-on years take the year before's lossOut (can't be typed then).
+- Inter-company: a line's otherEntityId (another projection company, not its own); the group route leaves those lines out of the group P&L (plGroup) and lists pairs (interPairs, flags one-sided or unequal). groupRelief: this year's losses against the other companies' profits, largest first (shown, not taken off).
+- Monday warning: lib/projectionsAlertsCore.ts (pure check) + lib/projectionsAlerts.ts (main version of the year containing today; cash from the bank balance on when there is one; drift = actual net − projected net so far). Daily job on Mondays, notify kind projections_alert, to everyone with projectionsLevel. GET /api/finance/projections/alerts previews it.

@@ -16,7 +16,7 @@ import { NewSageCode, SECTION_RANGE } from "./ProjectionsSageCode";
 
 type Company = { id: number; name: string; label: string; parts: { id: number; name: string }[] };
 type VersionRow = { id: number; number: number; label: string; source: string | null; createdAt: string; by: string | null; lines: number; staff: number };
-type List = { companies: Company[]; canEdit: boolean; seeSalaries: boolean; projections: { id: number; entityId: number; yearEnd: string; versions: VersionRow[] }[] };
+type List = { companies: Company[]; canEdit: boolean; seeSalaries: boolean; projections: { id: number; entityId: number; yearEnd: string; mainId: number | null; mainMarked: boolean; versions: VersionRow[] }[] };
 type Sugg = { code: string | null; how: "remembered" | "name" | "guess" | "none" };
 type PLine = { row: number; section: Section; dir: string; label: string; workbookCode: string | null; total: number; suggestion: Sugg; code: string | null; skip: boolean; part: number | null };
 type Preview = {
@@ -88,6 +88,11 @@ export default function ProjectionsTab() {
     setErr(""); setImp(null); setCompany(p.entityId); await load(); setOpen(d.versionId);
   };
 
+  const makeMain = async (v: VersionRow, on: boolean) => {
+    const r = await fetch(`/api/finance/projections/versions/${v.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ makeMain: on }) }).catch(() => null);
+    if (!r?.ok) { setErr("Couldn't change the main version."); return; }
+    await load();
+  };
   const del = async (v: VersionRow) => {
     if (!(await confirmDialog(`Delete version ${v.label}? This can't be undone.`, { danger: true, confirmLabel: "Delete" }))) return;
     const r = await fetch(`/api/finance/projections/versions/${v.id}`, { method: "DELETE" }).catch(() => null);
@@ -141,6 +146,7 @@ export default function ProjectionsTab() {
                 <span className="text-sm font-semibold text-white">{yearLabel(y.yearEnd)}</span>
                 {y.versions.length > 1 && <button type="button" className="text-xs underline" style={muted} onClick={() => { setComparing(comparing === y.id ? null : y.id); setOpen(null); }}>{comparing === y.id ? "Stop comparing" : "Compare versions"}</button>}
               </div>
+              {y.versions.length > 1 && <p className="px-4 pb-1 text-xs" style={muted}>The <b>main</b> version is the one the whole group adds up, the year after follows on from, and the weekly alerts watch. Until you mark one, it&apos;s the newest.</p>}
               {comparing === y.id && <div className="px-4 pb-3"><CompareVersions versions={y.versions} onClose={() => setComparing(null)} /></div>}
               <div className="overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr className="text-xs text-left" style={muted}>
@@ -151,12 +157,17 @@ export default function ProjectionsTab() {
                 <tbody>
                   {y.versions.map((v, i) => (
                     <tr key={v.id} className="border-t" style={{ borderColor: "var(--psg-card-border)" }}>
-                      <th scope="row" className="px-4 py-1.5 text-left font-medium text-white">{v.label}{i === 0 && <span className="ml-2 text-xs font-normal" style={muted}>latest</span>}</th>
+                      <th scope="row" className="px-4 py-1.5 text-left font-medium text-white">{v.label}
+                        {y.mainId === v.id && <span className="ml-2 text-xs font-semibold px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(91,141,239,0.2)", color: "#fff" }} title={y.mainMarked ? "Marked as the main version" : "The newest, so the main version until one is marked"}>main</span>}
+                        {i === 0 && <span className="ml-2 text-xs font-normal" style={muted}>latest</span>}</th>
                       <td className="px-2 py-1.5" style={muted}><div className="truncate max-w-[16rem]" title={v.source ?? undefined}>{v.source ?? "Made in the Hub"}</div></td>
                       <td className="px-2 py-1.5" style={muted}><div className="whitespace-nowrap">{fmtDate(v.createdAt)}</div>{v.by && <div className="text-xs truncate max-w-[10rem]">{v.by}</div>}</td>
                       <td className="px-2 py-1.5 text-right">{v.lines}</td><td className="px-2 py-1.5 text-right">{v.staff}</td>
                       <td className="px-4 py-1.5 text-right whitespace-nowrap">
                         <button type="button" className="text-xs underline mr-3" onClick={() => { setOpen(open === v.id ? null : v.id); setComparing(null); }}>{open === v.id ? "Close" : "Open"}</button>
+                        {list?.canEdit && y.versions.length > 1 && (y.mainId !== v.id || y.mainMarked) && (
+                          <button type="button" className="text-xs underline mr-3" onClick={() => void makeMain(v, y.mainId !== v.id)}>{y.mainId === v.id ? "Unmark main" : "Make main"}</button>
+                        )}
                         {list?.canEdit && <button type="button" className="text-xs underline text-red-400" onClick={() => void del(v)}>Delete</button>}
                       </td>
                     </tr>

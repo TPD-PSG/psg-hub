@@ -22,24 +22,26 @@ import { PurchaseTests } from "./ProjectionsIdeas";
 import { ActualsView } from "./ProjectionsActuals";
 import { NewSageCode, SECTION_RANGE } from "./ProjectionsSageCode";
 import { FollowOn, type Follow } from "./ProjectionsFollow";
-import { GroupBSView, GroupPL } from "./ProjectionsGroupAccounts";
+import { GroupBSView, GroupPL, type InterPair, type Relief } from "./ProjectionsGroupAccounts";
 import type { GroupBS, GroupSummary } from "@/lib/projectionsGroupAccounts";
 
 type Every = "week" | "month" | "quarter" | "year";
 type StaffKind = "wages" | "ni" | "pension";
 type RuleData = { amount: number; every: Every; from: number; to: number | null } | { of: number[]; pct: number; exVat: boolean } | { kind: StaffKind; who: "all" | "part"; later: boolean } | null;
 type Line = {
-  id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null;
+  id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null; otherEntityId?: number | null;
   vat: boolean; rule: "typed" | "repeat" | "percent" | "staff"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
 };
 type Quarter = { end: string; due: string; owed: number; week: number | null };
 type Version = {
-  id: number; label: string; source: string | null; createdAt: string; by: string | null; latest: boolean; company: string; entityId: number; yearEnd: string;
+  id: number; label: string; source: string | null; createdAt: string; by: string | null; latest: boolean; main?: boolean; company: string; entityId: number; yearEnd: string;
   settings: { openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number };
   follow?: Follow;
+  groupCompanies?: { id: number; name: string }[];
+  ct?: { switchOn: boolean; owed: number; due: string; typed: boolean; week: number | null };
   parts: { id: number; name: string }[]; weeks: string[]; notes: { label: string; week: number; text: string }[]; lines: Line[];
   grid: {
-    sections: { section: Section; amounts: number[]; total: number }[]; vat: { amounts: number[]; total: number; quarters: Quarter[]; later: number } | null;
+    sections: { section: Section; amounts: number[]; total: number }[]; auto?: { id: number; amounts: number[]; total: number }[]; vat: { amounts: number[]; total: number; quarters: Quarter[]; later: number } | null;
     moneyIn: number[]; moneyOut: number[]; net: number[]; opening: number[]; closing: number[]; lowest: { week: number; amount: number }; yearEnd: number;
   };
   staff: StaffPerson[]; staffPlan: StaffPlanData;
@@ -167,7 +169,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
       <div className="rounded-lg border p-4 space-y-3" style={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-white font-semibold">{v.company} · Year to {fmtDate(v.yearEnd)} · {v.label}{v.latest && <span className="ml-2 text-xs font-normal" style={muted}>latest</span>}</div>
+            <div className="text-white font-semibold">{v.company} · Year to {fmtDate(v.yearEnd)} · {v.label}{v.main && <span className="ml-2 text-xs font-semibold px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(91,141,239,0.2)" }}>main</span>}{v.latest && <span className="ml-2 text-xs font-normal" style={muted}>latest</span>}</div>
             <div className="text-xs mt-1" style={muted}>{v.weeks.length} weeks from w/c {fmtDate(v.weeks[0])}{v.source ? ` · from ${v.source}` : ""} · saved {fmtDate(v.createdAt)}{v.by ? ` by ${v.by}` : ""}. Figures include VAT, as the workbook has them.</div>
           </div>
           <div className="flex gap-2 flex-wrap">
@@ -252,7 +254,8 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
             {SECTIONS.map(sec => {
               const ls = v.lines.filter(l => l.section === sec);
               const total = v.grid.sections.find(x => x.section === sec)!;
-              const vatRow = sec === "tax" && v.grid.vat;
+              const ctLine = sec === "tax" ? v.grid.auto?.find(x => x.id === -1) : undefined;
+              const vatRow = (sec === "tax" && v.grid.vat) || !!ctLine;
               if (!ls.length && !vatRow && !edit) return null;
               return [
                 <tr key={`${sec}-h`}>
@@ -300,7 +303,16 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                     </tr>
                   );
                 }),
-                vatRow ? <VatRow key={`${sec}-vat`} vat={v.grid.vat!} weeks={v.weeks} /> : null,
+                sec === "tax" && v.grid.vat ? <VatRow key={`${sec}-vat`} vat={v.grid.vat} weeks={v.weeks} /> : null,
+                ctLine ? (
+                  <tr key={`${sec}-ct`} className="border-t" style={border}>
+                    <th scope="row" className={`${stickyL} px-3 py-1 text-left font-normal italic whitespace-nowrap`} style={nameBg}>
+                      <span className="text-white">Last year&apos;s corporation tax</span> <span style={muted}>2110 · paid automatically{v.ct ? `, due ${fmtDate(v.ct.due)}` : ""}</span>
+                    </th>
+                    <td className="px-2 py-1 text-right whitespace-nowrap">{whole(ctLine.total)}</td>
+                    {ctLine.amounts.map((n, i) => <td key={i} className="px-1.5 py-1 text-right tabular-nums italic" style={{ color: "#93c5fd" }}>{cell(n)}</td>)}
+                  </tr>
+                ) : null,
                 (ls.length > 0 || vatRow) ? <tr key={`${sec}-t`} className="border-t" style={border}>
                   <th scope="row" className={`${stickyL} px-3 py-1 text-left font-semibold`} style={{ ...nameBg, ...muted }}>Total {SECTION_LABELS[sec].toLowerCase()}</th>
                   <td className="px-2 py-1 text-right font-semibold text-white whitespace-nowrap">{whole(total.total)}</td>
@@ -366,6 +378,7 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
   const [name, setName] = useState(line?.name ?? "");
   const [code, setCode] = useState(line?.nominalCode ?? "");
   const [part, setPart] = useState<number>(line?.part?.id ?? v.entityId);
+  const [other, setOther] = useState<number | null>(line?.otherEntityId ?? null);
   const [vat, setVat] = useState<boolean | null>(line ? line.vat : null);
   const [rule, setRule] = useState<Line["rule"]>(line?.rule ?? "typed");
   const [amount, setAmount] = useState(rd && "amount" in rd ? String(rd.amount) : "");
@@ -395,10 +408,11 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
     const base = `/api/finance/projections/versions/${v.id}/lines`;
     if (!lineId) {
       const r = await send(base, "POST", { section, name, nominalCode: code, partEntityId: part, ...(vat == null ? {} : { vat }) });
+      if (r.ok && other != null) await send(`${base}/${r.data.id}`, "PATCH", { otherEntityId: other });
       if (!r.ok) { setBusy(false); setErr(r.error); return; }
       lineId = Number(r.data.id);
     }
-    const body: Record<string, unknown> = line ? { name, nominalCode: code, partEntityId: part, vat } : {};
+    const body: Record<string, unknown> = line ? { name, nominalCode: code, partEntityId: part, vat, otherEntityId: other } : {};
     if (line?.rule !== rule || rule !== "typed") Object.assign(body, ruleBody());
     if (rule === "typed" && fill.trim() !== "") {
       if (line && line.rule !== "typed") { const r0 = await send(`${base}/${lineId}`, "PATCH", { rule: "typed" }); if (!r0.ok) { setBusy(false); setErr(r0.error); return; } delete body.rule; }
@@ -442,6 +456,14 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
           </label>
         )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-4 h-4" checked={vat ?? section !== "tax"} onChange={e => setVat(e.target.checked)} /> Figures include VAT at 20%</label>
+        {!!v.groupCompanies?.length && (
+          <label className="flex flex-col gap-1 text-xs" style={muted}>Money {section === "income" || section === "other_in" ? "from" : "to"} another company in the group (left out of the whole group&apos;s P&amp;L)
+            <select className={inp} style={inpStyle} value={other ?? ""} onChange={e => setOther(e.target.value === "" ? null : Number(e.target.value))}>
+              <option value="">No: outside the group</option>
+              {v.groupCompanies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+        )}
 
         <fieldset className="space-y-2">
           <legend className="text-xs mb-1" style={muted}>How it&apos;s worked out</legend>
@@ -538,7 +560,7 @@ type Group = {
   yearEnd: string; dates: string[]; net: number[]; closing: number[]; lowest: { week: number; amount: number }; opening: number;
   companies: { entityId: number; name: string; label: string; net: number[]; closing: number[]; opening: number; yearEnd: number; lowest: { week: number; amount: number } }[];
   missing: string[];
-  pl: PL; bs: GroupBS; summary: GroupSummary[]; nominalNames: Record<string, string>;
+  pl: PL; bs: GroupBS; summary: GroupSummary[]; nominalNames: Record<string, string>; inter?: InterPair[]; relief?: Relief;
 };
 
 export function GroupView({ years }: { years: string[] }) {
@@ -582,8 +604,8 @@ export function GroupView({ years }: { years: string[] }) {
               <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Cash at the end</div><div className="text-white text-lg font-semibold">{fmtMoney(g.closing.at(-1) ?? g.opening, { whole: true })}</div></div>
             </div>
             <p className="text-xs" style={muted}>
-              Each company&apos;s newest version: {g.companies.map(c => `${c.name} ${c.label}`).join(" · ") || "none yet"}.
-              {g.missing.length ? ` No projection for this year: ${g.missing.join(", ")}.` : ""} Money between the companies isn&apos;t taken out.
+              Each company&apos;s main version: {g.companies.map(c => `${c.name} ${c.label}`).join(" · ") || "none yet"}.
+              {g.missing.length ? ` No projection for this year: ${g.missing.join(", ")}.` : ""} Lines marked as money between the companies are left out of the group&apos;s P&amp;L sales and costs; the cash is each company&apos;s real cash.
             </p>
           </>
         )}
@@ -596,7 +618,7 @@ export function GroupView({ years }: { years: string[] }) {
           ))}
         </div>
       )}
-      {g && gt === "pl" && g.pl && <GroupPL pl={g.pl} summary={g.summary} names={g.nominalNames} />}
+      {g && gt === "pl" && g.pl && <GroupPL pl={g.pl} summary={g.summary} names={g.nominalNames} inter={g.inter} relief={g.relief} />}
       {g && gt === "bs" && g.bs && <GroupBSView bs={g.bs} summary={g.summary} />}
       {g && gt === "cash" && g.dates.length > 0 && (
         <div className="rounded-lg border overflow-auto max-h-[75vh]" style={card}>

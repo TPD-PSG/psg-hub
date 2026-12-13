@@ -15,7 +15,7 @@ async function loadRaw(id: number) {
   const v = await prisma.projectionVersion.findUnique({
     where: { id },
     include: {
-      projection: { select: { id: true, entityId: true, yearEnd: true, vatStagger: true, startBalances: true, startSource: true, associated: true, staffRates: true, eaClaim: true, sageActuals: true, entity: { select: { name: true } } } },
+      projection: { select: { id: true, entityId: true, yearEnd: true, vatStagger: true, startBalances: true, startSource: true, associated: true, staffRates: true, eaClaim: true, sageActuals: true, mainVersionId: true, ctAuto: true, lossesBrought: true, alertDrift: true, entity: { select: { name: true } } } },
       createdBy: { select: { name: true } },
       lines: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], include: { part: { select: { id: true, name: true, shortName: true } } } },
       staff: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
@@ -39,7 +39,7 @@ export type LoadedVersion = NonNullable<Awaited<ReturnType<typeof loadRaw>>> & {
 };
 
 /** A version with everything worked out from. A year that follows on from the year before takes that year's
- *  newest version's year-end cash, VAT owed and balance sheet as its start (each time, so it keeps up). */
+ *  main version's year-end cash, VAT owed and balance sheet as its start (each time, so it keeps up). */
 export async function loadVersion(id: number, depth = 0): Promise<LoadedVersion | null> {
   const v = await loadRaw(id);
   if (!v) return null;
@@ -47,13 +47,13 @@ export async function loadVersion(id: number, depth = 0): Promise<LoadedVersion 
   const before = depth < 6 ? await yearBefore(v.projection) : null;
   const pv = before ? await loadVersion(before.versionId, depth + 1) : null;
   if (!before || !pv) return { ...v, followsOn: null, followMissing: true };
-  const { bs } = await accountsOf(pv);
+  const { bs, pl } = await accountsOf(pv);
   const end = Object.fromEntries(bs.rows.map(r => [r.group, r.end]));
   const start = Object.fromEntries(TYPED_GROUPS.map(g => [g, end[g] ?? 0]));
   const vat = end.vat ?? 0;
   return {
     ...v, openingBalance: bs.cash.end, openingVat: vat,
-    projection: { ...v.projection, startBalances: JSON.stringify(start) },
+    projection: { ...v.projection, startBalances: JSON.stringify(start), lossesBrought: pl.all.ct?.lossOut ?? 0 },
     followsOn: { ...before, cash: bs.cash.end, vat }, followMissing: false,
   };
 }
@@ -77,6 +77,23 @@ export function staffRowsOf(v: Pick<LoadedVersion, "staff" | "staffCompanyOf" | 
 export const staffCalcOf = (v: Pick<LoadedVersion, "staff" | "staffCompanyOf" | "projection">) =>
   staffCalc(staffRowsOf(v), ratesOf(v.projection.staffRates), v.projection.eaClaim);
 
+/** Last year's corporation tax owed, paid automatically 9 months and a day after last year end (13 Dec 2026):
+ *  when the year's switch is on, there's tax owed at the start, and no line on 2110 is typed. */
+export const CT_LINE_ID = -1;
+export function ctPayment(v: LoadedVersion, dates: string[]) {
+  const owed = startOf(v).ct ?? 0;
+  const ye = v.projection.yearEnd;
+  const due = new Date(Date.UTC(ye.getUTCFullYear() - 1, ye.getUTCMonth() + 9, ye.getUTCDate() + 1)).toISOString().slice(0, 10);
+  const typed = v.lines.some(l => l.nominalCode === "2110");
+  const on = v.projection.ctAuto && owed > 0 && !typed;
+  const week = dates.findIndex(d => { const end = new Date(new Date(`${d}T00:00:00Z`).getTime() + 7 * 86400e3).toISOString().slice(0, 10); return d <= due && due < end; });
+  const line: CashLine | null = on && week >= 0
+    ? { id: CT_LINE_ID, section: "tax", dir: "out", nominalCode: "2110", vat: false, rule: "typed", ruleData: null, amounts: dates.map((_, i) => (i === week ? Math.round(owed * 100) / 100 : 0)) }
+    : null;
+  return { switchOn: v.projection.ctAuto, owed, due, typed, week: week >= 0 ? week : null, line };
+}
+const autoLines = (v: LoadedVersion, dates: string[]) => { const c = ctPayment(v, dates).line; return c ? [c] : []; };
+
 export function gridOf(v: LoadedVersion, calc = staffCalcOf(v), extra: CashLine[] = []) {
   const s = settingsOf(v);
   const dates = weekDates(s.firstWeek, s.weeks);
@@ -85,7 +102,7 @@ export function gridOf(v: LoadedVersion, calc = staffCalcOf(v), extra: CashLine[
   const entityOf = new Map(v.staff.map(p => [p.id, p.entityId ?? own]));
   const staff: StaffWeeks = (line, rule) =>
     staffWeekly(calc, rule, dates, yearEnd, p => rule.who === "all" || entityOf.get(p.id) === (line.partEntityId ?? own));
-  return cashGrid(s, [...cashLinesOf(v), ...extra], staff);
+  return cashGrid(s, [...cashLinesOf(v), ...autoLines(v, dates), ...extra], staff);
 }
 
 // ── stage 6 (13 Dec 2026): purchase tests ──
@@ -137,16 +154,21 @@ export async function accountsOf(v: LoadedVersion, grid = gridOf(v)) {
   const pick = (a: number[]) => inYear.map(i => a[i] ?? 0);
   const lastIn = inYear.at(-1);
   const amounts = new Map(grid.lines.map(l => [l.id, l]));
-  const lines: PLLine[] = v.lines.map(l => ({
-    id: l.id, section: l.section as Section, dir: l.dir === "in" ? "in" : "out", nominalCode: l.nominalCode, vat: l.vat,
-    partEntityId: l.partEntityId, amounts: pick(amounts.get(l.id)?.amounts ?? []), replaced: amounts.get(l.id)?.replaced ?? false,
-  }));
+  const lines: PLLine[] = [
+    ...v.lines.map(l => ({
+      id: l.id, section: l.section as Section, dir: l.dir === "in" ? "in" as const : "out" as const, nominalCode: l.nominalCode, vat: l.vat,
+      partEntityId: l.partEntityId, amounts: pick(amounts.get(l.id)?.amounts ?? []), replaced: amounts.get(l.id)?.replaced ?? false,
+    })),
+    // worked-out lines (last year's corporation tax) count too
+    ...autoLines(v, grid.dates).map(l => ({ id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, vat: l.vat, partEntityId: null, amounts: pick(amounts.get(l.id)?.amounts ?? l.amounts), replaced: false })),
+  ];
   const s: PLSettings = {
     dates: inYear.map(i => grid.dates[i]), yearEnd, entityId: v.projection.entityId,
     openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked,
     vatPaid: grid.vat ? Math.round(pick(grid.vat.amounts).reduce((x, y) => x + y, 0) * 100) / 100 : 0,
     closingCash: lastIn == null ? v.openingBalance : grid.closing[lastIn],
     start: startOf(v), yearEndTyped: yearEndTypedOf(v), depYears: v.depYears, depOpening: v.depOpening, aia: v.aia, associated,
+    lossIn: v.projection.lossesBrought,
   };
   const all = profitAndLoss(lines, s);
   const parts = companies.find(c => c.id === v.projection.entityId)?.parts ?? [];
@@ -154,6 +176,6 @@ export async function accountsOf(v: LoadedVersion, grid = gridOf(v)) {
   return {
     pl: { all, parts: byPart }, bs: balanceSheet(lines, s, all),
     yearWeeks: { count: inYear.length, left: grid.dates.length - inYear.length, lastWeek: lastIn == null ? null : grid.dates[lastIn] },
-    plSettings: { start: s.start, startSource: v.projection.startSource, associated, associatedDefault, associatedTyped: v.projection.associated != null, yearEndTyped: s.yearEndTyped, depYears: v.depYears, depOpening: v.depOpening, aia: v.aia },
+    plSettings: { start: s.start, startSource: v.projection.startSource, associated, associatedDefault, associatedTyped: v.projection.associated != null, yearEndTyped: s.yearEndTyped, depYears: v.depYears, depOpening: v.depOpening, aia: v.aia, ctAuto: v.projection.ctAuto, lossesBrought: v.projection.lossesBrought },
   };
 }

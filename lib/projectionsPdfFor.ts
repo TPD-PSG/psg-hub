@@ -76,10 +76,12 @@ export async function projectionPdf(v: LoadedVersion, opts: { compare?: number |
     for (const sec of SECTIONS) {
       const ls = v.lines.filter(l => l.section === sec && !byLine.get(l.id)?.replaced);
       const t = grid.sections.find(x => x.section === sec)!;
-      if (!ls.length && !(sec === "tax" && grid.vat)) continue;
+      const ctAuto = sec === "tax" ? byLine.get(-1) : undefined;
+      if (!ls.length && !(sec === "tax" && grid.vat) && !ctAuto) continue;
       rows.push({ cells: [SECTION_LABELS[sec]], heading: true });
       for (const l of ls) rows.push({ cells: [`${l.nominalCode} ${l.name}`, ...pick(byLine.get(l.id)!.amounts)] });
       if (sec === "tax" && grid.vat) rows.push({ cells: ["2202 VAT, worked out", ...pick(grid.vat.amounts)] });
+      if (ctAuto) rows.push({ cells: ["2110 Last year's corporation tax", ...pick(ctAuto.amounts)] });
       rows.push({ cells: [`Total ${SECTION_LABELS[sec].toLowerCase()}`, ...pick(t.amounts)], bold: true, rule: true });
     }
     rows.push({ cells: ["Money in", ...pick(grid.moneyIn)], bold: true, rule: true });

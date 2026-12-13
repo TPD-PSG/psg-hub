@@ -18,5 +18,5 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const v = id ? await loadVersion(id) : null;
   if (!v) return NextResponse.json({ error: "That version isn't there any more" }, { status: 404 });
   const grid = gridOf(v);
-  return NextResponse.json({ ...await actualsFor(v, grid), sage: await sageFor(v, grid) });
+  return NextResponse.json({ ...await actualsFor(v, grid), sage: await sageFor(v, grid), alertDrift: v.projection.alertDrift, warnBelow: v.warnBelow });
 }

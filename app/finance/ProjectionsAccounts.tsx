@@ -13,7 +13,7 @@ type PLSection = { key: "sales" | "cos" | "overheads"; rows: PLRow[]; months: nu
 export type PL = {
   sections: PLSection[]; gross: number[]; grossTotal: number; net: number[]; netTotal: number;
   extras: { code: string; label: string; section: PLSection["key"]; months: number[]; total: number }[];
-  ct: { taxable: number; tax: number; associated: number } | null; afterTax: number | null;
+  ct: { taxable: number; tax: number; associated: number; lossIn: number; lossUsed: number; lossOut: number } | null; afterTax: number | null;
 };
 export type BS = {
   rows: { group: Group; start: number; end: number; typed?: boolean }[]; cash: { start: number; end: number };
@@ -23,6 +23,7 @@ export type BS = {
 export type PLSettings = {
   start: Partial<Record<Group, number>>; startSource: string | null; associated: number; associatedDefault: number; associatedTyped: boolean;
   yearEndTyped: { stock: number | null; debtors: number | null; creditors: number | null }; depYears: number; depOpening: number; aia: boolean;
+  ctAuto?: boolean; lossesBrought?: number;
 };
 type V = {
   id: number; canEdit: boolean; parts: { id: number; name: string }[]; lines: { id: number; name: string }[];
@@ -125,7 +126,9 @@ export function PLView({ v }: { v: V }) {
       {pl.ct && (
         <p className="text-xs" style={muted}>
           Corporation tax is an estimate: on taxable profit of {whole(pl.ct.taxable)} (the profit, with depreciation added back{v.plSettings.aia ? " and purchases taken off in full under the Annual Investment Allowance" : ""}), at 19% to 25% with marginal relief,
-          the limits shared with {pl.ct.associated} associated {pl.ct.associated === 1 ? "company" : "companies"}. Losses aren&apos;t carried. Check it with the accountant. Change these on the Balance sheet tab.
+          the limits shared with {pl.ct.associated} associated {pl.ct.associated === 1 ? "company" : "companies"}.
+          {pl.ct.lossIn > 0 ? ` Losses brought forward: ${whole(pl.ct.lossIn)}, of which ${whole(pl.ct.lossUsed)} comes off this year's profit.` : ""}
+          {pl.ct.lossOut > 0 ? ` Losses carried to next year: ${whole(pl.ct.lossOut)}.` : ""} Check it with the accountant. Change these on the Balance sheet tab.
         </p>
       )}
       {part !== "all" && <p className="text-xs" style={muted}>A part of the company shows its own lines (and depreciation on its own purchases). Tax and changes in stock, debtors and creditors are only worked out for the whole company.</p>}
@@ -248,6 +251,13 @@ export function BSView({ v, onChanged }: { v: V; onChanged: () => Promise<void> 
             <p className="text-xs" style={muted}>Cars don&apos;t get the allowance; untick it if most of the purchases are cars.</p>
             <Num label={`Associated companies (for the corporation tax limits; blank = ${s.associatedDefault}, the other companies in the Hub)`} value={s.associatedTyped ? s.associated : null} disabled={!edit} width="w-24" placeholder={String(s.associatedDefault)}
               onSave={n => void save({ associated: n })} />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!edit} checked={s.ctAuto !== false} onChange={e => void save({ ctAuto: e.target.checked })} /> Pay last year&apos;s corporation tax automatically</label>
+            <p className="text-xs" style={muted}>
+              Corporation tax owed at the start ({fmtMoney(s.start.ct ?? 0, { whole: true })}) goes out 9 months and a day after last year end, as a line on the Weekly cash.
+              It&apos;s left off if a line on 2110 is typed, so it&apos;s never paid twice.
+            </p>
+            <Num label={v.follow?.on ? "Trading losses brought forward (from the year before)" : "Trading losses brought forward"} value={s.lossesBrought ?? 0} disabled={!edit || !!v.follow?.on} width="w-full"
+              onSave={n => void save({ lossesBrought: n ?? 0 })} />
           </div>
           {err && <p className="text-sm text-red-400" role="alert">{err}</p>}
         </div>

@@ -15,15 +15,22 @@ import {
  *  start are the previous year's newest version's year-end figures, worked out each time it's opened. */
 export const FOLLOW = "The year before";
 export type YearBefore = { projectionId: number; yearEnd: string; versionId: number; number: number; label: string };
-/** The same company's previous year (a year end 300 to 430 days earlier) and its newest version, if it has one. */
+/** A year's main version: the one marked main, or else the newest. versions newest first. */
+export function pickMain<T extends { id: number }>(p: { mainVersionId: number | null; versions: T[] }): T | undefined {
+  return p.versions.find(v => v.id === p.mainVersionId) ?? p.versions[0];
+}
+/** The versions to select for pickMain (all, newest first; only what's needed to name them). */
+export const MAIN_SELECT = { mainVersionId: true, versions: { orderBy: { number: "desc" as const }, select: { id: true, number: true, label: true } } };
+
+/** The same company's previous year (a year end 300 to 430 days earlier) and its main version, if it has one. */
 export async function yearBefore(p: { entityId: number; yearEnd: Date }): Promise<YearBefore | null> {
   const DAY = 86400e3;
   const prev = await prisma.projection.findFirst({
     where: { entityId: p.entityId, yearEnd: { gte: new Date(p.yearEnd.getTime() - 430 * DAY), lte: new Date(p.yearEnd.getTime() - 300 * DAY) } },
     orderBy: { yearEnd: "desc" },
-    select: { id: true, yearEnd: true, versions: { orderBy: { number: "desc" }, take: 1, select: { id: true, number: true, label: true } } },
+    select: { id: true, yearEnd: true, ...MAIN_SELECT },
   });
-  const top = prev?.versions[0];
+  const top = prev ? pickMain(prev) : undefined;
   return prev && top ? { projectionId: prev.id, yearEnd: prev.yearEnd.toISOString().slice(0, 10), versionId: top.id, number: top.number, label: top.label } : null;
 }
 

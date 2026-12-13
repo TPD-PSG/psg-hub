@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { nominalList } from "@/lib/nominalCodes";
 import { FOLLOW, projectionCompanies, yearBefore } from "@/lib/projectionsData";
-import { accountsOf, gridOf, loadVersion, parseArr, ruleOf, staffCalcOf } from "@/lib/projectionsVersion";
+import { accountsOf, gridOf, loadVersion, parseArr, ruleOf, staffCalcOf, ctPayment } from "@/lib/projectionsVersion";
 import { TYPED_GROUPS } from "@/lib/projectionsPL";
 import { guessStaffLines, ratesOf } from "@/lib/projectionsStaff";
 
@@ -44,23 +44,25 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const can = v.followsOn ? null : await yearBefore(v.projection);
   const byLine = new Map(grid.lines.map(l => [l.id, l]));
   return NextResponse.json({
-    id: v.id, label: v.label, number: v.number, source: v.source, createdAt: v.createdAt.toISOString(), by: v.createdBy?.name ?? null, latest: newest?.id === v.id,
+    id: v.id, label: v.label, number: v.number, source: v.source, createdAt: v.createdAt.toISOString(), by: v.createdBy?.name ?? null, latest: newest?.id === v.id, main: (v.projection.mainVersionId != null && (await prisma.projectionVersion.count({ where: { id: v.projection.mainVersionId, projectionId: v.projectionId } })) > 0 ? v.projection.mainVersionId : newest?.id) === v.id,
     company: v.projection.entity.name, entityId: v.projection.entityId, yearEnd: v.projection.yearEnd.toISOString().slice(0, 10),
     settings: { openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked, vatStagger: v.projection.vatStagger },
     follow: { on: v.followsOn, missing: v.followMissing, can },
     parts: companies.find(c => c.id === v.projection.entityId)?.parts ?? [],
+    ct: (() => { const c = ctPayment(v, grid.dates); return { switchOn: c.switchOn, owed: c.owed, due: c.due, typed: c.typed, week: c.week }; })(),
+    groupCompanies: companies.filter(c => c.id !== v.projection.entityId).map(c => ({ id: c.id, name: c.label })),
     weeks: grid.dates,
     notes: parseArr(v.weekNotes, []),
     lines: v.lines.map(l => {
       const g = byLine.get(l.id)!;
       const r = ruleOf(l);
       return {
-        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
+        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, otherEntityId: l.otherEntityId, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
         part: l.part ? { id: l.part.id, name: l.part.shortName || l.part.name } : null, vat: l.vat,
         rule: r.rule, ruleData: r.data, amounts: g.amounts, total: g.total, replaced: g.replaced,
       };
     }),
-    grid: { sections: grid.sections, vat: grid.vat, moneyIn: grid.moneyIn, moneyOut: grid.moneyOut, net: grid.net, opening: grid.opening, closing: grid.closing, lowest: grid.lowest, yearEnd: grid.yearEnd },
+    grid: { sections: grid.sections, vat: grid.vat, auto: grid.lines.filter(l => l.id < 0 && l.id > -10), moneyIn: grid.moneyIn, moneyOut: grid.moneyOut, net: grid.net, opening: grid.opening, closing: grid.closing, lowest: grid.lowest, yearEnd: grid.yearEnd },
     pl: accounts.pl, bs: accounts.bs, plSettings: accounts.plSettings, yearWeeks: accounts.yearWeeks, nominalNames: Object.fromEntries(names),
     seeSalaries: who.seeSalaries, canEdit: who.canEdit,
     staff: v.staff.map(s => {
@@ -88,6 +90,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const v = id ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true, projectionId: true, yearEndTyped: true, projection: { select: { startSource: true, entityId: true, yearEnd: true } } } }) : null;
   if (!v) return gone();
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  // the year's main version (13 Dec 2026)
+  if (typeof b.makeMain === "boolean") {
+    await prisma.projection.update({ where: { id: v.projectionId }, data: { mainVersionId: b.makeMain ? v.id : null } });
+    return NextResponse.json({ ok: true });
+  }
   // following on from the year before
   if (b.followOn === true) {
     if (!(await yearBefore(v.projection))) return NextResponse.json({ error: "There's no earlier year for this company to follow on from: import or start that year first" }, { status: 400 });
@@ -108,7 +115,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (v.projection.startSource === FOLLOW && (b.openingBalance !== undefined || b.openingVat !== undefined || b.startBalances !== undefined))
     return NextResponse.json({ error: "This year follows on from the year before, so its starting figures come from there. Choose \"Type my own\" first to change them." }, { status: 400 });
   const data: { label?: string; openingBalance?: number; openingVat?: number; vatWorked?: boolean; depYears?: number; depOpening?: number; aia?: boolean; yearEndTyped?: string; warnBelow?: number } = {};
-  const proj: { vatStagger?: number; associated?: number | null; startBalances?: string; startSource?: string; staffRates?: string; eaClaim?: boolean } = {};
+  const proj: { vatStagger?: number; associated?: number | null; startBalances?: string; startSource?: string; staffRates?: string; eaClaim?: boolean; ctAuto?: boolean; lossesBrought?: number; alertDrift?: number } = {};
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   const money = (x: unknown) => { const n = Number(x); return x !== null && x !== "" && Number.isFinite(n) && Math.abs(n) <= 1e10 ? Math.round(n * 100) / 100 : null; };
   if (b.label !== undefined) {
@@ -156,6 +163,19 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       had[k] = n;
     }
     data.yearEndTyped = JSON.stringify(had);
+  }
+  // 13 Dec 2026: pay last year's corporation tax automatically; trading losses brought forward
+  if (b.ctAuto !== undefined) proj.ctAuto = b.ctAuto === true;
+  if (b.alertDrift !== undefined) {
+    const n = money(b.alertDrift ?? 0);
+    if (n == null || n < 0) return bad("Give the alert level as a figure of £0 or more (0 turns it off)");
+    proj.alertDrift = n;
+  }
+  if (b.lossesBrought !== undefined) {
+    if (v.projection.startSource === FOLLOW) return bad("This year follows on from the year before, so its losses brought forward come from there");
+    const n = money(b.lossesBrought ?? 0);
+    if (n == null || n < 0) return bad("Give the losses brought forward as a figure of £0 or more");
+    proj.lossesBrought = n;
   }
   if (b.associated !== undefined) {
     if (b.associated === null || b.associated === "") proj.associated = null;
@@ -205,6 +225,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
   const v = id ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true, projectionId: true } }) : null;
   if (!v) return gone();
   await prisma.projectionVersion.delete({ where: { id: v.id } });
+  await prisma.projection.updateMany({ where: { id: v.projectionId, mainVersionId: v.id }, data: { mainVersionId: null } });
   if (!(await prisma.projectionVersion.count({ where: { projectionId: v.projectionId } }))) await prisma.projection.delete({ where: { id: v.projectionId } });
   return NextResponse.json({ ok: true });
 }

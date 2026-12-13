@@ -15,7 +15,7 @@ export async function GET() {
     prisma.projection.findMany({
       orderBy: [{ yearEnd: "asc" }],
       select: {
-        id: true, entityId: true, yearEnd: true,
+        id: true, entityId: true, yearEnd: true, mainVersionId: true,
         versions: { orderBy: { number: "desc" }, select: { id: true, number: true, label: true, source: true, createdAt: true, createdBy: { select: { name: true } }, _count: { select: { lines: true, staff: true } } } },
       },
     }),
@@ -24,6 +24,8 @@ export async function GET() {
     companies, canEdit: who.canEdit, seeSalaries: who.seeSalaries,
     projections: projections.map(p => ({
       id: p.id, entityId: p.entityId, yearEnd: p.yearEnd.toISOString().slice(0, 10),
+      // 13 Dec 2026: the main version (marked, or else the newest)
+      mainId: (p.versions.find(v => v.id === p.mainVersionId) ?? p.versions[0])?.id ?? null, mainMarked: p.versions.some(v => v.id === p.mainVersionId),
       versions: p.versions.map(v => ({ id: v.id, number: v.number, label: v.label, source: v.source, createdAt: v.createdAt.toISOString(), by: v.createdBy?.name ?? null, lines: v._count.lines, staff: v._count.staff })),
     })),
   });

@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     // lines one by one so a percentage line can point at its new copies
     const map = new Map<number, number>();
     for (const l of v.lines) {
-      const n = await tx.projectionLine.create({ data: { versionId: nv.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, name: l.name, partEntityId: l.partEntityId, rule: l.rule, ruleData: l.ruleData, vat: l.vat, amounts: l.amounts, sortOrder: l.sortOrder, hubSource: l.hubSource } });
+      const n = await tx.projectionLine.create({ data: { versionId: nv.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, name: l.name, partEntityId: l.partEntityId, otherEntityId: l.otherEntityId, rule: l.rule, ruleData: l.ruleData, vat: l.vat, amounts: l.amounts, sortOrder: l.sortOrder, hubSource: l.hubSource } });
       map.set(l.id, n.id);
     }
     for (const l of v.lines) {

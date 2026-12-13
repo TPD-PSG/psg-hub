@@ -1,5 +1,12 @@
 [
  {
+  "key": "pm-fee-add-show",
+  "shippedAt": "2026-12-16T22:30:00Z",
+  "area": "business",
+  "title": "Production Management: + Add a show's fee",
+  "summary": "Finance › Production Management now has a + Add a show's fee button. Choose any show that doesn't have a PM fee yet and its fee editor opens straight away, so you don't have to go to the show's Budget tab first. Once saved, the show appears on the list."
+ },
+ {
   "key": "projections-reviews-rollin-whatif-signoff",
   "shippedAt": "2026-12-13T19:00:00Z",
   "area": "business",

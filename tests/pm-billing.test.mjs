@@ -78,6 +78,7 @@ export default () => run("pm-billing", async ({ db, users, login, results }) => 
     ok((await db.feeStage.findFirst({ where: { productionId: pid, label: "Fit-up" } })).dueDate.toISOString().startsWith("2099-03-08"), "when the fit-up moves, its stage's date follows");
 
     let list = await json(await a("/api/finance/pm-billing"));
+    ok(!list.others?.some(o => o.id === pid) && Array.isArray(list.others), "+ Add a show's fee lists the shows without one, not this one");
     let show = list.shows?.find(s => s.id === pid);
     ok(show && show.toInvoice === 3 && show.months.length === 1 && show.months[0].amount === 2250, "Production Management lists the stages to invoice and October's retainer (3 weeks, dark week left off)");
     ok((await m("/api/finance/pm-billing")).status === 403, "it's Finance only");

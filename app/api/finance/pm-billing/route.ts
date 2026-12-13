@@ -17,7 +17,14 @@ export async function GET() {
   // Dates follow the productions (a key date may have moved since)
   const ids = await prisma.feeStage.findMany({ where: { milestone: { not: null }, production: { archived: false } }, select: { productionId: true }, distinct: ["productionId"] });
   for (const { productionId } of ids) await syncFeeStageDates(productionId);
-  return NextResponse.json({ shows: await pmBillingList({ entityIds: who.limit }), viewOnly: who.viewOnly });
+  const shows = await pmBillingList({ entityIds: who.limit });
+  // + Add a show's fee (13 Dec 2026): the other live shows, to pick from
+  const listed = new Set(shows.map(s => s.id));
+  const others = (await prisma.production.findMany({
+    where: { archived: false, ...(who.limit ? { entityId: { in: who.limit } } : {}) },
+    select: { id: true, name: true }, orderBy: { name: "asc" },
+  })).filter(p => !listed.has(p.id));
+  return NextResponse.json({ shows, others, viewOnly: who.viewOnly });
 }
 
 export async function POST(req: Request) {

@@ -26,7 +26,7 @@ const isPaid = (s: Stage) => !!s.paidAt || s.invoice?.status === "paid";
 const isInvoiced = (s: Stage) => !isPaid(s) && (!!s.invoicedAt || (!!s.invoice && s.invoice.status !== "draft"));
 const whenText = (s: Stage) => !s.milestoneLabel ? "On a date" : s.offsetDays ? `${Math.abs(s.offsetDays)} days ${s.offsetDays < 0 ? "before" : "after"} ${s.milestoneLabel.toLowerCase()}` : `On ${s.milestoneLabel.toLowerCase()}`;
 
-export default function PmFeePanel({ productionId, onSaved }: { productionId: number; startDate?: string | null; onSaved?: () => void }) {
+export default function PmFeePanel({ productionId, onSaved, startEditing }: { productionId: number; startDate?: string | null; onSaved?: () => void; startEditing?: boolean }) {
   const [fee, setFee] = useState<Fee | null>(null);
   const [failed, setFailed] = useState(false);
   const [edit, setEdit] = useState<{ pmFee: string; retainer: string; rows: Row[] } | null>(null);
@@ -38,9 +38,13 @@ export default function PmFeePanel({ productionId, onSaved }: { productionId: nu
   useEffect(() => {
     fetch(`/api/productions/${productionId}/fee`)
       .then(r => (r.ok ? r.json() : Promise.reject()))
-      .then(setFee)
+      .then((f: Fee) => {
+        setFee(f);
+        // Opened from + Add a show's fee: straight into the editor
+        if (startEditing && f.canEdit) setEdit({ pmFee: f.pmFee != null ? String(f.pmFee) : "", retainer: f.retainerWeekly != null ? String(f.retainerWeekly) : "", rows: [] });
+      })
       .catch(() => setFailed(true));
-  }, [productionId]);
+  }, [productionId, startEditing]);
 
   if (failed || !fee) return null; // not staff, or no budget access: the panel just isn't shown
 

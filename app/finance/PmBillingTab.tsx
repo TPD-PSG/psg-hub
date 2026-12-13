@@ -25,7 +25,8 @@ const gbp = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", c
 const invText = (i: Inv) => (!i ? "" : i.status === "paid" ? `Paid · ${i.number ?? ""}` : i.number ? `Invoiced · ${i.number}` : "Draft invoice");
 
 export default function PmBillingTab() {
-  const [d, setD] = useState<{ shows: Show[]; viewOnly: boolean } | null>(null);
+  const [d, setD] = useState<{ shows: Show[]; others: { id: number; name: string }[]; viewOnly: boolean } | null>(null);
+  const [adding, setAdding] = useState<number | "pick" | null>(null);
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
@@ -131,6 +132,29 @@ export default function PmBillingTab() {
       <p className="text-sm max-w-3xl" style={muted}>
         Production management fees and retainers to invoice. Set a show&apos;s fee up from its contract: one payment or several, each payable on a milestone (fit-up, first preview, opening…) so its date follows the show, plus a weekly retainer if it has one. <b className="text-white">Make the invoices</b> makes a draft sales invoice for each stage, due on its date; a retainer is one invoice a month, a line per playing week (weeks with no performances aren&apos;t charged unless you tick them). Finish and send the drafts from <b className="text-white">Sales invoices</b>; invoiced and paid then show here and on the show.
       </p>
+      {edit && (
+        <div className="space-y-3">
+          {adding === null && d.others.length > 0 && (
+            <button type="button" onClick={() => setAdding("pick")} className="px-3 py-1.5 rounded text-sm font-medium text-white" style={{ backgroundColor: "var(--psg-blue)" }}>+ Add a show&apos;s fee</button>
+          )}
+          {adding !== null && (
+            <div className="rounded-lg border p-4 space-y-3" style={card}>
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label htmlFor="pm-add-show" className="block text-xs mb-1" style={muted}>Show</label>
+                  <select id="pm-add-show" className="rounded px-2 py-1.5 text-sm text-white border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)", minWidth: "16rem" }}
+                    value={adding === "pick" ? "" : String(adding)} onChange={e => setAdding(e.target.value ? Number(e.target.value) : "pick")}>
+                    <option value="">Choose a show…</option>
+                    {d.others.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </div>
+                <button type="button" onClick={() => setAdding(null)} className="text-xs" style={muted}>Cancel</button>
+              </div>
+              {typeof adding === "number" && <PmFeePanel key={adding} productionId={adding} startEditing onSaved={() => { setAdding(null); reload(); }} />}
+            </div>
+          )}
+        </div>
+      )}
       {!waiting.length && <p className="text-sm" style={muted}>Nothing to invoice right now.</p>}
       {waiting.map(showCard)}
       {rest.length > 0 && (

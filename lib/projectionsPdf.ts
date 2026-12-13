@@ -2,13 +2,16 @@
 // the balance sheet and the weekly cash grid (13 weeks a page). Pay in the staff plan is never in it.
 import jsPDF from "jspdf";
 import { pdfSafe } from "@/lib/exports";
+import { PSG_BRAND, type PdfBrand } from "@/lib/projectionsBrandCore";
 
 export type PdfRow = { cells: (string | number | null)[]; bold?: boolean; heading?: boolean; rule?: boolean };
 export type PdfTable = { title: string; note?: string; head: string[]; widths: number[]; rows: PdfRow[]; width?: number }; // width in mm (default: the page)
 /** title / kind / contents (13 Dec 2026, quarterly reviews): the first page's heading, the header's kind and the contents line. */
-export type ProjectionPdfData = { company: string; year: string; version: string; saved: string; summary: [string, string][]; tables: PdfTable[]; title?: string; kind?: string; contents?: string };
+/** brand (14 Dec 2026): the company's look — a coloured band with its logo on each page, headings and table
+ *  heads in its colours (lib/projectionsBrand.ts picks it); without one, PSG's colours and no logo. */
+export type ProjectionPdfData = { company: string; year: string; version: string; saved: string; summary: [string, string][]; tables: PdfTable[]; title?: string; kind?: string; contents?: string; brand?: PdfBrand };
 
-const W = 297, H = 210, L = 10, R = W - 10, TOP = 22, BOTTOM = H - 12;
+const W = 297, H = 210, L = 10, R = W - 10, BAND = 16, TOP = 30, BOTTOM = H - 13;
 const money = (n: number) => {
   const r = Math.round(n);
   if (r === 0) return "–";
@@ -19,19 +22,35 @@ const money = (n: number) => {
 export function buildProjectionPdf(d: ProjectionPdfData): jsPDF {
   const doc = pdfSafe(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }));
   const font = (bold: boolean, size: number) => { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); };
+  const b = d.brand ?? { ...PSG_BRAND, logo: null };
   const ink = () => doc.setTextColor(20, 20, 25);
   const grey = () => doc.setTextColor(100, 100, 110);
+  const brandInk = () => doc.setTextColor(...b.ink);
+  // the band: the logo on a white ground at the left, what this is beside it, when at the right
+  let textX = L;
+  let drawLogo = () => {};
+  if (b.logo) {
+    const lh = 10, lw = Math.min(30, lh * (b.logo.w / b.logo.h)), h2 = lw / (b.logo.w / b.logo.h);
+    textX = L + lw + 7;
+    drawLogo = () => {
+      doc.setFillColor(255, 255, 255); doc.roundedRect(L - 1.5, (BAND - h2) / 2 - 1.5, lw + 3, h2 + 3, 1.2, 1.2, "F");
+      doc.addImage(b.logo!.dataUrl, /^data:image\/jpe?g/i.test(b.logo!.dataUrl) ? "JPEG" : "PNG", L, (BAND - h2) / 2, lw, h2, "brand-logo", "FAST");
+    };
+  }
   const header = () => {
-    ink(); font(true, 9); doc.text(`${d.company} · ${d.year} · ${d.version}`, L, 10);
-    grey(); font(false, 7.5); doc.text(`${d.kind ?? "Projection, saved"} ${d.saved} · figures in £, brackets are negative`, R, 10, { align: "right" });
-    doc.setDrawColor(180, 180, 190); doc.setLineWidth(0.2); doc.line(L, 12.5, R, 12.5);
+    doc.setFillColor(...b.band); doc.rect(0, 0, W, BAND, "F");
+    doc.setFillColor(...b.rule); doc.rect(0, BAND, W, 1.2, "F");
+    drawLogo();
+    doc.setTextColor(...b.bandInk); font(true, 10); doc.text(`${d.company} · ${d.year} · ${d.version}`, textX, BAND / 2 + 1.5);
+    font(false, 7.5); doc.text(`${d.kind ?? "Projection, saved"} ${d.saved} · figures in £, brackets are negative`, R, BAND / 2 + 1.5, { align: "right" });
   };
 
   // first page: the summary
   header();
-  ink(); font(true, 16); doc.text(`${d.company}: ${d.title ?? "projection"}`, L, 26);
-  font(false, 10); grey(); doc.text(`${d.year} · ${d.version}`, L, 32);
-  let y = 44;
+  brandInk(); font(true, 18); doc.text(`${d.company}: ${d.title ?? "projection"}`, L, 32);
+  font(false, 10); grey(); doc.text(`${d.year} · ${d.version}`, L, 38);
+  doc.setFillColor(...b.rule); doc.rect(L, 42, 24, 0.9, "F");
+  let y = 52;
   for (const [k, v] of d.summary) { font(false, 10); grey(); doc.text(k, L, y); ink(); font(true, 10); doc.text(v, L + 95, y); y += 7; }
   grey(); font(false, 8);
   doc.text(d.contents ?? "Contents: cash by month · P&L · balance sheet · weekly cash · actual so far · purchase tests · compared with the version before. Cash includes VAT where the line does; the P&L is without VAT, counted when paid.", L, y + 6);
@@ -45,19 +64,21 @@ export function buildProjectionPdf(d: ProjectionPdfData): jsPDF {
     const colR = (i: number) => xs[i] + t.widths[i] * scale - 1;
     const drawHead = () => {
       doc.addPage(); header();
-      ink(); font(true, 11); doc.text(t.title, L, 19);
-      if (t.note) { grey(); font(false, 7); doc.text(t.note, R, 19, { align: "right" }); }
+      brandInk(); font(true, 12); doc.text(t.title, L, 25);
+      if (t.note) { grey(); font(false, 7); doc.text(t.note, R, 25, { align: "right" }); }
       y = TOP + 4;
-      ink(); font(true, size);
+      // the column heads on a tint, a rule in the company's colour under them
+      doc.setFillColor(...b.tint); doc.rect(L - 1, y - lineH + 0.6, TR - L + 2, lineH + 1.4, "F");
+      brandInk(); font(true, size);
       t.head.forEach((h, i) => (i === 0 ? doc.text(h, xs[i], y) : doc.text(h, colR(i), y, { align: "right" })));
-      doc.setDrawColor(60, 60, 70); doc.setLineWidth(0.3); doc.line(L, y + 1.3, TR, y + 1.3);
-      y += lineH + 0.6;
+      doc.setDrawColor(...b.rule); doc.setLineWidth(0.4); doc.line(L - 1, y + 2, TR + 1, y + 2);
+      y += lineH + 1.4;
     };
     drawHead();
     for (const r of t.rows) {
       if (y > BOTTOM) drawHead();
       if (r.rule) { doc.setDrawColor(150, 150, 160); doc.setLineWidth(0.15); doc.line(L, y - lineH + 1.1, TR, y - lineH + 1.1); }
-      if (r.heading) { ink(); font(true, size); doc.text(String(r.cells[0] ?? ""), xs[0], y); y += lineH; continue; }
+      if (r.heading) { brandInk(); font(true, size); doc.text(String(r.cells[0] ?? ""), xs[0], y); y += lineH; continue; }
       font(!!r.bold, size);
       r.cells.forEach((c, i) => {
         if (c == null || c === "") return;
@@ -72,6 +93,10 @@ export function buildProjectionPdf(d: ProjectionPdfData): jsPDF {
   }
   // page numbers
   const n = doc.getNumberOfPages();
-  for (let p = 1; p <= n; p++) { doc.setPage(p); grey(); font(false, 7); doc.text(`Page ${p} of ${n}`, R, H - 6, { align: "right" }); }
+  for (let p = 1; p <= n; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(...b.tint); doc.setLineWidth(0.3); doc.line(L, H - 9.5, R, H - 9.5);
+    grey(); font(false, 7); doc.text(`${b.name} · confidential`, L, H - 6); doc.text(`Page ${p} of ${n}`, R, H - 6, { align: "right" });
+  }
   return doc;
 }

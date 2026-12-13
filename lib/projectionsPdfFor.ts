@@ -1,6 +1,7 @@
 // Finance › Projections (13 Dec 2026, extras): a version's PDF — summary, cash by month, the P&L, the
 // balance sheet and the weekly cash grid (13 weeks a page). Pay in the staff plan is never put in it.
 // 13 Dec 2026: then Actual so far, Purchase tests and Compare (lib/projectionsExtras.ts).
+import { projectionBrand } from "@/lib/projectionsBrand";
 import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
 import { monthlyCash } from "@/lib/projectionsMonthly";
@@ -94,7 +95,7 @@ export async function projectionPdf(v: LoadedVersion, opts: { compare?: number |
   tables.push(...await extraTables(v, opts));
 
   const doc = buildProjectionPdf({
-    company: v.projection.entity.name, year: `Year to ${day(ye)}`, version: v.label, saved: day(v.createdAt),
+    company: v.projection.entity.name, year: `Year to ${day(ye)}`, version: v.label, saved: day(v.createdAt), brand: await projectionBrand(v.projection.entityId),
     summary: [
       ["Cash at the start", pounds(v.openingBalance)],
       ["Money in over the year", pounds(sum(mc.moneyIn))],

@@ -271,6 +271,8 @@ A review shows:
 
 A company with no review yet shows as "No review yet". The pack has no pay in it.
 
+**Branded reports:** every Projections PDF (a version, a quarterly review, the group pack) has a coloured band with the company's logo on each page, with headings and table heads in its colours. A company with its own space in the Hub (The Workshop Stoke) uses its space's colours and logo. Everything else, and the whole group, uses PSG's navy and blue with the PSG logo.
+
 ### Next 12 months
 
 **Next 12 months** (above a company's years, and on **Whole group**) shows the cash for the 52 weeks from this week. It runs across the year end into the next year's main version, so in January you still see a year ahead. It shows the cash at the start, the lowest point, the cash in 12 months and the weeks below £0, with a chart and a table by month. It tells you when:

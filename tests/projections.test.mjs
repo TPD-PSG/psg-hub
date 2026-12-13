@@ -926,6 +926,21 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok((await f(`${GP}&quarter=2`)).status === 403, "…freelancers can't");
       await db.projectionReview.deleteMany({ where: { projectionId: p27id } });
 
+      // branded reports (14 Dec 2026)
+      const BR = await import("../lib/projectionsBrandCore.ts");
+      const { readFileSync: rf } = await import("fs");
+      const png = BR.imageSize(new Uint8Array(rf("public/email/psg-logo.png")));
+      ok(png?.kind === "PNG" && png.w === 420 && png.h === 270, "(on its own) a PNG logo's size is read from its bytes");
+      const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 50, 0, 120, 3, 0, 0, 0]);
+      ok(BR.imageSize(jpg)?.kind === "JPEG" && BR.imageSize(jpg).w === 120 && BR.imageSize(jpg).h === 50 && BR.imageSize(new Uint8Array([60, 115, 118, 103])) === null, "(on its own) …a JPEG's too; anything else (an SVG) prints without a logo");
+      const sb = BR.spaceBrand("ZZ Space", { "--tws-night": "#1f2226", "--tws-accent": "#c2410c", "--tws-tint": "#e8e3da", "--tws-accent-ink": "#7a2a08" });
+      ok(sb.band.join() === "31,34,38" && sb.rule.join() === "194,65,12" && BR.PSG_BRAND.band.join() === "0,12,59", "(on its own) a company space prints in its own colours, everything else in PSG's navy and blue");
+      for (const u of [`${GP}&quarter=2`, `${V}/pdf`]) {
+        const r = await view(u);
+        const t = Buffer.from(await r.arrayBuffer()).toString("latin1");
+        ok(r.status === 200 && /\/Subtype\s*\/Image/.test(t) && t.includes("confidential"), `the PDF carries the logo and the company's footer (${u.includes("pack") ? "group pack" : "version"})`);
+      }
+
       // rolling 12 months (14 Dec 2026)
       const RO = await import("../lib/projectionsRollingCore.ts");
       ok(RO.mondayOf("2026-12-13") === "2026-12-07" && RO.mondayOf("2026-12-14") === "2026-12-14", "(on its own) the Monday on or before a day");

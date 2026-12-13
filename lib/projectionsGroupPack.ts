@@ -2,6 +2,7 @@
 // whole group: each company's headline figures and review status, the quarter projected against real (from
 // each company's quarterly review), cash by company, the group's P&L by month and balance sheet, and each
 // review's comments. No pay: the staff plan isn't in it.
+import { projectionBrand } from "@/lib/projectionsBrand";
 import { prisma } from "@/lib/prisma";
 import { londonToday } from "@/lib/today";
 import { buildProjectionPdf, type PdfTable } from "@/lib/projectionsPdf";
@@ -95,6 +96,7 @@ export async function groupPackPdf(ye: string, quarter: number, today = londonTo
   return {
     doc: buildProjectionPdf({
       company: "Whole group", year: `Year to ${day(ye)}`, version: `Quarter ${q.quarter} group pack`, saved: day(today), summary, tables,
+      brand: await projectionBrand(null),
       title: `quarter ${q.quarter} group pack`, kind: "Group review pack, made",
       contents: "Contents: each company · the quarter projected against real · cash by company · the group's P&L by month · the group's balance sheet · comments from each review.",
     }),

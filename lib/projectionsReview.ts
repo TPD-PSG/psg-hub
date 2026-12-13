@@ -1,5 +1,6 @@
 // Finance › Projections quarterly reviews (13 Dec 2026): working out a review's figures, the draft made when a
 // quarter ends (from the daily job), and the review pack as a PDF. Sums: lib/projectionsReviewCore.ts.
+import { projectionBrand } from "@/lib/projectionsBrand";
 import { prisma } from "@/lib/prisma";
 import { deliver } from "@/lib/notifyPrefs";
 import { projectionsLevel } from "@/lib/permissions";
@@ -85,7 +86,7 @@ export async function draftReviews(now = new Date(), opts: { projectionIds?: num
 }
 
 /** The review pack as a PDF. */
-export async function reviewPdf(r: { quarter: number; summary: string; actions: string; notes: string; signedAt: Date | null; signedBy: string | null; figuresAt: Date | null }, f: ReviewFigures, company: string, yearEnd: string) {
+export async function reviewPdf(r: { quarter: number; summary: string; actions: string; notes: string; signedAt: Date | null; signedBy: string | null; figuresAt: Date | null }, f: ReviewFigures, company: string, yearEnd: string, entityId: number | null = null) {
   const notes = (() => { try { return JSON.parse(r.notes) as Record<string, string>; } catch { return {}; } })();
   const t = f.quarterTotals, y = f.yearTotals;
   const tables: PdfTable[] = [
@@ -123,6 +124,7 @@ export async function reviewPdf(r: { quarter: number; summary: string; actions: 
     ["Signed off", r.signedAt ? `${r.signedBy ?? "an admin"}, ${day(r.signedAt.toISOString().slice(0, 10))}` : "Not yet (draft)"],
   ];
   return buildProjectionPdf({
+    brand: await projectionBrand(entityId),
     company, year: `Year to ${day(yearEnd)}`, version: `Quarter ${f.quarter} review`, saved: r.figuresAt ? day(r.figuresAt.toISOString().slice(0, 10)) : "", summary, tables,
     title: `quarter ${f.quarter} review`, kind: "Quarterly review, figures from", contents: "Contents: the quarter and the year so far · by Sage code with comments · the re-forecast · comments. Real money is the Hub's bank and payment records, with VAT.",
   });

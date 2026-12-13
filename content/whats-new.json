@@ -1,5 +1,12 @@
 [
  {
+  "key": "menu-edge-line",
+  "shippedAt": "2026-12-17T10:00:00Z",
+  "area": "hub",
+  "title": "A line between the menu and the page",
+  "summary": "The left-hand menu now has a thin line down its edge, so it's clearer where the menu stops and the page starts."
+ },
+ {
   "key": "client-contacts-credit-csv",
   "shippedAt": "2026-12-17T09:00:00Z",
   "area": "business",

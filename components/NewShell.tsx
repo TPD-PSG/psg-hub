@@ -82,7 +82,7 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
   return (
     <div className="nl-page min-h-screen flex" style={{ background: "var(--nl-bg)" }}>
       {/* Desktop: the sidebar, or the icon rail inside a production */}
-      <div className="nl-desktop-nav sticky top-0 h-screen shrink-0" style={{ background: "var(--nl-nav)" }}>
+      <div className="nl-desktop-nav sticky top-0 h-screen shrink-0" style={{ background: "var(--nl-nav)", borderRight: "1px solid var(--nl-border)" }}>{/* a line between the menu and the page (13 Dec 2026) */}
         {inProduction ? (
           <div className="flex h-full">
             <Rail groups={groups} active={active} onSearch={() => setSearch(true)} />

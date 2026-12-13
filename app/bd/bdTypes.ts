@@ -7,7 +7,7 @@ export const fmtDate = (s: string | null) => (s ? fmtDateShared(s) : null);
 
 export type Client = {
   id: number; name: string; type: string; website?: string | null; address?: string | null; notes?: string | null;
-  billingName?: string | null; billingAddress?: string | null; billingEmail?: string | null; paymentTermsDays?: number | null; accountRef?: string | null;
+  billingName?: string | null; billingAddress?: string | null; billingEmail?: string | null; paymentTermsDays?: number | null; accountRef?: string | null; companyNumber?: string | null;
   targetAccount?: boolean; targetOwner?: { id: number; name: string } | null; targetSource?: string | null;
   opportunities?: { id: number; stage: string }[];
 };
@@ -42,7 +42,7 @@ export const todayIso = () => londonToday();
 export const stagesFor = (fee: string, startDate: string) =>
   splitFee(Number(fee) || 0, { today: todayIso(), startDate: startDate || null }).map((s: FeeStageInput) => ({ label: s.label, amount: String(s.amount), dueDate: s.dueDate ?? "" }));
 export const BLANK_TASK = { description: "", dueDate: "" };
-export const BLANK_CLIENT = { name: "", type: "promoter", website: "", address: "", notes: "", billingName: "", billingAddress: "", billingEmail: "", paymentTermsDays: "" as string | number, accountRef: "" };
+export const BLANK_CLIENT = { name: "", type: "promoter", website: "", address: "", notes: "", billingName: "", billingAddress: "", billingEmail: "", paymentTermsDays: "" as string | number, accountRef: "", companyNumber: "" };
 export const BLANK_CONTACT = { name: "", role: "", email: "", phone: "" };
 
 export const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";

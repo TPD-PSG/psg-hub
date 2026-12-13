@@ -16,6 +16,8 @@ Clients live in Business development. Admins and staff with the **BD** module ca
 3. Fill in **Billing Details** if you have them: **Billing Name** (the legal entity), **Billing Address** and **Billing Email**. The billing email can hold several addresses, separated by commas (up to 5): sending an invoice, a statement or a reminder fills them all in.
 4. Choose **Add Client**.
 
+**Find on Companies House**, at the top of Billing Details, fills them in for a UK company. Type the company's name or number and pick it from the list: its registered name goes in **Billing Name**, its registered office in **Billing Address** (and the client's own address if that's empty), and its **Company number** is saved. Companies that are dissolved or in liquidation show their status in red. A sole trader or partnership won't be on Companies House, so type their details yourself. It works the same when you edit a client.
+
 The billing details go on the client box of quote PDFs. If they are blank, the client's name and address are used instead.
 
 ## The clients list

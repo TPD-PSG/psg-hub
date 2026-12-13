@@ -8,6 +8,7 @@ import { insuranceFields } from "@/lib/supplierInsurance";
 import { canEditSuppliers } from "@/lib/permissions";
 import { notify } from "@/lib/clientPortal";
 import { financePeople } from "@/lib/purchaseApproval";
+import { companyNumberOf } from "@/lib/clients";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       phone: body.phone ?? null,
       website: body.website ?? null,
       address: body.address ?? null,
+      companyNumber: companyNumberOf(body.companyNumber),
       notes: body.notes ?? null,
       paymentTermsDays: body.paymentTermsDays === undefined ? undefined : termsOf(body.paymentTermsDays) ?? null,
       defaultNominal: nominal.code, // Sage code their invoices start with (7 Dec 2026)

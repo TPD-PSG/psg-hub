@@ -10,6 +10,7 @@ import { canEditSuppliers, financeLevel } from "@/lib/permissions";
 import Link from "next/link";
 import { lookAlikes } from "@/lib/supplierName";
 import { insuranceState } from "@/lib/supplierInsurance";
+import CompanyLookup from "@/components/CompanyLookup";
 
 export type Supplier = {
   id: number; name: string; category: string;
@@ -19,6 +20,7 @@ export type Supplier = {
   defaultNominal?: string | null; // Sage nominal code their invoices start with (7 Dec 2026)
   twsDefaultNominal?: string | null; // the same in TWS's own Sage (13 Dec 2026)
   accountRef?: string | null; // Sage 50 account code (set by Finance or the Sage import)
+  companyNumber?: string | null; // Companies House number (13 Dec 2026)
   // Public liability insurance (12 Dec 2026): Stage Door warns when a contractor's has run out
   insuranceProvider?: string | null; insurancePolicyNo?: string | null; insuranceCover?: string | null; insuranceExpiry?: string | null;
 };
@@ -54,7 +56,7 @@ const inp = "w-full rounded-lg px-3 py-2 text-sm text-white border focus:outline
 const inpStyle = { backgroundColor: "rgba(255,255,255,0.05)", borderColor: "var(--psg-card-border)" };
 
 const BLANK: Omit<Supplier, "id"> = {
-  name: "", category: "other", contactName: "", email: "", phone: "", website: "", address: "", notes: "", paymentTermsDays: "" as string | number, defaultNominal: null, twsDefaultNominal: null,
+  name: "", category: "other", contactName: "", email: "", phone: "", website: "", address: "", notes: "", paymentTermsDays: "" as string | number, defaultNominal: null, twsDefaultNominal: null, companyNumber: "",
   insuranceProvider: "", insurancePolicyNo: "", insuranceCover: "", insuranceExpiry: "",
 };
 
@@ -108,7 +110,7 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
   }
 
   function startEdit(s: Supplier) {
-    setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "", paymentTermsDays: s.paymentTermsDays ?? "", defaultNominal: s.defaultNominal ?? null, twsDefaultNominal: s.twsDefaultNominal ?? null,
+    setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "", paymentTermsDays: s.paymentTermsDays ?? "", defaultNominal: s.defaultNominal ?? null, twsDefaultNominal: s.twsDefaultNominal ?? null, companyNumber: s.companyNumber ?? "",
       insuranceProvider: s.insuranceProvider ?? "", insurancePolicyNo: s.insurancePolicyNo ?? "", insuranceCover: s.insuranceCover ?? "", insuranceExpiry: s.insuranceExpiry ? s.insuranceExpiry.slice(0, 10) : "" });
     setAdding(false);
     setEditing(s);
@@ -208,6 +210,10 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
         <div className="rounded-xl border p-6 space-y-4" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
           <h2 className="font-semibold text-white">{editing ? "Edit Supplier" : "New Supplier"}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Companies House look-up (13 Dec 2026): fills the name if empty, the registered office and the number */}
+            <div className="md:col-span-2">
+              <CompanyLookup start={form.name} onPick={c => setForm(f => ({ ...f, name: f.name.trim() ? f.name : c.name, address: c.address.replace(/\n/g, ", "), companyNumber: c.number }))} />
+            </div>
             <div>
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Name *</label>
               <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className={inp} style={inpStyle} placeholder="Supplier name" />
@@ -275,6 +281,10 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
             <div>
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Runs out on</label>
               <input type="date" value={form.insuranceExpiry ?? ""} onChange={e => setForm(f => ({ ...f, insuranceExpiry: e.target.value }))} className={inp} style={inpStyle} />
+            </div>
+            <div>
+              <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Company number</label>
+              <input value={form.companyNumber ?? ""} onChange={e => setForm(f => ({ ...f, companyNumber: e.target.value.toUpperCase() }))} className={inp} style={inpStyle} placeholder="e.g. 02203926 (Companies House)" maxLength={10} />
             </div>
             <div className="md:col-span-2">
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Address</label>

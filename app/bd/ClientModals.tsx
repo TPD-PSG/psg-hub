@@ -1,5 +1,10 @@
 // Add client and edit client form modals.
 import { CLIENT_TYPES, BLANK_CLIENT, inp, inpStyle, type Client } from "./bdTypes";
+import CompanyLookup, { type PickedCompany } from "@/components/CompanyLookup";
+
+// A company picked from Companies House fills the billing name, billing address and number (13 Dec 2026);
+// the client's own name and address are filled only if empty.
+const fromCompany = (c: PickedCompany) => (f: typeof BLANK_CLIENT): typeof BLANK_CLIENT => ({ ...f, name: f.name.trim() ? f.name : c.name, billingName: c.name, billingAddress: c.address, address: f.address?.trim() ? f.address : c.address, companyNumber: c.number });
 
 export function EditClientModal({ editClientForm, setEditClientForm, saveEditClient, setEditingClient }: {
   editClientForm: typeof BLANK_CLIENT;
@@ -35,6 +40,11 @@ export function EditClientModal({ editClientForm, setEditClientForm, saveEditCli
               <textarea rows={2} className={inp} style={inpStyle} value={editClientForm.notes} onChange={e => setEditClientForm(f => ({ ...f, notes: e.target.value }))} />
             </div>
             <p className="text-xs font-semibold uppercase tracking-widest pt-1" style={{ color: "var(--psg-muted)" }}>Billing Details</p>
+            <CompanyLookup start={editClientForm.billingName || editClientForm.name} onPick={c => setEditClientForm(fromCompany(c))} />
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Company number</label>
+              <input className={inp} style={inpStyle} value={editClientForm.companyNumber ?? ""} onChange={e => setEditClientForm(f => ({ ...f, companyNumber: e.target.value.toUpperCase() }))} placeholder="e.g. 02203926 (Companies House)" maxLength={10} />
+            </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Billing Name</label>
               <input className={inp} style={inpStyle} value={editClientForm.billingName} onChange={e => setEditClientForm(f => ({ ...f, billingName: e.target.value }))} placeholder="Legal entity name" />
@@ -100,6 +110,11 @@ export function AddClientModal({ clientForm, setClientForm, saveClient, setShowC
               <textarea rows={2} className={inp} style={inpStyle} value={clientForm.notes} onChange={e => setClientForm(f => ({ ...f, notes: e.target.value }))} />
             </div>
             <p className="text-xs font-semibold uppercase tracking-widest pt-1" style={{ color: "var(--psg-muted)" }}>Billing Details</p>
+            <CompanyLookup start={clientForm.billingName || clientForm.name} onPick={c => setClientForm(fromCompany(c))} />
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Company number</label>
+              <input className={inp} style={inpStyle} value={clientForm.companyNumber ?? ""} onChange={e => setClientForm(f => ({ ...f, companyNumber: e.target.value.toUpperCase() }))} placeholder="e.g. 02203926 (Companies House)" maxLength={10} />
+            </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Billing Name</label>
               <input className={inp} style={inpStyle} value={clientForm.billingName} onChange={e => setClientForm(f => ({ ...f, billingName: e.target.value }))} placeholder="Legal entity name" />

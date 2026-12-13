@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { termsOf } from "@/lib/invoiceParties";
 import { insuranceFields } from "@/lib/supplierInsurance";
 import { canEditSuppliers } from "@/lib/permissions";
+import { companyNumberOf } from "@/lib/clients";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export async function POST(req: NextRequest) {
       phone: body.phone ?? null,
       website: body.website ?? null,
       address: body.address ?? null,
+      companyNumber: companyNumberOf(body.companyNumber),
       notes: body.notes ?? null,
       paymentTermsDays: body.paymentTermsDays === undefined ? undefined : termsOf(body.paymentTermsDays) ?? null,
       defaultNominal: nominal.code, // Sage code their invoices start with (7 Dec 2026)

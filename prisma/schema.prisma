@@ -851,6 +851,8 @@ model Client {
   accountRef       String?
   // Their account code in TWS's own Sage company (13 Dec 2026), for TWS's invoices
   twsAccountRef    String?
+  // Companies House company number (13 Dec 2026), from the lookup or typed
+  companyNumber    String?
   // New accounts set up in Sage from the Hub's export (13 Dec 2026): code chosen here, not yet in Sage / the export that set it up
   sageNew          Boolean @default(false)
   sageSetupId      Int?
@@ -2424,6 +2426,8 @@ model Supplier {
   // TWS is its own Sage company (13 Dec 2026): their account code and default code in TWS's Sage
   twsAccountRef    String?
   twsDefaultNominal String?
+  // Companies House company number (13 Dec 2026), from the lookup or typed
+  companyNumber    String?
   // New accounts set up in Sage from the Hub's export (13 Dec 2026): code chosen here, not yet in Sage / the export that set it up
   sageNew          Boolean @default(false)
   sageSetupId      Int?

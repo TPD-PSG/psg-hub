@@ -13,6 +13,8 @@ export function clientData(body: Record<string, unknown>) {
   if (has("paymentTermsDays")) { const v = body.paymentTermsDays; const n = Number(v); d.paymentTermsDays = v !== null && v !== "" && Number.isInteger(n) && n >= 0 && n <= 365 ? n : null; }
   // Sage 50 account code, printed on invoices (6 Dec 2026)
   if (has("accountRef")) { const r = text(body.accountRef); d.accountRef = r ? r.toUpperCase().replace(/\s+/g, "").slice(0, 16) : null; }
+  // Companies House number (13 Dec 2026): 8 characters, e.g. 02203926 or SC123456
+  if (has("companyNumber")) d.companyNumber = companyNumberOf(body.companyNumber);
   if (has("targetAccount")) d.targetAccount = body.targetAccount === true || body.targetAccount === "true";
   if (has("targetOwnerId")) { const n = Number(body.targetOwnerId); d.targetOwnerId = body.targetOwnerId && Number.isInteger(n) ? n : null; }
   return d;
@@ -31,3 +33,11 @@ export function emailList(v: unknown): string | null {
 }
 /** The addresses in a billing email field, one by one. */
 export const emailsOf = (v: string | null | undefined) => (v ?? "").split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+
+/** A Companies House number, tidied: capitals, no spaces, padded to 8 (2203926 → 02203926); null if it isn't one. */
+export function companyNumberOf(v: unknown): string | null {
+  if (typeof v !== "string" && typeof v !== "number") return null;
+  const s = String(v).toUpperCase().replace(/\s+/g, "");
+  if (/^\d{1,8}$/.test(s)) return s.padStart(8, "0");
+  return /^[A-Z]{2}\d{6}$/.test(s) ? s : null;
+}

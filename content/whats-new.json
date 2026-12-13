@@ -1,5 +1,12 @@
 [
  {
+  "key": "companies-house-lookup",
+  "shippedAt": "2026-12-17T02:00:00Z",
+  "area": "business",
+  "title": "Find clients and suppliers on Companies House",
+  "summary": "Adding or editing a client or supplier, type the company's name or number under Find on Companies House and pick it. Its registered name, registered office address and company number fill in for you. Clients and suppliers now keep their company number."
+ },
+ {
   "key": "projections-loan-interest-friday-payday",
   "shippedAt": "2026-12-14T15:00:00Z",
   "area": "business",

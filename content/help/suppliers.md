@@ -31,6 +31,7 @@ On each card, click the phone number to call it, the email to start an email, or
 
 1. Click **+ Add Supplier**. The **New Supplier** form opens at the top of the page.
 2. Enter the name. This is the only box you must fill in.
+   For a UK company, **Find on Companies House** at the top of the form fills in the name (if empty), the registered office address and the company number: type the name or number and pick it.
 3. Pick a category. If none fits, use **Other**.
 4. Add the contact name, email, phone, website, address and any notes that would help a colleague, such as account numbers or opening hours.
 5. Click **Add supplier**.

@@ -11,6 +11,19 @@ export const rgbOf = (hex: string): Rgb => [1, 3, 5].map(i => parseInt(hex.slice
 /** PSG's letterhead colours (as on its sales quotes): navy band, PSG blue rule, pale blue tint. */
 export const PSG_BRAND: Omit<PdfBrand, "logo"> = { name: "Production Solutions Group", band: [0, 12, 59], bandInk: [255, 255, 255], rule: [61, 68, 212], tint: [233, 236, 247], ink: [13, 18, 102] };
 
+/** A company with no logo or colour set (14 Dec 2026, Toby): a plain grey band with its own name, so its
+ *  report never looks like PSG's by mistake. */
+export const plainBrand = (name: string): Omit<PdfBrand, "logo"> => ({ name, band: [55, 60, 68], bandInk: [255, 255, 255], rule: [140, 146, 156], tint: [238, 240, 243], ink: [40, 44, 52] });
+
+/** Whose look a company's reports have (14 Dec 2026, Toby): PSG's for PSG itself, for the companies that
+ *  bank through it and for its Rentals & Crew and Apps spaces ("all their finances are through there");
+ *  otherwise the company's own (or plain when it has no colour and no logo). */
+export function brandKind(e: { id: number; bankWithId: number | null; spaceKind: string | null; hasSpace: boolean }, psgId: number | null, own: { color: string | null; logo: boolean }): "psg" | "own" | "plain" {
+  if (psgId != null && (e.id === psgId || e.bankWithId === psgId)) return "psg";
+  if (e.hasSpace && (e.spaceKind === "rentals" || e.spaceKind === "apps")) return "psg";
+  return own.color || own.logo ? "own" : "plain";
+}
+
 /** A company space's look from its tokens (lib/spaceTheme.ts): the night bar, its accent, tint and accent ink. */
 export function spaceBrand(name: string, t: Record<string, string>): Omit<PdfBrand, "logo"> {
   return { name, band: rgbOf(t["--tws-night"]), bandInk: [255, 255, 255], rule: rgbOf(t["--tws-accent"]), tint: rgbOf(t["--tws-tint"]), ink: rgbOf(t["--tws-accent-ink"]) };

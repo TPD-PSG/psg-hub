@@ -271,7 +271,11 @@ A review shows:
 
 A company with no review yet shows as "No review yet". The pack has no pay in it.
 
-**Branded reports:** every Projections PDF (a version, a quarterly review, the group pack) has a coloured band with the company's logo on each page, with headings and table heads in its colours. A company with its own space in the Hub (The Workshop Stoke) uses its space's colours and logo. Everything else, and the whole group, uses PSG's navy and blue with the PSG logo.
+**Branded reports:** every Projections PDF (a version, a quarterly review, the group pack) has a coloured band with the company's logo on each page, with headings and table heads in its colours.
+- Each company uses its own logo and colour from its company settings (the ones its space uses). If those aren't set, it uses its Marketing brand's colour and cleared logo.
+- PSG, Rentals & Crew and the Apps (Night Run, Stagecycle, x-over) use PSG's navy and blue with the PSG logo, because their money goes through PSG.
+- A company with no logo or colour anywhere gets a plain grey band with its own name.
+- The group pack has PSG's look, apart from each company's comments page, which is in that company's own look.
 
 ### Next 12 months
 

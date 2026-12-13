@@ -75,14 +75,15 @@ export async function groupPackPdf(ye: string, quarter: number, today = londonTo
       { cells: ["Cash", g.bs.cash.start, g.bs.cash.end] },
       { cells: ["Net assets", g.bs.net.start, g.bs.net.end], bold: true, rule: true },
     ] },
-    { title: "Comments from each company's review", head: [""], widths: [1], rows: cs.flatMap(c => [
-      { cells: [`${c.name} (${c.status.toLowerCase().startsWith("signed") ? "signed off" : c.status.toLowerCase()})`], heading: true },
-      ...(c.review ? [
-        ...wrap(`How the quarter went: ${c.review.summary || "(none yet)"}`).map(l => ({ cells: [l] })),
-        ...wrap(`What we'll do: ${c.review.actions || "(none yet)"}`).map(l => ({ cells: [l] })),
-      ] : [{ cells: ["No review for this quarter yet."] }]),
-    ]) },
   ];
+  // each company's comments on its own page, in its own look (14 Dec 2026, Toby: "PSG cover, own pages")
+  for (const c of cs) tables.push({
+    title: `${c.name}: quarter ${q.quarter} review`, note: c.status, head: [""], widths: [1], brand: await projectionBrand(c.entityId), company: c.name,
+    rows: c.review ? [
+      { cells: ["How the quarter went"], heading: true }, ...wrap(c.review.summary || "(none yet)").map(l => ({ cells: [l] })),
+      { cells: ["What we'll do"], heading: true }, ...wrap(c.review.actions || "(none yet)").map(l => ({ cells: [l] })),
+    ] : [{ cells: ["No review for this quarter yet."] }],
+  });
   const signed = cs.filter(c => c.status.startsWith("Signed")).length;
   const summary: [string, string][] = [
     ["Quarter", `${q.quarter}: ${day(q.start)} to ${day(q.end)}`],
@@ -98,7 +99,7 @@ export async function groupPackPdf(ye: string, quarter: number, today = londonTo
       company: "Whole group", year: `Year to ${day(ye)}`, version: `Quarter ${q.quarter} group pack`, saved: day(today), summary, tables,
       brand: await projectionBrand(null),
       title: `quarter ${q.quarter} group pack`, kind: "Group review pack, made",
-      contents: "Contents: each company · the quarter projected against real · cash by company · the group's P&L by month · the group's balance sheet · comments from each review.",
+      contents: "Contents: each company · the quarter projected against real · cash by company · the group's P&L by month · the group's balance sheet · then each company's review comments, in its own look.",
     }),
     file: `Group Q${q.quarter} pack ${ye}`,
   };

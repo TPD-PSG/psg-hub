@@ -935,11 +935,22 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(BR.imageSize(jpg)?.kind === "JPEG" && BR.imageSize(jpg).w === 120 && BR.imageSize(jpg).h === 50 && BR.imageSize(new Uint8Array([60, 115, 118, 103])) === null, "(on its own) …a JPEG's too; anything else (an SVG) prints without a logo");
       const sb = BR.spaceBrand("ZZ Space", { "--tws-night": "#1f2226", "--tws-accent": "#c2410c", "--tws-tint": "#e8e3da", "--tws-accent-ink": "#7a2a08" });
       ok(sb.band.join() === "31,34,38" && sb.rule.join() === "194,65,12" && BR.PSG_BRAND.band.join() === "0,12,59", "(on its own) a company space prints in its own colours, everything else in PSG's navy and blue");
-      for (const u of [`${GP}&quarter=2`, `${V}/pdf`]) {
-        const r = await view(u);
-        const t = Buffer.from(await r.arrayBuffer()).toString("latin1");
-        ok(r.status === 200 && /\/Subtype\s*\/Image/.test(t) && t.includes("confidential"), `the PDF carries the logo and the company's footer (${u.includes("pack") ? "group pack" : "version"})`);
-      }
+      const pdfText = async u => { const r = await view(u); return { status: r.status, t: Buffer.from(await r.arrayBuffer()).toString("latin1") }; };
+      const hasImg = t => /\/Subtype\s*\/Image/.test(t);
+      ok(BR.brandKind({ id: 1, bankWithId: null, spaceKind: null, hasSpace: false }, 1, { color: "#123456", logo: true }) === "psg"
+        && BR.brandKind({ id: 2, bankWithId: 1, spaceKind: null, hasSpace: false }, 1, { color: "#123456", logo: true }) === "psg"
+        && BR.brandKind({ id: 3, bankWithId: null, spaceKind: "apps", hasSpace: true }, 1, { color: "#123456", logo: true }) === "psg"
+        && BR.brandKind({ id: 4, bankWithId: null, spaceKind: "rentals", hasSpace: true }, 1, { color: null, logo: false }) === "psg", "(on its own) PSG, companies banking through it, and its Rentals & Crew and Apps spaces print in PSG's look");
+      ok(BR.brandKind({ id: 5, bankWithId: null, spaceKind: "workshop", hasSpace: true }, 1, { color: "#c2410c", logo: false }) === "own"
+        && BR.brandKind({ id: 6, bankWithId: null, spaceKind: null, hasSpace: false }, 1, { color: null, logo: true }) === "own"
+        && BR.brandKind({ id: 7, bankWithId: null, spaceKind: null, hasSpace: false }, null, { color: null, logo: false }) === "plain"
+        && BR.plainBrand("ZZ Co").name === "ZZ Co", "(on its own) other companies print in their own look, or plain grey with their own name when they have none");
+      let gp1 = await pdfText(`${GP}&quarter=2`), vp1 = await pdfText(`${V}/pdf`);
+      ok(gp1.status === 200 && hasImg(gp1.t) && gp1.t.includes("Production Solutions Group") && vp1.status === 200 && !hasImg(vp1.t) && vp1.t.includes("ZZ Example Projections Ltd") && vp1.t.includes("confidential"), "a company with no logo or colour: plain, with its own name; the group pack in PSG's look");
+      await db.entity.update({ where: { id: holder.id }, data: { color: "#c2410c", logoData: rf("public/email/tws-logo.png").toString("base64"), logoMime: "image/png" } });
+      vp1 = await pdfText(`${V}/pdf`); gp1 = await pdfText(`${GP}&quarter=2`);
+      ok(hasImg(vp1.t) && vp1.t.includes("ZZ Example Projections Ltd") && (gp1.t.match(/\/Subtype\s*\/Image/g) ?? []).length >= 2, "with its logo and colour set, its reports carry them, and its page of the group pack too");
+      await db.entity.update({ where: { id: holder.id }, data: { color: null, logoData: null, logoMime: null } });
 
       // rolling 12 months (14 Dec 2026)
       const RO = await import("../lib/projectionsRollingCore.ts");

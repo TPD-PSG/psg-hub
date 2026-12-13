@@ -5,7 +5,9 @@ import { pdfSafe } from "@/lib/exports";
 import { PSG_BRAND, type PdfBrand } from "@/lib/projectionsBrandCore";
 
 export type PdfRow = { cells: (string | number | null)[]; bold?: boolean; heading?: boolean; rule?: boolean };
-export type PdfTable = { title: string; note?: string; head: string[]; widths: number[]; rows: PdfRow[]; width?: number }; // width in mm (default: the page)
+/** brand (14 Dec 2026): a table's pages in another company's look (the group pack's comment pages); company:
+ *  the name in their band instead of the report's. */
+export type PdfTable = { title: string; note?: string; head: string[]; widths: number[]; rows: PdfRow[]; width?: number; brand?: PdfBrand; company?: string }; // width in mm (default: the page)
 /** title / kind / contents (13 Dec 2026, quarterly reviews): the first page's heading, the header's kind and the contents line. */
 /** brand (14 Dec 2026): the company's look — a coloured band with its logo on each page, headings and table
  *  heads in its colours (lib/projectionsBrand.ts picks it); without one, PSG's colours and no logo. */
@@ -22,27 +24,35 @@ const money = (n: number) => {
 export function buildProjectionPdf(d: ProjectionPdfData): jsPDF {
   const doc = pdfSafe(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }));
   const font = (bold: boolean, size: number) => { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); };
-  const b = d.brand ?? { ...PSG_BRAND, logo: null };
+  const base = d.brand ?? { ...PSG_BRAND, logo: null };
+  let b = base, company = d.company;
+  const pageBrand: PdfBrand[] = []; // each page's look, for its footer
+  const logoAlias = new Map<string, string>();
   const ink = () => doc.setTextColor(20, 20, 25);
   const grey = () => doc.setTextColor(100, 100, 110);
   const brandInk = () => doc.setTextColor(...b.ink);
   // the band: the logo on a white ground at the left, what this is beside it, when at the right
-  let textX = L;
-  let drawLogo = () => {};
-  if (b.logo) {
-    const lh = 10, lw = Math.min(30, lh * (b.logo.w / b.logo.h)), h2 = lw / (b.logo.w / b.logo.h);
-    textX = L + lw + 7;
-    drawLogo = () => {
-      doc.setFillColor(255, 255, 255); doc.roundedRect(L - 1.5, (BAND - h2) / 2 - 1.5, lw + 3, h2 + 3, 1.2, 1.2, "F");
-      doc.addImage(b.logo!.dataUrl, /^data:image\/jpe?g/i.test(b.logo!.dataUrl) ? "JPEG" : "PNG", L, (BAND - h2) / 2, lw, h2, "brand-logo", "FAST");
-    };
-  }
   const header = () => {
+    pageBrand[doc.getNumberOfPages()] = b;
     doc.setFillColor(...b.band); doc.rect(0, 0, W, BAND, "F");
     doc.setFillColor(...b.rule); doc.rect(0, BAND, W, 1.2, "F");
-    drawLogo();
-    doc.setTextColor(...b.bandInk); font(true, 10); doc.text(`${d.company} · ${d.year} · ${d.version}`, textX, BAND / 2 + 1.5);
-    font(false, 7.5); doc.text(`${d.kind ?? "Projection, saved"} ${d.saved} · figures in £, brackets are negative`, R, BAND / 2 + 1.5, { align: "right" });
+    let textX = L;
+    if (b.logo) {
+      const lw = Math.min(30, 10 * (b.logo.w / b.logo.h)), h2 = lw / (b.logo.w / b.logo.h);
+      textX = L + lw + 7;
+      if (!logoAlias.has(b.logo.dataUrl)) logoAlias.set(b.logo.dataUrl, `brand-logo-${logoAlias.size}`);
+      doc.setFillColor(255, 255, 255); doc.roundedRect(L - 1.5, (BAND - h2) / 2 - 1.5, lw + 3, h2 + 3, 1.2, 1.2, "F");
+      doc.addImage(b.logo.dataUrl, /^data:image\/jpe?g/i.test(b.logo.dataUrl) ? "JPEG" : "PNG", L, (BAND - h2) / 2, lw, h2, logoAlias.get(b.logo.dataUrl), "FAST");
+    }
+    // the right-hand note first, so a long name on the left stops short of it
+    doc.setTextColor(...b.bandInk); font(false, 7.5);
+    const note = `${d.kind ?? "Projection, saved"} ${d.saved} · figures in £, brackets are negative`;
+    doc.text(note, R, BAND / 2 + 1.5, { align: "right" });
+    font(true, 10);
+    const room = R - doc.getTextWidth(note) - 6 - textX;
+    let left = `${company} · ${d.year} · ${d.version}`;
+    if (doc.getTextWidth(left) > room) { while (left.length > 4 && doc.getTextWidth(left + "…") > room) left = left.slice(0, -1); left = left.trimEnd() + "…"; }
+    doc.text(left, textX, BAND / 2 + 1.5);
   };
 
   // first page: the summary
@@ -56,6 +66,7 @@ export function buildProjectionPdf(d: ProjectionPdfData): jsPDF {
   doc.text(d.contents ?? "Contents: cash by month · P&L · balance sheet · weekly cash · actual so far · purchase tests · compared with the version before. Cash includes VAT where the line does; the P&L is without VAT, counted when paid.", L, y + 6);
 
   for (const t of d.tables) {
+    b = t.brand ?? base; company = t.company ?? d.company;
     const lineH = t.widths.length > 16 ? 3.6 : 4.4, size = t.widths.length > 16 ? 6.3 : 7.5;
     const TR = t.width ? Math.min(R, L + t.width) : R;
     const scale = (TR - L) / t.widths.reduce((a, b) => a + b, 0);
@@ -67,12 +78,14 @@ export function buildProjectionPdf(d: ProjectionPdfData): jsPDF {
       brandInk(); font(true, 12); doc.text(t.title, L, 25);
       if (t.note) { grey(); font(false, 7); doc.text(t.note, R, 25, { align: "right" }); }
       y = TOP + 4;
-      // the column heads on a tint, a rule in the company's colour under them
-      doc.setFillColor(...b.tint); doc.rect(L - 1, y - lineH + 0.6, TR - L + 2, lineH + 1.4, "F");
-      brandInk(); font(true, size);
-      t.head.forEach((h, i) => (i === 0 ? doc.text(h, xs[i], y) : doc.text(h, colR(i), y, { align: "right" })));
-      doc.setDrawColor(...b.rule); doc.setLineWidth(0.4); doc.line(L - 1, y + 2, TR + 1, y + 2);
-      y += lineH + 1.4;
+      // the column heads on a tint, a rule in the company's colour under them (none for a table of text)
+      if (t.head.some(h => h)) {
+        doc.setFillColor(...b.tint); doc.rect(L - 1, y - lineH + 0.6, TR - L + 2, lineH + 1.4, "F");
+        brandInk(); font(true, size);
+        t.head.forEach((h, i) => (i === 0 ? doc.text(h, xs[i], y) : doc.text(h, colR(i), y, { align: "right" })));
+        doc.setDrawColor(...b.rule); doc.setLineWidth(0.4); doc.line(L - 1, y + 2, TR + 1, y + 2);
+        y += lineH + 1.4;
+      }
     };
     drawHead();
     for (const r of t.rows) {
@@ -95,6 +108,7 @@ export function buildProjectionPdf(d: ProjectionPdfData): jsPDF {
   const n = doc.getNumberOfPages();
   for (let p = 1; p <= n; p++) {
     doc.setPage(p);
+    b = pageBrand[p] ?? base;
     doc.setDrawColor(...b.tint); doc.setLineWidth(0.3); doc.line(L, H - 9.5, R, H - 9.5);
     grey(); font(false, 7); doc.text(`${b.name} · confidential`, L, H - 6); doc.text(`Page ${p} of ${n}`, R, H - 6, { align: "right" });
   }

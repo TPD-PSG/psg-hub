@@ -429,6 +429,28 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     const gr = await json(await view("/api/finance/projections/group?yearEnd=2027-03-31"));
     const gc = gr.companies?.find(c => c.entityId === holder.id);
     ok(gc?.versionId === cp.versionId && gc.closing.at(-1) === (await json(await a(`/api/finance/projections/versions/${cp.versionId}`))).grid.yearEnd && !gr.companies.some(c => c.entityId === rental.id), "the group uses each company's newest version (parts aren't counted twice)");
+    // the group's P&L and balance sheet
+    {
+      const mine = await json(await a(`/api/finance/projections/versions/${cp.versionId}`));
+      const sm = gr.summary?.find(c => c.entityId === holder.id);
+      ok(sm && sm.sales === mine.pl.all.sections[0].total && sm.net === mine.pl.all.netTotal && sm.cashEnd === mine.bs.cash.end && sm.netAssetsEnd === mine.bs.net.end, "the group's company table has each company's own P&L and year-end figures");
+      const add = k => Math.round(gr.summary.reduce((t, c) => t + c[k], 0) * 100) / 100;
+      ok(Math.abs(gr.pl.netTotal - add("net")) < 0.02 && Math.abs(gr.pl.sections[0].total - add("sales")) < 0.02 && Math.abs(gr.bs.cash.end - add("cashEnd")) < 0.02 && Math.abs(gr.bs.net.end - add("netAssetsEnd")) < 0.02, "the group P&L and balance sheet add the companies up");
+      ok(gr.pl.sections.every(sec => Math.abs(sec.rows.reduce((t, r) => t + r.total, 0) + gr.pl.extras.filter(e => e.section === sec.key).reduce((t, e) => t + e.total, 0) - sec.total) < 0.05), "each section's codes add up to its total");
+      ok(typeof gr.nominalNames === "object" && !JSON.stringify(gr).includes('"salary"'), "the group view sends Sage code names and no one's pay");
+      const G = await import("../lib/projectionsGroupAccounts.ts");
+      const m = (n) => Array(12).fill(n);
+      const pl = (code, n, ct) => ({ sections: [{ key: "sales", rows: [{ code, months: m(n), total: n * 12, lines: [1] }], months: m(n), total: n * 12 }, { key: "cos", rows: [], months: m(0), total: 0 }, { key: "overheads", rows: [{ code: "7100", months: m(n / 2), total: n * 6, lines: [2] }], months: m(n / 2), total: n * 6 }],
+        extras: [], gross: m(n), grossTotal: n * 12, net: m(n / 2), netTotal: n * 6, ct: ct ? { taxable: n * 6, tax: ct, associated: 1 } : null, afterTax: ct ? n * 6 - ct : null });
+      const bs = (cash, chk = 0) => ({ rows: [{ group: "fixed", start: 10, end: 20 }, { group: "reserves", start: 5, end: 15 }], cash: { start: cash, end: cash + 1 }, assets: { start: 10 + cash, end: 21 + cash }, liabilities: { start: 0, end: 0 }, net: { start: 10 + cash, end: 21 + cash }, equity: { start: 10 + cash, end: 21 + cash }, check: chk, profitAfterTax: 0 });
+      const two = [{ entityId: 1, name: "A", label: "V1", versionId: 1, pl: pl("4000", 100, 50), bs: bs(1000) }, { entityId: 2, name: "B", label: "V2", versionId: 2, pl: pl("4000", 10, 0), bs: bs(-300, 5) }];
+      const gp = G.groupPL(two), gb = G.groupBS(two), gs = G.groupSummary(two);
+      ok(gp.sections[0].rows.length === 1 && gp.sections[0].rows[0].total === 1320 && gp.sections[0].rows[0].months[0] === 110 && gp.sections[0].rows[0].lines.length === 2, "(on its own) the same Sage code in two companies is one row, added up");
+      ok(gp.netTotal === 660 && gp.ct?.tax === 50 && gp.ct.associated === 1 && gp.afterTax === 610, "(on its own) tax is each company's estimate added; a company without one counts its profit before tax");
+      ok(gb.cash.end === 702 && gb.rows.find(r => r.group === "fixed").end === 40 && gb.rows.find(r => r.group === "stock").end === 0 && gb.check === 5, "(on its own) the balance sheet adds line by line, and a company that doesn't balance shows in the group's check");
+      ok(gs[1].balances === false && gs[0].afterTax === 550 && gs[1].afterTax === 60, "(on its own) the company table flags one that doesn't balance");
+      ok(G.groupPL([]).afterTax === null && G.groupBS([]).cash.end === 0, "(on its own) no companies: nothing to add");
+    }
     await a(`/api/finance/projections/versions/${cp.versionId}`, { method: "DELETE" });
     await a(V, { method: "PATCH", body: JSON.stringify({ label: "V3" }) });
 

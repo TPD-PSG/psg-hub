@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-group-accounts",
+  "shippedAt": "2026-12-13T11:30:00Z",
+  "area": "business",
+  "title": "Projections: the whole group's P&L and balance sheet",
+  "summary": "The Whole group view now has P&L and Balance sheet tabs as well as the weekly cash: every company's newest version added up, with each company's profit, tax, cash and net assets side by side."
+ },
+ {
   "key": "projections-follow-on",
   "shippedAt": "2026-12-13T10:30:00Z",
   "area": "business",

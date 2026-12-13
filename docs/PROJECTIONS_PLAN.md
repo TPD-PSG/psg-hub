@@ -117,3 +117,8 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - Projection.startSource = "The year before" (FOLLOW in lib/projectionsData.ts; no new column). yearBefore(): same company, a year end 300–430 days earlier, its newest version. loadVersion() then replaces openingBalance, openingVat and startBalances with that version's year-end bs (cash.end, vat end, TYPED_GROUPS ends), worked out each load (chain up to 6 years); followMissing when the year before has no versions.
 - PATCH followOn true|false (false freezes today's followed figures into startBalances + every version's opening cash/VAT); typed opening cash / VAT / startBalances refused while following. New later years from an import follow on by themselves. A trial balance upload stops following.
 - UI: app/finance/ProjectionsFollow.tsx on the Weekly cash and Balance sheet tabs.
+
+## Group P&L and balance sheet (13 Dec 2026, Toby: "build the group P&L and balance sheet")
+- lib/projectionsGroupAccounts.ts (pure): groupPL (rows by Sage code and month across companies; tax = each company's estimate added, afterTax falls back to profit before tax), groupBS (line by line, start and year end, check added), groupSummary (one line per company).
+- The group route also sends pl, bs, summary and nominalNames (accountsOf on each company's newest version). Inter-company isn't eliminated (Projection lines don't say who the other side is): an "added up", not consolidated, view.
+- UI: app/finance/ProjectionsGroupAccounts.tsx, tabs Weekly cash / P&L / Balance sheet in GroupView.

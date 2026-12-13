@@ -22,6 +22,8 @@ import { PurchaseTests } from "./ProjectionsIdeas";
 import { ActualsView } from "./ProjectionsActuals";
 import { NewSageCode, SECTION_RANGE } from "./ProjectionsSageCode";
 import { FollowOn, type Follow } from "./ProjectionsFollow";
+import { GroupBSView, GroupPL } from "./ProjectionsGroupAccounts";
+import type { GroupBS, GroupSummary } from "@/lib/projectionsGroupAccounts";
 
 type Every = "week" | "month" | "quarter" | "year";
 type StaffKind = "wages" | "ni" | "pension";
@@ -536,12 +538,14 @@ type Group = {
   yearEnd: string; dates: string[]; net: number[]; closing: number[]; lowest: { week: number; amount: number }; opening: number;
   companies: { entityId: number; name: string; label: string; net: number[]; closing: number[]; opening: number; yearEnd: number; lowest: { week: number; amount: number } }[];
   missing: string[];
+  pl: PL; bs: GroupBS; summary: GroupSummary[]; nominalNames: Record<string, string>;
 };
 
 export function GroupView({ years }: { years: string[] }) {
   const [ye, setYe] = useState(years[0] ?? "");
   const [g, setG] = useState<Group | null>(null);
   const [err, setErr] = useState("");
+  const [gt, setGt] = useState<"cash" | "pl" | "bs">("cash");
   useEffect(() => {
     if (!ye) return;
     let live = true;
@@ -584,7 +588,17 @@ export function GroupView({ years }: { years: string[] }) {
           </>
         )}
       </div>
-      {g && g.dates.length > 0 && (
+      {g && (
+        <div className="flex gap-1 border-b" style={border} role="tablist" aria-label="Whole group">
+          {([["cash", "Weekly cash"], ["pl", "P&L"], ["bs", "Balance sheet"]] as const).map(([k, t]) => (
+            <button key={k} type="button" role="tab" aria-selected={gt === k} onClick={() => setGt(k)} className="px-3 py-2 text-sm -mb-px border-b-2"
+              style={{ borderColor: gt === k ? "var(--psg-blue)" : "transparent", color: gt === k ? "#fff" : "var(--psg-muted)" }}>{t}</button>
+          ))}
+        </div>
+      )}
+      {g && gt === "pl" && g.pl && <GroupPL pl={g.pl} summary={g.summary} names={g.nominalNames} />}
+      {g && gt === "bs" && g.bs && <GroupBSView bs={g.bs} summary={g.summary} />}
+      {g && gt === "cash" && g.dates.length > 0 && (
         <div className="rounded-lg border overflow-auto max-h-[75vh]" style={card}>
           <table className="text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-20" style={nameBg}><tr style={muted}>

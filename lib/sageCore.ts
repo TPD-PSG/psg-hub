@@ -177,3 +177,65 @@ export function writeOffRow(w: { account: string; date: Date | string; reference
   return { type: "SC", account: w.account, nominal: s.badDebtNominal, date: w.date, reference: `${w.reference} W/O`.slice(0, 30), details: `Bad debt written off: ${w.reference}`,
     net: r2(w.amount - tax), taxCode: tax ? s.standardTax : s.noVatTax, tax };
 }
+
+// ── New accounts (13 Dec 2026) ────────────────────────────────────────────────────────────────
+// A client or supplier with no Sage account code yet is set up in Sage by the same export: the Hub picks a
+// code the way Sage does (the first 8 letters and numbers of the name), and the export adds Sage's own
+// customer or supplier record file, imported before the transactions.
+
+/** A free code made from their name, like Sage's own: "1st Containers (UK) Ltd" → 1STCONTA. If it's
+ *  taken, the end becomes a number: 1STCONT1, 1STCONT2 … 1STCO10. Null if the name has no letters or numbers. */
+export function suggestAccountRef(name: string, taken: Set<string>): string | null {
+  const base = name.toUpperCase().replace(/&/g, "AND").replace(/[^A-Z0-9]/g, "").slice(0, ACCOUNT_REF_MAX);
+  if (!base) return null;
+  if (!taken.has(base)) return base;
+  for (let n = 1; n < 1000; n++) {
+    const tail = String(n);
+    const ref = base.slice(0, ACCOUNT_REF_MAX - tail.length) + tail;
+    if (!taken.has(ref)) return ref;
+  }
+  return null;
+}
+
+/** The same business written two ways ("Valda Energy Limited", "valda energy ltd") count as one name. */
+export function sameName(a: string, b: string): boolean {
+  const tidy = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/\b(limited|ltd|plc|llp|uk|the|company|co)\b/g, "").replace(/[^a-z0-9]/g, "");
+  const x = tidy(a), y = tidy(b);
+  return !!x && x === y;
+}
+
+const POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/i;
+/** A typed address into Sage's lines: street 1, street 2, town, county, postcode. Lines split on new lines
+ *  (or commas when it's all on one line); a UK postcode anywhere is taken out to its own box. */
+export function splitAddress(text: string | null | undefined): { street1: string; street2: string; town: string; county: string; postcode: string } {
+  let t = (text ?? "").trim();
+  let postcode = "";
+  const m = t.match(POSTCODE);
+  if (m) { postcode = m[1].toUpperCase().replace(/\s+/g, " "); if (!postcode.includes(" ")) postcode = postcode.slice(0, -3) + " " + postcode.slice(-3); t = t.replace(m[0], ""); }
+  const parts = t.split(/\r?\n/).length > 1 ? t.split(/\r?\n/) : t.split(",");
+  const lines = parts.map(p => p.replace(/^[\s,]+|[\s,]+$/g, "")).filter(Boolean);
+  // Street lines first, then town, then county when there are four or more lines; extra street lines fold into street 2
+  const county = lines.length >= 4 ? lines.pop()! : "";
+  const town = lines.length > 1 ? lines.pop()! : "";
+  const [street1 = "", ...more] = lines;
+  return { street1, street2: more.join(", "), town, county, postcode };
+}
+
+export type SageAccount = { ref: string; name: string; address?: string | null; contact?: string | null; phone?: string | null; email?: string | null; website?: string | null; termsDays?: number | null; nominal?: string | null };
+
+/** Sage's "Customer record" / "Supplier record" import columns: the first 28 of Sage's own template (the rest left blank). */
+export const SAGE_RECORD_HEADER = ["Account Reference", "Account Name", "Street 1", "Street 2", "Town", "County", "Postcode", "Contact Name", "Telephone Number", "Fax Number",
+  "Analysis 1", "Analysis 2", "Analysis 3", "Department", "VAT Reg No", "MTD Turnover", "YTD Turnover", "Last Year", "Credit Limit", "Terms Text",
+  "Due Days", "Settlement Discount", "Default Nominal", "Tax Code", "Trade Contact", "Telephone 2", "EMail", "WWW"];
+
+/** One file of new customer or supplier records for Sage (File › Import › Customer/Supplier records). */
+export function sageAccountsCsv(accounts: SageAccount[]): string {
+  return toCsv(SAGE_RECORD_HEADER, accounts.map(a => {
+    const ad = splitAddress(a.address);
+    const cut = (v: string | null | undefined, n: number) => (v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+    const days = a.termsDays ?? 30;
+    return [a.ref, cut(a.name, 60), cut(ad.street1, 60), cut(ad.street2, 60), cut(ad.town, 60), cut(ad.county, 60), cut(ad.postcode, 60), cut(a.contact, 30), cut(a.phone, 30), "",
+      "", "", "", "", "", "", "", "", "", `${days} days`,
+      String(days), "", a.nominal && goodNominal(a.nominal) ? a.nominal : "", "", cut(a.contact, 30), "", cut(a.email, 255), cut(a.website, 255)];
+  })).replace(/^﻿/, ""); // Sage reads plain text: no BOM
+}

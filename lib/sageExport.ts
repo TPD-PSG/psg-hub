@@ -6,7 +6,7 @@ import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { Book } from "@/lib/nominalCore";
-import { SAGE_DEFAULTS, writeOffRow, adjustmentRows, expenseRow, bankLineRow, goodAccountRef, invoiceRows, paymentRow, reversalRows, sageCsv, type SageRow, type SageSettings } from "@/lib/sageCore";
+import { SAGE_DEFAULTS, writeOffRow, adjustmentRows, expenseRow, bankLineRow, goodAccountRef, invoiceRows, paymentRow, reversalRows, sageCsv, sageAccountsCsv, sameName, suggestAccountRef, type SageAccount, type SageRow, type SageSettings } from "@/lib/sageCore";
 
 const KEYS: Record<keyof SageSettings, string> = {
   salesNominal: "sage.salesNominal", purchaseNominal: "sage.purchaseNominal", bankNominal: "sage.bankNominal",
@@ -97,6 +97,60 @@ export async function recordSageChange(invoiceId: number, before: Awaited<Return
   return prisma.sageAdjustment.create({ data: { invoiceId, kind: "rows", rows: JSON.stringify(rows), note: `${ref} changed after it went to Sage`, reason, byId: userId } });
 }
 
+// ── New accounts (13 Dec 2026) ──────────────────────────────────────────────────────────────
+// A client or supplier with no code in this Sage company is set up by the export itself: the Hub picks a code
+// (Finance can change it first), and the export carries Sage's customer/supplier record file to import first.
+// Held back instead if another record with the same name already has a code (probably the same business).
+export type NewAccount = { type: "sales" | "purchase"; id: number; name: string; ref: string; chosen: boolean; invoices: number };
+type PartyRec = { id: number; name: string; accountRef: string | null; twsAccountRef: string | null; sageNew: boolean; twsSageNew: boolean };
+const refField = (book: Book) => (book === "tws" ? "twsAccountRef" : "accountRef") as "accountRef" | "twsAccountRef";
+const newField = (book: Book) => (book === "tws" ? "twsSageNew" : "sageNew") as "sageNew" | "twsSageNew";
+const setupField = (book: Book) => (book === "tws" ? "twsSageSetupId" : "sageSetupId") as "sageSetupId" | "twsSageSetupId";
+
+async function accountPlan(book: Book, want: { sales: Set<number>; purchase: Set<number> }) {
+  const rf = refField(book), nf = newField(book);
+  const pick = { id: true, name: true, accountRef: true, twsAccountRef: true, sageNew: true, twsSageNew: true } as const;
+  // Everyone waiting for a code, everyone marked new, and everyone with a code (for clashes and same names)
+  const [clients, suppliers] = await Promise.all([
+    prisma.client.findMany({ where: { OR: [{ id: { in: [...want.sales] } }, { [rf]: { not: null } }, { [nf]: true }] }, select: pick, take: 20000 }),
+    prisma.supplier.findMany({ where: { OR: [{ id: { in: [...want.purchase] } }, { [rf]: { not: null } }, { [nf]: true }] }, select: pick, take: 20000 }),
+  ]);
+  const plan = new Map<string, { ref: string } | { why: string }>(); // "sales:12" → the code to use, or why it can't go
+  const fresh: NewAccount[] = [];
+  const sage = book === "tws" ? "TWS Sage" : "Sage";
+  const side = (type: "sales" | "purchase", list: PartyRec[]) => {
+    const who = type === "sales" ? "client" : "supplier";
+    const taken = new Set(list.map(p => p[rf]).filter((r): r is string => !!r));
+    const coded = list.filter(p => p[rf] && !p[nf]);
+    for (const p of list) {
+      if (p[rf] && p[nf]) { fresh.push({ type, id: p.id, name: p.name, ref: p[rf]!, chosen: true, invoices: 0 }); plan.set(`${type}:${p.id}`, { ref: p[rf]! }); continue; }
+      if (p[rf] || !(type === "sales" ? want.sales : want.purchase).has(p.id)) continue;
+      const twin = coded.find(c => c.id !== p.id && sameName(c.name, p.name));
+      if (twin) { plan.set(`${type}:${p.id}`, { why: `another ${who} record, ${twin.name}, has the same name and the ${sage} code ${twin[rf]}: if it's the same business, link the invoice to ${twin.name}; if not, give this one its own code` }); continue; }
+      const ref = suggestAccountRef(p.name, taken);
+      if (!ref) { plan.set(`${type}:${p.id}`, { why: `the ${who} has no ${sage} account code` }); continue; }
+      taken.add(ref);
+      fresh.push({ type, id: p.id, name: p.name, ref, chosen: false, invoices: 0 });
+      plan.set(`${type}:${p.id}`, { ref });
+    }
+  };
+  side("sales", clients); side("purchase", suppliers);
+  return { plan, fresh };
+}
+
+/** Sage's record files for the new accounts, customers and suppliers, from what the Hub knows of them. */
+async function accountFiles(fresh: NewAccount[], book: Book) {
+  const cIds = fresh.filter(a => a.type === "sales").map(a => a.id), sIds = fresh.filter(a => a.type === "purchase").map(a => a.id);
+  const [clients, suppliers] = await Promise.all([
+    cIds.length ? prisma.client.findMany({ where: { id: { in: cIds } }, select: { id: true, name: true, billingName: true, billingAddress: true, address: true, billingEmail: true, website: true, paymentTermsDays: true, contacts: { select: { name: true, email: true, phone: true }, take: 1, orderBy: { id: "asc" } } } }) : [],
+    sIds.length ? prisma.supplier.findMany({ where: { id: { in: sIds } }, select: { id: true, name: true, address: true, contactName: true, email: true, phone: true, website: true, paymentTermsDays: true, defaultNominal: true, twsDefaultNominal: true } }) : [],
+  ]);
+  const refOfNew = (type: string, id: number) => fresh.find(a => a.type === type && a.id === id)!.ref;
+  const customers: SageAccount[] = clients.map(c => ({ ref: refOfNew("sales", c.id), name: c.billingName || c.name, address: c.billingAddress || c.address, contact: c.contacts[0]?.name, phone: c.contacts[0]?.phone, email: c.billingEmail || c.contacts[0]?.email, website: c.website, termsDays: c.paymentTermsDays }));
+  const supp: SageAccount[] = suppliers.map(x => ({ ref: refOfNew("purchase", x.id), name: x.name, address: x.address, contact: x.contactName, phone: x.phone, email: x.email, website: x.website, termsDays: x.paymentTermsDays, nominal: book === "tws" ? x.twsDefaultNominal : x.defaultNominal }));
+  return { customersCsv: customers.length ? sageAccountsCsv(customers) : null, suppliersCsv: supp.length ? sageAccountsCsv(supp) : null };
+}
+
 /** Everything not yet in one Sage company: the rows that can go, and what's held back and why. */
 export async function pending(book: Book = "psg") {
   const s = await sageSettings(book);
@@ -119,23 +173,44 @@ export async function pending(book: Book = "psg") {
     orderBy: { id: "asc" }, take: 5000,
   });
 
+  // Who needs a code: the clients and suppliers of what's waiting, not yet in this Sage company
+  const want = { sales: new Set<number>(), purchase: new Set<number>() };
+  for (const i of [...invs, ...pays.filter(p => p.invoice.sageExportId == null).map(p => p.invoice)]) {
+    const pid = i.type === "sales" ? i.clientId : i.supplierId;
+    if (pid && !accountOf(i, book)) want[i.type === "sales" ? "sales" : "purchase"].add(pid);
+  }
+  const { plan, fresh } = await accountPlan(book, want);
+  const keyOfParty = (i: { type: string; clientId: number | null; supplierId: number | null }) => `${i.type === "sales" ? "sales" : "purchase"}:${i.type === "sales" ? i.clientId : i.supplierId}`;
+  const planWhy = (i: { type: string; clientId: number | null; supplierId: number | null }) => {
+    const got = plan.get(keyOfParty(i));
+    return got && "why" in got ? got.why : null;
+  };
+  // New ones go with the code picked for them (in memory only: it's saved when the export is made)
+  for (const i of [...invs, ...pays.map(p => p.invoice)]) {
+    const got = plan.get(keyOfParty(i));
+    const party = i.type === "sales" ? i.client : i.supplier;
+    if (got && "ref" in got && party) party[refField(book)] = got.ref;
+  }
+
   const rows: SageRow[] = [], held: Held[] = [];
   const invIds: number[] = [], payIds: number[] = [];
   const going = new Set<number>();
 
   for (const i of invs) {
-    const why = whyNot(i, book);
+    const why = planWhy(i) ?? whyNot(i, book);
     const gross = Math.round((i.netAmount + i.vatAmount) * 100) / 100;
     if (why) { held.push({ kind: "invoice", id: i.id, type: i.type as "sales" | "purchase", party: i.party, partyId: i.type === "sales" ? i.clientId : i.supplierId, reference: refOf(i), amount: gross, why }); continue; }
     rows.push(...rowsOf(i, s, book));
     invIds.push(i.id); going.add(i.id);
+    const n = fresh.find(f => `${f.type}:${f.id}` === keyOfParty(i));
+    if (n) n.invoices++;
   }
   for (const p of pays) {
     const i = p.invoice;
     const inSage = i.sageExportId != null || going.has(i.id);
     if (!inSage) {
       // Its invoice hasn't gone (held back, or a draft/unapproved one): the payment waits for it
-      const why = (i.type === "sales" && !i.number) ? "its invoice has no number yet" : whyNot(i, book) ?? "its invoice hasn't been approved";
+      const why = (i.type === "sales" && !i.number) ? "its invoice has no number yet" : planWhy(i) ?? whyNot(i, book) ?? "its invoice hasn't been approved";
       held.push({ kind: "payment", id: p.id, type: i.type as "sales" | "purchase", party: i.party, partyId: i.type === "sales" ? i.clientId : i.supplierId, reference: refOf(i), amount: p.amount, why });
       continue;
     }
@@ -176,7 +251,9 @@ export async function pending(book: Book = "psg") {
     if (!list.length) continue;
     rows.push(...list); adjIds.push(a.id);
   }
-  return { settings: s, rows, held, invIds, payIds, expIds, adjIds, bankIds };
+  // A picked code only goes if something of theirs goes with it; one Finance chose stays until it goes
+  const newAccounts = fresh.filter(f => f.chosen || f.invoices > 0);
+  return { settings: s, rows, held, invIds, payIds, expIds, adjIds, bankIds, newAccounts };
 }
 
 /** Counts and totals by Sage type, for the screen and the batch list. */
@@ -193,11 +270,23 @@ export function summary(rows: SageRow[]) {
 /** Makes a batch: the file, kept so it can be downloaded again, and everything in it marked. */
 export async function makeExport(userId: number, book: Book = "psg") {
   const p = await pending(book);
-  if (!p.rows.length) return { error: "Nothing new to export" };
+  if (!p.rows.length && !p.newAccounts.length) return { error: "Nothing new to export" };
   const me = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
   const csv = sageCsv(p.rows, p.settings, me?.name ?? "");
+  const files = await accountFiles(p.newAccounts, book);
+  const rf = refField(book), nf = newField(book), sf = setupField(book);
   const made = await prisma.$transaction(async tx => {
-    const exp = await tx.sageExport.create({ data: { book, byId: userId, rows: p.rows.length, invoices: p.invIds.length, payments: p.payIds.length, expenses: p.expIds.length, summary: JSON.stringify(summary(p.rows)), csv } });
+    const exp = await tx.sageExport.create({ data: { book, byId: userId, rows: p.rows.length, invoices: p.invIds.length, payments: p.payIds.length, expenses: p.expIds.length, summary: JSON.stringify(summary(p.rows)), csv, ...files } });
+    // New accounts keep the code they went with, marked as set up by this export
+    for (const a of p.newAccounts) {
+      const clash = a.type === "sales"
+        ? await tx.client.findFirst({ where: { [rf]: a.ref, id: { not: a.id } }, select: { name: true } })
+        : await tx.supplier.findFirst({ where: { [rf]: a.ref, id: { not: a.id } }, select: { name: true } });
+      if (clash) throw new Error(`${clash.name} already has the Sage code ${a.ref}: change ${a.name}'s code and try again`);
+      const data = { [rf]: a.ref, [nf]: false, [sf]: exp.id };
+      if (a.type === "sales") await tx.client.update({ where: { id: a.id }, data });
+      else await tx.supplier.update({ where: { id: a.id }, data });
+    }
     // Only what's still unexported, in case two people press it at once
     const a = await tx.companyInvoice.updateMany({ where: { id: { in: p.invIds }, sageExportId: null }, data: { sageExportId: exp.id } });
     const b = await tx.invoicePayment.updateMany({ where: { id: { in: p.payIds }, sageExportId: null }, data: { sageExportId: exp.id } });
@@ -233,6 +322,9 @@ export async function undoExport(id: number, userId: number) {
     // An invoice going to Sage again goes as it is now, so its waiting corrections aren't needed
     prisma.sageAdjustment.deleteMany({ where: { invoiceId: { in: ids }, kind: "rows" } }),
     prisma.sageExport.update({ where: { id }, data: { undoneAt: new Date(), undoneById: userId } }),
+    // Accounts it set up go again next time, with the same code
+    prisma.client.updateMany({ where: { [setupField(exp.book as Book)]: id }, data: { [newField(exp.book as Book)]: true, [setupField(exp.book as Book)]: null } }),
+    prisma.supplier.updateMany({ where: { [setupField(exp.book as Book)]: id }, data: { [newField(exp.book as Book)]: true, [setupField(exp.book as Book)]: null } }),
   ]);
   await logInvoice(ids, "sage", userId, { detail: `Sage export ${id} put back: it goes to Sage again next time` });
   return { ok: true };

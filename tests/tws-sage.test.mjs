@@ -69,13 +69,13 @@ export default () => run("tws-sage", async ({ db, users, login, results }) => {
     let tws = await json(await a("/api/finance/sage?book=tws"));
     let psg = await json(await a("/api/finance/sage?book=psg"));
     const heldTws = tws.held?.find(h => h.id === inv.id);
-    ok(tws.book === "tws" && heldTws && /TWS Sage account code/.test(heldTws.why), "TWS's export holds the invoice back until the client has a TWS account code (their PSG one doesn't count)");
+    ok(tws.book === "tws" && !heldTws && tws.newAccounts?.some(n => n.type === "sales" && n.id === cl.id), "in TWS's export the client goes as a new TWS account until they have a TWS code (their PSG one doesn't count)");
     ok(!psg.held?.some(h => h.id === inv.id), "and it isn't in PSG's export at all");
     ok((await send(a, "/api/finance/sage/account-ref", "POST", { type: "sales", id: cl.id, ref: `ZT${tag}`, book: "tws" })).status === 200, "Finance give the client their TWS account code");
     const clNow = await db.client.findUnique({ where: { id: cl.id } });
     ok(clNow.twsAccountRef === `ZT${tag}` && clNow.accountRef === `ZP${tag}`, "it's kept apart from their PSG code");
     tws = await json(await a("/api/finance/sage?book=tws"));
-    ok(!tws.held?.some(h => h.id === inv.id) && tws.ready.rows >= 1, "now it's ready for TWS's Sage");
+    ok(!tws.held?.some(h => h.id === inv.id) && !tws.newAccounts.some(n => n.type === "sales" && n.id === cl.id) && tws.ready.rows >= 1, "now it's ready for TWS's Sage under that code");
     r = await send(a, "/api/finance/sage/settings", "PUT", { book: "tws", salesNominal: "4004" });
     ok(r.status === 200 && (await json(await a("/api/finance/sage?book=tws"))).settings.salesNominal === "4004" && (await json(await a("/api/finance/sage?book=psg"))).settings.salesNominal === psgSalesBefore, "TWS's Sage settings are its own");
 

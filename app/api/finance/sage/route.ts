@@ -9,6 +9,9 @@ import { makeExport, pending, summary, twsBookIds } from "@/lib/sageExport";
 
 export const dynamic = "force-dynamic";
 
+// How many accounts a record file holds: its lines less the header
+const lines = (csv: string | null) => (csv ? Math.max(0, csv.trim().split(/\r?\n/).length - 1) : 0);
+
 export async function GET(req: NextRequest) {
   const who = await requireFinanceStaff();
   if ("error" in who) return who.error;
@@ -17,7 +20,7 @@ export async function GET(req: NextRequest) {
   const tws = await twsBookIds();
   const exports = await prisma.sageExport.findMany({
     where: { book }, orderBy: { id: "desc" }, take: 50,
-    select: { id: true, book: true, createdAt: true, rows: true, invoices: true, payments: true, expenses: true, summary: true, undoneAt: true, by: { select: { name: true } }, undoneBy: { select: { name: true } } },
+    select: { id: true, book: true, createdAt: true, rows: true, invoices: true, payments: true, expenses: true, summary: true, undoneAt: true, customersCsv: true, suppliersCsv: true, by: { select: { name: true } }, undoneBy: { select: { name: true } } },
   });
   // Things to put right in Sage by hand (13 Dec 2026), and the corrections waiting to go
   const toFix = await prisma.sageAdjustment.findMany({
@@ -30,7 +33,8 @@ export async function GET(req: NextRequest) {
     ready: { rows: p.rows.length, invoices: p.invIds.length, payments: p.payIds.length, expenses: p.expIds.length, byType: summary(p.rows) },
     corrections, toFix: toFix.map(t => ({ ...t, by: t.by?.name ?? null })),
     held: p.held,
-    exports: exports.map(e => ({ ...e, summary: JSON.parse(e.summary || "{}"), by: e.by?.name ?? null, undoneBy: e.undoneBy?.name ?? null })),
+    newAccounts: p.newAccounts, // set up in Sage by this export (13 Dec 2026)
+    exports: exports.map(({ customersCsv, suppliersCsv, ...e }) => ({ ...e, summary: JSON.parse(e.summary || "{}"), by: e.by?.name ?? null, undoneBy: e.undoneBy?.name ?? null, newCustomers: lines(customersCsv), newSuppliers: lines(suppliersCsv) })),
   });
 }
 

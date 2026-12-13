@@ -11,6 +11,7 @@ export default () => run("sage-export", async ({ db, users, login, results }) =>
   const made = { ci: [], client: [], supplier: [], exp: [] };
   const firstExport = (await db.sageExport.findFirst({ orderBy: { id: "desc" }, select: { id: true } }))?.id ?? 0;
   const oldSettings = await db.setting.findMany({ where: { key: { startsWith: "sage." } } });
+  const started = new Date();
   try {
     // ── The plain rules ──────────────────────────────────────────────────────
     const S = await import("../lib/sageCore.ts");
@@ -61,7 +62,7 @@ export default () => run("sage-export", async ({ db, users, login, results }) =>
     let d = await json(await a("/api/finance/sage"));
     const held = id => d.held.find(h => h.kind === "invoice" && h.id === id);
     ok(d.settings?.salesNominal && d.ready?.rows > 0 && d.ready.byType.SI && d.ready.byType.PI && d.ready.byType.SR && d.ready.byType.PP, "the screen shows what's ready by Sage type");
-    ok(/no Sage account code/.test(held(i3.id)?.why) && held(i3.id).partyId === cNo.id, "a client with no Sage code is held back, saying so");
+    ok(!held(i3.id) && d.newAccounts?.some(n => n.type === "sales" && n.id === cNo.id && /^SGTEST/.test(n.ref)), "a client with no Sage code goes as a new account, with a code made from their name (13 Dec 2026)");
     ok(/not linked to a client/.test(held(i4.id)?.why), "so is a name not linked to a client");
     ok(/longer than Sage's 8/.test(held(p3.id)?.why), "and a supplier code too long for Sage");
     ok(!held(i5.id) && !held(p2.id) && !d.held.some(h => h.kind === "invoice" && [i1.id, i2.id, p1.id].includes(h.id)), "drafts and unapproved supplier invoices aren't listed; good ones aren't held");
@@ -75,7 +76,7 @@ export default () => run("sage-export", async ({ db, users, login, results }) =>
     r = await send(a, "/api/finance/sage/account-ref", "POST", { type: "sales", id: cNo.id, ref: `zn-${tag}` });
     ok(r.status === 200 && (await db.client.findUnique({ where: { id: cNo.id } })).accountRef === `ZN${tag}`, "a good one is saved in capitals");
     d = await json(await a("/api/finance/sage"));
-    ok(!held(i3.id), "and that client's invoice is ready now");
+    ok(!held(i3.id) && !d.newAccounts.some(n => n.type === "sales" && n.id === cNo.id), "and that client's invoice goes under it, no longer as a new account");
 
     // ── Settings ─────────────────────────────────────────────────────────────
     ok((await send(a, "/api/finance/sage/settings", "PUT", { salesNominal: "40" })).status === 400 && (await send(a, "/api/finance/sage/settings", "PUT", { standardTax: "VAT" })).status === 400, "nominal and tax codes have to look like Sage's");
@@ -126,8 +127,10 @@ export default () => run("sage-export", async ({ db, users, login, results }) =>
     d = await json(await a("/api/finance/sage"));
     ok(d.exports.find(x => x.id === e1)?.undoneBy && d.exports.find(x => x.id === e1)?.summary?.SI?.count >= 3, "the list keeps put-back batches, with their totals");
   } finally {
-    // Put back anything still marked by this test's batches, then remove them
+    // Put back anything still marked by this test's batches, then remove them (and any codes they gave out)
     if (made.exp.length) {
+      for (const t of [db.client, db.supplier]) await t.updateMany({ where: { sageSetupId: { in: made.exp } }, data: { accountRef: null, sageNew: false, sageSetupId: null } });
+      for (const t of [db.client, db.supplier]) await t.updateMany({ where: { sageNew: true, sageSetupId: null, accountRef: { not: null }, updatedAt: { gte: started } }, data: { accountRef: null, sageNew: false } });
       await db.companyInvoice.updateMany({ where: { sageExportId: { in: made.exp } }, data: { sageExportId: null } });
       await db.invoicePayment.updateMany({ where: { sageExportId: { in: made.exp } }, data: { sageExportId: null } });
       await db.sageExport.deleteMany({ where: { id: { in: made.exp } } });

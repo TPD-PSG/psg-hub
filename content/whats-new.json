@@ -1,5 +1,12 @@
 [
  {
+  "key": "sage-new-accounts",
+  "shippedAt": "2026-12-17T01:00:00Z",
+  "area": "business",
+  "title": "New clients and suppliers go to Sage in the same export",
+  "summary": "A client or supplier that isn't in Sage yet no longer holds their invoices back. The Sage 50 export picks them a code from their name (you can change it) and adds Sage's own customer and supplier record files, to import before the transactions. One with the same name as a record that already has a code is still held back for you to check."
+ },
+ {
   "key": "projections-group-pack-next-12-months",
   "shippedAt": "2026-12-14T12:00:00Z",
   "area": "business",

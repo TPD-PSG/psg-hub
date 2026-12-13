@@ -298,8 +298,18 @@ The Workshop Stoke (TWS) is its own Sage 50 company, with its own nominal codes,
 - **Which company:** an invoice goes to the Sage of the company it's for. A show's expenses go to the Sage of the show's company; expenses with no show go to PSG's. Wise lines go to the Sage of the account they came in on.
 - **Codes:** each company has its own list. Invoices, expenses and Wise lines for TWS pick from TWS's list, and Projections for TWS use TWS's codes. TWS's list starts as a copy of PSG's. To load TWS's real list, open **Sage 50 export**, choose **TWS Sage**, open **Sage codes and nominal list**, then press **Load TWS's list from Sage**. Choose the nominal list exported from TWS's Sage as a CSV, or copy the text out of its PDF and paste it in. Codes in the file are added or renamed. Codes not in it are hidden, and anything already coded to them keeps its code.
 - **Suppliers:** each supplier has a code for their PSG invoices and another for their TWS invoices.
-- **The Sage file:** choose **PSG Sage** or **TWS Sage** at the top of **Sage 50 export**. Each has its own settings (sales, purchase, bank and bad debt codes), its own file and its own list of exports. A client or supplier held back for want of a TWS account code is given their code from TWS's Sage there.
+- **The Sage file:** choose **PSG Sage** or **TWS Sage** at the top of **Sage 50 export**. Each has its own settings (sales, purchase, bank and bad debt codes), its own file and its own list of exports. A client or supplier has a separate account code in each company's Sage.
 - **VAT summary:** choose **PSG** or **TWS** for each company's own VAT return.
+
+## New clients and suppliers in Sage
+
+A client or supplier that isn't in Sage yet doesn't hold their invoices back: the export sets them up in Sage too.
+
+- **Their code:** the Hub picks one from the name the way Sage does: the first 8 letters and numbers, so 1st Containers (UK) Ltd becomes 1STCONTA. If that code is taken, the end becomes a number (1STCONT1). They're listed under **New accounts** on **Sage 50 export** before you make the file. Change a code there and press **Use this code**. If one is in Sage already, type its Sage code and press **Already in Sage**, so it isn't set up twice.
+- **The files:** an export with new accounts downloads up to three files. In Sage 50, import them in this order: **File › Import › Customer records** (the "new customers" file), **File › Import › Supplier records** (the "new suppliers" file), then **File › Import › Audit trail transactions** (the import file). Each holds the name, address, contact, phone, email, website and payment terms from the Hub (and a supplier's default nominal code). All three can be downloaded again from **Exports made**.
+- **Held back instead:** a client or supplier with the same name as another record that already has a code (Valda Energy Ltd and Valda Energy Limited, say) is held back, as it's probably the same business. Link the invoice to the record that has the code, or give this one its own code and press **Set up as new**.
+- **Putting an export back** sends its new accounts again, with the same codes.
+- PSG's and TWS's Sage are set up separately: a supplier in PSG's Sage is set up as new in TWS's the first time they have a TWS invoice.
 
 ## Payments from Sage
 

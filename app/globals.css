@@ -99,3 +99,21 @@ body:has(.tws-shell) { background-color: #f5f2ec !important; }
 }
 .group:focus-within .group-hover\:opacity-100:is(button, a, :has(button, a)),
 .group-hover\:opacity-100:is(button, a, :has(button, a)):focus-within { opacity: 1; }
+
+/* Scroll bars across the Hub (13 Dec 2026). Anything that scrolls (wide tables, long lists, timelines) keeps
+   scrolling, but its scroll bar is thin and only shows while the mouse is over it, so Macs set to "always show
+   scroll bars" don't get grey bars under every tab row and table. */
+.overflow-x-auto, .overflow-y-auto, .overflow-auto, [style*="overflow-x: auto"], [style*="overflow-y: auto"], [style*="overflow: auto"] {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.overflow-x-auto:hover, .overflow-y-auto:hover, .overflow-auto:hover, [style*="overflow-x: auto"]:hover, [style*="overflow-y: auto"]:hover, [style*="overflow: auto"]:hover {
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+.overflow-x-auto::-webkit-scrollbar, .overflow-y-auto::-webkit-scrollbar, .overflow-auto::-webkit-scrollbar { width: 8px; height: 8px; }
+.overflow-x-auto::-webkit-scrollbar-thumb, .overflow-y-auto::-webkit-scrollbar-thumb, .overflow-auto::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
+.overflow-x-auto:hover::-webkit-scrollbar-thumb, .overflow-y-auto:hover::-webkit-scrollbar-thumb, .overflow-auto:hover::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); }
+.overflow-x-auto::-webkit-scrollbar-track, .overflow-y-auto::-webkit-scrollbar-track, .overflow-auto::-webkit-scrollbar-track { background: transparent; }
+/* Tab rows never show a scroll bar: they wrap onto a second line instead (see the tab rows themselves) */
+[role="tablist"] { scrollbar-width: none; }
+[role="tablist"]::-webkit-scrollbar { display: none; }

@@ -590,7 +590,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
             </div>
 
             {/* Detail tabs */}
-            <div className="flex border-b overflow-x-auto" style={{ borderColor: "var(--psg-card-border)" }}>
+            <div className="flex flex-wrap border-b" style={{ borderColor: "var(--psg-card-border)" }}>
               {(["info", "getin", "stage", "rigging", "lx", "sound", "facilities", "hs", "docs"] as const).filter(t => !isPlace(selected.type) || PLACE_TABS.includes(t)).map((t) => (
                 <button key={t} onClick={() => setDetailTab(t)}
                   className="px-3 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors"

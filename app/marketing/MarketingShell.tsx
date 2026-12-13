@@ -56,7 +56,7 @@ export default function MarketingShell({ socialPilot = true, admin, initialTab, 
         )}
       </div>
 
-      <div role="tablist" aria-label="Marketing" className="flex gap-6 border-b overflow-x-auto" style={{ borderColor: "var(--psg-card-border)" }}>
+      <div role="tablist" aria-label="Marketing" className="flex flex-wrap gap-x-6 gap-y-1 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
         {TABS.map(t => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => go(t.key)}
             className="pb-2.5 -mb-px text-sm whitespace-nowrap border-b-2 transition-colors"

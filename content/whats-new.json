@@ -1,5 +1,19 @@
 [
  {
+  "key": "no-scroll-bars",
+  "shippedAt": "2026-12-17T07:00:00Z",
+  "area": "hub",
+  "title": "No more grey scroll bars under tabs and tables",
+  "summary": "Tab rows (Finance, Marketing, Venues) now wrap onto a second line instead of scrolling sideways. Wide tables and long lists across the Hub still scroll, but their scroll bar is thin and only shows while your mouse is over them."
+ },
+ {
+  "key": "projections-earned-pl-loans-carry-on",
+  "shippedAt": "2026-12-14T17:00:00Z",
+  "area": "business",
+  "title": "Projections: profit when it's earned, and loans that carry on",
+  "summary": "The P&L tab can now count sales and costs when the work is done, not when the money moves: put in the days clients take to pay you and the days you take to pay suppliers. Loans with a rate now carry on into the next year by themselves, and interest the repayments don't cover is added to the loan."
+ },
+ {
   "key": "client-page-stage-2",
   "shippedAt": "2026-12-17T06:00:00Z",
   "area": "business",

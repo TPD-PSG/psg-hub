@@ -291,7 +291,7 @@ function FinancePageInner({ initial, viewOnly, startTab, projections }: { initia
 
       {/* Tabs, in four groups so the bar isn't one long strip (tidied 6 Dec 2026, split 13 Dec 2026) */}
       <div className="space-y-3">
-        <div role="tablist" aria-label="Finance area" className="inline-flex rounded-lg border p-0.5 gap-0.5 max-w-full overflow-x-auto" style={{ borderColor: "var(--psg-card-border)" }}>
+        <div role="tablist" aria-label="Finance area" className="inline-flex flex-wrap rounded-lg border p-0.5 gap-0.5 max-w-full" style={{ borderColor: "var(--psg-card-border)" }}>
           {groups.map(g => {
             const on = g.tabs.some(x => x.key === tab);
             return (
@@ -302,8 +302,8 @@ function FinancePageInner({ initial, viewOnly, startTab, projections }: { initia
           })}
         </div>
         <div className="flex items-end gap-x-6 gap-y-2 flex-wrap border-b" style={{ borderColor: "var(--psg-card-border)" }}>
-          {/* Scrolls sideways on a phone rather than cutting tabs off (round 4 audit) */}
-          <div role="tablist" aria-label="Finance" className="flex gap-5 overflow-x-auto max-w-full">
+          {/* Wraps onto a second line rather than cutting tabs off or showing a scroll bar (round 4 audit; wraps since 13 Dec 2026) */}
+          <div role="tablist" aria-label="Finance" className="flex flex-wrap gap-x-5 gap-y-1 max-w-full">
             {(groups.find(g => g.tabs.some(x => x.key === tab)) ?? groups[0]).tabs.map(t => (
               <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => switchTab(t.key)} className="pb-2 -mb-px text-sm transition-colors whitespace-nowrap shrink-0 border-b-2" style={{ borderColor: tab === t.key ? "var(--psg-blue)" : "transparent", color: tab === t.key ? "#fff" : "var(--psg-muted)", fontWeight: tab === t.key ? 600 : 400 }}>
                 {t.label}

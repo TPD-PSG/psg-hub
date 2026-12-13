@@ -6,7 +6,7 @@ import { ratesOf, staffCalc, staffWeekly, type StaffRow } from "@/lib/projection
 import { WAYS, depreciationThisYear, ideaLines, ideaPayments, type Idea } from "@/lib/projectionsIdeas";
 import type { Section } from "@/lib/projectionsCore";
 import { FOLLOW, projectionCompanies, yearBefore, type YearBefore } from "@/lib/projectionsData";
-import { LOAN_INTEREST_CODE, TYPED_GROUPS, balanceSheet, isLoanLine, loanSplit, profitAndLoss, weeksInYear, type PLLine, type PLSettings, type Start, type YearEndTyped } from "@/lib/projectionsPL";
+import { LOAN_INTEREST_CODE, TYPED_GROUPS, balanceSheet, earnedLines, isLoanLine, loanSplit, profitAndLoss, weeksInYear, type PLLine, type PLSettings, type Start, type YearEndTyped } from "@/lib/projectionsPL";
 
 export const parseArr = <T,>(s: string, fallback: T[]): T[] => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : fallback; } catch { return fallback; } };
 export const positiveId = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
@@ -36,6 +36,9 @@ export type LoadedVersion = NonNullable<Awaited<ReturnType<typeof loadRaw>>> & {
   followsOn: FollowOn | null;
   /** following on was chosen, but the year before (or its versions) has gone: the typed figures are used */
   followMissing: boolean;
+  /** a following-on year's loan lines with no rate or owed figure of their own (14 Dec 2026): last year's
+   *  matching loan line's rate and what it owed at the year end, by this year's line id */
+  loanCarry?: Record<number, { rate: number; owed: number; from: string }>;
 };
 
 /** A version with everything worked out from. A year that follows on from the year before takes that year's
@@ -47,14 +50,23 @@ export async function loadVersion(id: number, depth = 0): Promise<LoadedVersion 
   const before = depth < 6 ? await yearBefore(v.projection) : null;
   const pv = before ? await loadVersion(before.versionId, depth + 1) : null;
   if (!before || !pv) return { ...v, followsOn: null, followMissing: true };
-  const { bs, pl } = await accountsOf(pv);
+  const { bs, pl, loans } = await accountsOf(pv);
   const end = Object.fromEntries(bs.rows.map(r => [r.group, r.end]));
+  // loans carry on: a loan line here matches last year's by code and name (or the code alone, if only one)
+  const loanCarry: Record<number, { rate: number; owed: number; from: string }> = {};
+  const prev = loans.map(l => ({ ...l, line: pv.lines.find(x => x.id === l.lineId)! })).filter(l => l.line);
+  for (const l of v.lines) {
+    if (!isLoanLine(l) || (l.loanRate != null && l.loanOwed != null)) continue;
+    const same = prev.filter(p => p.line.nominalCode === l.nominalCode);
+    const m = same.find(p => p.line.name.trim().toLowerCase() === l.name.trim().toLowerCase()) ?? (same.length === 1 ? same[0] : null);
+    if (m) loanCarry[l.id] = { rate: l.loanRate ?? m.rate, owed: l.loanOwed ?? m.owedEnd, from: m.line.name };
+  }
   const start = Object.fromEntries(TYPED_GROUPS.map(g => [g, end[g] ?? 0]));
   const vat = end.vat ?? 0;
   return {
     ...v, openingBalance: bs.cash.end, openingVat: vat,
     projection: { ...v.projection, startBalances: JSON.stringify(start), lossesBrought: pl.all.ct?.lossOut ?? 0 },
-    followsOn: { ...before, cash: bs.cash.end, vat }, followMissing: false,
+    followsOn: { ...before, cash: bs.cash.end, vat }, followMissing: false, loanCarry,
   };
 }
 
@@ -155,15 +167,17 @@ export async function accountsOf(v: LoadedVersion, grid = gridOf(v)) {
   const lastIn = inYear.at(-1);
   const amounts = new Map(grid.lines.map(l => [l.id, l]));
   // loan lines with a rate: the repayments split into interest (P&L) and capital (the loan), over the year's weeks
-  const loans: { lineId: number; rate: number; owedStart: number; interest: number; capital: number; owedEnd: number; unpaid: number }[] = [];
+  const loans: { lineId: number; rate: number; owedStart: number; interest: number; capital: number; owedEnd: number; unpaid: number; carried: boolean }[] = [];
   const lines: PLLine[] = v.lines.flatMap(l => {
     const base = {
       id: l.id, section: l.section as Section, dir: l.dir === "in" ? "in" as const : "out" as const, nominalCode: l.nominalCode, vat: l.vat,
       partEntityId: l.partEntityId, amounts: pick(amounts.get(l.id)?.amounts ?? []), replaced: amounts.get(l.id)?.replaced ?? false,
     };
-    if (!l.loanRate || l.loanOwed == null || base.replaced || !isLoanLine(l)) return [base];
-    const sp = loanSplit(base.amounts, l.loanRate, l.loanOwed);
-    loans.push({ lineId: l.id, rate: l.loanRate, owedStart: l.loanOwed, interest: sp.interestTotal, capital: sp.capitalTotal, owedEnd: sp.owedEnd, unpaid: sp.unpaid });
+    const carry = v.loanCarry?.[l.id];
+    const rate = l.loanRate ?? carry?.rate ?? null, owed = l.loanOwed ?? carry?.owed ?? null;
+    if (!rate || owed == null || base.replaced || !isLoanLine(l)) return [base];
+    const sp = loanSplit(base.amounts, rate, owed);
+    loans.push({ lineId: l.id, rate, owedStart: owed, interest: sp.interestTotal, capital: sp.capitalTotal, owedEnd: sp.owedEnd, unpaid: sp.unpaid, carried: !!carry });
     return [{ ...base, amounts: sp.capital }, { ...base, section: "debt" as Section, nominalCode: LOAN_INTEREST_CODE, vat: false, amounts: sp.interest }];
   });
   lines.push(
@@ -179,11 +193,19 @@ export async function accountsOf(v: LoadedVersion, grid = gridOf(v)) {
     lossIn: v.projection.lossesBrought,
   };
   const all = profitAndLoss(lines, s);
+  // the P&L counted when earned (14 Dec 2026): whole company only; typed year-end debtors and creditors
+  // aren't added (moving the weeks does that job), typed stock still is
+  let earned: { pl: ReturnType<typeof profitAndLoss>; sales: ReturnType<typeof earnedLines>["sales"]; costs: ReturnType<typeof earnedLines>["costs"] } | null = null;
+  if (v.debtorDays != null || v.creditorDays != null) {
+    const staffLines = new Set(v.lines.filter(l => l.rule === "staff").map(l => l.id));
+    const e = earnedLines(lines, v.debtorDays ?? 0, v.creditorDays ?? 0, staffLines);
+    earned = { pl: profitAndLoss(e.lines, { ...s, yearEndTyped: { stock: s.yearEndTyped.stock } }), sales: e.sales, costs: e.costs };
+  }
   const parts = companies.find(c => c.id === v.projection.entityId)?.parts ?? [];
   const byPart = parts.length > 1 ? Object.fromEntries(parts.map(p => [p.id, profitAndLoss(lines, s, p.id)])) : {};
   return {
-    pl: { all, parts: byPart }, bs: balanceSheet(lines, s, all), loans,
+    pl: { all, parts: byPart }, bs: balanceSheet(lines, s, all), loans, earned,
     yearWeeks: { count: inYear.length, left: grid.dates.length - inYear.length, lastWeek: lastIn == null ? null : grid.dates[lastIn] },
-    plSettings: { start: s.start, startSource: v.projection.startSource, associated, associatedDefault, associatedTyped: v.projection.associated != null, yearEndTyped: s.yearEndTyped, depYears: v.depYears, depOpening: v.depOpening, aia: v.aia, ctAuto: v.projection.ctAuto, lossesBrought: v.projection.lossesBrought },
+    plSettings: { start: s.start, startSource: v.projection.startSource, associated, associatedDefault, associatedTyped: v.projection.associated != null, yearEndTyped: s.yearEndTyped, depYears: v.depYears, depOpening: v.depOpening, aia: v.aia, debtorDays: v.debtorDays, creditorDays: v.creditorDays, ctAuto: v.projection.ctAuto, lossesBrought: v.projection.lossesBrought },
   };
 }

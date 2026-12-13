@@ -66,13 +66,13 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
       const g = byLine.get(l.id)!;
       const r = ruleOf(l);
       return {
-        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, otherEntityId: l.otherEntityId, loanRate: l.loanRate, loanOwed: l.loanOwed, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
+        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, otherEntityId: l.otherEntityId, loanRate: l.loanRate, loanOwed: l.loanOwed, loanCarry: v.loanCarry?.[l.id] ?? null, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
         part: l.part ? { id: l.part.id, name: l.part.shortName || l.part.name } : null, vat: l.vat,
         rule: r.rule, ruleData: r.data, amounts: g.amounts, total: g.total, replaced: g.replaced,
       };
     }),
     grid: { sections: grid.sections, vat: grid.vat, auto: grid.lines.filter(l => l.id < 0 && l.id > -10), moneyIn: grid.moneyIn, moneyOut: grid.moneyOut, net: grid.net, opening: grid.opening, closing: grid.closing, lowest: grid.lowest, yearEnd: grid.yearEnd },
-    pl: accounts.pl, bs: accounts.bs, plSettings: accounts.plSettings, yearWeeks: accounts.yearWeeks, nominalNames: { [LOAN_INTEREST_CODE]: LOAN_INTEREST_NAME, ...Object.fromEntries(names) }, loans: accounts.loans,
+    pl: accounts.pl, bs: accounts.bs, plSettings: accounts.plSettings, yearWeeks: accounts.yearWeeks, nominalNames: { [LOAN_INTEREST_CODE]: LOAN_INTEREST_NAME, ...Object.fromEntries(names) }, loans: accounts.loans, earned: accounts.earned,
     // a signed-off version opens read-only (13 Dec 2026); mayEdit = can still save it as a new version
     seeSalaries: who.seeSalaries, canEdit: who.canEdit && !v.signedAt, mayEdit: who.canEdit,
     staff: v.staff.map(s => {
@@ -124,7 +124,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   }
   // a signed-off version: only its name, the warning levels and main can change; the year's shared figures
   // are locked while any version of it is signed off
-  const VERSION_KEYS = ["openingBalance", "openingVat", "vatWorked", "depYears", "depOpening", "aia", "yearEndTyped"];
+  const VERSION_KEYS = ["openingBalance", "openingVat", "vatWorked", "depYears", "depOpening", "aia", "yearEndTyped", "debtorDays", "creditorDays"];
   const YEAR_KEYS = ["followOn", "vatStagger", "associated", "startBalances", "staffRates", "eaClaim", "ctAuto", "lossesBrought"];
   if (VERSION_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id); if (locked) return locked; }
   if (YEAR_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id, true); if (locked) return locked; }
@@ -145,7 +145,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   }
   if (v.projection.startSource === FOLLOW && (b.openingBalance !== undefined || b.openingVat !== undefined || b.startBalances !== undefined))
     return NextResponse.json({ error: "This year follows on from the year before, so its starting figures come from there. Choose \"Type my own\" first to change them." }, { status: 400 });
-  const data: { label?: string; openingBalance?: number; openingVat?: number; vatWorked?: boolean; depYears?: number; depOpening?: number; aia?: boolean; yearEndTyped?: string; warnBelow?: number } = {};
+  const data: { label?: string; openingBalance?: number; openingVat?: number; vatWorked?: boolean; depYears?: number; depOpening?: number; aia?: boolean; debtorDays?: number | null; creditorDays?: number | null; yearEndTyped?: string; warnBelow?: number } = {};
   const proj: { vatStagger?: number; associated?: number | null; startBalances?: string; startSource?: string; staffRates?: string; eaClaim?: boolean; ctAuto?: boolean; lossesBrought?: number; alertDrift?: number } = {};
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   const money = (x: unknown) => { const n = Number(x); return x !== null && x !== "" && Number.isFinite(n) && Math.abs(n) <= 1e10 ? Math.round(n * 100) / 100 : null; };
@@ -177,6 +177,14 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     data.depOpening = n;
   }
   if (b.aia !== undefined) data.aia = b.aia === true;
+  // the P&L counted when earned: days clients take to pay, days we take to pay (blank: not set)
+  for (const k of ["debtorDays", "creditorDays"] as const) {
+    if (b[k] === undefined) continue;
+    if (b[k] === null || b[k] === "") { data[k] = null; continue; }
+    const n = Number(b[k]);
+    if (!Number.isInteger(n) || n < 0 || n > 180) return bad("Give the days as a whole number from 0 to 180");
+    data[k] = n;
+  }
   if (b.warnBelow !== undefined) {
     const n = money(b.warnBelow);
     if (n == null) return bad("Give the level to warn below as a number (0 = when cash goes below £0)");

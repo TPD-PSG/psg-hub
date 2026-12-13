@@ -74,6 +74,8 @@ export function weeksInYear(dates: string[], yearEnd: string): number[] {
 // 14 Dec 2026 (Toby: "Yes, add a rate"): a loan repayment line with a rate and what's owed at the start.
 // Interest builds up week by week on what's still owed (rate ÷ 52 a week); each repayment pays the interest
 // built up first and the rest comes off the loan. Interest goes in the P&L on 7903, the rest moves the loan.
+// Interest still built up at the year end (repayments too small) is added to the loan in the last week, and
+// counts in the P&L then (14 Dec 2026).
 export const LOAN_INTEREST_CODE = "7903";
 export const LOAN_INTEREST_NAME = "Loan interest paid";
 /** Can this line carry a rate: a repayment (money out) in Loans and finance on a loan code (23xx). */
@@ -89,7 +91,42 @@ export function loanSplit(amounts: number[], rate: number, owed: number) {
     interest[i] = p2(int); capital[i] = p2(x - int);
     built -= int; left = Math.max(0, left - (x - int));
   });
-  return { capital, interest, owedEnd: p2(left), interestTotal: sum(interest), capitalTotal: sum(capital), unpaid: p2(built) };
+  // what the repayments didn't cover goes on the loan in the last week (a capital "repayment" below nothing)
+  const added = p2(built);
+  if (added > 0 && amounts.length) {
+    const z = amounts.length - 1;
+    interest[z] = p2(interest[z] + added); capital[z] = p2(capital[z] - added); left += added;
+  }
+  return { capital, interest, owedEnd: p2(left), interestTotal: sum(interest), capitalTotal: sum(capital), unpaid: added };
+}
+
+// ── Counted when earned ────────────────────────────────────────────────────
+// 14 Dec 2026 (Toby: "all"): the P&L as the work is done rather than when the money moves. Clients pay
+// debtor-days after the work, so a week's sales are what's received that many days later; we pay suppliers
+// creditor-days after, so a week's costs are what's paid that many days later. Days go to whole weeks. The
+// last weeks' work is paid after the year end, so it's taken as what was paid in those weeks (steady
+// trade); what's paid in the first weeks was for last year's work. Wages and NI (70xx), bank charges and
+// interest (79xx), depreciation and the like (8xxx and up) and tax are paid when due, so don't move.
+export const shiftsWhenEarned = (code: string, dir: "in" | "out") =>
+  dir === "in" ? code >= "4000" && code < "5000" : (code >= "5000" && code < "7000") || (code >= "7100" && code < "7900");
+export function shiftWeeks(a: number[], k: number): number[] {
+  if (k <= 0) return [...a];
+  return a.map((x, i) => (i + k < a.length ? a[i + k] : x));
+}
+export type EarnedSide = { days: number; weeks: number; paid: number; earlier: number; later: number; earned: number };
+export function earnedLines(lines: PLLine[], debtorDays: number, creditorDays: number, noShift: Set<number> = new Set()) {
+  const kd = Math.round(Math.max(0, debtorDays) / 7), kc = Math.round(Math.max(0, creditorDays) / 7);
+  const side = (days: number, weeks: number): EarnedSide => ({ days, weeks, paid: 0, earlier: 0, later: 0, earned: 0 });
+  const sales = side(debtorDays, kd), costs = side(creditorDays, kc);
+  const out = lines.map(l => {
+    if (l.replaced || !isPL(l.nominalCode) || noShift.has(l.id) || !shiftsWhenEarned(l.nominalCode, l.dir)) return l;
+    const k = l.dir === "in" ? kd : kc, t = l.dir === "in" ? sales : costs;
+    const ex = l.amounts.map(x => exVat(l, x));
+    t.paid += sum(ex); t.earlier += sum(ex.slice(0, k)); t.later += sum(ex.slice(Math.max(0, ex.length - k)));
+    return { ...l, amounts: shiftWeeks(l.amounts, k) };
+  });
+  for (const t of [sales, costs]) { t.paid = p2(t.paid); t.earlier = p2(Math.min(t.earlier, t.paid)); t.later = p2(t.weeks ? t.later : 0); if (!t.weeks) t.earlier = 0; t.earned = p2(t.paid - t.earlier + t.later); }
+  return { lines: out, sales, costs };
 }
 
 // ── Corporation tax ────────────────────────────────────────────────────────

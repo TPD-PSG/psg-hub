@@ -2146,6 +2146,10 @@ model ProjectionVersion {
   yearEndTyped   String          @default("{}")
   depYears       Int             @default(0)
   depOpening     Float           @default(0)
+  // 14 Dec 2026 (Toby: "all"): the P&L counted when earned: how many days clients take to pay us and we take
+  // to pay suppliers (null: not set)
+  debtorDays     Int?
+  creditorDays   Int?
   aia            Boolean         @default(true)
   // stage 6 (13 Dec 2026): purchase tests warn when the lowest cash point goes below this
   warnBelow      Float           @default(0)

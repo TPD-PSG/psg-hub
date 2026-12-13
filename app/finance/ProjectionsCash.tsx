@@ -31,7 +31,7 @@ type Every = "week" | "month" | "quarter" | "year";
 type StaffKind = "wages" | "ni" | "pension";
 type RuleData = { amount: number; every: Every; from: number; to: number | null } | { of: number[]; pct: number; exVat: boolean } | { kind: StaffKind; who: "all" | "part"; later: boolean } | null;
 type Line = {
-  id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null; otherEntityId?: number | null; loanRate?: number | null; loanOwed?: number | null;
+  id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null; otherEntityId?: number | null; loanRate?: number | null; loanOwed?: number | null; loanCarry?: { rate: number; owed: number; from: string } | null;
   vat: boolean; rule: "typed" | "repeat" | "percent" | "staff"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
 };
 type Quarter = { end: string; due: string; owed: number; week: number | null };
@@ -249,7 +249,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
             style={{ borderColor: tab === k ? "var(--psg-blue)" : "transparent", color: tab === k ? "#fff" : "var(--psg-muted)" }}>{t}</button>
         ))}
       </div>
-      {tab === "pl" && <PLView v={v} />}
+      {tab === "pl" && <PLView v={v} onChanged={load} />}
       {tab === "bs" && <BSView v={v} onChanged={load} />}
       {tab === "actual" && <ActualsView v={v} dates={v.weeks} closing={v.grid.closing} onSaved={onSaved} />}
       {tab === "whatif" && <WhatIf id={v.id} />}
@@ -494,13 +494,13 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
           <div className="space-y-1">
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1 text-xs" style={muted}>Interest rate (% a year)
-                <input className={`${inp} text-right`} style={inpStyle} inputMode="decimal" value={loanRate} onChange={e => setLoanRate(e.target.value)} placeholder="none" />
+                <input className={`${inp} text-right`} style={inpStyle} inputMode="decimal" value={loanRate} onChange={e => setLoanRate(e.target.value)} placeholder={line?.loanCarry ? `${line.loanCarry.rate} (last year)` : "none"} />
               </label>
               <label className="flex flex-col gap-1 text-xs" style={muted}>Owed at the start of the year (£)
-                <input className={`${inp} text-right`} style={inpStyle} inputMode="decimal" value={loanOwed} onChange={e => setLoanOwed(e.target.value)} placeholder="none" />
+                <input className={`${inp} text-right`} style={inpStyle} inputMode="decimal" value={loanOwed} onChange={e => setLoanOwed(e.target.value)} placeholder={line?.loanCarry ? `${Math.round(line.loanCarry.owed)} (last year end)` : "none"} />
               </label>
             </div>
-            <p className="text-xs" style={muted}>With both filled in, each repayment pays the interest built up first (in the P&amp;L as {"7903"} Loan interest paid); the rest comes off the loan. Cash doesn&apos;t change.</p>
+            <p className="text-xs" style={muted}>With both filled in, each repayment pays the interest built up first (in the P&amp;L as {"7903"} Loan interest paid); the rest comes off the loan. Cash doesn&apos;t change.{line?.loanCarry && <> Left blank, this year carries on from last year&apos;s &quot;{line.loanCarry.from}&quot;: what it owed at the year end, at its rate.</>}</p>
           </div>
         )}
         {!!v.groupCompanies?.length && (

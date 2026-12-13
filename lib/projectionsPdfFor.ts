@@ -16,7 +16,7 @@ const pounds = (n: number) => `${n < 0 ? "−" : ""}£${Math.abs(Math.round(n)).
 
 export async function projectionPdf(v: LoadedVersion, opts: { compare?: number | null } = {}) {
   const grid = gridOf(v);
-  const { pl, bs } = await accountsOf(v, grid);
+  const { pl, bs, earned } = await accountsOf(v, grid);
   const names = new Map((await nominalList(await bookOfEntity(v.projection.entityId), true)).map(n => [n.code, n.name]));
   const ye = v.projection.yearEnd.toISOString().slice(0, 10);
   const mc = monthlyCash(grid, ye);
@@ -38,20 +38,29 @@ export async function projectionPdf(v: LoadedVersion, opts: { compare?: number |
 
   // P&L
   const labels = { sales: "Sales", cos: "Cost of sales", overheads: "Overheads" } as const;
+  const plTable = (P: typeof pl.all) => {
   const plRows: PdfRow[] = [];
-  for (const s of pl.all.sections) {
+  for (const s of P.sections) {
     plRows.push({ cells: [labels[s.key]], heading: true });
     for (const r of s.rows) plRows.push({ cells: [`${r.code} ${names.get(r.code) ?? (r.code === LOAN_INTEREST_CODE ? LOAN_INTEREST_NAME : "")}`.trim(), ...r.months, r.total] });
-    for (const e of pl.all.extras.filter(x => x.section === s.key)) plRows.push({ cells: [`${e.code} ${e.label}`, ...e.months, e.total] });
+    for (const e of P.extras.filter(x => x.section === s.key)) plRows.push({ cells: [`${e.code} ${e.label}`, ...e.months, e.total] });
     plRows.push({ cells: [`Total ${labels[s.key].toLowerCase()}`, ...s.months, s.total], bold: true, rule: true });
-    if (s.key === "cos") plRows.push({ cells: ["Gross profit", ...pl.all.gross, pl.all.grossTotal], bold: true });
+    if (s.key === "cos") plRows.push({ cells: ["Gross profit", ...P.gross, P.grossTotal], bold: true });
   }
-  plRows.push({ cells: ["Net profit before tax", ...pl.all.net, pl.all.netTotal], bold: true, rule: true });
-  if (pl.all.ct) {
-    plRows.push({ cells: ["2110 Corporation tax (estimate)", ...Array(12).fill(null), pl.all.ct.tax] });
-    plRows.push({ cells: ["Profit after tax", ...Array(12).fill(null), pl.all.afterTax], bold: true });
+  plRows.push({ cells: ["Net profit before tax", ...P.net, P.netTotal], bold: true, rule: true });
+  if (P.ct) {
+    plRows.push({ cells: ["2110 Corporation tax (estimate)", ...Array(12).fill(null), P.ct.tax] });
+    plRows.push({ cells: ["Profit after tax", ...Array(12).fill(null), P.afterTax], bold: true });
   }
-  tables.push({ title: "Profit and loss", note: "Without VAT, counted when paid", head: ["Sage code", ...MONTH_NAMES, "Year"], widths: [46, ...Array(13).fill(15)], rows: plRows });
+  return plRows;
+  };
+  tables.push({ title: "Profit and loss", note: "Without VAT, counted when paid", head: ["Sage code", ...MONTH_NAMES, "Year"], widths: [46, ...Array(13).fill(15)], rows: plTable(pl.all) });
+  // counted when earned (14 Dec 2026), when the days are set
+  if (earned) tables.push({
+    title: "Profit and loss, counted when earned",
+    note: `Without VAT · clients pay in ${earned.sales.days} days, we pay in ${earned.costs.days} · sales earned ${pounds(earned.sales.earned)}, costs ${pounds(earned.costs.earned)}`,
+    head: ["Sage code", ...MONTH_NAMES, "Year"], widths: [46, ...Array(13).fill(15)], rows: plTable(earned.pl),
+  });
 
   // balance sheet
   const bsRows: PdfRow[] = [{ cells: ["Assets"], heading: true }];

@@ -23,6 +23,7 @@ export type BS = {
 export type PLSettings = {
   start: Partial<Record<Group, number>>; startSource: string | null; associated: number; associatedDefault: number; associatedTyped: boolean;
   yearEndTyped: { stock: number | null; debtors: number | null; creditors: number | null }; depYears: number; depOpening: number; aia: boolean;
+  debtorDays?: number | null; creditorDays?: number | null;
   ctAuto?: boolean; lossesBrought?: number;
 };
 type V = {
@@ -31,7 +32,8 @@ type V = {
   settings: { openingBalance: number; openingVat: number };
   follow?: Follow;
   yearWeeks: { count: number; left: number; lastWeek: string | null };
-  loans?: { lineId: number; rate: number; owedStart: number; interest: number; capital: number; owedEnd: number; unpaid: number }[];
+  earned?: { pl: PL; sales: EarnedSide; costs: EarnedSide } | null;
+  loans?: { lineId: number; rate: number; owedStart: number; interest: number; capital: number; owedEnd: number; unpaid: number; carried?: boolean }[];
 };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
@@ -44,6 +46,7 @@ const red = "#f87171";
 const cell = (n: number | null) => (n == null || !Math.round(n) ? "" : Math.round(n).toLocaleString("en-GB"));
 const whole = (n: number) => fmtMoney(n, { whole: true });
 const LABEL = { sales: "Sales", cos: "Cost of sales", overheads: "Overheads" } as const;
+type EarnedSide = { days: number; weeks: number; paid: number; earlier: number; later: number; earned: number };
 const readFile = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
 
 async function patch(id: number, body: unknown): Promise<string | null> {
@@ -70,9 +73,26 @@ function Num({ label, value, disabled, onSave, placeholder, width = "w-32" }: { 
   );
 }
 
-export function PLView({ v }: { v: V }) {
+export function PLView({ v, onChanged }: { v: V; onChanged?: () => Promise<void> }) {
   const [part, setPart] = useState<"all" | number>("all");
-  const pl = part === "all" ? v.pl.all : v.pl.parts[String(part)] ?? v.pl.all;
+  // counted when paid (the cash) or when earned (14 Dec 2026): earned is for the whole company
+  const [basis, setBasis] = useState<"paid" | "earned">("paid");
+  const [err, setErr] = useState("");
+  const earnedOn = basis === "earned" && part === "all";
+  const pl = earnedOn && v.earned ? v.earned.pl : part === "all" ? v.pl.all : v.pl.parts[String(part)] ?? v.pl.all;
+  const saveDays = async (body: Record<string, number | null>) => {
+    const e = await patch(v.id, { debtorDays: v.plSettings.debtorDays ?? null, creditorDays: v.plSettings.creditorDays ?? null, ...body });
+    setErr(e ?? ""); if (!e) await onChanged?.();
+  };
+  const side = (t: EarnedSide, what: "Sales" | "Costs") => (
+    <tr className="border-t" style={border}>
+      <th scope="row" className="px-3 py-1 text-left font-normal text-white">{what}</th>
+      <td className="px-3 py-1 text-right">{whole(t.paid)}</td>
+      <td className="px-3 py-1 text-right">{t.earlier ? `(${whole(t.earlier)})` : "–"}</td>
+      <td className="px-3 py-1 text-right">{t.later ? whole(t.later) : "–"}</td>
+      <td className="px-3 py-1 text-right font-semibold text-white">{whole(t.earned)}</td>
+    </tr>
+  );
   const nameBg = { backgroundColor: "var(--psg-card-bg)" };
   const row = (label: React.ReactNode, months: (number | null)[], total: number | null, o: { strong?: boolean; sign?: boolean; key?: string; title?: string } = {}) => (
     <tr key={o.key} className="border-t" style={border}>
@@ -86,7 +106,13 @@ export function PLView({ v }: { v: V }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs max-w-3xl" style={muted}>Worked out from the weekly cash, counted when paid and without VAT. Lines on Sage codes 4000 and above are in the P&amp;L (purchases, loans and VAT aren&apos;t). A week counts in the month its Friday falls in (payday is the month&apos;s last Friday).{v.yearWeeks.left ? ` The last ${v.yearWeeks.left === 1 ? "week is" : `${v.yearWeeks.left} weeks are`} next year's (after 31 March), so ${v.yearWeeks.left === 1 ? "it isn't" : "they aren't"} counted here.` : ""}</p>
-        {v.parts.length > 1 && (
+        <div className="flex gap-1" role="group" aria-label="How the P&L is counted">
+          {([["paid", "Counted when paid"], ["earned", "Counted when earned"]] as const).map(([k, t]) => (
+            <button key={k} type="button" onClick={() => { setBasis(k); if (k === "earned") setPart("all"); }} aria-pressed={basis === k} className="px-3 py-1 rounded text-xs"
+              style={{ backgroundColor: basis === k ? "rgba(91,141,239,0.2)" : "transparent", color: basis === k ? "#fff" : "var(--psg-muted)" }}>{t}</button>
+          ))}
+        </div>
+        {v.parts.length > 1 && basis === "paid" && (
           <div className="flex gap-1" role="group" aria-label="Part of the company">
             {[{ id: "all" as const, name: "Whole company" }, ...v.parts].map(p => (
               <button key={p.id} type="button" onClick={() => setPart(p.id)} aria-pressed={part === p.id} className="px-3 py-1 rounded text-xs"
@@ -95,6 +121,32 @@ export function PLView({ v }: { v: V }) {
           </div>
         )}
       </div>
+      {basis === "earned" && (
+        <div className="rounded-lg border p-3 space-y-2" style={card}>
+          <p className="text-xs max-w-3xl" style={muted}>Counted when the work is done rather than when the money moves. Clients pay us some days after the work, and we pay suppliers some days after theirs, so sales and costs move earlier by that many days (to the nearest week). Wages and NI, bank charges and interest, and tax are paid when due, so they stay put. The last weeks&apos; work is paid after the year end, so it&apos;s taken as what was paid in those weeks.</p>
+          <div className="flex flex-wrap gap-3 items-end">
+            <Num label="Days clients take to pay us" value={v.plSettings.debtorDays ?? null} disabled={!v.canEdit} placeholder="e.g. 30" width="w-24" onSave={n => void saveDays({ debtorDays: n == null ? null : Math.round(n) })} />
+            <Num label="Days we take to pay suppliers" value={v.plSettings.creditorDays ?? null} disabled={!v.canEdit} placeholder="e.g. 30" width="w-24" onSave={n => void saveDays({ creditorDays: n == null ? null : Math.round(n) })} />
+          </div>
+          {err && <p role="alert" className="text-xs" style={{ color: red }}>{err}</p>}
+          {!v.earned && <p className="text-sm text-white">Put in the days to see the P&amp;L counted when earned.</p>}
+          {v.earned && (
+            <table className="text-sm w-full max-w-3xl">
+              <caption className="text-left text-xs pb-1" style={muted}>From paid to earned (without VAT)</caption>
+              <thead><tr className="text-xs" style={muted}>
+                <th scope="col" className="px-3 py-1 text-left font-medium"></th><th scope="col" className="px-3 py-1 text-right font-medium">Paid this year</th>
+                <th scope="col" className="px-3 py-1 text-right font-medium">Less: paid for last year&apos;s work</th><th scope="col" className="px-3 py-1 text-right font-medium">Add: this year&apos;s work paid next year</th>
+                <th scope="col" className="px-3 py-1 text-right font-medium">Earned</th>
+              </tr></thead>
+              <tbody>{side(v.earned.sales, "Sales")}{side(v.earned.costs, "Costs")}</tbody>
+            </table>
+          )}
+          {v.earned && v.plSettings.start.debtors != null && v.earned.sales.weeks > 0 && (
+            <p className="text-xs" style={muted}>Check: money owed to us at the start on the balance sheet is {whole(v.plSettings.start.debtors ?? 0)} with VAT; the first {v.earned.sales.weeks} week{v.earned.sales.weeks === 1 ? "" : "s"} brought in {whole(v.earned.sales.earlier)} without VAT. If they&apos;re far apart, the days may need changing.</p>
+          )}
+        </div>
+      )}
+      {(basis === "paid" || v.earned) && <>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
         <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Sales</div><div className="text-white text-lg font-semibold">{whole(pl.sections[0].total)}</div></div>
         <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Gross profit</div><div className="text-lg font-semibold" style={{ color: pl.grossTotal < 0 ? red : "#fff" }}>{whole(pl.grossTotal)}</div><div className="text-xs" style={muted}>{pl.sections[0].total ? `${Math.round((pl.grossTotal / pl.sections[0].total) * 100)}% of sales` : ""}</div></div>
@@ -132,6 +184,7 @@ export function PLView({ v }: { v: V }) {
           {pl.ct.lossOut > 0 ? ` Losses carried to next year: ${whole(pl.ct.lossOut)}.` : ""} Check it with the accountant. Change these on the Balance sheet tab.
         </p>
       )}
+      </>}
       {part !== "all" && <p className="text-xs" style={muted}>A part of the company shows its own lines (and depreciation on its own purchases). Tax and changes in stock, debtors and creditors are only worked out for the whole company.</p>}
     </div>
   );
@@ -208,7 +261,8 @@ export function BSView({ v, onChanged }: { v: V; onChanged: () => Promise<void> 
                 {v.loans.map(l => (
                   <tr key={l.lineId}>
                     <th scope="row" className="px-3 py-1 text-left font-normal text-white">{v.lines.find(x => x.id === l.lineId)?.name ?? "Loan"}
-                      {l.unpaid > 0.5 && <span className="block text-xs" style={{ color: red }}>{fmtMoney(l.unpaid)} of interest isn&apos;t covered by the repayments yet</span>}</th>
+                      {l.carried && <span className="block text-xs" style={muted}>carried on from last year end</span>}
+                      {l.unpaid > 0.5 && <span className="block text-xs" style={{ color: red }}>{fmtMoney(l.unpaid)} of interest wasn&apos;t covered by the repayments, so it&apos;s added to the loan</span>}</th>
                     <td className="px-3 py-1 text-right">{l.rate}%</td><td className="px-3 py-1 text-right">{fmtMoney(l.owedStart)}</td>
                     <td className="px-3 py-1 text-right">{fmtMoney(l.interest)}</td><td className="px-3 py-1 text-right">{fmtMoney(l.capital)}</td><td className="px-3 py-1 text-right">{fmtMoney(l.owedEnd)}</td>
                   </tr>

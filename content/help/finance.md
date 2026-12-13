@@ -153,7 +153,16 @@ Figures from a rule are blue and can't be typed over; switching the line back to
 - the interest goes in the P&L as **7903 Loan interest paid** (so it also lowers the corporation tax), and the loan on the balance sheet goes down by the rest;
 - the cash doesn't change: the repayment is still paid in full.
 
-The **Balance sheet** tab lists each loan with a rate: what was owed at the start, the interest, what was paid off and what's owed at the year end. If the repayments don't cover the interest, it says how much isn't covered. Leave both boxes blank and the whole repayment comes off the loan, as before.
+The **Balance sheet** tab lists each loan with a rate: what was owed at the start, the interest, what was paid off and what's owed at the year end. Interest the repayments don't cover by the year end is added to the loan (and counts in the P&L in March), and the tab says how much. Leave both boxes blank and the whole repayment comes off the loan, as before.
+
+In a year that follows on from the year before, a loan line with its boxes left blank carries on from last year's loan line with the same code and name: it starts at what that one owed at the year end, at its rate. Type over either box to change it.
+
+**Counted when earned:** the P&L normally counts money when it moves through the bank, like the workbooks. On the **P&L** tab, choose **Counted when earned** to see it as the work is done, as management accounts do. Put in the days clients usually take to pay you and the days you take to pay suppliers (Sage's aged debtors and creditors show them). Then:
+- sales move earlier by the clients' days, and costs of sales and overheads by yours, to the nearest week;
+- wages and NI (70xx), bank charges and interest (79xx), depreciation and tax are paid when due, so they don't move;
+- what's paid in the first weeks was for last year's work, so it comes off; the last weeks' work is paid after the year end, so it's taken as what was paid in those weeks.
+
+A table shows sales and costs paid, the changes, and what was earned. A check line compares the first weeks' receipts with the money owed to you at the start, to show whether the days look right. The PDF adds the P&L counted when earned when the days are set.
 
 **Following on from the year before:** a later year (the year to March 2028, say) can take its starting figures from the year before. Choose **Start from the year to … instead**, on the Weekly cash or the Balance sheet tab: cash at the start, VAT owed at the start and last year end's balance sheet then come from the year before's newest version's year-end figures, and change whenever it does. While a year follows on, those figures can't be typed. **Type my own instead** stops following and keeps today's figures as typed ones, ready to change. A later year imported from a workbook follows on by itself when the year before is already in the Hub. Loading a Sage trial balance also stops it following.
 - purchases on fixed-asset codes (0xxx) add to fixed assets, less depreciation if it's switched on (straight line over the years you choose, from the month bought, plus a year's depreciation on what's held at the start)

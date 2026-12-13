@@ -32,7 +32,7 @@ export async function copyVersion(v: LoadedVersion, userId: number, want: string
     const nv = await tx.projectionVersion.create({
       data: {
         projectionId: v.projectionId, number, label, source: v.source, firstWeek: v.firstWeek, weeks: v.weeks, weekNotes: v.weekNotes, createdById: userId,
-        openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked, yearEndTyped: v.yearEndTyped, depYears: v.depYears, depOpening: v.depOpening, aia: v.aia,
+        openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked, yearEndTyped: v.yearEndTyped, depYears: v.depYears, depOpening: v.depOpening, aia: v.aia, debtorDays: v.debtorDays, creditorDays: v.creditorDays,
         warnBelow: v.warnBelow, actualWeeks: opts.actualWeeks ?? v.actualWeeks, rolledFromId: opts.rolledFromId === undefined ? v.rolledFromId : opts.rolledFromId,
         ideas: { create: v.ideas.map(({ name, nominalCode, partEntityId, price, vat, vatBack, way, week, depositPct, balanceWeek, deposit, monthly, months, firstPayWeek, depYears, on, appliedAt, sortOrder }) => ({ name, nominalCode, partEntityId, price, vat, vatBack, way, week, depositPct, balanceWeek, deposit, monthly, months, firstPayWeek, depYears, on, appliedAt, sortOrder })) },
         staff: { create: v.staff.map(({ role, name, company, entityId, office, salary, director, months, niOverride, pensionOverride, reviewedSalary, sortOrder }) => ({ role, name, company, entityId, office, salary, director, months, niOverride, pensionOverride, reviewedSalary, sortOrder })) },

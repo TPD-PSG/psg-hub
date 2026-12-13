@@ -135,7 +135,13 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       const sp = P.loanSplit([0, 1000, 0, 0, 1000], 5.2, 52000);
       ok(sp.interest[1] === 104 && sp.capital[1] === 896 && Math.abs(sp.interest[4] - 153.31) < 0.02 && sp.interestTotal + sp.capitalTotal === 2000 && Math.abs(sp.owedEnd - (52000 - sp.capitalTotal)) < 0.01, "(on its own) a loan repayment pays the interest built up first, the rest comes off the loan");
       const small = P.loanSplit([0, 0, 0, 0, 10], 52, 10000);
-      ok(small.interest[4] === 10 && small.capital[4] === 0 && small.unpaid > 0 && small.owedEnd === 10000, "(on its own) a repayment smaller than the interest is all interest, and the rest shows as not covered");
+      ok(small.interest[4] === 500 && small.capital[4] === -490 && small.unpaid === 490 && small.owedEnd === 10490, "(on its own) interest the repayments don't cover is added to the loan in the last week (and counts in the P&L)");
+      // counted when earned: sales move earlier by the days clients take to pay, to whole weeks
+      ok(P.shiftWeeks([1, 2, 3, 4], 1).join() === "2,3,4,4" && P.shiftWeeks([1, 2], 0).join() === "1,2", "(on its own) a week's work is what's paid that many weeks later; the last weeks are taken as paid then");
+      const EL = (id, dir, code, amounts, vat = false) => ({ id, section: dir === "in" ? "income" : "overhead", dir, nominalCode: code, vat, partEntityId: null, amounts, replaced: false });
+      const e = P.earnedLines([EL(1, "in", "4000", [120, 0, 0, 240, 0, 0], true), EL(2, "out", "7100", [0, 50, 0, 0, 0, 50]), EL(3, "out", "7000", [10, 10, 10, 10, 10, 10]), EL(4, "out", "5000", [5, 0, 0, 0, 0, 0])], 21, 7, new Set([4]));
+      ok(e.lines[0].amounts.join() === "240,0,0,240,0,0" && e.sales.weeks === 3 && e.sales.paid === 300 && e.sales.earlier === 100 && e.sales.later === 200 && e.sales.earned === 400, "(on its own) sales 3 weeks earlier, without VAT: last year's work paid this year comes off");
+      ok(e.lines[1].amounts.join() === "50,0,0,0,50,50" && e.costs.later === 50 && e.lines[2].amounts.every(x => x === 10) && e.lines[3].amounts[0] === 5, "(on its own) costs a week earlier; wages (70xx) and staff-plan lines stay put");
       ok(P.isLoanLine({ section: "debt", dir: "out", nominalCode: "2300" }) && !P.isLoanLine({ section: "other_in", dir: "in", nominalCode: "2300" }) && !P.isLoanLine({ section: "debt", dir: "out", nominalCode: "7900" }), "(on its own) only a repayment on a loan code can carry a rate");
     }
     ok(P.corporationTax(40000) === 7600 && P.corporationTax(300000) === 75000 && P.corporationTax(100000) === 22750 && P.corporationTax(40000, 1) === 8725 && P.corporationTax(-5) === 0, "corporation tax: 19%, 25%, marginal relief, limits shared with associated companies, nothing on a loss");
@@ -435,6 +441,13 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(bad1.status === 400 && ok1.status === 200 && gl.lines.find(l => l.id === lr.id)?.loanRate === 5.2 && gl.nominalNames["7903"], "a rate only goes on a loan repayment line; it's kept, and 7903 has a name");
       ok(irow && Math.abs(irow.total - 197.15) < 0.02 && ln && Math.abs(ln.owedEnd - 48197.15) < 0.02 && Math.abs(gl.bs.check) < 0.01 && gl.bs.cash.end === before.bs.cash.end - 2000, "the repayments split: £197.15 interest in the P&L, the loan down by the rest, cash down by the full £2,000, and it balances");
       await a(`${V}/lines/${lr.id}`, { method: "DELETE" });
+      // counted when earned: days saved on the version, the earned P&L comes back
+      const d1 = await a(V, { method: "PATCH", body: JSON.stringify({ debtorDays: 7, creditorDays: 0 }) });
+      const d2 = await a(V, { method: "PATCH", body: JSON.stringify({ debtorDays: 999 }) });
+      const ge = await json(await a(V));
+      ok(d1.status === 200 && d2.status === 400 && ge.plSettings.debtorDays === 7 && ge.earned?.sales.weeks === 1 && ge.earned.pl.sections.length === 3, "the days clients take to pay are saved (0–180) and the P&L counted when earned comes back");
+      await a(V, { method: "PATCH", body: JSON.stringify({ debtorDays: null, creditorDays: null }) });
+      ok((await json(await a(V))).earned === null, "with no days set there's no earned P&L");
     }
     r = await a(`${V}/lines`, { method: "POST", body: JSON.stringify({ section: "overhead", name: "ZZ Example Rent", nominalCode: "7100" }) });
     const rentId = (await json(r)).id;

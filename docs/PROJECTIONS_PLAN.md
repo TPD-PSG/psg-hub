@@ -159,4 +159,10 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 ## Payday Friday and loan interest (14 Dec 2026, Toby: "payroll is paid on the final Friday of the month"; "Yes, add a rate")
 - Week → month is now by the week's Friday everywhere (P&L monthOfWeek, weeksInYear, staff pay weeks, monthly repeats, actuals by month, rolling months, idea depreciation). A month's last week holds its last Friday (payday). The year's first week still counts in April.
 - ProjectionLine.loanRate / loanOwed (migration 20261231990200). Only on a debt-section money-out line on 23xx (isLoanLine). loanSplit (projectionsPL): interest builds weekly at rate ÷ 52 on what's owed; a repayment pays built-up interest first, rest is capital. accountsOf splits the line into capital (moves 23xx) + a 7903 P&L line (no VAT); `loans` summary returned (owed start/end, interest, capital, unpaid). Balance sheet tab lists them. Copied with a version.
-- Not done: interest not covered by repayments isn't added to the loan (shown as "not covered"); a following-on year doesn't take the loan's owed figure from last year's end automatically.
+- Since done (same day): uncovered interest is added to the loan in the last in-year week (P&L too); a following-on year's loan line with blank boxes takes last year's matching line (same code + name, else the only one on that code) rate and year-end owed (LoadedVersion.loanCarry).
+
+## Counted when earned (14 Dec 2026, Toby: "all")
+- ProjectionVersion.debtorDays / creditorDays (migration 20261231990300), saved via the version PATCH (0–180 or null), copied with a version.
+- earnedLines (projectionsPL): income 4xxx moves earlier by round(debtorDays/7) weeks; 5000–6999 and 7100–7899 by creditor weeks; 70xx, 79xx, 8xxx+, tax and staff-plan lines don't move. Last k weeks use their own week (steady trade). Reconciliation per side: paid, earlier (first k weeks, last year's work), later (last k weeks, paid next year), earned. Ex VAT.
+- accountsOf returns `earned` (whole company only): profitAndLoss on the moved lines, typed year-end stock kept, typed debtors/creditors left out. P&L tab: Counted when paid / when earned toggle + days + table + a check against start debtors. PDF adds the earned P&L when set.
+

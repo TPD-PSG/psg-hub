@@ -45,7 +45,7 @@ const MODULES = [
   { key: "apps", label: "Apps", note: "PSG's software: support, requests and billing across x-over, Stage Door, Stagecycle and Nightrun" },
 ];
 
-type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean };
+type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsCreate?: boolean };
 export type User = {
   id: number; name: string; email: string; role: string; avatarUrl?: string | null;
   color?: string | null; permissions: string | null; createdAt: string; costDayRate?: number | null; homeEntityId?: number | null; clientId?: number | null;
@@ -294,6 +294,8 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
     setPerms((p) => ({
       ...p,
       modules: p.modules.includes(key) ? p.modules.filter((m) => m !== key) : [...p.modules, key],
+      // Unticking Apps also takes away creating accounts in the apps
+      ...(key === "apps" && p.modules.includes("apps") ? { appsCreate: false } : {}),
     }));
   }
 
@@ -548,6 +550,16 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                               <div>
                                 <div className="text-sm">View only</div>
                                 <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Sees all of Finance and can download, but can&apos;t add, change, approve or pay anything.</div>
+                              </div>
+                            </label>
+                          )}
+                          {/* Apps (13 Dec 2026): may also create customer accounts in the apps */}
+                          {m.key === "apps" && perms.modules.includes("apps") && (
+                            <label className="flex items-start gap-3 cursor-pointer ml-7 mt-1.5">
+                              <input type="checkbox" checked={!!perms.appsCreate} onChange={e => setPerms(p => ({ ...p, appsCreate: e.target.checked }))} className="w-4 h-4 rounded mt-0.5" />
+                              <div>
+                                <div className="text-sm">Can create accounts in the apps</div>
+                                <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Creates demo, trial and standard customer accounts in x-over, Stage Door, Stagecycle and Nightrun from the Apps section.</div>
                               </div>
                             </label>
                           )}

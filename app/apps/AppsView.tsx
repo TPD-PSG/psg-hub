@@ -5,8 +5,9 @@
 // that isn't connected shows why and the rest carry on. Everything from the apps is shown as plain text;
 // links only ever go to that app's own site (checked in lib/appsFeedCore.ts).
 import { useState } from "react";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { ExternalLink, Plus, RefreshCw } from "lucide-react";
 import { fmtMoney, fmtMonthYear, fmtTime } from "@/lib/format";
+import NewAccountDialog from "./NewAccountDialog";
 import { APPS, KIND_LABEL, ageText, barScale, type AppResult, type AppsOverview, type Overview } from "@/lib/appsFeedCore";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
@@ -69,7 +70,7 @@ function Header({ onRefresh, busy, at }: { onRefresh: () => void; busy: boolean;
   );
 }
 
-function AppCard({ r }: { r: AppResult }) {
+function AppCard({ r, onNewAccount }: { r: AppResult; onNewAccount?: () => void }) {
   return (
     <section className="rounded-xl border px-4 py-3 flex flex-col gap-2" style={{ ...card, borderTop: `4px solid ${r.colour}` }} aria-label={r.name}>
       <div className="flex items-center justify-between gap-2">
@@ -91,6 +92,13 @@ function AppCard({ r }: { r: AppResult }) {
         <div>
           <span className="text-xs font-bold px-2.5 py-0.5" style={{ background: "#3A1820", color: "#FFB4A8" }}>Not connected</span>
           <p className="text-xs m-0 mt-2" style={muted}>{r.reason}</p>
+        </div>
+      )}
+      {onNewAccount && (
+        <div className="mt-auto pt-1">
+          <button type="button" onClick={onNewAccount} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border text-white" style={{ borderColor: "var(--psg-card-border)", background: "transparent", cursor: "pointer" }} aria-label={`New account in ${r.name}`}>
+            <Plus size={13} aria-hidden /> New account
+          </button>
         </div>
       )}
     </section>
@@ -159,8 +167,9 @@ function Money({ apps }: { apps: AppResult[] }) {
   );
 }
 
-export default function AppsView({ initial }: { initial: AppsOverview | null }) {
+export default function AppsView({ initial, canCreate = false }: { initial: AppsOverview | null; canCreate?: boolean }) {
   const [data, setData] = useState<AppsOverview | null>(initial);
+  const [newIn, setNewIn] = useState<AppResult | null>(null); // the app whose New account form is open
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initial ? null : "Couldn't load the apps. Press Refresh to try again.");
 
@@ -195,7 +204,7 @@ export default function AppsView({ initial }: { initial: AppsOverview | null }) 
             <Tile label="Waiting" value={t.waiting} sub="Inbox items for PSG staff" />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{data.apps.map(r => <AppCard key={r.key} r={r} />)}</div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{data.apps.map(r => <AppCard key={r.key} r={r} onNewAccount={canCreate ? () => setNewIn(r) : undefined} />)}</div>
 
           <Panel title="Inbox" note="Every app's support, ideas, requests and sign-ups, newest first. Open takes you to it in that app.">
             {data.inbox.length === 0 ? <p className="text-sm m-0" style={muted}>Nothing waiting.</p> : (
@@ -237,6 +246,7 @@ export default function AppsView({ initial }: { initial: AppsOverview | null }) 
           )) : []))}
         </>
       )}
+      {newIn && <NewAccountDialog app={{ key: newIn.key, name: newIn.name }} onClose={() => setNewIn(null)} />}
     </div>
   );
 }

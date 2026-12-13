@@ -37,7 +37,7 @@ export type Overview = {
 export type AppDef = { key: AppKey; name: string; colour: string; base: string; host: string; env: string };
 export const APPS: AppDef[] = [
   { key: "x-over", name: "x-over", colour: "#E4572E", base: "https://www.x-over.app", host: "www.x-over.app", env: "XOVER" },
-  { key: "stage-door", name: "Stage Door", colour: "#FFB020", base: "https://stage-door.app", host: "stage-door.app", env: "STAGE_DOOR" },
+  { key: "stage-door", name: "Stage Door", colour: "#FFB020", base: "https://www.stage-door.app", host: "www.stage-door.app", env: "STAGE_DOOR" },
   { key: "stagecycle", name: "Stagecycle", colour: "#7FD1A3", base: "https://www.stagecycle.app", host: "www.stagecycle.app", env: "STAGECYCLE" },
   { key: "nightrun", name: "Nightrun", colour: "#FF8A3D", base: "https://www.night-run.app", host: "www.night-run.app", env: "NIGHTRUN" },
 ];
@@ -45,11 +45,16 @@ export const FEED_PATH = "/api/integrations/psg-hub/overview";
 export const INBOX_KINDS: InboxItem["kind"][] = ["support", "idea", "request", "signup", "fault", "suggestion"];
 export const KIND_LABEL: Record<InboxItem["kind"], string> = { support: "Support", idea: "Idea", request: "Request", signup: "Sign-up", fault: "Fault", suggestion: "Suggestion" };
 
-/** The feed's address for an app: APPS_FEED_URL_<SUFFIX> (local testing) or the app's own site. */
-export function feedUrl(app: AppDef, env: Record<string, string | undefined>): string {
+/** An app's base address: APPS_FEED_URL_<SUFFIX> (local testing) or the app's own site. No trailing slash. */
+export function appBase(app: AppDef, env: Record<string, string | undefined>): string {
   const override = env[`APPS_FEED_URL_${app.env}`]?.trim();
   const base = override && /^https?:\/\/[^\s/]+/i.test(override) ? override : app.base;
-  return base.replace(/\/+$/, "") + FEED_PATH;
+  return base.replace(/\/+$/, "");
+}
+
+/** The feed's address for an app. */
+export function feedUrl(app: AppDef, env: Record<string, string | undefined>): string {
+  return appBase(app, env) + FEED_PATH;
 }
 
 /** Why an app's feed didn't come back, in plain words for the card. */

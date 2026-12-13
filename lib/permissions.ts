@@ -5,7 +5,8 @@
 // financeViewOnly (6 Dec 2026): with the Finance section, sees all of Finance and can download, but changes nothing.
 // projections / seeSalaries (12 Dec 2026): Finance › Projections is for admins and Finance staff with the
 // Projections tick; pay in its staff plan only for admins and those with See salaries too.
-export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean };
+// appsCreate (13 Dec 2026): with the Apps section, can also create customer accounts in PSG's apps.
+export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsCreate?: boolean };
 
 /** How much of Finance › Projections this login has: "edit", "view" (Finance view only) or null. */
 export function projectionsLevel(role: string | null | undefined, rawPerms: string | null | undefined): "edit" | "view" | null {
@@ -40,6 +41,14 @@ export function canSeeApps(role: string | null | undefined, rawPerms: string | n
   if (role !== "member" || !rawPerms) return false;
   const modules = parsePerms(rawPerms)?.modules;
   return Array.isArray(modules) && modules.includes("apps");
+}
+
+/** Creating demo, trial and standard customer accounts in PSG's apps from the Apps space (13 Dec 2026).
+ *  Admins always; PSG staff only with the Apps tick AND "Can create accounts in the apps"; nobody else. */
+export function canCreateAppAccounts(role: string | null | undefined, rawPerms: string | null | undefined): boolean {
+  if (role === "admin") return true;
+  if (!canSeeApps(role, rawPerms)) return false;
+  return parsePerms(rawPerms)?.appsCreate === true;
 }
 
 // Modules a client can access regardless of stored permissions

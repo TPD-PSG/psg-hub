@@ -10,7 +10,8 @@ import AppsView from "./AppsView";
 export const metadata = { title: "PSG Apps · PSG Hub" };
 
 export default async function AppsPage() {
-  if (!(await appsViewer())) redirect("/");
+  const viewer = await appsViewer();
+  if (!viewer) redirect("/");
   const data = await serverApi<AppsOverview>("/api/apps/overview");
-  return <AppsView initial={data && Array.isArray(data.apps) ? data : null} />;
+  return <AppsView initial={data && Array.isArray(data.apps) ? data : null} canCreate={viewer.canCreate} />;
 }

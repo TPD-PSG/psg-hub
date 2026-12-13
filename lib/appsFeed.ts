@@ -5,7 +5,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { canSeeApps } from "@/lib/permissions";
+import { canCreateAppAccounts, canSeeApps } from "@/lib/permissions";
 import { APPS, combine, failReason, feedUrl, parseOverview, type AppDef, type AppResult, type AppsOverview } from "@/lib/appsFeedCore";
 
 export const FEED_TIMEOUT_MS = 6000;
@@ -48,15 +48,15 @@ export async function appsOverview({ fresh = false }: { fresh?: boolean } = {}):
 
 /** May the signed-in person see the Apps space? Role and permissions are read fresh from the database
  *  (not the up-to-5-minutes-old session), so untick it in Admin → Users and it's gone at once. */
-export async function appsViewer(): Promise<{ userId: number } | null> {
+export async function appsViewer(): Promise<{ userId: number; canCreate: boolean } | null> {
   const id = Number((await auth())?.user?.id);
   if (!Number.isInteger(id) || id <= 0) return null;
   const u = await prisma.user.findUnique({ where: { id }, select: { role: true, permissions: true, deactivatedAt: true } });
-  return u && !u.deactivatedAt && canSeeApps(u.role, u.permissions) ? { userId: id } : null;
+  return u && !u.deactivatedAt && canSeeApps(u.role, u.permissions) ? { userId: id, canCreate: canCreateAppAccounts(u.role, u.permissions) } : null;
 }
 
 /** For the Apps API routes: the viewer, or the answer to send back. */
-export async function requireAppsViewer(): Promise<{ userId: number } | { error: NextResponse }> {
+export async function requireAppsViewer(): Promise<{ userId: number; canCreate: boolean } | { error: NextResponse }> {
   const session = await auth();
   if (!session?.user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   const v = await appsViewer();

@@ -1,5 +1,12 @@
 [
  {
+  "key": "recruitment-branded-emails",
+  "shippedAt": "2026-12-17T13:00:00Z",
+  "area": "hub",
+  "title": "Branded emails to applicants",
+  "summary": "Every email applicants get from recruitment@ (the thank-you when they apply, interview invitations, offers, reference requests and the new starter form) now comes in its company's look: PSG navy with the PSG logo, or the workshop's paper and brass with the TWS logo. Links in them can be clicked."
+ },
+ {
   "key": "cdm-appointment-letters",
   "shippedAt": "2026-12-17T12:00:00Z",
   "area": "safety",

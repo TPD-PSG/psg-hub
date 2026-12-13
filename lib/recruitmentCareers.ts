@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { mailConfigured, sendEmail } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
 import { saveFile } from "@/lib/storage";
+import { applicantEmailHtml, brandFor, hubOrigin } from "@/lib/recruitmentEmailCore";
 import { checkApplication, checkFiles, isVia, onCareersPages, parseApplyForm, sourceLabel, type IncomingFile } from "@/lib/recruitmentCore";
 
 export const REC_FROM = () => process.env.REC_FROM_EMAIL || "recruitment@production-solutions.group";
@@ -82,16 +83,15 @@ export async function applyToJob(slug: string, fields: Record<string, unknown>, 
   return { ok: true as const, id: applicant.id };
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** The thank-you email on applying (as Sage sent), from the recruitment address. Never to .test addresses. */
 export async function thankYou(to: string, name: string, title: string, company: string) {
   if (!mailConfigured() || /\.test$/i.test(to)) return false;
   const first = name.split(/\s+/)[0];
+  const subject = `Thank you for applying: ${title}`;
   await sendEmail({
-    to, from: REC_FROM(), fromName: company,
-    subject: `Thank you for applying: ${title}`,
-    html: `<p>Hello ${esc(first)},</p><p>Thank you for applying for the <strong>${esc(title)}</strong> job at ${esc(company)}. We've got your application and we'll be in touch once we've looked at it.</p><p>If you have any questions, reply to this email.</p><p>Best wishes,<br>${esc(company)}</p>`,
+    to, from: REC_FROM(), fromName: company, subject,
+    html: applicantEmailHtml({ brand: brandFor(company), company, origin: hubOrigin(), title: subject, body: `Hello ${first},\n\nThank you for applying for the ${title} job at ${company}. We've got your application and we'll be in touch once we've looked at it.\n\nIf you have any questions, reply to this email.\n\nBest wishes,\n${company}` }),
   });
   return true;
 }

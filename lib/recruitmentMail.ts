@@ -4,8 +4,9 @@
 import { prisma } from "@/lib/prisma";
 import { mailConfigured, sendEmail, type MailAttachment } from "@/lib/mail";
 import { notify } from "@/lib/clientPortal";
-import { fillTemplate, parseIds, parseStageActions, stageLabel, textToHtml } from "@/lib/recruitmentCore";
+import { fillTemplate, parseIds, parseStageActions, stageLabel } from "@/lib/recruitmentCore";
 import { REC_FROM } from "@/lib/recruitmentCareers";
+import { applicantEmailHtml, brandFor, hubOrigin } from "@/lib/recruitmentEmailCore";
 
 export type Sent = "sent" | "not_sent";
 
@@ -13,7 +14,7 @@ export type Sent = "sent" | "not_sent";
 export async function sendToApplicant(to: string, fromName: string, subject: string, body: string, attachments?: MailAttachment[]): Promise<Sent> {
   if (!mailConfigured() || /\.test$/i.test(to)) return "not_sent";
   try {
-    await sendEmail({ to, from: REC_FROM(), fromName, subject, html: textToHtml(body), attachments });
+    await sendEmail({ to, from: REC_FROM(), fromName, subject, html: applicantEmailHtml({ brand: brandFor(fromName), company: fromName, origin: hubOrigin(), title: subject, body }), attachments });
     return "sent";
   } catch (e) {
     console.error("[recruitment] email failed", (e as Error)?.message ?? e);

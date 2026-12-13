@@ -62,20 +62,20 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - Balance sheet groups by code: 0xxx fixed, 1000–1099 stock, 11xx debtors, 12xx bank (moves to other assets), 13–19xx other assets, 2110 CT, 21xx creditors, 2200–2209 VAT, 2210–2299 payroll, 23–29xx loans, 30xx capital, 31xx+ reserves. Start reserves = balancing figure; cash and VAT at the start come from the version. Start figures per company-year (typed or Sage trial balance CSV/xlsx; P&L codes on the TB go to reserves).
 - Year-end stock/debtors/creditors typed → change through the P&L (posted in March). Depreciation off by default (straight line N years from month bought + a year's figure on assets held at the start). CT estimate: 19/25% + marginal relief, limits ÷ (1 + associated companies; default = other Hub companies), depreciation added back, AIA (default on) takes purchases off in full; no loss relief.
 - Monthly repeats changed to "first week of the month (its Thursday in the month)" so cash and P&L agree.
-- Excel download: Cashflow, P&L, Balance sheet sheets (no pay). PDF not built (browser print works).
+- Excel download: Cashflow, P&L, Balance sheet sheets (no pay). Download PDF built later (extras, 8c5c390a).
 
 ## Stage 4 notes (13 Dec 2026)
 - Staff rows: role, name, employer (any Hub company or part), months paid (Apr–Mar), salary, director, own yearly NI / pension. Pay = salary ÷ 12 in paid months. NI: rate × (month's pay − threshold ÷ 12), directors on the year's running total (annual method). Pension: rate × pay. Rates per company-year on Projection.staffRates (defaults 15%, £5,000, 3.5%, £10,500); Employment Allowance tick Projection.eaClaim (default on), used from April until gone.
 - Counted = employer is the projection's company or one of its parts (or blank); others greyed out.
 - Line rule "staff" {kind wages|ni|pension, who all|part, later}: paid in the month's last week (Thursday rule); "later" (NI/pension only) = week holding the 22nd of the next month (March's falls outside the year). NI lines share the allowance in proportion to their NI. "Link lines" guesses wages/NI/pension lines by name.
 - Editing people needs edit access + See salaries; others see roles, months and the company's monthly totals only. No pay in the Excel file.
-- Not built: pay rises part-way through the year (add a second row from the month of the rise for now).
+- Pay review from 1 April built later (extras, e1bdc446): a % for the year, or a person's own salary from 1 April. A rise part-way through the year still needs a second row from that month.
 
 ## Stage 5 notes (13 Dec 2026)
 - Sources = Cash flow's lines (cashFlowLines, to the projection's last day) + weighted pipeline (open Opportunity with value + closeDate: value × weightPct × 1.2, date = close + 30 days), grouped "group|partId" over the company's members. Items with no company are left out and counted. Overdue → this week; before this week → this week; after the last week → dropped. Only from this week on (a finished year offers nothing).
 - "Use these" (POST versions/[id]/hub): replaces the line's weeks from this week (earlier kept; a rule line becomes typed), sets ProjectionLine.hubSource (one line per source; moving it clears the old). Copy keeps hubSource. No automatic refresh: the panel shows green (agrees) / amber (differs) per remembered line.
 - Bank: BankBalance rows for the company's members. Within 7 days of the first week → "Use as cash at the start"; latest balance during the year vs grid.opening of its week → "Line the start up with the bank" (openingBalance += difference).
-- Not built: past weeks' actual figures from Wise/Sage (actuals vs projection) — a later idea.
+- Actual figures against the projection built later (extras, 518f8fcc): Hub records + Wise, not Sage reports.
 
 ## Stage 6 notes (13 Dec 2026)
 - Purchase tests tab per version (ProjectionIdea: name, fixed-asset 0xxx code, part, price ex VAT, VAT on top, VAT back, way, weeks, depreciation years, on, appliedAt). Ways: all at once; deposit % then the balance in a chosen week; finance = deposit, then £Y a month for N months from a chosen week (monthly = first week of the month, Thursday rule; payments after the year counted apart).

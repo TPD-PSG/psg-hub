@@ -19,3 +19,10 @@ If Wise has more than one business profile, the Hub uses the first business one.
 
 - When you first use **Payments from Sage**, export a customer receipts report from Sage 50 as CSV and upload it: check the columns the Hub picked are right before pressing Record.
 - Write-offs use nominal code **8100** (Bad Debt Write Off). If PSG uses another, change it under Sage 50 export › Sage codes and nominal list.
+
+## Projections (Finance › Reports & Sage › Projections)
+
+1. **Who can open it:** in Admin › Users, tick **Projections** for the Finance Manager (admins can already open it). Tick **See salaries** only for people who should see each person's pay; everyone else sees the staff totals.
+2. **Import the workbooks:** press **Import a workbook** and upload the latest of each, from the Finance OneDrive `060 Forecasts` folder: PSG Ltd V8 (years to March 2027, 2028 and 2029) and V7 (year to March 2026); The Workshop Stoke V2 (years to March 2026 to 2029). Check the Sage code for each line (choose **+ New Sage code…** for any code not on the list yet) before importing.
+3. **Starting figures:** for each company's first year, open the version's **Balance sheet** tab and upload Sage's trial balance at the last year end as a CSV (or type the figures). Set **Cash at the start** on the weekly cash, or press the bank button under **What the Hub knows**.
+4. **Each April:** check the staff plan's NI, pension and Employment Allowance figures, and set the **Pay review from 1 April**.

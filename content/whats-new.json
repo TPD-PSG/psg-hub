@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-follow-on",
+  "shippedAt": "2026-12-13T10:30:00Z",
+  "area": "business",
+  "title": "Projections: each year follows on from the year before",
+  "summary": "A later year's cash, VAT owed and balance sheet at the start can come straight from the year before's year end, and keep up when it changes. Choose Start from the year before on the Weekly cash or Balance sheet tab."
+ },
+ {
   "key": "projections-new-sage-code",
   "shippedAt": "2026-12-13T22:30:00Z",
   "area": "business",

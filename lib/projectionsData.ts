@@ -10,6 +10,23 @@ import {
 } from "@/lib/projectionsCore";
 
 /** The companies that keep their own books (hold their own bank account), each with its parts. */
+// ── Years following on (13 Dec 2026, Toby: "start from the year before") ──
+/** A year whose starting figures come from the year before: its cash, VAT owed and balance sheet at the
+ *  start are the previous year's newest version's year-end figures, worked out each time it's opened. */
+export const FOLLOW = "The year before";
+export type YearBefore = { projectionId: number; yearEnd: string; versionId: number; number: number; label: string };
+/** The same company's previous year (a year end 300 to 430 days earlier) and its newest version, if it has one. */
+export async function yearBefore(p: { entityId: number; yearEnd: Date }): Promise<YearBefore | null> {
+  const DAY = 86400e3;
+  const prev = await prisma.projection.findFirst({
+    where: { entityId: p.entityId, yearEnd: { gte: new Date(p.yearEnd.getTime() - 430 * DAY), lte: new Date(p.yearEnd.getTime() - 300 * DAY) } },
+    orderBy: { yearEnd: "desc" },
+    select: { id: true, yearEnd: true, versions: { orderBy: { number: "desc" }, take: 1, select: { id: true, number: true, label: true } } },
+  });
+  const top = prev?.versions[0];
+  return prev && top ? { projectionId: prev.id, yearEnd: prev.yearEnd.toISOString().slice(0, 10), versionId: top.id, number: top.number, label: top.label } : null;
+}
+
 export async function projectionCompanies() {
   const entities = await prisma.entity.findMany({ where: { archived: false }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, shortName: true, bankWithId: true } });
   return bankAccounts(entities).map(b => ({
@@ -74,7 +91,9 @@ export async function applyImport(p: Plan, userId: number) {
   const entityId = p.company.id;
   const yearEnd = new Date(`${p.wb.yearEnd}T00:00:00Z`);
   const allEntities = await prisma.entity.findMany({ select: { id: true, name: true, shortName: true } });
-  const projection = await prisma.projection.upsert({ where: { entityId_yearEnd: { entityId, yearEnd } }, create: { entityId, yearEnd }, update: {} });
+  // a new later year follows on from the year before, when there is one (13 Dec 2026)
+  const before = await yearBefore({ entityId, yearEnd });
+  const projection = await prisma.projection.upsert({ where: { entityId_yearEnd: { entityId, yearEnd } }, create: { entityId, yearEnd, ...(before ? { startSource: FOLLOW } : {}) }, update: {} });
   const last = await prisma.projectionVersion.findFirst({ where: { projectionId: projection.id }, orderBy: { number: "desc" }, select: { number: true } });
   const number = (last?.number ?? 0) + 1;
   const taken = new Set((p.existing?.versions ?? []).map(v => v.label));

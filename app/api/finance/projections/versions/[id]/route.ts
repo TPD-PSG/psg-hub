@@ -8,12 +8,15 @@
 // Stage 4 (13 Dec 2026): GET also sends the staff plan's worked-out wages, NI (less Employment Allowance)
 // and pension — each person's only with See salaries, the company's monthly totals to everyone; PATCH also
 // takes the year's staff rates and whether the company claims the Employment Allowance.
+// 13 Dec 2026: a year can follow on from the year before (GET sends follow: on / missing / can; PATCH
+// followOn true|false). While it follows, its cash, VAT owed and last year end's figures come from the year
+// before and can't be typed; switching it off keeps today's followed figures as typed ones.
 // DELETE removes the version (and the year's projection when it was the last one).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { nominalList } from "@/lib/nominalCodes";
-import { projectionCompanies } from "@/lib/projectionsData";
+import { FOLLOW, projectionCompanies, yearBefore } from "@/lib/projectionsData";
 import { accountsOf, gridOf, loadVersion, parseArr, ruleOf, staffCalcOf } from "@/lib/projectionsVersion";
 import { TYPED_GROUPS } from "@/lib/projectionsPL";
 import { guessStaffLines, ratesOf } from "@/lib/projectionsStaff";
@@ -38,11 +41,13 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const grid = gridOf(v, calc);
   const people = new Map(calc.people.map(p => [p.id, p]));
   const accounts = await accountsOf(v, grid);
+  const can = v.followsOn ? null : await yearBefore(v.projection);
   const byLine = new Map(grid.lines.map(l => [l.id, l]));
   return NextResponse.json({
     id: v.id, label: v.label, number: v.number, source: v.source, createdAt: v.createdAt.toISOString(), by: v.createdBy?.name ?? null, latest: newest?.id === v.id,
     company: v.projection.entity.name, entityId: v.projection.entityId, yearEnd: v.projection.yearEnd.toISOString().slice(0, 10),
     settings: { openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked, vatStagger: v.projection.vatStagger },
+    follow: { on: v.followsOn, missing: v.followMissing, can },
     parts: companies.find(c => c.id === v.projection.entityId)?.parts ?? [],
     weeks: grid.dates,
     notes: parseArr(v.weekNotes, []),
@@ -80,9 +85,28 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);
   if ("error" in who) return who.error;
   const id = await idOf(ctx);
-  const v = id ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true, projectionId: true, yearEndTyped: true } }) : null;
+  const v = id ? await prisma.projectionVersion.findUnique({ where: { id }, select: { id: true, projectionId: true, yearEndTyped: true, projection: { select: { startSource: true, entityId: true, yearEnd: true } } } }) : null;
   if (!v) return gone();
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  // following on from the year before
+  if (b.followOn === true) {
+    if (!(await yearBefore(v.projection))) return NextResponse.json({ error: "There's no earlier year for this company to follow on from: import or start that year first" }, { status: 400 });
+    await prisma.projection.update({ where: { id: v.projectionId }, data: { startSource: FOLLOW } });
+    return NextResponse.json({ ok: true });
+  }
+  if (b.followOn === false) {
+    if (v.projection.startSource !== FOLLOW) return NextResponse.json({ ok: true });
+    // keep today's followed figures as typed ones, so nothing jumps
+    const now = await loadVersion(v.id);
+    const f = now?.followsOn;
+    await prisma.$transaction([
+      prisma.projection.update({ where: { id: v.projectionId }, data: f ? { startBalances: now!.projection.startBalances, startSource: `Typed in (from the year to ${new Date(`${f.yearEnd}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}, ${f.label})` } : { startSource: "Typed in" } }),
+      ...(f ? [prisma.projectionVersion.updateMany({ where: { projectionId: v.projectionId }, data: { openingBalance: f.cash, openingVat: f.vat } })] : []),
+    ]);
+    return NextResponse.json({ ok: true });
+  }
+  if (v.projection.startSource === FOLLOW && (b.openingBalance !== undefined || b.openingVat !== undefined || b.startBalances !== undefined))
+    return NextResponse.json({ error: "This year follows on from the year before, so its starting figures come from there. Choose \"Type my own\" first to change them." }, { status: 400 });
   const data: { label?: string; openingBalance?: number; openingVat?: number; vatWorked?: boolean; depYears?: number; depOpening?: number; aia?: boolean; yearEndTyped?: string; warnBelow?: number } = {};
   const proj: { vatStagger?: number; associated?: number | null; startBalances?: string; startSource?: string; staffRates?: string; eaClaim?: boolean } = {};
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });

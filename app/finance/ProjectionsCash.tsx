@@ -9,7 +9,8 @@
 // Stage 5 (13 Dec 2026): "What the Hub knows" (ProjectionsHub.tsx) under the grid, and which line took Hub figures.
 // Stage 6 (13 Dec 2026): the Purchase tests tab (ProjectionsIdeas.tsx).
 // Extras (13 Dec 2026): Download PDF (cash by month, P&L, balance sheet, weekly cash; no pay); the Actual so far
-// tab (ProjectionsActuals.tsx); "+ New Sage code" under the line's Sage code (ProjectionsSageCode.tsx).
+// tab (ProjectionsActuals.tsx); "+ New Sage code" under the line's Sage code (ProjectionsSageCode.tsx);
+// a year following on from the year before (ProjectionsFollow.tsx).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
@@ -20,6 +21,7 @@ import { HubFigures } from "./ProjectionsHub";
 import { PurchaseTests } from "./ProjectionsIdeas";
 import { ActualsView } from "./ProjectionsActuals";
 import { NewSageCode, SECTION_RANGE } from "./ProjectionsSageCode";
+import { FollowOn, type Follow } from "./ProjectionsFollow";
 
 type Every = "week" | "month" | "quarter" | "year";
 type StaffKind = "wages" | "ni" | "pension";
@@ -32,6 +34,7 @@ type Quarter = { end: string; due: string; owed: number; week: number | null };
 type Version = {
   id: number; label: string; source: string | null; createdAt: string; by: string | null; latest: boolean; company: string; entityId: number; yearEnd: string;
   settings: { openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number };
+  follow?: Follow;
   parts: { id: number; name: string }[]; weeks: string[]; notes: { label: string; week: number; text: string }[]; lines: Line[];
   grid: {
     sections: { section: Section; amounts: number[]; total: number }[]; vat: { amounts: number[]; total: number; quarters: Quarter[]; later: number } | null;
@@ -190,8 +193,9 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
         </div>
         {low.amount < 0 && <p className="text-sm" style={{ color: red }} role="alert">Cash goes below £0: lowest {fmtMoney(low.amount, { whole: true })} in w/c {fmtDate(v.weeks[low.week])}.</p>}
         {tab === "cash" && <>
+        <FollowOn id={v.id} canEdit={edit} follow={v.follow} onChanged={load} />
         <div className="flex flex-wrap gap-4 items-end text-sm">
-          <MoneyField label="Cash at the start" value={s.openingBalance} disabled={!edit} onSave={n => void saveSetting({ openingBalance: n })} />
+          <MoneyField label="Cash at the start" value={s.openingBalance} disabled={!edit || !!v.follow?.on} onSave={n => void saveSetting({ openingBalance: n })} />
           <label className="flex items-center gap-2 text-sm pb-1"><input type="checkbox" className="w-4 h-4" disabled={!edit} checked={s.vatWorked} onChange={e => void saveSetting({ vatWorked: e.target.checked })} /> Work out VAT each quarter</label>
           {s.vatWorked && <>
             <label className="flex flex-col gap-1 text-xs" style={muted}>VAT quarters end
@@ -199,7 +203,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                 {STAGGERS.map(o => <option key={o.v} value={o.v}>{o.t}</option>)}
               </select>
             </label>
-            <MoneyField label="VAT owed at the start" value={s.openingVat} disabled={!edit} onSave={n => void saveSetting({ openingVat: n })} />
+            <MoneyField label="VAT owed at the start" value={s.openingVat} disabled={!edit || !!v.follow?.on} onSave={n => void saveSetting({ openingVat: n })} />
           </>}
         </div>
         <p className="text-xs" style={muted}>

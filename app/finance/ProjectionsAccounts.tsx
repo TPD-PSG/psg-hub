@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { fmtMoney } from "@/lib/format";
 import { ASSETS, GROUP_LABELS, LIABILITIES, MONTH_NAMES, TYPED_GROUPS, type Group } from "@/lib/projectionsPL";
+import { FollowOn, type Follow } from "./ProjectionsFollow";
 
 type PLRow = { code: string; months: number[]; total: number; lines: number[] };
 type PLSection = { key: "sales" | "cos" | "overheads"; rows: PLRow[]; months: number[]; total: number };
@@ -27,6 +28,7 @@ type V = {
   id: number; canEdit: boolean; parts: { id: number; name: string }[]; lines: { id: number; name: string }[];
   pl: { all: PL; parts: Record<string, PL> }; bs: BS; plSettings: PLSettings; nominalNames: Record<string, string>;
   settings: { openingBalance: number; openingVat: number };
+  follow?: Follow;
   yearWeeks: { count: number; left: number; lastWeek: string | null };
 };
 
@@ -202,8 +204,9 @@ export function BSView({ v, onChanged }: { v: V; onChanged: () => Promise<void> 
         <div className="space-y-4">
           <div className="rounded-lg border p-4 space-y-3" style={card}>
             <div className="text-white font-semibold text-sm">Last year end&apos;s figures</div>
-            <p className="text-xs" style={muted}>{s.startSource ? `From: ${s.startSource}. ` : "Not put in yet. "}Shared by every version of this year. Cash and VAT owed at the start come from the version (Weekly cash tab).</p>
-            {edit && (
+            <FollowOn id={v.id} canEdit={edit} follow={v.follow} onChanged={onChanged} />
+            {!v.follow?.on && <p className="text-xs" style={muted}>{s.startSource ? `From: ${s.startSource}. ` : "Not put in yet. "}Shared by every version of this year. Cash and VAT owed at the start come from the version (Weekly cash tab).</p>}
+            {edit && !v.follow?.on && (
               <div className="space-y-2">
                 <label className={`${btn} inline-block cursor-pointer text-white`} style={{ backgroundColor: "var(--psg-blue)" }}>
                   {busy ? "Reading…" : "Load a Sage trial balance"}
@@ -215,7 +218,7 @@ export function BSView({ v, onChanged }: { v: V; onChanged: () => Promise<void> 
             )}
             <div className="grid grid-cols-2 gap-2">
               {TYPED_GROUPS.map(g => (
-                <Num key={g} label={GROUP_LABELS[g]} value={s.start[g] ?? 0} disabled={!edit} width="w-full"
+                <Num key={g} label={GROUP_LABELS[g]} value={s.start[g] ?? 0} disabled={!edit || !!v.follow?.on} width="w-full"
                   onSave={n => void save({ startBalances: { ...s.start, [g]: n ?? 0 } })} />
               ))}
             </div>

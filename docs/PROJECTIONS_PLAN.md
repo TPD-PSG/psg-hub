@@ -112,3 +112,8 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 ## New Sage codes from inside Projections (13 Dec 2026, Toby: "it needs to allow me to do it on the import")
 - POST /api/finance/projections/nominal-codes { code, name } (projection editors): adds to the one NominalCode list; an existing code is returned as it is (a hidden one shown again); renaming/hiding stays on Sage 50 export › Nominal codes.
 - app/finance/ProjectionsSageCode.tsx NewSageCode: "+ New Sage code…" in each import line's picker (opens under the line, filled with the workbook's code and the line's name), under the line editor's code and in Purchase tests. Codes must suit the section (codeFits).
+
+## Years following on (13 Dec 2026, Toby: "build it")
+- Projection.startSource = "The year before" (FOLLOW in lib/projectionsData.ts; no new column). yearBefore(): same company, a year end 300–430 days earlier, its newest version. loadVersion() then replaces openingBalance, openingVat and startBalances with that version's year-end bs (cash.end, vat end, TYPED_GROUPS ends), worked out each load (chain up to 6 years); followMissing when the year before has no versions.
+- PATCH followOn true|false (false freezes today's followed figures into startBalances + every version's opening cash/VAT); typed opening cash / VAT / startBalances refused while following. New later years from an import follow on by themselves. A trial balance upload stops following.
+- UI: app/finance/ProjectionsFollow.tsx on the Weekly cash and Balance sheet tabs.

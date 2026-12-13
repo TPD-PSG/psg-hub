@@ -687,6 +687,45 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       await a(CV, { method: "DELETE" });
     }
 
+    // ── A year following on from the year before ───────────────────────────
+    {
+      const p27 = v1.projectionId;
+      const top27 = await db.projectionVersion.findFirst({ where: { projectionId: p27 }, orderBy: { number: "desc" } });
+      const T27 = `/api/finance/projections/versions/${top27.id}`;
+      const p28 = await db.projection.create({ data: { entityId: holder.id, yearEnd: new Date("2028-03-31T00:00:00Z") } });
+      const v28 = await db.projectionVersion.create({ data: { projectionId: p28.id, number: 1, label: "ZZ 2028", firstWeek: new Date("2027-03-29T00:00:00Z"), weeks: 4, createdById: admin.id, openingBalance: 123, openingVat: 0, weekNotes: "[]" } });
+      await db.projectionLine.create({ data: { versionId: v28.id, section: "income", dir: "in", nominalCode: "4000", name: "ZZ Sales 28", vat: false, amounts: JSON.stringify([100, 100, 100, 100]), sortOrder: 1 } });
+      const F = `/api/finance/projections/versions/${v28.id}`;
+      let y28 = await json(await a(F));
+      ok(y28.follow?.on === null && y28.follow.can?.yearEnd === "2027-03-31" && y28.settings.openingBalance === 123, "a later year offers to start from the year before");
+      ok((await a(T27)).status === 200 && (await json(await a(T27))).follow.can === null, "the first year has nothing to follow on from");
+      ok((await a(T27, { method: "PATCH", body: JSON.stringify({ followOn: true }) })).status === 400, "…so it can't be set to");
+      ok((await view(F, { method: "PATCH", body: JSON.stringify({ followOn: true }) })).status === 403, "view-only can't change it");
+      r = await a(F, { method: "PATCH", body: JSON.stringify({ followOn: true }) });
+      const y27 = await json(await a(T27));
+      y28 = await json(await a(F));
+      const end27 = Object.fromEntries(y27.bs.rows.map(x => [x.group, x.end]));
+      const start28 = Object.fromEntries(y28.bs.rows.map(x => [x.group, x.start]));
+      ok(r.status === 200 && y28.follow.on?.versionId === top27.id && y28.settings.openingBalance === y27.bs.cash.end && y28.settings.openingVat === end27.vat, "following on: cash and VAT owed at the start are the year before's year-end figures");
+      ok(["fixed", "debtors", "creditors", "loans", "capital"].every(g => start28[g] === end27[g]) && Math.abs(start28.reserves - end27.reserves) < 0.02 && y28.bs.cash.start === y27.bs.cash.end, "…and last year end's balance sheet is the year before's closing one");
+      ok((await a(F, { method: "PATCH", body: JSON.stringify({ openingBalance: 5 }) })).status === 400 && (await a(F, { method: "PATCH", body: JSON.stringify({ startBalances: { fixed: 1 } }) })).status === 400, "while it follows on, its starting figures can't be typed");
+      await a(T27, { method: "PATCH", body: JSON.stringify({ openingBalance: y27.settings.openingBalance + 1000 }) });
+      const moved = await json(await a(F));
+      ok(moved.settings.openingBalance === Math.round((y27.bs.cash.end + 1000) * 100) / 100, "a change to the year before carries on into this year");
+      await a(T27, { method: "PATCH", body: JSON.stringify({ openingBalance: y27.settings.openingBalance }) });
+      const g28 = await json(await a(`/api/finance/projections/group?yearEnd=2028-03-31`));
+      ok(g28.companies?.find(c => c.entityId === holder.id)?.opening === y27.bs.cash.end, "the whole-group view uses the followed start too");
+      r = await a(F, { method: "PATCH", body: JSON.stringify({ followOn: false }) });
+      y28 = await json(await a(F));
+      ok(r.status === 200 && y28.follow.on === null && y28.settings.openingBalance === y27.bs.cash.end && y28.plSettings.startSource.includes("31 Mar 2027") && y28.plSettings.start.fixed === end27.fixed, "'Type my own': today's followed figures stay, as typed ones");
+      ok((await a(F, { method: "PATCH", body: JSON.stringify({ openingBalance: 5 }) })).status === 200, "…and can be changed again");
+      await a(F, { method: "PATCH", body: JSON.stringify({ followOn: true }) });
+      await db.projection.update({ where: { id: p28.id }, data: { yearEnd: new Date("2030-03-31T00:00:00Z") } }); // no year before any more
+      const lost = await json(await a(F));
+      ok(lost.follow.on === null && lost.follow.missing === true && lost.settings.openingBalance === 5, "if the year before goes, it says so and uses the figures typed here");
+      await db.projection.delete({ where: { id: p28.id } });
+    }
+
     // ── A second import is the next version ──────────────────────────────────
     r = await imp(a, { apply: true, choices: { [mystery]: "skip" } });
     const done2 = await json(r);

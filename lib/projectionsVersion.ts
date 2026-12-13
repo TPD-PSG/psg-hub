@@ -5,13 +5,13 @@ import { cashGrid, parseRule, weekDates, type CashLine, type StaffWeeks } from "
 import { ratesOf, staffCalc, staffWeekly, type StaffRow } from "@/lib/projectionsStaff";
 import { WAYS, depreciationThisYear, ideaLines, ideaPayments, type Idea } from "@/lib/projectionsIdeas";
 import type { Section } from "@/lib/projectionsCore";
-import { projectionCompanies } from "@/lib/projectionsData";
+import { FOLLOW, projectionCompanies, yearBefore, type YearBefore } from "@/lib/projectionsData";
 import { TYPED_GROUPS, balanceSheet, profitAndLoss, weeksInYear, type PLLine, type PLSettings, type Start, type YearEndTyped } from "@/lib/projectionsPL";
 
 export const parseArr = <T,>(s: string, fallback: T[]): T[] => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : fallback; } catch { return fallback; } };
 export const positiveId = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
 
-export async function loadVersion(id: number) {
+async function loadRaw(id: number) {
   const v = await prisma.projectionVersion.findUnique({
     where: { id },
     include: {
@@ -29,7 +29,34 @@ export async function loadVersion(id: number) {
   const staffCompanyOf: Record<number, number> = Object.fromEntries(ents.map(e => [e.id, e.bankWithId ?? e.id]));
   return { ...v, staffCompanyOf };
 }
-export type LoadedVersion = NonNullable<Awaited<ReturnType<typeof loadVersion>>>;
+/** Following on from the year before: which year and version, and the figures it gives this year's start. */
+export type FollowOn = YearBefore & { cash: number; vat: number };
+export type LoadedVersion = NonNullable<Awaited<ReturnType<typeof loadRaw>>> & {
+  /** set when this year follows on from the year before (its start figures replaced by that year's end) */
+  followsOn: FollowOn | null;
+  /** following on was chosen, but the year before (or its versions) has gone: the typed figures are used */
+  followMissing: boolean;
+};
+
+/** A version with everything worked out from. A year that follows on from the year before takes that year's
+ *  newest version's year-end cash, VAT owed and balance sheet as its start (each time, so it keeps up). */
+export async function loadVersion(id: number, depth = 0): Promise<LoadedVersion | null> {
+  const v = await loadRaw(id);
+  if (!v) return null;
+  if (v.projection.startSource !== FOLLOW) return { ...v, followsOn: null, followMissing: false };
+  const before = depth < 6 ? await yearBefore(v.projection) : null;
+  const pv = before ? await loadVersion(before.versionId, depth + 1) : null;
+  if (!before || !pv) return { ...v, followsOn: null, followMissing: true };
+  const { bs } = await accountsOf(pv);
+  const end = Object.fromEntries(bs.rows.map(r => [r.group, r.end]));
+  const start = Object.fromEntries(TYPED_GROUPS.map(g => [g, end[g] ?? 0]));
+  const vat = end.vat ?? 0;
+  return {
+    ...v, openingBalance: bs.cash.end, openingVat: vat,
+    projection: { ...v.projection, startBalances: JSON.stringify(start) },
+    followsOn: { ...before, cash: bs.cash.end, vat }, followMissing: false,
+  };
+}
 
 export const cashLinesOf = (v: Pick<LoadedVersion, "lines">): CashLine[] =>
   v.lines.map(l => ({ id: l.id, section: l.section as Section, dir: l.dir === "in" ? "in" : "out", nominalCode: l.nominalCode, vat: l.vat, rule: l.rule, ruleData: l.ruleData, amounts: parseArr<number>(l.amounts, []), partEntityId: l.partEntityId }));

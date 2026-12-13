@@ -52,6 +52,14 @@ Click anywhere on a client's row in **Clients** to open their page. It brings ev
 
 Adding notes and files needs the **Business Development** module, like changing a client.
 
+## Tasks from notes
+
+When you type a note that sounds like something to do (*send*, *chase*, *follow up*, *need to*, *call back* and so on, or a date like *by Friday*), the Hub ticks **Make it a task** under it and guesses the due date from what you wrote: *today*, *tomorrow*, a weekday, *next week*, *end of the month*, *in 3 days*, *12 Jan* or *12/1*. Change the title, who it's for (you, unless you pick someone) or the date, or untick it.
+
+For a note already on the page, choose **Make a task** under it.
+
+The task goes on **My tasks** for the person it's for, showing the client, and they get a notification if it isn't you. The client's page lists their open **Tasks**: tick one to mark it done. The note shows *task to do* or *task done*.
+
 ## Contacts and the billing contact
 
 On a client's page, **+ Add** a contact or hover over one and choose **Edit**. A contact's email can hold several addresses: separate them with commas.

@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { statementData } from "@/lib/aged";
 import { openItems } from "@/lib/agedCore";
 import { quoteTotals } from "@/lib/quotes";
-import { paidSummary, timeline, type ActivityEvent } from "@/lib/clientSummaryCore";
+import { paidSummary, taskTitleFrom, timeline, type ActivityEvent } from "@/lib/clientSummaryCore";
+import { notify } from "@/lib/clientPortal";
 import { fmtMoney } from "@/lib/format";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -20,7 +21,7 @@ export const CLIENT_FILE_TYPES = new Set([
 ]);
 
 export async function clientNotes(clientId: number) {
-  return prisma.clientNote.findMany({ where: { clientId }, orderBy: { at: "desc" }, take: 500, include: { user: { select: { id: true, name: true } } } });
+  return prisma.clientNote.findMany({ where: { clientId }, orderBy: { at: "desc" }, take: 500, include: { user: { select: { id: true, name: true } }, tasks: { select: { id: true, status: true }, take: 1 } } });
 }
 export async function clientFiles(clientId: number) {
   const fs = await prisma.clientFile.findMany({
@@ -56,7 +57,7 @@ export async function clientExtras(clientId: number, finance: boolean, today = n
   }
 
   const ev: ActivityEvent[] = [
-    ...notes.map(n => ({ at: iso(n.at), kind: n.kind, text: n.text, by: n.user?.name ?? null, byId: n.userId, noteId: n.id })),
+    ...notes.map(n => ({ at: iso(n.at), kind: n.kind, text: n.text, by: n.user?.name ?? null, byId: n.userId, noteId: n.id, task: n.tasks[0] ? (n.tasks[0].status === "done" ? "done" as const : "open" as const) : null })),
     ...quoteRows.flatMap(q => [
       q.sentAt && { at: iso(q.sentAt), kind: "quote", text: `Quote ${q.number} sent: ${q.title} (${fmtMoney(q.total)} + VAT)`, href: `/bd/quotes/${q.id}` },
       q.decidedAt && (q.status === "accepted" || q.status === "declined") && { at: iso(q.decidedAt), kind: "quote", text: `Quote ${q.number} ${q.status}: ${q.title}`, href: `/bd/quotes/${q.id}` },
@@ -75,7 +76,8 @@ export async function clientExtras(clientId: number, finance: boolean, today = n
   // Credit limit (13 Dec 2026): everyone sees whether they're over; Finance see the figures
   const cs = await creditStatus(clientId, today);
   const credit = cs ? (finance ? cs : { over: cs.over }) : null;
-  return { quotes: quoteRows, jobs, files, money, activity: timeline(ev), credit }; // notes come in the activity (the client has its own "notes" text)
+  const tasks = await clientTasks(clientId);
+  return { quotes: quoteRows, jobs, files, money, activity: timeline(ev), credit, tasks }; // notes come in the activity (the client has its own "notes" text)
 }
 
 /** Whether a client owes more than their credit limit (13 Dec 2026). Null when they have no limit. */
@@ -85,4 +87,31 @@ export async function creditStatus(clientId: number, today = new Date()) {
   const d = await statementData(clientId);
   const owed = d ? openItems(d.items, today).total : 0;
   return { limit: c.creditLimit, owed, over: owed > c.creditLimit + 0.004 };
+}
+
+/**
+ * A task from a client's note (13 Dec 2026): on My tasks for whoever it's given to (else the person adding
+ * it), linked to the client and the note. They're told if it's someone else.
+ */
+export async function taskFromNote(clientId: number, noteId: number, t: { title?: unknown; assigneeUserId?: unknown; dueDate?: unknown }, byUserId: number | null) {
+  const note = await prisma.clientNote.findFirst({ where: { id: noteId, clientId }, select: { text: true, client: { select: { name: true } } } });
+  if (!note) return { error: "Not found" } as const;
+  const title = (typeof t.title === "string" && t.title.trim() ? t.title.trim() : taskTitleFrom(note.text)).slice(0, 200);
+  const who = Number(t.assigneeUserId) || byUserId;
+  if (who && !(await prisma.user.count({ where: { id: who, role: { in: ["admin", "member"] } } }))) return { error: "Give the task to someone at PSG" } as const;
+  const due = typeof t.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate) ? new Date(t.dueDate) : null;
+  const task = await prisma.task.create({
+    data: { title, description: `${note.client.name}: ${note.text}`.slice(0, 4000), clientId, clientNoteId: noteId, assigneeUserId: who, dueDate: due, createdByUserId: byUserId },
+    select: { id: true, title: true, dueDate: true, status: true, assigneeUser: { select: { id: true, name: true } } },
+  });
+  if (who && who !== byUserId) await notify([who], { title: "New task assigned to you", body: `${title} (${note.client.name})`, link: `/clients/${clientId}`, kind: "task_assigned" });
+  return task;
+}
+
+/** A client's tasks still to do (13 Dec 2026), soonest due first. */
+export async function clientTasks(clientId: number) {
+  return prisma.task.findMany({
+    where: { clientId, status: { not: "done" } }, orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { id: "asc" }], take: 100,
+    select: { id: true, title: true, dueDate: true, status: true, clientNoteId: true, assigneeUser: { select: { id: true, name: true } } },
+  });
 }

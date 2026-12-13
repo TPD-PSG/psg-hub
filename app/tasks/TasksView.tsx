@@ -9,6 +9,7 @@ export type SignoffTask = {
   id: number; title: string; status: string; priority: string;
   dueDate: string | null;
   production?: { id: number; name: string } | null;
+  client?: { id: number; name: string } | null; // from a client's notes (13 Dec 2026)
   assigneeUser?: { name: string; avatarUrl?: string | null } | null;
   assigneeName?: string | null;
 };
@@ -73,6 +74,7 @@ export default function TasksView({ initial }: { initial: TasksInitial }) {
                         {task.production.name}
                       </Link>
                     )}
+                    {task.client && <Link href={`/clients/${task.client.id}`} className="hover:text-white/80 transition-colors">{task.client.name}</Link>}
                     {task.dueDate && (
                       <span className={new Date(task.dueDate) < new Date() ? "text-red-400" : ""}>
                         Due: {new Date(task.dueDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}

@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { clientStaff } from "@/lib/clientAccess";
-import { clientNotes } from "@/lib/clientPage";
+import { clientNotes, taskFromNote } from "@/lib/clientPage";
 import { NOTE_KINDS } from "@/lib/clientSummaryCore";
 import { toDate } from "@/lib/parse";
 
@@ -28,5 +28,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     data: { clientId, kind, text: text.slice(0, 4000), userId: a.userId, ...(at && at <= new Date() ? { at } : {}) },
     include: { user: { select: { id: true, name: true } } },
   });
-  return NextResponse.json(note, { status: 201 });
+  // A task from the note (13 Dec 2026): { task: { title, assigneeUserId, dueDate } }
+  const task = body.task && typeof body.task === "object" ? await taskFromNote(clientId, note.id, body.task, a.userId) : null;
+  if (task && "error" in task) return NextResponse.json({ ...note, taskError: task.error }, { status: 201 });
+  return NextResponse.json({ ...note, task }, { status: 201 });
 }

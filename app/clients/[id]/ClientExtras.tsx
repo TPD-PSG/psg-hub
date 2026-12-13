@@ -6,11 +6,13 @@ import { useSession } from "next-auth/react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { StatementDialog } from "@/app/finance/AgedTab";
 import { fmtDate, fmtMoney } from "@/lib/format";
-import { FILE_KINDS, NOTE_KINDS, type ActivityEvent } from "@/lib/clientSummaryCore";
+import { FILE_KINDS, NOTE_KINDS, guessDue, soundsLikeTask, taskTitleFrom, type ActivityEvent } from "@/lib/clientSummaryCore";
 
 export type Money = { owed: number; overdue: number; paidThisYear: number; avgDaysToPay: number | null; paidCount: number };
 export type QuoteRow = { id: number; number: string; title: string; status: string; sentAt: string | null; validUntil: string | null; createdAt: string; total: number };
 export type JobRow = { id: number; number: string; title: string; status: string; startDate: string | null; endDate: string | null };
+export type TaskRow = { id: number; title: string; dueDate: string | null; status: string; clientNoteId: number | null; assigneeUser: { id: number; name: string } | null };
+export type Person = { id: number; name: string };
 export type FileRow = { id: number; kind: string; name: string; size: number; caption: string | null; createdAt: string; uploadedById: number | null; uploadedBy: { id: number; name: string } | null; url: string };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
@@ -107,7 +109,7 @@ export function QuotesAndJobs({ quotes, jobs }: { quotes: QuoteRow[]; jobs: JobR
 }
 
 /** Notes people add (call, email, meeting, note) mixed with what happened on the Hub, newest first. */
-export function NotesAndActivity({ clientId, activity, onChange }: { clientId: number; activity: ActivityEvent[]; onChange: () => void }) {
+export function NotesAndActivity({ clientId, activity, people, onChange }: { clientId: number; activity: ActivityEvent[]; people: Person[]; onChange: () => void }) {
   const { data: session } = useSession();
   const me = Number((session?.user as { id?: string } | undefined)?.id) || null;
   const admin = (session?.user as { role?: string } | undefined)?.role === "admin";
@@ -115,15 +117,32 @@ export function NotesAndActivity({ clientId, activity, onChange }: { clientId: n
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [notesOnly, setNotesOnly] = useState(false);
+  // A task from the note (13 Dec 2026): offered when the note reads like something to do; the date is guessed
+  const [task, setTask] = useState<{ on: boolean; touched: boolean; title: string; who: string; due: string }>({ on: false, touched: false, title: "", who: "", due: "" });
+  const [fromNote, setFromNote] = useState<{ noteId: number; title: string; who: string; due: string } | null>(null);
+  function typed(v: string) {
+    setText(v);
+    setTask(t => (t.touched ? t : { ...t, on: soundsLikeTask(v), due: guessDue(v) ?? "", title: "" }));
+  }
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
     setBusy(true);
-    const r = await fetch(`/api/clients/${clientId}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, text }) }).catch(() => null);
+    const withTask = task.on ? { task: { title: task.title.trim() || taskTitleFrom(text), assigneeUserId: task.who || (me ?? ""), dueDate: task.due } } : {};
+    const r = await fetch(`/api/clients/${clientId}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, text, ...withTask }) }).catch(() => null);
     setBusy(false);
     if (!r?.ok) { await alertDialog((await r?.json().catch(() => ({})))?.error ?? "That didn't save"); return; }
-    setText(""); onChange();
+    const j = await r.json().catch(() => ({}));
+    if (j?.taskError) await alertDialog(`The note saved, but not the task: ${j.taskError}`);
+    setText(""); setTask({ on: false, touched: false, title: "", who: "", due: "" }); onChange();
+  }
+  async function makeTask(e: React.FormEvent) {
+    e.preventDefault();
+    if (!fromNote) return;
+    const r = await fetch(`/api/client-notes/${fromNote.noteId}/task`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: fromNote.title, assigneeUserId: fromNote.who || (me ?? ""), dueDate: fromNote.due }) }).catch(() => null);
+    if (!r?.ok) { await alertDialog((await r?.json().catch(() => ({})))?.error ?? "That didn't make a task"); return; }
+    setFromNote(null); onChange();
   }
   async function remove(id: number) {
     if (!(await confirmDialog("Delete this note?"))) return;
@@ -140,9 +159,21 @@ export function NotesAndActivity({ clientId, activity, onChange }: { clientId: n
         <select aria-label="Kind of note" value={kind} onChange={e => setKind(e.target.value)} className={inp} style={inpStyle}>
           {NOTE_KINDS.map(k => <option key={k.key} value={k.key}>{k.label}</option>)}
         </select>
-        <textarea aria-label="What happened" value={text} onChange={e => setText(e.target.value)} rows={2} placeholder="e.g. Spoke to Sam about the spring tour; send a quote by Friday"
+        <textarea aria-label="What happened" value={text} onChange={e => typed(e.target.value)} rows={2} placeholder="e.g. Spoke to Sam about the spring tour; send a quote by Friday"
           className={`${inp} flex-1 min-w-[220px]`} style={inpStyle} />
         <button type="submit" disabled={busy || !text.trim()} className="text-white px-3 py-2 rounded text-sm disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>Add</button>
+        {text.trim() && (
+          <div className="w-full flex flex-wrap items-center gap-2 text-xs" style={muted}>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={task.on} onChange={e => setTask(t => ({ ...t, on: e.target.checked, touched: true }))} /> Make it a task</label>
+            {task.on && <>
+              <input aria-label="Task title" value={task.title} placeholder={taskTitleFrom(text)} onChange={e => setTask(t => ({ ...t, title: e.target.value, touched: true }))} className="rounded px-2 py-1 text-xs text-white border flex-1 min-w-[180px]" style={inpStyle} />
+              <select aria-label="Task for" value={task.who} onChange={e => setTask(t => ({ ...t, who: e.target.value, touched: true }))} className="rounded px-2 py-1 text-xs text-white border" style={inpStyle}>
+                <option value="">Me</option>{people.filter(p => p.id !== me).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <input aria-label="Task due" type="date" value={task.due} onChange={e => setTask(t => ({ ...t, due: e.target.value, touched: true }))} className="rounded px-2 py-1 text-xs text-white border" style={inpStyle} />
+            </>}
+          </div>
+        )}
       </form>
       {!shown.length && <p className="px-4 py-4 text-sm" style={muted}>{notesOnly ? "No notes yet." : "Nothing yet."}</p>}
       <ul className="divide-y max-h-[520px] overflow-y-auto" style={line}>
@@ -155,7 +186,21 @@ export function NotesAndActivity({ clientId, activity, onChange }: { clientId: n
                 <div className="text-sm whitespace-pre-wrap break-words" style={{ color: note ? "#fff" : "var(--psg-muted)" }}>
                   {a.href ? <Link href={a.href} className="hover:underline">{a.text}</Link> : a.text}
                 </div>
-                <div className="text-xs" style={muted}>{fmtDate(a.at)}{a.by ? ` · ${a.by}` : ""}</div>
+                <div className="text-xs" style={muted}>{fmtDate(a.at)}{a.by ? ` · ${a.by}` : ""}
+                  {note && a.task && <span style={{ color: a.task === "done" ? "#4ade80" : "#93b4f5" }}> · {a.task === "done" ? "task done" : "task to do"}</span>}
+                  {note && !a.task && <button type="button" onClick={() => setFromNote({ noteId: a.noteId!, title: taskTitleFrom(a.text), who: "", due: guessDue(a.text) ?? "" })} className="ml-2 text-blue-400">Make a task</button>}
+                </div>
+                {fromNote && fromNote.noteId === a.noteId && (
+                  <form onSubmit={makeTask} className="mt-1.5 flex flex-wrap gap-2 items-center text-xs">
+                    <input aria-label="Task title" value={fromNote.title} onChange={e => { const v = e.target.value; setFromNote(x => (x ? { ...x, title: v } : x)); }} className="rounded px-2 py-1 text-xs text-white border flex-1 min-w-[180px]" style={inpStyle} />
+                    <select aria-label="Task for" value={fromNote.who} onChange={e => { const v = e.target.value; setFromNote(x => (x ? { ...x, who: v } : x)); }} className="rounded px-2 py-1 text-xs text-white border" style={inpStyle}>
+                      <option value="">Me</option>{people.filter(p => p.id !== me).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                    <input aria-label="Task due" type="date" value={fromNote.due} onChange={e => { const v = e.target.value; setFromNote(x => (x ? { ...x, due: v } : x)); }} className="rounded px-2 py-1 text-xs text-white border" style={inpStyle} />
+                    <button type="submit" className="px-2 py-1 rounded text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Make task</button>
+                    <button type="button" onClick={() => setFromNote(null)} style={muted}>Cancel</button>
+                  </form>
+                )}
               </div>
               {note && (admin || (me && a.byId === me)) && (
                 <button type="button" onClick={() => remove(a.noteId!)} className="text-xs shrink-0" style={muted} aria-label="Delete note">Delete</button>
@@ -214,6 +259,32 @@ export function ClientFiles({ clientId, files, onChange }: { clientId: number; f
               <div className="text-xs" style={muted}>{FILE_KINDS.find(k => k.key === f.kind)?.label ?? f.kind} · {sizeOf(f.size)} · {fmtDate(f.createdAt)}{f.uploadedBy ? ` · ${f.uploadedBy.name}` : ""}</div>
             </div>
             {(admin || (me && f.uploadedById === me)) && <button type="button" onClick={() => remove(f)} className="text-xs shrink-0" style={muted}>Delete</button>}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** The client's tasks still to do (13 Dec 2026), with a tick to mark one done. They're on My tasks too. */
+export function ClientTasks({ clientId, tasks, onChange }: { clientId: number; tasks: TaskRow[]; onChange: () => void }) {
+  async function tick(t: TaskRow) {
+    const r = await fetch(`/api/clients/${clientId}/tasks/${t.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done: true }) }).catch(() => null);
+    if (!r?.ok) { await alertDialog("That didn't save"); return; }
+    onChange();
+  }
+  if (!tasks.length) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <Section title={`Tasks (${tasks.length})`}>
+      <ul className="divide-y" style={line}>
+        {tasks.map(t => (
+          <li key={t.id} className="px-4 py-2.5 flex items-start gap-3" style={line}>
+            <input type="checkbox" className="mt-1" aria-label={`Done: ${t.title}`} onChange={() => tick(t)} />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm text-white break-words">{t.title}</div>
+              <div className="text-xs" style={muted}>{t.assigneeUser?.name ?? "Nobody"}{t.dueDate && <span style={{ color: t.dueDate.slice(0, 10) < today ? "#f87171" : undefined }}> · due {fmtDate(t.dueDate)}</span>}</div>
+            </div>
           </li>
         ))}
       </ul>

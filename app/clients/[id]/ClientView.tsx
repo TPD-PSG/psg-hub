@@ -13,7 +13,7 @@ import { EditClientModal } from "@/app/bd/ClientModals";
 import { editFormOf } from "@/app/bd/ClientsList";
 import { BLANK_CLIENT, type Client } from "@/app/bd/bdTypes";
 import type { ActivityEvent } from "@/lib/clientSummaryCore";
-import { ClientFiles, MoneySummary, NotesAndActivity, QuotesAndJobs, type FileRow, type JobRow, type Money, type QuoteRow } from "./ClientExtras";
+import { ClientFiles, ClientTasks, MoneySummary, NotesAndActivity, QuotesAndJobs, type FileRow, type JobRow, type Money, type QuoteRow, type TaskRow } from "./ClientExtras";
 
 type Contact = { id: number; name: string; role: string | null; email: string | null; phone: string | null; notes: string | null; billing?: boolean };
 type Invoice = { id: number; reference: string | null; description: string; netAmount: number; vatAmount: number; issueDate: string | null; dueDate: string | null; status: string };
@@ -26,7 +26,7 @@ export type ClientDetail = {
   archivedAt?: string | null;
   // Stage 2 (13 Dec 2026)
   quotes: QuoteRow[]; jobs: JobRow[]; files: FileRow[]; money: Money | null; activity: ActivityEvent[];
-  credit?: { over: boolean; limit?: number; owed?: number } | null; creditLimit?: number | null;
+  credit?: { over: boolean; limit?: number; owed?: number } | null; creditLimit?: number | null; tasks?: TaskRow[];
 };
 
 const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -147,7 +147,10 @@ export default function ClientView({ initial, users, canCredit = false }: { init
       {c.money && <MoneySummary clientId={c.id} name={c.billingName || c.name} money={c.money} creditLimit={c.credit?.limit ?? null} />}
 
       <div className="grid lg:grid-cols-2 gap-6">
-        <NotesAndActivity clientId={c.id} activity={c.activity ?? []} onChange={reload} />
+        <div className="space-y-6">
+          <ClientTasks clientId={c.id} tasks={c.tasks ?? []} onChange={reload} />
+          <NotesAndActivity clientId={c.id} activity={c.activity ?? []} people={people} onChange={reload} />
+        </div>
         <div className="space-y-6">
           <ClientFiles clientId={c.id} files={c.files ?? []} onChange={reload} />
           <QuotesAndJobs quotes={c.quotes ?? []} jobs={c.jobs ?? []} />

@@ -27,6 +27,7 @@ const LINKS = [
   { label: "client logins", count: (id: number) => prisma.user.count({ where: { clientId: id } }), move: (from: number, to: number) => prisma.user.updateMany({ where: { clientId: from }, data: { clientId: to } }) },
   { label: "login invites", count: (id: number) => prisma.userInvite.count({ where: { clientId: id } }), move: (from: number, to: number) => prisma.userInvite.updateMany({ where: { clientId: from }, data: { clientId: to } }) },
   { label: "notes", count: (id: number) => prisma.clientNote.count({ where: { clientId: id } }), move: (from: number, to: number) => prisma.clientNote.updateMany({ where: { clientId: from }, data: { clientId: to } }) },
+  { label: "tasks", count: (id: number) => prisma.task.count({ where: { clientId: id } }), move: (from: number, to: number) => prisma.task.updateMany({ where: { clientId: from }, data: { clientId: to } }) },
   { label: "files", count: (id: number) => prisma.clientFile.count({ where: { clientId: id } }), move: (from: number, to: number) => prisma.clientFile.updateMany({ where: { clientId: from }, data: { clientId: to } }) },
 ];
 

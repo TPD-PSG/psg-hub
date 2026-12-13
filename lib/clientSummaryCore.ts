@@ -70,7 +70,7 @@ export function paidSummary(items: MoneyItem[], today = new Date()) {
   };
 }
 
-export type ActivityEvent = { at: string; kind: string; text: string; href?: string; by?: string | null; byId?: number | null; noteId?: number };
+export type ActivityEvent = { at: string; kind: string; text: string; href?: string; by?: string | null; byId?: number | null; noteId?: number; task?: "open" | "done" | null };
 
 /** Notes people added and what happened on the Hub, newest first, at most `limit`. */
 export function timeline(events: ActivityEvent[], limit = 60): ActivityEvent[] {
@@ -90,3 +90,61 @@ export const FILE_KINDS = [
   { key: "credit", label: "Credit form" },
   { key: "other", label: "Other" },
 ] as const;
+
+// ── Tasks from notes (13 Dec 2026) ─────────────────────────────────────────────────────────────────────
+
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (d: Date, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n));
+
+/**
+ * A due date a note mentions, as YYYY-MM-DD: "today", "tomorrow", "Friday" / "by Fri" (the next one),
+ * "next week" (next Monday), "end of the week" (Friday), "end of the month", "in 3 days" / "in 2 weeks",
+ * "12 Jan" / "12th January", "12/1". Null when there isn't one.
+ */
+export function guessDue(text: string, today = new Date()): string | null {
+  const t = ` ${text.toLowerCase()} `;
+  const base = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+  if (/\btoday\b|\bthis afternoon\b|\btonight\b/.test(t)) return ymd(base);
+  if (/\btomorrow\b|\btmrw\b/.test(t)) return ymd(addDays(base, 1));
+  let m = t.match(/\bin (\d{1,2}|a|one|two|three) (day|days|week|weeks)\b/);
+  if (m) {
+    const n = ({ a: 1, one: 1, two: 2, three: 3 } as Record<string, number>)[m[1]] ?? Number(m[1]);
+    return ymd(addDays(base, m[2].startsWith("week") ? n * 7 : n));
+  }
+  if (/\bnext week\b/.test(t)) return ymd(addDays(base, ((8 - base.getUTCDay()) % 7) || 7));
+  if (/\bend of (the )?week\b|\bthis week\b/.test(t)) return ymd(addDays(base, (5 - base.getUTCDay() + 7) % 7));
+  if (/\bend of (the )?month\b/.test(t)) return ymd(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)));
+  m = t.match(/\b(\d{1,2})(?:st|nd|rd|th)? (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/);
+  if (m) {
+    let d = new Date(Date.UTC(base.getUTCFullYear(), MONTHS.indexOf(m[2]), Number(m[1])));
+    if (d < base) d = new Date(Date.UTC(base.getUTCFullYear() + 1, MONTHS.indexOf(m[2]), Number(m[1])));
+    return d.getUTCDate() === Number(m[1]) ? ymd(d) : null;
+  }
+  m = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) {
+    const y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : base.getUTCFullYear();
+    let d = new Date(Date.UTC(y, Number(m[2]) - 1, Number(m[1])));
+    if (!m[3] && d < base) d = new Date(Date.UTC(y + 1, Number(m[2]) - 1, Number(m[1])));
+    return d.getUTCDate() === Number(m[1]) ? ymd(d) : null;
+  }
+  m = t.match(/\b(?:by |on |next |this )?(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(?:day|nesday|rsday|urday)?\b/);
+  if (m) {
+    const want = DAYS.findIndex(d => d.startsWith(m![1].slice(0, 3)));
+    return ymd(addDays(base, ((want - base.getUTCDay() + 7) % 7) || 7));
+  }
+  return null;
+}
+
+/** Whether a note reads like something someone has to do (so the Hub offers to make it a task). */
+export function soundsLikeTask(text: string): boolean {
+  const t = text.toLowerCase();
+  return /\b(send|chase|follow[ -]?up|call (them |him |her )?back|ring (them |him |her )?back|get back to|remind|need(s)? to|to do|todo|action|book|arrange|quote (by|for)|check (in|with)|confirm|email (them|him|her)|due)\b/.test(t) || guessDue(text) !== null;
+}
+
+/** A task's title from a note: its first line, trimmed to 120 characters. */
+export const taskTitleFrom = (text: string) => {
+  const first = text.trim().split(/\n/)[0].trim();
+  return first.length > 120 ? `${first.slice(0, 117)}…` : first;
+};

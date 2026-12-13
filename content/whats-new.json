@@ -1,5 +1,12 @@
 [
  {
+  "key": "client-note-tasks",
+  "shippedAt": "2026-12-17T11:00:00Z",
+  "area": "business",
+  "title": "Tasks from client notes",
+  "summary": "When a note on a client sounds like something to do (send, chase, follow up, by Friday...), the Hub offers to make it a task and guesses the due date. Pick who it's for; it goes on their My tasks with the client shown. The client's page lists its open tasks to tick off, and any earlier note can be made a task too."
+ },
+ {
   "key": "menu-edge-line",
   "shippedAt": "2026-12-17T10:00:00Z",
   "area": "hub",

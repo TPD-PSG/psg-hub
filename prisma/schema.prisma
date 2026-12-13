@@ -871,6 +871,7 @@ model Client {
   recurringInvoices RecurringInvoice[]
   clientNotes       ClientNote[]
   clientFiles       ClientFile[]
+  tasks             Task[]
 }
 
 model Contact {
@@ -1530,6 +1531,11 @@ model Task {
   signoffAt       DateTime?
   meetingId       Int? // the meeting whose minutes this action came from
   meeting         Meeting?    @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  // From a client's notes (13 Dec 2026): the client it's for and the note it came from
+  clientId        Int?
+  client          Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientNoteId    Int?
+  clientNote      ClientNote? @relation(fields: [clientNoteId], references: [id], onDelete: SetNull)
   createdByUserId Int?
   createdByUser   User?       @relation("TaskCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
   doneByName      String? // who ticked it done, and when (phone apps stage 4: crew tick shared lists)
@@ -1542,6 +1548,7 @@ model Task {
   @@index([assigneeUserId])
   @@index([createdByUserId])
   @@index([meetingId])
+  @@index([clientId])
   @@index([status])
 }
 
@@ -8626,6 +8633,7 @@ model ClientNote {
   kind     String   @default("note") // note | call | email | meeting
   text     String
   at       DateTime @default(now())
+  tasks    Task[]
 
   @@index([clientId, at])
 }

@@ -86,7 +86,7 @@ export default function JobView({ initial, seeMoney, me, staff, productions }: {
           <p className="text-sm" style={{ color: "var(--psg-muted)" }}>
             {job.number} · {jobTypeLabel(job.jobType)} · <span style={{ color: st?.color }}>{st?.label ?? job.status}</span>
             {job.entity && ` · ${job.entity.name}`}
-            {job.client && <> · <Link href={`/bd/clients/${job.client.id}`} className="text-blue-400">{job.client.name}</Link></>}
+            {job.client && <> · <Link href={`/clients/${job.client.id}`} className="text-blue-400">{job.client.name}</Link></>}
             {job.production && <> · <Link href={`/productions/${job.production.id}`} className="text-blue-400">{job.production.name}</Link></>}
           </p>
         </div>

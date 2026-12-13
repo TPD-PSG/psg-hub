@@ -211,6 +211,8 @@ model User {
   marketingAwardsApproved MarketingAward[]         @relation("MarketingAwardApprover")
   venueSuggestionsDecided VenueSuggestion[]        @relation("VenueSuggestionReviewer")
   appDevices              AppDevice[] // PSG Hub / TWS Hub phone apps (stage 1, 9 Dec 2026)
+  clientNotes        ClientNote[]     @relation("ClientNoteUser")
+  clientFilesAdded   ClientFile[]     @relation("ClientFileUploader")
 }
 
 model Production {
@@ -863,6 +865,8 @@ model Client {
   statementsSent   StatementSent[]
   salesInvoices    CompanyInvoice[] @relation("CompanyInvoiceClient")
   recurringInvoices RecurringInvoice[]
+  clientNotes       ClientNote[]
+  clientFiles       ClientFile[]
 }
 
 model Contact {
@@ -8601,4 +8605,37 @@ model AppActionLog {
 
   @@index([at])
   @@index([app, target])
+}
+
+// A client's notes (13 Dec 2026): calls, emails, meetings and plain notes, dated, by the person who added them
+model ClientNote {
+  id       Int      @id @default(autoincrement())
+  clientId Int
+  client   Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId   Int?
+  user     User?    @relation("ClientNoteUser", fields: [userId], references: [id], onDelete: SetNull)
+  kind     String   @default("note") // note | call | email | meeting
+  text     String
+  at       DateTime @default(now())
+
+  @@index([clientId, at])
+}
+
+// A client's files (13 Dec 2026): contracts, terms, PO paperwork, credit forms
+model ClientFile {
+  id           Int      @id @default(autoincrement())
+  clientId     Int
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  kind         String   @default("other") // contract | terms | po | credit | other
+  name         String
+  mime         String
+  size         Int
+  fileKey      String?
+  data         String? // base64 when file storage isn't set up
+  caption      String?
+  uploadedById Int?
+  uploadedBy   User?    @relation("ClientFileUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  @@index([clientId])
 }

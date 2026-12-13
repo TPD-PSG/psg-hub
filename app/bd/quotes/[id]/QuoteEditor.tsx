@@ -628,7 +628,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
           </form>
         )}
         {q.opportunity && <Link href="/bd" className="text-blue-400">Deal: {q.opportunity.title}</Link>}
-        {q.client && <Link href={`/bd/clients/${q.client.id}`} className="text-blue-400">Client: {q.client.name}</Link>}
+        {q.client && <Link href={`/clients/${q.client.id}`} className="text-blue-400">Client: {q.client.name}</Link>}
         <button type="button" onClick={remove} className="text-red-400 ml-auto">Delete quote</button>
       </div>
 

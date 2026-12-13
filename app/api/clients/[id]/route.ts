@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { clientData, sameParty } from "@/lib/clients";
 import { shapeOpportunity, OPPORTUNITY_INCLUDE } from "@/lib/opportunities";
+import { clientExtras } from "@/lib/clientPage";
 
 // Everything about one client: contacts, deals, productions, and (with finance access) sales
 // invoices matched by name. PM fees only for PSG staff.
@@ -31,12 +32,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!client) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   let invoices = null;
-  if (canAccess(parsePerms(user.permissions), "finance", role)) {
+  const finance = canAccess(parsePerms(user.permissions), "finance", role);
+  if (finance) {
     // Linked to this client, or (not linked yet) under its name
     const sales = await prisma.companyInvoice.findMany({ where: { type: "sales", status: { not: "void" }, OR: [{ clientId: client.id }, { clientId: null }] }, orderBy: { issueDate: "desc" }, omit: { fileData: true, fileKey: true } });
     invoices = sales.filter(i => i.clientId === client.id || sameParty(i.party, [client.name, client.billingName]));
   }
-  return NextResponse.json({ ...client, opportunities: client.opportunities.map(shapeOpportunity), invoices });
+  // Stage 2 (13 Dec 2026): quotes, jobs, notes, files, activity; money summary for Finance
+  const extras = await clientExtras(client.id, finance);
+  return NextResponse.json({ ...client, opportunities: client.opportunities.map(shapeOpportunity), invoices, ...extras });
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {

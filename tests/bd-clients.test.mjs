@@ -43,11 +43,13 @@ export default () => run("bd-clients", async ({ db, users, login, results }) => 
     ok((await a(`/api/clients/${clientId}/contacts/${contact.id}`, { method: "DELETE" })).status === 200, "admin removes a contact");
 
     // Pages
-    const page = await (await a(`/bd/clients/${clientId}`, { headers: { accept: "text/html" } })).text();
+    const page = await (await a(`/clients/${clientId}`, { headers: { accept: "text/html" } })).text();
     ok(page.includes("Client Page Test Ltd") && page.includes("Target account") && page.includes("Client page test show"), "client page shows target status and productions in the first HTML");
-    ok((await a("/bd/clients/999999", { headers: { accept: "text/html" } })).status === 404, "unknown client → 404");
+    ok((await a("/clients/999999", { headers: { accept: "text/html" } })).status === 404, "unknown client → 404");
+    const old = await a(`/bd/clients/${clientId}`, { headers: { accept: "text/html" }, redirect: "manual" });
+    ok([307, 308].includes(old.status) && (old.headers.get("location") ?? "").endsWith(`/clients/${clientId}`), "old /bd/clients links go to the client's new page");
     const list = await (await a("/clients", { headers: { accept: "text/html" } })).text();
-    ok(list.includes(`/bd/clients/${clientId}`), "the Clients page (its own section since 13 Dec 2026) links to the client page");
+    ok(list.includes(`/clients/${clientId}`), "the Clients page (its own section since 13 Dec 2026) links to the client page");
   } finally {
     if (inv) await db.companyInvoice.delete({ where: { id: inv.id } }).catch(() => {});
     if (prod) await db.production.delete({ where: { id: prod.id } }).catch(() => {});

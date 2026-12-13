@@ -39,7 +39,7 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
     { key: "bd", label: "Business Development", href: "/bd", icon: "Megaphone", count: "deals", match: ["/bd", "/sales"],
       subs: [{ label: "Pipeline", href: "/bd", keywords: ["deals", "opportunities", "bd"] }, { label: "Brands", href: "/sales" }, { label: "Sales tasks", href: "/sales?tab=tasks" }],
       show: (v, can) => can("bd") || can("sales"), subShow: { "/bd": (v, can) => can("bd"), "/sales": (v, can) => can("sales"), "/sales?tab=tasks": (v, can) => can("sales") } },
-    // Clients (13 Dec 2026): their own section, out of Business Development; a client's page stays at /bd/clients/[id]
+    // Clients (13 Dec 2026): their own section, out of Business Development; a client's page is /clients/[id]
     { key: "clients", label: "Clients", href: "/clients", icon: "Building2", match: ["/clients", "/bd/clients"],
       subs: [{ label: "All clients", href: "/clients", keywords: ["client", "customers", "companies", "billing", "target accounts"] }], show: (v, can) => staff(v) && can("bd") },
     // Tenders and bids (build brief, 4 Dec 2026): directors and BD; others reach the bids they're on by link

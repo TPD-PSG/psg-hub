@@ -27,7 +27,7 @@ const RULES: Rule[] = [
   { prefixes: ["/api/quotes", "/api/quote-templates"], write: ["bd"], staff: true },
   // Jobs: any PSG staff can see them and log their own days; money is limited in the routes
   { prefixes: ["/api/jobs"], write: ["productions", "bd", "finance"], staff: true },
-  { prefixes: ["/api/clients"], write: ["bd"], read: ["bd", "productions"] },
+  { prefixes: ["/api/clients", "/api/client-notes", "/api/client-files"], write: ["bd"], read: ["bd", "productions"] }, // client notes and files (13 Dec 2026) as clients
   // Entities: read by BD, productions and finance; the routes themselves only let admins write
   { prefixes: ["/api/entities"], write: ["bd"], read: ["bd", "productions", "finance"] },
   { prefixes: ["/api/invoices", "/api/invoice-todos", "/api/finance", "/api/expenses"], write: ["finance"] },

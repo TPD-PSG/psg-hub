@@ -104,7 +104,7 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
           <section className="rounded-lg border p-4 flex flex-col gap-1" style={card} aria-label="Booking">
             <h2 className="text-base font-bold text-white m-0 mb-1">Booking</h2>
             {b.billTo !== "client" && <Row a="Who pays" b={BILL_TO[b.billTo as BillTo] ?? b.billTo} />}
-            <Row a="Client" b={b.client ? <Link href={`/bd/clients/${b.client.id}`} style={{ color: "#C9D2F0" }}>{b.client.name}</Link> : b.contactName ?? "—"} />
+            <Row a="Client" b={b.client ? <Link href={`/clients/${b.client.id}`} style={{ color: "#C9D2F0" }}>{b.client.name}</Link> : b.contactName ?? "—"} />
             {b.opportunity && <Row a="Won deal" b={b.opportunity.title} />}
             {b.production && <Row a="Production" b={<Link href={`/productions/${b.production.id}`} style={{ color: "#C9D2F0" }}>{b.production.name}</Link>} />}
             {(b.contactEmail || b.client?.billingEmail) && <Row a="Quote goes to" b={b.contactEmail ?? b.client?.billingEmail} />}

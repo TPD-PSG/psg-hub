@@ -1,5 +1,12 @@
 [
  {
+  "key": "client-page-stage-2",
+  "shippedAt": "2026-12-17T06:00:00Z",
+  "area": "business",
+  "title": "A client's page has everything in one place",
+  "summary": "Open a client to see their quotes and jobs, a notes and activity log (add calls, emails and meetings; quotes, deals, shows and invoices appear on their own), and a Files section for contracts, terms, PO paperwork and credit forms. Finance also see what they owe, what's overdue, what they've paid this year and how fast they pay, with a Statement button. Edit details sits under the client's name."
+ },
+ {
   "key": "menu-fits",
   "shippedAt": "2026-12-17T05:00:00Z",
   "area": "hub",

@@ -8,7 +8,12 @@ import { useSession } from "next-auth/react";
 import { confirmDialog, alertDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
 import { STAGES, isOpen, weightedValue, stuckReason } from "@/lib/bdPipeline";
-import type { Opportunity, UserOption } from "../../BDView";
+import type { Opportunity, UserOption } from "@/app/bd/BDView";
+import { EditClientModal } from "@/app/bd/ClientModals";
+import { editFormOf } from "@/app/bd/ClientsList";
+import { BLANK_CLIENT, type Client } from "@/app/bd/bdTypes";
+import type { ActivityEvent } from "@/lib/clientSummaryCore";
+import { ClientFiles, MoneySummary, NotesAndActivity, QuotesAndJobs, type FileRow, type JobRow, type Money, type QuoteRow } from "./ClientExtras";
 
 type Contact = { id: number; name: string; role: string | null; email: string | null; phone: string | null; notes: string | null };
 type Invoice = { id: number; reference: string | null; description: string; netAmount: number; vatAmount: number; issueDate: string | null; dueDate: string | null; status: string };
@@ -18,6 +23,9 @@ export type ClientDetail = {
   billingName: string | null; billingAddress: string | null; billingEmail: string | null; paymentTermsDays?: number | null; accountRef?: string | null; creditTerms?: string; companyNumber?: string | null;
   targetAccount: boolean; targetOwnerId: number | null; targetOwner: { id: number; name: string } | null; targetSource: string | null;
   contacts: Contact[]; opportunities: Opportunity[]; productions: Production[]; invoices: Invoice[] | null;
+  archivedAt?: string | null;
+  // Stage 2 (13 Dec 2026)
+  quotes: QuoteRow[]; jobs: JobRow[]; files: FileRow[]; money: Money | null; activity: ActivityEvent[];
 };
 
 const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -33,6 +41,7 @@ export default function ClientView({ initial, users, canCredit = false }: { init
   const [c, setC] = useState(initial);
   const [target, setTarget] = useState<{ targetAccount: boolean; targetOwnerId: string; targetSource: string } | null>(null);
   const [contactForm, setContactForm] = useState<typeof BLANK_CONTACT | null>(null);
+  const [editForm, setEditForm] = useState<typeof BLANK_CLIENT | null>(null);
   const people = users.filter(u => !u.role || u.role === "admin" || u.role === "member");
 
   async function reload() {
@@ -43,6 +52,10 @@ export default function ClientView({ initial, users, canCredit = false }: { init
     const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     if (!res.ok) await alertDialog((await res.json().catch(() => ({}))).error ?? "That didn't work");
     return res.ok;
+  }
+  async function saveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (editForm && await call(`/api/clients/${c.id}`, "PUT", editForm)) { setEditForm(null); reload(); }
   }
   async function saveTarget(e: React.FormEvent) {
     e.preventDefault();
@@ -66,10 +79,11 @@ export default function ClientView({ initial, users, canCredit = false }: { init
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <Link href="/clients" className="text-xs" style={{ color: "var(--psg-muted)" }}>← Clients</Link>
-          <h1 className="text-2xl font-bold text-white mt-1 break-words">{c.name}</h1>
+          <h1 className="text-2xl font-bold text-white mt-1 break-words">{c.name}{c.archivedAt && <span className="ml-2 align-middle text-[11px] uppercase tracking-wide rounded px-1.5 py-0.5" style={{ backgroundColor: "rgba(255,255,255,0.08)", color: "var(--psg-muted)" }}>Archived</span>}</h1>
           <p className="text-sm capitalize" style={{ color: "var(--psg-muted)" }}>
             {c.type}{c.website && <> · <a href={c.website} target="_blank" rel="noreferrer" className="text-blue-400 normal-case">{c.website.replace(/^https?:\/\//, "")}</a></>}
           </p>
+          {staff && <button type="button" onClick={() => setEditForm(editFormOf(c as unknown as Client))} className="mt-2 text-xs px-3 py-1 rounded border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit details</button>}
         </div>
         <div className="rounded-lg border px-4 py-3 text-sm min-w-[240px]" style={{ ...card, borderColor: c.targetAccount ? "rgba(91,141,239,0.6)" : "var(--psg-card-border)" }}>
           {!target ? (
@@ -121,6 +135,16 @@ export default function ClientView({ initial, users, canCredit = false }: { init
             <div className="text-xs" style={{ color: "var(--psg-muted)" }}>{sub}</div>
           </div>
         ))}
+      </div>
+
+      {c.money && <MoneySummary clientId={c.id} name={c.billingName || c.name} money={c.money} />}
+
+      <div className="grid lg:grid-cols-2 gap-6">
+        <NotesAndActivity clientId={c.id} activity={c.activity ?? []} onChange={reload} />
+        <div className="space-y-6">
+          <ClientFiles clientId={c.id} files={c.files ?? []} onChange={reload} />
+          <QuotesAndJobs quotes={c.quotes ?? []} jobs={c.jobs ?? []} />
+        </div>
       </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
@@ -240,18 +264,24 @@ export default function ClientView({ initial, users, canCredit = false }: { init
         <span className="text-xs" style={{ color: "var(--psg-muted)" }}>{canCredit ? "Confirming a crew job for a client who pays first sends its fees to Finance to invoice straight away. A job can be set differently." : "Finance set this."}</span>
       </section>
 
-      {(c.notes || c.billingName || c.billingEmail || c.address) && (
-        <section className="rounded-lg border p-4 text-sm grid md:grid-cols-2 gap-4" style={card}>
-          {c.notes && <div><div className="text-xs uppercase tracking-wide mb-1" style={{ color: "var(--psg-muted)" }}>Notes</div><p className="whitespace-pre-wrap" style={{ color: "var(--psg-muted)" }}>{c.notes}</p></div>}
-          {(c.billingName || c.billingEmail || c.billingAddress) && (
-            <div>
-              <div className="text-xs uppercase tracking-wide mb-1" style={{ color: "var(--psg-muted)" }}>Billing</div>
-              <p className="whitespace-pre-wrap text-white">{[c.billingName, c.billingAddress, c.billingEmail, c.companyNumber ? `Company no. ${c.companyNumber}` : null].filter(Boolean).join("\n")}</p>
-              <p className="mt-1 text-xs" style={{ color: "var(--psg-muted)" }}>{c.paymentTermsDays ? `Pays in ${c.paymentTermsDays} days` : "Due on receipt"}{c.paymentTermsDays == null ? " (the usual)" : ""}{c.accountRef ? ` · Sage ref ${c.accountRef}` : ""}</p>
-            </div>
-          )}
-        </section>
-      )}
+      {/* Their details, always shown (13 Dec 2026) */}
+      <section className="rounded-lg border p-4 text-sm grid md:grid-cols-3 gap-4" style={card} aria-label="Details">
+        <div>
+          <div className="text-xs uppercase tracking-wide mb-1" style={{ color: "var(--psg-muted)" }}>Address</div>
+          <p className="whitespace-pre-wrap text-white">{c.address || <span style={{ color: "var(--psg-muted)" }}>Not given</span>}</p>
+          {c.companyNumber && <p className="mt-1 text-xs" style={{ color: "var(--psg-muted)" }}>Company no. <a href={`https://find-and-update.company-information.service.gov.uk/company/${c.companyNumber}`} target="_blank" rel="noreferrer" className="text-blue-400">{c.companyNumber}</a></p>}
+        </div>
+        <div>
+          <div className="text-xs uppercase tracking-wide mb-1" style={{ color: "var(--psg-muted)" }}>Billing</div>
+          <p className="whitespace-pre-wrap text-white">{[c.billingName, c.billingAddress, c.billingEmail].filter(Boolean).join("\n") || <span style={{ color: "var(--psg-muted)" }}>Same as above</span>}</p>
+          <p className="mt-1 text-xs" style={{ color: "var(--psg-muted)" }}>{c.paymentTermsDays ? `Pays in ${c.paymentTermsDays} days` : "Due on receipt (the usual)"}{c.accountRef ? ` · Sage ref ${c.accountRef}` : " · no Sage ref yet"}</p>
+        </div>
+        <div>
+          <div className="text-xs uppercase tracking-wide mb-1" style={{ color: "var(--psg-muted)" }}>Notes</div>
+          <p className="whitespace-pre-wrap" style={{ color: "var(--psg-muted)" }}>{c.notes || "None"}</p>
+        </div>
+      </section>
+      {editForm && <EditClientModal editClientForm={editForm} setEditClientForm={f => setEditForm(prev => (typeof f === "function" ? f(prev ?? BLANK_CLIENT) : f))} saveEditClient={saveEdit} setEditingClient={() => setEditForm(null)} />}
     </div>
   );
 }

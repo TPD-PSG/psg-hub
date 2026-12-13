@@ -272,7 +272,7 @@ async function runDaily(req: NextRequest): Promise<Response> {
       if (!p.endDate || ukDay(p.endDate) !== yesterdayUk || !p.fromOpportunity) continue;
       const client = p.fromOpportunity.client ?? p.bdClient;
       const title = `${p.name} closed yesterday: follow up${client ? ` with ${client.name}` : ""}`;
-      const link = client ? `/bd/clients/${client.id}` : "/bd";
+      const link = client ? `/clients/${client.id}` : "/bd";
       for (const uid of p.fromOpportunity.ownerUserId ? [p.fromOpportunity.ownerUserId] : admins.map(a => a.id)) {
         if (sentTitles.has(`${uid}|${title}`)) continue;
         add({ userId: uid, title, body: "A good moment to thank them and ask what's next.", link }, `closed-${p.id}-${uid}`);

@@ -58,7 +58,7 @@ export default () => run("clients-list", async ({ db, users, login, results }) =
     list = await json(await a("/api/clients"));
     ok(r.status === 200 && list.some(x => x.id === c2.id), "and can be brought back");
     const page = await (await a("/clients", { headers: { accept: "text/html" } })).text();
-    ok(page.includes(`/bd/clients/${c1.id}`), "the Clients page links each client to their page");
+    ok(page.includes(`/clients/${c1.id}`), "the Clients page links each client to their page");
   } catch (e) {
     results.push(`FAIL  clients-list crashed: ${e.message || String(e).slice(0, 300)} ${(e.stack || "").split("\n").slice(0, 4).join(" | ").slice(0, 600)}`);
   } finally {

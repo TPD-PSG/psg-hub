@@ -183,7 +183,7 @@ function ModeFields({ mode, setMode, start, setStart, end, setEnd, disabled }: {
   );
 }
 
-function StatementDialog({ clientId, name, onClose, onSent }: { clientId: number; name: string; onClose: () => void; onSent: () => void }) {
+export function StatementDialog({ clientId, name, onClose, onSent }: { clientId: number; name: string; onClose: () => void; onSent: () => void }) {
   const [mode, setMode] = useState<Mode>("open");
   const [start, setStart] = useState(threeMonthsBack);
   const [end, setEnd] = useState(() => ymd(new Date()));

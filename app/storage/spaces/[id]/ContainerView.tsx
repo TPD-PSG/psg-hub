@@ -72,7 +72,7 @@ export default function ContainerView({ data }: { data: ContainerData }) {
             <h2 className="text-base font-bold text-white m-0 mb-1">Booking</h2>
             {!b ? <p className="text-sm m-0" style={muted}>Not booked. <Link href={`/storage/bookings/new?space=${space.id}`} style={{ color: "#C9D2F0" }}>Book {space.code}</Link></p> : (<>
               <Row a="Booking" b={<Link href={`/storage/bookings/${b.id}`} style={{ color: "#C9D2F0" }}>{b.number}</Link>} />
-              <Row a="Client" b={b.client ? <Link href={`/bd/clients/${b.client.id}`} style={{ color: "#C9D2F0" }}>{b.client.name}</Link> : who} />
+              <Row a="Client" b={b.client ? <Link href={`/clients/${b.client.id}`} style={{ color: "#C9D2F0" }}>{b.client.name}</Link> : who} />
               {b.production && <Row a="Production" b={b.production.name} />}
               <Row a="Since" b={fmtDate(b.startDate)} />
               <Row a="Term" b={`${b.minWeeks} weeks min · then ${b.noticeWeeks} week${b.noticeWeeks === 1 ? "" : "s"}' notice`} />

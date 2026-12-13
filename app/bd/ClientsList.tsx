@@ -28,7 +28,7 @@ export default function ClientsList({ clients, figures, finance, onEdit }: {
       {clients.map(c => {
         const f = figures.get(c.id);
         const openDeals = (c.opportunities ?? []).filter(o => isOpen(o.stage)).length;
-        const href = `/bd/clients/${c.id}`;
+        const href = `/clients/${c.id}`;
         return (
           <div key={c.id} role="link" tabIndex={0} aria-label={`Open ${c.name}`} onClick={() => router.push(href)} onKeyDown={e => { if (e.key === "Enter") router.push(href); }}
             className="px-4 py-3 grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1.3fr)_auto] items-start cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }}>

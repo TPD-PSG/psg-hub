@@ -481,7 +481,7 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     const xbuf = Buffer.from(await x.arrayBuffer());
     ok(x.status === 200 && xbuf.subarray(0, 2).toString() === "PK" && (x.headers.get("content-disposition") ?? "").includes(".xlsx"), "view-only can download the version as Excel");
     const xwb = new ExcelJS.Workbook(); await xwb.xlsx.load(xbuf);
-    ok(xwb.worksheets.map(w => w.name).join() === "Cashflow,P&L,Balance sheet" && !JSON.stringify(xwb.getWorksheet("Cashflow").getSheetValues()).includes("31234"), "the Excel file has the cash, P&L and balance sheet, and no pay");
+    ok(xwb.worksheets.map(w => w.name).slice(0, 3).join() === "Cashflow,P&L,Balance sheet" && !JSON.stringify(xwb.getWorksheet("Cashflow").getSheetValues()).includes("31234"), "the Excel file has the cash, P&L and balance sheet, and no pay");
     ok((await f(`${V}/export`)).status === 403, "freelancers can't download it");
     r = await a(`${V}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ P&L copy" }) });
     const cp3 = await json(r);
@@ -705,6 +705,28 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       const row = c7.rows.find(r => r.nominalCode === "7100" && r.diff !== 0);
       ok(row && row.diff > 0 && row.names.includes("ZZ Example storage") && row.codeName && c7.rows[0].diff !== undefined, "an added line shows under its Sage code with the difference");
       ok(c7.b.moneyOut > c7.a.moneyOut && c7.b.yearEnd < c7.a.yearEnd && c7.biggestGap && c7.biggestGap.diff < 0 && typeof c7.a.profit === "number" && c7.b.profit < c7.a.profit, "the summary, the biggest gap and P&L profit move with it");
+      // the downloads carry Actual so far, Purchase tests and Compare too
+      {
+        const sheets = async (u) => { const wb3 = new ExcelJS.Workbook(); await wb3.xlsx.load(Buffer.from(await (await view(u)).arrayBuffer())); return wb3; };
+        let wb3 = await sheets(`${CV}/export`);
+        const names3 = wb3.worksheets.map(w => w.name);
+        ok(names3.includes("Actual so far by month") && names3.includes("Actual so far by Sage code"), "the Excel file has the Actual so far sheets");
+        const cmpSheet = wb3.worksheets.find(w => w.name.startsWith("Compared with"));
+        const cmpText = JSON.stringify(cmpSheet?.getSheetValues() ?? []);
+        ok(cmpSheet && cmpText.includes("7100") && cmpText.includes("Lowest point"), "…and is compared with the version saved before it, by Sage code");
+        ok(!JSON.stringify(wb3.worksheets.slice(3).map(w => w.getSheetValues())).match(/31234|24000/), "…with no one's pay in the extra sheets");
+        wb3 = await sheets(`${V}/export?compare=${cid}`);
+        ok(wb3.worksheets.some(w => w.name === "Compared with ZZ Compare copy"), "?compare picks the version to compare with");
+        wb3 = await sheets(`${V}/export?compare=99999999`);
+        ok(!wb3.worksheets.some(w => w.name.startsWith("Compared with")), "a version from another year (or gone) isn't compared");
+        const ideaR = await a(`${CV}/ideas`, { method: "POST", body: JSON.stringify({ name: "ZZ Example van", nominalCode: "0050", price: 12000, way: "once", week: 2 }) });
+        wb3 = await sheets(`${CV}/export`);
+        const pt = wb3.getWorksheet("Purchase tests");
+        ok(ideaR.status === 200 && pt && JSON.stringify(pt.getSheetValues()).includes("ZZ Example van") && JSON.stringify(pt.getSheetValues()).includes("As it is"), "a version with purchase tests gets a Purchase tests sheet");
+        const pdf = await view(`${CV}/pdf?compare=${vid}`);
+        const pb = new Uint8Array(await pdf.arrayBuffer());
+        ok(pdf.status === 200 && pb.length > 8000, "the PDF downloads with the extra pages");
+      }
       ok((await a(CMP(vid, vid))).status === 400 && (await a(CMP(vid, 99999999))).status === 404 && (await f(CMP(vid, cid))).status === 403 && (await a(CMP("x", cid))).status === 400, "two different versions are needed, and freelancers can't compare");
       await a(CV, { method: "DELETE" });
     }

@@ -33,7 +33,7 @@ export function buildProjectionPdf(d: ProjectionPdfData): jsPDF {
   let y = 44;
   for (const [k, v] of d.summary) { font(false, 10); grey(); doc.text(k, L, y); ink(); font(true, 10); doc.text(v, L + 95, y); y += 7; }
   grey(); font(false, 8);
-  doc.text("Contents: cash by month · P&L · balance sheet · weekly cash. Cash includes VAT where the line does; the P&L is without VAT, counted when paid.", L, y + 6);
+  doc.text("Contents: cash by month · P&L · balance sheet · weekly cash · actual so far · purchase tests · compared with the version before. Cash includes VAT where the line does; the P&L is without VAT, counted when paid.", L, y + 6);
 
   for (const t of d.tables) {
     const lineH = t.widths.length > 16 ? 3.6 : 4.4, size = t.widths.length > 16 ? 6.3 : 7.5;

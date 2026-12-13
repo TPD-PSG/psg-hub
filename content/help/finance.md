@@ -154,6 +154,8 @@ Stock, money owed to us and money we owe carry on from the start unless you type
 
 **Download Excel** saves the version as a workbook with the weekly cash, the P&L and the balance sheet (no pay). **Download PDF** opens it as a landscape PDF to save or print: a summary, cash by month, the P&L, the balance sheet and the weekly cash (13 weeks a page), also with no pay. The monthly pages and the summary cover the year itself; a week after the year end is left out of them and noted.
 
+Both downloads also carry the **Actual so far** figures (by month and by Sage code, and the cash from the real bank balance on), the **Purchase tests** (as it is, with the ideas switched on, and each idea on its own), and a **comparison with the version saved before it** (headline figures, then each Sage code whose year total is different). In Excel each is its own sheet; in the PDF they come after the weekly cash. To compare with a different version, open **Compare** on the year, pick the two versions and use **Download … with this comparison: Excel · PDF**. None of them has anyone's pay in it.
+
 **Staff plan:** under the weekly cash. Each person has a role, a name (or "New post"), who employs them, the months they're paid (April to March: click a month to switch it) and a yearly salary, paid as a twelfth each month. The Hub works out the rest:
 - **employer NI**: 15% of pay above £5,000 a year, a month at a time (above £5,000 ÷ 12). Directors are worked out on the year's running total, as payroll does.
 - **pension**: 3.5% of the whole salary.

@@ -6,29 +6,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { nominalList } from "@/lib/nominalCodes";
 import { projectionCompanies } from "@/lib/projectionsData";
-import { biggestGap, compareRows, lineUp, type Side } from "@/lib/projectionsCompare";
-import type { Section } from "@/lib/projectionsCore";
-import { accountsOf, gridOf, loadVersion, positiveId, type LoadedVersion } from "@/lib/projectionsVersion";
+import { biggestGap, compareRows, lineUp } from "@/lib/projectionsCompare";
+import { sideOf } from "@/lib/projectionsExtras";
+import { loadVersion, positiveId } from "@/lib/projectionsVersion";
 
 export const dynamic = "force-dynamic";
-const sum = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100;
-
-async function sideOf(v: LoadedVersion) {
-  const grid = gridOf(v);
-  const acc = await accountsOf(v, grid);
-  const byId = new Map(grid.lines.map(l => [l.id, l]));
-  const side: Side = {
-    dates: grid.dates, closing: grid.closing, vatTotal: grid.vat ? grid.vat.total : null,
-    lines: v.lines.map(l => ({ section: l.section as Section, dir: l.dir === "in" ? "in" : "out", nominalCode: l.nominalCode, partEntityId: l.partEntityId ?? v.projection.entityId, name: l.name, total: byId.get(l.id)?.total ?? 0, replaced: byId.get(l.id)?.replaced ?? false })),
-  };
-  const summary = {
-    id: v.id, label: v.label, number: v.number, createdAt: v.createdAt.toISOString(), weeks: grid.dates.length, firstWeek: grid.dates[0] ?? null,
-    opening: v.openingBalance, moneyIn: sum(grid.moneyIn), moneyOut: sum(grid.moneyOut), lowest: { ...grid.lowest, date: grid.dates[grid.lowest.week] ?? null }, yearEnd: grid.yearEnd,
-    profit: acc.pl.all.netTotal, afterTax: acc.pl.all.afterTax, staff: v.staff.length, ideas: v.ideas.filter(i => !i.appliedAt).length,
-  };
-  return { side, summary };
-}
-
 export async function GET(req: NextRequest) {
   const who = await requireProjections();
   if ("error" in who) return who.error;

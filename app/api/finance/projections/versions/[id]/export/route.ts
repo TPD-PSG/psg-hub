@@ -1,18 +1,21 @@
 // Finance › Projections stage 3 (13 Dec 2026): download a version as an Excel workbook — the weekly cash,
 // the monthly P&L and the balance sheet. Pay in the staff plan is never put in the file.
+// 13 Dec 2026: also a sheet each for Actual so far, Purchase tests and Compare (?compare=<id>, else the
+// version before), from lib/projectionsExtras.ts.
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { nominalList } from "@/lib/nominalCodes";
 import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
 import { GROUP_LABELS, ASSETS, LIABILITIES, MONTH_NAMES } from "@/lib/projectionsPL";
-import { accountsOf, gridOf, loadVersion } from "@/lib/projectionsVersion";
+import { accountsOf, gridOf, loadVersion, positiveId } from "@/lib/projectionsVersion";
+import { extraTables } from "@/lib/projectionsExtras";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 const MONEY = '#,##0;[Red]-#,##0;"-"';
 
-export async function GET(_req: NextRequest, ctx: Ctx) {
+export async function GET(req: NextRequest, ctx: Ctx) {
   const who = await requireProjections();
   if ("error" in who) return who.error;
   const id = Number((await ctx.params).id);
@@ -91,6 +94,20 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   row("capital"); row("reserves");
   bold(b.addRow(["TOTAL EQUITY", bs.equity.start, bs.equity.end]));
   b.columns.forEach((c, i) => { c.width = i === 0 ? 34 : 16; if (i >= 1) c.numFmt = MONEY; });
+
+  // Actual so far, Purchase tests, Compare: a sheet each
+  for (const t of await extraTables(v, { compare: positiveId(req.nextUrl.searchParams.get("compare")) })) {
+    const name = t.title.replace(/[\\/?*[\]:]/g, "").slice(0, 31);
+    const sh = wb.addWorksheet(wb.getWorksheet(name) ? `${name.slice(0, 28)} 2` : name);
+    sh.addRow([title]).font = { bold: true, size: 13 };
+    if (t.note) sh.addRow([t.note]);
+    bold(sh.addRow(t.head));
+    for (const r of t.rows) {
+      const row = sh.addRow(r.cells.map(c => (c === null ? null : c)));
+      if (r.bold || r.heading) bold(row);
+    }
+    sh.columns.forEach((c, i) => { c.width = i === 0 ? 48 : 16; if (i >= 1) c.numFmt = MONEY; });
+  }
 
   const buf = Buffer.from(await wb.xlsx.writeBuffer());
   const file = `${v.projection.entity.name} projections ${ye} ${v.label}`.replace(/[^\w .()-]+/g, "").slice(0, 120);

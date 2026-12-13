@@ -1,17 +1,19 @@
 // Finance › Projections (13 Dec 2026, extras): a version's PDF — summary, cash by month, the P&L, the
 // balance sheet and the weekly cash grid (13 weeks a page). Pay in the staff plan is never put in it.
+// 13 Dec 2026: then Actual so far, Purchase tests and Compare (lib/projectionsExtras.ts).
 import { nominalList } from "@/lib/nominalCodes";
 import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
 import { monthlyCash } from "@/lib/projectionsMonthly";
 import { ASSETS, GROUP_LABELS, LIABILITIES, MONTH_NAMES } from "@/lib/projectionsPL";
 import { buildProjectionPdf, type PdfRow, type PdfTable } from "@/lib/projectionsPdf";
 import { accountsOf, gridOf, type LoadedVersion } from "@/lib/projectionsVersion";
+import { extraTables } from "@/lib/projectionsExtras";
 
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const day = (d: Date | string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const pounds = (n: number) => `${n < 0 ? "−" : ""}£${Math.abs(Math.round(n)).toLocaleString("en-GB")}`;
 
-export async function projectionPdf(v: LoadedVersion) {
+export async function projectionPdf(v: LoadedVersion, opts: { compare?: number | null } = {}) {
   const grid = gridOf(v);
   const { pl, bs } = await accountsOf(v, grid);
   const names = new Map((await nominalList(true)).map(n => [n.code, n.name]));
@@ -86,6 +88,8 @@ export async function projectionPdf(v: LoadedVersion) {
     const head = wk.map(i => new Date(`${grid.dates[i]}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }));
     tables.push({ title: `Weekly cash: weeks ${from + 1}–${from + wk.length}`, note: "Week commencing; with VAT where the line has it", head: ["Line", ...head], widths: [58, ...Array(13).fill(16.5)], rows: rows.map(r => ({ ...r, cells: r.heading ? r.cells : [...r.cells, ...Array(13 - wk.length).fill(null)] })) });
   }
+
+  tables.push(...await extraTables(v, opts));
 
   const doc = buildProjectionPdf({
     company: v.projection.entity.name, year: `Year to ${day(ye)}`, version: v.label, saved: day(v.createdAt),

@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-downloads-extras",
+  "shippedAt": "2026-12-13T12:30:00Z",
+  "area": "business",
+  "title": "Projections: Actual so far, purchase tests and comparisons in the downloads",
+  "summary": "Download Excel and Download PDF now include the Actual so far figures, the purchase tests and a comparison with the version before. Compare can also download the two versions you've picked."
+ },
+ {
   "key": "projections-group-accounts",
   "shippedAt": "2026-12-13T11:30:00Z",
   "area": "business",

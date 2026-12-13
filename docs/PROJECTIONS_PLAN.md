@@ -122,3 +122,7 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 - lib/projectionsGroupAccounts.ts (pure): groupPL (rows by Sage code and month across companies; tax = each company's estimate added, afterTax falls back to profit before tax), groupBS (line by line, start and year end, check added), groupSummary (one line per company).
 - The group route also sends pl, bs, summary and nominalNames (accountsOf on each company's newest version). Inter-company isn't eliminated (Projection lines don't say who the other side is): an "added up", not consolidated, view.
 - UI: app/finance/ProjectionsGroupAccounts.tsx, tabs Weekly cash / P&L / Balance sheet in GroupView.
+
+## Downloads carry the extra tabs (13 Dec 2026, Toby: "yes build it")
+- lib/projectionsExtras.ts: actualsTables (by month + by Sage code, cash from the bank), ideasTables (as it is / with ideas / each idea), compareTables (headline + changed Sage codes; ?compare=<id> of the same year, else the version before), as PdfTable rows. sideOf moved here from the compare route.
+- PDF: appended after the weekly cash (lib/projectionsPdfFor.ts). Excel: a sheet each (names lose ":"; 31 characters). Compare panel links: version b's export/pdf with ?compare=a. No pay in any.

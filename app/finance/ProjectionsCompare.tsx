@@ -70,7 +70,10 @@ export function CompareVersions({ versions, onClose }: { versions: V[]; onClose:
         <span className="text-xs pb-2" style={muted}>with</span>
         {pick(b, setB, "this one")}
         <button type="button" onClick={() => { setA(b); setB(a); }} className="text-xs underline pb-2" style={muted}>Swap</button>
-        <button type="button" onClick={onClose} className="text-xs underline pb-2 ml-auto" style={muted}>Close</button>
+        {a !== b && a > 0 && b > 0 && <span className="text-xs pb-2 ml-auto" style={muted}>Download {versions.find(x => x.id === b)?.label} with this comparison:{" "}
+          <a className="underline" href={`/api/finance/projections/versions/${b}/export?compare=${a}`}>Excel</a> ·{" "}
+          <a className="underline" href={`/api/finance/projections/versions/${b}/pdf?compare=${a}`} target="_blank" rel="noopener">PDF</a></span>}
+        <button type="button" onClick={onClose} className={`text-xs underline pb-2 ${a !== b ? "" : "ml-auto"}`} style={muted}>Close</button>
       </div>
       {a === b && <p className="text-sm" style={muted}>Choose two different versions.</p>}
       {err && <p className="text-sm text-red-400" role="alert">{err}</p>}

@@ -17,8 +17,7 @@ import OpportunityList from "./OpportunityList";
 import OpportunityPanel from "./OpportunityPanel";
 import ConvertProductionModal, { type ConvertState } from "./ConvertProductionModal";
 import OpportunityModal from "./OpportunityModal";
-import ClientsList from "./ClientsList";
-import { EditClientModal, AddClientModal } from "./ClientModals";
+import { AddClientModal } from "./ClientModals";
 
 export type { Client, Opportunity, EntityOption, UserOption, BDInitial } from "./bdTypes";
 
@@ -35,7 +34,6 @@ export default function BDView({ initial }: { initial: BDInitial }) {
   const [filterEntity, setFilterEntity] = useState("all");
   const [filterOwner, setFilterOwner] = useState("all");
   const [attentionOnly, setAttentionOnly] = useState(false);
-  const [targetsOnly, setTargetsOnly] = useState(false);
 
   // Activity log for the open deal
   const [activities, setActivities] = useState<Activity[] | null>(null);
@@ -82,8 +80,6 @@ export default function BDView({ initial }: { initial: BDInitial }) {
   // Client form
   const [showClientForm, setShowClientForm] = useState(false);
   const [clientForm, setClientForm] = useState(BLANK_CLIENT);
-  const [editingClient, setEditingClient] = useState<Client | null>(null);
-  const [editClientForm, setEditClientForm] = useState(BLANK_CLIENT);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!initial) reload(); }, []);
@@ -199,14 +195,6 @@ export default function BDView({ initial }: { initial: BDInitial }) {
     await fetch("/api/clients", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(clientForm) });
     setShowClientForm(false);
     setClientForm(BLANK_CLIENT);
-    reload();
-  }
-
-  async function saveEditClient(e: React.FormEvent) {
-    e.preventDefault();
-    if (!editingClient) return;
-    await fetch(`/api/clients/${editingClient.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editClientForm) });
-    setEditingClient(null);
     reload();
   }
 
@@ -335,15 +323,8 @@ export default function BDView({ initial }: { initial: BDInitial }) {
         <OpportunityModal editOpp={editOpp} oppForm={oppForm} setOppForm={setOppForm} setShowOppForm={setShowOppForm} saveOpp={saveOpp} clients={clients} entities={entities} staff={staff} />
       )}
 
-      {/* Clients list */}
-      {clients.length > 0 && (
-        <ClientsList clients={clients} targetsOnly={targetsOnly} setTargetsOnly={setTargetsOnly} setEditingClient={setEditingClient} setEditClientForm={setEditClientForm} />
-      )}
-
-      {/* Edit client modal */}
-      {editingClient && (
-        <EditClientModal editClientForm={editClientForm} setEditClientForm={setEditClientForm} saveEditClient={saveEditClient} setEditingClient={setEditingClient} />
-      )}
+      {/* Clients have their own section now (13 Dec 2026): Clients in the menu */}
+      <p className="text-xs" style={{ color: "var(--psg-muted)" }}>The client list has moved to <a href="/clients" className="text-blue-400 hover:text-blue-300">Clients</a> in the menu.</p>
 
       {/* Client form modal */}
       {showClientForm && (

@@ -11,7 +11,7 @@ Clients live in Business development. Admins and staff with the **BD** module ca
 
 ## Adding a client
 
-1. Go to **BD pipeline** and choose **+ Client**.
+1. Go to **Clients** in the menu and choose **+ Client**. (Clients had been under Business Development until 13 Dec 2026.)
 2. Enter the **Name**. Pick a **Type** (promoter, venue, council, broadcaster, corporate or other) and add a **Website** and **Notes** if useful.
 3. Fill in **Billing Details** if you have them: **Billing Name** (the legal entity), **Billing Address** and **Billing Email**. The billing email can hold several addresses, separated by commas (up to 5): sending an invoice, a statement or a reminder fills them all in.
 4. Choose **Add Client**.
@@ -22,7 +22,7 @@ The billing details go on the client box of quote PDFs. If they are blank, the c
 
 ## The clients list
 
-The list sits under the pipeline. Each client shows its type, how many open deals it has and who to bill. Choose **Edit** to change its details.
+**Clients** in the menu lists every client, with a search box (name, billing name, email, Sage code or company number). Each client shows its type, how many open deals it has and who to bill. Choose **Edit** to change its details.
 
 Target accounts are marked with a star and listed first. Tick **Target accounts only** to see just those.
 
@@ -47,4 +47,4 @@ A target account is a client we want to win work from.
 
 In the list, a target account with no open deal is flagged in amber, so nobody forgets to follow it up.
 
-To start work with a client, add a deal for them. See [BD pipeline](/help/bd-pipeline).
+To start work with a client, add a deal for them. See [Business Development](/help/bd-pipeline).

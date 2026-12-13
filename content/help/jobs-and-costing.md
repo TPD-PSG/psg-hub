@@ -9,7 +9,7 @@ paths: /jobs
 
 A job is one piece of work we are doing, with a number such as J-2026-007. Its type is **Production management**, **Workshop build**, **Haulage (Night Run)** or **Other**. A job can be linked to a company, a client, the deal it came from and, for PM work, its production.
 
-Jobs usually open themselves. Turning a won deal into a production opens its PM job, and **→ Job** on a won deal opens one for other work. See [BD pipeline](/help/bd-pipeline).
+Jobs usually open themselves. Turning a won deal into a production opens its PM job, and **→ Job** on a won deal opens one for other work. See [Business Development](/help/bd-pipeline).
 
 ## Who sees what
 

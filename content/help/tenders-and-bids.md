@@ -11,7 +11,7 @@ paths: /tenders
 - Anyone else from PSG sees only the bids they lead or have been added to. They can edit the details, fill in the go / no-go checks, add notes, log their own time, upload the buyer's documents, write answers and fill in forms. Directors, BD and the bid lead approve answers.
 - Clients and freelancers never see tenders.
 
-Open it from **Tenders and bids** in the menu, just after BD pipeline.
+Open it from **Tenders and bids** in the menu, just after Business Development and Clients.
 
 ## The pipeline
 

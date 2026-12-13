@@ -25,7 +25,7 @@ Before you type, search shows the last few things you opened from it under **Rec
 - **Venues** and **Hotels**: by name or city.
 - **People**: crew by name, and for admins, PSG staff accounts.
 - **Suppliers**: by name.
-- **Clients** and **Deals**: from the BD pipeline.
+- **Clients**: from Clients. **Deals**: from Business Development.
 - **Tasks**: by title.
 - **Guides**: these help guides.
 - **Invoices**: by reference, party or description.

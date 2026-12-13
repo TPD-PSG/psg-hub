@@ -65,7 +65,7 @@ export default function ClientView({ initial, users, canCredit = false }: { init
     <div className="space-y-6 max-w-6xl">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
-          <Link href="/bd" className="text-xs" style={{ color: "var(--psg-muted)" }}>← Business Development</Link>
+          <Link href="/clients" className="text-xs" style={{ color: "var(--psg-muted)" }}>← Clients</Link>
           <h1 className="text-2xl font-bold text-white mt-1 break-words">{c.name}</h1>
           <p className="text-sm capitalize" style={{ color: "var(--psg-muted)" }}>
             {c.type}{c.website && <> · <a href={c.website} target="_blank" rel="noreferrer" className="text-blue-400 normal-case">{c.website.replace(/^https?:\/\//, "")}</a></>}

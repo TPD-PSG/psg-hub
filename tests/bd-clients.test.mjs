@@ -46,8 +46,8 @@ export default () => run("bd-clients", async ({ db, users, login, results }) => 
     const page = await (await a(`/bd/clients/${clientId}`, { headers: { accept: "text/html" } })).text();
     ok(page.includes("Client Page Test Ltd") && page.includes("Target account") && page.includes("Client page test show"), "client page shows target status and productions in the first HTML");
     ok((await a("/bd/clients/999999", { headers: { accept: "text/html" } })).status === 404, "unknown client → 404");
-    const bd = await (await a("/bd", { headers: { accept: "text/html" } })).text();
-    ok(bd.includes(`/bd/clients/${clientId}`), "BD client list links to the client page");
+    const list = await (await a("/clients", { headers: { accept: "text/html" } })).text();
+    ok(list.includes(`/bd/clients/${clientId}`), "the Clients page (its own section since 13 Dec 2026) links to the client page");
   } finally {
     if (inv) await db.companyInvoice.delete({ where: { id: inv.id } }).catch(() => {});
     if (prod) await db.production.delete({ where: { id: prod.id } }).catch(() => {});

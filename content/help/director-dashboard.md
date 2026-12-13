@@ -14,7 +14,7 @@ The **Director dashboard** is for admins only. Open it from **Admin** in the men
 The top panel compares each company's revenue for the year with its target.
 
 - **Confirmed** is PM fee stages by their due date, plus won deals that have not yet been made into a production.
-- **Weighted pipeline** is each open deal's weighted value, placed in the month it is expected to close. See [BD pipeline](/help/bd-pipeline).
+- **Weighted pipeline** is each open deal's weighted value, placed in the month it is expected to close. See [Business Development](/help/bd-pipeline).
 - **Still to find** (or **Ahead of target**) is the target minus confirmed and pipeline.
 
 Switch between **By entity**, with a bar per company and a white mark for its target, and **By month**. Use the arrows to look at another year. Targets are set by admins in **Hub Settings** under **Entities & revenue targets**.

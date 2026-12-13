@@ -9,7 +9,7 @@ paths: /sales
 
 The Sales area tracks the product brands we are working with or hoping to work with, such as lighting or rigging manufacturers, and the jobs that need doing for each one. It is separate from the [BD pipeline](/help/bd-pipeline), which is for client deals.
 
-Sales is for admins and staff with the **Sales** module. You find it in the menu under **BD pipeline**, as **Brands** and **Sales tasks**.
+Sales is for admins and staff with the **Sales** module. You find it in the menu under **Business Development**, as **Brands** and **Sales tasks**.
 
 ## Adding a brand
 

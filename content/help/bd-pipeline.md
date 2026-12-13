@@ -1,5 +1,5 @@
 ---
-title: BD pipeline
+title: Business Development
 summary: Deals, stages and weighted value, follow-ups, tenders, results and targets
 section: Business development
 order: 1
@@ -11,7 +11,7 @@ The pipeline is for admins and staff with the **BD** module. You only see deals 
 
 ## Adding a deal
 
-1. Go to **BD pipeline** and choose **+ Opportunity**.
+1. Go to **Business Development** and choose **+ Opportunity**.
 2. Give it a **Title**. Everything else is optional: **Type**, **Stage**, **Value (£)**, **Close date**, **Client**, **Entity** (which company it is for), **Owner**, **Lead source** and **Competitor**.
 3. Choose **Add Opportunity**.
 

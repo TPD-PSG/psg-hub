@@ -22,7 +22,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const section = b.section as Section;
   const name = String(b.name ?? "").trim().slice(0, 80);
   if (!name) return NextResponse.json({ error: "Give the line a name" }, { status: 400 });
-  const code = await checkCode(section, b.nominalCode);
+  const code = await checkCode(section, b.nominalCode, v.projection.entityId);
   if ("error" in code) return NextResponse.json(code, { status: 400 });
   const part = await checkPart(v.projection.entityId, b.partEntityId);
   if ("error" in part) return NextResponse.json(part, { status: 400 });

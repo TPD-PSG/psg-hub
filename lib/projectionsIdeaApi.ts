@@ -7,7 +7,7 @@ import { ideaOf, ideasTest, type LoadedVersion } from "@/lib/projectionsVersion"
 export async function checkFullIdea(v: LoadedVersion, b: Record<string, unknown>): Promise<{ idea: Omit<Idea, "id"> } | { error: string }> {
   const c = checkIdea(b, v.weeks);
   if ("error" in c) return c;
-  const code = await checkCode("investment", b.nominalCode);
+  const code = await checkCode("investment", b.nominalCode, v.projection.entityId);
   if ("error" in code) return { error: code.error.replace("this section", "a purchase") };
   const part = await checkPart(v.projection.entityId, b.partEntityId);
   if ("error" in part) return part;

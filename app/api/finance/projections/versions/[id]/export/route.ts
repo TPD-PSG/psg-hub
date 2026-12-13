@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { requireProjections } from "@/lib/projectionsAccess";
-import { nominalList } from "@/lib/nominalCodes";
+import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
 import { GROUP_LABELS, ASSETS, LIABILITIES, MONTH_NAMES } from "@/lib/projectionsPL";
 import { accountsOf, gridOf, loadVersion, positiveId } from "@/lib/projectionsVersion";
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   if (!v) return NextResponse.json({ error: "That version isn't there any more" }, { status: 404 });
   const grid = gridOf(v);
   const { pl, bs } = await accountsOf(v, grid);
-  const names = new Map((await nominalList(true)).map(n => [n.code, n.name]));
+  const names = new Map((await nominalList(await bookOfEntity(v.projection.entityId), true)).map(n => [n.code, n.name]));
   const ye = v.projection.yearEnd.toISOString().slice(0, 10);
   const title = `${v.projection.entity.name} · Year to ${ye} · ${v.label}`;
   const wb = new ExcelJS.Workbook();

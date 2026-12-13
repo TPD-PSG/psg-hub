@@ -108,8 +108,9 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the version when it changes
   useEffect(() => { setV(null); void load(); }, [load]);
   useEffect(() => {
-    void fetch("/api/finance/nominal-codes?all=1").then(r => (r.ok ? r.json() : null)).then(d => d && setNominals(d.codes)).catch(() => {});
-  }, []);
+    if (!v?.entityId) return;
+    void fetch(`/api/finance/nominal-codes?all=1&entityId=${v.entityId}`).then(r => (r.ok ? r.json() : null)).then(d => d && setNominals(d.codes)).catch(() => {});
+  }, [v?.entityId]);
 
   const notesByWeek = useMemo(() => {
     const m = new Map<number, string[]>();
@@ -472,7 +473,7 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
             {fits.map(n => <option key={n.code} value={n.code}>{n.code} {n.name}</option>)}
           </select>
         </label>
-        {v.canEdit && <NewSageCode fits={c => codeFits(section, c)} range={SECTION_RANGE[section] ?? "any code"} onAdded={n => { onNominal(n); setCode(n.code); }} />}
+        {v.canEdit && <NewSageCode entityId={v.entityId} fits={c => codeFits(section, c)} range={SECTION_RANGE[section] ?? "any code"} onAdded={n => { onNominal(n); setCode(n.code); }} />}
         {v.parts.length > 1 && (
           <label className="flex flex-col gap-1 text-xs" style={muted}>Part of the company
             <select className={inp} style={inpStyle} value={part} onChange={e => setPart(Number(e.target.value))}>

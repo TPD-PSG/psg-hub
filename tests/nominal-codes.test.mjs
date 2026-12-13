@@ -11,8 +11,8 @@ export default () => run("nominal-codes", async ({ db, users, login, results }) 
   const send = (who, url, method, body) => who(url, { method, body: JSON.stringify(body ?? {}) });
   const made = { exp: [], ci: [], supplier: [], client: [], sage: [] };
   const oldCats = await db.setting.findMany({ where: { key: { startsWith: "nominal.category." } } });
-  const had = new Set((await db.nominalCode.findMany({ select: { code: true } })).map(n => n.code));
-  const oldOther = await db.nominalCode.findUnique({ where: { code: "6900" } });
+  const had = new Set((await db.nominalCode.findMany({ where: { book: "psg" }, select: { code: true } })).map(n => n.code));
+  const oldOther = await db.nominalCode.findUnique({ where: { book_code: { book: "psg", code: "6900" } } });
   try {
     // ── The plain rules ──────────────────────────────────────────────────────
     const N = await import("../lib/nominalCore.ts");
@@ -123,8 +123,8 @@ export default () => run("nominal-codes", async ({ db, users, login, results }) 
     if (made.supplier.length) await db.supplier.deleteMany({ where: { id: { in: made.supplier } } });
     if (made.client.length) await db.client.deleteMany({ where: { id: { in: made.client } } });
     await db.nominalCode.deleteMany({ where: { code: "7998" } });
-    if (oldOther) await db.nominalCode.update({ where: { code: "6900" }, data: { name: oldOther.name, active: oldOther.active } });
-    if (!had.size) await db.nominalCode.deleteMany({}); // it was empty before: leave it so
+    if (oldOther) await db.nominalCode.update({ where: { book_code: { book: "psg", code: "6900" } }, data: { name: oldOther.name, active: oldOther.active } });
+    if (!had.size) await db.nominalCode.deleteMany({ where: { book: "psg" } }); // it was empty before: leave it so
     await db.setting.deleteMany({ where: { key: { startsWith: "nominal.category." } } });
     for (const s of oldCats) await db.setting.create({ data: { key: s.key, value: s.value } });
   }

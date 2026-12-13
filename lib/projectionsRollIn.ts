@@ -3,6 +3,7 @@
 // quarterly review's re-forecast); saveRollIn() saves it as the year's next version, so the one it came from
 // stays as it was.
 import { prisma } from "@/lib/prisma";
+import { bookOfEntity } from "@/lib/nominalCodes";
 import { londonToday } from "@/lib/today";
 import { movesFor } from "@/lib/projectionsActuals";
 import { pastWeeks } from "@/lib/projectionsActualsCore";
@@ -19,7 +20,7 @@ export async function rollPlan(v: LoadedVersion, today = londonToday()) {
   const byId = new Map(grid.lines.map(l => [l.id, l]));
   const r = rollIn(grid.dates, n, v.lines.map(l => ({ id: l.id, section: l.section, code: l.nominalCode, rule: l.rule, amounts: byId.get(l.id)?.amounts ?? [], sortOrder: l.sortOrder })), moves);
   const codes = [...new Set(r.added.map(a => a.code))];
-  const names = new Map((codes.length ? await prisma.nominalCode.findMany({ where: { code: { in: codes } }, select: { code: true, name: true } }) : []).map(x => [x.code, x.name]));
+  const names = new Map((codes.length ? await prisma.nominalCode.findMany({ where: { book: await bookOfEntity(v.projection.entityId), code: { in: codes } }, select: { code: true, name: true } }) : []).map(x => [x.code, x.name]));
   const added = r.added.map(a => ({ ...a, name: a.code === SUSPENSE ? `Real money not coded yet (${a.dir === "in" ? "in" : "out"})` : `${names.get(a.code) ?? `Sage ${a.code}`} (real)` }));
   return { ...r, added };
 }

@@ -2,7 +2,7 @@
 // Finance chose before) and saving it as a new version.
 import { prisma } from "@/lib/prisma";
 import { bankAccounts } from "@/lib/cashFlow";
-import { nominalList } from "@/lib/nominalCodes";
+import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { workbookGrids } from "@/lib/projectionsXlsx";
 import {
   defaultPart, guessCompany, matchKey, oldNiRate, readWorkbook, suggestCode, vatFor, versionLabelOf,
@@ -48,13 +48,13 @@ export async function planImport(buf: Buffer, fileName: string, opts: ImportChoi
   let wb: ReadWorkbook | { error: string };
   try { wb = readWorkbook(await workbookGrids(buf)); } catch { return { error: "Couldn't open that file. Choose the projections workbook saved as .xlsx." }; }
   if ("error" in wb) return wb;
-  const [companies, nominals, remembered] = await Promise.all([
-    projectionCompanies(), nominalList(), prisma.projectionCodeMatch.findMany(),
-  ]);
+  const [companies, remembered] = await Promise.all([projectionCompanies(), prisma.projectionCodeMatch.findMany()]);
   const rem = new Map(remembered.map(r => [r.key, r.nominalCode]));
   const guessed = guessCompany(wb.company, companies.map(c => ({ id: c.id, name: c.name, shortName: null })));
   const entityId = opts.entityId && companies.some(c => c.id === opts.entityId) ? opts.entityId : guessed;
   const company = companies.find(c => c.id === entityId) ?? null;
+  // the company's own Sage list (13 Dec 2026: TWS is its own Sage company)
+  const nominals = await nominalList(await bookOfEntity(entityId));
   const codes = new Set(nominals.map(n => n.code));
   const lines = wb.lines.map(l => {
     const s: Suggestion = suggestCode(l, nominals, rem);

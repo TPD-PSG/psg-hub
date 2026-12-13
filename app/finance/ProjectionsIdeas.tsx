@@ -117,7 +117,7 @@ function IdeaForm({ v, t, codes, onNominal, editing, onTried, onSaved, onCancel 
           </label>
         )}
       </div>
-      {v.canEdit && <NewSageCode fits={c => Number(c) < 1000} range={SECTION_RANGE.investment} onAdded={n => { onNominal(n); set("nominalCode", n.code); }} />}
+      {v.canEdit && <NewSageCode entityId={v.entityId} fits={c => Number(c) < 1000} range={SECTION_RANGE.investment} onAdded={n => { onNominal(n); set("nominalCode", n.code); }} />}
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" checked={f.vat} onChange={e => set("vat", e.target.checked)} /> VAT at 20% on top</label>
         {f.vat && <label className="flex items-center gap-2"><input type="checkbox" checked={f.vatBack} onChange={e => set("vatBack", e.target.checked)} /> VAT back with the next VAT quarter</label>}

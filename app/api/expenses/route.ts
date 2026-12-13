@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { categoryNominals, checkNominal } from "@/lib/nominalCodes";
+import { bookOfProduction, categoryNominals, checkNominal } from "@/lib/nominalCodes";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -36,9 +36,11 @@ export async function POST(req: NextRequest) {
   if (bad) return bad;
   // Nominal code (7 Dec 2026): the one picked, else the category's default
   const category = body.category || "misc";
-  const code = await checkNominal(body.nominalCode);
+  // TWS is its own Sage company (13 Dec 2026): a TWS show's expenses use TWS's list
+  const book = await bookOfProduction(body.productionId ? Number(body.productionId) : null);
+  const code = await checkNominal(body.nominalCode, undefined, book);
   if ("error" in code) return NextResponse.json({ error: code.error }, { status: 400 });
-  const nominalCode = code.code ?? (await categoryNominals())[category] ?? null;
+  const nominalCode = code.code ?? (await categoryNominals(book))[category] ?? null;
 
   const expense = await prisma.productionExpense.create({
     data: {

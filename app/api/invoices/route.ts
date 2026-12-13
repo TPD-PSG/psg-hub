@@ -2,7 +2,7 @@ import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices
 import { limitWhere } from "@/lib/financeScope";
 import { bodyInGbp, currencyOf } from "@/lib/currencyCore";
 import { NextRequest, NextResponse } from "next/server";
-import { checkInvoiceCodes } from "@/lib/nominalCodes";
+import { bookOfEntity, checkInvoiceCodes, supplierNominal } from "@/lib/nominalCodes";
 import { missing } from "@/lib/required";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
@@ -48,9 +48,11 @@ export async function POST(req: NextRequest) {
   const lines = cleanLines(body.lines);
   if ("error" in lines) return NextResponse.json({ error: lines.error }, { status: 400 });
   // Sage nominal codes (7 Dec 2026). A purchase invoice with none takes its supplier's.
-  const codes = await checkInvoiceCodes(body, lines);
+  // TWS is its own Sage company (13 Dec 2026): codes come from the invoice's company's list
+  const book = await bookOfEntity(entityOf(body.entityId) ?? null);
+  const codes = await checkInvoiceCodes(body, lines, [], book);
   if ("error" in codes) return NextResponse.json({ error: codes.error }, { status: 400 });
-  const nominalCode = codes.code ?? (body.type === "purchase" && who.supplierId ? (await prisma.supplier.findUnique({ where: { id: who.supplierId }, select: { defaultNominal: true } }))?.defaultNominal ?? null : null);
+  const nominalCode = codes.code ?? (body.type === "purchase" ? await supplierNominal(who.supplierId, book) : null);
   const issueDate = toDate(body.issueDate) ?? null;
   const me = Number((session.user as { id?: string }).id);
   const typedAlone = body.type === "purchase" && await canPayAlone({ id: me, role: (session.user as { role?: string }).role ?? "" });

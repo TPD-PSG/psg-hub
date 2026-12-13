@@ -11,9 +11,9 @@ const idOf = async (params: Ctx["params"]) => { const n = Number((await params).
 export async function GET(_: NextRequest, { params }: Ctx) {
   const who = await requireFinanceStaff();
   if ("error" in who) return who.error;
-  const exp = await prisma.sageExport.findUnique({ where: { id: await idOf(params) }, select: { id: true, createdAt: true, csv: true } });
+  const exp = await prisma.sageExport.findUnique({ where: { id: await idOf(params) }, select: { id: true, createdAt: true, csv: true, book: true } });
   if (!exp) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const name = `Sage 50 import ${exp.id} ${exp.createdAt.toISOString().slice(0, 10)}.csv`;
+  const name = `${exp.book === "tws" ? "TWS " : ""}Sage 50 import ${exp.id} ${exp.createdAt.toISOString().slice(0, 10)}.csv`;
   return new NextResponse(exp.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
 }
 

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { money, toDate } from "@/lib/parse";
 import { financeLevel } from "@/lib/permissions";
-import { categoryNominals, checkNominal } from "@/lib/nominalCodes";
+import { bookOfProduction, categoryNominals, checkNominal } from "@/lib/nominalCodes";
 import { loadRules } from "@/lib/approvalLimits";
 import { approvalOutcome, money as moneyText } from "@/lib/approvalLimitsCore";
 
@@ -34,11 +34,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   // Nominal code (7 Dec 2026): blank = the category's default. A category change moves a code that was
   // the old category's default to the new one's; a code someone picked stays.
-  const defaults = await categoryNominals();
+  // TWS is its own Sage company (13 Dec 2026): a TWS show's expenses use TWS's list
+  const book = await bookOfProduction(body.productionId !== undefined ? (body.productionId ? Number(body.productionId) : null) : existing.productionId);
+  const defaults = await categoryNominals(book);
   const category: string = body.category ?? existing.category;
   let nominalCode: string | null | undefined;
   if (body.nominalCode !== undefined) {
-    const c = await checkNominal(body.nominalCode, existing.nominalCode);
+    const c = await checkNominal(body.nominalCode, existing.nominalCode, book);
     if ("error" in c) return NextResponse.json({ error: c.error }, { status: 400 });
     nominalCode = c.code ?? defaults[category] ?? null;
   } else if (category !== existing.category && (!existing.nominalCode || existing.nominalCode === defaults[existing.category])) {

@@ -8,7 +8,7 @@ import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { settle } from "@/lib/salesInvoices";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { closedUpTo } from "@/lib/financeLock";
-import { checkNominal } from "@/lib/nominalCodes";
+import { bookOfEntity, checkNominal } from "@/lib/nominalCodes";
 import { payeeKey, suggest, suggestOut, type OpenBill, type OpenInv, type SpentExp } from "@/lib/wiseCore";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -119,7 +119,8 @@ async function matchExpenseNow(line: Line, expenseId: number, who: Who): Promise
 async function codeLineNow(line: Line, c: { nominalCode: unknown; tax: unknown; vat?: unknown; details?: unknown; remember?: boolean }, who: Who): Promise<Done> {
   if (line.status !== "new") return { error: "It's already been dealt with", status: 409 };
   if (line.currency !== "GBP") return { error: `It's in ${line.currency}: put it in Sage by hand, in pounds`, status: 400 };
-  const n = await checkNominal(c.nominalCode);
+  // TWS is its own Sage company (13 Dec 2026): a TWS Wise line is coded from TWS's list
+  const n = await checkNominal(c.nominalCode, undefined, await bookOfEntity(line.entityId));
   if ("error" in n) return { error: n.error, status: 400 };
   if (!n.code) return { error: "Pick a nominal code", status: 400 };
   const tax = TAX_CHOICES.includes(c.tax as TaxChoice) ? c.tax as TaxChoice : null;

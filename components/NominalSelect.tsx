@@ -1,19 +1,32 @@
 // A Sage nominal code picker (7 Dec 2026), for expenses, invoices and suppliers. The list loads once per page.
+// One list per Sage company (13 Dec 2026): pass book="tws" for TWS's own Sage list, else PSG's.
 "use client";
 import { useEffect, useState, type CSSProperties } from "react";
-import { isPostable, nominalLabel, type Nominal } from "@/lib/nominalCore";
+import { isPostable, nominalLabel, type Book, type Nominal } from "@/lib/nominalCore";
 
 type Loaded = { codes: Nominal[]; categories: Record<string, string> };
-let cache: Promise<Loaded> | null = null;
-/** The nominal list and each expense category's default code (shared by every picker on the page). */
-export function loadNominals(fresh = false): Promise<Loaded> {
-  if (!cache || fresh) cache = fetch("/api/finance/nominal-codes").then(r => (r.ok ? r.json() : { codes: [], categories: {} })).catch(() => ({ codes: [], categories: {} }));
-  return cache;
+const cache: Partial<Record<Book, Promise<Loaded>>> = {};
+/** A company's nominal list and each expense category's default code (shared by every picker on the page). */
+export function loadNominals(fresh = false, book: Book = "psg"): Promise<Loaded> {
+  if (!cache[book] || fresh) cache[book] = fetch(`/api/finance/nominal-codes?book=${book}`).then(r => (r.ok ? r.json() : { codes: [], categories: {} })).catch(() => ({ codes: [], categories: {} }));
+  return cache[book]!;
 }
-export function useNominals(): Loaded | null {
-  const [d, setD] = useState<Loaded | null>(null);
-  useEffect(() => { let live = true; void loadNominals().then(x => { if (live) setD(x); }); return () => { live = false; }; }, []);
-  return d;
+export function useNominals(book: Book = "psg"): Loaded | null {
+  const [d, setD] = useState<{ book: Book; data: Loaded } | null>(null);
+  useEffect(() => { let live = true; void loadNominals(false, book).then(x => { if (live) setD({ book, data: x }); }); return () => { live = false; }; }, [book]);
+  return d?.book === book ? d.data : null;
+}
+
+/** Whose Sage list a show's expenses use: its company's (TWS has its own). PSG's until known. */
+export function useBookOfProduction(productionId: number | null | undefined): Book {
+  const [b, setB] = useState<{ id: number; book: Book } | null>(null);
+  useEffect(() => {
+    if (!productionId) return;
+    let live = true;
+    void fetch(`/api/finance/nominal-codes?productionId=${productionId}`).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d?.book) setB({ id: productionId, book: d.book === "tws" ? "tws" : "psg" }); }).catch(() => {});
+    return () => { live = false; };
+  }, [productionId]);
+  return productionId && b?.id === productionId ? b.book : "psg";
 }
 
 type Props = {
@@ -23,14 +36,16 @@ type Props = {
   blankLabel?: string;
   /** Income codes (4000s) for sales, cost codes for everything else; both when not set. */
   side?: "income" | "cost";
+  /** Whose Sage list: PSG's (default) or TWS's. */
+  book?: Book;
   className?: string;
   style?: CSSProperties;
   ariaLabel?: string;
   disabled?: boolean;
 };
 
-export default function NominalSelect({ value, onChange, blankLabel = "None", side, className, style, ariaLabel = "Nominal code", disabled }: Props) {
-  const d = useNominals();
+export default function NominalSelect({ value, onChange, blankLabel = "None", side, book = "psg", className, style, ariaLabel = "Nominal code", disabled }: Props) {
+  const d = useNominals(book);
   const codes = (d?.codes ?? []).filter(n => isPostable(n.code) && (!side || (side === "income" ? n.code < "5000" : n.code >= "5000")));
   // A code that's been hidden (or isn't on the list) still shows when something's already coded to it
   const missing = value && !codes.some(n => n.code === value);

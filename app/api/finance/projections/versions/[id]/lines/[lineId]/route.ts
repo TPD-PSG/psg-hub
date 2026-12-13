@@ -60,7 +60,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     data.name = name;
   }
   if (b.nominalCode !== undefined) {
-    const c = await checkCode(line.section as Section, b.nominalCode);
+    const c = await checkCode(line.section as Section, b.nominalCode, v.projection.entityId);
     if ("error" in c) return bad(c.error);
     data.nominalCode = c.code;
   }

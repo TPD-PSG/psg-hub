@@ -290,7 +290,7 @@ function ImportPanel({ imp, busy, onCancel, onSave, setChoice, setPart, setCompa
                 </tr>
                 {newFor === l.row && (
                   <tr><td colSpan={6} className="px-3 pb-2">
-                    <NewSageCode startOpen fits={c => codeFits(l.section, c)} range={SECTION_RANGE[l.section] ?? "any code"}
+                    <NewSageCode startOpen entityId={p.entityId} fits={c => codeFits(l.section, c)} range={SECTION_RANGE[l.section] ?? "any code"}
                       initialCode={l.workbookCode && /^\d{4,8}$/.test(l.workbookCode) && !p.nominals.some(n => n.code === l.workbookCode) ? l.workbookCode : ""} initialName={l.label}
                       onCancel={() => setNewFor(null)} onAdded={n => { addNominal(n); setChoice(l.row, n.code); setNewFor(null); }} />
                   </td></tr>

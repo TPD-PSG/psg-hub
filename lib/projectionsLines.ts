@@ -1,11 +1,12 @@
 // Finance › Projections stage 2 (13 Dec 2026): checks for a line's Sage code and part of the company.
-import { nominalList } from "@/lib/nominalCodes";
+import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { projectionCompanies } from "@/lib/projectionsData";
 import { codeFits, type Section } from "@/lib/projectionsCore";
 
-export async function checkCode(section: Section, raw: unknown): Promise<{ code: string } | { error: string }> {
+/** entityId: the projection's company, whose Sage list the code must be on (13 Dec 2026: TWS has its own). */
+export async function checkCode(section: Section, raw: unknown, entityId?: number | null): Promise<{ code: string } | { error: string }> {
   const code = String(raw ?? "").trim();
-  const list = await nominalList(true);
+  const list = await nominalList(await bookOfEntity(entityId), true);
   if (!list.some(n => n.code === code)) return { error: "Choose a Sage code from the list" };
   if (!codeFits(section, code)) return { error: `${code} doesn't suit this section: choose another Sage code` };
   return { code };

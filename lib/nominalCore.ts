@@ -64,3 +64,38 @@ export const PSG_NOMINALS: Nominal[] = `
 8200 Donations|8201 Subscriptions|8202 Clothing Costs|8203 Training Costs|8204 Insurance|8205 Refreshments|8206 Cash Register Discrepancies
 8250 Sundry Expenses|9001 Taxation|9998 Suspense Account|9999 Mispostings Account`
   .split(/[|\n]/).map(s => s.trim()).filter(Boolean).map(s => ({ code: s.slice(0, 4), name: s.slice(5) }));
+
+// ── Sage companies (13 Dec 2026) ─────────────────────────────────────────────────────────────────────
+// TWS is its own Sage 50 company: its own nominal list, defaults and export. PSG's book also covers
+// Rentals/Crewing and PSG Apps. A company's book is Entity.sageBook.
+export type Book = "psg" | "tws";
+export const BOOKS: { key: Book; label: string }[] = [{ key: "psg", label: "PSG" }, { key: "tws", label: "TWS" }];
+export const readBook = (v: unknown): Book => (v === "tws" ? "tws" : "psg");
+
+/**
+ * A nominal list as Sage 50 gives it: its Nominal codes report (PDF text or copied text, "0010 Freehold
+ * Property  …") or a CSV export (N/C, Name, …). Returns the codes found, in order, each once.
+ */
+export function parseSageNominalList(text: string): Nominal[] {
+  const out: Nominal[] = [];
+  const seen = new Set<string>();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    let code = "", name = "";
+    const csv = line.match(/^"?(\d{4,8})"?\s*[,;\t]\s*"?([^",;\t]+)"?/);
+    if (csv) { code = csv[1]; name = csv[2]; }
+    else {
+      const txt = line.match(/^(\d{4,8})\s+(.+?)(?:\s{2,}.*)?$/);
+      if (!txt) continue;
+      code = txt[1];
+      // Sage's report puts Inactive/Debit/Credit after the name: drop trailing figures and "Yes"/"No"
+      name = txt[2].replace(/(\s+(-?[\d,]+\.\d{2}|Yes|No))+\s*$/i, "");
+    }
+    name = name.trim().slice(0, 80);
+    if (!goodNominalCode(code) || !name || seen.has(code)) continue;
+    seen.add(code);
+    out.push({ code, name });
+  }
+  return out;
+}

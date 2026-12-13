@@ -165,14 +165,15 @@ export async function sendInvoice(crewId: number, userId: number, poId: number, 
   const plan = po.crewPlanId ? await prisma.crewPlan.findUnique({ where: { id: po.crewPlanId }, select: { name: true } }) : null;
   const stored = await saveFile("crew-invoices", file.name, await file.arrayBuffer(), file.type);
   const owner = await ownerOfPo(po.id);
-  const sup = supplierId ? await prisma.supplier.findUnique({ where: { id: supplierId }, select: { defaultNominal: true } }) : null;
+  const { bookOfEntity, supplierNominal } = await import("@/lib/nominalCodes");
+  const supNominal = await supplierNominal(supplierId, await bookOfEntity(po.entityId));
   const issue = new Date(`${d.issueDate}T00:00:00Z`);
   const inv = await prisma.companyInvoice.create({
     data: {
       type: "purchase", reference: d.reference, description: `Freelancer invoice: ${crew?.name ?? "freelancer"} on ${plan?.name ?? po.number}`.slice(0, 300), party: crew?.name ?? "Freelancer",
       supplierId, entityId: po.entityId, purchaseOrderId: po.id, jobId: po.jobId, netAmount: d.net, vatAmount: d.vat, issueDate: issue, dueDate: dueFrom(issue, null), status: "received",
       notes: check.ok ? `Sent in the crew app against ${po.number} (within the PO)` : `Sent in the crew app against ${po.number}: £${check.over.toFixed(2)} MORE than is left on the PO (£${check.left.toFixed(2)})`,
-      nominalCode: sup?.defaultNominal ?? null, approval: "waiting", ...owner, forWhat: `${po.number} · ${crew?.name ?? ""} on ${plan?.name ?? ""}`.slice(0, 200),
+      nominalCode: supNominal, approval: "waiting", ...owner, forWhat: `${po.number} · ${crew?.name ?? ""} on ${plan?.name ?? ""}`.slice(0, 200),
       fileName: file.name.slice(0, 120), fileMime: file.type, fileSize: file.size, fileKey: stored.key, fileData: stored.base64 ?? null,
     },
   });

@@ -118,7 +118,7 @@ Wise only lets the Hub read the account's activity list without a person passing
 
 **Sage codes:** every line goes on a Sage code. The workbook's own codes are older than Sage's (it has 4100 for Production Management where Sage has 4000), so the Hub matches by the line's name instead and shows how: **Matched** lines are sure, **A guess – check** lines are its best idea, and lines with no good match need you to choose a code or **Leave this line out**. Nothing can be imported until every line has a code. Your choices are remembered, so the next import of the same workbook needs far less checking.
 
-**A Sage code that isn't on the list yet:** choose **+ New Sage code…** in the line's picker, type the code and its name as they are in Sage (the workbook's own code and the line's name are filled in where they help), and press **Add**. The code goes on the Hub's one list of Sage codes (Sage 50 export › Nominal codes) and is picked for that line; add it in Sage too. A code has to suit the line's section (income 4000–4999, cost of sales 5000–6999, running costs 6000–8999, purchases 0001–0999, tax and loans 2000–2999). The same **+ New Sage code** is under the Sage code when you add or change a line, and in **Purchase tests**. Anyone who can change projections can add a code; renaming or hiding one is done on the Nominal codes page.
+**A Sage code that isn't on the list yet:** choose **+ New Sage code…** in the line's picker, type the code and its name as they are in Sage (the workbook's own code and the line's name are filled in where they help), and press **Add**. The code goes on that company's list of Sage codes (Sage 50 export › Nominal codes; TWS has its own list) and is picked for that line; add it in Sage too. A code has to suit the line's section (income 4000–4999, cost of sales 5000–6999, running costs 6000–8999, purchases 0001–0999, tax and loans 2000–2999). The same **+ New Sage code** is under the Sage code when you add or change a line, and in **Purchase tests**. Anyone who can change projections can add a code; renaming or hiding one is done on the Nominal codes page.
 
 **Versions:** each import is saved as a new version of that company's year, labelled from the file name (V8, for example), and the newest is marked **latest**. Deleting the last version of a year removes that year. Changes go straight into the version you have open, so press **Save as new version** first if you want to keep it as it was (handy for trying an idea). **Rename** changes its name.
 
@@ -271,6 +271,16 @@ It comes in the Hub, and by email if you choose (**Projections: Monday warning**
 ## VAT summary
 
 **Reports & Sage › VAT summary** shows the VAT return boxes (1 to 9) for a period, from the Hub's own records on the invoice basis: numbered sales invoices and credit notes by their date, purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. It starts on the last complete quarter; change the dates for your VAT period. **Sage 50 is still what you file from**: use this to check Sage's return. Inter-company bills and anything typed straight into Sage aren't included. Sales drafts not yet numbered aren't counted, and nor are supplier invoices still waiting for approval, as the Sage export doesn't send them until they're approved; it tells you how many of each (and the VAT waiting).
+
+## PSG and TWS: two Sage companies
+
+The Workshop Stoke (TWS) is its own Sage 50 company, with its own nominal codes, account codes, VAT number and import file. Production Solutions Group's Sage also covers Rentals/Crewing and PSG Apps.
+
+- **Which company:** an invoice goes to the Sage of the company it's for. A show's expenses go to the Sage of the show's company; expenses with no show go to PSG's. Wise lines go to the Sage of the account they came in on.
+- **Codes:** each company has its own list. Invoices, expenses and Wise lines for TWS pick from TWS's list, and Projections for TWS use TWS's codes. TWS's list starts as a copy of PSG's. To load TWS's real list, open **Sage 50 export**, choose **TWS Sage**, open **Sage codes and nominal list**, then press **Load TWS's list from Sage**. Choose the nominal list exported from TWS's Sage as a CSV, or copy the text out of its PDF and paste it in. Codes in the file are added or renamed. Codes not in it are hidden, and anything already coded to them keeps its code.
+- **Suppliers:** each supplier has a code for their PSG invoices and another for their TWS invoices.
+- **The Sage file:** choose **PSG Sage** or **TWS Sage** at the top of **Sage 50 export**. Each has its own settings (sales, purchase, bank and bad debt codes), its own file and its own list of exports. A client or supplier held back for want of a TWS account code is given their code from TWS's Sage there.
+- **VAT summary:** choose **PSG** or **TWS** for each company's own VAT return.
 
 ## Payments from Sage
 

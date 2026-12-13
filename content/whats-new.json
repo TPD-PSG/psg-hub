@@ -1,5 +1,12 @@
 [
  {
+  "key": "tws-own-sage",
+  "shippedAt": "2026-12-17T00:00:00Z",
+  "area": "business",
+  "title": "TWS has its own Sage codes and Sage file",
+  "summary": "The Workshop Stoke is now its own Sage company in the Hub. TWS invoices, expenses, Wise lines and projections use TWS's own list of nominal codes. Sage 50 export has a PSG Sage / TWS Sage switch: each has its own settings, account codes and import file. The VAT summary shows PSG's and TWS's returns apart. Suppliers have a second code for their TWS invoices. To bring in TWS's real codes, use Load TWS's list from Sage under Sage codes and nominal list."
+ },
+ {
   "key": "phone-production-schedules",
   "shippedAt": "2026-12-16T23:30:00Z",
   "area": "productions",

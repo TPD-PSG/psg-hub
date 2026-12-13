@@ -849,6 +849,8 @@ model Client {
   creditTerms      String  @default("advance")
   // Their account code in Sage 50 (e.g. HACKEMP), printed on invoices as Account Ref
   accountRef       String?
+  // Their account code in TWS's own Sage company (13 Dec 2026), for TWS's invoices
+  twsAccountRef    String?
   statementsSent   StatementSent[]
   salesInvoices    CompanyInvoice[] @relation("CompanyInvoiceClient")
   recurringInvoices RecurringInvoice[]
@@ -974,6 +976,8 @@ model Entity {
   disciplines         WorkshopDiscipline[]
   complianceItems     ComplianceItem[]
   spaceKind           String               @default("workshop") // workshop (TWS) | rentals (PSG Rentals & Crew) | apps (PSG's software, 13 Dec 2026; only for people with the Apps tick): which tools its space shows
+  // Which Sage 50 company its books are kept in (13 Dec 2026): "psg" or "tws", each with its own codes and export
+  sageBook            String               @default("psg")
   rentalProducts      RentalProduct[]
   rentalSites         RentalSite[]
   rentalCounts        RentalCount[]
@@ -1992,6 +1996,8 @@ model SageExport {
   expenses    Int                 @default(0)
   expenseRows ProductionExpense[]
   adjustments SageAdjustment[]
+  // Which Sage company the file is for (13 Dec 2026): "psg" or "tws", each its own Sage 50 company
+  book        String              @default("psg")
 }
 
 // A correction for Sage (13 Dec 2026): an invoice changed or voided after it went to Sage. Sage 50's
@@ -2020,11 +2026,15 @@ model SageAdjustment {
 }
 
 /// The Sage 50 nominal list (chart of accounts), 7 Dec 2026: what expenses and invoice lines are coded to.
+/// One list per Sage company (13 Dec 2026): "psg" (PSG Ltd, with Rentals/Crewing and Apps) and "tws".
 model NominalCode {
-  code      String   @id
+  book      String   @default("psg")
+  code      String
   name      String
   active    Boolean  @default(true)
   updatedAt DateTime @updatedAt
+
+  @@id([book, code])
 }
 
 model MoneyChase {
@@ -2399,6 +2409,9 @@ model Supplier {
   venues           Venue[]
   // The Sage nominal code their invoices go to unless changed (7 Dec 2026)
   defaultNominal   String?
+  // TWS is its own Sage company (13 Dec 2026): their account code and default code in TWS's Sage
+  twsAccountRef    String?
+  twsDefaultNominal String?
   // Their public liability insurance (12 Dec 2026): Stage Door warns when a contractor's has run out
   insuranceProvider String?
   insurancePolicyNo String?

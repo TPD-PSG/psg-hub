@@ -21,7 +21,7 @@ type Inv = {
 type Box = { key: MailboxKey; label: string; on: boolean; waiting: number };
 type CrewOpt = { id: number; name: string; email: string | null };
 type Detail = {
-  invoice: Inv; suggestedAs: FileAs; suggestedJobId: number | null; supplierNominal?: string | null; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[];
+  invoice: Inv; suggestedAs: FileAs; suggestedJobId: number | null; supplierNominal?: string | null; supplierTwsNominal?: string | null; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[];
   crew: CrewOpt | null; bookings: Booking[]; crewList: CrewOpt[];
   expenses: InvExpenses | null;
 };
@@ -240,11 +240,11 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
   const [aside, setAside] = useState<string | null>(null);
   const [supplierChoice, setSupplierChoice] = useState<SupplierChoice>({}); // 10 Dec 2026: who it's from in the register
   // Which of our companies it's for (10 Dec 2026): has to be chosen before filing
-  const [entities, setEntities] = useState<{ id: number; name: string }[]>([]);
+  const [entities, setEntities] = useState<{ id: number; name: string; sageBook?: string }[]>([]);
   const [entityId, setEntityId] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
-    fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then((l: { id: number; name: string; archived?: boolean }[]) => { if (live && Array.isArray(l)) setEntities(l.filter(e => !e.archived)); }).catch(() => {});
+    fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then((l: { id: number; name: string; archived?: boolean; sageBook?: string }[]) => { if (live && Array.isArray(l)) setEntities(l.filter(e => !e.archived)); }).catch(() => {});
     return () => { live = false; };
   }, []);
   // The file is shown from memory: the Hub's pages can't be framed, even by the Hub
@@ -392,7 +392,14 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
               <div className="space-y-3">
                 <label className="block">
                   <span className="block text-xs mb-1" style={muted}>Which company is it for? <span style={{ color: "#f87171" }}>*</span></span>
-                  <select className={inp} style={{ ...inpStyle, ...(entityId ? {} : { borderColor: "#fbbf24" }) }} value={entityId ?? ""} aria-required="true" onChange={e => setEntityId(e.target.value ? Number(e.target.value) : null)}>
+                  <select className={inp} style={{ ...inpStyle, ...(entityId ? {} : { borderColor: "#fbbf24" }) }} value={entityId ?? ""} aria-required="true" onChange={e => {
+                    const id = e.target.value ? Number(e.target.value) : null;
+                    // TWS is its own Sage company (13 Dec 2026): the supplier's code follows the company picked
+                    const tws = entities.find(x => x.id === id)?.sageBook === "tws";
+                    const was = (tws ? d?.supplierNominal : d?.supplierTwsNominal) ?? null;
+                    if (d && nominalCode === was) setNominalCode((tws ? d.supplierTwsNominal : d.supplierNominal) ?? null);
+                    setEntityId(id);
+                  }}>
                     <option value="">Choose the company…</option>
                     {entities.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
                   </select>
@@ -492,8 +499,8 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                 )}
                 <label className="block text-xs space-y-1" style={muted}>
                   <span>Nominal code (Sage)</span>
-                  <NominalSelect ariaLabel="Nominal code" value={nominalCode} onChange={setNominalCode} side="cost"
-                    blankLabel={d?.supplierNominal ? `The supplier's code: ${d.supplierNominal}` : "Sage's purchase default"} className={inp} style={inpStyle} />
+                  <NominalSelect book={entities.find(e => e.id === entityId)?.sageBook === "tws" ? "tws" : "psg"} ariaLabel="Nominal code" value={nominalCode} onChange={setNominalCode} side="cost"
+                    blankLabel={entities.find(e => e.id === entityId)?.sageBook === "tws" ? (d?.supplierTwsNominal ? `The supplier's TWS code: ${d.supplierTwsNominal}` : "TWS Sage's purchase default") : d?.supplierNominal ? `The supplier's code: ${d.supplierNominal}` : "Sage's purchase default"} className={inp} style={inpStyle} />
                 </label>
                 {as === "budget" && <p className="text-xs" style={muted}>Reads it against every live show&apos;s budget and suggests the line and spend item.</p>}
 

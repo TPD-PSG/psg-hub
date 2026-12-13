@@ -9,7 +9,7 @@ import { alertDialog, confirmDialog, promptDialog } from "@/components/Dialogs";
 type Sug = { invoiceId: number; number: string; party: string; left: number; score: number; why: string[] };
 type Line = { id: number; date: string; amount: number; currency: string; counterparty: string | null; reference: string | null; description: string | null; status: string; direction?: string; kind?: string | null; auto?: boolean; nominalCode?: string | null; details?: string | null; expenseId?: number | null; hasReceipt?: boolean; suggestions?: Sug[]; invoice?: { id: number; number: string | null; party: string; reference?: string | null } | null; doneAt?: string | null };
 type OutSug = { kind: "invoice" | "expense"; id: number; label: string; amount: number; already: boolean; score: number; why: string[] };
-type OutLine = Omit<Line, "suggestions"> & { suggestions: OutSug[]; rule: { nominalCode: string; taxCode: string; details: string | null } | null };
+type OutLine = Omit<Line, "suggestions"> & { suggestions: OutSug[]; rule: { nominalCode: string; taxCode: string; details: string | null } | null; book?: "psg" | "tws" };
 type Bal = { currency: string; value: number; jar?: string | null };
 type Acct = { id: number; name: string; entityId: number | null; list: Bal[] | null; at: string | null };
 type Data = { entities: { id: number; name: string }[]; waiting?: { entityId: number | null; count: number }[]; status: { accounts?: Acct[]; entityId: number | null; balances: { at: string; list: { currency: string; value: number }[] } | null; token: boolean; publicKey: string | null; keyChanged?: boolean; last: { at: string; added?: number; error?: string; seen?: number; matched?: number; coded?: number } | null; admin: boolean; viewOnly: boolean }; fresh: Line[]; out: OutLine[]; done: Line[] };
@@ -25,9 +25,10 @@ const errOf = async (r: Response) => (await r.json().catch(() => ({}))).error ??
 
 export default function BankTab() {
   const [d, setD] = useState<Data | null>(null);
-  const [codes, setCodes] = useState<Code[]>([]);
+  // each Sage company's list (13 Dec 2026): a TWS Wise line is coded from TWS's
+  const [codes, setCodes] = useState<{ psg: Code[]; tws: Code[] }>({ psg: [], tws: [] });
   useEffect(() => {
-    fetch("/api/finance/nominal-codes", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (j?.codes) setCodes(j.codes); }).catch(() => {});
+    for (const b of ["psg", "tws"] as const) fetch(`/api/finance/nominal-codes?book=${b}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => { if (j?.codes) setCodes(c => ({ ...c, [b]: j.codes })); }).catch(() => {});
   }, []);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
@@ -205,7 +206,7 @@ export default function BankTab() {
         <h3 className="font-semibold text-white">Money out to reconcile ({d.out.length})</h3>
         {!d.out.length ? <p className="text-sm" style={muted}>{s.token ? "Nothing waiting." : "Once Wise is connected, money going out shows here."}</p> : (
           <ul className="space-y-2">
-            {d.out.map(l => <OutCard key={l.id} l={l} edit={edit} codes={codes} act={act} reload={reload} />)}
+            {d.out.map(l => <OutCard key={l.id} l={l} edit={edit} codes={codes[l.book ?? "psg"]} act={act} reload={reload} />)}
           </ul>
         )}
       </section>

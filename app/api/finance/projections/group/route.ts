@@ -11,7 +11,7 @@ import { groupGrid } from "@/lib/projectionsCash";
 import { MAIN_SELECT, pickMain, projectionCompanies } from "@/lib/projectionsData";
 import { accountsOf, gridOf, loadVersion } from "@/lib/projectionsVersion";
 import { groupBS, groupPL, groupRelief, groupSummary, interPairs, type GroupCompany, type InterLine } from "@/lib/projectionsGroupAccounts";
-import { nominalList } from "@/lib/nominalCodes";
+import { nominalNames } from "@/lib/nominalCodes";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
     companies: g.companies.map(c => { const u = used.find(x => x.entityId === c.entityId)!; return { ...c, label: u.label, versionId: u.versionId }; }),
     pl: groupPL(accounts), bs: groupBS(accounts), summary: groupSummary(accounts),
     inter: interPairs(inter, new Map(companies.map(c => [c.id, c.label]))), relief: groupRelief(accounts),
-    nominalNames: Object.fromEntries((await nominalList(true)).map(n => [n.code, n.name])),
+    nominalNames: Object.fromEntries(await nominalNames()),
     missing: companies.filter(c => !used.some(u => u.entityId === c.id)).map(c => c.label),
   });
 }

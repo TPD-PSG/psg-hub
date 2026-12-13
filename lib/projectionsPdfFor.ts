@@ -1,7 +1,7 @@
 // Finance › Projections (13 Dec 2026, extras): a version's PDF — summary, cash by month, the P&L, the
 // balance sheet and the weekly cash grid (13 weeks a page). Pay in the staff plan is never put in it.
 // 13 Dec 2026: then Actual so far, Purchase tests and Compare (lib/projectionsExtras.ts).
-import { nominalList } from "@/lib/nominalCodes";
+import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
 import { monthlyCash } from "@/lib/projectionsMonthly";
 import { ASSETS, GROUP_LABELS, LIABILITIES, MONTH_NAMES } from "@/lib/projectionsPL";
@@ -16,7 +16,7 @@ const pounds = (n: number) => `${n < 0 ? "−" : ""}£${Math.abs(Math.round(n)).
 export async function projectionPdf(v: LoadedVersion, opts: { compare?: number | null } = {}) {
   const grid = gridOf(v);
   const { pl, bs } = await accountsOf(v, grid);
-  const names = new Map((await nominalList(true)).map(n => [n.code, n.name]));
+  const names = new Map((await nominalList(await bookOfEntity(v.projection.entityId), true)).map(n => [n.code, n.name]));
   const ye = v.projection.yearEnd.toISOString().slice(0, 10);
   const mc = monthlyCash(grid, ye);
   const tables: PdfTable[] = [];

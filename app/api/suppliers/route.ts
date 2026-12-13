@@ -26,6 +26,8 @@ export async function POST(req: NextRequest) {
   if (bad) return bad;
   const nominal = await checkNominal(body.defaultNominal);
   if ("error" in nominal) return NextResponse.json({ error: nominal.error }, { status: 400 });
+  const twsNominal = await checkNominal(body.twsDefaultNominal, undefined, "tws"); // TWS's own Sage (13 Dec 2026)
+  if ("error" in twsNominal) return NextResponse.json({ error: twsNominal.error }, { status: 400 });
   const insurance = insuranceFields(body);
   if ("error" in insurance) return NextResponse.json({ error: insurance.error }, { status: 400 });
   const supplier = await prisma.supplier.create({
@@ -40,6 +42,7 @@ export async function POST(req: NextRequest) {
       notes: body.notes ?? null,
       paymentTermsDays: body.paymentTermsDays === undefined ? undefined : termsOf(body.paymentTermsDays) ?? null,
       defaultNominal: nominal.code, // Sage code their invoices start with (7 Dec 2026)
+      twsDefaultNominal: twsNominal.code,
       ...insurance, // public liability (12 Dec 2026), for Stage Door
     },
   });

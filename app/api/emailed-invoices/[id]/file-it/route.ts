@@ -21,7 +21,7 @@ import { fmtMoney } from "@/lib/format";
 import { dueFrom, resolveParty } from "@/lib/invoiceParties";
 import { checkProposal, matchSupplier } from "@/lib/supplierFromInvoice";
 import { saveBank } from "@/lib/supplierBank";
-import { checkNominal } from "@/lib/nominalCodes";
+import { bookOfEntity, checkNominal, supplierNominal } from "@/lib/nominalCodes";
 import { askForApproval, ownerOfJob, ownerOfPo, ownerOfShow, type Owner } from "@/lib/purchaseApproval";
 import type { Prisma } from "@prisma/client";
 import { pushInvoiceExpenses, type ExpenseTarget } from "@/lib/invoiceExpenses";
@@ -84,9 +84,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (m) sup = { supplierId: m.supplier.id, termsDays: m.supplier.paymentTermsDays };
   }
   // Sage nominal code: the one picked, else the supplier's default (else Sage's purchase default at export)
-  const nc = await checkNominal(b.nominalCode === "" ? null : b.nominalCode);
+  // TWS is its own Sage company (13 Dec 2026): the code and supplier default come from the company's list
+  const book = await bookOfEntity(entity?.id);
+  const nc = await checkNominal(b.nominalCode === "" ? null : b.nominalCode, undefined, book);
   if ("error" in nc) return NextResponse.json({ error: nc.error }, { status: 400 });
-  const supNominal = sup?.supplierId ? (await prisma.supplier.findUnique({ where: { id: sup.supplierId }, select: { defaultNominal: true } }))?.defaultNominal ?? null : null;
+  const supNominal = await supplierNominal(sup?.supplierId, book);
   const nominalCode = nc.code ?? supNominal;
   const nobody: Owner = { approverId: null, approveProductionId: null };
   type Links = Owner & { forWhat: string; purchaseOrderId?: number | null; jobId?: number | null; productionId?: number | null; expenseId?: number | null };

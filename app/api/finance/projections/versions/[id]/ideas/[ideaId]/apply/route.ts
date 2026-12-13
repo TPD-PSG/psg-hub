@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { lockCheck } from "@/lib/projectionsLock";
-import { nominalList } from "@/lib/nominalCodes";
+import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { linesToAdd } from "@/lib/projectionsIdeas";
 import { ideaOf, loadVersion, positiveId } from "@/lib/projectionsVersion";
 import { weekDates } from "@/lib/projectionsCash";
@@ -25,7 +25,7 @@ export async function POST(_req: NextRequest, ctx: Ctx) {
   const idea = v?.ideas.find(i => i.id === iid);
   if (!v || !idea) return NextResponse.json({ error: "That idea isn't there any more" }, { status: 404 });
   if (idea.appliedAt) return NextResponse.json({ error: "That idea is already in the projection" }, { status: 400 });
-  const codes = new Set((await nominalList(true)).map(n => n.code));
+  const codes = new Set((await nominalList(await bookOfEntity(v.projection.entityId), true)).map(n => n.code));
   const hp = codes.has("2310") ? "2310" : "2300";
   const dates = weekDates(v.firstWeek.toISOString().slice(0, 10), v.weeks);
   const add = linesToAdd(ideaOf(idea), dates, v.projection.vatStagger, v.vatWorked, hp);

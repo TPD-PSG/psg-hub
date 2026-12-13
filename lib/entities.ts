@@ -2,6 +2,7 @@
 export const ENTITY_SELECT = {
   id: true, name: true, archived: true, sortOrder: true,
   hasSpace: true, slug: true, shortName: true, color: true, logoMime: true, updatedAt: true, address: true, rentalTerms: true, phone: true, spaceKind: true,
+  sageBook: true, // which Sage company its books are in (13 Dec 2026)
   targets: { select: { year: true, amount: true }, orderBy: { year: "asc" as const } },
 };
 export type EntityRow = {

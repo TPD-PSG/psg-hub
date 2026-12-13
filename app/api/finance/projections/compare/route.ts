@@ -4,7 +4,7 @@
 // and the year totals side by side by section, Sage code and part. No pay, so no See salaries needed.
 import { NextRequest, NextResponse } from "next/server";
 import { requireProjections } from "@/lib/projectionsAccess";
-import { nominalList } from "@/lib/nominalCodes";
+import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { projectionCompanies } from "@/lib/projectionsData";
 import { biggestGap, compareRows, lineUp } from "@/lib/projectionsCompare";
 import { sideOf } from "@/lib/projectionsExtras";
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   if (va.projectionId !== vb.projectionId) return NextResponse.json({ error: "Compare versions of the same company and year" }, { status: 400 });
   const [A, B] = [await sideOf(va), await sideOf(vb)];
   const cash = lineUp(A.side, B.side);
-  const [nominals, companies] = await Promise.all([nominalList(true), projectionCompanies()]);
+  const [nominals, companies] = await Promise.all([nominalList(await bookOfEntity(va.projection.entityId), true), projectionCompanies()]);
   const names = new Map(nominals.map(n => [n.code, n.name]));
   const parts = new Map((companies.find(c => c.id === va.projection.entityId)?.parts ?? []).map(p => [p.id, p.name]));
   const rows = compareRows(A.side, B.side).map(r => ({ ...r, codeName: names.get(r.nominalCode) ?? null, part: r.partEntityId ? parts.get(r.partEntityId) ?? null : null }));

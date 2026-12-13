@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     wiseStatus(),
     prisma.bankLine.findMany({ where: { status: "new", ...scope }, orderBy: { date: "desc" }, take: 300 }),
     prisma.bankLine.findMany({ where: { status: { not: "new" }, ...scope }, orderBy: { doneAt: "desc" }, take: 80, omit: { receiptFile: true }, include: { invoice: { select: { id: true, number: true, party: true, reference: true } } } }),
-    prisma.entity.findMany({ where: { archived: false }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, shortName: true, bankWithId: true } }),
+    prisma.entity.findMany({ where: { archived: false }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, shortName: true, bankWithId: true, sageBook: true } }),
     prisma.bankLine.groupBy({ by: ["entityId"], where: { status: "new" }, _count: { _all: true } }),
   ]);
   const same = (a: number | null, b: number | null | undefined) => a == null || b == null || bankOf(entities, a) === bankOf(entities, b);
@@ -60,7 +60,8 @@ export async function GET(req: NextRequest) {
     entities: entities.filter(e => !e.bankWithId).map(e => ({ id: e.id, name: e.name })), // ones with their own bank account
     waiting: perCo.map(g => ({ entityId: g.entityId, count: g._count._all })), // lines to deal with, per company
     fresh: freshIn.map(l => ({ ...l, receiptFile: undefined, suggestions: l.currency === "GBP" ? suggest(l, open.filter(i => same(l.entityId, i.entityId))) : [] })),
-    out: freshOut.map(l => ({ ...l, receiptFile: undefined, hasReceipt: !!(l.receiptKey || l.receiptFile), suggestions: l.currency === "GBP" ? suggestOut(l, bills.filter(b => same(l.entityId, b.entityId)), exps) : [], rule: rules.get(payeeKey(l.counterparty)) ?? null })),
+    // book: whose Sage list a line is coded from (13 Dec 2026: TWS is its own Sage company)
+    out: freshOut.map(l => ({ ...l, book: entities.find(e => e.id === l.entityId)?.sageBook === "tws" ? "tws" : "psg", receiptFile: undefined, hasReceipt: !!(l.receiptKey || l.receiptFile), suggestions: l.currency === "GBP" ? suggestOut(l, bills.filter(b => same(l.entityId, b.entityId)), exps) : [], rule: rules.get(payeeKey(l.counterparty)) ?? null })),
     done: done.map(l => ({ ...l, hasReceipt: !!(l.receiptKey || l.receiptName) })),
   });
 }

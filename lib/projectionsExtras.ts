@@ -3,7 +3,7 @@
 // lib/projectionsPdf.ts draws them); the Excel download makes a sheet of each. No pay in any of them.
 // sideOf() is shared with the compare route (app/api/finance/projections/compare/route.ts).
 import { prisma } from "@/lib/prisma";
-import { nominalList } from "@/lib/nominalCodes";
+import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { projectionCompanies } from "@/lib/projectionsData";
 import { actualsFor } from "@/lib/projectionsActuals";
 import { sageFor } from "@/lib/projectionsSage";
@@ -89,7 +89,7 @@ export async function sageTables(v: LoadedVersion): Promise<PdfTable[]> {
 export async function ideasTables(v: LoadedVersion): Promise<PdfTable[]> {
   if (!v.ideas.length) return [];
   const t = testAnswer(v);
-  const names = new Map((await nominalList(true)).map(n => [n.code, n.name]));
+  const names = new Map((await nominalList(await bookOfEntity(v.projection.entityId), true)).map(n => [n.code, n.name]));
   const at = (w: number) => (t.dates[w] ? day(t.dates[w]) : "");
   const rows: PdfRow[] = [
     { cells: ["As it is", null, null, null, null, t.base.lowest.amount, at(t.base.lowest.week), t.base.yearEnd], bold: true },
@@ -116,7 +116,7 @@ export async function compareTables(v: LoadedVersion, otherId?: number | null): 
   const [A, B] = [await sideOf(v), await sideOf(ov)];
   const cash = lineUp(A.side, B.side);
   const gap = biggestGap(cash.dates, cash.a, cash.b);
-  const [nominals, companies] = await Promise.all([nominalList(true), projectionCompanies()]);
+  const [nominals, companies] = await Promise.all([nominalList(await bookOfEntity(v.projection.entityId), true), projectionCompanies()]);
   const names = new Map(nominals.map(n => [n.code, n.name]));
   const parts = new Map((companies.find(c => c.id === v.projection.entityId)?.parts ?? []).map(p => [p.id, p.name]));
   const a = A.summary, b = B.summary;

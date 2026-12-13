@@ -1,6 +1,6 @@
 // Finance expense detail side panel, including its invoices & receipts uploads.
 import { useState, type Dispatch, type SetStateAction } from "react";
-import NominalSelect, { useNominals } from "@/components/NominalSelect";
+import NominalSelect, { useBookOfProduction, useNominals } from "@/components/NominalSelect";
 import { nominalLabel } from "@/lib/nominalCore";
 import UserAvatar from "@/components/UserAvatar";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
@@ -24,7 +24,9 @@ type Props = ReturnType<typeof useExpenseDocs> & {
 };
 
 export default function ExpenseDetailPanel({ handles, selectedExp, setSelectedExp, setExpStatus, expDocs, setExpDocs, expDocUploading, setExpDocUploading, openEditExp, confirmDelete, setConfirmDelete, delExp, inline }: Props) {
-  const nominals = useNominals();
+  // TWS is its own Sage company (13 Dec 2026): a TWS show's expenses use TWS's list
+  const book = useBookOfProduction(selectedExp.productionId ?? selectedExp.productionLink?.id ?? null);
+  const nominals = useNominals(book);
   const [codeErr, setCodeErr] = useState<string | null>(null);
   // Finance codes it while checking it (7 Dec 2026); once it's in Sage the code is fixed
   async function setCode(code: string | null) {
@@ -79,7 +81,7 @@ export default function ExpenseDetailPanel({ handles, selectedExp, setSelectedEx
           <div className="col-span-2">
             <div className="text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Nominal code{selectedExp.sageExportId ? " · in Sage" : ""}</div>
             {handles && !selectedExp.sageExportId
-              ? <NominalSelect value={selectedExp.nominalCode} onChange={setCode} side="cost" blankLabel="The category's code" className="w-full rounded px-2 py-1.5 text-sm text-white border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }} />
+              ? <NominalSelect book={book} value={selectedExp.nominalCode} onChange={setCode} side="cost" blankLabel="The category's code" className="w-full rounded px-2 py-1.5 text-sm text-white border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }} />
               : <div className="text-sm text-white">{nominalLabel(selectedExp.nominalCode, nominals?.codes ?? []) || <span style={{ color: "#f59e0b" }}>Not coded yet</span>}</div>}
             {codeErr && <p role="alert" className="text-xs text-red-400 mt-1">{codeErr}</p>}
           </div>

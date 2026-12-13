@@ -15,8 +15,10 @@ export const SECTION_RANGE: Record<string, string> = {
   income: "4000–4999", cost_of_sales: "5000–6999", overhead: "6000–8999 (or 1102)", investment: "0001–0999 (fixed assets)", tax: "2000–2999", debt: "2000–2999",
 };
 
-export function NewSageCode({ fits, range, onAdded, startOpen = false, initialCode = "", initialName = "", onCancel }: {
+export function NewSageCode({ fits, range, onAdded, startOpen = false, initialCode = "", initialName = "", onCancel, entityId }: {
   fits: (code: string) => boolean; range: string; onAdded: (n: Nominal) => void;
+  /** the projection's company: the code goes on its Sage list (TWS has its own) */
+  entityId?: number | null;
   /** the import opens it straight away, filled in with the workbook's code and the line's name */
   startOpen?: boolean; initialCode?: string; initialName?: string; onCancel?: () => void;
 }) {
@@ -31,7 +33,7 @@ export function NewSageCode({ fits, range, onAdded, startOpen = false, initialCo
     if (!/^\d{4,8}$/.test(c)) { setErr("A Sage code is 4 to 8 numbers, like 7400"); return; }
     if (!fits(c)) { setErr(`${c} doesn't suit here: use ${range}`); return; }
     setBusy(true); setErr("");
-    const r = await fetch("/api/finance/projections/nominal-codes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: c, name }) }).catch(() => null);
+    const r = await fetch("/api/finance/projections/nominal-codes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: c, name, entityId }) }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
     if (!r?.ok) { setErr(d.error ?? "Couldn't add that code."); return; }

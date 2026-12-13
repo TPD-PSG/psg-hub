@@ -4,6 +4,7 @@
 // another bank). Lines set aside on the bank feed are left out. The bank balance is the latest per company,
 // taken as the start of its week (as Hub figures does), and the projection's weeks run on from it.
 import { prisma } from "@/lib/prisma";
+import { bookOfEntity } from "@/lib/nominalCodes";
 import { projectionCompanies } from "@/lib/projectionsData";
 import { actualsCompare, fromBank, pastMonths, splitByLines, type Movement, type ProjLine } from "@/lib/projectionsActualsCore";
 import type { LoadedVersion } from "@/lib/projectionsVersion";
@@ -74,7 +75,7 @@ export async function actualsFor(v: LoadedVersion, grid: Grid, today = londonTod
   const cash = fromBank(dates, grid.net, real);
 
   const codes = [...new Set(cmp.rows.map(r => r.code).filter((c): c is string => !!c))];
-  const names = new Map((codes.length ? await prisma.nominalCode.findMany({ where: { code: { in: codes } }, select: { code: true, name: true } }) : []).map(n => [n.code, n.name]));
+  const names = new Map((codes.length ? await prisma.nominalCode.findMany({ where: { book: await bookOfEntity(v.projection.entityId), code: { in: codes } }, select: { code: true, name: true } }) : []).map(n => [n.code, n.name]));
   return {
     ...cmp,
     rows: cmp.rows.map(r => ({ ...r, name: r.code ? names.get(r.code) ?? null : null })),

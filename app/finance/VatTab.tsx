@@ -19,20 +19,28 @@ const whole = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
 
 export default function VatTab() {
   const [range, setRange] = useState(lastQuarter);
+  // TWS has its own VAT number (13 Dec 2026): one return each
+  const [book, setBook] = useState<"psg" | "tws">("psg");
   const [res, setRes] = useState<Res | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
     let live = true;
-    fetch(`/api/finance/vat?from=${range.from}&to=${range.to}`, { cache: "no-store" })
+    fetch(`/api/finance/vat?from=${range.from}&to=${range.to}&book=${book}`, { cache: "no-store" })
       .then(async r => { const j = await r.json().catch(() => ({})); if (!live) return; if (r.ok) { setRes(j); setErr(""); } else setErr(j.error ?? "Couldn't work it out"); })
       .catch(() => { if (live) setErr("Couldn't work it out"); });
     return () => { live = false; };
-  }, [range]);
+  }, [range, book]);
 
   return (
     <div className="space-y-4">
       <p className="text-sm max-w-2xl" style={muted}>The VAT return boxes from the Hub&apos;s own records, on the invoice basis: sales and purchase invoices by their date, paid expenses by their date, and VAT reclaimed on bad debts written off. <b className="text-white">Sage 50 is still what you file from</b>: use this to check Sage&apos;s return. Inter-company bills, and anything typed straight into Sage, aren&apos;t here.</p>
       <div className="flex flex-wrap items-end gap-3">
+        <div role="group" aria-label="Whose VAT return" className="inline-flex rounded border overflow-hidden self-end" style={{ borderColor: "var(--psg-card-border)" }}>
+          {(["psg", "tws"] as const).map(b => (
+            <button key={b} type="button" aria-pressed={book === b} onClick={() => setBook(b)} className="px-3 py-1.5 text-sm font-medium"
+              style={book === b ? { backgroundColor: "var(--psg-blue)", color: "#fff" } : { color: "var(--psg-muted)" }}>{b === "tws" ? "TWS" : "PSG"}</button>
+          ))}
+        </div>
         <label className="text-xs" style={muted}>From<br /><input type="date" className={inp} style={inpStyle} value={range.from} onChange={e => e.target.value && setRange({ ...range, from: e.target.value })} /></label>
         <label className="text-xs" style={muted}>To<br /><input type="date" className={inp} style={inpStyle} value={range.to} onChange={e => e.target.value && setRange({ ...range, to: e.target.value })} /></label>
       </div>

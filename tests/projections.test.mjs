@@ -331,10 +331,10 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       r = await add(pj, { code: "8987", name: "ZZ Example new code" });
       const nc = await json(r);
       ok(r.status === 200 && nc.code === "8987" && nc.existed === false && (await json(await a("/api/finance/nominal-codes"))).codes.some(c => c.code === "8987"), "someone who can edit projections adds a code to the Hub's one Sage list");
-      await db.nominalCode.update({ where: { code: "8987" }, data: { active: false } });
+      await db.nominalCode.updateMany({ where: { code: "8987" }, data: { active: false } });
       r = await add(pj, { code: "8987", name: "anything" });
       const ex = await json(r);
-      ok(ex.existed === true && ex.name === "ZZ Example new code" && (await db.nominalCode.findUnique({ where: { code: "8987" } })).active === true, "a code already there is given back as it is (a hidden one shown again)");
+      ok(ex.existed === true && ex.name === "ZZ Example new code" && (await db.nominalCode.findFirst({ where: { book: "psg", code: "8987" } })).active === true, "a code already there is given back as it is (a hidden one shown again)");
       const pvNew = await json(await imp(pj, { choices: { [String(pl("ZZ Mystery cost").row)]: "8987" } }));
       ok(pvNew.lines.find(x => x.label === "ZZ Mystery cost").code === "8987" && pvNew.nominals.some(n => n.code === "8987"), "the import takes the new code for a line");
       await db.nominalCode.deleteMany({ where: { code: "8987" } });

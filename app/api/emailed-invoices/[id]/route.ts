@@ -32,7 +32,9 @@ export async function GET(_: NextRequest, ctx: Ctx) {
   // The supplier's default nominal code, if the name matches one supplier
   const party = inv.supplier ? await resolveParty("purchase", inv.supplier) : null;
   const supId = party && !("error" in party) ? party.supplierId : null;
-  const supplierNominal = supId ? (await prisma.supplier.findUnique({ where: { id: supId }, select: { defaultNominal: true } }))?.defaultNominal ?? null : null;
+  const supCodes = supId ? await prisma.supplier.findUnique({ where: { id: supId }, select: { defaultNominal: true, twsDefaultNominal: true } }) : null;
+  const supplierNominal = supCodes?.defaultNominal ?? null;
+  const supplierTwsNominal = supCodes?.twsDefaultNominal ?? null; // in TWS's own Sage (13 Dec 2026)
   const suggestedPos = rankPos({ poNumber: inv.poNumber, supplier: inv.supplier, net: netOf(inv) }, pos);
   const jobNo = jobNumberIn(inv.poNumber, inv.subject, inv.summary);
   const jobSeen = jobNo ? jobs.find(j => j.number === jobNo) ?? null : null;
@@ -40,7 +42,7 @@ export async function GET(_: NextRequest, ctx: Ctx) {
     invoice: invoiceOut(inv),
     suggestedAs: suggestFileAs(inv.mailbox, { crew: !!matched, job: !!jobSeen, po: suggestedPos[0]?.why === "PO number on the invoice" }),
     suggestedJobId: jobSeen?.id ?? null,
-    supplierNominal,
+    supplierNominal, supplierTwsNominal,
     crew: matched, bookings: matched ? await crewBookings(matched.id, inv.id) : [], crewList,
     suggestedPos,
     // Freelancer invoices: the expense lines read from it, each with what PSG pays (mileage at the Hub's rate)

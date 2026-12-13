@@ -20,12 +20,14 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
   // A fresh form starts with no file picked
   useEffect(() => { setFile?.(null); }, [setFile]);
   // Which company it's for (cash flow and money owed, 5 Dec 2026)
-  const [entities, setEntities] = useState<{ id: number; name: string; archived?: boolean }[]>([]);
+  const [entities, setEntities] = useState<{ id: number; name: string; archived?: boolean; sageBook?: string }[]>([]);
   useEffect(() => {
     let live = true;
-    fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then((l: { id: number; name: string; archived?: boolean }[]) => { if (live) setEntities(l.filter(e => !e.archived || e.id === invForm.entityId)); }).catch(() => {});
+    fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then((l: { id: number; name: string; archived?: boolean; sageBook?: string }[]) => { if (live) setEntities(l.filter(e => !e.archived || e.id === invForm.entityId)); }).catch(() => {});
     return () => { live = false; };
   }, [invForm.entityId]);
+  // TWS is its own Sage company (13 Dec 2026): a TWS invoice is coded from TWS's list
+  const book = entities.find(e => e.id === invForm.entityId)?.sageBook === "tws" ? "tws" : "psg";
   // Editing: load its lines (6 Dec 2026)
   useEffect(() => {
     if (!invForm.id || invForm.type !== "sales") return;
@@ -133,7 +135,7 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
             </div>
             <div>
               <label className="block text-xs font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Nominal code{invForm.type === "sales" && lines.length > 0 ? " (lines without their own)" : ""}</label>
-              <NominalSelect value={invForm.nominalCode} onChange={v => setInvForm(f => ({ ...f, nominalCode: v }))} side={invForm.type === "sales" ? "income" : "cost"}
+              <NominalSelect book={book} value={invForm.nominalCode} onChange={v => setInvForm(f => ({ ...f, nominalCode: v }))} side={invForm.type === "sales" ? "income" : "cost"}
                 blankLabel={invForm.type === "sales" ? "Sage's sales default" : "The supplier's code, else Sage's purchase default"} className={inp} style={inpStyle} />
             </div>
             {invForm.type === "sales" && (
@@ -168,7 +170,7 @@ export default function InvoiceFormModal({ invForm, setInvForm, setShowForm, sav
                       <span className="text-right text-sm text-white">{fmtCur(lineNet({ quantity: num(l.quantity), unitPrice: num(l.unitPrice) }))}</span>
                       <button type="button" aria-label="Remove line" onClick={() => setInvForm(f => ({ ...f, lines: (f.lines ?? []).filter((_, j) => j !== i) }))} className="text-red-400 hover:text-red-300">×</button>
                       <div className="col-span-6 -mt-1">
-                        <NominalSelect ariaLabel="Line nominal code" value={l.nominalCode} onChange={v => setLine(i, { nominalCode: v })} side="income" blankLabel="Nominal code: as the invoice" className={inp + " text-xs"} style={inpStyle} />
+                        <NominalSelect book={book} ariaLabel="Line nominal code" value={l.nominalCode} onChange={v => setLine(i, { nominalCode: v })} side="income" blankLabel="Nominal code: as the invoice" className={inp + " text-xs"} style={inpStyle} />
                       </div>
                     </div>
                   ))}

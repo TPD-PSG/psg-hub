@@ -1,7 +1,9 @@
 "use client";
 // Sage 50 export (6 Dec 2026): what's ready to go into Sage, what's held back (and the Sage codes to
 // fix it), making the import file, and the batches made so far.
+// PSG and TWS are separate Sage companies (13 Dec 2026): a switch picks whose file, settings and codes.
 import { useEffect, useState } from "react";
+import type { Book } from "@/lib/nominalCore";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { saveFile } from "./InvoiceBulkBar";
@@ -28,22 +30,24 @@ export default function SageExportTab() {
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [book, setBook] = useState<Book>("psg");
   const reload = () => setTick(t => t + 1);
+  const whose = book === "tws" ? "TWS" : "PSG";
 
   useEffect(() => {
     let live = true;
-    fetch("/api/finance/sage", { cache: "no-store" }).then(async r => { const j = await r.json().catch(() => null); if (!live) return; if (!r.ok) setErr(j?.error ?? "Couldn't load"); else { setErr(""); setData(j); } }).catch(() => { if (live) setErr("Couldn't load"); });
+    fetch(`/api/finance/sage?book=${book}`, { cache: "no-store" }).then(async r => { const j = await r.json().catch(() => null); if (!live) return; if (!r.ok) setErr(j?.error ?? "Couldn't load"); else { setErr(""); setData(j); } }).catch(() => { if (live) setErr("Couldn't load"); });
     return () => { live = false; };
-  }, [tick]);
+  }, [tick, book]);
 
   async function make() {
-    if (!data || !(await confirmDialog(`Make a Sage 50 import file with ${data.ready.rows} row${data.ready.rows === 1 ? "" : "s"}? Everything in it is marked as exported, so it won't go again.`, { confirmLabel: "Make the file" }))) return;
+    if (!data || !(await confirmDialog(`Make ${whose}'s Sage 50 import file with ${data.ready.rows} row${data.ready.rows === 1 ? "" : "s"}? Everything in it is marked as exported, so it won't go again.`, { confirmLabel: "Make the file" }))) return;
     setBusy(true);
-    const r = await fetch("/api/finance/sage", { method: "POST" });
+    const r = await fetch(`/api/finance/sage?book=${book}`, { method: "POST" });
     setBusy(false);
     if (!r.ok) { await alertDialog(await errOf(r)); reload(); return; }
     const { id } = await r.json();
-    await saveFile(`/api/finance/sage/${id}`, "Sage 50 import.csv");
+    await saveFile(`/api/finance/sage/${id}`, `${whose} Sage 50 import.csv`);
     reload();
   }
   async function done(f: Fix) {
@@ -71,6 +75,15 @@ export default function SageExportTab() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Which Sage company" className="inline-flex rounded border overflow-hidden" style={{ borderColor: "var(--psg-card-border)" }}>
+          {(["psg", "tws"] as Book[]).map(b => (
+            <button key={b} type="button" aria-pressed={book === b} onClick={() => { if (b !== book) { setData(null); setBook(b); setShowSettings(false); } }}
+              className="px-3 py-1.5 text-sm font-medium" style={book === b ? { backgroundColor: "var(--psg-blue)", color: "#fff" } : { color: "var(--psg-muted)" }}>{b === "tws" ? "TWS Sage" : "PSG Sage"}</button>
+          ))}
+        </div>
+        <span className="text-xs" style={muted}>{book === "tws" ? "The Workshop Stoke is its own Sage company: its own file, codes and account codes." : "Production Solutions Group, with Rentals/Crewing and PSG Apps."}</span>
+      </div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="text-sm max-w-2xl" style={muted}>
           Make a file to import into Sage 50 (File › Import › Audit trail transactions), so invoices and payments made in the Hub don&apos;t have to be typed into Sage again.
@@ -78,12 +91,12 @@ export default function SageExportTab() {
         </p>
         <button type="button" onClick={() => setShowSettings(v => !v)} aria-expanded={showSettings} className="text-xs border rounded px-2.5 py-1.5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Sage codes and nominal list</button>
       </div>
-      {showSettings && <SettingsForm s={data.settings} onSaved={() => { setShowSettings(false); reload(); }} />}
-      {showSettings && <NominalSettings />}
+      {showSettings && <SettingsForm key={book} book={book} s={data.settings} onSaved={() => { setShowSettings(false); reload(); }} />}
+      {showSettings && <NominalSettings key={book} book={book} />}
 
       <section className="rounded-lg border p-4 space-y-3" style={card} aria-label="Ready for Sage">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-white">Ready for Sage</h3>
+          <h3 className="font-semibold text-white">Ready for {whose}&apos;s Sage</h3>
           <button type="button" disabled={busy || !data.ready.rows} onClick={make} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Make the Sage file{data.ready.rows ? ` (${data.ready.rows} row${data.ready.rows === 1 ? "" : "s"})` : ""}</button>
         </div>
         {!data.ready.rows ? <p className="text-sm" style={muted}>Nothing new since the last export.</p> : (
@@ -134,8 +147,8 @@ export default function SageExportTab() {
           <h3 className="font-semibold text-white">Held back ({data.held.length})</h3>
           {needCode.size > 0 && (
             <div className="space-y-2">
-              <p className="text-sm" style={muted}>These need their Sage account code: the one they have in Sage 50, up to 8 letters or numbers.</p>
-              {[...needCode.values()].map(n => <CodeRow key={`${n.type}:${n.id}`} n={n} onSaved={reload} />)}
+              <p className="text-sm" style={muted}>These need their Sage account code: the one they have in {whose}&apos;s Sage 50, up to 8 letters or numbers.</p>
+              {[...needCode.values()].map(n => <CodeRow key={`${book}:${n.type}:${n.id}`} n={n} book={book} onSaved={reload} />)}
             </div>
           )}
           {other.length > 0 && (
@@ -161,7 +174,7 @@ export default function SageExportTab() {
                 <span style={muted}>{fmtDate(e.createdAt)}{e.by ? ` · ${e.by}` : ""} · {e.invoices} invoice{e.invoices === 1 ? "" : "s"}, {e.payments} payment{e.payments === 1 ? "" : "s"}</span>
                 {e.undoneAt && <span className="text-xs" style={{ color: "#fbbf24" }}>Put back {fmtDate(e.undoneAt)}{e.undoneBy ? ` by ${e.undoneBy}` : ""}</span>}
                 <span className="ml-auto flex gap-3">
-                  <button type="button" onClick={() => saveFile(`/api/finance/sage/${e.id}`, "Sage 50 import.csv")} className="text-xs text-blue-400 hover:text-blue-300">Download again</button>
+                  <button type="button" onClick={() => saveFile(`/api/finance/sage/${e.id}`, `${whose} Sage 50 import.csv`)} className="text-xs text-blue-400 hover:text-blue-300">Download again</button>
                   {!e.undoneAt && i === data.exports.findIndex(x => !x.undoneAt) && <button type="button" onClick={() => undo(e)} className="text-xs text-red-400">Sage didn&apos;t take it: put back</button>}
                 </span>
               </li>
@@ -173,11 +186,11 @@ export default function SageExportTab() {
   );
 }
 
-function CodeRow({ n, onSaved }: { n: { type: "sales" | "purchase"; id: number; party: string; count: number; why: string }; onSaved: () => void }) {
+function CodeRow({ n, book, onSaved }: { n: { type: "sales" | "purchase"; id: number; party: string; count: number; why: string }; book: Book; onSaved: () => void }) {
   const [ref, setRef] = useState("");
   const [err, setErr] = useState("");
   async function save() {
-    const r = await fetch("/api/finance/sage/account-ref", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: n.type, id: n.id, ref }) });
+    const r = await fetch("/api/finance/sage/account-ref", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: n.type, id: n.id, ref, book }) });
     if (!r.ok) { setErr(await errOf(r)); return; }
     onSaved();
   }
@@ -192,11 +205,11 @@ function CodeRow({ n, onSaved }: { n: { type: "sales" | "purchase"; id: number; 
   );
 }
 
-function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
+function SettingsForm({ s, book, onSaved }: { s: Settings; book: Book; onSaved: () => void }) {
   const [f, setF] = useState(s);
   const [err, setErr] = useState("");
   async function save() {
-    const r = await fetch("/api/finance/sage/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    const r = await fetch("/api/finance/sage/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, book }) });
     if (!r.ok) { setErr(await errOf(r)); return; }
     onSaved();
   }
@@ -205,7 +218,7 @@ function SettingsForm({ s, onSaved }: { s: Settings; onSaved: () => void }) {
   );
   return (
     <div className="rounded-lg border p-4 space-y-3" style={card}>
-      <p className="text-sm" style={muted}>The codes from your Sage 50 chart of accounts. Check them with your accountant.</p>
+      <p className="text-sm" style={muted}>The codes from {book === "tws" ? "TWS's" : "PSG's"} Sage 50 chart of accounts. Check them with your accountant.</p>
       <div className="grid gap-2 sm:grid-cols-4">
         {field("salesNominal", "Sales nominal")}{field("purchaseNominal", "Purchases nominal")}{field("bankNominal", "Bank nominal")}{field("department", "Department")}
         {field("standardTax", "Tax code with VAT")}{field("zeroTax", "Tax code, no VAT")}{field("noVatTax", "Tax code for payments")}{field("badDebtNominal", "Bad debt write-off nominal")}

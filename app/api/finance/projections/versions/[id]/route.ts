@@ -16,7 +16,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { lockCheck } from "@/lib/projectionsLock";
-import { nominalList } from "@/lib/nominalCodes";
+import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { FOLLOW, projectionCompanies, yearBefore } from "@/lib/projectionsData";
 import { accountsOf, gridOf, loadVersion, parseArr, ruleOf, staffCalcOf, ctPayment } from "@/lib/projectionsVersion";
 import { TYPED_GROUPS } from "@/lib/projectionsPL";
@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const v = id ? await loadVersion(id) : null;
   if (!v) return gone();
   const [nominals, companies, newest] = await Promise.all([
-    nominalList(true), projectionCompanies(),
+    nominalList(await bookOfEntity(v.projection.entityId), true), projectionCompanies(),
     prisma.projectionVersion.findFirst({ where: { projectionId: v.projectionId }, orderBy: { number: "desc" }, select: { id: true } }),
   ]);
   const names = new Map(nominals.map(n => [n.code, n.name]));

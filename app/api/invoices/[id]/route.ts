@@ -4,7 +4,7 @@
 import { recordPayment, CHANGED } from "@/lib/invoicePayments";
 import { NextRequest, NextResponse } from "next/server";
 import { bodyInGbp, currencyOf, type Currency } from "@/lib/currencyCore";
-import { checkInvoiceCodes } from "@/lib/nominalCodes";
+import { bookOfEntity, checkInvoiceCodes } from "@/lib/nominalCodes";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -85,7 +85,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (lines && "error" in lines) return NextResponse.json({ error: lines.error }, { status: 400 });
   // Sage nominal codes (7 Dec 2026): codes it has already may stay even if hidden since
   const had = [before.nominalCode, ...(await prisma.companyInvoiceLine.findMany({ where: { invoiceId: before.id }, select: { nominalCode: true } })).map(l => l.nominalCode)];
-  const codes = await checkInvoiceCodes(body, lines, had);
+  // TWS is its own Sage company (13 Dec 2026): codes come from the invoice's company's list
+  const book = await bookOfEntity(body.entityId !== undefined ? entityOf(body.entityId) ?? null : before.entityId);
+  const codes = await checkInvoiceCodes(body, lines, had, book);
   if ("error" in codes) return NextResponse.json({ error: codes.error }, { status: 400 });
   // In Sage already: its codes are fixed there
   if (before.sageExportId && ((codes.code !== undefined && codes.code !== before.nominalCode) || (lines && JSON.stringify(lines.map(l => l.nominalCode ?? null)) !== JSON.stringify(had.slice(1)))))

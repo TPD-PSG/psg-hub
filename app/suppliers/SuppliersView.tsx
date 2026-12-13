@@ -17,6 +17,7 @@ export type Supplier = {
   website: string | null; address: string | null; notes: string | null;
   paymentTermsDays?: number | string | null; // days; a string while typed in the form
   defaultNominal?: string | null; // Sage nominal code their invoices start with (7 Dec 2026)
+  twsDefaultNominal?: string | null; // the same in TWS's own Sage (13 Dec 2026)
   accountRef?: string | null; // Sage 50 account code (set by Finance or the Sage import)
   // Public liability insurance (12 Dec 2026): Stage Door warns when a contractor's has run out
   insuranceProvider?: string | null; insurancePolicyNo?: string | null; insuranceCover?: string | null; insuranceExpiry?: string | null;
@@ -53,7 +54,7 @@ const inp = "w-full rounded-lg px-3 py-2 text-sm text-white border focus:outline
 const inpStyle = { backgroundColor: "rgba(255,255,255,0.05)", borderColor: "var(--psg-card-border)" };
 
 const BLANK: Omit<Supplier, "id"> = {
-  name: "", category: "other", contactName: "", email: "", phone: "", website: "", address: "", notes: "", paymentTermsDays: "" as string | number, defaultNominal: null,
+  name: "", category: "other", contactName: "", email: "", phone: "", website: "", address: "", notes: "", paymentTermsDays: "" as string | number, defaultNominal: null, twsDefaultNominal: null,
   insuranceProvider: "", insurancePolicyNo: "", insuranceCover: "", insuranceExpiry: "",
 };
 
@@ -107,7 +108,7 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
   }
 
   function startEdit(s: Supplier) {
-    setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "", paymentTermsDays: s.paymentTermsDays ?? "", defaultNominal: s.defaultNominal ?? null,
+    setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "", paymentTermsDays: s.paymentTermsDays ?? "", defaultNominal: s.defaultNominal ?? null, twsDefaultNominal: s.twsDefaultNominal ?? null,
       insuranceProvider: s.insuranceProvider ?? "", insurancePolicyNo: s.insurancePolicyNo ?? "", insuranceCover: s.insuranceCover ?? "", insuranceExpiry: s.insuranceExpiry ? s.insuranceExpiry.slice(0, 10) : "" });
     setAdding(false);
     setEditing(s);
@@ -249,8 +250,12 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
               <input type="number" min="0" max="365" value={form.paymentTermsDays ?? ""} onChange={e => setForm(f => ({ ...f, paymentTermsDays: e.target.value }))} className={inp} style={inpStyle} placeholder="30" />
             </div>
             <div>
-              <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Nominal code for their invoices</label>
+              <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Nominal code for their invoices (PSG)</label>
               <NominalSelect value={form.defaultNominal} onChange={v => setForm(f => ({ ...f, defaultNominal: v }))} side="cost" blankLabel="None (Sage's purchase default)" className={inp} style={inpStyle} />
+            </div>
+            <div>
+              <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Nominal code for their TWS invoices</label>
+              <NominalSelect book="tws" ariaLabel="TWS nominal code" value={form.twsDefaultNominal} onChange={v => setForm(f => ({ ...f, twsDefaultNominal: v }))} side="cost" blankLabel="None (TWS Sage's purchase default)" className={inp} style={inpStyle} />
             </div>
             <div className="md:col-span-2 pt-1">
               <span className="block text-xs font-semibold" style={{ color: "var(--psg-muted)" }}>Public liability insurance (contractors: Stage Door warns on the reception tablet when it has run out)</span>

@@ -121,14 +121,52 @@ export const phaseOrGuess = (v: unknown, title: string): PhaseKey => (isPhase(v)
 export const PDF_MAX_BYTES = 20 * 1024 * 1024;
 export const PDF_MAX_PAGES = 60;
 
-/** What the AI reader sends back for each risk assessment in a PDF (nulls where the PDF doesn't say). */
+/** What the AI reader sends back for each risk assessment in a PDF. Blanks come back as "" (text), 0 (scores)
+ *  or "not stated" (who's affected), not null: the API allows at most 16 "or null" fields in one schema (14 Dec). */
+type Said = "yes" | "no" | "not stated" | boolean | null;
 export type AiRa = {
   pages: string | null; number: string | null; title: string | null; location: string | null; description: string | null;
-  affected: { employees: boolean | null; contractors: boolean | null; public: boolean | null; visitors: boolean | null; pregnant: boolean | null; young: boolean | null };
+  affected: { employees: Said; contractors: Said; public: Said; visitors: Said; pregnant: Said; young: Said };
   hazards: { hazard: string | null; effects: string | null; likelihood: number | null; severity: number | null; controls: string | null; furtherAction: string | null; revisedLikelihood: number | null; revisedSeverity: number | null }[];
   assessedName: string | null; assessedPosition: string | null; assessedDate: string | null;
 };
 export type AiAnswer = { isRiskAssessment: boolean; note: string | null; ras: AiRa[] };
+
+// The schema the AI reader answers in. Every field required and none "or null", to stay inside the API's
+// structured-output limits (16 union-type fields, 24 optional fields): blanks are "", 0 or "not stated".
+const obj = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+const text = (description?: string) => ({ type: "string", description: `${description ? description + "; " : ""}an empty string if the PDF doesn't say` });
+const said = (what: string) => ({ type: "string", enum: ["yes", "no", "not stated"], description: `whether the PDF says ${what} are affected` });
+const SCORE = "1 to 5, only if the PDF gives this score as a number on a 1–5 scale (or the matching word); otherwise 0. Never work it out from a combined risk factor or a different scale.";
+const score = (which: string) => ({ type: "integer", description: `${which}: ${SCORE}` });
+export const AI_SCHEMA = obj({
+  isRiskAssessment: { type: "boolean", description: "false if this PDF isn't a risk assessment (or RAMS) at all" },
+  note: text("anything the person checking should know, e.g. 'Scores use a 1–3 scale, so they're left blank' or 'Pages 5–6 are a method statement, not read'"),
+  ras: {
+    type: "array",
+    items: obj({
+      pages: text("the PDF page or pages this assessment is on, e.g. '3' or '3–4'"),
+      number: text("the assessment's own number as printed, e.g. '2.1' or '1A'"),
+      title: text("the activity or operation assessed, as printed"),
+      location: text(),
+      description: text("the description of the activity, as printed"),
+      affected: obj({ employees: said("employees or staff"), contractors: said("contractors"), public: said("members of the public"), visitors: said("visitors"), pregnant: said("pregnant women"), young: said("young people") }),
+      hazards: {
+        type: "array",
+        items: obj({
+          hazard: text(), effects: text("possible effects or harm"),
+          likelihood: score("likelihood before controls"), severity: score("severity before controls"),
+          controls: text("the control measures, one a line, worded as printed"),
+          furtherAction: text("further action required and its timescale, as printed"),
+          revisedLikelihood: score("likelihood after controls"), revisedSeverity: score("severity after controls"),
+        }),
+      },
+      assessedName: text("the name of whoever assessed or wrote it, as printed"),
+      assessedPosition: text(),
+      assessedDate: text("the date it was assessed or signed, as YYYY-MM-DD, only if printed"),
+    }),
+  },
+});
 
 /** The AI's answer as risk assessments for the check screen: only well-formed ones, blanks left blank. */
 export function fromAiAnswer(a: unknown): { ras: ImportedRa[]; note: string | null } {
@@ -139,7 +177,7 @@ export function fromAiAnswer(a: unknown): { ras: ImportedRa[]; note: string | nu
   for (const r of Array.isArray(o.ras) ? o.ras.slice(0, 120) : []) {
     if (!r || typeof r !== "object") continue;
     const affected: Record<string, boolean> = {};
-    for (const [k, v] of Object.entries(r.affected ?? {})) if (typeof v === "boolean") affected[k] = v;
+    for (const [k, v] of Object.entries(r.affected ?? {})) { const b = v === "yes" ? true : v === "no" ? false : v; if (typeof b === "boolean") affected[k] = b; }
     const date = typeof r.assessedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.assessedDate) ? `${r.assessedDate}T12:00:00.000Z` : null;
     const clean = cleanImported({
       source: r.pages ? `PDF page${/[-–,]/.test(r.pages) ? "s" : ""} ${r.pages}` : "PDF", number: r.number, title: r.title,

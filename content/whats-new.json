@@ -1,5 +1,12 @@
 [
  {
+  "key": "ra-pdf-import-fixed",
+  "shippedAt": "2026-12-17T15:00:00Z",
+  "area": "safety",
+  "title": "Reading PDF risk assessments works",
+  "summary": "Import Excel or PDF now reads a PDF risk assessment (a venue's, a supplier's or a fight director's) instead of stopping with an error. Check what it read against the PDF before you add it, as before."
+ },
+ {
   "key": "cpp-risk-library-controls",
   "shippedAt": "2026-12-17T14:00:00Z",
   "area": "safety",

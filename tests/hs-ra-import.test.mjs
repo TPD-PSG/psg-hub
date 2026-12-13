@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { BASE, run } from "./lib.mjs";
-import { PDF_MAX_PAGES, blankish, cleanImported, fromAiAnswer, guessPhase, importProblems, phasesFrom, refFromNumber, splitNumber } from "../lib/hsRaImportCore.ts";
+import { AI_SCHEMA, PDF_MAX_PAGES, blankish, cleanImported, fromAiAnswer, guessPhase, importProblems, phasesFrom, refFromNumber, splitNumber } from "../lib/hsRaImportCore.ts";
 import { readRaWorkbook } from "../lib/hsRaXlsx.ts";
 
 // Group H&S import (11 Dec 2026): risk assessments from PSG's Excel RAMS workbook, one sheet each, to the
@@ -96,6 +96,24 @@ export default () => run("hs-ra-import", async ({ db, users, login, results }) =
   ok(r1.affected.employees === true && r1.affected.public === false && !("contractors" in r1.affected), "who is affected only where the PDF says");
   ok(fromAiAnswer({ isRiskAssessment: false, note: null, ras: [{ title: "X", hazards: [{ hazard: "Y" }] }] }).ras.length === 0 && fromAiAnswer("rubbish").ras.length === 0, "not a risk assessment, nothing comes in");
   ok(PDF_MAX_PAGES === 60, "PDFs up to 60 pages");
+  // The API refuses a schema with more than 16 "or null" (union) fields or 24 optional ones (14 Dec: the live reader hit this)
+  const walk = (n, acc = { unions: 0, optional: 0 }) => {
+    if (!n || typeof n !== "object") return acc;
+    if (Array.isArray(n.type) || n.anyOf) acc.unions++;
+    if (n.properties) { acc.optional += Object.keys(n.properties).filter(k => !(n.required ?? []).includes(k)).length; for (const v of Object.values(n.properties)) walk(v, acc); }
+    if (n.items) walk(n.items, acc);
+    return acc;
+  };
+  const size = walk(AI_SCHEMA);
+  ok(size.unions <= 16 && size.optional <= 24, `the reader's schema stays inside the API limits (${size.unions} union, ${size.optional} optional)`);
+  const blanks = fromAiAnswer({ isRiskAssessment: true, note: "", ras: [{ pages: "", number: "", title: "ZZ RI Rigging", location: "", description: "",
+    affected: { employees: "yes", contractors: "no", public: "not stated", visitors: "not stated", pregnant: "not stated", young: "not stated" },
+    hazards: [{ hazard: "Falling objects", effects: "", likelihood: 0, severity: 4, controls: "Exclusion zone", furtherAction: "", revisedLikelihood: 0, revisedSeverity: 0 }],
+    assessedName: "", assessedPosition: "", assessedDate: "" }] });
+  const b1 = blanks.ras[0];
+  ok(blanks.note === null && b1.source === "PDF" && b1.location === null && b1.assessedAt === null && b1.hazards[0].effects === null, "empty text from the reader stays blank");
+  ok(b1.hazards[0].likelihood === null && b1.hazards[0].severity === 4 && b1.hazards[0].revisedSeverity === null, "a 0 score from the reader stays blank");
+  ok(b1.affected.employees === true && b1.affected.contractors === false && !("public" in b1.affected), "yes / no / not stated for who is affected");
 
   const made = { prod: null };
   let sv;

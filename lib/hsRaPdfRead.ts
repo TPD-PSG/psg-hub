@@ -3,8 +3,8 @@
 // The reader only takes what the PDF states: scores only on the 1–5 scale, blanks left blank. Nothing is
 // saved to the register, a show or the library until the person has checked it.
 import { prisma } from "./prisma";
-import { extractJson, nullable, objectSchema, pdfBlock } from "./claude";
-import { PDF_MAX_PAGES, fromAiAnswer, guessPhase, importProblems, type AiAnswer } from "./hsRaImportCore";
+import { extractJson, pdfBlock } from "./claude";
+import { AI_SCHEMA, PDF_MAX_PAGES, fromAiAnswer, guessPhase, importProblems, type AiAnswer } from "./hsRaImportCore";
 
 export const pdfReadOn = () => !!process.env.ANTHROPIC_API_KEY;
 
@@ -17,41 +17,10 @@ export async function pdfPages(buf: Buffer): Promise<number | null> {
   } catch { return null; }
 }
 
-const yn = (what: string) => nullable("boolean", `true if the PDF says ${what} are affected, false if it says they aren't, null if it doesn't say`);
-const SCORE = "1 to 5, only if the PDF gives this score as a number on a 1–5 scale (or the matching word); otherwise null. Never work it out from a combined risk factor or a different scale.";
-const SCHEMA = objectSchema({
-  isRiskAssessment: { type: "boolean", description: "false if this PDF isn't a risk assessment (or RAMS) at all" },
-  note: nullable("string", "anything the person checking should know, e.g. 'Scores use a 1–3 scale, so they're left blank' or 'Pages 5–6 are a method statement, not read'; null if nothing"),
-  ras: {
-    type: "array",
-    items: objectSchema({
-      pages: nullable("string", "the PDF page or pages this assessment is on, e.g. '3' or '3–4'"),
-      number: nullable("string", "the assessment's own number as printed, e.g. '2.1' or '1A'"),
-      title: nullable("string", "the activity or operation assessed, as printed"),
-      location: nullable("string"),
-      description: nullable("string", "the description of the activity, as printed"),
-      affected: objectSchema({ employees: yn("employees or staff"), contractors: yn("contractors"), public: yn("members of the public"), visitors: yn("visitors"), pregnant: yn("pregnant women"), young: yn("young people") }),
-      hazards: {
-        type: "array",
-        items: objectSchema({
-          hazard: nullable("string"), effects: nullable("string", "possible effects or harm"),
-          likelihood: nullable("integer", `likelihood before controls: ${SCORE}`), severity: nullable("integer", `severity before controls: ${SCORE}`),
-          controls: nullable("string", "the control measures, one a line, worded as printed"),
-          furtherAction: nullable("string", "further action required and its timescale, as printed"),
-          revisedLikelihood: nullable("integer", `likelihood after controls: ${SCORE}`), revisedSeverity: nullable("integer", `severity after controls: ${SCORE}`),
-        }),
-      },
-      assessedName: nullable("string", "the name of whoever assessed or wrote it, as printed"),
-      assessedPosition: nullable("string"),
-      assessedDate: nullable("string", "the date it was assessed or signed, as YYYY-MM-DD, only if printed"),
-    }),
-  },
-});
-
 const PROMPT = `This PDF holds one or more health and safety risk assessments (often a RAMS file for a theatre show). List each separate risk assessment in it, in order, with its hazards.
 
-Only give what the PDF clearly states. Never guess, fill in, improve or summarise: copy the wording as printed. Leave anything it doesn't state as null.
-- Scores: PSG uses likelihood × severity, each 1–5 (likelihood 1 very unlikely … 5 very likely; severity 1 insignificant … 5 catastrophic). Give a score only where the PDF prints it on that scale. If it uses another scale, a single combined score, or High/Medium/Low only, leave the scores null and say so in the note.
+Only give what the PDF clearly states. Never guess, fill in, improve or summarise: copy the wording as printed. Leave anything it doesn't state empty: an empty string for text, 0 for a score, "not stated" for who is affected.
+- Scores: PSG uses likelihood × severity, each 1–5 (likelihood 1 very unlikely … 5 very likely; severity 1 insignificant … 5 catastrophic). Give a score only where the PDF prints it on that scale. If it uses another scale, a single combined score, or High/Medium/Low only, leave the scores at 0 and say so in the note.
 - Control measures: one measure a line, as printed.
 - Signatures: give a name only if it's printed or typed, not for an empty "Assessed by" line or a placeholder such as "PM NAME".
 - Leave out pages that aren't risk assessments (cover pages, contents, method statements, maps) and mention them in the note.`;
@@ -63,7 +32,7 @@ export async function startPdfRead(userId: number, fileName: string, buf: Buffer
     try {
       const answer = await extractJson<AiAnswer>({
         feature: "hs-ra-pdf-import", model: "claude-sonnet-5-5", maxTokens: 32000,
-        content: [pdfBlock(buf.toString("base64")), { type: "text", text: PROMPT }], schema: SCHEMA,
+        content: [pdfBlock(buf.toString("base64")), { type: "text", text: PROMPT }], schema: AI_SCHEMA,
       });
       const { ras, note } = fromAiAnswer(answer);
       await prisma.hsImportRead.update({ where: { id: row.id }, data: { status: "done", result: JSON.stringify({ ras, note }) } });

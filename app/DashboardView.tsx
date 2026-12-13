@@ -6,7 +6,7 @@ import type { EntityOverviewRow, Visibility } from "@/lib/entityOverview";
 import type { SpaceTheme } from "@/lib/spaces";
 import { SpaceHomeBanners } from "@/components/SpaceLinks";
 import Link from "next/link";
-import { parsePerms, canAccess } from "@/lib/permissions";
+import { parsePerms, canAccess, canSeeApps } from "@/lib/permissions";
 import { fmtDay as fmtDate } from "@/lib/format";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -532,6 +532,16 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
               badge={overdueInvoices.filter(i => i.type === "purchase").length || undefined} />
             <CompactTile href="/finance?tab=expenses" icon="🗂️" title="Expenses"
               sub={(() => { const unpaid = expenses.filter(e => e.status !== "paid"); return unpaid.length > 0 ? `${unpaid.length} pending · ${fmt(unpaid.reduce((s, e) => s + e.netAmount + e.vatAmount, 0))}` : "Nothing pending"; })()} />
+          </div>
+        </>
+      )}
+
+      {/* Apps (13 Dec 2026): PSG's own software, admins and staff with the Apps tick */}
+      {canSeeApps(role, viewer.permissions) && (
+        <>
+          <SectionHeading title="Apps" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <CompactTile href="/apps" icon="📱" title="PSG Apps" sub="Support, requests and billing across x-over, Stage Door, Stagecycle and Nightrun" />
           </div>
         </>
       )}

@@ -41,6 +41,8 @@ const MODULES = [
   { key: "ask", label: "Ask the Hub" },
   { key: "roadmap", label: "Roadmap" },
   { key: "fun", label: "Fun Corner" },
+  // The Apps space (13 Dec 2026): never on by default, only when ticked here
+  { key: "apps", label: "Apps", note: "PSG's software: support, requests and billing across x-over, Stage Door, Stagecycle and Nightrun" },
 ];
 
 type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean };
@@ -538,6 +540,7 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                             <input type="checkbox" checked={perms.modules.includes(m.key)} onChange={() => toggleModule(m.key)} className="w-4 h-4 rounded" />
                             <span className="text-sm">{m.label}</span>
                           </label>
+                          {"note" in m && <div className="text-xs ml-7" style={{ color: "var(--psg-muted)" }}>{m.note}</div>}
                           {/* "View only" Finance (6 Dec 2026): sees it all and downloads, changes nothing */}
                           {m.key === "finance" && perms.modules.includes("finance") && (
                             <label className="flex items-start gap-3 cursor-pointer ml-7 mt-1.5">
@@ -717,7 +720,7 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                         <div className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: "var(--psg-muted)" }}>Module Access</div>
                         <div className="grid grid-cols-2 gap-1">
                           {MODULES.map((m) => (
-                            <label key={m.key} className="flex items-center gap-2 cursor-pointer py-1">
+                            <label key={m.key} className="flex items-center gap-2 cursor-pointer py-1" title={"note" in m ? m.note : undefined}>
                               <input type="checkbox" className="w-4 h-4 rounded" checked={invitePerms.modules.includes(m.key)}
                                 onChange={() => setInvitePerms(p => ({ ...p, modules: p.modules.includes(m.key) ? p.modules.filter(x => x !== m.key) : [...p.modules, m.key] }))} />
                               <span className="text-sm">{m.label}</span>

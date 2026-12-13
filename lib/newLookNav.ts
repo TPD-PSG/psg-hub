@@ -47,6 +47,9 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
     { key: "finance", label: "Finance", href: "/finance", icon: "PoundSterling", count: "finance", match: ["/finance"],
       subs: [{ label: "Sales invoices", href: "/finance", keywords: ["invoices"] }, { label: "Purchase invoices", href: "/finance?tab=purchase" }, { label: "Purchase orders", href: "/finance?tab=pos", keywords: ["po", "pos", "purchase order", "approve po"] }, { label: "Expenses", href: "/finance?tab=expenses", keywords: ["receipts", "claims"] }, { label: "Invoice to-do", href: "/finance?tab=todo" }, { label: "Emailed invoices", href: "/finance?tab=emailed", keywords: ["inbox", "supplier invoices", "finance@", "project.invoices", "workshop.invoices"] }, { label: "Money owed", href: "/finance?tab=owed", keywords: ["debtors", "aged debt", "overdue", "chase", "credit control"] }, { label: "Cash flow", href: "/finance?tab=cashflow", keywords: ["forecast", "bank balance", "cashflow"] }, { label: "Inter-company", href: "/finance?tab=intercompany", keywords: ["psg tws", "recharge", "intercompany", "contra", "shared staff", "rent"] }, { label: "Crew expenses", href: "/crew-expenses", keywords: ["mileage", "train", "receipts", "recharge", "expenses sheet"] }],
       show: (v, can) => can("finance") },
+    // Apps (13 Dec 2026): PSG's own software (x-over, Stage Door, Stagecycle, Nightrun); admins and staff with the Apps tick
+    { key: "apps", label: "Apps", href: "/apps", icon: "LayoutGrid", match: ["/apps"], keywords: ["psg apps", "x-over", "stage door", "stagecycle", "nightrun", "software", "subscriptions", "mrr", "app support"],
+      show: (v, can) => staff(v) && can("apps") },
   ] },
   { label: "Company", items: [
     // Storage (build plan, 9 Dec 2026): PSG's container yard and inside storage, its own section

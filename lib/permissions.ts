@@ -33,6 +33,15 @@ export function financeLevel(role: string | null | undefined, rawPerms: string |
 }
 export const FINANCE_VIEW_ONLY_MESSAGE = "You have view-only access to Finance: you can look and download, but not change anything";
 
+/** The Apps space (13 Dec 2026): PSG's own software (x-over, Stage Door, Stagecycle, Nightrun) at a glance.
+ *  Admins always; PSG staff only with the Apps tick in Admin → Users (never on by default); nobody else. */
+export function canSeeApps(role: string | null | undefined, rawPerms: string | null | undefined): boolean {
+  if (role === "admin") return true;
+  if (role !== "member" || !rawPerms) return false;
+  const modules = parsePerms(rawPerms)?.modules;
+  return Array.isArray(modules) && modules.includes("apps");
+}
+
 // Modules a client can access regardless of stored permissions
 const CLIENT_MODULES = new Set(["productions", "venues"]);
 // Modules a freelancer can access regardless of stored permissions

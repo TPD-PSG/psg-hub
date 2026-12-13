@@ -1,0 +1,194 @@
+// The Apps space (13 Dec 2026): PSG's own software at a glance. Each app (x-over, Stage Door, Stagecycle,
+// Nightrun) answers GET /api/integrations/psg-hub/overview with the shared contract below (v1; contract:
+// docs/APPS_FEED.md). This file is the plain part: the contract's types, checking a reply (it's untrusted),
+// merging the inboxes and adding up the money. No fetching, no React, so Finance can use it later too.
+// Money is integer pence GBP throughout. Browser-safe and importable by the tests (relative imports only).
+
+// ── The contract (copied exactly from the shared contract, v1) ────────────────────────────────────────────
+export type AppKey = "x-over" | "stage-door" | "stagecycle" | "nightrun";
+export type MonthMoney = { billedPence: number; paidPence: number; owedPence: number; failedPence: number }; // totals INCLUDING VAT (totalPence)
+export type InboxItem = {
+  id: string;                       // stable, unique within the app, e.g. "ticket-1042"
+  kind: "support" | "idea" | "request" | "signup" | "fault" | "suggestion";
+  title: string;                    // short, e.g. "#1042 Can't export the call sheet"
+  status: string;                   // human words, e.g. "Waiting for us", "New", "Pending approval"
+  from?: string;                    // customer/company name (no email addresses)
+  createdAt: string;
+  url: string;                      // absolute link to that item in the app's staff admin
+};
+export type Overview = {
+  version: 1;
+  app: AppKey;
+  generatedAt: string;
+  adminUrl: string;                 // absolute URL of the app's staff admin home
+  inbox: InboxItem[];               // things waiting for PSG staff, newest first, max 50
+  counts: { key: string; label: string; value: number; url?: string }[]; // 2–6 headline numbers
+  customers: { paying: number; trial: number; total: number; newThisMonth: number }; // excludes PSG's own org and DEMO accounts
+  money: {
+    recurringPence: number | null;  // monthly recurring revenue, ex VAT; null if the app can't work it out
+    thisMonth: MonthMoney;          // the current calendar month (UTC), by bill periodStart
+    months: (MonthMoney & { month: string })[]; // last 6 calendar months including this one, oldest first, "YYYY-MM"
+    note?: string;                  // one plain sentence on how it's calculated, if not obvious
+  };
+  extra?: { title: string; rows: { label: string; value: string }[] }[]; // optional app-specific panels
+};
+
+// ── The four apps ────────────────────────────────────────────────────────────────────────────────────────
+export type AppDef = { key: AppKey; name: string; colour: string; base: string; host: string; env: string };
+export const APPS: AppDef[] = [
+  { key: "x-over", name: "x-over", colour: "#E4572E", base: "https://www.x-over.app", host: "www.x-over.app", env: "XOVER" },
+  { key: "stage-door", name: "Stage Door", colour: "#FFB020", base: "https://stage-door.app", host: "stage-door.app", env: "STAGE_DOOR" },
+  { key: "stagecycle", name: "Stagecycle", colour: "#7FD1A3", base: "https://www.stagecycle.app", host: "www.stagecycle.app", env: "STAGECYCLE" },
+  { key: "nightrun", name: "Nightrun", colour: "#FF8A3D", base: "https://www.night-run.app", host: "www.night-run.app", env: "NIGHTRUN" },
+];
+export const FEED_PATH = "/api/integrations/psg-hub/overview";
+export const INBOX_KINDS: InboxItem["kind"][] = ["support", "idea", "request", "signup", "fault", "suggestion"];
+export const KIND_LABEL: Record<InboxItem["kind"], string> = { support: "Support", idea: "Idea", request: "Request", signup: "Sign-up", fault: "Fault", suggestion: "Suggestion" };
+
+/** The feed's address for an app: APPS_FEED_URL_<SUFFIX> (local testing) or the app's own site. */
+export function feedUrl(app: AppDef, env: Record<string, string | undefined>): string {
+  const override = env[`APPS_FEED_URL_${app.env}`]?.trim();
+  const base = override && /^https?:\/\/[^\s/]+/i.test(override) ? override : app.base;
+  return base.replace(/\/+$/, "") + FEED_PATH;
+}
+
+/** Why an app's feed didn't come back, in plain words for the card. */
+export function failReason(f: { status?: number; timedOut?: boolean; noToken?: boolean; badReply?: boolean }): string {
+  if (f.noToken) return "Token not set in the Hub";
+  if (f.timedOut) return "Timed out";
+  if (f.status) return `App returned ${f.status}`;
+  if (f.badReply) return "App sent a reply the Hub couldn't read";
+  return "Couldn't reach the app";
+}
+
+// ── Checking a reply (untrusted: only plain strings and finite numbers get through) ───────────────────────
+const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const text = (v: unknown, max = 200): string | null => {
+  if (typeof v !== "string") return null;
+  const s = v.replace(/\p{Cc}/gu, " ").trim();
+  return s ? (s.length > max ? `${s.slice(0, max - 1)}…` : s) : null;
+};
+const int = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 0);
+const isoDate = (v: unknown): string | null => (typeof v === "string" && v.length <= 40 && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
+
+/** A link from the app, kept only if it's https:// on that app's own host (www. or not). */
+export function safeAppUrl(v: unknown, app: AppDef): string | null {
+  if (typeof v !== "string" || v.length > 2000 || !v.startsWith("https://")) return null;
+  try {
+    const u = new URL(v);
+    const bare = (h: string) => h.toLowerCase().replace(/^www\./, "");
+    if (u.protocol !== "https:" || u.username || u.password || bare(u.hostname) !== bare(app.host)) return null;
+    return u.toString();
+  } catch { return null; }
+}
+
+function monthMoney(v: unknown): MonthMoney {
+  const m = obj(v) ?? {};
+  return { billedPence: int(m.billedPence), paidPence: int(m.paidPence), owedPence: int(m.owedPence), failedPence: int(m.failedPence) };
+}
+
+/** The app's reply as the contract says, or null if it isn't one. Bad rows are dropped, not trusted. */
+export function parseOverview(raw: unknown, app: AppDef): Overview | null {
+  const o = obj(raw);
+  if (!o || o.version !== 1 || o.app !== app.key) return null;
+  const money = obj(o.money) ?? {};
+  const cust = obj(o.customers) ?? {};
+  const inbox: InboxItem[] = [];
+  const seen = new Set<string>();
+  for (const r of Array.isArray(o.inbox) ? o.inbox.slice(0, 50) : []) {
+    const i = obj(r);
+    const id = text(i?.id, 100), title = text(i?.title), createdAt = isoDate(i?.createdAt), url = safeAppUrl(i?.url, app);
+    const kind = INBOX_KINDS.find(k => k === i?.kind);
+    if (!i || !id || !title || !createdAt || !kind || seen.has(id)) continue;
+    seen.add(id);
+    inbox.push({ id, kind, title, status: text(i.status, 60) ?? "", ...(text(i.from, 120) ? { from: text(i.from, 120)! } : {}), createdAt, url: url ?? "" });
+  }
+  const counts = (Array.isArray(o.counts) ? o.counts : []).slice(0, 6).flatMap(r => {
+    const c = obj(r);
+    const key = text(c?.key, 60), label = text(c?.label, 60);
+    if (!c || !key || !label || typeof c.value !== "number" || !Number.isFinite(c.value)) return [];
+    const url = safeAppUrl(c.url, app);
+    return [{ key, label, value: Math.round(c.value), ...(url ? { url } : {}) }];
+  });
+  const months = (Array.isArray(money.months) ? money.months : []).slice(-6).flatMap(r => {
+    const m = obj(r);
+    const month = typeof m?.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m.month) ? m.month : null;
+    return month ? [{ month, ...monthMoney(m) }] : [];
+  });
+  const extra = (Array.isArray(o.extra) ? o.extra : []).slice(0, 6).flatMap(r => {
+    const e = obj(r);
+    const title = text(e?.title, 80);
+    const rows = (Array.isArray(e?.rows) ? e.rows : []).slice(0, 20).flatMap(x => {
+      const row = obj(x);
+      const label = text(row?.label, 80), value = text(row?.value, 120);
+      return label && value !== null ? [{ label, value }] : [];
+    });
+    return title && rows.length ? [{ title, rows }] : [];
+  });
+  const note = text(money.note, 300);
+  return {
+    version: 1,
+    app: app.key,
+    generatedAt: isoDate(o.generatedAt) ?? new Date(0).toISOString(),
+    adminUrl: safeAppUrl(o.adminUrl, app) ?? "",
+    inbox,
+    counts,
+    customers: { paying: int(cust.paying), trial: int(cust.trial), total: int(cust.total), newThisMonth: int(cust.newThisMonth) },
+    money: {
+      recurringPence: typeof money.recurringPence === "number" && Number.isFinite(money.recurringPence) ? Math.round(money.recurringPence) : null,
+      thisMonth: monthMoney(money.thisMonth),
+      months,
+      ...(note ? { note } : {}),
+    },
+    ...(extra.length ? { extra } : {}),
+  };
+}
+
+// ── All the apps together ────────────────────────────────────────────────────────────────────────────────
+/** One app's result: its overview, or why it isn't connected. */
+export type AppResult = { key: AppKey; name: string; colour: string; fetchedAt: string } & ({ ok: true; data: Overview } | { ok: false; reason: string });
+export type MergedInboxItem = InboxItem & { app: AppKey; appName: string; colour: string };
+export type AppsTotals = { recurringPence: number; recurringPartial: boolean; paying: number; trial: number; waiting: number; connected: number };
+export type AppsOverview = { generatedAt: string; apps: AppResult[]; inbox: MergedInboxItem[]; totals: AppsTotals };
+
+/** Every connected app's inbox as one list, newest first. */
+export function mergeInbox(results: AppResult[]): MergedInboxItem[] {
+  return results
+    .flatMap(r => (r.ok ? r.data.inbox.map(i => ({ ...i, app: r.key, appName: r.name, colour: r.colour })) : []))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.app.localeCompare(b.app));
+}
+
+/** The top tiles: recurring revenue (partial if an app couldn't say), paying customers, trials, items waiting. */
+export function appsTotals(results: AppResult[]): AppsTotals {
+  const ok = results.flatMap(r => (r.ok ? [r.data] : []));
+  return {
+    recurringPence: ok.reduce((s, d) => s + (d.money.recurringPence ?? 0), 0),
+    recurringPartial: ok.length < results.length || ok.some(d => d.money.recurringPence === null),
+    paying: ok.reduce((s, d) => s + d.customers.paying, 0),
+    trial: ok.reduce((s, d) => s + d.customers.trial, 0),
+    waiting: ok.reduce((s, d) => s + d.inbox.length, 0),
+    connected: ok.length,
+  };
+}
+
+export function combine(results: AppResult[], now = new Date()): AppsOverview {
+  return { generatedAt: now.toISOString(), apps: results, inbox: mergeInbox(results), totals: appsTotals(results) };
+}
+
+/** Bar heights (0–100) for the billed vs paid chart, against the app's biggest month. */
+export function barScale(months: (MonthMoney & { month: string })[]): { month: string; billed: number; paid: number }[] {
+  const top = Math.max(0, ...months.flatMap(m => [m.billedPence, m.paidPence]));
+  const pc = (n: number) => (top > 0 && n > 0 ? Math.max(2, Math.round((n / top) * 100)) : 0);
+  return months.map(m => ({ month: m.month, billed: pc(m.billedPence), paid: pc(m.paidPence) }));
+}
+
+/** "just now", "5 minutes ago", "3 hours ago", "yesterday", "2 days ago". */
+export function ageText(iso: string, now: Date): string {
+  const mins = Math.floor((now.getTime() - Date.parse(iso)) / 60_000);
+  if (!Number.isFinite(mins) || mins < 1) return "just now";
+  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}

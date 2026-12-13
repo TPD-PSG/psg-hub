@@ -22,7 +22,7 @@ import { useDialogFocus } from "@/components/useDialogFocus";
 import { DEFAULT_HIDDEN_SECTIONS, parsePerms } from "@/lib/permissions";
 
 
-const ICONS: Record<string, LucideIcon> = { FileText, Home, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer, HardHat, Container, ShieldCheck, UserPlus, Stamp };
+const ICONS: Record<string, LucideIcon> = { FileText, Home, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer, HardHat, Container, ShieldCheck, UserPlus, Stamp, LayoutGrid };
 type Counts = { tasks: number | null; productions: number | null; deals: number | null; finance: number | null; crew?: number | null };
 type Hit = { type: string; label: string; line?: string | null; href: string };
 export type ShellSpace = { slug: string; name: string };

@@ -44,6 +44,8 @@ const RULES: Rule[] = [
   // Storage (9 Dec 2026): the container yard and inside spaces, PSG staff with Storage (the routes let only admins change the map)
   { prefixes: ["/api/storage"], write: ["storage"], staff: true },
   { prefixes: ["/api/fun"], write: ["fun"] },
+  // Apps (13 Dec 2026): PSG's own software at a glance, staff with the Apps tick (the routes re-check from the database)
+  { prefixes: ["/api/apps"], write: ["apps"], staff: true },
   // Ask Me Anything: the policy documents and the paid Q&A (clients don't have this module)
   { prefixes: ["/api/knowledge-docs"], write: ["ask"] },
   { prefixes: ["/api/tasks", "/api/task-lists"], write: ["tasks", "productions"] },

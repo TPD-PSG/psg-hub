@@ -15,15 +15,18 @@ export default async () => {
   ok(!canSeeApps("member", null) && !parsePerms(null).modules.includes("apps"), "never on by default (nothing saved = no Apps)");
   ok(!canSeeApps("client", tick) && !canSeeApps("freelancer", tick) && !canSeeApps("crew", tick) && !canSeeApps(undefined, tick), "clients, freelancers and crew never, even ticked");
   ok(!canSeeApps("member", "not json") && !canSeeApps("member", "null") && !canSeeApps("member", "{}"), "broken permissions mean no Apps");
+  // PSG Apps is its own space (13 Dec 2026): not in the Money group, but search still finds /apps for those who can see it
   const keys = v => nav.navFor(v).flatMap(g => g.items.map(i => i.key));
-  ok(keys({ role: "admin" }).includes("apps") && keys({ role: "member", permissions: tick }).includes("apps"), "Apps is in the menu for admins and ticked staff");
-  ok(!keys({ role: "member", permissions: noTick }).includes("apps") && !keys({ role: "freelancer", permissions: tick }).includes("apps") && !keys({ role: "client", permissions: tick }).includes("apps"), "…and hidden from everyone else");
-  ok(nav.navFor({ role: "admin" }).find(g => g.label === "Money")?.items.map(i => i.key).join() === "finance,apps", "it sits under Money, after Finance");
+  ok(!keys({ role: "admin" }).includes("apps") && nav.navFor({ role: "admin" }).find(g => g.label === "Money")?.items.map(i => i.key).join() === "finance", "Apps is no longer in the Money group");
+  const found = v => nav.navPages(nav.navFor(v), nav.searchExtras(v)).filter(p => p.href === "/apps" && p.words.includes("stagecycle")).length === 1;
+  ok(found({ role: "admin" }) && found({ role: "member", permissions: tick }), "search finds PSG Apps (/apps) for admins and ticked staff");
+  ok(!found({ role: "member", permissions: noTick }) && !found({ role: "freelancer", permissions: tick }) && !found({ role: "client", permissions: tick }), "…and not for anyone else");
 
   // ── Where each app is asked ──
   const xo = C.APPS.find(a => a.key === "x-over"), nr = C.APPS.find(a => a.key === "nightrun");
   ok(C.APPS.map(a => a.key).join() === "x-over,stage-door,stagecycle,nightrun", "four apps");
   ok(C.feedUrl(xo, {}) === "https://www.x-over.app/api/integrations/psg-hub/overview", "x-over's own address by default");
+  ok(C.APPS.find(a => a.key === "stage-door").base === "https://www.stage-door.app", "Stage Door at www. (the bare domain redirects, and the Hub never follows redirects)");
   ok(C.feedUrl(xo, { APPS_FEED_URL_XOVER: "http://localhost:3005/" }) === "http://localhost:3005/api/integrations/psg-hub/overview", "APPS_FEED_URL_XOVER overrides it for local testing");
   ok(C.feedUrl(xo, { APPS_FEED_URL_XOVER: "javascript:alert(1)" }).startsWith("https://www.x-over.app/"), "a junk override is ignored");
   ok(C.APPS.map(a => `APPS_FEED_TOKEN_${a.env}`).join() === "APPS_FEED_TOKEN_XOVER,APPS_FEED_TOKEN_STAGE_DOOR,APPS_FEED_TOKEN_STAGECYCLE,APPS_FEED_TOKEN_NIGHTRUN", "token env names");

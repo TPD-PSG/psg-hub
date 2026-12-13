@@ -16,6 +16,12 @@ export type InboxItem = {
   createdAt: string;
   url: string;                      // absolute link to that item in the app's staff admin
 };
+// Wave 2 (additive, still version 1): FAILED bills, newest first, max 20, last 60 days
+export type FailedBill = { id: string; account: string; accountId: string; period: string; totalPence: number; failedAt: string; url: string };
+// Wave 2: GET health, with the read-only feed token
+export type Health = { ok: boolean; app: string; version?: string; startedAt: string; db: { ok: boolean; ms: number }; checks?: { label: string; ok: boolean; detail?: string }[]; errors24h?: number | null };
+export const HEALTH_PATH = "/api/integrations/psg-hub/health";
+
 export type Overview = {
   version: 1;
   app: AppKey;
@@ -31,6 +37,7 @@ export type Overview = {
     note?: string;                  // one plain sentence on how it's calculated, if not obvious
   };
   extra?: { title: string; rows: { label: string; value: string }[] }[]; // optional app-specific panels
+  failedBills?: FailedBill[];       // wave 2, optional: an app that hasn't added it yet sends none
 };
 
 // ── The four apps ────────────────────────────────────────────────────────────────────────────────────────
@@ -131,6 +138,7 @@ export function parseOverview(raw: unknown, app: AppDef): Overview | null {
     return title && rows.length ? [{ title, rows }] : [];
   });
   const note = text(money.note, 300);
+  const failedBills = parseFailedBills(o.failedBills, app);
   return {
     version: 1,
     app: app.key,
@@ -146,7 +154,55 @@ export function parseOverview(raw: unknown, app: AppDef): Overview | null {
       ...(note ? { note } : {}),
     },
     ...(extra.length ? { extra } : {}),
+    ...(failedBills.length ? { failedBills } : {}),
   };
+}
+
+/** The feed's failed bills: only well-formed rows, newest first, max 20; links only to the app's own site. */
+export function parseFailedBills(raw: unknown, app: AppDef): FailedBill[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw.slice(0, 20) : []).flatMap(r => {
+    const b = obj(r);
+    const id = text(b?.id, 100), account = text(b?.account, 120), failedAt = isoDate(b?.failedAt);
+    if (!b || !id || !account || !failedAt || typeof b.totalPence !== "number" || !Number.isFinite(b.totalPence) || seen.has(id)) return [];
+    seen.add(id);
+    return [{ id, account, accountId: text(b.accountId, 100) ?? "", period: text(b.period, 40) ?? "", totalPence: Math.round(b.totalPence), failedAt, url: safeAppUrl(b.url, app) ?? "" }];
+  }).sort((a, b) => Date.parse(b.failedAt) - Date.parse(a.failedAt));
+}
+
+/** An app's health reply, or null if it isn't one. */
+export function parseHealth(raw: unknown, app: AppDef): Health | null {
+  const o = obj(raw);
+  if (!o || typeof o.ok !== "boolean") return null;
+  if (o.app !== undefined && o.app !== app.key) return null;
+  const db = obj(o.db) ?? {};
+  const checks = (Array.isArray(o.checks) ? o.checks.slice(0, 12) : []).flatMap(r => {
+    const c = obj(r);
+    const label = text(c?.label, 80);
+    if (!c || !label || typeof c.ok !== "boolean") return [];
+    const detail = text(c.detail, 200);
+    return [{ label, ok: c.ok, ...(detail ? { detail } : {}) }];
+  });
+  const version = text(o.version, 60);
+  return {
+    ok: o.ok, app: app.key,
+    ...(version ? { version } : {}),
+    startedAt: isoDate(o.startedAt) ?? "",
+    db: { ok: db.ok === true, ms: typeof db.ms === "number" && Number.isFinite(db.ms) ? Math.max(0, Math.round(db.ms)) : 0 },
+    ...(checks.length ? { checks } : {}),
+    ...(typeof o.errors24h === "number" && Number.isFinite(o.errors24h) ? { errors24h: Math.max(0, Math.round(o.errors24h)) } : {}),
+  };
+}
+
+/** One app's health, or why it couldn't say. */
+export type HealthResult = { key: AppKey; name: string; colour: string; checkedAt: string } & ({ ok: true; data: Health } | { ok: false; reason: string });
+
+/** Every app's failed bills as one list, newest first. */
+export type MergedFailedBill = FailedBill & { app: AppKey; appName: string; colour: string };
+export function mergeFailedBills(results: AppResult[]): MergedFailedBill[] {
+  return results
+    .flatMap(r => (r.ok ? (r.data.failedBills ?? []).map(b => ({ ...b, app: r.key, appName: r.name, colour: r.colour })) : []))
+    .sort((a, b) => Date.parse(b.failedAt) - Date.parse(a.failedAt) || a.app.localeCompare(b.app));
 }
 
 // ── All the apps together ────────────────────────────────────────────────────────────────────────────────
@@ -154,7 +210,7 @@ export function parseOverview(raw: unknown, app: AppDef): Overview | null {
 export type AppResult = { key: AppKey; name: string; colour: string; fetchedAt: string } & ({ ok: true; data: Overview } | { ok: false; reason: string });
 export type MergedInboxItem = InboxItem & { app: AppKey; appName: string; colour: string };
 export type AppsTotals = { recurringPence: number; recurringPartial: boolean; paying: number; trial: number; waiting: number; connected: number };
-export type AppsOverview = { generatedAt: string; apps: AppResult[]; inbox: MergedInboxItem[]; totals: AppsTotals };
+export type AppsOverview = { generatedAt: string; apps: AppResult[]; inbox: MergedInboxItem[]; failedBills: MergedFailedBill[]; totals: AppsTotals };
 
 /** Every connected app's inbox as one list, newest first. */
 export function mergeInbox(results: AppResult[]): MergedInboxItem[] {
@@ -177,7 +233,7 @@ export function appsTotals(results: AppResult[]): AppsTotals {
 }
 
 export function combine(results: AppResult[], now = new Date()): AppsOverview {
-  return { generatedAt: now.toISOString(), apps: results, inbox: mergeInbox(results), totals: appsTotals(results) };
+  return { generatedAt: now.toISOString(), apps: results, inbox: mergeInbox(results), failedBills: mergeFailedBills(results), totals: appsTotals(results) };
 }
 
 /** Bar heights (0–100) for the billed vs paid chart, against the app's biggest month. */

@@ -5,8 +5,9 @@
 // financeViewOnly (6 Dec 2026): with the Finance section, sees all of Finance and can download, but changes nothing.
 // projections / seeSalaries (12 Dec 2026): Finance › Projections is for admins and Finance staff with the
 // Projections tick; pay in its staff plan only for admins and those with See salaries too.
-// appsCreate (13 Dec 2026): with the Apps section, can also create customer accounts in PSG's apps.
-export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsCreate?: boolean };
+// appsManage (13 Dec 2026): with the Apps section, can act in PSG's apps (create accounts, reply, approve, account
+// actions). appsSupportSignIn: can sign in to a customer's account to help, when the customer allows it.
+export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean };
 
 /** How much of Finance › Projections this login has: "edit", "view" (Finance view only) or null. */
 export function projectionsLevel(role: string | null | undefined, rawPerms: string | null | undefined): "edit" | "view" | null {
@@ -43,12 +44,20 @@ export function canSeeApps(role: string | null | undefined, rawPerms: string | n
   return Array.isArray(modules) && modules.includes("apps");
 }
 
-/** Creating demo, trial and standard customer accounts in PSG's apps from the Apps space (13 Dec 2026).
- *  Admins always; PSG staff only with the Apps tick AND "Can create accounts in the apps"; nobody else. */
-export function canCreateAppAccounts(role: string | null | undefined, rawPerms: string | null | undefined): boolean {
+/** Acting in PSG's apps from the Apps space (13 Dec 2026): creating accounts, replying, approving, account actions.
+ *  Admins always; PSG staff only with the Apps tick AND "Can act in the apps"; nobody else. */
+export function canManageApps(role: string | null | undefined, rawPerms: string | null | undefined): boolean {
   if (role === "admin") return true;
   if (!canSeeApps(role, rawPerms)) return false;
-  return parsePerms(rawPerms)?.appsCreate === true;
+  return parsePerms(rawPerms)?.appsManage === true;
+}
+
+/** Signing in to a customer's account to help (only when the customer allows it in the app).
+ *  Admins always; PSG staff only with the Apps tick AND "Can sign in to customer accounts"; nobody else. */
+export function canSupportSignIn(role: string | null | undefined, rawPerms: string | null | undefined): boolean {
+  if (role === "admin") return true;
+  if (!canSeeApps(role, rawPerms)) return false;
+  return parsePerms(rawPerms)?.appsSupportSignIn === true;
 }
 
 // Modules a client can access regardless of stored permissions

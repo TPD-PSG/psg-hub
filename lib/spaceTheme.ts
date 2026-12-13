@@ -59,4 +59,8 @@ export function psgSpaceTokens(): Record<string, string> {
 }
 
 /** The tokens for a space: PSG's own look for a rentals space, else the company's colour. */
-export const tokensForSpace = (space: { kind?: string; color: string | null }) => (space.kind === "rentals" ? psgSpaceTokens() : spaceTokens(space.color));
+export const tokensForSpace = (space: { kind?: string; color: string | null }) =>
+  space.kind === "rentals" ? psgSpaceTokens()
+  // An Apps space (13 Dec 2026): PSG's own navy look, with the company's colour (if set) as the accent rule
+  : space.kind === "apps" ? { ...psgSpaceTokens(), ...(space.color && /^#[0-9a-f]{6}$/i.test(space.color) ? { "--tws-accent": space.color.toLowerCase() } : {}) }
+  : spaceTokens(space.color);

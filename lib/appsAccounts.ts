@@ -2,10 +2,8 @@
 // asks it to create an account, with that app's admin token (APPS_ADMIN_TOKEN_*, never the read-only feed's).
 // Says who may do it (read fresh from the database) and logs every attempt (AppAccountLog). The plain rules
 // are in lib/appsAccountsCore.ts. Contract: docs/APPS_FEED.md
-import { NextResponse } from "next/server";
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { canCreateAppAccounts } from "@/lib/permissions";
+import { requireApps } from "@/lib/appsFeed";
 import { APPS, appBase, type AppDef } from "@/lib/appsFeedCore";
 import {
   ACCOUNTS_PATH, OPTIONS_PATH, adminTokenEnv, parseCreateReply, parseOptions, requestedByOf,
@@ -83,16 +81,5 @@ export async function logAttempt(e: { app: AppDef; type: string; companyName: st
   }
 }
 
-/** May the signed-in person create accounts in the apps? Read fresh from the database on every request. */
-export async function requireAppsCreator(): Promise<{ id: number; name: string | null; email: string | null } | { error: NextResponse }> {
-  const session = await auth();
-  if (!session?.user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  const id = Number(session.user.id);
-  const u = Number.isInteger(id) && id > 0
-    ? await prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, role: true, permissions: true, deactivatedAt: true } })
-    : null;
-  if (!u || u.deactivatedAt || !canCreateAppAccounts(u.role, u.permissions)) {
-    return { error: NextResponse.json({ error: "Creating accounts in the apps needs the tick in Admin › Users" }, { status: 403 }) };
-  }
-  return { id: u.id, name: u.name, email: u.email };
-}
+/** May the signed-in person create accounts in the apps? (Can act in the apps; read fresh from the database) */
+export const requireAppsCreator = () => requireApps("manage");

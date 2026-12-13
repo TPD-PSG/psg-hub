@@ -63,7 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <TermsGate pending={terms ? { version: terms.version, title: terms.title, updated: agreedBefore, body: <TermsText body={terms.body} /> } : null}>
           <MobileSidebarProvider>
             {/* Top bar, sidebar and page (a company space draws its own) */}
-            <AppChrome newLook={newLook} spaces={spaces.map(x => ({ slug: x.slug, name: x.name }))} header={
+            <AppChrome newLook={newLook} spaces={spaces.map(x => ({ slug: x.slug, name: x.name, kind: x.kind }))} header={
               <header style={{ backgroundColor: barColor }} className="h-14 flex items-center px-4 gap-3 shadow-lg shrink-0 sticky top-0 z-40">
                 <MobileMenuButton />
                 <Link href="/" className="flex items-center shrink-0 gap-2">

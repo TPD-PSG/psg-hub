@@ -973,7 +973,7 @@ model Entity {
   machines            Machine[]
   disciplines         WorkshopDiscipline[]
   complianceItems     ComplianceItem[]
-  spaceKind           String               @default("workshop") // workshop (TWS) | rentals (PSG Rentals & Crew): which tools its space shows
+  spaceKind           String               @default("workshop") // workshop (TWS) | rentals (PSG Rentals & Crew) | apps (PSG's software, 13 Dec 2026; only for people with the Apps tick): which tools its space shows
   rentalProducts      RentalProduct[]
   rentalSites         RentalSite[]
   rentalCounts        RentalCount[]
@@ -8542,4 +8542,27 @@ model AppAccountLog {
 
   @@index([at])
   @@index([app, at])
+}
+
+// Every action PSG staff take in an app from the Apps space (13 Dec 2026, wave 2): replies, approvals, account
+// actions and support sign-ins, with what the app said. Kept even when it failed. byId has no relation so the log
+// outlives the user it names. New accounts are in AppAccountLog.
+model AppActionLog {
+  id        Int      @id @default(autoincrement())
+  app       String // AppKey
+  action    String // the app's action key, or "support-session"
+  target    String // item id ("ticket-1042") or "account-<id>"
+  text      String? // what was typed (a reply, a reason), cut to 4000
+  values    String? // JSON of the action's field values
+  ok        Boolean
+  status    Int? // the app's HTTP status; null when the Hub refused it first or the app didn't answer
+  message   String? // the app's message on success
+  error     String?
+  requestId String
+  byId      Int?
+  byName    String
+  at        DateTime @default(now())
+
+  @@index([at])
+  @@index([app, target])
 }

@@ -11,17 +11,21 @@ import NotificationBell from "@/components/NotificationBell";
 import HelpLink from "@/components/HelpLink";
 import UserNav from "@/components/UserNav";
 import type { SpaceTheme } from "@/lib/spaces";
+import { appsSpaceNav } from "@/lib/appsSpaceNav";
+import { APPS } from "@/lib/appsFeedCore";
 
 const capsFont = "var(--tws-caps-font), var(--tws-font), sans-serif";
 
 // staff = PSG staff (admin or member). Anyone else in the space (freelancers) gets My work and the
 // shared pages only (freelancer logins, 27 Nov 2026).
-export default function SpaceShell({ space, staff = true, children }: { space: SpaceTheme; staff?: boolean; children: React.ReactNode }) {
+// appsManage: in an Apps space, may this person act in the apps (shows New account in the menu)
+export default function SpaceShell({ space, staff = true, appsManage = false, children }: { space: SpaceTheme; staff?: boolean; appsManage?: boolean; children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const [menu, setMenu] = useState(false);
   const base = `/spaces/${space.slug}`;
   // A rentals space (PSG Rentals & Crew) shows rental kit and hires instead of the workshop's tools
-  const own = staff && space.kind === "rentals" ? [
+  // An Apps space (13 Dec 2026): PSG's software, its own pages (only people with the Apps tick get this far)
+  const own = space.kind === "apps" ? appsSpaceNav(base, appsManage) : staff && space.kind === "rentals" ? [
     { href: base, label: "Home" },
     { href: `${base}/hires`, label: "Hires" },
     { href: `${base}/availability`, label: "Availability" },
@@ -132,7 +136,7 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
             {[0, 1, 2].map(i => <span key={i} className="w-5 h-0.5" style={{ background: "var(--tws-nav-ink)" }} />)}
           </button>
           <Link href={base} className="flex items-center gap-3.5 min-w-0 no-underline">
-            {space.kind === "rentals" ? (
+            {space.kind === "rentals" || space.kind === "apps" ? (
               // Part of PSG itself: the PSG logo, as on the rest of the Hub
               <span className="bg-white px-2 py-1 flex shrink-0"><Image src="/psg-logo.png" alt="Production Solutions Group" width={56} height={36} className="object-contain" /></span>
             ) : space.logoUrl ? (
@@ -155,6 +159,8 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
           <UserNav />
         </div>
       </header>
+      {/* An Apps space: the four apps' colours under the bar */}
+      {space.kind === "apps" && <div className="flex h-1 shrink-0" aria-hidden>{APPS.map(a => <span key={a.key} className="flex-1" style={{ background: a.colour }} />)}</div>}
 
       <div className="flex flex-1 min-h-0">
         <aside className={`${pathname === `${base}/tablet` ? "hidden" : "hidden md:block"} w-[240px] shrink-0`} style={{ background: "var(--tws-night)" }}>
@@ -166,7 +172,7 @@ export default function SpaceShell({ space, staff = true, children }: { space: S
             <button type="button" aria-label="Close menu" className="flex-1" style={{ background: "rgba(0,0,0,0.5)" }} onClick={() => setMenu(false)} />
           </div>
         )}
-        <main className="flex-1 min-w-0 flex flex-col">{space.kind !== "rentals" && <LessonBanner slug={space.slug} />}{children}</main>
+        <main className="flex-1 min-w-0 flex flex-col">{space.kind !== "rentals" && space.kind !== "apps" && <LessonBanner slug={space.slug} />}{children}</main>
       </div>
     </div>
   );

@@ -6,11 +6,31 @@ the Hub. Read-only both ways. Hub side: `lib/appsFeed.ts` (fetching, 60-second c
 `lib/appsFeedCore.ts` (the contract's types, checking replies, merging, totals; plain, so Finance can use it later).
 Tests: `tests/apps-space.test.mjs`.
 
+## Setting up the space
+
+PSG Apps is its own space (like PSG Rentals & Crew and The Workshop Stoke), listed under **Spaces** in the sidebar.
+Switch it on in **Admin › Hub settings**: pick a company → **Space** → **Switch the space on** → kind **Apps**. It
+lives at `/spaces/<slug>` with its own menu (Home, Inbox, Customers, Failed payments, Health, Revenue, New account,
+Summary emails; `lib/appsSpaceNav.ts`) and PSG's navy look with the company's colour as the accent. `/apps` takes
+you to the first Apps space; with none switched on, admins see how to switch one on. Search ("apps", "stagecycle"…)
+still finds `/apps`. The space's pages are under `app/spaces/[slug]/` (home) and `app/spaces/[slug]/apps/*`.
+
 ## Who sees it
 
 Admins always. PSG staff (`member`) only with **Apps** ticked in Admin › Users › (edit a user) › Module Access.
-Never on by default; clients, freelancers and crew never. `canSeeApps(role, permissions)` in `lib/permissions.ts`;
-the page and `GET /api/apps/overview` re-read the role and permissions from the database on every request.
+Never on by default; clients, freelancers and crew never. `canSeeApps(role, permissions)` in `lib/permissions.ts`.
+An Apps space is shown (sidebar, home cards, `spacesFor`, `canSeeSpace`) only to people who can see Apps, on top of
+the usual space rules (company limits). Every page and `/api/apps/*` route re-reads the role and permissions from the
+database on every request.
+
+Two sub-ticks under Apps (shown once Apps is ticked; unticking Apps clears them):
+
+- **Can act in the apps** (`appsManage`, `canManageApps`): create accounts, reply to support, approve and decline,
+  account actions (extend trial, suspend, change plan, resend invite).
+- **Can sign in to customer accounts when they allow it** (`appsSupportSignIn`, `canSupportSignIn`): "Sign in to
+  help" on a customer's account, only while the customer has switched on "Let PSG support sign in" in the app.
+
+Admins have both.
 
 ## Setup (Hub environment variables)
 
@@ -44,8 +64,8 @@ used only if they are `https://` on that app's own host.
 
 ## New account (create customer accounts in the apps)
 
-Each app card has **New account** for admins and PSG staff with **Apps** and its sub-tick **Can create accounts
-in the apps** (`appsCreate` in the user's permissions; `canCreateAppAccounts` in `lib/permissions.ts`). The form is
+Each app card (and the space's New account page) has **New account** for admins and PSG staff with **Can act in
+the apps**. The form is
 built from the app's own options; the app creates the account with its own staff logic (welcome email, rules,
 billing). Hub side: `lib/appsAccountsCore.ts` (contract types, checking the form and the app's replies; plain) and
 `lib/appsAccounts.ts` (calls, who may, logging). Routes: `GET /api/apps/{key}/options`,
@@ -76,3 +96,36 @@ A separate secret from the feed: each Hub variable is the same value as that app
 | `APPS_ADMIN_TOKEN_NIGHTRUN` | Nightrun | `PSG_HUB_ADMIN_TOKEN` |
 
 The `APPS_FEED_URL_*` overrides apply here too. Without a token the form says so and isn't shown.
+
+## Acting in the apps (wave 2)
+
+Hub side: `lib/appsActionsCore.ts` (contract types, checking replies and actions; plain) and `lib/appsActions.ts`
+(calls and logging). All with the admin token, 10 seconds, no cache, no redirects; replies untrusted; `requestedBy`
+from the database; the browser's `requestId` is the same for a repeat of the same request (idempotent).
+
+| Hub route | Who | App endpoint |
+| --- | --- | --- |
+| `GET /api/apps/{key}/items/{id}` | Apps | `GET items/{id}` (body, thread, actions; actions only shown to Can act) |
+| `POST /api/apps/{key}/actions` | Can act | `POST actions` (checked against the item's or account's actions first) |
+| `GET /api/apps/lookup?q=` | Apps | `GET lookup?q=` on all four apps at once; same email/company across apps grouped |
+| `GET /api/apps/{key}/accounts/{id}` | Apps | `GET accounts/{id}` |
+| `POST /api/apps/{key}/support-session` | Can sign in | `POST support-session` (reason required; only if `supportAccess.allowed`; link used only if on the app's own host, opened in a new tab) |
+| `GET /api/apps/health` | Apps | `GET health` with the **feed** token, kept 60 s |
+
+Every action and support sign-in is recorded in the `AppActionLog` table (who, app, action, target, text, values,
+ok/error, the app's status and message), including ones the Hub refused before sending.
+
+**Failed payments**: the feed's optional `failedBills` show on Home and the Failed payments page. Every five minutes
+(`instrumentation.ts`, live server only) the Hub notifies every Apps viewer of each new failed bill (notification kind
+`app_failed_payment`, "PSG Apps"; Hub and email by default, each person's choice in My notifications › Settings).
+What was already notified is kept in the `Setting` row `apps.failedBillsNotified`; the first time an app is read
+connected its existing bills are only remembered.
+
+**Summary emails**: daily (weekdays) and weekly (Mondays) at 07:30 London, from the same five-minute job, sent with
+the Hub's Microsoft 365 sender. Each person chooses on the space's Summary emails page (stored in `Setting`
+`apps.summaryPrefs.<userId>`); off by default except admins, who get the daily one. "Send me a test now" sends today's.
+When each last went is in `Setting` `apps.summaryLast` (so a restart doesn't send twice).
+
+**Finance › App revenue** (Reports & Sage): each app's billed, paid, owed and failed by month for six months, and
+recurring; anyone with Finance (view only too), no Apps tick needed. `lib/appsRevenueCore.ts` has the extension
+point (`AppPayout`) for customer payouts later; none are built.

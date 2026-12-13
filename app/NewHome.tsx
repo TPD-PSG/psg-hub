@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { cleanHex, edgeOf, inkOn } from "@/lib/colourInk";
 import { Button, Chip, EmptyState, ListRow, NeedsYou, Panel, PinnedShortcut, SearchField, SpaceCard, StatTile } from "@/components/nl";
-import { navFor, navPages } from "@/lib/newLookNav";
+import { navFor, navPages, searchExtras } from "@/lib/newLookNav";
 import type { HomeData } from "@/lib/newHome";
 
 const ICONS: Record<string, LucideIcon> = { Home: HomeIcon, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer };
@@ -23,7 +23,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export default function NewHome({ viewer, data }: { viewer: { name: string; role: string; permissions: string | null }; data: HomeData }) {
   const groups = useMemo(() => navFor({ role: viewer.role, permissions: viewer.permissions }), [viewer.role, viewer.permissions]);
-  const pages = useMemo(() => navPages(groups), [groups]);
+  const pages = useMemo(() => navPages(groups, searchExtras({ role: viewer.role, permissions: viewer.permissions })), [groups, viewer.role, viewer.permissions]);
   const [pins, setPins] = useState(data.pins);
   const [editing, setEditing] = useState(false);
   // Needs you: hiding a line takes it off Home (not done, just hidden) until it changes
@@ -83,7 +83,7 @@ export default function NewHome({ viewer, data }: { viewer: { name: string; role
       <div className="nl-o-7 grid gap-3 md:grid-cols-3">
         <SpaceCard href="/productions" name="Production Solutions Group" line={data.director.live ? `${plural(data.director.live, "live show")}` : "Nothing on"} />
         {data.spaces.map(s => (
-          <SpaceCard key={s.slug} href={`/spaces/${s.slug}`} name={s.name} line={s.kind === "rentals" ? (s.hires ? `${plural(s.hires, "hire")} confirmed or out` : "No hires booked") : s.builds ? `${plural(s.builds, "build")} in the workshop` : "Nothing in the workshop"}
+          <SpaceCard key={s.slug} href={`/spaces/${s.slug}`} name={s.name} line={s.kind === "apps" ? "PSG's software: support, accounts and billing" : s.kind === "rentals" ? (s.hires ? `${plural(s.hires, "hire")} confirmed or out` : "No hires booked") : s.builds ? `${plural(s.builds, "build")} in the workshop` : "Nothing in the workshop"}
             /* Each company card in its own colour (Admin › Settings › Companies), text dark or white to suit; cream if none is set */
             ground={cleanHex(s.color) ?? "#f4efe6"} ink={cleanHex(s.color) ? inkOn(s.color!) : "#1a1d21"} rule={cleanHex(s.color) ? edgeOf(s.color!) : "#c49a6c"}
             /* eslint-disable-next-line @next/next/no-img-element -- the space's own logo */

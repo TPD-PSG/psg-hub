@@ -3,8 +3,11 @@
 import { prisma } from "@/lib/prisma";
 import { spaceLogoUrl } from "@/lib/entities";
 import { companyLimit } from "@/lib/companyScope";
+import { canSeeApps } from "@/lib/permissions";
+import { spaceKindAllowed, visibleSpaces } from "@/lib/appsSpaceNav";
 
-// kind: "workshop" (TWS tools) or "rentals" (PSG Rentals & Crew: kit, hires, availability)
+// kind: "workshop" (TWS tools), "rentals" (PSG Rentals & Crew: kit, hires, availability) or "apps" (PSG's software,
+// 13 Dec 2026: only ever shown to people who can see the Apps section, on top of the usual space rules)
 export type SpaceTheme = { id: number; name: string; shortName: string | null; slug: string; color: string | null; logoUrl: string | null; kind?: string };
 
 const THEME_SELECT = { id: true, name: true, shortName: true, slug: true, color: true, logoMime: true, updatedAt: true, hasSpace: true, archived: true, spaceKind: true };
@@ -17,6 +20,7 @@ export async function homeSpaceFor(userId: number): Promise<SpaceTheme | null> {
   const e = u?.homeEntity;
   if (!(e && e.hasSpace && !e.archived && e.slug)) return null;
   const l = await spaceLimitFor(userId);
+  if (!spaceKindAllowed(e.spaceKind, l.apps)) return null;
   return !l.ids || l.ids.includes(e.id) ? toTheme(e) : null;
 }
 
@@ -29,10 +33,11 @@ export async function spaceBySlug(slug: string): Promise<SpaceTheme | null> {
  * Which companies' spaces a person may open, read fresh from the database (so a change in
  * Admin → Users applies straight away). null = no limit. Admins are never limited.
  */
-export async function spaceLimitFor(userId: number): Promise<{ role: string; homeEntityId: number | null; ids: number[] | null }> {
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, homeEntityId: true } });
-  if (!u) return { role: "none", homeEntityId: null, ids: [] };
-  return { role: u.role, homeEntityId: u.homeEntityId, ids: await companyLimit(userId) };
+export async function spaceLimitFor(userId: number): Promise<{ role: string; homeEntityId: number | null; ids: number[] | null; apps: boolean }> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, homeEntityId: true, permissions: true, deactivatedAt: true } });
+  if (!u) return { role: "none", homeEntityId: null, ids: [], apps: false };
+  // apps: may this person open an Apps space at all (admins, and PSG staff with the Apps tick)
+  return { role: u.role, homeEntityId: u.homeEntityId, ids: await companyLimit(userId), apps: !u.deactivatedAt && canSeeApps(u.role, u.permissions) };
 }
 
 /**
@@ -43,6 +48,7 @@ export async function canSeeSpace(user: { id: number; role: string }, spaceId: n
   if (user.role === "admin") return true;
   const l = await spaceLimitFor(user.id);
   if (l.ids && !l.ids.includes(spaceId)) return false;
+  if (!l.apps && !spaceKindAllowed((await prisma.entity.findUnique({ where: { id: spaceId }, select: { spaceKind: true } }))?.spaceKind, false)) return false;
   if (l.role === "admin" || l.role === "member") return true;
   return l.homeEntityId === spaceId;
 }
@@ -68,7 +74,8 @@ export async function spacesFor(user: { id: number; role: string }): Promise<Spa
   const l = await spaceLimitFor(user.id);
   if (user.role === "admin" || user.role === "member") {
     const all = await prisma.entity.findMany({ where: { hasSpace: true, archived: false, slug: { not: null }, ...(l.ids ? { id: { in: l.ids } } : {}) }, select: THEME_SELECT, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
-    return all.map(toTheme);
+    // Apps spaces only for those who can see Apps, and last in the list
+    return visibleSpaces(all.map(toTheme), l.apps);
   }
   const home = await homeSpaceFor(user.id);
   return home && (!l.ids || l.ids.includes(home.id)) ? [home] : [];

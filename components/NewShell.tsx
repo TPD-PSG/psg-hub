@@ -16,7 +16,7 @@ import Icon from "@/components/Icon";
 import NotificationBell from "@/components/NotificationBell";
 import HelpLink from "@/components/HelpLink";
 import UserNav from "@/components/UserNav";
-import { activeKey, navFor, navPages, PRODUCTION_GROUPS, TENDER_GROUPS, TENDER_TOP_GROUPS, type NavGroup } from "@/lib/newLookNav";
+import { activeKey, navFor, navPages, searchExtras, PRODUCTION_GROUPS, TENDER_GROUPS, TENDER_TOP_GROUPS, type NavGroup, type NavLink } from "@/lib/newLookNav";
 import { SectionMenu } from "@/components/nl";
 import { useDialogFocus } from "@/components/useDialogFocus";
 import { DEFAULT_HIDDEN_SECTIONS, parsePerms } from "@/lib/permissions";
@@ -25,7 +25,7 @@ import { DEFAULT_HIDDEN_SECTIONS, parsePerms } from "@/lib/permissions";
 const ICONS: Record<string, LucideIcon> = { FileText, Home, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer, HardHat, Container, ShieldCheck, UserPlus, Stamp, LayoutGrid };
 type Counts = { tasks: number | null; productions: number | null; deals: number | null; finance: number | null; crew?: number | null };
 type Hit = { type: string; label: string; line?: string | null; href: string };
-export type ShellSpace = { slug: string; name: string };
+export type ShellSpace = { slug: string; name: string; kind?: string };
 
 export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
@@ -33,6 +33,7 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
   const router = useRouter();
   const user = session?.user as { role?: string; permissions?: string | null } | undefined;
   const groups = useMemo(() => navFor({ role: user?.role ?? "member", permissions: user?.permissions ?? null }), [user?.role, user?.permissions]);
+  const extra = useMemo(() => searchExtras({ role: user?.role ?? "member", permissions: user?.permissions ?? null }), [user?.role, user?.permissions]);
   const query = useSearchParams()?.toString() ?? "";
   const active = activeKey(groups, pathname, query);
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -152,7 +153,7 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
         </PhoneMenu>
       )}
 
-      {search && <SearchPalette groups={groups} userId={(session?.user as { id?: string } | undefined)?.id ?? "anon"} onClose={() => setSearch(false)} />}
+      {search && <SearchPalette groups={groups} extra={extra} userId={(session?.user as { id?: string } | undefined)?.id ?? "anon"} onClose={() => setSearch(false)} />}
     </div>
   );
 }
@@ -219,7 +220,7 @@ function SidebarNav({ groups, active, pathname, count, spaces, onSearch, expandA
         <div className="flex flex-col">
           <span className="nl-caps px-4 pb-1.5">Spaces</span>
           {spaces.map(s => (
-            <Link key={s.slug} href={`/spaces/${s.slug}`} className="nl-navitem"><Icon icon={Hammer} muted /><span className="truncate">{s.name}</span></Link>
+            <Link key={s.slug} href={`/spaces/${s.slug}`} className="nl-navitem"><Icon icon={s.kind === "apps" ? LayoutGrid : Hammer} muted /><span className="truncate">{s.name}</span></Link>
           ))}
         </div>
       )}
@@ -250,7 +251,7 @@ function Rail({ groups, active, onSearch }: { groups: NavGroup[]; active: string
 const recentKey = (userId: string) => `nl-recent-search:${userId}`;
 function readRecent(key: string): Hit[] { try { return JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; } }
 
-function SearchPalette({ groups, userId, onClose }: { groups: NavGroup[]; userId: string; onClose: () => void }) {
+function SearchPalette({ groups, extra, userId, onClose }: { groups: NavGroup[]; extra: NavLink[]; userId: string; onClose: () => void }) {
   const key = recentKey(userId);
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -263,7 +264,7 @@ function SearchPalette({ groups, userId, onClose }: { groups: NavGroup[]; userId
   const [sel, setSel] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box, onClose);
-  const pages = useMemo(() => navPages(groups), [groups]);
+  const pages = useMemo(() => navPages(groups, extra), [groups, extra]);
 
   const text = q.trim().toLowerCase();
   // Pages from the menu match straight away; everything else comes from the server

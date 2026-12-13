@@ -44,7 +44,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if ("phone" in body) data.phone = typeof body.phone === "string" && body.phone.trim() ? body.phone.trim().slice(0, 40) : null;
   // Which tools the space shows: the workshop's (TWS) or rental kit and hires (PSG Rentals & Crew)
   if ("spaceKind" in body) {
-    if (body.spaceKind !== "workshop" && body.spaceKind !== "rentals") return NextResponse.json({ error: "A space is a workshop or a rentals space" }, { status: 400 });
+    if (body.spaceKind !== "workshop" && body.spaceKind !== "rentals" && body.spaceKind !== "apps") return NextResponse.json({ error: "A space is a workshop, a rentals or an apps space" }, { status: 400 });
     data.spaceKind = body.spaceKind;
   }
   if ("color" in body) {

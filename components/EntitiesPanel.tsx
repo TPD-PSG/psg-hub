@@ -179,6 +179,7 @@ export default function EntitiesPanel({ initial }: { initial: EntityRow[] | null
                           <select id={`sp-kind-${en.id}`} className={inp} style={inpStyle} value={space.kind} onChange={e => setSpace({ ...space, kind: e.target.value })}>
                             <option value="workshop">Workshop: builds, planner, quotes, materials (like TWS)</option>
                             <option value="rentals">Rentals &amp; Crew: rental kit, packages, hires and availability</option>
+                            <option value="apps">Apps: PSG&apos;s software — support, requests, accounts and billing across x-over, Stage Door, Stagecycle and Nightrun</option>
                           </select></div>
                         <div><label htmlFor={`sp-short-${en.id}`} className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Short name</label>
                           <input id={`sp-short-${en.id}`} className={inp} style={inpStyle} value={space.shortName} maxLength={12} onChange={e => setSpace({ ...space, shortName: e.target.value })} placeholder="TWS" /></div>

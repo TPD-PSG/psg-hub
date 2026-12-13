@@ -47,9 +47,6 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
     { key: "finance", label: "Finance", href: "/finance", icon: "PoundSterling", count: "finance", match: ["/finance"],
       subs: [{ label: "Sales invoices", href: "/finance", keywords: ["invoices"] }, { label: "Purchase invoices", href: "/finance?tab=purchase" }, { label: "Purchase orders", href: "/finance?tab=pos", keywords: ["po", "pos", "purchase order", "approve po"] }, { label: "Expenses", href: "/finance?tab=expenses", keywords: ["receipts", "claims"] }, { label: "Invoice to-do", href: "/finance?tab=todo" }, { label: "Emailed invoices", href: "/finance?tab=emailed", keywords: ["inbox", "supplier invoices", "finance@", "project.invoices", "workshop.invoices"] }, { label: "Money owed", href: "/finance?tab=owed", keywords: ["debtors", "aged debt", "overdue", "chase", "credit control"] }, { label: "Cash flow", href: "/finance?tab=cashflow", keywords: ["forecast", "bank balance", "cashflow"] }, { label: "Inter-company", href: "/finance?tab=intercompany", keywords: ["psg tws", "recharge", "intercompany", "contra", "shared staff", "rent"] }, { label: "Crew expenses", href: "/crew-expenses", keywords: ["mileage", "train", "receipts", "recharge", "expenses sheet"] }],
       show: (v, can) => can("finance") },
-    // Apps (13 Dec 2026): PSG's own software (x-over, Stage Door, Stagecycle, Nightrun); admins and staff with the Apps tick
-    { key: "apps", label: "Apps", href: "/apps", icon: "LayoutGrid", match: ["/apps"], keywords: ["psg apps", "x-over", "stage door", "stagecycle", "nightrun", "software", "subscriptions", "mrr", "app support"],
-      show: (v, can) => staff(v) && can("apps") },
   ] },
   { label: "Company", items: [
     // Storage (build plan, 9 Dec 2026): PSG's container yard and inside storage, its own section
@@ -110,12 +107,27 @@ export function activeKey(groups: NavGroup[], pathname: string, search = ""): st
   return best?.key ?? null;
 }
 
-/** Every page in the map as searchable entries ("expenses" → Finance › Expenses). */
-export function navPages(groups: NavGroup[]): { label: string; href: string; words: string }[] {
-  return groups.flatMap(g => g.items.flatMap(i => [
+// Pages found by search but not in the sidebar's groups. PSG Apps (13 Dec 2026) is its own space (listed under
+// Spaces once switched on in Admin › Hub settings); /apps takes you to it.
+const SEARCH_ONLY: (NavLink & { show: (v: Viewer, can: (m: string) => boolean) => boolean })[] = [
+  { label: "PSG Apps", href: "/apps", keywords: ["apps", "psg apps", "x-over", "stage door", "stagecycle", "nightrun", "software", "subscriptions", "mrr", "app support", "customers", "failed payments", "new account"],
+    show: (v, can) => staff(v) && can("apps") },
+];
+
+/** The search-only pages this person can use. */
+export function searchExtras(viewer: Viewer): NavLink[] {
+  const perms = parsePerms(viewer.permissions ?? null);
+  const can = (m: string) => canAccess(perms, m, viewer.role);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- show is used by the filter
+  return SEARCH_ONLY.filter(i => i.show(viewer, can)).map(({ show, ...i }) => i);
+}
+
+/** Every page in the map as searchable entries ("expenses" → Finance › Expenses), plus any search-only pages. */
+export function navPages(groups: NavGroup[], extra: NavLink[] = []): { label: string; href: string; words: string }[] {
+  return [...extra.map(e => ({ label: e.label, href: e.href, words: [e.label, ...(e.keywords ?? [])].join(" ").toLowerCase() })), ...groups.flatMap(g => g.items.flatMap(i => [
     { label: i.label, href: i.href, words: [i.label, ...(i.keywords ?? [])].join(" ").toLowerCase() },
     ...(i.subs ?? []).filter(s => s.label !== i.label).map(s => ({ label: `${i.label} › ${s.label}`, href: s.href, words: [s.label, ...(s.keywords ?? [])].join(" ").toLowerCase() })),
-  ]));
+  ]))];
 }
 
 // The top of Tenders and bids (brief, "Section menu (top level)"): the pipeline, then the library's

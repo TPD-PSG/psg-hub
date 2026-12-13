@@ -69,6 +69,20 @@ export async function register() {
   };
   setTimeout(rentalsEmail, 100e3);
   setInterval(rentalsEmail, 60e3);
+  // PSG Apps (13 Dec 2026): every five minutes, notify Apps viewers of new failed payments in the apps, and send
+  // the daily (weekdays) and weekly (Mondays) summary emails once 07:30 London has come
+  let appsRunning = false;
+  const appsAlerts = async () => {
+    if (appsRunning) return;
+    appsRunning = true;
+    try {
+      const r = await (await import("./lib/appsAlerts")).runAppsAlerts();
+      if (r.failed || r.daily || r.weekly) console.log(`[apps] ${r.failed} new failed payment(s) notified; summaries sent: ${r.daily} daily, ${r.weekly} weekly`);
+    } catch (e) { console.error("[apps alerts]", e instanceof Error ? e.message : e); }
+    finally { appsRunning = false; }
+  };
+  setTimeout(appsAlerts, 180e3);
+  setInterval(appsAlerts, 300e3);
   if (process.env.MARKETING_POSTING === "off") return;
   const { runDuePosts } = await import("./lib/marketingPosting");
   const { runAds } = await import("./lib/marketingAds");

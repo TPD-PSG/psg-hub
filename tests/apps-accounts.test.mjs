@@ -3,18 +3,18 @@
 export default async () => {
   const results = [];
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
-  const { canCreateAppAccounts } = await import("../lib/permissions.ts");
+  const { canManageApps } = await import("../lib/permissions.ts");
   const F = await import("../lib/appsFeedCore.ts");
   const A = await import("../lib/appsAccountsCore.ts");
 
   // ── Who may ──
   const p = o => JSON.stringify({ modules: ["apps"], allProductions: false, ...o });
-  ok(canCreateAppAccounts("admin", null) && canCreateAppAccounts("admin", JSON.stringify({ modules: [] })), "admins always");
-  ok(canCreateAppAccounts("member", p({ appsCreate: true })), "PSG staff with Apps and the sub-tick");
-  ok(!canCreateAppAccounts("member", p({})) && !canCreateAppAccounts("member", p({ appsCreate: false })) && !canCreateAppAccounts("member", p({ appsCreate: "true" })), "…not with Apps alone");
-  ok(!canCreateAppAccounts("member", JSON.stringify({ modules: ["finance"], appsCreate: true })), "…not with the sub-tick but no Apps");
-  ok(!canCreateAppAccounts("member", null) && !canCreateAppAccounts("member", "not json"), "never by default or with broken permissions");
-  ok(!["client", "freelancer", "crew", undefined].some(r => canCreateAppAccounts(r, p({ appsCreate: true }))), "clients, freelancers and crew never, even ticked");
+  ok(canManageApps("admin", null) && canManageApps("admin", JSON.stringify({ modules: [] })), "admins always");
+  ok(canManageApps("member", p({ appsManage: true })), "PSG staff with Apps and the sub-tick");
+  ok(!canManageApps("member", p({})) && !canManageApps("member", p({ appsManage: false })) && !canManageApps("member", p({ appsManage: "true" })), "…not with Apps alone");
+  ok(!canManageApps("member", JSON.stringify({ modules: ["finance"], appsManage: true })), "…not with the sub-tick but no Apps");
+  ok(!canManageApps("member", null) && !canManageApps("member", "not json"), "never by default or with broken permissions");
+  ok(!["client", "freelancer", "crew", undefined].some(r => canManageApps(r, p({ appsManage: true }))), "clients, freelancers and crew never, even ticked");
 
   // ── Where ──
   const xo = F.APPS.find(a => a.key === "x-over"), sd = F.APPS.find(a => a.key === "stage-door");

@@ -3,8 +3,9 @@
 // No cash or bank figures for any role.
 import { LEAVE_KIND, leaveWhen, daysText, type LeaveKind } from "./leave.ts";
 import { prisma } from "./prisma";
-import { canAccess, parsePerms, hiddenSectionsFor } from "./permissions";
+import { canAccess, canSeeApps, parsePerms, hiddenSectionsFor } from "./permissions";
 import { companyLimit } from "./companyScope";
+import { spaceKindAllowed } from "./appsSpaceNav.ts";
 import { readAttention } from "./importAttention";
 import { visibleWhere } from "./incidents";
 import { homeRoleOf, pinsFor, PIN_DEFAULTS, hiddenNeedsFor, setHiddenNeeds, NEEDS_DELETED, type HomeRole } from "./newLook";
@@ -131,8 +132,11 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
   })) : null;
 
   // ── Spaces: PSG, the person's company spaces, and Rentals & Crew (coming) ───────────────
-  const spaceRows = staff ? await prisma.entity.findMany({ where: { hasSpace: true, archived: false, slug: { not: null }, ...(limit ? { id: { in: limit } } : {}) }, select: { id: true, name: true, slug: true, color: true, logoMime: true, updatedAt: true, spaceKind: true } }) : [];
-  const builds = spaceRows.length ? await prisma.job.groupBy({ by: ["entityId"], where: { entityId: { in: spaceRows.map(s => s.id) }, status: "active", OR: [{ stage: { in: ["build", "scenic"] } }, { stageRows: { some: { stage: { in: ["build", "scenic"] }, status: "open" } } }] }, _count: true }) : [];
+  // Apps spaces (13 Dec 2026) only for those who can see the Apps section
+  const spaceRows = staff ? (await prisma.entity.findMany({ where: { hasSpace: true, archived: false, slug: { not: null }, ...(limit ? { id: { in: limit } } : {}) }, select: { id: true, name: true, slug: true, color: true, logoMime: true, updatedAt: true, spaceKind: true } }))
+    .filter(s => spaceKindAllowed(s.spaceKind, canSeeApps(viewer.role, viewer.permissions))) : [];
+  const nonWorkshop = new Set(["rentals", "apps"]);
+  const builds = spaceRows.length ? await prisma.job.groupBy({ by: ["entityId"], where: { entityId: { in: spaceRows.filter(s => !nonWorkshop.has(s.spaceKind)).map(s => s.id) }, status: "active", OR: [{ stage: { in: ["build", "scenic"] } }, { stageRows: { some: { stage: { in: ["build", "scenic"] }, status: "open" } } }] }, _count: true }) : [];
   // Rentals spaces: hires confirmed or out (PSG Rentals & Crew)
   const rentalIds = spaceRows.filter(s => s.spaceKind === "rentals").map(s => s.id);
   const hiresLive = rentalIds.length ? await prisma.rentalHire.groupBy({ by: ["entityId"], where: { entityId: { in: rentalIds }, status: { in: ["confirmed", "out"] } }, _count: true }) : [];

@@ -9,6 +9,6 @@ export default async function Lessons({ params }: { params: Promise<{ slug: stri
   if (!/^[a-z0-9-]{2,30}$/.test(slug)) notFound();
   await staffPageOrMyWork(slug);
   const space = await spaceBySlug(slug).catch(() => null);
-  if (!space || space.kind === "rentals") notFound();
+  if (!space || space.kind === "rentals" || space.kind === "apps") notFound();
   return <LessonsLibrary slug={slug} />;
 }

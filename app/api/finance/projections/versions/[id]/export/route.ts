@@ -7,7 +7,7 @@ import ExcelJS from "exceljs";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
-import { GROUP_LABELS, ASSETS, LIABILITIES, MONTH_NAMES } from "@/lib/projectionsPL";
+import { GROUP_LABELS, ASSETS, LIABILITIES, LOAN_INTEREST_CODE, LOAN_INTEREST_NAME, MONTH_NAMES } from "@/lib/projectionsPL";
 import { accountsOf, gridOf, loadVersion, positiveId } from "@/lib/projectionsVersion";
 import { extraTables } from "@/lib/projectionsExtras";
 
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const labels = { sales: "SALES", cos: "COST OF SALES", overheads: "OVERHEADS" } as const;
   for (const s of pl.all.sections) {
     bold(p.addRow(["", labels[s.key]]));
-    for (const r of s.rows) p.addRow([r.code, names.get(r.code) ?? r.code, ...r.months, r.total]);
+    for (const r of s.rows) p.addRow([r.code, names.get(r.code) ?? (r.code === LOAN_INTEREST_CODE ? LOAN_INTEREST_NAME : r.code), ...r.months, r.total]);
     for (const e of pl.all.extras.filter(x => x.section === s.key)) p.addRow([e.code, e.label, ...e.months, e.total]);
     bold(p.addRow(["", `Total ${labels[s.key].toLowerCase()}`, ...s.months, s.total]));
     if (s.key === "cos") bold(p.addRow(["", "Gross profit", ...pl.all.gross, pl.all.grossTotal]));

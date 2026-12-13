@@ -27,8 +27,8 @@ export function mondayOf(day: string): string {
   return new Date(t - dow * DAY).toISOString().slice(0, 10);
 }
 
-/** "2027-01" from a week's Thursday (the month most of its days are in). */
-const monthKey = (monday: string) => new Date(Date.parse(`${monday}T00:00:00Z`) + 3 * DAY).toISOString().slice(0, 7);
+/** "2027-01" from a week's Friday (payday: a month's last week holds its last Friday). */
+const monthKey = (monday: string) => new Date(Date.parse(`${monday}T00:00:00Z`) + 4 * DAY).toISOString().slice(0, 7);
 
 export function rolling(years: YearSeries[], from: string, n = 52): Rolling {
   const ys = [...years].sort((a, b) => a.yearEnd.localeCompare(b.yearEnd));

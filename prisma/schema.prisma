@@ -2176,6 +2176,10 @@ model ProjectionLine {
   // 13 Dec 2026: money to or from another company in the group (inter-company), taken out of the whole
   // group's figures
   otherEntityId Int?
+  // 14 Dec 2026 (Toby: "Yes, add a rate"): a loan repayment line's interest rate (% a year) and what's owed at
+  // the start; each repayment is then split into interest (P&L, 7903) and capital (the loan)
+  loanRate      Float?
+  loanOwed      Float?
 
   @@index([versionId])
 }

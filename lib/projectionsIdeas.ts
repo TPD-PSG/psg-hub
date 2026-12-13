@@ -101,7 +101,7 @@ export function ideaLines(i: Idea, dates: string[], stagger: number, idBase: num
 /** Depreciation for the rest of the year it's bought in (from its month, straight line), for the P&L note. */
 export function depreciationThisYear(i: Idea, dates: string[], yearEnd: string): number {
   if (!i.depYears) return 0;
-  const bought = new Date(utc(dates[i.week]) + 3 * DAY), end = new Date(utc(yearEnd));
+  const bought = new Date(utc(dates[i.week]) + 4 * DAY), end = new Date(utc(yearEnd));
   const months = (end.getUTCFullYear() - bought.getUTCFullYear()) * 12 + end.getUTCMonth() - bought.getUTCMonth() + 1;
   return p2(i.price / (i.depYears * 12) * Math.max(0, Math.min(12, months)));
 }

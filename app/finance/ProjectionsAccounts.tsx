@@ -31,6 +31,7 @@ type V = {
   settings: { openingBalance: number; openingVat: number };
   follow?: Follow;
   yearWeeks: { count: number; left: number; lastWeek: string | null };
+  loans?: { lineId: number; rate: number; owedStart: number; interest: number; capital: number; owedEnd: number; unpaid: number }[];
 };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
@@ -84,7 +85,7 @@ export function PLView({ v }: { v: V }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs max-w-3xl" style={muted}>Worked out from the weekly cash, counted when paid and without VAT. Lines on Sage codes 4000 and above are in the P&amp;L (purchases, loans and VAT aren&apos;t). A week counts in the month its Thursday falls in.{v.yearWeeks.left ? ` The last ${v.yearWeeks.left === 1 ? "week is" : `${v.yearWeeks.left} weeks are`} next year's (after 31 March), so ${v.yearWeeks.left === 1 ? "it isn't" : "they aren't"} counted here.` : ""}</p>
+        <p className="text-xs max-w-3xl" style={muted}>Worked out from the weekly cash, counted when paid and without VAT. Lines on Sage codes 4000 and above are in the P&amp;L (purchases, loans and VAT aren&apos;t). A week counts in the month its Friday falls in (payday is the month&apos;s last Friday).{v.yearWeeks.left ? ` The last ${v.yearWeeks.left === 1 ? "week is" : `${v.yearWeeks.left} weeks are`} next year's (after 31 March), so ${v.yearWeeks.left === 1 ? "it isn't" : "they aren't"} counted here.` : ""}</p>
         {v.parts.length > 1 && (
           <div className="flex gap-1" role="group" aria-label="Part of the company">
             {[{ id: "all" as const, name: "Whole company" }, ...v.parts].map(p => (
@@ -195,6 +196,26 @@ export function BSView({ v, onChanged }: { v: V; onChanged: () => Promise<void> 
               {total("Total equity", bs.equity)}
             </tbody>
           </table>
+          {!!v.loans?.length && (
+            <table className="w-full text-sm border-t" style={{ borderColor: "var(--psg-border, rgba(255,255,255,0.1))" }}>
+              <caption className="text-left px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide" style={muted}>Loans with a rate: repayments split this year</caption>
+              <thead><tr className="text-xs" style={muted}>
+                <th scope="col" className="px-3 py-1 text-left font-medium">Loan</th><th scope="col" className="px-3 py-1 text-right font-medium">Rate</th>
+                <th scope="col" className="px-3 py-1 text-right font-medium">Owed at the start</th><th scope="col" className="px-3 py-1 text-right font-medium">Interest (P&amp;L)</th>
+                <th scope="col" className="px-3 py-1 text-right font-medium">Paid off</th><th scope="col" className="px-3 py-1 text-right font-medium">Owed at the year end</th>
+              </tr></thead>
+              <tbody>
+                {v.loans.map(l => (
+                  <tr key={l.lineId}>
+                    <th scope="row" className="px-3 py-1 text-left font-normal text-white">{v.lines.find(x => x.id === l.lineId)?.name ?? "Loan"}
+                      {l.unpaid > 0.5 && <span className="block text-xs" style={{ color: red }}>{fmtMoney(l.unpaid)} of interest isn&apos;t covered by the repayments yet</span>}</th>
+                    <td className="px-3 py-1 text-right">{l.rate}%</td><td className="px-3 py-1 text-right">{fmtMoney(l.owedStart)}</td>
+                    <td className="px-3 py-1 text-right">{fmtMoney(l.interest)}</td><td className="px-3 py-1 text-right">{fmtMoney(l.capital)}</td><td className="px-3 py-1 text-right">{fmtMoney(l.owedEnd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           <p className="px-3 py-2 text-xs" style={{ color: Math.abs(bs.check) < 1 ? "#4ade80" : red }}>
             {Math.abs(bs.check) < 1 ? "It balances: net assets equal the equity." : `Out by ${fmtMoney(bs.check)}: tell the Hub team.`}
           </p>

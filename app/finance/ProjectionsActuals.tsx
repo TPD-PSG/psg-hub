@@ -104,7 +104,7 @@ export function ActualsView({ v, dates, closing, onSaved }: { v: { id: number; l
       {a.months.length > 0 && (
         <div className="rounded-lg border overflow-x-auto" style={card}>
           <table className="w-full text-sm">
-            <caption className="text-left px-3 pt-3 pb-1 text-white font-medium">By month (a week counts in its Thursday&apos;s month)</caption>
+            <caption className="text-left px-3 pt-3 pb-1 text-white font-medium">By month (a week counts in its Friday&apos;s month)</caption>
             <thead><tr style={muted}>{head("Month", false)}{head("In: projected")}{head("In: actual")}{head("Difference")}{head("Out: projected")}{head("Out: actual")}{head("Difference")}</tr></thead>
             <tbody>
               {a.months.map(m => (

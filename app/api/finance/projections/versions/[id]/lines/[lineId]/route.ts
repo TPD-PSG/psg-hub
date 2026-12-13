@@ -8,6 +8,7 @@ import { requireProjections } from "@/lib/projectionsAccess";
 import { lockCheck } from "@/lib/projectionsLock";
 import { checkRule } from "@/lib/projectionsCash";
 import type { Section } from "@/lib/projectionsCore";
+import { isLoanLine } from "@/lib/projectionsPL";
 import { checkCode, checkPart, checkOther } from "@/lib/projectionsLines";
 import { gridOf, loadVersion, parseArr, ruleOf } from "@/lib/projectionsVersion";
 
@@ -34,7 +35,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!f) return bad("That line isn't there any more", 404);
   const { v, line } = f;
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const data: { name?: string; nominalCode?: string; partEntityId?: number | null; otherEntityId?: number | null; vat?: boolean; amounts?: string; rule?: string; ruleData?: string | null } = {};
+  const data: { name?: string; nominalCode?: string; partEntityId?: number | null; otherEntityId?: number | null; loanRate?: number | null; loanOwed?: number | null; vat?: boolean; amounts?: string; rule?: string; ruleData?: string | null } = {};
   const typed = ruleOf(line).rule === "typed";
 
   if (b.week !== undefined) {
@@ -71,6 +72,15 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if ("error" in other) return bad(other.error);
   if (other.other !== undefined) data.otherEntityId = other.other;
   if (b.vat !== undefined) data.vat = b.vat === true;
+  // a loan repayment's interest rate and what's owed at the start (blank: no split)
+  for (const [k, max, what] of [["loanRate", 50, "The interest rate"], ["loanOwed", 1e9, "What's owed"]] as const) {
+    if (b[k] === undefined) continue;
+    if (b[k] === null || b[k] === "") { data[k] = null; continue; }
+    const n = money(b[k]);
+    if (n == null || n < 0 || n > max) return bad(`${what} must be a number from 0${k === "loanRate" ? " to 50 (% a year)" : ""}`);
+    if (n && !isLoanLine({ section: line.section, dir: line.dir, nominalCode: data.nominalCode ?? line.nominalCode })) return bad("Only a repayment line in Loans and finance on a loan code (23xx) can have an interest rate");
+    data[k] = n;
+  }
   if (b.rule !== undefined) {
     const r = checkRule({ rule: b.rule, data: b.data }, v.weeks, v.lines.map(l => l.id), line.id);
     if ("error" in r) return bad(r.error);

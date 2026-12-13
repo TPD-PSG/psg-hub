@@ -87,7 +87,7 @@ export function checkRule(raw: { rule?: unknown; data?: unknown }, weeks: number
   return { error: "Choose how the line is worked out" };
 }
 
-/** The weeks a repeat lands in: every week; the first week of each month — the week whose Thursday is in
+/** The weeks a repeat lands in: every week; the first week of each month — the week whose Friday is in
  *  that month (every 3rd for quarterly, counted from the first); or once, in the first week, for yearly. */
 export function repeatAmounts(r: RepeatRule, dates: string[]): number[] {
   const out = dates.map(() => 0);
@@ -96,9 +96,9 @@ export function repeatAmounts(r: RepeatRule, dates: string[]): number[] {
   let monthly = 0;
   for (let i = r.from; i <= last; i++) {
     if (r.every === "week") { out[i] = r.amount; continue; }
-    // the first week of a month: its Thursday is in a different month from the week before's (the same
+    // the first week of a month: its Friday is in a different month from the week before's (the same
     // rule the P&L uses to put a week in a month, so a monthly cost is one a month in both)
-    const thu = new Date(utc(dates[i]).getTime() + 3 * DAY);
+    const thu = new Date(utc(dates[i]).getTime() + 4 * DAY); // the Friday
     const before = new Date(thu.getTime() - 7 * DAY);
     if (thu.getUTCMonth() === before.getUTCMonth()) continue;
     if (r.every === "month" || monthly % 3 === 0) out[i] = r.amount;

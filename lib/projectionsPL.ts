@@ -3,7 +3,8 @@
 //
 // P&L: counted when paid, like the workbook. A line goes in the P&L when its Sage code is 4000 or above
 // (4xxx sales, 5xxx–6xxx cost of sales, 7xxx–9xxx overheads), without its VAT. A week counts in the month
-// its Thursday falls in (so w/c 30 March is April); weeks outside April–March (a 53rd week) are left out. Depreciation (when switched on)
+// its Friday falls in (14 Dec 2026, Toby: "payroll is paid on the final Friday of the month", so a month's
+// last week is the one holding its last Friday; w/c 30 March 2026 is April); weeks outside April–March (a 53rd week) are left out. Depreciation (when switched on)
 // and changes in stock, money owed to us and money we owe (when year-end figures are typed) are added;
 // corporation tax is estimated on the year.
 //
@@ -52,9 +53,9 @@ const isAsset = (g: Group) => ASSETS.includes(g);
 
 // ── Months ─────────────────────────────────────────────────────────────────
 export const MONTH_NAMES = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
-/** The P&L month (0 = April … 11 = March) a week counts in: its Thursday's month, kept inside the year. */
+/** The P&L month (0 = April … 11 = March) a week counts in: its Friday's month, kept inside the year. */
 export function monthOfWeek(monday: string, yearEnd: string): number {
-  const thu = new Date(utc(monday).getTime() + 3 * DAY);
+  const thu = new Date(utc(monday).getTime() + 4 * DAY); // the Friday
   const end = utc(yearEnd);
   const start = new Date(Date.UTC(end.getUTCFullYear() - 1, end.getUTCMonth(), end.getUTCDate() + 1));
   if (thu < start) return 0;
@@ -62,11 +63,33 @@ export function monthOfWeek(monday: string, yearEnd: string): number {
   return (thu.getUTCMonth() - start.getUTCMonth() + 12) % 12;
 }
 
-/** The weeks up to the year end (their Thursday on or before 31 March; an early week counts in April). A
+/** The weeks up to the year end (their Friday on or before 31 March; an early week counts in April). A
  *  53-week projection's last week usually belongs to the next year, so the P&L and balance sheet leave it out. */
 export function weeksInYear(dates: string[], yearEnd: string): number[] {
   const end = utc(yearEnd);
-  return dates.map((d, i) => ({ i, thu: new Date(utc(d).getTime() + 3 * DAY) })).filter(x => x.thu <= end).map(x => x.i);
+  return dates.map((d, i) => ({ i, thu: new Date(utc(d).getTime() + 4 * DAY) })).filter(x => x.thu <= end).map(x => x.i);
+}
+
+// ── Loan interest ──────────────────────────────────────────────────────────
+// 14 Dec 2026 (Toby: "Yes, add a rate"): a loan repayment line with a rate and what's owed at the start.
+// Interest builds up week by week on what's still owed (rate ÷ 52 a week); each repayment pays the interest
+// built up first and the rest comes off the loan. Interest goes in the P&L on 7903, the rest moves the loan.
+export const LOAN_INTEREST_CODE = "7903";
+export const LOAN_INTEREST_NAME = "Loan interest paid";
+/** Can this line carry a rate: a repayment (money out) in Loans and finance on a loan code (23xx). */
+export const isLoanLine = (l: { section: string; dir: string; nominalCode: string }) => l.section === "debt" && l.dir === "out" && /^23\d\d$/.test(l.nominalCode);
+export function loanSplit(amounts: number[], rate: number, owed: number) {
+  const capital = amounts.map(() => 0), interest = amounts.map(() => 0);
+  let left = Math.max(0, owed), built = 0;
+  amounts.forEach((x, i) => {
+    built += left * (rate / 100) / 52;
+    if (!x) return;
+    if (x < 0) { capital[i] = x; left -= x; return; } // money back on the line adds to the loan
+    const int = Math.min(x, built);
+    interest[i] = p2(int); capital[i] = p2(x - int);
+    built -= int; left = Math.max(0, left - (x - int));
+  });
+  return { capital, interest, owedEnd: p2(left), interestTotal: sum(interest), capitalTotal: sum(capital), unpaid: p2(built) };
 }
 
 // ── Corporation tax ────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-// Finance › Projections (13 Dec 2026, extras): weekly cash added up by month (week → month by its Thursday,
+// Finance › Projections (13 Dec 2026, extras): weekly cash added up by month (week → month by its Friday,
 // as the P&L does; weeks after the year end are left out), for the PDF.
 import { monthOfWeek, weeksInYear } from "./projectionsPL.ts";
 

@@ -1,5 +1,12 @@
 [
  {
+  "key": "projections-loan-interest-friday-payday",
+  "shippedAt": "2026-12-14T15:00:00Z",
+  "area": "business",
+  "title": "Projections: loan interest, and payday on the last Friday",
+  "summary": "A loan repayment line can now have an interest rate and what's owed at the start. Each repayment then pays the interest first: the interest goes in the P&L and the rest comes off the loan. Weeks now count in the month their Friday falls in, because payroll is paid on the month's last Friday: so each month's pay lands in the week holding its last Friday."
+ },
+ {
   "key": "sage-new-accounts",
   "shippedAt": "2026-12-17T01:00:00Z",
   "area": "business",

@@ -86,7 +86,7 @@ export function RollingYear({ entityId }: { entityId: number | "all" }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs" style={muted}>A week counts in the month its Thursday is in; the first and last months can be part months.</p>
+      <p className="text-xs" style={muted}>A week counts in the month its Friday is in; the first and last months can be part months.</p>
     </div>
   );
 }

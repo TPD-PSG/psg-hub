@@ -5,7 +5,7 @@ import { projectionBrand } from "@/lib/projectionsBrand";
 import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
 import { monthlyCash } from "@/lib/projectionsMonthly";
-import { ASSETS, GROUP_LABELS, LIABILITIES, MONTH_NAMES } from "@/lib/projectionsPL";
+import { ASSETS, GROUP_LABELS, LIABILITIES, LOAN_INTEREST_CODE, LOAN_INTEREST_NAME, MONTH_NAMES } from "@/lib/projectionsPL";
 import { buildProjectionPdf, type PdfRow, type PdfTable } from "@/lib/projectionsPdf";
 import { accountsOf, gridOf, type LoadedVersion } from "@/lib/projectionsVersion";
 import { extraTables } from "@/lib/projectionsExtras";
@@ -41,7 +41,7 @@ export async function projectionPdf(v: LoadedVersion, opts: { compare?: number |
   const plRows: PdfRow[] = [];
   for (const s of pl.all.sections) {
     plRows.push({ cells: [labels[s.key]], heading: true });
-    for (const r of s.rows) plRows.push({ cells: [`${r.code} ${names.get(r.code) ?? ""}`.trim(), ...r.months, r.total] });
+    for (const r of s.rows) plRows.push({ cells: [`${r.code} ${names.get(r.code) ?? (r.code === LOAN_INTEREST_CODE ? LOAN_INTEREST_NAME : "")}`.trim(), ...r.months, r.total] });
     for (const e of pl.all.extras.filter(x => x.section === s.key)) plRows.push({ cells: [`${e.code} ${e.label}`, ...e.months, e.total] });
     plRows.push({ cells: [`Total ${labels[s.key].toLowerCase()}`, ...s.months, s.total], bold: true, rule: true });
     if (s.key === "cos") plRows.push({ cells: ["Gross profit", ...pl.all.gross, pl.all.grossTotal], bold: true });

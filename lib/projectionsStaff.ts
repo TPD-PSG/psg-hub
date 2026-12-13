@@ -4,8 +4,8 @@
 // pension 3.5% of the whole salary; a person's own yearly NI or pension figure replaces the worked-out one,
 // spread over their months. Employment Allowance (£10,500) comes off the company's NI from April until it's
 // used, when the company claims it. Rates live in one box per company and year, changed each April.
-// A line "from the staff plan" (wages, NI or pension) is paid in each month's last week (its Thursday in
-// the month), or for NI and pension optionally the month after, in the week holding the 22nd.
+// A line "from the staff plan" (wages, NI or pension) is paid in each month's last week (the week holding
+// its last Friday, payday: 14 Dec 2026, Toby), or for NI and pension optionally the month after, in the week holding the 22nd.
 // Pay review (13 Dec 2026): reviews are on 1 April, the first month of the year. Salaries typed or imported
 // are last year's; the plan pays salary × (1 + review %) all year, or a person's own salary from 1 April.
 
@@ -89,9 +89,9 @@ export function staffCalc(rows: StaffRow[], rates: StaffRates, eaClaim: boolean)
   };
 }
 
-/** The financial year's month (0 = April) a week belongs to, by its Thursday; -1 outside the year. */
+/** The financial year's month (0 = April) a week belongs to, by its Friday; -1 outside the year. */
 function monthIndex(day: string, yearEnd: string) {
-  const thu = new Date(utc(day).getTime() + 3 * DAY);
+  const thu = new Date(utc(day).getTime() + 4 * DAY); // the Friday
   const end = utc(yearEnd);
   const m = (thu.getUTCFullYear() - end.getUTCFullYear()) * 12 + thu.getUTCMonth() - end.getUTCMonth() + 11;
   return m >= 0 && m < 12 ? m : -1;

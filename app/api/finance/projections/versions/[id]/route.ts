@@ -19,7 +19,7 @@ import { lockCheck } from "@/lib/projectionsLock";
 import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { FOLLOW, projectionCompanies, yearBefore } from "@/lib/projectionsData";
 import { accountsOf, gridOf, loadVersion, parseArr, ruleOf, staffCalcOf, ctPayment } from "@/lib/projectionsVersion";
-import { TYPED_GROUPS } from "@/lib/projectionsPL";
+import { LOAN_INTEREST_CODE, LOAN_INTEREST_NAME, TYPED_GROUPS } from "@/lib/projectionsPL";
 import { guessStaffLines, ratesOf } from "@/lib/projectionsStaff";
 
 export const dynamic = "force-dynamic";
@@ -66,13 +66,13 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
       const g = byLine.get(l.id)!;
       const r = ruleOf(l);
       return {
-        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, otherEntityId: l.otherEntityId, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
+        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, otherEntityId: l.otherEntityId, loanRate: l.loanRate, loanOwed: l.loanOwed, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
         part: l.part ? { id: l.part.id, name: l.part.shortName || l.part.name } : null, vat: l.vat,
         rule: r.rule, ruleData: r.data, amounts: g.amounts, total: g.total, replaced: g.replaced,
       };
     }),
     grid: { sections: grid.sections, vat: grid.vat, auto: grid.lines.filter(l => l.id < 0 && l.id > -10), moneyIn: grid.moneyIn, moneyOut: grid.moneyOut, net: grid.net, opening: grid.opening, closing: grid.closing, lowest: grid.lowest, yearEnd: grid.yearEnd },
-    pl: accounts.pl, bs: accounts.bs, plSettings: accounts.plSettings, yearWeeks: accounts.yearWeeks, nominalNames: Object.fromEntries(names),
+    pl: accounts.pl, bs: accounts.bs, plSettings: accounts.plSettings, yearWeeks: accounts.yearWeeks, nominalNames: { [LOAN_INTEREST_CODE]: LOAN_INTEREST_NAME, ...Object.fromEntries(names) }, loans: accounts.loans,
     // a signed-off version opens read-only (13 Dec 2026); mayEdit = can still save it as a new version
     seeSalaries: who.seeSalaries, canEdit: who.canEdit && !v.signedAt, mayEdit: who.canEdit,
     staff: v.staff.map(s => {

@@ -99,8 +99,8 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     ok(K.quarterEnd("2026-04-06", 3) === "2026-06-30" && K.quarterEnd("2026-04-06", 1) === "2026-04-30" && K.quarterEnd("2026-12-28", 2) === "2027-02-28", "the VAT quarter a week falls in, for each set of quarters");
     const yr = K.weekDates("2026-03-30", 53);
     const monthly = K.repeatAmounts({ amount: 100, every: "month", from: 0, to: null }, yr);
-    ok(monthly.filter(Boolean).length === 13 && monthly[0] === 100 && monthly[5] === 100 && !monthly[4] && !monthly[1], "monthly lands in each month's first week (its Thursday in the month; 53 weeks hold two Aprils)");
-    ok(yr.filter((_, i) => K.repeatAmounts({ amount: 1, every: "quarter", from: 1, to: null }, yr)[i]).join() === "2026-05-04,2026-08-03,2026-11-02,2027-02-01", "quarterly is every third month from the start");
+    ok(monthly.filter(Boolean).length === 13 && monthly[0] === 100 && monthly[4] === 100 && !monthly[5] && !monthly[1], "monthly lands in each month's first week (its Friday in the month: w/c 27 Apr 2026 is May's; 53 weeks hold two Aprils)");
+    ok(yr.filter((_, i) => K.repeatAmounts({ amount: 1, every: "quarter", from: 1, to: null }, yr)[i]).join() === "2026-04-27,2026-08-03,2026-11-02,2027-02-01", "quarterly is every third month from the start");
     ok(K.repeatAmounts({ amount: 5, every: "week", from: 2, to: 4 }, yr).filter(Boolean).length === 3 && K.repeatAmounts({ amount: 9, every: "year", from: 7, to: null }, yr)[7] === 9, "weekly between two weeks, and once");
     const ln = (id, section, dir, extra = {}) => ({ id, section, dir, nominalCode: "4000", vat: true, rule: "typed", ruleData: null, amounts: Array(53).fill(0), ...extra });
     const sales = ln(1, "income", "in", { amounts: [0, 1200, ...Array(51).fill(0)] });
@@ -128,8 +128,16 @@ export default () => run("projections", async ({ db, users, login, results }) =>
 
     // ── Stage 3: P&L and balance sheet rules, on their own ───────────────────
     const P = await import("../lib/projectionsPL.ts");
-    ok(P.monthOfWeek("2026-03-30", "2027-03-31") === 0 && P.monthOfWeek("2026-04-27", "2027-03-31") === 0 && P.monthOfWeek("2026-05-04", "2027-03-31") === 1 && P.monthOfWeek("2027-03-29", "2027-03-31") === 11, "a week counts in its Thursday's month, kept inside April–March");
+    ok(P.monthOfWeek("2026-03-30", "2027-03-31") === 0 && P.monthOfWeek("2026-04-20", "2027-03-31") === 0 && P.monthOfWeek("2026-04-27", "2027-03-31") === 1 && P.monthOfWeek("2026-12-28", "2027-03-31") === 9 && P.monthOfWeek("2027-03-29", "2027-03-31") === 11, "a week counts in its Friday's month (payday: w/c 27 Apr 2026 is May, w/c 28 Dec is January), kept inside April–March");
     ok(P.weeksInYear(K.weekDates("2026-03-30", 53), "2027-03-31").length === 52 && P.weeksInYear(K.weekDates("2026-03-23", 54), "2027-03-31")[0] === 0, "the 53rd week (into April) is next year's; an early week stays in");
+    {
+      // loan interest (14 Dec 2026): 5.2% on £52,000 builds £52 a week; each repayment pays the interest built up first
+      const sp = P.loanSplit([0, 1000, 0, 0, 1000], 5.2, 52000);
+      ok(sp.interest[1] === 104 && sp.capital[1] === 896 && Math.abs(sp.interest[4] - 153.31) < 0.02 && sp.interestTotal + sp.capitalTotal === 2000 && Math.abs(sp.owedEnd - (52000 - sp.capitalTotal)) < 0.01, "(on its own) a loan repayment pays the interest built up first, the rest comes off the loan");
+      const small = P.loanSplit([0, 0, 0, 0, 10], 52, 10000);
+      ok(small.interest[4] === 10 && small.capital[4] === 0 && small.unpaid > 0 && small.owedEnd === 10000, "(on its own) a repayment smaller than the interest is all interest, and the rest shows as not covered");
+      ok(P.isLoanLine({ section: "debt", dir: "out", nominalCode: "2300" }) && !P.isLoanLine({ section: "other_in", dir: "in", nominalCode: "2300" }) && !P.isLoanLine({ section: "debt", dir: "out", nominalCode: "7900" }), "(on its own) only a repayment on a loan code can carry a rate");
+    }
     ok(P.corporationTax(40000) === 7600 && P.corporationTax(300000) === 75000 && P.corporationTax(100000) === 22750 && P.corporationTax(40000, 1) === 8725 && P.corporationTax(-5) === 0, "corporation tax: 19%, 25%, marginal relief, limits shared with associated companies, nothing on a loss");
     ok(P.groupOf("0050") === "fixed" && P.groupOf("1100") === "debtors" && P.groupOf("1250") === "bank" && P.groupOf("2110") === "ct" && P.groupOf("2202") === "vat" && P.groupOf("2211") === "payroll" && P.groupOf("2310") === "loans" && P.groupOf("3200") === "reserves" && P.groupOf("4000") === null, "balance-sheet codes go to their accounts; 4000 and up are the P&L");
     {
@@ -187,7 +195,7 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(S.staffCalc([person({})], R, false).totals.ea === 0, "no allowance when the company doesn't claim it");
       const wd = K.weekDates("2026-03-30", 53);
       const pw = S.payWeeks(wd, "2027-03-31", false), pl8 = S.payWeeks(wd, "2027-03-31", true);
-      ok(wd[pw[0]] === "2026-04-27" && wd[pw[11]] === "2027-03-22" && wd[pl8[0]] === "2026-05-18" && pl8[11] === -1, "paid in each month's last week, or the month after in the week holding the 22nd");
+      ok(wd[pw[0]] === "2026-04-20" && wd[pw[11]] === "2027-03-22" && wd[pl8[0]] === "2026-05-18" && pl8[11] === -1, "paid in each month's last week (holding its last Friday: 24 Apr 2026, 26 Mar 2027), or the month after in the week holding the 22nd");
       const wk = S.staffWeekly(c1, { kind: "ni", who: "all", later: false }, wd, "2027-03-31", () => true);
       ok(Math.round(wk.reduce((x, y) => x + y, 0)) === 2400 && wk[pw[0]] === 0, "a NI line takes off its share of the allowance");
       const wg = S.staffWeekly(c1, { kind: "wages", who: "all", later: true }, wd, "2027-03-31", p => p.id === 1);
@@ -237,13 +245,13 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       const dep = I.ideaPayments(idea({ way: "deposit", depositPct: 25, week: 0, balanceWeek: 10 }), d6, 3);
       ok(dep.buy[0] === 250 && dep.buy[10] === 750 && dep.vat[0] === 50 && dep.back[5] === -50 && dep.vat[10] === 150, "deposit then balance, each with its VAT (March's VAT back in May)");
       const fin = I.ideaPayments(idea({ way: "finance", price: 6000, deposit: 1000, monthly: 200, months: 30, week: 0, firstPayWeek: 4 }), d6, 3);
-      ok(fin.buy[0] === 1000 && fin.vat[0] === 1200 && fin.finance[5] === 200 && fin.finance[4] === 0 && fin.financePaid === 12 && fin.afterYear === 3600 && fin.interest === 1000, "on finance: deposit plus all the VAT, then monthly from the next month's first week; the rest after the year");
+      ok(fin.buy[0] === 1000 && fin.vat[0] === 1200 && fin.finance[4] === 200 && fin.finance[3] === 0 && fin.financePaid === 12 && fin.afterYear === 3600 && fin.interest === 1000, "on finance: deposit plus all the VAT, then monthly from the next month's first week; the rest after the year");
       ok(I.ideaPayments(idea({ week: 52 }), d6, 3).afterYear === -200, "VAT back after the year is counted there");
       const ls6 = I.ideaLines(idea({ way: "finance", price: 6000, deposit: 1000, monthly: 200, months: 30, week: 0, firstPayWeek: 4 }), d6, 3, -10);
       ok(ls6.length === 4 && ls6.every(l => l.id < 0 && !l.vat) && ls6[0].section === "investment" && ls6[1].nominalCode === "2310", "an idea as test lines (VAT handled apart from the version's)");
       ok(I.depreciationThisYear(idea({ price: 1200, depYears: 1 }), d6, "2027-03-31") === 1000 && I.depreciationThisYear(idea({}), d6, "2027-03-31") === 0, "depreciation for the rest of the year it's bought");
       const add1 = I.linesToAdd(idea({ way: "finance", price: 6000, deposit: 1000, monthly: 200, months: 30, week: 0, firstPayWeek: 4 }), d6, 3, true, "2310");
-      ok(add1.length === 3 && add1[0].amounts[0] === 7200 && add1[0].vat && add1[1].section === "other_in" && add1[1].amounts[0] === 5000 && add1[2].amounts[5] === 200, "Add to the projection on finance: purchase with VAT, the finance in, the monthly payments");
+      ok(add1.length === 3 && add1[0].amounts[0] === 7200 && add1[0].vat && add1[1].section === "other_in" && add1[1].amounts[0] === 5000 && add1[2].amounts[4] === 200, "Add to the projection on finance: purchase with VAT, the finance in, the monthly payments");
       const add2 = I.linesToAdd(idea({}), d6, 3, false, "2310");
       ok(add2.length === 2 && add2[0].amounts[10] === 1200 && !add2[0].vat && add2[1].nominalCode === "2202" && add2[1].amounts[18] === -200, "without worked-out VAT, the VAT back is its own VAT line");
       const ci = (o) => I.checkIdea({ name: "ZZ", price: 100, way: "once", week: 0, ...o }, 4);
@@ -272,8 +280,8 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       const d = K.weekDates("2026-03-30", 53);
       const one = d.map(() => 1);
       const m = M.monthlyCash({ dates: d, sections: [{ section: "income", amounts: one }], moneyIn: one, moneyOut: d.map(() => 0), opening: d.map((_, i) => i), closing: d.map((_, i) => i + 1) }, "2027-03-31");
-      ok(m.left === 1 && m.moneyIn.reduce((a, b) => a + b, 0) === 52 && m.moneyIn[0] === 5 && m.sections[0].months[0] === 5, "weeks go to the month of their Thursday (30 Mar 2026 counts in April); the 53rd week is left out");
-      ok(m.opening[0] === 0 && m.closing[0] === 5 && m.closing[11] === 52 && m.net[1] === m.moneyIn[1], "each month opens with its first week and closes with its last");
+      ok(m.left === 1 && m.moneyIn.reduce((a, b) => a + b, 0) === 52 && m.moneyIn[0] === 4 && m.sections[0].months[0] === 4, "weeks go to the month of their Friday (30 Mar 2026 counts in April); the 53rd week is left out");
+      ok(m.opening[0] === 0 && m.closing[0] === 4 && m.closing[11] === 52 && m.net[1] === m.moneyIn[1], "each month opens with its first week and closes with its last");
     }
 
     // ── Extras: actual figures against the projection (rules) ──────────────
@@ -293,7 +301,7 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok(c.weeks === 2 && c.totals.projIn === 2000 && c.totals.actIn === 950 && c.totals.actOut === 300 && c.week.actIn.join() === "900,50" && c.movements === 3, "past weeks only: projected and actual money in and out");
       ok(c.rows[0].code === "4000" && c.rows[0].diff === -1100 && c.rows.find(r => r.dir === "in" && r.code === "2202")?.projected === 40 && c.unmatched.count === 1 && c.unmatched.in === 50, "by Sage code, biggest difference first; a VAT refund as money in; lines not coded yet counted apart");
       const m = AC.pastMonths(d, c.week);
-      ok(m.length === 1 && m[0].month === "2026-04" && m[0].actIn === 950 && m[0].projIn === 2000, "weeks to months by their Thursday (30 Mar 2026 counts in April)");
+      ok(m.length === 1 && m[0].month === "2026-04" && m[0].actIn === 950 && m[0].projIn === 2000, "weeks to months by their Friday (30 Mar 2026 counts in April)");
       const fb = AC.fromBank(d, [10, 10, 10, 10, 10, 10], { amount: 500, asOf: "2026-04-14" });
       ok(fb.week === 2 && fb.closing[1] === null && fb.closing[2] === 510 && fb.yearEnd === 540 && AC.fromBank(d, [0], { amount: 1, asOf: "2025-01-01" }) === null, "the cash runs on from the real bank balance's week");
     }
@@ -414,6 +422,20 @@ export default () => run("projections", async ({ db, users, login, results }) =>
     const fees = gv.lines.find(l => l.name === "Bank fees");
     ok(r.status === 200 && fees?.nominalCode === "7900" && fees.part.id === rental.id && fees.vat === true, "name, Sage code, part and VAT can be changed");
     ok((await a(`${V}/lines`, { method: "POST", body: JSON.stringify({ section: "overhead", name: "", nominalCode: "7100" }) })).status === 400 && (await a(`${V}/lines`, { method: "POST", body: JSON.stringify({ section: "nowhere", name: "x", nominalCode: "7100" }) })).status === 400, "a new line needs a name and a section");
+    {
+      // a loan repayment with a rate: interest to the P&L (7903), the rest off the loan; cash the same
+      const before = await json(await a(V));
+      const lr = await json(await a(`${V}/lines`, { method: "POST", body: JSON.stringify({ section: "debt", name: "ZZ Example bank loan", nominalCode: "2300", vat: false }) }));
+      await a(`${V}/lines/${lr.id}`, { method: "PATCH", body: JSON.stringify({ amounts: [1000, 0, 0, 1000] }) });
+      const bad1 = await a(`${V}/lines/${fees.id}`, { method: "PATCH", body: JSON.stringify({ loanRate: 5 }) });
+      const ok1 = await a(`${V}/lines/${lr.id}`, { method: "PATCH", body: JSON.stringify({ loanRate: 5.2, loanOwed: 50000 }) });
+      const gl = await json(await a(V));
+      const irow = gl.pl.all.sections[2].rows.find(x => x.code === "7903");
+      const ln = gl.loans?.find(x => x.lineId === lr.id);
+      ok(bad1.status === 400 && ok1.status === 200 && gl.lines.find(l => l.id === lr.id)?.loanRate === 5.2 && gl.nominalNames["7903"], "a rate only goes on a loan repayment line; it's kept, and 7903 has a name");
+      ok(irow && Math.abs(irow.total - 197.15) < 0.02 && ln && Math.abs(ln.owedEnd - 48197.15) < 0.02 && Math.abs(gl.bs.check) < 0.01 && gl.bs.cash.end === before.bs.cash.end - 2000, "the repayments split: £197.15 interest in the P&L, the loan down by the rest, cash down by the full £2,000, and it balances");
+      await a(`${V}/lines/${lr.id}`, { method: "DELETE" });
+    }
     r = await a(`${V}/lines`, { method: "POST", body: JSON.stringify({ section: "overhead", name: "ZZ Example Rent", nominalCode: "7100" }) });
     const rentId = (await json(r)).id;
     await a(`${V}/lines/${rentId}`, { method: "PATCH", body: JSON.stringify({ amounts: [600, 0, 0, 0] }) });

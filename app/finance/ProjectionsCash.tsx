@@ -31,7 +31,7 @@ type Every = "week" | "month" | "quarter" | "year";
 type StaffKind = "wages" | "ni" | "pension";
 type RuleData = { amount: number; every: Every; from: number; to: number | null } | { of: number[]; pct: number; exVat: boolean } | { kind: StaffKind; who: "all" | "part"; later: boolean } | null;
 type Line = {
-  id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null; otherEntityId?: number | null;
+  id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null; otherEntityId?: number | null; loanRate?: number | null; loanOwed?: number | null;
   vat: boolean; rule: "typed" | "repeat" | "percent" | "staff"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
 };
 type Quarter = { end: string; due: string; owed: number; week: number | null };
@@ -407,6 +407,9 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
   const [part, setPart] = useState<number>(line?.part?.id ?? v.entityId);
   const [other, setOther] = useState<number | null>(line?.otherEntityId ?? null);
   const [vat, setVat] = useState<boolean | null>(line ? line.vat : null);
+  const [loanRate, setLoanRate] = useState(line?.loanRate != null ? String(line.loanRate) : "");
+  const [loanOwed, setLoanOwed] = useState(line?.loanOwed != null ? String(line.loanOwed) : "");
+  const isLoan = section === "debt" && /^23\d\d$/.test(code);
   const [rule, setRule] = useState<Line["rule"]>(line?.rule ?? "typed");
   const [amount, setAmount] = useState(rd && "amount" in rd ? String(rd.amount) : "");
   const [every, setEvery] = useState<Every>(rd && "every" in rd ? rd.every : "month");
@@ -440,6 +443,10 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
       lineId = Number(r.data.id);
     }
     const body: Record<string, unknown> = line ? { name, nominalCode: code, partEntityId: part, vat, otherEntityId: other } : {};
+    // a loan repayment's rate and what's owed at the start (both blank: no split)
+    const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(/[£,%\s]/g, "")));
+    if (isLoan) Object.assign(body, { loanRate: num(loanRate), loanOwed: num(loanOwed) });
+    else if (line?.loanRate != null || line?.loanOwed != null) Object.assign(body, { loanRate: null, loanOwed: null });
     if (line?.rule !== rule || rule !== "typed") Object.assign(body, ruleBody());
     if (rule === "typed" && fill.trim() !== "") {
       if (line && line.rule !== "typed") { const r0 = await send(`${base}/${lineId}`, "PATCH", { rule: "typed" }); if (!r0.ok) { setBusy(false); setErr(r0.error); return; } delete body.rule; }
@@ -483,6 +490,19 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
           </label>
         )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-4 h-4" checked={vat ?? section !== "tax"} onChange={e => setVat(e.target.checked)} /> Figures include VAT at 20%</label>
+        {isLoan && (
+          <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1 text-xs" style={muted}>Interest rate (% a year)
+                <input className={`${inp} text-right`} style={inpStyle} inputMode="decimal" value={loanRate} onChange={e => setLoanRate(e.target.value)} placeholder="none" />
+              </label>
+              <label className="flex flex-col gap-1 text-xs" style={muted}>Owed at the start of the year (£)
+                <input className={`${inp} text-right`} style={inpStyle} inputMode="decimal" value={loanOwed} onChange={e => setLoanOwed(e.target.value)} placeholder="none" />
+              </label>
+            </div>
+            <p className="text-xs" style={muted}>With both filled in, each repayment pays the interest built up first (in the P&amp;L as {"7903"} Loan interest paid); the rest comes off the loan. Cash doesn&apos;t change.</p>
+          </div>
+        )}
         {!!v.groupCompanies?.length && (
           <label className="flex flex-col gap-1 text-xs" style={muted}>Money {section === "income" || section === "other_in" ? "from" : "to"} another company in the group (left out of the whole group&apos;s P&amp;L)
             <select className={inp} style={inpStyle} value={other ?? ""} onChange={e => setOther(e.target.value === "" ? null : Number(e.target.value))}>

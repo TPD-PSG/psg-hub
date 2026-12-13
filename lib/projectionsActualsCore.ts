@@ -79,11 +79,11 @@ export function actualsCompare(dates: string[], today: string, weeks: { moneyIn:
   };
 }
 
-/** Weeks to months for the past weeks (a week's month is its Thursday's), oldest first. */
+/** Weeks to months for the past weeks (a week's month is its Friday's), oldest first. */
 export function pastMonths(dates: string[], w: { projIn: number[]; projOut: number[]; actIn: number[]; actOut: number[] }) {
   const months: { month: string; projIn: number; projOut: number; actIn: number; actOut: number }[] = [];
   w.projIn.forEach((_, i) => {
-    const thu = new Date(new Date(`${dates[i]}T00:00:00Z`).getTime() + 3 * 86400e3).toISOString().slice(0, 7);
+    const thu = new Date(new Date(`${dates[i]}T00:00:00Z`).getTime() + 4 * 86400e3).toISOString().slice(0, 7); // the Friday
     let m = months.at(-1);
     if (!m || m.month !== thu) { m = { month: thu, projIn: 0, projOut: 0, actIn: 0, actOut: 0 }; months.push(m); }
     m.projIn = p2(m.projIn + w.projIn[i]); m.projOut = p2(m.projOut + w.projOut[i]);

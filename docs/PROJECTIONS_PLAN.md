@@ -126,3 +126,8 @@ Opening cash is £0 (Hub will start from the real/typed balance) · V8 income mo
 ## Downloads carry the extra tabs (13 Dec 2026, Toby: "yes build it")
 - lib/projectionsExtras.ts: actualsTables (by month + by Sage code, cash from the bank), ideasTables (as it is / with ideas / each idea), compareTables (headline + changed Sage codes; ?compare=<id> of the same year, else the version before), as PdfTable rows. sideOf moved here from the compare route.
 - PDF: appended after the weekly cash (lib/projectionsPdfFor.ts). Excel: a sheet each (names lose ":"; 31 characters). Compare panel links: version b's export/pdf with ?compare=a. No pay in any.
+
+## From Sage (13 Dec 2026, Toby: "yes build it")
+- Projection.sageActuals (JSON, migration 20261229990000_projections_sage_actuals): {file, at, by, from, to, rows, byCode: {code: {"YYYY-MM": debit − credit}}}, shared by the year's versions.
+- lib/projectionsSageCore.ts (pure): csvRows (moved from the trial-balance route), readSageActivity (Date + N/C + Debit/Credit or Net; or "N/C: 4000" headings; P&L codes only), sageCompare (whole months to the export's last date; P&L signs; by code incl. depreciation extras, totals, profit by month). lib/projectionsSage.ts sageFor(v).
+- POST/DELETE versions/[id]/sage-actuals; actuals GET sends sage; From Sage card (app/finance/ProjectionsSageActuals.tsx); "From Sage: against the P&L" table in both downloads.

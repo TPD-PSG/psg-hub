@@ -15,7 +15,7 @@ async function loadRaw(id: number) {
   const v = await prisma.projectionVersion.findUnique({
     where: { id },
     include: {
-      projection: { select: { id: true, entityId: true, yearEnd: true, vatStagger: true, startBalances: true, startSource: true, associated: true, staffRates: true, eaClaim: true, entity: { select: { name: true } } } },
+      projection: { select: { id: true, entityId: true, yearEnd: true, vatStagger: true, startBalances: true, startSource: true, associated: true, staffRates: true, eaClaim: true, sageActuals: true, entity: { select: { name: true } } } },
       createdBy: { select: { name: true } },
       lines: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], include: { part: { select: { id: true, name: true, shortName: true } } } },
       staff: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },

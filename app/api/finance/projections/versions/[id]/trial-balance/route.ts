@@ -6,25 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { requireProjections } from "@/lib/projectionsAccess";
 import { readTrialBalance } from "@/lib/projectionsPL";
 import { workbookGrids } from "@/lib/projectionsXlsx";
+import { csvRows } from "@/lib/projectionsSageCore";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
-
-/** A small CSV reader: quoted fields, commas inside quotes, doubled quotes. */
-function csvRows(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [], cell = "", q = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
-    if (ch === '"') q = true;
-    else if (ch === ",") { row.push(cell); cell = ""; }
-    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
-    else cell += ch;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows;
-}
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);

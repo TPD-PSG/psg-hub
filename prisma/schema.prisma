@@ -2078,6 +2078,9 @@ model Projection {
   // defaults 15% over £5,000, 3.5%, £10,500) and whether this company claims the Employment Allowance
   staffRates    String          @default("{}")
   eaClaim       Boolean         @default(true)
+  // 13 Dec 2026: Sage's own P&L figures for the year, from an uploaded nominal transactions export
+  // ({file, at, by, from, to, rows, byCode: {code: {"YYYY-MM": debit − credit}}}; {} = none yet)
+  sageActuals   String          @default("{}")
   versions  ProjectionVersion[]
 
   @@unique([entityId, yearEnd])

@@ -680,6 +680,49 @@ export default () => run("projections", async ({ db, users, login, results }) =>
       ok((await a(`${IV}/${lights}`, { method: "DELETE" })).status === 200 && (await json(await a(IV))).ideas.length === 1, "an idea can be deleted");
     }
 
+    // ── From Sage ───────────────────────────────────────────────────────────
+    {
+      const SG = await import("../lib/projectionsSageCore.ts");
+      // reading a Sage export: Debit/Credit columns, a signed Net column, and codes in "N/C:" headings
+      const dc = SG.readSageActivity(SG.csvRows("ZZ Example Ltd,,,,\nType,Date,N/C,Details,Debit,Credit\nSI,03/05/2026,4000,ZZ Show fee,,1000.00\nPI,10/05/2026,7100,ZZ Rent,250.00,\nSI,02/06/2026,4000,ZZ Show fee,,500\nBP,04/06/2026,1200,ZZ Bank,99,\nJD,bad,4000,x,1,\n"));
+      ok(!("error" in dc) && dc.byCode["4000"]["2026-05"] === -1000 && dc.byCode["4000"]["2026-06"] === -500 && dc.byCode["7100"]["2026-05"] === 250 && !dc.byCode["1200"] && dc.rows === 3 && dc.from === "2026-05-03" && dc.to === "2026-06-02" && dc.skipped === 1, "(on its own) reads Date, N/C, Debit and Credit; leaves out balance sheet codes and rows it can't read");
+      const net = SG.readSageActivity([["Date", "Account", "Net"], ["2026-04-30", "5000", 120], [46153, "4000", "(80.00)"]]);
+      ok(!("error" in net) && net.byCode["5000"]["2026-04"] === 120 && net.byCode["4000"]["2026-05"] === -80, "(on its own) a signed Net column, Excel day numbers and bracketed negatives");
+      const hd = SG.readSageActivity(SG.csvRows("N/C: 4000 Name: Sales\nNo,Type,Date,Details,Debit,Credit\n1,SI,01/04/2026,ZZ,,300\nN/C: 7100 Name: Rent\n2,PI,02/04/2026,ZZ,40,\n"));
+      ok(!("error" in hd) && hd.byCode["4000"]["2026-04"] === -300 && hd.byCode["7100"]["2026-04"] === 40, "(on its own) a Nominal Activity report with the code in a heading above its rows");
+      ok("error" in SG.readSageActivity([["a", "b"], ["1", "2"]]) && "error" in SG.readSageActivity([["Date", "N/C", "Net"], ["01/04/2026", "1200", "5"]]), "(on its own) a file without the columns, or with no P&L codes, is turned down");
+      ok(SG.dateOf("31/02/2026") === null && SG.dateOf("1/4/26") === "2026-04-01" && SG.yearMonths("2027-03-31")[0] === "2026-04" && SG.yearMonths("2027-03-31")[11] === "2027-03", "(on its own) dates and the year's months");
+      const m = (arr) => [...arr, ...Array(12 - arr.length).fill(0)];
+      const fakePL = { sections: [{ key: "sales", rows: [{ code: "4000", months: m([900, 900, 900]), total: 2700, lines: [] }], months: m([900, 900, 900]), total: 2700 }, { key: "cos", rows: [], months: m([]), total: 0 }, { key: "overheads", rows: [{ code: "7100", months: m([200, 200, 200]), total: 600, lines: [] }], months: m([200, 200, 200]), total: 600 }],
+        extras: [{ code: "8000", label: "Depreciation", section: "overheads", months: m([10, 10, 10]), total: 30 }], gross: m([900, 900, 900]), grossTotal: 2700, net: m([690, 690, 690]), netTotal: 2070, ct: null, afterTax: null };
+      const sc = SG.sageCompare(fakePL, { byCode: { "4000": { "2026-04": -1000, "2026-05": -800, "2026-06": -5000 }, "7100": { "2026-04": 250 }, "7500": { "2026-05": 30 } }, to: "2026-06-15" }, "2027-03-31");
+      const r4 = sc.rows.find(r => r.code === "4000"), r75 = sc.rows.find(r => r.code === "7500"), r80 = sc.rows.find(r => r.code === "8000");
+      ok(sc.months === 2 && sc.through === "2026-05-31" && r4.projected === 1800 && r4.sage === 1800 && r4.diff === 0, "(on its own) only whole months count, and Sage's credits on sales codes are sales");
+      ok(r75?.section === "overheads" && r75.projected === 0 && r75.sage === 30 && r80?.projected === 20 && r80.sage === 0, "(on its own) a code only in Sage, and the P&L's depreciation, both show");
+      ok(sc.sage.net === 1800 - 250 - 30 && sc.projected.net === 1800 - 400 - 20 && sc.byMonth.length === 2 && sc.byMonth[0].sage === 1000 - 250, "(on its own) profit so far, and by month");
+
+      // uploading one
+      const SA = `${V}/sage-actuals`;
+      const csv = "Type,Date,N/C,Details,Debit,Credit\nSI,15/04/2026,4000,ZZ Show fee,,7777.00\nPI,20/05/2026,7100,ZZ Rent,1234.00,\nPI,03/12/2026,7100,ZZ Rent,1,\n";
+      const up = (who, body) => who(SA, { method: "POST", body: JSON.stringify(body) });
+      const file = `data:text/csv;base64,${Buffer.from(csv).toString("base64")}`;
+      ok((await up(view, { file, fileName: "ZZ Sage.csv" })).status === 403 && (await up(f, { file, fileName: "ZZ Sage.csv" })).status === 403, "view-only and freelancers can't upload Sage figures");
+      ok((await up(a, {})).status === 400 && (await up(a, { file: `data:text/csv;base64,${Buffer.from("nothing,here\n1,2").toString("base64")}` })).status === 400, "no file, or one without the columns, is turned down");
+      const ur = await up(a, { file, fileName: "ZZ Sage.csv" });
+      const ud = await json(ur);
+      ok(ur.status === 200 && ud.rows === 3 && ud.from === "2026-04-15" && ud.to === "2026-12-03", "a Sage export uploads");
+      const act = await json(await view(`${V}/actuals`));
+      const s4 = act.sage?.rows.find(r => r.code === "4000"), s71 = act.sage?.rows.find(r => r.code === "7100");
+      ok(act.sage?.file === "ZZ Sage.csv" && act.sage.months === 8 && act.sage.through === "2026-11-30" && s4?.sage === 7777 && s71?.sage === 1234 && typeof s4.projected === "number", "Actual so far sets Sage's figures against the P&L for the whole months (view-only too)");
+      const copy = await json(await a(`${V}/copy`, { method: "POST", body: JSON.stringify({ label: "ZZ Sage copy" }) }));
+      ok((await json(await a(`/api/finance/projections/versions/${copy.versionId}/actuals`))).sage?.file === "ZZ Sage.csv", "every version of the year shares them");
+      await a(`/api/finance/projections/versions/${copy.versionId}`, { method: "DELETE" });
+      const xw = new ExcelJS.Workbook(); await xw.xlsx.load(Buffer.from(await (await a(`${V}/export`)).arrayBuffer()));
+      const fs1 = xw.getWorksheet("From Sage against the P&L");
+      ok(fs1 && JSON.stringify(fs1.getSheetValues()).includes("7777"), "the Excel download has a From Sage sheet");
+      ok((await view(SA, { method: "DELETE" })).status === 403 && (await a(SA, { method: "DELETE" })).status === 200 && (await json(await a(`${V}/actuals`))).sage === null, "Take these off removes them (not view-only)");
+    }
+
     // ── Extras: PDF ──────────────────────────────────────────────────────────
     {
       const r = await view(`${V}/pdf`);

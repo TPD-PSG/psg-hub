@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { nominalList } from "@/lib/nominalCodes";
 import { projectionCompanies } from "@/lib/projectionsData";
 import { actualsFor } from "@/lib/projectionsActuals";
+import { sageFor } from "@/lib/projectionsSage";
 import { testAnswer } from "@/lib/projectionsIdeaApi";
 import { compareRows, lineUp, biggestGap, type Side } from "@/lib/projectionsCompare";
 import { SECTION_LABELS, type Section } from "@/lib/projectionsCore";
@@ -62,6 +63,26 @@ export async function actualsTables(v: LoadedVersion, today?: string): Promise<P
     { title: "Actual so far: by month", note, head: ["Month", "Projected in", "Actual in", "Difference", "Projected out", "Actual out", "Difference"], widths: [70, 30, 30, 30, 30, 30, 30], rows: months },
     { title: "Actual so far: by Sage code", note, head: ["Sage code", "Projected", "Actual", "Difference"], widths: [100, 35, 35, 35], width: 205, rows: codes },
   ];
+}
+
+/** From Sage: the uploaded Sage figures against the P&L, for the whole months they cover. */
+export async function sageTables(v: LoadedVersion): Promise<PdfTable[]> {
+  const s = await sageFor(v);
+  if (!s || !s.months) return [];
+  const labels = { sales: "Sales", cos: "Cost of sales", overheads: "Overheads" } as const;
+  const rows: PdfRow[] = [];
+  for (const sec of ["sales", "cos", "overheads"] as const) {
+    const rs = s.rows.filter(r => r.section === sec);
+    if (!rs.length) continue;
+    rows.push({ cells: [labels[sec]], heading: true });
+    for (const r of rs) rows.push({ cells: [`${r.code} ${r.name ?? ""}`.trim(), r.projected, r.sage, r.diff] });
+    rows.push({ cells: [`Total ${labels[sec].toLowerCase()}`, s.projected[sec], s.sage[sec], p2(s.sage[sec] - s.projected[sec])], bold: true, rule: true });
+  }
+  rows.push({ cells: ["Profit before tax", s.projected.net, s.sage.net, p2(s.sage.net - s.projected.net)], bold: true, rule: true });
+  rows.push({ cells: ["By month"], heading: true });
+  for (const m of s.byMonth) rows.push({ cells: [`Profit, ${monthName(m.month)}`, m.projected, m.sage, p2(m.sage - m.projected)] });
+  return [{ title: "From Sage: against the P&L", note: `${s.file}, to ${day(s.to)} · ${s.months} whole month${s.months === 1 ? "" : "s"} · without VAT; Sage counts invoices when dated`,
+    head: ["Sage code", "Projected", "Sage", "Difference"], widths: [100, 35, 35, 35], width: 205, rows }];
 }
 
 /** Purchase tests: the cash as it is and with the ideas switched on, and each idea on its own. */
@@ -123,5 +144,5 @@ export async function compareTables(v: LoadedVersion, otherId?: number | null): 
 
 /** All three, in the order the tabs are in. */
 export async function extraTables(v: LoadedVersion, opts: { compare?: number | null; today?: string } = {}) {
-  return [...await actualsTables(v, opts.today), ...await ideasTables(v), ...await compareTables(v, opts.compare)];
+  return [...await actualsTables(v, opts.today), ...await sageTables(v), ...await ideasTables(v), ...await compareTables(v, opts.compare)];
 }

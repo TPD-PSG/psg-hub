@@ -2,9 +2,11 @@
 // Finance › Projections (13 Dec 2026, extras): the "Actual so far" tab. The weeks that are over, side by side
 // — projected, actual, difference — by month and by Sage code, from the Hub's records and the Wise feed; and
 // the cash from the real bank balance on, against the projection's own line. Nothing in the projection changes.
+// 13 Dec 2026: "From Sage" — an uploaded Sage export against the P&L (ProjectionsSageActuals.tsx).
 import { useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { SERIES_COLORS, WeeklyChart } from "./ProjectionsChart";
+import { SageActuals, type SageData } from "./ProjectionsSageActuals";
 
 type Row = { dir: "in" | "out"; code: string | null; name: string | null; projected: number; actual: number; diff: number };
 type Month = { month: string; projIn: number; projOut: number; actIn: number; actOut: number };
@@ -13,6 +15,7 @@ type Actuals = {
   totals: { projIn: number; projOut: number; actIn: number; actOut: number };
   unmatched: { in: number; out: number; count: number };
   bank: { amount: number; asOf: string } | null;
+  sage: SageData;
   cash: { week: number; asOf: string; amount: number; closing: (number | null)[]; lowest: { week: number; amount: number }; yearEnd: number; projectedYearEnd: number | null; projectedAtBank: number | null } | null;
 };
 
@@ -26,9 +29,10 @@ const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateStrin
 // more money in is good; more money out is bad
 const tone = (n: number, dir: "in" | "out") => (Math.round(n) === 0 ? undefined : (n > 0) === (dir === "in") ? "#4ade80" : "#f87171");
 
-export function ActualsView({ v, dates, closing }: { v: { id: number }; dates: string[]; closing: number[] }) {
+export function ActualsView({ v, dates, closing }: { v: { id: number; canEdit?: boolean }; dates: string[]; closing: number[] }) {
   const [a, setA] = useState<Actuals | null>(null);
   const [err, setErr] = useState("");
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     let live = true;
     void fetch(`/api/finance/projections/versions/${v.id}/actuals`).then(async r => {
@@ -38,7 +42,7 @@ export function ActualsView({ v, dates, closing }: { v: { id: number }; dates: s
       setErr(""); setA(d);
     }).catch(() => live && setErr("Couldn't load the actual figures."));
     return () => { live = false; };
-  }, [v.id]);
+  }, [v.id, again]);
 
   if (err) return <p className="text-sm text-red-400" role="alert">{err}</p>;
   if (!a) return <p className="text-sm" style={muted}>Loading the actual figures…</p>;
@@ -131,6 +135,7 @@ export function ActualsView({ v, dates, closing }: { v: { id: number }; dates: s
           </table>
         </div>
       )}
+      <SageActuals id={v.id} canEdit={!!v.canEdit} sage={a.sage} onChanged={() => setAgain(n => n + 1)} />
     </div>
   );
 }

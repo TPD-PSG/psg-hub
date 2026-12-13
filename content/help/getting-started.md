@@ -20,8 +20,8 @@ Forgotten your password? Click **Get help** on the sign-in page. An admin can se
 Every PSG staff login signs in with a password **and** a 6-figure code from an authenticator app on your phone (Microsoft Authenticator, Google Authenticator or 1Password all work).
 
 - **The first time:** the Hub opens the **Two-step sign-in** page. Click **I've got an app: set it up**, scan the QR code with your app, type the code it shows and click **Turn it on**. You'll get ten recovery codes. Keep them in 1Password, or print them and file them.
-- **After that:** type your email and password as usual. The Hub then asks for the code your app is showing.
-- **Lost your phone?** Type one of your recovery codes instead of the app's code. Each one works once. You can make new ones on the Two-step sign-in page. If you've lost those too, ask an admin to reset it in **Admin → Users**.
+- **After that:** type your email and password as usual. The next screen, **Enter your code**, asks for the 6 figures your app is showing. You're signed in as soon as you type the last one.
+- **Lost your phone?** On the Enter your code screen, press **Lost your phone? Use a recovery code** and type one of your recovery codes. Each one works once. You can make new ones on the Two-step sign-in page. If you've lost those too, ask an admin to reset it in **Admin → Users**.
 - **The phone app:** after the emailed code, staff type the authenticator code as well.
 
 Changing your password signs you out everywhere else, including your phones.

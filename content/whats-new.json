@@ -1,5 +1,12 @@
 [
  {
+  "key": "two-step-code-screen",
+  "shippedAt": "2026-12-16T23:00:00Z",
+  "area": "hub",
+  "title": "Two-step sign-in: the code has its own screen",
+  "summary": "After your password, the sign-in box now changes to its own Enter your code screen with one big box for the 6 digits. It signs you in as soon as you type the sixth digit. Lost your phone? Press Use a recovery code on that screen, or Back to start again."
+ },
+ {
   "key": "pm-fee-add-show",
   "shippedAt": "2026-12-16T22:30:00Z",
   "area": "business",

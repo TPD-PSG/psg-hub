@@ -39,6 +39,19 @@ Drop risk assessments, method statements and other files into **General**. On a 
 
 Each show (or each tour venue) has a QR code. Crew scan it, or click **Open form**, to sign that they have been briefed. **Sign-off Records** lists each name, employer, position, date and what they agreed to. Click a date to filter, then **Export PDF**.
 
+## CDM appointment letters
+
+Usually the producer is the client, principal designer and principal contractor, and our production managers carry out functions of the client, so no letter is needed. When a contract makes us **principal contractor** or **principal designer**, or when we appoint **contractors** or **designers**, make an appointment letter on the show's **H&S pack**, under **CDM appointments**.
+
+1. Choose **+ Appointment letter**, pick which letter, and give the other party's name, contact and email, and the work it covers. Leave the dates empty to use the production's.
+2. The Hub drafts the letter from CDM 2015, with the client, production, venues and dates filled in. Change anything you need. Anything in [square brackets] still needs filling in.
+3. **Send to sign** emails them a link. They read the letter, tick, type their name and sign on screen, with no login. If the email can't go, copy the link and send it yourself.
+4. Once they've signed, the directors are told. A director opens the letter and **Countersigns**. The signed copy is emailed to them.
+
+**Take back to edit** stops the link working (and takes off their signature) so you can change the letter and send it again. A letter signed by both is kept as it is. **Save as PDF** works at any stage.
+
+Admins and H&S leads can change each letter's wording in **Letter wording**. New letters use it; letters already made keep theirs. Letters still waiting for a signature are listed on **Health and safety › Show RAMS and CPPs**.
+
 ## The central Health and safety page
 
 Open **Health and safety** from the main menu. It is for PSG staff. H&S leads see every show; other staff see their own shows.

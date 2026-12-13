@@ -3,6 +3,7 @@
 // Show RAMS and CPPs. Show RAs are ordinary risk assessments (same editor, same layout and PDF) with a
 // pack and a phase; library RAs are written once, then copied into a show and changed for it.
 import { prisma } from "@/lib/prisma";
+import { lettersWaiting } from "@/lib/hsCdm";
 import { hsAccess } from "@/lib/hsPolicy";
 import { canEdit } from "@/lib/hsRa";
 import { hsBands } from "@/lib/hsOverview";
@@ -66,6 +67,8 @@ export async function showRamsPage(userId: number, role: string, limit: number[]
     msLibrary: (await prisma.hsMsLibrary.findMany({ where: { archived: false }, orderBy: { title: "asc" }, select: { id: true, title: true, summary: true, phases: true, writtenAt: true, counterAt: true, reviewDue: true } })).map(({ writtenAt, counterAt, reviewDue, ...l }) => ({ ...l, status: msLibStatus({ writtenAt, counterAt, reviewDue }) })),
     productions: without,
     directors,
+    // CDM appointment letters waiting for a signature (13 Dec 2026)
+    cdmWaiting: await lettersWaiting(limit ? (await prisma.production.findMany({ where: prodScope, select: { id: true } })).map(p => p.id) : null),
   };
 }
 export type ShowRamsPage = Awaited<ReturnType<typeof showRamsPage>>;

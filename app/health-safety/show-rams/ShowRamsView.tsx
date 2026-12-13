@@ -5,6 +5,7 @@
 // library of show RAs to copy from, who can sign, and the templates.
 import { useState } from "react";
 import Link from "next/link";
+import { CDM_KIND_SHORT } from "@/lib/hsCdmCore";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/Modal";
 import { alertDialog } from "@/components/Dialogs";
@@ -270,6 +271,20 @@ export default function ShowRamsView({ data }: { data: ShowRamsPage }) {
           </div>
         )}
       </section>
+
+      {data.cdmWaiting.length > 0 && (
+        <section className="rounded-lg border p-4" style={card} aria-labelledby="cdm-h">
+          <h3 id="cdm-h" className="text-sm font-bold text-white m-0 mb-2">CDM appointment letters waiting</h3>
+          <ul className="list-none m-0 p-0">
+            {data.cdmWaiting.map(l => (
+              <li key={l.id} className="border-t first:border-t-0 py-2 flex flex-wrap items-center gap-2 text-sm" style={{ borderColor: "var(--psg-card-border)" }}>
+                <Link href={`/productions/${l.productionId}?section=hs`} className="text-white hover:underline mr-auto">{l.show}: {CDM_KIND_SHORT[l.kind]} · {l.partyName}</Link>
+                <span className="text-xs" style={muted}>{l.status === "sent" ? `Waiting for their signature${l.sentAt ? ` since ${day(l.sentAt)}` : ""}` : "Waiting for a director to countersign"}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
         <section className="rounded-lg border p-4" style={card} aria-labelledby="lib-h">

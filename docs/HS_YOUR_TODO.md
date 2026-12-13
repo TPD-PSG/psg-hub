@@ -49,7 +49,7 @@ Things the Hub can't do for you. Tick them off as you go.
 - [ ] In the Venues directory, give each venue a technical or production contact with an email address. "Ask for RAMS" and "Send to venue" use that contact first, then the venue's main email. You can change the address before sending.
 - [ ] Emails go out through the Hub's Microsoft 365 mail, which is already set up on the live site. If it ever stops, use "I asked them another way" or "Sent it myself" and the Hub still records it.
 - [ ] Crew sign the pack in the crew app, so they need a crew-app login. Anyone without one is shown as "no login". Tick "Signed on paper" when they sign a printed copy.
-- [ ] Not built yet: CDM appointment letters, for when a contract makes PSG the principal designer or principal contractor. Say if you want these next.
+- [ ] CDM appointment letters are built (13 Dec 2026). Read the Hub's own wording for the four letters (H&S pack › CDM appointments › Letter wording) and change anything your solicitor or H&S consultant would want before the first one goes out.
 
 ## After the Excel import (risk assessments from PSG's RAMS workbooks)
 - [ ] Import GENERIC PRODUCTION RAs (Projects › 2. PSG PROD MANAGEMENT TEMPLATE DOCS › 2026 NEW MASTER SHEETS) into the library of show RAs, then have the competent person read each one through. They arrive as drafts with the workbook's placeholders (PM NAME, ROLE) left blank.

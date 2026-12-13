@@ -19,6 +19,7 @@ import { PhaseTicks } from "@/components/PhaseTicks";
 import type { PackDetail } from "@/lib/hsShow";
 import { ConsultantFiles, PackActions, ReadList, VenuesCard } from "@/components/ShowPackParts";
 import { RaImportExcel } from "@/components/RaImportExcel";
+import { CdmLetters } from "@/components/CdmLetters";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -493,6 +494,8 @@ export default function ShowPackPanel({ productionId, productionName }: { produc
       </div>
 
       <VenuesCard d={d} busy={busy} startCpp={startCpp} onChanged={load} />
+
+      <CdmLetters packId={p.id} />
 
       <div className="rounded-lg border p-4" style={card}>
         <h3 className="text-sm font-bold text-white m-0">Sign-off</h3>

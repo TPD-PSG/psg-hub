@@ -1,5 +1,12 @@
 [
  {
+  "key": "cdm-appointment-letters",
+  "shippedAt": "2026-12-17T12:00:00Z",
+  "area": "safety",
+  "title": "CDM appointment letters",
+  "summary": "When a contract makes us principal contractor or principal designer, or we appoint contractors and designers, make the appointment letter on the show's H&S pack. The Hub drafts it from CDM 2015 with the show's details filled in, emails the other party a link to sign (no login), then a director countersigns and the signed copy goes back to them."
+ },
+ {
   "key": "client-note-tasks",
   "shippedAt": "2026-12-17T11:00:00Z",
   "area": "business",

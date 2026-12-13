@@ -7883,6 +7883,7 @@ model HsShowPack {
   venueLinks       HsPackVenue[]
   files            HsPackFile[]
   readers          HsPackReader[]
+  cdmLetters       HsCdmLetter[]
 }
 
 // Group H&S stage 7: a CDM 2015 Construction Phase Plan, one per venue, on PSG's CPP template (board 11):
@@ -8667,4 +8668,51 @@ model ClientNotDuplicate {
   at   DateTime @default(now())
 
   @@unique([aId, bId])
+}
+
+// CDM appointment letters (13 Dec 2026): one set per show's H&S pack, covering every venue. kind: pc (client
+// appoints us principal contractor) | pd (principal designer) | contractor (we appoint a contractor) |
+// designer (we appoint a designer). The other party signs on the code link, then a PSG director countersigns.
+// status: draft | sent | party_signed | signed.
+model HsCdmLetter {
+  id              Int        @id @default(autoincrement())
+  packId          Int
+  pack            HsShowPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+  kind            String
+  partyName       String // the other party: the client (pc/pd), or the contractor/designer
+  partyContact    String?
+  partyEmail      String?
+  clientName      String? // the CDM client (the producer)
+  scope           String?
+  startDate       DateTime?
+  endDate         DateTime?
+  body            String // the letter as it reads (from the template, editable while a draft)
+  status          String     @default("draft")
+  code            String?    @unique // the signing link's key; cleared when taken back to edit
+  sentAt          DateTime?
+  sentById        Int?
+  emailed         Boolean    @default(false)
+  partySignedName String?
+  partyPosition   String?
+  partySignature  String? // data:image/png
+  partySignedAt   DateTime?
+  partySignedIp   String?
+  psgById         Int?
+  psgName         String?
+  psgSignature    String?
+  psgAt           DateTime?
+  createdById     Int?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @default(now()) @updatedAt
+
+  @@index([packId])
+}
+
+// CDM appointment letter wording (13 Dec 2026), one per kind; admins and H&S leads edit it. No row = the
+// Hub's own wording (lib/hsCdmCore.ts).
+model HsCdmTemplate {
+  kind        String   @id
+  body        String
+  updatedById Int?
+  updatedAt   DateTime @default(now()) @updatedAt
 }

@@ -16,6 +16,7 @@ import Icon from "@/components/Icon";
 import NotificationBell from "@/components/NotificationBell";
 import HelpLink from "@/components/HelpLink";
 import UserNav from "@/components/UserNav";
+import { useSteadyViewer } from "@/components/useSteadyViewer";
 import { activeKey, navFor, navPages, searchExtras, PRODUCTION_GROUPS, TENDER_GROUPS, TENDER_TOP_GROUPS, type NavGroup, type NavLink } from "@/lib/newLookNav";
 import { SectionMenu } from "@/components/nl";
 import { useDialogFocus } from "@/components/useDialogFocus";
@@ -31,9 +32,10 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
   const pathname = usePathname() ?? "/";
   const { data: session } = useSession();
   const router = useRouter();
-  const user = session?.user as { role?: string; permissions?: string | null } | undefined;
-  const groups = useMemo(() => navFor({ role: user?.role ?? "member", permissions: user?.permissions ?? null }), [user?.role, user?.permissions]);
-  const extra = useMemo(() => searchExtras({ role: user?.role ?? "member", permissions: user?.permissions ?? null }), [user?.role, user?.permissions]);
+  // the last role seen, so a moment's failed session check doesn't hide Admin and Finance (13 Dec 2026)
+  const user = useSteadyViewer();
+  const groups = useMemo(() => navFor({ role: user.role, permissions: user.permissions }), [user.role, user.permissions]);
+  const extra = useMemo(() => searchExtras({ role: user.role, permissions: user.permissions }), [user.role, user.permissions]);
   const query = useSearchParams()?.toString() ?? "";
   const active = activeKey(groups, pathname, query);
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -56,7 +58,7 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
     fetch(`/api/productions/${prodId}/summary`).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d) setProd({ id: prodId, name: d.name, isTour: !!d.isTour, color: d.color ?? null }); }).catch(() => {});
     return () => { live = false; };
   }, [prodId]);
-  const hidden = useMemo(() => new Set(user?.role === "admin" ? [] : (parsePerms(user?.permissions ?? null).hiddenSections ?? DEFAULT_HIDDEN_SECTIONS[user?.role ?? "member"] ?? [])), [user?.role, user?.permissions]);
+  const hidden = useMemo(() => new Set(user.role === "admin" ? [] : (parsePerms(user.permissions).hiddenSections ?? DEFAULT_HIDDEN_SECTIONS[user.role] ?? [])), [user.role, user.permissions]);
   const prodGroups = PRODUCTION_GROUPS
     .map(g => ({ ...g, sections: g.sections.filter(x => !hidden.has(x.key) && (x.key !== "tour" || prod?.id !== prodId || prod.isTour)) }))
     .filter(g => g.sections.length);

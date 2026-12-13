@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { useState, useEffect, Suspense, createContext, useContext } from "react";
-import { useSession } from "next-auth/react";
+import { useSteadyViewer } from "@/components/useSteadyViewer";
 import { parsePerms, DEFAULT_HIDDEN_SECTIONS } from "@/lib/permissions";
 
 // ── Mobile sidebar context ────────────────────────────────────────────────────
@@ -244,9 +244,10 @@ function SidebarInner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { data: session } = useSession();
-  const userRole: string = (session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.role ?? "member";
-  const userPerms = parsePerms((session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.permissions ?? null);
+  // the last role seen, so a moment's failed session check doesn't hide sections (13 Dec 2026)
+  const steady = useSteadyViewer();
+  const userRole: string = steady.role;
+  const userPerms = parsePerms(steady.permissions);
   const hiddenSections = new Set<string>(
     userPerms.hiddenSections ?? DEFAULT_HIDDEN_SECTIONS[userRole] ?? []
   );

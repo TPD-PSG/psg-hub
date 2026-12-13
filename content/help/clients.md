@@ -52,6 +52,21 @@ Click anywhere on a client's row in **Clients** to open their page. It brings ev
 
 Adding notes and files needs the **Business Development** module, like changing a client.
 
+## Tidying the client list
+
+Choose **Tidy up** on the Clients page.
+
+**Duplicates** (admins only) lists clients that look like the same company: the same company number or Sage code, the same name apart from *Ltd*, *Limited* or *The*, or nearly the same spelling.
+- Choose which one to **keep**. The Hub shows what will move across (deals, productions, quotes, jobs, invoices, hires, storage, contacts, client logins, notes and files) and which blank details will be filled in from the other one.
+- If both have a different detail, such as two Sage codes, the kept one's stays. Merge the two accounts in Sage too.
+- **Merge** moves everything, adds a note to the kept client saying what was merged, and deletes the other one. It can't be undone.
+- **Different companies** takes the pair off the list for good.
+
+**Companies House check** goes through clients without a company number or an address, one at a time.
+- The Hub searches Companies House for the client's name; search again with another name if the right one isn't there.
+- **Use this** fills in the company number, and the registered office if they have no address. Tick **Replace their address** to swap an address they already have.
+- **Not on Companies House** (councils, sole traders, companies abroad) takes them off the list. **Skip for now** leaves them for later.
+
 ## Target accounts
 
 A target account is a client we want to win work from.

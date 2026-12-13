@@ -857,6 +857,8 @@ model Client {
   companyNumber    String?
   // Archived (13 Dec 2026): hidden from the Clients list and pickers; their history stays
   archivedAt       DateTime?
+  // Companies House check (13 Dec 2026): when it was checked or marked as not on Companies House
+  chCheckedAt      DateTime?
   // New accounts set up in Sage from the Hub's export (13 Dec 2026): code chosen here, not yet in Sage / the export that set it up
   sageNew          Boolean @default(false)
   sageSetupId      Int?
@@ -8642,4 +8644,16 @@ model ClientFile {
   createdAt    DateTime @default(now())
 
   @@index([clientId])
+}
+
+// Look-alike clients someone said are different companies (13 Dec 2026), so they stop showing as duplicates.
+// aId is always the smaller id. No relations: a pair goes stale harmlessly if either client goes.
+model ClientNotDuplicate {
+  id   Int      @id @default(autoincrement())
+  aId  Int
+  bId  Int
+  byId Int?
+  at   DateTime @default(now())
+
+  @@unique([aId, bId])
 }

@@ -2,6 +2,7 @@
 // Clients (13 Dec 2026): every client company. Search, filters (owes money, overdue, missing details, targets,
 // archived), sorting, add and edit; each row opens the client's page.
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import ClientsList, { editFormOf, type ClientFigures } from "@/app/bd/ClientsList";
 import { AddClientModal, EditClientModal } from "@/app/bd/ClientModals";
 import { BLANK_CLIENT, inpStyle, type Client } from "@/app/bd/bdTypes";
@@ -86,7 +87,10 @@ export default function ClientsView({ initial }: { initial: Client[] | null }) {
             {live.length} client{live.length === 1 ? "" : "s"}{finance ? ` · ${fmtMoney(totalOwed)} owed${totalOver > 0.004 ? `, ${fmtMoney(totalOver)} overdue` : ""}` : ""}
           </p>
         </div>
-        <button onClick={() => setShowAdd(true)} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>+ Client</button>
+        <div className="flex gap-2">
+          <Link href="/clients/tidy" className="px-4 py-2 rounded text-sm border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Tidy up</Link>
+          <button onClick={() => setShowAdd(true)} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90" style={{ backgroundColor: "var(--psg-blue)" }}>+ Client</button>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <input aria-label="Search clients" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, billing name, email, Sage code, company number"

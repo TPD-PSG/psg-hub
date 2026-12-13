@@ -1,5 +1,12 @@
 [
  {
+  "key": "client-tidy",
+  "shippedAt": "2026-12-17T08:00:00Z",
+  "area": "business",
+  "title": "Tidy up the client list",
+  "summary": "Clients now has a Tidy up page. Admins see look-alike clients (same company number, Sage code or nearly the same name) and can merge one into the other: deals, shows, quotes, jobs, invoices, contacts, notes and files all move across. The Companies House check goes through clients missing a company number or address one at a time and fills them in with the one you pick."
+ },
+ {
   "key": "no-scroll-bars",
   "shippedAt": "2026-12-17T07:00:00Z",
   "area": "hub",

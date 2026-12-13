@@ -15,7 +15,7 @@ const LOOK = APP === "tws"
   ? { bg: "#2F3236", text: "#FFFFFF", soft: "#D9D3C9", accent: "#B8895A", onAccent: "#1E1A14", edge: "#B8895A" }
   : { bg: "#000C3B", text: "#FFFFFF", soft: "#C9D2F0", accent: "#C9D2F0", onAccent: "#000C3B", edge: null };
 
-type Step = "start" | "email" | "code";
+type Step = "start" | "email" | "code" | "app";
 
 export default function SignIn() {
   const { session, askForCode, signInWithCode, unlock, signOut, faceId } = useSession();
@@ -24,8 +24,9 @@ export default function SignIn() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   // Staff logins (two-step sign-in, 13 Dec 2026): the authenticator app's code after the emailed one
-  const [needApp, setNeedApp] = useState(false);
+  // Its own screen (13 Dec 2026, Toby), like the website's Enter your code
   const [appCode, setAppCode] = useState("");
+  const [recovery, setRecovery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -43,15 +44,31 @@ export default function SignIn() {
   });
   const checkCode = () => run(async () => {
     if (!/^\d{6}$/.test(code.trim())) throw new Error("Type the 6 figures from the email.");
-    if (needApp && !appCode.trim()) throw new Error("Type the code from your authenticator app.");
     try {
-      await signInWithCode(email.trim(), code.trim(), needApp ? appCode.trim() : undefined);
+      await signInWithCode(email.trim(), code.trim());
     } catch (e) {
-      // The Hub asks for the authenticator code: show its box (the emailed code still works)
-      if (e instanceof ApiError && e.body.twoStep) { setNeedApp(true); if (!needApp) { setAppCode(""); return; } }
+      // A staff login: on to the authenticator screen (the emailed code still works there)
+      if (e instanceof ApiError && e.body.twoStep) { setAppCode(""); setRecovery(false); setStep("app"); return; }
       throw e;
     }
   });
+  const checkApp = (typed?: string) => run(async () => {
+    const c = (typed ?? appCode).trim();
+    if (!c) throw new Error(recovery ? "Type one of your recovery codes." : "Type the 6 figures from your authenticator app.");
+    try {
+      await signInWithCode(email.trim(), code.trim(), c);
+    } catch (e) {
+      setAppCode("");
+      if (e instanceof ApiError && e.body.twoStep) throw new Error(recovery ? "That recovery code isn't right, or it's been used. Check it and try again." : "That code isn't right. Type the code showing in your app now: it changes every 30 seconds.");
+      throw e;
+    }
+  });
+  // Six figures from the app: sign in straight away
+  const typeApp = (v: string) => {
+    const next = recovery ? v.slice(0, 12) : v.replace(/\D/g, "").slice(0, 6);
+    setAppCode(next);
+    if (!recovery && next.length === 6 && !busy) checkApp(next);
+  };
   const useFace = () => run(async () => { if (!(await unlock())) setError(`${faceId.label} didn't work. Try again, or sign in with a code.`); });
   const useCodeInstead = () => run(async () => { if (locked) await signOut(); setStep("email"); });
 
@@ -117,17 +134,26 @@ export default function SignIn() {
               <TextInput value={code} onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))} autoFocus keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code"
                 returnKeyType="done" onSubmitEditing={checkCode} accessibilityLabel="Sign-in code" placeholder="6 figures" placeholderTextColor="#8A90A8" maxLength={6}
                 style={{ backgroundColor: "#FFFFFF", color: "#000C3B", minHeight: 56, paddingHorizontal: 12, fontSize: 26, letterSpacing: 8, fontWeight: "700", borderRadius: 4, textAlign: "center" }} />
-              {needApp && (
-                <>
-                  <Text style={{ color: LOOK.soft, fontSize: 14, lineHeight: 20 }}>Now the code from your authenticator app (or a recovery code).</Text>
-                  <TextInput value={appCode} onChangeText={(v) => setAppCode(v.slice(0, 12))} autoFocus keyboardType="default" autoCapitalize="none" autoCorrect={false}
-                    returnKeyType="done" onSubmitEditing={checkCode} accessibilityLabel="Authenticator code" placeholder="Authenticator code" placeholderTextColor="#8A90A8"
-                    style={{ backgroundColor: "#FFFFFF", color: "#000C3B", minHeight: 56, paddingHorizontal: 12, fontSize: 22, letterSpacing: 4, fontWeight: "700", borderRadius: 4, textAlign: "center" }} />
-                </>
-              )}
-              <BigButton label="Sign in" icon="log-in" onPress={checkCode} busy={busy} disabled={code.length !== 6 || (needApp && !appCode.trim())} />
+              <BigButton label="Sign in" icon="log-in" onPress={checkCode} busy={busy} disabled={code.length !== 6} />
               <LinkButton label="Send a new code" onPress={sendCode} />
               <LinkButton label="Use a different email" onPress={() => { setStep("email"); setError(null); }} />
+            </View>
+          )}
+
+          {step === "app" && (
+            <View style={{ gap: 12 }}>
+              <Text style={{ color: LOOK.soft, fontSize: 13, fontWeight: "700", letterSpacing: 1.5 }}>TWO-STEP SIGN-IN</Text>
+              <Text accessibilityRole="header" style={{ color: LOOK.text, fontSize: 24, fontWeight: "800" }}>{recovery ? "Enter a recovery code" : "Enter your app code"}</Text>
+              <Text style={{ color: LOOK.soft, fontSize: 14, lineHeight: 20 }}>
+                {recovery ? "Type one of the recovery codes you saved when you set up two-step sign-in. Each one works once." : "Open your authenticator app and type the 6 figures for PSG Hub."}
+              </Text>
+              <TextInput key={recovery ? "rec" : "app"} value={appCode} onChangeText={typeApp} autoFocus keyboardType={recovery ? "default" : "number-pad"} autoCapitalize="none" autoCorrect={false}
+                textContentType={recovery ? "none" : "oneTimeCode"} returnKeyType="done" onSubmitEditing={() => checkApp()}
+                accessibilityLabel={recovery ? "Recovery code" : "Authenticator code"} placeholder={recovery ? "Recovery code" : "6 figures"} placeholderTextColor="#8A90A8" maxLength={recovery ? 12 : 6}
+                style={{ backgroundColor: "#FFFFFF", color: "#000C3B", minHeight: 56, paddingHorizontal: 12, fontSize: recovery ? 22 : 26, letterSpacing: recovery ? 2 : 8, fontWeight: "700", borderRadius: 4, textAlign: "center" }} />
+              <BigButton label="Continue" icon="log-in" onPress={() => checkApp()} busy={busy} disabled={!appCode.trim()} />
+              <LinkButton label={recovery ? "Use my authenticator app" : "Lost your phone? Use a recovery code"} onPress={() => { setRecovery(r => !r); setAppCode(""); setError(null); }} />
+              <LinkButton label="Back" onPress={() => { setStep("code"); setAppCode(""); setError(null); }} />
             </View>
           )}
 

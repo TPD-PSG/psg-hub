@@ -4,6 +4,10 @@
 import { prisma } from "@/lib/prisma";
 import { cleanPostcode, type LatLng } from "@/lib/geoCore";
 
+/** May the Hub look places up outside (postcodes.io, Google)? Only the live server: not the dev
+ * server, and not GitHub's test runs (which run a production build, with CI set). */
+export const outsideLookups = () => process.env.NODE_ENV === "production" && !process.env.CI;
+
 export async function whereAre(postcodes: (string | null | undefined)[]): Promise<Map<string, LatLng>> {
   const want = [...new Set(postcodes.map(cleanPostcode).filter((x): x is string => !!x))];
   const out = new Map<string, LatLng>();
@@ -12,7 +16,7 @@ export async function whereAre(postcodes: (string | null | undefined)[]): Promis
   const stale = Date.now() - 30 * 86400e3;
   for (const k of known) if (k.found && k.lat != null && k.lng != null) out.set(k.postcode, { lat: k.lat, lng: k.lng });
   // Only the live server asks postcodes.io; the dev server and tests use what's already saved
-  if (process.env.NODE_ENV !== "production") return out;
+  if (!outsideLookups()) return out;
   const ask = want.filter(p => !known.some(k => k.postcode === p && (k.found || k.updatedAt.getTime() > stale)));
   for (let i = 0; i < ask.length; i += 100) {
     const batch = ask.slice(i, i + 100);

@@ -3,8 +3,8 @@
 // otherwise, on the live server only, one Google search by name and address, saved on the record.
 // A place Google can't find isn't tried again for 30 days. At most 25 Google look-ups per call.
 import { prisma } from "@/lib/prisma";
-import { whereAre } from "@/lib/geo";
-import { locate } from "@/lib/googlePlaces";
+import { outsideLookups, whereAre } from "@/lib/geo";
+import { locate, placesConfigured } from "@/lib/googlePlaces";
 import { cleanPostcode, postcodeIn, type LatLng } from "@/lib/geoCore";
 
 export type GeoKind = "venue" | "hotel" | "supplier";
@@ -33,7 +33,7 @@ export async function placeAll(rows: GeoRow[], extraPostcodes: string[] = []): P
     const pc = ukPostcodeOf(r); const ll = pc ? postcodes.get(pc) : undefined;
     if (ll) at.set(`${r.kind}${r.id}`, ll); else rest.push(r);
   }
-  if (process.env.NODE_ENV !== "production") return { at, postcodes };
+  if (!outsideLookups() || !placesConfigured()) return { at, postcodes }; // no key: nothing marked as tried
   const stale = Date.now() - 30 * 86400e3;
   const ask = rest.filter(r => (r.address || r.city || r.postcode) && (!r.geoCheckedAt || r.geoCheckedAt.getTime() < stale)).slice(0, MAX_LOOKUPS);
   for (const r of ask) {

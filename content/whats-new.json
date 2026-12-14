@@ -1,5 +1,13 @@
 [
  {
+  "key": "repeating-tasks",
+  "shippedAt": "2026-12-18T17:40:00Z",
+  "area": "hub",
+  "link": "/tasks",
+  "title": "Repeating tasks",
+  "summary": "A task can now repeat every week, 2 weeks, month, 3 months or year. Pick it under Repeats when you add or change a task. When you tick it done, the next one is added for the same person, a step on from its due date, wherever you ticked it: Tasks, a show, a client or the phone app. Repeating tasks show a 🔁 mark. Set Repeats back to Doesn't repeat to stop it."
+ },
+ {
   "key": "tv-screens-seasonal",
   "shippedAt": "2026-12-18T15:50:00Z",
   "area": "admin",

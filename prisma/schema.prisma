@@ -1543,6 +1543,10 @@ model Task {
   doneByName      String? // who ticked it done, and when (phone apps stage 4: crew tick shared lists)
   doneAt          DateTime?
   doneByCrewId    Int?
+  // Repeating tasks (14 Dec 2026): week | fortnight | month | quarter | year. Ticking it done makes the
+  // next one; repeatedId is that next task, so it's only ever made once.
+  repeat          String?
+  repeatedId      Int?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 

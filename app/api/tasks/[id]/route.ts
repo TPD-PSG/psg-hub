@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
 import { auth } from "@/auth";
 import { requireRecordAccess } from "@/lib/access";
+import { cleanRepeat } from "@/lib/taskRepeatCore";
+import { repeatIfDone } from "@/lib/taskRepeat";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
 
 export async function GET(_req: NextRequest, {
@@ -37,7 +39,7 @@ export async function PUT(req: NextRequest, {
 
   const {
     title, description, taskListId, assigneeUserId, assigneeName,
-    status, priority, dueDate, requiresSignoff, signoffUserId, signoffAt,
+    status, priority, dueDate, requiresSignoff, signoffUserId, signoffAt, repeat,
   } = body;
 
   const task = await prisma.task.update({
@@ -54,6 +56,8 @@ export async function PUT(req: NextRequest, {
       requiresSignoff: !!requiresSignoff,
       signoffUserId: signoffUserId ? Number(signoffUserId) : null,
       signoffAt: (toDate(signoffAt) ?? null),
+      // Repeating (14 Dec 2026): left alone unless the form sends it ("" stops it repeating)
+      ...(repeat !== undefined ? { repeat: cleanRepeat(repeat) } : {}),
       // Who ticked it done and when (phone apps stage 4: crew tick shared lists in the app too)
       ...(status === "done" && existing.status !== "done" ? { doneByName: session.user?.name ?? session.user?.email ?? null, doneAt: new Date(), doneByCrewId: null }
         : status && status !== "done" && existing.status === "done" ? { doneByName: null, doneAt: null, doneByCrewId: null } : {}),
@@ -64,6 +68,9 @@ export async function PUT(req: NextRequest, {
       production: { select: { id: true, name: true } },
     },
   });
+
+  // A repeating task ticked done: the next one is made (once)
+  if (task.status === "done" && existing.status !== "done") await repeatIfDone(task.id).catch(e => console.error("[task repeat]", e));
 
   // Fire notification when status changes to awaiting_signoff
   if (

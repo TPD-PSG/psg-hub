@@ -5,6 +5,7 @@
 //   { do: "task", taskId, done }                     tick a task on a list shared with crew
 //   { do: "incident", ...report, photos }            report an accident, near miss or incident on the show
 import { NextResponse } from "next/server";
+import { repeatIfDone } from "@/lib/taskRepeat";
 import { prisma } from "@/lib/prisma";
 import { crewAppUser } from "@/lib/crewApp";
 import { showFor, showView } from "@/lib/showCrew";
@@ -72,6 +73,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const done = !!b.done;
     if (done !== (t.status === "done")) {
       await prisma.task.update({ where: { id: t.id }, data: done ? { status: "done", doneByName: u.crew.name, doneAt: new Date(), doneByCrewId: u.crew.id } : { status: "todo", doneByName: null, doneAt: null, doneByCrewId: null } });
+      if (done) await repeatIfDone(t.id).catch(() => null); // a repeating task: the next one (14 Dec 2026)
     }
     return NextResponse.json({ ok: true });
   }

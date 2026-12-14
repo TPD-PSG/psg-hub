@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import UserAvatar from "@/components/UserAvatar";
 import { confirmDialog, alertDialog } from "@/components/Dialogs";
 import type { TaskExportRow } from "@/lib/exports";
+import { REPEATS, type Repeat } from "@/lib/taskRepeatCore";
 
 export type User = { id: number; name: string; email: string; avatarUrl?: string | null };
 type TaskList = { id: number; name: string; position: number; sharedWithCrew?: boolean };
@@ -26,6 +27,7 @@ export type Task = {
   signoffAt: string | null;
   doneByName?: string | null; // who ticked it done (in the Hub or the crew app) and when
   doneAt?: string | null;
+  repeat?: string | null; // week | fortnight | month | quarter | year (14 Dec 2026)
   production?: { id: number; name: string } | null;
   meeting?: { id: number; title: string; meetingDate: string } | null;
 };
@@ -61,10 +63,20 @@ function F({ label, children }: { label: string; children: React.ReactNode }) {
   );
 }
 
+// Repeating tasks (14 Dec 2026): ticking one done adds the next, a step on from its due date
+function RepeatSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <select className={inp} style={inpStyle} value={value} onChange={e => onChange(e.target.value)} aria-label="Repeats">
+      <option value="">Doesn&apos;t repeat</option>
+      {Object.entries(REPEATS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    </select>
+  );
+}
+
 type InlineForm = {
   title: string; description: string; assigneeUserId: string; assigneeName: string;
   status: string; priority: string; dueDate: string;
-  requiresSignoff: boolean; signoffUserId: string; moveToListId: string;
+  requiresSignoff: boolean; signoffUserId: string; moveToListId: string; repeat: string;
 };
 
 function TaskCard({
@@ -94,6 +106,7 @@ function TaskCard({
     requiresSignoff: task.requiresSignoff,
     signoffUserId: task.signoffUserId?.toString() ?? "",
     moveToListId: "",
+    repeat: task.repeat ?? "",
   });
 
   // Keep form in sync if task prop changes (e.g. after quick-status)
@@ -112,6 +125,7 @@ function TaskCard({
         requiresSignoff: task.requiresSignoff,
         signoffUserId: task.signoffUserId?.toString() ?? "",
         moveToListId: "",
+        repeat: task.repeat ?? "",
       });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -183,6 +197,7 @@ function TaskCard({
                 Due: {new Date(task.dueDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
               </span>
             )}
+            {task.repeat && REPEATS[task.repeat as Repeat] && <span title="When it's ticked done, the next one is added">🔁 {REPEATS[task.repeat as Repeat]}</span>}
             {task.requiresSignoff && task.signoffUser && (
               <span className={task.status === "awaiting_signoff" ? "text-yellow-400 font-medium" : ""}>
                 Sign-off: {task.signoffUser.name}
@@ -231,9 +246,14 @@ function TaskCard({
             </F>
           </div>
 
-          <F label="Due date">
-            <input type="date" className={inp} style={inpStyle} value={form.dueDate} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} />
-          </F>
+          <div className="grid grid-cols-2 gap-3">
+            <F label="Due date">
+              <input type="date" className={inp} style={inpStyle} value={form.dueDate} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} />
+            </F>
+            <F label="Repeats">
+              <RepeatSelect value={form.repeat} onChange={v => setForm(f => ({ ...f, repeat: v }))} />
+            </F>
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <F label="Assign to">
@@ -293,7 +313,7 @@ type Props = { productionId?: number; initial?: { tasks: Task[]; users: User[] }
 
 const BLANK: InlineForm = {
   title: "", description: "", assigneeUserId: "", assigneeName: "",
-  status: "todo", priority: "medium", dueDate: "",
+  status: "todo", priority: "medium", dueDate: "", repeat: "",
   requiresSignoff: false, signoffUserId: "", moveToListId: "",
 };
 
@@ -713,7 +733,10 @@ export default function TasksPanel({ productionId, initial }: Props) {
                   </select>
                 </F>
               </div>
-              <F label="Due date"><input type="date" className={inp} style={inpStyle} value={newForm.dueDate} onChange={e => setNewForm(f => ({ ...f, dueDate: e.target.value }))} /></F>
+              <div className="grid grid-cols-2 gap-3">
+                <F label="Due date"><input type="date" className={inp} style={inpStyle} value={newForm.dueDate} onChange={e => setNewForm(f => ({ ...f, dueDate: e.target.value }))} /></F>
+                <F label="Repeats"><RepeatSelect value={newForm.repeat} onChange={v => setNewForm(f => ({ ...f, repeat: v }))} /></F>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <F label="Assign to">
                   <select className={inp} style={inpStyle} value={newForm.assigneeUserId} onChange={e => setNewForm(f => ({ ...f, assigneeUserId: e.target.value, assigneeName: e.target.value ? "" : f.assigneeName }))}>

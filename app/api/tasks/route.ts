@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
 import { auth } from "@/auth";
 import { requireProductionAccess } from "@/lib/access";
+import { cleanRepeat } from "@/lib/taskRepeatCore";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
 
 export async function GET(req: NextRequest) {
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
   body.createdByUserId = Number((session.user as { id?: string }).id);
   const {
     title, description, productionId, taskListId, assigneeUserId, assigneeName,
-    status, priority, dueDate, requiresSignoff, signoffUserId, createdByUserId,
+    status, priority, dueDate, requiresSignoff, signoffUserId, createdByUserId, repeat,
   } = body;
 
   const task = await prisma.task.create({
@@ -95,6 +96,7 @@ export async function POST(req: NextRequest) {
       requiresSignoff: !!requiresSignoff,
       signoffUserId: signoffUserId ? Number(signoffUserId) : null,
       createdByUserId: createdByUserId ? Number(createdByUserId) : null,
+      repeat: cleanRepeat(repeat),
     },
     include: {
       assigneeUser: { select: { id: true, name: true, email: true, avatarUrl: true } },

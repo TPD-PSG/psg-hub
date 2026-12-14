@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { clientStaff } from "@/lib/clientAccess";
+import { repeatIfDone } from "@/lib/taskRepeat";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string; taskId: string }> }) {
   const a = await clientStaff();
@@ -16,5 +17,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     where: { id: t.id },
     data: done ? { status: "done", doneAt: new Date(), doneByName: who?.name ?? who?.email ?? null, doneByCrewId: null } : { status: "todo", doneAt: null, doneByName: null },
   });
+  if (done && t.status !== "done") await repeatIfDone(t.id).catch(() => null); // a repeating task: the next one (14 Dec 2026)
   return NextResponse.json({ ok: true });
 }

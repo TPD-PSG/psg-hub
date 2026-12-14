@@ -3,6 +3,7 @@
 // Approving, querying and confirming go through the Hub's own routes, with the same checks as the website;
 // this only gathers the lists. Each list is shown only to people who can act on it.
 import { prisma } from "@/lib/prisma";
+import { repeatIfDone } from "@/lib/taskRepeat";
 import { auth } from "@/auth";
 import type { Prisma } from "@prisma/client";
 import { canAccess, financeLevel, parsePerms } from "@/lib/permissions";
@@ -202,6 +203,7 @@ export async function taskDo(v: Viewer, taskId: number, what: unknown): Promise<
       return { ok: true, status: "awaiting_signoff" };
     }
     await prisma.task.update({ where: { id: t.id }, data: { status: "done", doneByName: name, doneAt: new Date(), doneByCrewId: null } });
+    await repeatIfDone(t.id).catch(() => null); // a repeating task: the next one (14 Dec 2026)
     return { ok: true, status: "done" };
   }
   if (what === "undo") {
@@ -213,6 +215,7 @@ export async function taskDo(v: Viewer, taskId: number, what: unknown): Promise<
     if (t.signoffUserId !== v.id && v.role !== "admin") return { error: "Someone else signs this one off", status: 403 };
     if (t.status !== "awaiting_signoff") return { error: "It isn't waiting for sign-off", status: 409 };
     await prisma.task.update({ where: { id: t.id }, data: { status: "done", signoffAt: new Date(), doneByName: name, doneAt: new Date(), doneByCrewId: null } });
+    await repeatIfDone(t.id).catch(() => null);
     return { ok: true, status: "done" };
   }
   return { error: "Tick it done, take the tick off, or sign it off" };

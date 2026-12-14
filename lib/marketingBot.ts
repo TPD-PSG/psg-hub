@@ -3,6 +3,7 @@
 // runs Thursday night from the daily job and emails the approvers on Friday. It never posts:
 // everything it makes waits in the batch for a person to approve (stage 1d).
 import { prisma } from "@/lib/prisma";
+import { dealFacts } from "@/lib/dealPostCore";
 import { campaignLines, matchCampaign } from "@/lib/marketingCampaignCore";
 import { campaignsBetween } from "@/lib/marketingCampaigns";
 import { extractJson } from "@/lib/claude";
@@ -82,6 +83,16 @@ export async function findSources(now = new Date()): Promise<Source[]> {
     });
   }
 
+  // BD deals won (14 Dec 2026): moved to Won in the last two weeks
+  const deals = await prisma.opportunity.findMany({ where: { stage: "won", stageChangedAt: { gte: since, lte: now } }, select: { id: true, title: true, type: true, lostReason: true, entityId: true, stageChangedAt: true, client: { select: { name: true } }, entity: { select: { name: true } } } });
+  for (const d of deals) {
+    out.push({
+      key: `deal_won:${d.id}`, type: "deal_won", id: d.id, label: d.title, brandId: brandFor(brands, d.entityId), productionId: null, when: iso(d.stageChangedAt!),
+      facts: dealFacts({ id: d.id, title: d.title, type: d.type, clientName: d.client?.name ?? null, companyName: d.entity?.name ?? null, reason: d.lostReason }),
+      check: d.client?.name ? `Check ${d.client.name} is happy for the win to be announced` : "Check the client is happy for the win to be announced",
+    });
+  }
+
   // New people on the team
   const people = await prisma.staffProfile.findMany({ where: { archived: false, createdAt: { gte: since, lte: now } }, select: { id: true, name: true, primaryDiscipline: true, entityId: true, createdAt: true, entity: { select: { name: true } } } });
   for (const p of people) {
@@ -94,7 +105,7 @@ export async function findSources(now = new Date()): Promise<Source[]> {
 
   // Leave out anything that already has a post
   const used = await prisma.marketingPost.findMany({
-    where: { sourceType: { in: ["tws_build", "show_closed", "rental_stock", "tender_won", "new_team"] }, sourceId: { in: out.map(s => s.id) } },
+    where: { sourceType: { in: ["tws_build", "show_closed", "rental_stock", "tender_won", "deal_won", "new_team"] }, sourceId: { in: out.map(s => s.id) } },
     select: { sourceType: true, sourceId: true },
   });
   const usedKeys = new Set(used.map(u => `${u.sourceType}:${u.sourceId}`));

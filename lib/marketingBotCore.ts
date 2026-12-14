@@ -6,7 +6,7 @@
 /** Something in the Hub worth a post, a brief typed in, or a post sent back to be redrafted. */
 export type Source = {
   key: string;            // e.g. "tws_build:12", "brief:4", "sent_back:88"
-  type: string;           // tws_build | show_closed | rental_stock | tender_won | new_team | brief | sent_back
+  type: string;           // tws_build | show_closed | rental_stock | tender_won | deal_won | new_team | brief | sent_back
   id: number;
   label: string;          // short name shown on the post and the Overview ideas list
   facts: string;          // what the Hub knows; the only facts the bot may use
@@ -29,6 +29,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   show_closed: "Show closed",
   rental_stock: "New rental stock",
   tender_won: "Tender won",
+  deal_won: "BD deal won",
   new_team: "New to the team",
   brief: "Brief",
   sent_back: "Sent back",

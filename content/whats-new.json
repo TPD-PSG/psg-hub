@@ -1,5 +1,13 @@
 [
  {
+  "key": "deal-won-post",
+  "shippedAt": "2026-12-18T20:30:00Z",
+  "area": "hub",
+  "link": "/bd",
+  "title": "Suggest a post when a deal is won",
+  "summary": "A won deal in Business development now has a Suggest a post button. It makes a draft post about the win for Marketing in the right brand. Nothing goes out until it's approved. The marketing bot also picks up won deals for its Thursday batch."
+ },
+ {
   "key": "home-alerts-strip",
   "shippedAt": "2026-12-18T20:20:00Z",
   "area": "hub",

@@ -1,6 +1,8 @@
 // Side panel for the open deal: stage, details, quotes, activity log, tasks and actions.
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useState } from "react";
+import { alertDialog } from "@/components/Dialogs";
 import { fmtDateTime } from "@/lib/format";
 import { STAGES, ACTIVITY_KINDS, weightPct, weightedValue, isOpen } from "@/lib/bdPipeline";
 import {
@@ -230,6 +232,7 @@ export default function OpportunityPanel({
             → Production
           </button>
         )}
+        {selectedOpp.stage === "won" && <SuggestPost oppId={selectedOpp.id} />}
         {selectedOpp.stage === "won" && !selectedOpp.production && !selectedOpp.job && (
           <button onClick={() => convertToJob(selectedOpp)} className="border py-2 px-3 rounded text-sm hover:bg-white/5" style={{ borderColor: "#10b981", color: "#10b981" }}>
             → Job
@@ -248,5 +251,25 @@ export default function OpportunityPanel({
         <button onClick={() => deleteOpp(selectedOpp.id)} className="border py-2 px-3 rounded text-sm hover:bg-red-900/20 transition-colors text-red-400" style={{ borderColor: "rgba(239,68,68,0.3)" }}>Delete</button>
       </div>
     </div>
+  );
+}
+
+/** Won deals (14 Dec 2026): a draft post about the win for Marketing to finish and approve. */
+function SuggestPost({ oppId }: { oppId: number }) {
+  const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState<boolean | null>(null);
+  async function go() {
+    setBusy(true);
+    const r = await fetch(`/api/opportunities/${oppId}/suggest-post`, { method: "POST" }).catch(() => null);
+    setBusy(false);
+    const j = await r?.json().catch(() => null);
+    if (!r?.ok) return alertDialog(j?.error ?? "Couldn't reach the Hub. Check your connection and try again.");
+    setMade(!j.existing);
+  }
+  if (made !== null) return <Link href="/marketing?tab=posts" className="border py-2 px-3 rounded text-sm text-center hover:bg-white/5" style={{ borderColor: "#a78bfa", color: "#c4b5fd" }}>{made ? "Draft post made: open" : "Already has a post: open"}</Link>;
+  return (
+    <button onClick={go} disabled={busy} title="A draft post about the win for Marketing. It goes out only once approved." className="border py-2 px-3 rounded text-sm hover:bg-white/5 disabled:opacity-50" style={{ borderColor: "#a78bfa", color: "#c4b5fd" }}>
+      {busy ? "Suggesting…" : "Suggest a post"}
+    </button>
   );
 }

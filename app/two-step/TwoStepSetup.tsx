@@ -69,6 +69,13 @@ export default function TwoStepSetup() {
     if (j) { setCodes(j.codes); setSetup(null); setCode(""); await update({}); load(); }
   };
   const newCodes = async () => { const j = await post({ action: "recovery", code }); if (j) { setCodes(j.codes); setCode(""); load(); } };
+  // A full page load, not a client-side link: the router may still hold "/ → set-up page" from before
+  const goToHub = async () => {
+    setBusy(true);
+    try { await update({}); } catch { /* the Hub re-reads two-step on the next page anyway */ }
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose (see above)
+    window.location.assign("/");
+  };
   const copy = async () => {
     if (!codes) return;
     try { await navigator.clipboard.writeText(codes.join("\n")); setCopied(true); } catch { /* select them by hand */ }
@@ -113,7 +120,7 @@ export default function TwoStepSetup() {
               </div>
               <div className="flex gap-3 flex-wrap">
                 <button type="button" className={btn} style={ghost} onClick={copy}>{copied ? "Copied ✓" : "Copy them"}</button>
-                <Link href="/" className={btn} style={primary}>I&apos;ve saved them → go to the Hub</Link>
+                <button type="button" className={btn} style={primary} disabled={busy} onClick={goToHub}>I&apos;ve saved them → go to the Hub</button>
               </div>
             </div>
           )}

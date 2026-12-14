@@ -77,6 +77,11 @@ export default () => run("sign-in-access", async ({ db, users, login, anon, resu
     const done = await r.json();
     const after = await db.user.findUnique({ where: { id: fresh.id } });
     ok(r.status === 200 && done.codes?.length === 10 && !!after.totpOnAt && after.totpPending === null && after.totpSecret !== setup.secret, "the right code turns it on, gives 10 recovery codes, and keeps the secret sealed");
+    // 14 Dec: straight after, the same sign-in opens the Hub (it used to go back to the set-up page)
+    r = await n.fn("/productions");
+    ok(r.status === 200, "straight after turning it on, the same sign-in opens the Hub's pages");
+    r = await n.fn("/api/productions");
+    ok(r.status === 200, "…and its look-ups");
     const crew = await db.user.findUnique({ where: { email: freelancer.email } });
     ok(!crew.totpOnAt && (await (await login(freelancer.email))("/api/two-step")).status === 200, "freelancers aren't made to set it up");
 

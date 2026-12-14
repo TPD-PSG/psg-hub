@@ -88,7 +88,9 @@ const nextAuth = NextAuth({
       // Re-fetch role + permissions from DB at most once every 5 minutes
       const FIVE_MIN = 5 * 60 * 1000;
       const checkedAt = (token.permissionsCheckedAt as number) ?? 0;
-      if (token.id && Date.now() - checkedAt > FIVE_MIN) {
+      // Staff still setting up two-step are re-read on every request, so the moment it's on they can
+      // open the Hub (14 Dec 2026: the "go to the Hub" button sent people back to the set-up page)
+      if (token.id && (Date.now() - checkedAt > FIVE_MIN || token.twoStepSetup)) {
         try {
           const dbUser = await prisma.user.findUnique({
             where: { id: Number(token.id) },

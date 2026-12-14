@@ -1,5 +1,12 @@
 [
  {
+  "key": "two-step-go-to-hub-fixed",
+  "shippedAt": "2026-12-18T04:00:00Z",
+  "area": "hub",
+  "title": "Two-step set-up takes you into the Hub",
+  "summary": "After turning on two-step sign-in and saving your recovery codes, the \"go to the Hub\" button now takes you straight in. Before, it could send you back to the set-up page."
+ },
+ {
   "key": "production-riders-pdf-drawings",
   "shippedAt": "2026-12-18T03:00:00Z",
   "area": "hub",

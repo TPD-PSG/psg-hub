@@ -1,5 +1,13 @@
 [
  {
+  "key": "task-subtasks",
+  "shippedAt": "2026-12-18T19:20:00Z",
+  "area": "hub",
+  "link": "/tasks",
+  "title": "Tasks: sub-tasks",
+  "summary": "A task can now have sub-tasks: open a task and use Add a sub-task, giving each its own person and due date. Each sub-task shows in that person's My tasks (with the task it's part of) and goes overdue like any task. The task shows how many are done, ticking it done offers to tick the rest, and a repeating task brings its sub-tasks with it."
+ },
+ {
   "key": "tv-screens-apps",
   "shippedAt": "2026-12-18T16:00:00Z",
   "area": "admin",

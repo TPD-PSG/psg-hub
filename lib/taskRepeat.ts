@@ -14,6 +14,14 @@ export async function repeatIfDone(taskId: number, now = new Date()): Promise<nu
       dueDate: nextDue(t.dueDate, repeat, now), requiresSignoff: t.requiresSignoff, signoffUserId: t.signoffUserId,
       clientId: t.clientId, createdByUserId: t.createdByUserId, repeat,
     }, select: { id: true } });
+    // Its sub-tasks come with it, open again, their dates moved on the same way (14 Dec 2026)
+    const subs = await tx.task.findMany({ where: { parentId: t.id }, orderBy: { id: "asc" } });
+    for (const s of subs) await tx.task.create({ data: {
+      title: s.title, description: s.description, productionId: s.productionId, taskListId: s.taskListId, parentId: next.id,
+      assigneeUserId: s.assigneeUserId, assigneeName: s.assigneeName, status: "todo", priority: s.priority,
+      dueDate: s.dueDate ? nextDue(s.dueDate, repeat, now) : null, requiresSignoff: s.requiresSignoff, signoffUserId: s.signoffUserId,
+      clientId: s.clientId, createdByUserId: s.createdByUserId,
+    } });
     // Only if nobody else made it first (two ticks at once); otherwise undo this one
     const claimed = await tx.task.updateMany({ where: { id: t.id, repeatedId: null }, data: { repeatedId: next.id } });
     if (!claimed.count) { await tx.task.delete({ where: { id: next.id } }); return null; }

@@ -4,9 +4,15 @@ import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/clientPortal";
 import { auth } from "@/auth";
-import { requireProductionAccess } from "@/lib/access";
+import { requireProductionAccess, requireRecordAccess } from "@/lib/access";
 import { cleanRepeat } from "@/lib/taskRepeatCore";
 import { toDate } from "@/lib/parse"; // a bad date counts as blank, not a server error (audit round 2)
+
+const SUBTASK_SELECT = {
+  id: true, title: true, description: true, status: true, priority: true, dueDate: true, parentId: true,
+  assigneeUserId: true, assigneeName: true, assigneeUser: { select: { id: true, name: true, avatarUrl: true } },
+  requiresSignoff: true, signoffUserId: true, signoffAt: true, doneByName: true, doneAt: true,
+} as const;
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -60,6 +66,9 @@ export async function GET(req: NextRequest) {
       production: { select: { id: true, name: true } },
       meeting: { select: { id: true, title: true, meetingDate: true } },
       client: { select: { id: true, name: true } }, // from a client's notes (13 Dec 2026)
+      // Sub-tasks (14 Dec 2026): shown inside their task; a sub-task shows the task it's part of
+      subtasks: { select: SUBTASK_SELECT, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+      parent: { select: { id: true, title: true } },
     },
     orderBy: [{ status: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
   });
@@ -72,6 +81,16 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const bad = missing(body, { title: "Give the task a title" });
   if (bad) return bad;
+  // A sub-task (14 Dec 2026): goes where its task is (show, list, client); one level deep only
+  let parent: { id: number; parentId: number | null; productionId: number | null; taskListId: number | null; clientId: number | null } | null = null;
+  if (body.parentId) {
+    const rec = await requireRecordAccess("task", String(body.parentId));
+    if ("error" in rec) return rec.error;
+    parent = await prisma.task.findUnique({ where: { id: Number(body.parentId) }, select: { id: true, parentId: true, productionId: true, taskListId: true, clientId: true } });
+    if (!parent) return NextResponse.json({ error: "That task has gone" }, { status: 404 });
+    if (parent.parentId) return NextResponse.json({ error: "A sub-task can't have sub-tasks of its own" }, { status: 400 });
+    body.productionId = parent.productionId; body.taskListId = parent.taskListId;
+  }
   if (body.productionId) {
     const access = await requireProductionAccess(body.productionId, "tasks");
     if ("error" in access) return access.error;
@@ -96,7 +115,9 @@ export async function POST(req: NextRequest) {
       requiresSignoff: !!requiresSignoff,
       signoffUserId: signoffUserId ? Number(signoffUserId) : null,
       createdByUserId: createdByUserId ? Number(createdByUserId) : null,
-      repeat: cleanRepeat(repeat),
+      repeat: parent ? null : cleanRepeat(repeat), // a sub-task repeats with its task
+      parentId: parent?.id ?? null,
+      clientId: parent?.clientId ?? null,
     },
     include: {
       assigneeUser: { select: { id: true, name: true, email: true, avatarUrl: true } },

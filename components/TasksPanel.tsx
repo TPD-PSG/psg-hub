@@ -30,7 +30,88 @@ export type Task = {
   repeat?: string | null; // week | fortnight | month | quarter | year (14 Dec 2026)
   production?: { id: number; name: string } | null;
   meeting?: { id: number; title: string; meetingDate: string } | null;
+  // Sub-tasks (14 Dec 2026): a task's own, or the task a sub-task is part of
+  parentId?: number | null;
+  parent?: { id: number; title: string } | null;
+  subtasks?: Subtask[];
 };
+export type Subtask = {
+  id: number; title: string; description: string | null; status: string; priority: string; dueDate: string | null; parentId: number | null;
+  assigneeUserId: number | null; assigneeName: string | null; assigneeUser: { id: number; name: string; avatarUrl?: string | null } | null;
+  requiresSignoff: boolean; signoffUserId: number | null; signoffAt: string | null; doneByName?: string | null; doneAt?: string | null;
+};
+
+/** The fields a task's PUT needs, from what's on screen (it rewrites them all). */
+const putBody = (t: Subtask | Task, status: string) => ({
+  title: t.title, description: t.description, status, priority: t.priority, dueDate: t.dueDate,
+  assigneeUserId: t.assigneeUserId, assigneeName: t.assigneeName, requiresSignoff: t.requiresSignoff, signoffUserId: t.signoffUserId,
+  signoffAt: status === "done" && t.requiresSignoff ? new Date().toISOString() : t.signoffAt,
+});
+
+/** Ticking a task done that still has open sub-tasks: ask before finishing them too. Null = don't tick. */
+export async function askCloseSubtasks(t: Task): Promise<boolean | null> {
+  const open = (t.subtasks ?? []).filter(x => x.status !== "done").length;
+  if (!open) return false;
+  return (await confirmDialog(`${open} sub-task${open === 1 ? " is" : "s are"} still open. Tick ${open === 1 ? "it" : "them"} done too?`, { confirmLabel: "Tick all done" })) ? true : null;
+}
+
+/** A task's sub-tasks, inside its card (14 Dec 2026): tick, add with a person and a date, remove. */
+function Subtasks({ task, users, adding, onChanged }: { task: Task; users: User[]; adding: boolean; onChanged: () => Promise<void> }) {
+  const subs = task.subtasks ?? [];
+  const [title, setTitle] = useState("");
+  const [who, setWho] = useState("");
+  const [due, setDue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  async function call(url: string, init: RequestInit) {
+    setBusy(true);
+    const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init }).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) { await alertDialog((await r?.json().catch(() => null))?.error ?? "Couldn't reach the Hub. Check your connection and try again."); return false; }
+    await onChanged();
+    return true;
+  }
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    if (await call("/api/tasks", { method: "POST", body: JSON.stringify({ title: title.trim(), parentId: task.id, assigneeUserId: who ? Number(who) : null, dueDate: due || null }) })) { setTitle(""); setWho(""); setDue(""); }
+  }
+  if (!subs.length && !adding) return null;
+  return (
+    <div className="border-t px-3 py-2 space-y-1" style={{ borderColor: "var(--psg-card-border)" }} onClick={e => e.stopPropagation()}>
+      <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--psg-muted)" }}>Sub-tasks{subs.length ? ` · ${subs.filter(x => x.status === "done").length} of ${subs.length} done` : ""}</div>
+      {subs.map(x => {
+        const late = x.status !== "done" && !!x.dueDate && new Date(x.dueDate) < today;
+        return (
+          <div key={x.id} className="flex items-center gap-2 text-sm">
+            <button type="button" disabled={busy} aria-label={x.status === "done" ? `Mark ${x.title} not done` : `Mark ${x.title} done`}
+              onClick={() => call(`/api/tasks/${x.id}`, { method: "PUT", body: JSON.stringify(putBody(x, x.status === "done" ? "todo" : (x.requiresSignoff ? "awaiting_signoff" : "done"))) })}
+              className="w-4 h-4 rounded border flex items-center justify-center shrink-0"
+              style={x.status === "done" ? { backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)" } : { borderColor: "var(--psg-card-border)" }}>
+              {x.status === "done" && <svg width="10" height="10" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="white" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+            </button>
+            <span className={`flex-1 min-w-0 truncate ${x.status === "done" ? "line-through opacity-50" : "text-white"}`}>{x.title}</span>
+            {(x.assigneeUser || x.assigneeName) && <span className="text-xs shrink-0" style={{ color: "var(--psg-muted)" }}>{x.assigneeUser?.name ?? x.assigneeName}</span>}
+            {x.dueDate && <span className={`text-xs shrink-0 ${late ? "text-red-400" : ""}`} style={late ? undefined : { color: "var(--psg-muted)" }}>{new Date(x.dueDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
+            {adding && <button type="button" disabled={busy} aria-label={`Remove ${x.title}`} className="text-xs text-red-400 hover:text-red-300 shrink-0"
+              onClick={async () => { if (await confirmDialog(`Remove the sub-task "${x.title}"?`)) await call(`/api/tasks/${x.id}`, { method: "DELETE" }); }}>✕</button>}
+          </div>
+        );
+      })}
+      {adding && (
+        <form onSubmit={add} className="flex flex-wrap gap-2 pt-1">
+          <input aria-label="New sub-task" placeholder="Add a sub-task…" value={title} onChange={e => setTitle(e.target.value)} className={`${inp} flex-1 min-w-[10rem] !py-1`} style={inpStyle} />
+          <select aria-label="Sub-task for" value={who} onChange={e => setWho(e.target.value)} className={`${inp} !w-auto !py-1`} style={inpStyle}>
+            <option value="">Anyone</option>
+            {users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+          <input aria-label="Sub-task due" type="date" value={due} onChange={e => setDue(e.target.value)} className={`${inp} !w-auto !py-1`} style={inpStyle} />
+          <button type="submit" disabled={busy || !title.trim()} className="text-xs px-3 py-1 rounded font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>Add</button>
+        </form>
+      )}
+    </div>
+  );
+}
 
 const STATUS_LABELS: Record<string, string> = {
   todo: "To Do",
@@ -80,7 +161,7 @@ type InlineForm = {
 };
 
 function TaskCard({
-  task, users, lists, productionId, onQuickStatus, onSave, onDelete, showProduction, onTake,
+  task, users, lists, productionId, onQuickStatus, onSave, onDelete, showProduction, onTake, onChanged,
 }: {
   task: Task;
   users: User[];
@@ -91,6 +172,7 @@ function TaskCard({
   onDelete: (id: number) => void;
   showProduction: boolean;
   onTake?: (task: Task) => Promise<void> | void;
+  onChanged: () => Promise<void>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -198,6 +280,8 @@ function TaskCard({
               </span>
             )}
             {task.repeat && REPEATS[task.repeat as Repeat] && <span title="When it's ticked done, the next one is added">🔁 {REPEATS[task.repeat as Repeat]}</span>}
+            {!!task.subtasks?.length && <span title="Sub-tasks done">☑ {task.subtasks.filter(x => x.status === "done").length}/{task.subtasks.length}</span>}
+            {task.parent && <span>Part of: {task.parent.title}</span>}
             {task.requiresSignoff && task.signoffUser && (
               <span className={task.status === "awaiting_signoff" ? "text-yellow-400 font-medium" : ""}>
                 Sign-off: {task.signoffUser.name}
@@ -215,6 +299,8 @@ function TaskCard({
 
         <span className="text-xs shrink-0 mt-0.5 transition-transform" style={{ color: "var(--psg-muted)", transform: expanded ? "rotate(180deg)" : "none" }}>▾</span>
       </div>
+
+      {!task.parentId && <Subtasks task={task} users={users} adding={expanded} onChanged={onChanged} />}
 
       {/* ── Inline edit panel ── */}
       {expanded && (
@@ -250,9 +336,9 @@ function TaskCard({
             <F label="Due date">
               <input type="date" className={inp} style={inpStyle} value={form.dueDate} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} />
             </F>
-            <F label="Repeats">
+            {!task.parentId && <F label="Repeats">
               <RepeatSelect value={form.repeat} onChange={v => setForm(f => ({ ...f, repeat: v }))} />
-            </F>
+            </F>}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -438,6 +524,8 @@ export default function TasksPanel({ productionId, initial }: Props) {
   }
 
   async function saveTask(task: Task, form: InlineForm) {
+    const closeSubtasks = form.status === "done" && task.status !== "done" ? await askCloseSubtasks(task) : false;
+    if (closeSubtasks === null) return;
     let listId: number | null;
     if (form.moveToListId !== "") {
       listId = form.moveToListId === NO_LIST_ID ? null : Number(form.moveToListId);
@@ -453,13 +541,15 @@ export default function TasksPanel({ productionId, initial }: Props) {
         productionId: task.productionId,
         assigneeUserId: form.assigneeUserId ? Number(form.assigneeUserId) : null,
         signoffUserId: form.signoffUserId ? Number(form.signoffUserId) : null,
+        closeSubtasks,
       }),
     });
     await reloadTasks();
   }
 
   async function deleteTask(id: number) {
-    if (!await confirmDialog("Delete this task?")) return;
+    const subs = tasks.find(t => t.id === id)?.subtasks?.length ?? 0;
+    if (!await confirmDialog(subs ? `Delete this task and its ${subs} sub-task${subs === 1 ? "" : "s"}?` : "Delete this task?")) return;
     await fetch(`/api/tasks/${id}`, { method: "DELETE" });
     await reloadTasks();
   }
@@ -472,16 +562,12 @@ export default function TasksPanel({ productionId, initial }: Props) {
   }
 
   async function quickStatus(task: Task, status: string) {
+    const closeSubtasks = status === "done" ? await askCloseSubtasks(task) : false;
+    if (closeSubtasks === null) return;
     await fetch(`/api/tasks/${task.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: task.title, description: task.description, status,
-        priority: task.priority, dueDate: task.dueDate,
-        assigneeUserId: task.assigneeUserId, assigneeName: task.assigneeName,
-        requiresSignoff: task.requiresSignoff, signoffUserId: task.signoffUserId,
-        signoffAt: status === "done" && task.requiresSignoff ? new Date().toISOString() : task.signoffAt,
-      }),
+      body: JSON.stringify({ ...putBody(task, status), closeSubtasks }),
     });
     await reloadTasks();
   }
@@ -497,7 +583,9 @@ export default function TasksPanel({ productionId, initial }: Props) {
 
   const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
   const isOverdue = (t: Task) => t.status !== "done" && !!t.dueDate && new Date(t.dueDate) < startOfToday;
+  const shownInside = new Set(tasks.flatMap(t => (t.subtasks ?? []).map(x => x.id)));
   const filtered = scoped.filter((t) => {
+    if (t.parentId && shownInside.has(t.id) && tasks.some(p => p.id === t.parentId)) return false; // shown inside its task
     if (statusFilter === "active") return t.status !== "done";
     if (statusFilter === "overdue") return isOverdue(t);
     if (statusFilter === "done") return t.status === "done";
@@ -692,7 +780,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
                 {groupTasks.map(task => (
                   <TaskCard key={task.id} task={task} users={users} lists={lists}
                     productionId={productionId} onQuickStatus={quickStatus} onSave={saveTask}
-                    onDelete={deleteTask} showProduction={false} onTake={takeTask} />
+                    onDelete={deleteTask} showProduction={false} onTake={takeTask} onChanged={reloadTasks} />
                 ))}
               </div>
             </div>
@@ -703,7 +791,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
           {filtered.map(task => (
             <TaskCard key={task.id} task={task} users={users} lists={lists}
               productionId={productionId} onQuickStatus={quickStatus} onSave={saveTask}
-              onDelete={deleteTask} showProduction={false} onTake={takeTask} />
+              onDelete={deleteTask} showProduction={false} onTake={takeTask} onChanged={reloadTasks} />
           ))}
         </div>
       )}

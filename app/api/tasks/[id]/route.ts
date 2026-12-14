@@ -69,6 +69,10 @@ export async function PUT(req: NextRequest, {
     },
   });
 
+  // Ticked done with sub-tasks still open, and asked to finish them too (14 Dec 2026)
+  if (task.status === "done" && existing.status !== "done" && body.closeSubtasks === true)
+    await prisma.task.updateMany({ where: { parentId: task.id, status: { not: "done" } }, data: { status: "done", doneByName: session.user?.name ?? session.user?.email ?? null, doneAt: new Date(), doneByCrewId: null } });
+
   // A repeating task ticked done: the next one is made (once)
   if (task.status === "done" && existing.status !== "done") await repeatIfDone(task.id).catch(e => console.error("[task repeat]", e));
 

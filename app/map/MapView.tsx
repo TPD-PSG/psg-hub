@@ -4,15 +4,15 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as LMap, LayerGroup } from "leaflet";
-import { mapsLink } from "@/lib/geoCore";
+import { BASE_COLOR, HOTEL_COLOR, VENUE_COLOR, mapsLink, supplierColor } from "@/lib/geoCore";
 
 type Kind = "venue" | "supplier" | "hotel";
 type Pt = { kind: Kind; id: number; name: string; sub: string | null; tag: string; postcode: string; lat: number; lng: number; phone?: string | null; extra?: string | null };
 type Data = { base: { name: string; postcode: string; lat: number; lng: number } | null; points: Pt[]; missing: number };
 const KIND: Record<Kind, { plural: string; color: string; href: (id: number) => string }> = {
-  venue: { plural: "Venues", color: "#7c3aed", href: id => `/venues?open=${id}` },
-  supplier: { plural: "Suppliers", color: "#d97706", href: () => "/suppliers" },
-  hotel: { plural: "Hotels", color: "#2563eb", href: () => "/hotels" },
+  venue: { plural: "Venues", color: VENUE_COLOR, href: id => `/venues?open=${id}` },
+  supplier: { plural: "Suppliers", color: "#ea580c", href: () => "/suppliers" },
+  hotel: { plural: "Hotels", color: HOTEL_COLOR, href: () => "/hotels" },
 };
 const muted = { color: "var(--psg-muted)" } as const;
 const CAT_LABEL: Record<string, string> = { venue: "Venues", contractor: "Contractors", freelancer: "Freelancers", equipment: "Equipment", transport: "Transport", catering: "Catering", marketing: "Marketing", legal: "Legal", insurance: "Insurance", materials: "Materials", other: "Other" };
@@ -61,10 +61,10 @@ export default function MapView() {
     const mod = L.current, lg = layer.current;
     if (!ready || !mod || !lg) return;
     lg.clearLayers();
-    if (data?.base) mod.circleMarker([data.base.lat, data.base.lng], { radius: 9, color: "#fff", weight: 3, fillColor: "#111827", fillOpacity: 1 }).bindPopup(`<b>${esc(data.base.name)}</b><br>${esc(data.base.postcode)}`).addTo(lg);
+    if (data?.base) mod.circleMarker([data.base.lat, data.base.lng], { radius: 9, color: "#fff", weight: 3, fillColor: BASE_COLOR, fillOpacity: 1 }).bindPopup(`<b>${esc(data.base.name)}</b><br>${esc(data.base.postcode)}`).addTo(lg);
     for (const p of shown) {
       const k = KIND[p.kind];
-      mod.circleMarker([p.lat, p.lng], { radius: 6, color: "#fff", weight: 1.5, fillColor: k.color, fillOpacity: 0.9 })
+      mod.circleMarker([p.lat, p.lng], { radius: 6, color: "#fff", weight: 1.5, fillColor: p.kind === "supplier" ? supplierColor(p.tag) : k.color, fillOpacity: 0.9 }) // each kind of supplier its own colour
         .bindTooltip(esc(p.name))
         .bindPopup(`<b>${esc(p.name)}</b><br>${[p.sub, p.kind === "supplier" ? p.tag : null, p.extra, p.phone, p.postcode].filter(Boolean).map(x => esc(String(x))).join("<br>")}<br><a href="${k.href(p.id)}">Open in the Hub</a> · <a href="${mapsLink(`${p.name} ${p.postcode}`)}" target="_blank" rel="noopener">Google Maps ↗</a>`)
         .addTo(lg);
@@ -90,19 +90,20 @@ export default function MapView() {
         {cats.length > 0 && (
           <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 border-0 p-0 m-0">
             <legend className="sr-only">Suppliers</legend>
-            <span className="flex items-center gap-1.5 text-sm" style={muted}><span className="inline-block w-3 h-3 rounded-full border border-white" style={{ backgroundColor: KIND.supplier.color }} />Suppliers:</span>
+            <span className="text-sm" style={muted}>Suppliers:</span>
             {cats.map(c => {
               const n = (data?.points ?? []).filter(p => p.kind === "supplier" && p.tag === c).length;
               return (
                 <label key={c} className="flex items-center gap-1 text-sm text-white">
                   <input type="checkbox" checked={!offCats.includes(c)} onChange={e => setOffCats(o => (e.target.checked ? o.filter(x => x !== c) : [...o, c]))} />
+                  <span className="inline-block w-3 h-3 rounded-full border border-white" style={{ backgroundColor: supplierColor(c) }} />
                   {CAT_LABEL[c] ?? c[0].toUpperCase() + c.slice(1)} <span style={muted}>({n})</span>
                 </label>
               );
             })}
           </fieldset>
         )}
-        <span className="flex items-center gap-1.5 text-xs" style={muted}><span className="inline-block w-3 h-3 rounded-full border-2 border-white" style={{ backgroundColor: "#111827" }} />PSG and the workshop, Stoke</span>
+        <span className="flex items-center gap-1.5 text-xs" style={muted}><span className="inline-block w-3 h-3 rounded-full border-2 border-white" style={{ backgroundColor: BASE_COLOR }} />PSG and the workshop, Stoke</span>
       </div>
       <div ref={box} role="application" aria-label="Map of venues, suppliers and hotels" className="w-full rounded-xl border overflow-hidden" style={{ height: "min(72vh, 760px)", borderColor: "var(--psg-card-border)", backgroundColor: "#e5e7eb" }} />
       <p className="text-[11px] m-0" style={muted}>Places anywhere in the world: from a Google Maps pick, a UK postcode, or found from the address. Missing one? Edit it and use Find it on Google Maps.</p>

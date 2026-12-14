@@ -5,17 +5,18 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CircleMarker, LayerGroup, Map as LMap } from "leaflet";
-import { mapsLink, milesLabel } from "@/lib/geoCore";
+import { HOTEL_COLOR, VENUE_COLOR, mapsLink, milesLabel, supplierColor } from "@/lib/geoCore";
 
 type Kind = "hotel" | "venue" | "supplier";
 type Item = { kind: Kind; id: number; name: string; sub: string | null; phone?: string | null; postcode: string; lat: number; lng: number; miles: number; stars?: number | null; teamRating?: number | null; teamNote?: string | null; vanParking?: boolean | null };
 type Data = { from: { postcode: string; name: string; lat: number; lng: number }; miles: number; items: Item[] };
 const KIND: Record<Kind, { label: string; plural: string; color: string; href: (id: number) => string }> = {
-  hotel: { label: "Hotel", plural: "Hotels", color: "#3b82f6", href: () => "/hotels" },
-  venue: { label: "Venue", plural: "Venues", color: "#a855f7", href: id => `/venues?open=${id}` },
-  supplier: { label: "Supplier", plural: "Suppliers", color: "#f59e0b", href: () => "/suppliers" },
+  hotel: { label: "Hotel", plural: "Hotels", color: HOTEL_COLOR, href: () => "/hotels" },
+  venue: { label: "Venue", plural: "Venues", color: VENUE_COLOR, href: id => `/venues?open=${id}` },
+  supplier: { label: "Supplier", plural: "Suppliers", color: "#ea580c", href: () => "/suppliers" },
 };
 const muted = { color: "var(--psg-muted)" } as const;
+const colorOf = (i: { kind: Kind; sub: string | null }) => (i.kind === "supplier" ? supplierColor(i.sub) : KIND[i.kind].color); // a supplier's sub is its kind
 const inp = "rounded px-2 py-1 text-xs text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 
@@ -68,7 +69,7 @@ export default function NearbyMap({ venueId, postcode, kinds = ["hotel", "venue"
     mod.circleMarker(c, { radius: 8, color: "#fff", weight: 3, fillColor: "#111827", fillOpacity: 1 }).bindTooltip(d0.from.name).addTo(lg);
     for (const i of items) {
       const k = `${i.kind}${i.id}`;
-      const dot = mod.circleMarker([i.lat, i.lng], { radius: 6, color: "#fff", weight: 1.5, fillColor: KIND[i.kind].color, fillOpacity: 0.95 })
+      const dot = mod.circleMarker([i.lat, i.lng], { radius: 6, color: "#fff", weight: 1.5, fillColor: colorOf(i), fillOpacity: 0.95 })
         .bindTooltip(`${i.name}: ${milesLabel(i.miles)}`)
         .on("mouseover", () => setHover(k)).on("mouseout", () => setHover(null))
         .addTo(lg);
@@ -102,7 +103,7 @@ export default function NearbyMap({ venueId, postcode, kinds = ["hotel", "venue"
                   const k = `${i.kind}${i.id}`;
                   return (
                     <li key={k} className="py-1.5 flex flex-wrap items-baseline gap-x-2" onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)} style={{ backgroundColor: hover === k ? "rgba(255,255,255,0.04)" : undefined }}>
-                      <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: KIND[i.kind].color }} aria-label={KIND[i.kind].label} />
+                      <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: colorOf(i) }} aria-label={i.kind === "supplier" && i.sub ? `Supplier: ${i.sub}` : KIND[i.kind].label} />
                       <span className="text-white">{i.name}</span>
                       <span className="text-xs tabular-nums text-white/80">{milesLabel(i.miles)}</span>
                       <span className="text-xs" style={muted}>

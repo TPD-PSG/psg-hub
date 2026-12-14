@@ -50,3 +50,11 @@ export function readHotelRatings(b: Record<string, unknown>): { stars: number | 
     return { stars: one(b.stars, "Stars"), teamRating: one(b.teamRating, "Our rating"), teamNote: typeof b.teamNote === "string" && b.teamNote.trim() ? b.teamNote.trim().slice(0, 300) : null };
   } catch (e) { return { error: (e as Error).message }; }
 }
+
+/** Map colours (14 Dec 2026): venues purple, hotels blue, and each kind of supplier its own. */
+export const VENUE_COLOR = "#7c3aed", HOTEL_COLOR = "#2563eb", BASE_COLOR = "#111827";
+export const SUPPLIER_COLORS: Record<string, string> = {
+  contractor: "#dc2626", freelancer: "#db2777", equipment: "#ea580c", transport: "#0891b2", catering: "#16a34a",
+  marketing: "#c026d3", legal: "#a16207", insurance: "#0d9488", materials: "#ca8a04", venue: "#6366f1", other: "#6b7280",
+};
+export const supplierColor = (category: string | null | undefined) => SUPPLIER_COLORS[category ?? ""] ?? SUPPLIER_COLORS.other;

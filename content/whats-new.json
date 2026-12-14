@@ -37,7 +37,7 @@
   "area": "hub",
   "link": "/map",
   "title": "A map of every venue, supplier and hotel",
-  "summary": "The new Map page (under Productions, next to Hotels) puts every venue, supplier and hotel on a real street map, with PSG and the workshop in Stoke marked. Turn venues, hotels and each kind of supplier on or off (freelancers start off), or type a name, town or postcode to jump to it. Click a dot for its details, a link to it in the Hub and Google Maps. Anything without a postcode is not on the map yet, and the page says how many."
+  "summary": "The new Map page (under Productions, next to Hotels) puts every venue, supplier and hotel on a real street map, with PSG and the workshop in Stoke marked. Each kind of supplier has its own colour. Turn venues, hotels and each kind of supplier on or off (freelancers start off), or type a name, town or postcode to jump to it. Click a dot for its details, a link to it in the Hub and Google Maps. Anything without a postcode is not on the map yet, and the page says how many."
  },
  {
   "key": "workshop-materials",

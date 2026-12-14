@@ -3,6 +3,7 @@ import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { touchVenue } from "@/lib/night-run-sync";
+import { isStaffRole } from "@/lib/spaceStaffPage";
 
 export async function PUT(req: NextRequest, {
  params }: { params: Promise<{ id: string }> }) {
@@ -20,9 +21,23 @@ export async function PUT(req: NextRequest, {
       phone: body.phone ?? undefined,
       email: body.email ?? undefined,
       notes: body.notes ?? undefined,
+      // Saving it counts as confirming it (14 Dec 2026)
+      confirmedAt: new Date(), confirmedByName: session.user?.name ?? session.user?.email ?? null,
     },
   });
   await touchVenue(contact.venueId);
+  return NextResponse.json(contact);
+}
+
+/** "Still right" (14 Dec 2026): PSG staff confirm a contact without changing it. */
+export async function PATCH(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!isStaffRole((session.user as { role?: string }).role)) return NextResponse.json({ error: "Only PSG staff can confirm venue contacts" }, { status: 403 });
+  const { id } = await params;
+  const found = await prisma.venueContact.findUnique({ where: { id: Number(id) || 0 }, select: { id: true } });
+  if (!found) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const contact = await prisma.venueContact.update({ where: { id: found.id }, data: { confirmedAt: new Date(), confirmedByName: session.user?.name ?? session.user?.email ?? null } });
   return NextResponse.json(contact);
 }
 

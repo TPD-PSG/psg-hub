@@ -158,6 +158,11 @@ export const STALE_DAYS = 730;
 export const isStale = (iso: string | null | undefined, now = new Date()) =>
   !!iso && now.getTime() - new Date(iso).getTime() > STALE_DAYS * 86400000;
 
+/** Contacts change faster than buildings: one not confirmed for a year is flagged (14 Dec 2026). */
+export const CONTACT_STALE_DAYS = 365;
+export const contactIsStale = (iso: string | Date | null | undefined, now = new Date()) =>
+  !iso || now.getTime() - new Date(iso).getTime() > CONTACT_STALE_DAYS * 86400000;
+
 export class DirectoryInputError extends Error {}
 
 const MAX_TEXT = 200, MAX_LONG = 4000, MAX_MM = 1_000_000, MAX_KG = 100_000, MAX_INT = 10_000;

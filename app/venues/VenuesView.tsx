@@ -8,9 +8,9 @@ import VenueOneDrive from "./VenueOneDrive";
 import VenueOneDriveLinks from "./VenueOneDriveLinks";
 import VenueOneDriveSyncAll from "./VenueOneDriveSyncAll";
 import { venueMatches } from "@/lib/lookAlikeCore";
-import { CONTACT_ROLES, DOC_KINDS, PERFORMANCE_TYPES, PLACE_TYPES, groupDocs, isPlace } from "@/lib/venueDirectoryCore";
+import { CONTACT_ROLES, DOC_KINDS, PERFORMANCE_TYPES, PLACE_TYPES, contactIsStale, groupDocs, isPlace } from "@/lib/venueDirectoryCore";
 
-type VenueContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null };
+type VenueContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null; confirmedAt?: string | null; confirmedByName?: string | null };
 type TechSpecs = {
   general?: Record<string, string | null>;
   loadIn?: Record<string, string | null>;
@@ -240,6 +240,12 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
       await fetch(`/api/venues/${selected.id}/contacts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(contactForm) });
     }
     setShowContactForm(false); setEditContact(null); setContactForm(BLANK_CONTACT);
+    await reload();
+  }
+
+  // "Still right" (14 Dec 2026)
+  async function confirmContact(id: number) {
+    await fetch(`/api/venue-contacts/${id}`, { method: "PATCH" });
     await reload();
   }
 
@@ -687,9 +693,13 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
                                 <div className="font-medium">{c.name}{c.role ? <span className="font-normal text-xs ml-1" style={{ color: "var(--psg-muted)" }}>{c.role}</span> : ""}</div>
                                 {c.phone && <div className="text-xs mt-0.5">{c.phone}</div>}
                                 {c.email && <div className="text-xs">{c.email}</div>}
+                                <div className="text-xs mt-0.5" style={{ color: contactIsStale(c.confirmedAt) ? "#fbbf24" : "var(--psg-muted)" }}>
+                                  {c.confirmedAt ? `Confirmed ${new Date(c.confirmedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}${c.confirmedByName ? ` by ${c.confirmedByName}` : ""}${contactIsStale(c.confirmedAt) ? ": may be out of date" : ""}` : "Not confirmed yet"}
+                                </div>
                               </div>
                               <div className="flex gap-1 shrink-0">
                                 <button onClick={() => { setEditContact(c); setContactForm({ name: c.name, role: c.role ?? "", phone: c.phone ?? "", email: c.email ?? "", notes: c.notes ?? "" }); setShowContactForm(true); }} className="text-xs px-1.5 py-0.5 rounded" style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.1)" }}>Edit</button>
+                                <button onClick={() => confirmContact(c.id)} className="text-xs px-1.5 py-0.5 rounded" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }} title="Mark it confirmed today without changing anything">✓ Still right</button>
                                 <button onClick={() => deleteContact(c.id)} className="text-xs px-1.5 py-0.5 rounded" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>✕</button>
                               </div>
                             </div>

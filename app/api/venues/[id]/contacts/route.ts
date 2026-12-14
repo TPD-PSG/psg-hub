@@ -19,6 +19,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       phone: body.phone || null,
       email: body.email || null,
       notes: body.notes || null,
+      confirmedAt: new Date(), confirmedByName: session.user?.name ?? session.user?.email ?? null, // 14 Dec 2026
     },
   });
   await touchVenue(contact.venueId);

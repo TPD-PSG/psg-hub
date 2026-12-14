@@ -51,6 +51,19 @@ function Checked({ iso }: { iso?: string }) {
     : <span className="text-xs" style={muted}>Checked {day}</span>;
 }
 
+// "Still right" (14 Dec 2026): someone has looked and nothing has changed, so it counts as checked today
+function StillRight({ d, sectionKey, onSaved }: { d: Directory; sectionKey: string; onSaved: (d: Directory) => void }) {
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    const r = await fetch(`/api/venues/${d.id}/directory`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ section: sectionKey, confirm: true }) }).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => null) : null;
+    setBusy(false);
+    if (j) onSaved(j as Directory);
+  }
+  return <button onClick={go} disabled={busy} className="text-xs px-2 py-0.5 rounded disabled:opacity-50" style={{ ...muted, backgroundColor: "rgba(255,255,255,0.05)" }} title="Mark it checked today without changing anything">{busy ? "…" : "✓ Still right"}</button>;
+}
+
 function Input({ field, value, onChange }: { field: Field; value: string; onChange: (v: string) => void }) {
   const k = field.kind;
   if (k === "long") return <textarea className={inp} style={inpStyle} rows={2} value={value} onChange={e => onChange(e.target.value)} placeholder={field.hint} />;
@@ -149,6 +162,7 @@ function SectionBlock({ d, sectionKey, onSaved, reload }: { d: Directory; sectio
         <div className="text-xs font-semibold uppercase tracking-widest" style={muted}>{section.title}</div>
         <div className="flex items-center gap-2">
           <Checked iso={d.checkedAt[sectionKey]} />
+          {d.canEdit && !form && filled.length > 0 && <StillRight d={d} sectionKey={sectionKey} onSaved={onSaved} />}
           {d.canEdit && !form && <button onClick={edit} className="text-xs px-2 py-0.5 rounded" style={btn}>Edit</button>}
         </div>
       </div>
@@ -242,6 +256,7 @@ function Rooms({ d, onSaved }: { d: Directory; onSaved: (d: Directory) => void }
         <div className="text-xs font-semibold uppercase tracking-widest" style={muted}>Dressing rooms{rooms.length ? ` (${rooms.length})` : ""}</div>
         <div className="flex items-center gap-2">
           <Checked iso={d.checkedAt.rooms} />
+          {d.canEdit && !rows && rooms.length > 0 && <StillRight d={d} sectionKey="rooms" onSaved={onSaved} />}
           {d.canEdit && !rows && <button onClick={edit} className="text-xs px-2 py-0.5 rounded" style={btn}>Edit</button>}
         </div>
       </div>

@@ -55,6 +55,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const checked = { ...readChecked(venue.checkedAt), [key]: new Date().toISOString() };
 
   try {
+    // "Still right" (14 Dec 2026): marks the section checked today without changing anything in it
+    if (body.confirm === true) {
+      if (key !== "rooms" && !sectionOf(key)) return NextResponse.json({ error: "Unknown section" }, { status: 400 });
+      await prisma.venue.update({ where: { id }, data: { checkedAt: JSON.stringify(checked) } });
+      return NextResponse.json(await load(id, true));
+    }
     if (key === "rooms") {
       const rooms = parseRooms(body.rooms);
       await prisma.$transaction([

@@ -1,5 +1,13 @@
 [
  {
+  "key": "venue-last-confirmed",
+  "shippedAt": "2026-12-18T18:00:00Z",
+  "area": "hub",
+  "link": "/venues",
+  "title": "Venues: when contacts and specs were last confirmed",
+  "summary": "Each venue contact now shows when it was last confirmed and by whom, and turns amber after a year. Press ✓ Still right when you have checked a contact or a spec section and nothing has changed: it counts as checked today without editing anything. Adding or saving a contact counts as confirming it."
+ },
+ {
   "key": "helpdesk-response-times",
   "shippedAt": "2026-12-18T17:50:00Z",
   "area": "hub",

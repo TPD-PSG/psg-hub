@@ -47,12 +47,14 @@ export function companyNumberOf(v: unknown): string | null {
 }
 
 /**
- * Who a client's invoices and statements go to (13 Dec 2026): their billing email(s), then their billing
- * contact's, no repeats, up to 5. Null when there are none.
+ * Who a client's invoices and statements go to (13 Dec 2026): their billing email(s), then every billing
+ * contact's (several allowed since 14 Dec 2026), no repeats, up to 10. Null when there are none.
  */
 export function billingTo(billingEmail: string | null | undefined, contacts?: { billing?: boolean; email?: string | null }[] | null): string | null {
-  const contact = (contacts ?? []).find(c => c.billing)?.email ?? "";
-  return emailList([billingEmail ?? "", contact].filter(Boolean).join(", "));
+  const seen = new Set<string>();
+  const all = [billingEmail ?? "", ...(contacts ?? []).filter(c => c.billing).map(c => c.email ?? "")].flatMap(emailsOf)
+    .filter(e => !seen.has(e.toLowerCase()) && seen.add(e.toLowerCase())).slice(0, 10);
+  return all.length ? all.join(", ") : null;
 }
 
 /** A contact's fields from a form (13 Dec 2026): name required; email may hold several addresses. */

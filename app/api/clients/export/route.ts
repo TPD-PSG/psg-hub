@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   const [clients, sum] = await Promise.all([
     prisma.client.findMany({
       where: archived ? {} : { archivedAt: null }, orderBy: { name: "asc" }, take: 20000,
-      include: { targetOwner: { select: { name: true } }, opportunities: { select: { stage: true } }, contacts: { where: { billing: true }, select: { name: true, email: true }, take: 1 } },
+      include: { targetOwner: { select: { name: true } }, opportunities: { select: { stage: true } }, contacts: { where: { billing: true }, select: { name: true, email: true }, orderBy: { id: "asc" } } },
     }),
     clientSummaries(a.finance),
   ]);
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   const rows = clients.map(c => {
     const f = fig.get(c.id);
     return [
-      c.name, c.type, c.billingName, c.billingEmail, c.contacts[0]?.name, c.contacts[0]?.email, c.address, c.billingAddress, c.companyNumber, c.accountRef,
+      c.name, c.type, c.billingName, c.billingEmail, c.contacts.map(x => x.name).join(", "), c.contacts.map(x => x.email).filter(Boolean).join(", "), c.address, c.billingAddress, c.companyNumber, c.accountRef,
       c.paymentTermsDays, c.targetAccount ? "Yes" : "", c.targetOwner?.name, c.opportunities.filter(o => isOpen(o.stage)).length,
       f?.last?.name, day(f?.last?.date), f?.next?.name, day(f?.next?.date), f?.missing.join(", "), f?.overLimit ? "Yes" : "", c.archivedAt ? "Yes" : "",
       ...(a.finance ? [c.creditLimit, f?.owed ?? 0, f?.overdue ?? 0, f?.salesThisYear ?? 0, f?.salesLastYear ?? 0] : []),

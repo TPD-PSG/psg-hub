@@ -199,7 +199,7 @@ export default function ClientView({ initial, users, canCredit = false }: { init
               <input aria-label="Phone" placeholder="Phone" className={inp} style={inpStyle} value={contactForm.phone} onChange={e => setContactForm({ ...contactForm, phone: e.target.value })} />
               <label className="col-span-2 flex items-start gap-2 text-xs" style={{ color: "var(--psg-muted)" }}>
                 <input type="checkbox" className="mt-0.5" checked={contactForm.billing} onChange={e => setContactForm({ ...contactForm, billing: e.target.checked })} />
-                <span>Billing contact: invoices and statements go to them as well as the billing email (one per client)</span>
+                <span>Billing contact: invoices and statements go to them as well as the billing email (tick as many contacts as need them)</span>
               </label>
               <div className="col-span-2 flex gap-2">
                 <button type="submit" className="text-white px-3 py-1.5 rounded text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>{editingContact ? "Save contact" : "Add contact"}</button>

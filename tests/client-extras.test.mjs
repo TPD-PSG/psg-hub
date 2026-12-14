@@ -14,6 +14,7 @@ export default () => run("client-extras", async ({ db, users, login, results }) 
     const L = await import("../lib/clients.ts");
     ok(L.billingTo("accounts@example.test", [{ billing: true, email: "sam@example.test, Accounts@example.test" }]) === "accounts@example.test, sam@example.test", "invoices go to the billing email and the billing contact, no repeats");
     ok(L.billingTo(null, [{ billing: false, email: "x@example.test" }]) === null, "a contact who isn't the billing contact isn't added");
+    ok(L.billingTo("accounts@example.test", [{ billing: true, email: "sam@example.test" }, { billing: false, email: "no@example.test" }, { billing: true, email: "jo@example.test" }]) === "accounts@example.test, sam@example.test, jo@example.test", "several billing contacts: invoices go to all of them");
 
     const tag = Date.now().toString(36).slice(-5);
     const c = await db.client.create({ data: { name: `ZZ Example Extras ${tag}`, type: "other", billingEmail: "accounts@example.test" } });
@@ -26,7 +27,7 @@ export default () => run("client-extras", async ({ db, users, login, results }) 
     r = await m(`/api/clients/${c.id}/contacts`, { method: "POST", body: JSON.stringify({ name: "ZZ Example Jo", email: "jo@example.test", billing: true }) });
     const jo = await json(r);
     const samNow = await db.contact.findUnique({ where: { id: sam.id } });
-    ok(jo.billing === true && samNow.billing === false, "only one billing contact: ticking another unticks the first");
+    ok(jo.billing === true && samNow.billing === true, "several billing contacts: ticking another keeps the first");
     r = await m(`/api/clients/${c.id}/contacts/${jo.id}`, { method: "PUT", body: JSON.stringify({ role: "Finance", billing: false }) });
     ok(r.status === 200 && (await json(r)).role === "Finance", "a contact can be edited");
     await m(`/api/clients/${c.id}/contacts/${sam.id}`, { method: "PUT", body: JSON.stringify({ billing: true }) });

@@ -1,5 +1,5 @@
-// Add a contact to a client (PSG staff). Email may hold several addresses; ticking billing makes them the
-// client's billing contact (13 Dec 2026), and untick anyone who was.
+// Add a contact to a client (PSG staff). Email may hold several addresses; ticking billing makes them a
+// billing contact (13 Dec 2026). A client can have several (14 Dec 2026): invoices go to all of them.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -14,9 +14,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!(await prisma.client.count({ where: { id: clientId } }))) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const r = contactData(await req.json().catch(() => ({})));
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: 400 });
-  const [, contact] = await prisma.$transaction([
-    prisma.contact.updateMany({ where: { clientId, billing: true, ...(r.data.billing ? {} : { id: -1 }) }, data: { billing: false } }),
-    prisma.contact.create({ data: { clientId, ...(r.data as { name: string }) } }),
-  ]);
+  const contact = await prisma.contact.create({ data: { clientId, ...(r.data as { name: string }) } });
   return NextResponse.json(contact, { status: 201 });
 }

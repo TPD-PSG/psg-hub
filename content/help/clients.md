@@ -60,11 +60,11 @@ For a note already on the page, choose **Make a task** under it.
 
 The task goes on **My tasks** for the person it's for, showing the client, and they get a notification if it isn't you. The client's page lists their open **Tasks**: tick one to mark it done. The note shows *task to do* or *task done*.
 
-## Contacts and the billing contact
+## Contacts and billing contacts
 
 On a client's page, **+ Add** a contact or hover over one and choose **Edit**. A contact's email can hold several addresses: separate them with commas.
 
-Tick **Billing contact** for the person who deals with invoices (one per client). When Finance send an invoice or a statement, it goes to the client's billing email **and** the billing contact's addresses. Ticking someone else moves the tick to them.
+Tick **Billing contact** for everyone who deals with invoices: a client can have as many as they need. When Finance send an invoice or a statement, it goes to the client's billing email **and** every billing contact's addresses (no one twice).
 
 ## Credit limit
 

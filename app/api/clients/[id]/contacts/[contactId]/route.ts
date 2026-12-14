@@ -19,10 +19,8 @@ export async function PUT(req: Request, { params }: Ctx) {
   if (!(await prisma.contact.count({ where: { id: cid, clientId } }))) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const r = contactData(await req.json().catch(() => ({})), true);
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: 400 });
-  const [, contact] = await prisma.$transaction([
-    prisma.contact.updateMany({ where: { clientId, billing: true, id: r.data.billing === true ? { not: cid } : -1 }, data: { billing: false } }),
-    prisma.contact.update({ where: { id: cid }, data: r.data }),
-  ]);
+  // Several billing contacts are allowed (14 Dec 2026): ticking one leaves the others as they are
+  const contact = await prisma.contact.update({ where: { id: cid }, data: r.data });
   return NextResponse.json(contact);
 }
 

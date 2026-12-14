@@ -13,6 +13,7 @@ import { checkRateLimit, noteFail, resetRateLimit, tooManyFails } from "@/lib/ra
 import { headers } from "next/headers";
 import { appTokenFrom } from "@/lib/appAuthCore";
 import { sessionForAppToken } from "@/lib/appAuth";
+import { recordSignIn } from "@/lib/signIns";
 
 const nextAuth = NextAuth({
   trustHost: true,
@@ -51,14 +52,17 @@ const nextAuth = NextAuth({
         // doesn't tell anyone which emails have a login
         if (!user) { await compare(String(credentials.password), DUMMY_HASH); noteFail(`login-email:${email}`); return null; }
         const valid = await compare(String(credentials.password), user.passwordHash);
-        if (!valid) { noteFail(`login-email:${email}`); return null; }
+        // Sign-in activity (14 Dec 2026): good sign-ins and wrong tries on a real login, for My profile
+        const ua = headersList.get("user-agent");
+        if (!valid) { noteFail(`login-email:${email}`); await recordSignIn({ userId: user.id, kind: "web", ok: false, why: "wrong password", ip, userAgent: ua }); return null; }
         if (user.deactivatedAt) return null; // deactivated by an admin
         // Two-step on: the authenticator app's code (or a recovery code) as well
         if (user.totpOnAt && user.totpSecret) {
           const typedCode = String(credentials.code ?? "").trim();
           if (!typedCode) throw new TwoStepNeeded();
-          if (!(await checkTwoStep(user, typedCode))) { noteFail(`login-email:${email}`); throw new TwoStepWrong(); }
+          if (!(await checkTwoStep(user, typedCode))) { noteFail(`login-email:${email}`); await recordSignIn({ userId: user.id, kind: "web", ok: false, why: "wrong two-step code", ip, userAgent: ua }); throw new TwoStepWrong(); }
         }
+        await recordSignIn({ userId: user.id, kind: "web", ok: true, ip, userAgent: ua });
 
         resetRateLimit(`ip:${ip}`);
         resetRateLimit(`email:${email}:${ip}`);

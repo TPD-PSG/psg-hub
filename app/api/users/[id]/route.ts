@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { audit, permissionChanges } from "@/lib/audit";
 import { endSessions } from "@/lib/endSessions";
 import { resetTwoStep } from "@/lib/twoStep";
 import { blanked } from "@/lib/required";
@@ -40,12 +41,30 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (r !== null && (!Number.isFinite(r) || r < 0)) return NextResponse.json({ error: "Day rate must be an amount" }, { status: 400 });
     data.costDayRate = r;
   }
+  const before = await prisma.user.findUnique({ where: { id: Number(id) }, select: { name: true, email: true, role: true, permissions: true, homeEntityId: true, clientId: true, costDayRate: true } });
   const user = await prisma.user.update({
     where: { id: Number(id) },
     data,
     select: { id: true, name: true, email: true, role: true, permissions: true, color: true, costDayRate: true, homeEntityId: true, clientId: true, createdAt: true },
   });
   if (body.password) await endSessions(user.id); // phones too
+  // Audit log (14 Dec 2026): what changed, in words
+  if (before) {
+    const names = new Map((await prisma.entity.findMany({ select: { id: true, name: true } })).map(e => [e.id, e.name]));
+    const perms = body.permissions !== undefined ? permissionChanges(before.permissions, user.permissions, i => names.get(i) ?? `company ${i}`) : "";
+    const roleBit = before.role !== user.role ? `role ${before.role} → ${user.role}` : "";
+    const other = [
+      before.name !== user.name && `name ${before.name ?? "blank"} → ${user.name ?? "blank"}`,
+      before.email !== user.email && `email ${before.email} → ${user.email}`,
+      before.homeEntityId !== user.homeEntityId && `home company ${before.homeEntityId ? names.get(before.homeEntityId) ?? before.homeEntityId : "none"} → ${user.homeEntityId ? names.get(user.homeEntityId) ?? user.homeEntityId : "none"}`,
+      before.clientId !== user.clientId && "client company changed",
+      before.costDayRate !== user.costDayRate && "day rate changed",
+      body.password && "password reset by an admin",
+    ].filter(Boolean) as string[];
+    const bits = [roleBit, perms, ...other].filter(Boolean);
+    const action = body.password ? "password reset" : roleBit || perms ? "permissions changed" : "login changed";
+    if (bits.length) await audit({ area: "users", action, targetType: "user", targetId: user.id, label: user.name ?? user.email, detail: bits.join("; ") });
+  }
   return NextResponse.json(user);
 }
 
@@ -61,12 +80,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!(await prisma.user.count({ where: { id } }))) return NextResponse.json({ error: "Not found" }, { status: 404 });
     await resetTwoStep(id);
     await endSessions(id);
+    const who = await prisma.user.findUnique({ where: { id }, select: { name: true, email: true } });
+    await audit({ area: "users", action: "two-step reset", targetType: "user", targetId: id, label: who?.name ?? who?.email ?? `#${id}` }, session);
     return NextResponse.json({ ok: true });
   }
   if (typeof body.deactivated !== "boolean") return NextResponse.json({ error: "Say whether to deactivate" }, { status: 400 });
   if (body.deactivated && id === Number((session!.user as { id?: string }).id)) return NextResponse.json({ error: "You can't deactivate yourself" }, { status: 400 });
-  const u = await prisma.user.update({ where: { id }, data: { deactivatedAt: body.deactivated ? new Date() : null }, select: { id: true, deactivatedAt: true } }).catch(() => null);
+  const u = await prisma.user.update({ where: { id }, data: { deactivatedAt: body.deactivated ? new Date() : null }, select: { id: true, deactivatedAt: true, name: true, email: true } }).catch(() => null);
   if (!u) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  await audit({ area: "users", action: body.deactivated ? "deactivated" : "reactivated", targetType: "user", targetId: id, label: u.name ?? u.email }, session);
   return NextResponse.json(u);
 }
 
@@ -91,6 +113,7 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   if (kept.length) {
     return NextResponse.json({ error: `They have ${kept.join(", ")}, which would be lost. Deactivate them instead: they can't sign in, and their history stays.`, canDeactivate: true }, { status: 409 });
   }
-  await prisma.user.delete({ where: { id: uid } });
+  const gone = await prisma.user.delete({ where: { id: uid }, select: { name: true, email: true, role: true } });
+  await audit({ area: "users", action: "login deleted", targetType: "user", targetId: uid, label: gone.name ?? gone.email, detail: `${gone.email}, ${gone.role}` });
   return NextResponse.json({ ok: true });
 }

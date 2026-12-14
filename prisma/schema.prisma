@@ -8818,3 +8818,42 @@ model HsCdmTemplate {
   updatedById Int?
   updatedAt   DateTime @default(now()) @updatedAt
 }
+
+// Audit log (14 Dec 2026, roadmap quick win): who changed what in the parts that matter most (logins and
+// permissions, approval limits, companies, budgets, productions). byId has no relation so the entry outlives
+// the person it names. Admins read it in Admin › Audit log.
+model AuditEntry {
+  id         Int      @id @default(autoincrement())
+  at         DateTime @default(now())
+  byId       Int?
+  byName     String
+  area       String // users | limits | companies | budget | productions
+  action     String // e.g. "permissions changed", "deleted"
+  targetType String // user | entity | budgetLine | production
+  targetId   Int?
+  label      String // what it was, in words: "Tom Smith", "Lighting · Hire (Hamlet)"
+  detail     String? // the change in words: "role member → admin; areas added: Finance"
+  productionId Int? // so a show's own changes can be listed
+
+  @@index([at])
+  @@index([area, at])
+  @@index([targetType, targetId])
+  @@index([productionId])
+}
+
+// Sign-in activity (14 Dec 2026, roadmap quick win): each sign-in to the website or a phone app, and each wrong
+// password or code for a real login, so people can spot one that wasn't them. Kept 90 days. No relation, like
+// AuditEntry. "Sign out everywhere" on My profile ends every session (User.sessionsFrom + phone tokens).
+model UserSignIn {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  at        DateTime @default(now())
+  kind      String // web | app
+  ok        Boolean
+  why       String? // when it failed: "wrong password" | "wrong two-step code"
+  ip        String?
+  device    String? // from the browser's user agent: "Chrome on Mac", or the phone's name
+
+  @@index([userId, at])
+  @@index([at])
+}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { audit, describeChanges } from "@/lib/audit";
 import { money } from "@/lib/parse";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -53,6 +54,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (bdClientId && !(Number.isInteger(bdClientId) && await prisma.client.count({ where: { id: bdClientId } }))) return NextResponse.json({ error: "That client isn't in BD" }, { status: 400 });
   const haulageBudgetLineId = body.haulageBudgetLineId ? Number(body.haulageBudgetLineId) : null;
   if (haulageBudgetLineId && !(Number.isInteger(haulageBudgetLineId) && await prisma.budgetLine.count({ where: { id: haulageBudgetLineId, productionId: Number(id) } }))) return NextResponse.json({ error: "Pick one of this show's budget lines for haulage" }, { status: 400 });
+  const before = await prisma.production.findUnique({ where: { id: Number(id) }, select: { name: true, status: true, internalStatus: true, startDate: true, endDate: true, entityId: true, productionManager: true, isTour: true, venueId: true, bdClientId: true } });
   const production = await prisma.production.update({
     where: { id: Number(id) },
     data: {
@@ -79,6 +81,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       ...("entityId" in body ? { entityId: body.entityId ? Number(body.entityId) : null } : {}),
     },
   });
+  // Audit log (14 Dec 2026): the settings that matter, not every note
+  if (before) {
+    const names = new Map((await prisma.entity.findMany({ where: { id: { in: [before.entityId, production.entityId].filter((x): x is number => x != null) } }, select: { id: true, name: true } })).map(e => [e.id, e.name]));
+    const co = (v: number | null) => (v == null ? null : names.get(v) ?? `company ${v}`);
+    const detail = [
+      describeChanges(before, production, { name: "name", status: "status", internalStatus: "pencil/confirmed", startDate: "start", endDate: "end", productionManager: "PM", isTour: "touring" }),
+      before.entityId !== production.entityId ? `company ${co(before.entityId) ?? "none"} → ${co(production.entityId) ?? "none"}` : "",
+      before.venueId !== production.venueId ? "venue changed" : "",
+      before.bdClientId !== production.bdClientId ? "client changed" : "",
+    ].filter(Boolean).join("; ");
+    if (detail) await audit({ area: "productions", action: "production changed", targetType: "production", targetId: production.id, productionId: production.id, label: production.name, detail });
+  }
   return NextResponse.json(production);
 }
 
@@ -107,6 +121,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     where: { id: Number(id) },
     data,
   });
+  if (typeof body.archived === "boolean") await audit({ area: "productions", action: body.archived ? "production archived" : "production restored", targetType: "production", targetId: production.id, productionId: production.id, label: production.name });
   return NextResponse.json(production);
 }
 
@@ -126,7 +141,8 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
     prisma.showReport.findMany({ where: { productionId: pid }, select: { pdfKey: true } }),
     prisma.spendDocument.findMany({ where: { expense: { budgetLine: { productionId: pid } } }, select: { fileKey: true } }),
   ]);
-  await prisma.production.delete({ where: { id: pid } });
+  const gone = await prisma.production.delete({ where: { id: pid }, select: { name: true } });
+  await audit({ area: "productions", action: "production deleted", targetType: "production", targetId: pid, label: gone.name }, session);
   const keys = new Set([...docs, ...hs, ...spend].map(d => d.fileKey).concat(reports.map(r => r.pdfKey)));
   for (const key of keys) await removeFile(key);
   return NextResponse.json({ ok: true });

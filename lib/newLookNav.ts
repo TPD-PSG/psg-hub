@@ -75,7 +75,7 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
     // Fun Corner sits under Company (Toby, 28 Nov 2026)
     { key: "fun", label: "Fun Corner", href: "/fun", icon: "PartyPopper", match: ["/fun"], show: (v, can) => can("fun") },
     { key: "admin", label: "Admin", href: "/director", icon: "Settings", match: ["/director", "/admin"],
-      subs: [{ label: "Director dashboard", href: "/director" }, { label: "Users", href: "/admin/users" }, { label: "Hub settings", href: "/admin/settings" }, { label: "What's new", href: "/admin/whats-new" }], show: v => v.role === "admin" },
+      subs: [{ label: "Director dashboard", href: "/director" }, { label: "Users", href: "/admin/users" }, { label: "Hub settings", href: "/admin/settings" }, { label: "What's new", href: "/admin/whats-new" }, { label: "Audit log", href: "/admin/audit" }], show: v => v.role === "admin" },
   ] },
 ];
 

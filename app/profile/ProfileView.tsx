@@ -5,6 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import SignatureCard from "./SignatureCard";
+import SignInsCard from "./SignInsCard";
 
 export type ProfileUser = { id: number; name: string | null; email: string; avatarUrl: string | null; mobile: string | null; whatsappOptIn: boolean; whatsappAvailable?: boolean };
 
@@ -136,6 +137,8 @@ export default function ProfileView({ initial }: { initial: ProfileUser | null }
           <Link href="/notifications?tab=settings" className="underline text-white">My notifications → Settings</Link>.
         </p>
       </div>
+
+      <SignInsCard />
 
       {/* Change password card */}
       <div className={card} style={cardStyle}>

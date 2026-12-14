@@ -1,5 +1,19 @@
 [
  {
+  "key": "audit-log",
+  "shippedAt": "2026-12-18T08:00:00Z",
+  "area": "hub",
+  "title": "Audit log for admins",
+  "summary": "Admin › Audit log shows who changed what: logins and permissions, approval limits, companies, budget lines and productions, each in plain words with who did it and when. It also lists everyone's sign-ins, with wrong tries."
+ },
+ {
+  "key": "sign-in-activity",
+  "shippedAt": "2026-12-18T07:00:00Z",
+  "area": "hub",
+  "title": "See where you're signed in",
+  "summary": "My profile has a new Where you're signed in card. It lists your recent sign-ins (with any wrong tries at your password or code), the phones signed in to the Hub apps, and a Sign out everywhere button for when something wasn't you."
+ },
+ {
   "key": "productions-no-company-set-psg",
   "shippedAt": "2026-12-18T06:00:00Z",
   "area": "hub",

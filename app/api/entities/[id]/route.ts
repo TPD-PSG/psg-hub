@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { audit, describeChanges } from "@/lib/audit";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -58,8 +59,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (body.hasSpace && !slug) return NextResponse.json({ error: "Give the space a web address first" }, { status: 400 });
     data.hasSpace = body.hasSpace;
   }
+  const before = await prisma.entity.findUnique({ where: { id }, select: ENTITY_SELECT });
   const entity = await prisma.entity.update({ where: { id }, data, select: ENTITY_SELECT }).catch(() => null);
   if (!entity) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // Audit log (14 Dec 2026); sort order alone (dragging the list) isn't worth an entry
+  const detail = before ? describeChanges(before as unknown as Parameters<typeof describeChanges>[0], data as unknown as Parameters<typeof describeChanges>[1], {
+    name: "name", archived: "archived", hasSpace: "own space", slug: "web address", shortName: "short name", color: "colour",
+    address: "address", phone: "phone", spaceKind: "space kind",
+  }) + ("rentalTerms" in data && (before.rentalTerms ?? null) !== (data.rentalTerms ?? null) ? `${Object.keys(data).length > 1 ? "; " : ""}hire terms changed` : "") : "";
+  if (detail) await audit({ area: "companies", action: data.archived === true && !before?.archived ? "company archived" : "company changed", targetType: "entity", targetId: id, label: entity.name, detail: detail.replace(/^; /, "") }, session);
   return NextResponse.json(entity);
 }
 
@@ -83,6 +91,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (uses.length) {
     return NextResponse.json({ error: `In use by ${uses.join(", ")}. Archive it instead.` }, { status: 409 });
   }
-  await prisma.entity.delete({ where: { id } }).catch(() => null);
+  const gone = await prisma.entity.delete({ where: { id }, select: { name: true } }).catch(() => null);
+  if (gone) await audit({ area: "companies", action: "company deleted", targetType: "entity", targetId: id, label: gone.name }, session);
   return NextResponse.json({ ok: true });
 }

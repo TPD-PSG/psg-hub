@@ -2,6 +2,7 @@
 // Finance), with their limit and whether they can pay alone. PUT { payAlone: number[], limits: { [userId]: number | null }, ownerLimit }.
 // Every change is kept (the last 30, shown on the page) and the other admins are told.
 import { NextRequest, NextResponse } from "next/server";
+import { audit } from "@/lib/audit";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { canAccess, parsePerms } from "@/lib/permissions";
@@ -83,6 +84,7 @@ export async function PUT(req: NextRequest) {
     await notify(admins, { title: `${name(a.userId)} changed the approval limits`, body: lines.join(". "), link: "/admin/settings", kind: "supplier_bank_changed" }).catch(() => {});
     const log = await history();
     await put(LOG_KEY, JSON.stringify([{ at: new Date().toISOString(), by: name(a.userId), what: lines.join("; ").slice(0, 1000) }, ...log].slice(0, 30)));
+    await audit({ area: "limits", action: "approval limits changed", targetType: "user", label: "Approval limits", detail: lines.join("; ") });
   }
   return NextResponse.json(await view());
 }

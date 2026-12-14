@@ -195,6 +195,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
       { label: "Hub Settings", href: "/admin/settings" },
       { label: "Terms", href: "/admin/terms" },
       { label: "What's new", href: "/admin/whats-new" },
+      { label: "Audit log", href: "/admin/audit" },
     ],
   },
   "/property": {

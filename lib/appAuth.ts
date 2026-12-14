@@ -7,6 +7,7 @@ import { isReviewEmail, reviewCodeMatches } from "@/lib/appReview";
 import { sendEmail, mailConfigured } from "@/lib/mail";
 import { checkTwoStep } from "@/lib/twoStep";
 import { needsTwoStep } from "@/lib/totpCore";
+import { recordSignIn } from "@/lib/signIns";
 import { appsFor, codeHash, newCode, newDeviceToken, sha256, CODE_MINUTES, CODE_TRIES, type AppName } from "@/lib/appAuthCore";
 
 const findUser = async (email: string) => {
@@ -84,6 +85,7 @@ export async function verifySignInCode(email: string, code: string, device: { ap
     if (!typed) return { ok: false, error: "Now type the code from your authenticator app.", status: 401, twoStep: true };
     if (!(await checkTwoStep(user, typed))) {
       await prisma.appSignInCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
+      await recordSignIn({ userId: user.id, kind: "app", ok: false, why: "wrong two-step code", device: device.name ?? null });
       return { ok: false, error: "That authenticator code isn't right. Type the one showing now.", status: 400, twoStep: true };
     }
   }
@@ -99,6 +101,7 @@ async function signPhoneIn(userId: number, device: { app: AppName; name?: string
   const d = await prisma.appDevice.create({
     data: { userId, tokenHash: sha256(token), app: device.app, name: device.name?.slice(0, 80) || null, platform: device.platform === "ios" || device.platform === "android" ? device.platform : null },
   });
+  await recordSignIn({ userId, kind: "app", ok: true, device: d.name ?? (d.platform === "ios" ? "iPhone app" : d.platform === "android" ? "Android app" : `${device.app === "tws" ? "TWS" : "PSG"} Hub app`) });
   return { ok: true, token, deviceId: d.id, userId };
 }
 

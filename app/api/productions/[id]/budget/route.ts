@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { audit } from "@/lib/audit";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { afterBudgetChange } from "@/lib/budgetAlerts";
@@ -24,5 +25,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     },
   });
   await afterBudgetChange(line.productionId); // the whole budget grows: may drop back under
+  const show = await prisma.production.findUnique({ where: { id: line.productionId }, select: { name: true } });
+  await audit({ area: "budget", action: "budget line added", targetType: "budgetLine", targetId: line.id, productionId: line.productionId, label: `${line.department} · ${line.description} (${show?.name ?? "a show"})`, detail: `budget £${line.budgeted.toLocaleString("en-GB")}` });
   return NextResponse.json(line, { status: 201 });
 }

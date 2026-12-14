@@ -1,6 +1,7 @@
 // The group's companies (entities). Anyone with BD, productions or finance access can read them
 // (see proxy.ts); only admins add, rename, reorder or archive them.
 import { myCompanyLimit } from "@/lib/companyScope";
+import { audit } from "@/lib/audit";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -23,5 +24,6 @@ export async function POST(req: Request) {
   if (await prisma.entity.findUnique({ where: { name } })) return NextResponse.json({ error: "An entity with that name already exists" }, { status: 409 });
   const max = await prisma.entity.aggregate({ _max: { sortOrder: true } });
   const entity = await prisma.entity.create({ data: { name, sortOrder: (max._max.sortOrder ?? 0) + 1 }, select: ENTITY_SELECT });
+  await audit({ area: "companies", action: "company added", targetType: "entity", targetId: entity.id, label: entity.name }, session);
   return NextResponse.json(entity, { status: 201 });
 }

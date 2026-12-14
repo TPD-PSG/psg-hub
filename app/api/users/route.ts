@@ -1,4 +1,5 @@
 import { safeJson } from "@/lib/parse";
+import { audit } from "@/lib/audit";
 import { NEW_LOOK_KEY } from "@/lib/newLook";
 import { NextRequest, NextResponse } from "next/server";
 import { hash } from "bcryptjs";
@@ -59,5 +60,6 @@ export async function POST(req: NextRequest) {
     },
     select: { id: true, name: true, email: true, role: true, permissions: true, createdAt: true, avatarUrl: true, color: true },
   });
+  await audit({ area: "users", action: "login made", targetType: "user", targetId: user.id, label: user.name ?? user.email, detail: `${user.email}, ${user.role}` }, session);
   return NextResponse.json(user, { status: 201 });
 }

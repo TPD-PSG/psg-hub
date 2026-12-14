@@ -214,6 +214,7 @@ const PRODUCTION_SECTIONS_ALL: NavItem[] = [
   { label: "Haulage", href: "", section: "haulage" },
   { label: "Production Schedules", href: "", section: "callsheets" },
   { label: "Advancing", href: "", section: "advancing" },
+  { label: "Rider", href: "", section: "rider" },
   { label: "Contacts", href: "", section: "contacts" },
   { label: "Documents", href: "", section: "documents" },
   { label: "Links", href: "", section: "links" },

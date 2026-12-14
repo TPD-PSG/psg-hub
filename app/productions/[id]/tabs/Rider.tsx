@@ -1,0 +1,332 @@
+"use client";
+// Production riders, stage 1 (14 Dec 2026): the show's technical rider, laid out like PSG's own. Start from
+// PSG's standard template or a copy of another show's, then edit the sections, tables and wording.
+import { useCallback, useEffect, useState } from "react";
+import { confirmDialog } from "@/components/Dialogs";
+import {
+  CREW_DEPTS, CREW_PHASES, PHASE_LABEL, callsByPhase, isSubHeading, newId,
+  type CompanyLine, type CrewCall, type PowerLine, type RiderData, type RiderSection, type RunningLine,
+} from "@/lib/riderCore";
+import { inp, inpStyle, sendJson, type TabProps } from "../shared";
+
+type Rider = RiderData & { id: number; version: number; nextVersion: number; sentAt: string | null; changedAt: string | null; updatedAt: string };
+type CopyOption = { productionId: number; name: string; archived: boolean; version: number };
+
+const muted = { color: "var(--psg-muted)" };
+const border = { borderColor: "var(--psg-card-border)" };
+const card = { ...border, backgroundColor: "var(--psg-card-bg)" };
+const btn = "text-xs px-3 py-1.5 rounded border hover:bg-white/5";
+const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+export default function RiderTab({ prod }: TabProps) {
+  const [rider, setRider] = useState<Rider | null>(null);
+  const [canEdit, setCanEdit] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+  const [draft, setDraft] = useState<Rider | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [copyList, setCopyList] = useState<CopyOption[] | null>(null);
+  const [copyFrom, setCopyFrom] = useState("");
+
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/productions/${prod.id}/rider`);
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) { setRider(j.rider); setCanEdit(!!j.canEdit); } else setError(j.error ?? "Couldn't load the rider");
+    setLoaded(true);
+  }, [prod.id]);
+  useEffect(() => { void load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect -- loads the rider once the tab shows
+
+  useEffect(() => {
+    if (!canEdit || rider || !loaded) return;
+    fetch(`/api/productions/${prod.id}/rider?copyList=1`).then(r => (r.ok ? r.json() : [])).then(setCopyList).catch(() => setCopyList([]));
+  }, [canEdit, rider, loaded, prod.id]);
+
+  async function start(from: string | number) {
+    setError(""); setSaving(true);
+    const r = await sendJson(`/api/productions/${prod.id}/rider`, "POST", { from });
+    setSaving(false);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setError(j.error ?? "Couldn't start the rider"); return; }
+    setRider(j.rider); setDraft(structuredClone(j.rider));
+  }
+
+  async function save() {
+    if (!draft) return;
+    setError(""); setSaving(true);
+    const r = await sendJson(`/api/productions/${prod.id}/rider`, "PUT", draft);
+    setSaving(false);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setError(j.error ?? "Couldn't save"); return; }
+    setRider(j.rider); setDraft(null);
+  }
+
+  if (!loaded) return <p className="text-sm py-8 text-center" style={muted}>Loading…</p>;
+
+  if (!rider) {
+    return (
+      <div className="rounded-lg border p-6 space-y-4" style={card}>
+        <div>
+          <h2 className="text-base font-semibold text-white">Technical rider</h2>
+          <p className="text-sm mt-1" style={muted}>{canEdit ? "This show has no rider yet. Start from PSG's standard rider, or copy another show's and change what's different." : "This show has no rider yet."}</p>
+        </div>
+        {canEdit && (
+          <div className="flex flex-wrap items-end gap-3">
+            <button type="button" disabled={saving} onClick={() => start("template")} className="text-sm px-4 py-2 rounded text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Start from PSG&apos;s template</button>
+            <span className="text-xs" style={muted}>or</span>
+            <label className="text-xs" style={muted}>
+              Copy another show&apos;s rider
+              <select className={`${inp} mt-1`} style={inpStyle} value={copyFrom} onChange={e => setCopyFrom(e.target.value)} disabled={!copyList?.length}>
+                <option value="">{copyList === null ? "Loading…" : copyList.length ? "Pick a show" : "No other riders yet"}</option>
+                {copyList?.map(c => <option key={c.productionId} value={c.productionId}>{c.name}{c.archived ? " (archived)" : ""} · V{c.version}</option>)}
+              </select>
+            </label>
+            <button type="button" disabled={saving || !copyFrom} onClick={() => start(Number(copyFrom))} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Copy</button>
+          </div>
+        )}
+        {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+      </div>
+    );
+  }
+
+  const shown = draft ?? rider;
+  const editing = !!draft;
+  const set = (patch: Partial<Rider>) => setDraft(d => (d ? { ...d, ...patch } : d));
+  const setSection = (id: string, patch: Partial<RiderSection>) => set({ sections: shown.sections.map(s => (s.id === id ? { ...s, ...patch } : s)) });
+  const move = (i: number, by: number) => {
+    const list = [...shown.sections];
+    const j = i + by;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    set({ sections: list });
+  };
+  async function removeSection(s: RiderSection) {
+    if (!await confirmDialog(`Remove the "${s.title}" section from this rider? Its wording goes when you save.`)) return;
+    set({ sections: shown.sections.filter(x => x.id !== s.id) });
+  }
+
+  const versionText = rider.sentAt
+    ? `V${rider.version} sent ${fmt(rider.sentAt)}${rider.nextVersion > rider.version ? ` · changed since, goes out as V${rider.nextVersion}` : ""}`
+    : `V${rider.version} · not sent yet`;
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border p-4 flex flex-wrap items-start justify-between gap-3" style={card}>
+        <div className="min-w-0 space-y-2">
+          {editing ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-xs" style={muted}>Title<input className={`${inp} mt-1`} style={inpStyle} maxLength={120} value={shown.title} onChange={e => set({ title: e.target.value })} /></label>
+              <label className="text-xs" style={muted}>Tour (under the title)<input className={`${inp} mt-1`} style={inpStyle} maxLength={120} placeholder="UK TOUR 2026/2027" value={shown.tourLabel} onChange={e => set({ tourLabel: e.target.value })} /></label>
+            </div>
+          ) : (
+            <div>
+              <h2 className="text-base font-semibold text-white">{shown.title}{shown.tourLabel ? <span className="font-normal" style={muted}> · {shown.tourLabel}</span> : null}</h2>
+            </div>
+          )}
+          <p className="text-xs" style={muted}>{versionText} · last changed {fmt(rider.updatedAt)}</p>
+          {editing && (
+            <label className="text-xs inline-flex items-center gap-2" style={muted}>
+              <input type="checkbox" checked={shown.notesPage} onChange={e => set({ notesPage: e.target.checked })} /> Blank notes page at the end
+            </label>
+          )}
+        </div>
+        {canEdit && (
+          <div className="flex gap-2 shrink-0">
+            {editing ? (
+              <>
+                <button type="button" disabled={saving} onClick={save} className="text-xs px-3 py-1.5 rounded text-white" style={{ backgroundColor: "var(--psg-blue)" }}>{saving ? "Saving…" : "Save rider"}</button>
+                <button type="button" onClick={() => { setDraft(null); setError(""); }} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Cancel</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setDraft(structuredClone(rider))} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Edit rider</button>
+            )}
+          </div>
+        )}
+      </div>
+      {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+
+      {shown.sections.map((s, i) => (
+        (!editing && s.hidden) ? null : (
+          <section key={s.id} className="rounded-lg border p-4 space-y-3" style={{ ...card, opacity: s.hidden ? 0.6 : 1 }} aria-label={s.title}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {editing
+                ? <input className={`${inp} max-w-md font-semibold`} style={inpStyle} maxLength={120} value={s.title} aria-label="Section heading" onChange={e => setSection(s.id, { title: e.target.value })} />
+                : <h3 className="text-sm font-semibold uppercase tracking-wide text-white">{s.title}</h3>}
+              {editing && (
+                <div className="flex items-center gap-1 text-xs" style={muted}>
+                  <label className="inline-flex items-center gap-1 mr-2"><input type="checkbox" checked={!s.hidden} onChange={e => setSection(s.id, { hidden: !e.target.checked })} /> On the rider</label>
+                  <button type="button" className="px-2 py-1 hover:text-white" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
+                  <button type="button" className="px-2 py-1 hover:text-white" aria-label="Move down" disabled={i === shown.sections.length - 1} onClick={() => move(i, 1)}>▼</button>
+                  {s.kind === "text" && <button type="button" className="px-2 py-1 text-red-400" onClick={() => removeSection(s)}>Remove</button>}
+                </div>
+              )}
+            </div>
+            <SectionBody section={s} rider={shown} editing={editing} set={set} setSection={patch => setSection(s.id, patch)} />
+          </section>
+        )
+      ))}
+
+      {editing && (
+        <button type="button" onClick={() => set({ sections: [...shown.sections, { id: newId(), kind: "text", key: null, title: "New section", body: "", hidden: false }] })}
+          className={btn} style={{ ...border, color: "var(--psg-muted)" }}>+ Add a section</button>
+      )}
+    </div>
+  );
+}
+
+/** Text as it prints: short capital lines and lines ending ":" stand out as sub-headings. */
+function Wording({ text }: { text: string }) {
+  if (!text.trim()) return null;
+  return (
+    <div className="text-sm space-y-1">
+      {text.split("\n").map((line, i) => (line.trim()
+        ? <p key={i} className={isSubHeading(line) ? "font-semibold text-white" : "text-white/90"}>{line}</p>
+        : <div key={i} className="h-2" />))}
+    </div>
+  );
+}
+
+function TextBox({ value, onChange, rows = 6, label = "Wording" }: { value: string; onChange: (v: string) => void; rows?: number; label?: string }) {
+  return (
+    <label className="block text-xs" style={muted}>
+      {label}
+      <textarea className={`${inp} mt-1 font-mono text-xs`} style={inpStyle} rows={rows} maxLength={20000} value={value} onChange={e => onChange(e.target.value)} />
+      <span className="block mt-1">A short line in CAPITALS, or one ending with a colon, prints as a sub-heading.</span>
+    </label>
+  );
+}
+
+function SectionBody({ section: s, rider, editing, set, setSection }: {
+  section: RiderSection; rider: RiderData; editing: boolean; set: (p: Partial<RiderData>) => void; setSection: (p: Partial<RiderSection>) => void;
+}) {
+  const bodyBox = editing ? <TextBox value={s.body} onChange={v => setSection({ body: v })} rows={s.kind === "text" ? 8 : 3} label={s.kind === "text" ? "Wording" : "Wording under the table (optional)"} /> : <Wording text={s.body} />;
+  if (s.kind === "company") return <>{editing ? <CompanyEditor rows={rider.company} onChange={company => set({ company })} /> : <CompanyView rows={rider.company} />}{bodyBox}</>;
+  if (s.kind === "running") return <>{editing ? <RunningEditor rows={rider.running} onChange={running => set({ running })} /> : <RunningView rows={rider.running} />}{bodyBox}</>;
+  if (s.kind === "crew") return <>{editing ? <CrewEditor calls={rider.crewCalls} onChange={crewCalls => set({ crewCalls })} /> : <CrewView calls={rider.crewCalls} />}{bodyBox}</>;
+  if (s.kind === "power") return <>{editing ? <PowerEditor rows={rider.power} onChange={power => set({ power })} /> : <PowerView rows={rider.power} />}{bodyBox}</>;
+  if (s.kind === "contacts") return <><p className="text-xs" style={muted}>Filled in from the show&apos;s Contacts and PSG team.</p>{bodyBox}</>;
+  if (s.kind === "needs") return <><p className="text-xs" style={muted}>Filled in from the sizes in Tour needs (fit check), so they&apos;re typed once.</p>{bodyBox}</>;
+  return bodyBox;
+}
+
+// ── Tables ──
+
+const cell = "px-2 py-1";
+const empty = (what: string) => <p className="text-xs" style={muted}>No {what} yet.</p>;
+
+function CompanyView({ rows }: { rows: CompanyLine[] }) {
+  if (!rows.length) return empty("touring company");
+  return <ul className="text-sm text-white space-y-0.5">{rows.map(r => <li key={r.id}>{r.count != null ? `${r.count} x ` : ""}{r.role}</li>)}</ul>;
+}
+function CompanyEditor({ rows, onChange }: { rows: CompanyLine[]; onChange: (r: CompanyLine[]) => void }) {
+  const upd = (id: string, p: Partial<CompanyLine>) => onChange(rows.map(r => (r.id === id ? { ...r, ...p } : r)));
+  return (
+    <div className="space-y-2">
+      {rows.map(r => (
+        <div key={r.id} className="flex gap-2 items-center">
+          <input className={`${inp} w-20`} style={inpStyle} inputMode="numeric" aria-label="How many" value={r.count ?? ""} onChange={e => upd(r.id, { count: e.target.value === "" ? null : Number(e.target.value.replace(/\D/g, "")) })} />
+          <span className="text-xs" style={muted}>x</span>
+          <input className={inp} style={inpStyle} aria-label="Role" maxLength={200} value={r.role} onChange={e => upd(r.id, { role: e.target.value })} />
+          <button type="button" className="text-xs text-red-400 px-2" aria-label="Remove" onClick={() => onChange(rows.filter(x => x.id !== r.id))}>✕</button>
+        </div>
+      ))}
+      <button type="button" className={btn} style={{ ...border, color: "var(--psg-muted)" }} onClick={() => onChange([...rows, { id: newId("c"), count: 1, role: "" }])}>+ Add a role</button>
+    </div>
+  );
+}
+
+function RunningView({ rows }: { rows: RunningLine[] }) {
+  if (!rows.length) return empty("running times");
+  return <table className="text-sm text-white"><tbody>{rows.map(r => <tr key={r.id}><td className={`${cell} pl-0`}>{r.label}</td><td className={cell}>{r.text}</td></tr>)}</tbody></table>;
+}
+function RunningEditor({ rows, onChange }: { rows: RunningLine[]; onChange: (r: RunningLine[]) => void }) {
+  const upd = (id: string, p: Partial<RunningLine>) => onChange(rows.map(r => (r.id === id ? { ...r, ...p } : r)));
+  return (
+    <div className="space-y-2">
+      {rows.map(r => (
+        <div key={r.id} className="flex gap-2 items-center">
+          <input className={inp} style={inpStyle} placeholder="Act One" aria-label="Part" maxLength={200} value={r.label} onChange={e => upd(r.id, { label: e.target.value })} />
+          <input className={inp} style={inpStyle} placeholder="65 minutes" aria-label="Length" maxLength={200} value={r.text} onChange={e => upd(r.id, { text: e.target.value })} />
+          <button type="button" className="text-xs text-red-400 px-2" aria-label="Remove" onClick={() => onChange(rows.filter(x => x.id !== r.id))}>✕</button>
+        </div>
+      ))}
+      <button type="button" className={btn} style={{ ...border, color: "var(--psg-muted)" }} onClick={() => onChange([...rows, { id: newId("t"), label: "", text: "" }])}>+ Add a line</button>
+    </div>
+  );
+}
+
+function PowerView({ rows }: { rows: PowerLine[] }) {
+  if (!rows.length) return empty("power");
+  return <table className="text-sm text-white"><tbody>{rows.map(r => <tr key={r.id}><td className={`${cell} pl-0 font-medium`}>{r.dept}</td><td className={cell}>{r.supply || <span style={muted}>not set</span>}</td></tr>)}</tbody></table>;
+}
+function PowerEditor({ rows, onChange }: { rows: PowerLine[]; onChange: (r: PowerLine[]) => void }) {
+  const upd = (id: string, p: Partial<PowerLine>) => onChange(rows.map(r => (r.id === id ? { ...r, ...p } : r)));
+  return (
+    <div className="space-y-2">
+      {rows.map(r => (
+        <div key={r.id} className="flex gap-2 items-center">
+          <input className={`${inp} w-40`} style={inpStyle} placeholder="Lighting" aria-label="Department" maxLength={200} value={r.dept} onChange={e => upd(r.id, { dept: e.target.value })} />
+          <input className={inp} style={inpStyle} placeholder="200A power lock" aria-label="Supply" maxLength={200} value={r.supply} onChange={e => upd(r.id, { supply: e.target.value })} />
+          <button type="button" className="text-xs text-red-400 px-2" aria-label="Remove" onClick={() => onChange(rows.filter(x => x.id !== r.id))}>✕</button>
+        </div>
+      ))}
+      <button type="button" className={btn} style={{ ...border, color: "var(--psg-muted)" }} onClick={() => onChange([...rows, { id: newId("p"), dept: "", supply: "" }])}>+ Add a supply</button>
+    </div>
+  );
+}
+
+function CrewView({ calls }: { calls: CrewCall[] }) {
+  if (!calls.length) return empty("crew calls");
+  return (
+    <div className="space-y-3">
+      {callsByPhase(calls).map(g => (
+        <div key={g.phase}>
+          <p className="text-xs font-semibold uppercase tracking-widest" style={muted}>{g.label}</p>
+          {g.calls.map(c => (
+            <div key={c.id} className="mt-1 text-sm text-white">
+              {c.when && <p className="font-medium">{c.when}</p>}
+              <p>{c.lines.map(l => `${l.count} ${l.dept}`).join(" · ") || <span style={muted}>No numbers</span>}</p>
+              {c.note && <p className="text-xs mt-0.5" style={muted}>{c.note}</p>}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+function CrewEditor({ calls, onChange }: { calls: CrewCall[]; onChange: (c: CrewCall[]) => void }) {
+  const upd = (id: string, p: Partial<CrewCall>) => onChange(calls.map(c => (c.id === id ? { ...c, ...p } : c)));
+  return (
+    <div className="space-y-3">
+      <datalist id="rider-crew-depts">{CREW_DEPTS.map(d => <option key={d} value={d} />)}</datalist>
+      {calls.map(c => (
+        <div key={c.id} className="rounded border p-3 space-y-2" style={border}>
+          <div className="flex flex-wrap gap-2 items-end">
+            <label className="text-xs" style={muted}>Call
+              <select className={`${inp} mt-1`} style={inpStyle} value={c.phase} onChange={e => upd(c.id, { phase: e.target.value as CrewCall["phase"] })}>
+                {CREW_PHASES.map(p => <option key={p} value={p}>{PHASE_LABEL[p]}</option>)}
+              </select>
+            </label>
+            <label className="text-xs flex-1 min-w-48" style={muted}>Day and times
+              <input className={`${inp} mt-1`} style={inpStyle} placeholder="MONDAY 14:00 – 21:00" maxLength={200} value={c.when} onChange={e => upd(c.id, { when: e.target.value })} />
+            </label>
+            <button type="button" className="text-xs text-red-400 px-2 py-2" onClick={() => onChange(calls.filter(x => x.id !== c.id))}>Remove call</button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {c.lines.map((l, i) => (
+              <span key={i} className="inline-flex items-center gap-1">
+                <input className={`${inp} w-16`} style={inpStyle} inputMode="numeric" aria-label="How many" value={l.count || ""}
+                  onChange={e => upd(c.id, { lines: c.lines.map((x, j) => (j === i ? { ...x, count: Number(e.target.value.replace(/\D/g, "")) || 0 } : x)) })} />
+                <input className={`${inp} w-32`} style={inpStyle} list="rider-crew-depts" aria-label="Department" maxLength={60} value={l.dept}
+                  onChange={e => upd(c.id, { lines: c.lines.map((x, j) => (j === i ? { ...x, dept: e.target.value } : x)) })} />
+                <button type="button" className="text-xs text-red-400 px-1" aria-label="Remove department" onClick={() => upd(c.id, { lines: c.lines.filter((_, j) => j !== i) })}>✕</button>
+              </span>
+            ))}
+            <button type="button" className={btn} style={{ ...border, color: "var(--psg-muted)" }} onClick={() => upd(c.id, { lines: [...c.lines, { dept: "", count: 1 }] })}>+ Department</button>
+          </div>
+          <input className={inp} style={inpStyle} placeholder="Note under this call (optional)" maxLength={2000} value={c.note} onChange={e => upd(c.id, { note: e.target.value })} />
+        </div>
+      ))}
+      <button type="button" className={btn} style={{ ...border, color: "var(--psg-muted)" }} onClick={() => onChange([...calls, { id: newId("k"), phase: "load_in", when: "", lines: [{ dept: "Stage", count: 1 }], note: "" }])}>+ Add a call</button>
+    </div>
+  );
+}

@@ -1,5 +1,12 @@
 [
  {
+  "key": "production-riders",
+  "shippedAt": "2026-12-17T17:00:00Z",
+  "area": "hub",
+  "title": "Technical riders on every show",
+  "summary": "A new Rider section on each production. Start from PSG's standard rider (the usual sections and wording, including the TMA/BECTU and quotation lines) or copy another show's, then change what's different: touring company, running times, crew calls, power and each section's wording. Sections can be moved, hidden or added. PSG staff edit it; clients and the show's team can read it."
+ },
+ {
   "key": "recruitment-delete-applicant",
   "shippedAt": "2026-12-17T16:00:00Z",
   "area": "hub",

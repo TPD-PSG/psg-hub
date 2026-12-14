@@ -290,6 +290,7 @@ model Production {
   team                 ProductionTeam[]
   tourStops            TourStop[]
   fitNeeds             ProductionFitNeeds?
+  rider                ProductionRider? // Production riders (14 Dec 2026)
   staffAssignments     StaffAssignment[]
   expenses             ProductionExpense[]
   marketingPosts       MarketingPost[]
@@ -6999,6 +7000,30 @@ model ProductionFitNeeds {
   updatedById    Int?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
+}
+
+/// Production riders (14 Dec 2026, Toby): the show's technical rider, laid out like PSG's own. Sections are
+/// JSON in print order (lib/riderCore.ts); the tables are their own JSON lists. The version goes up when it is
+/// sent again after a change (changedAt later than sentAt), as for production schedules.
+model ProductionRider {
+  id           Int        @id @default(autoincrement())
+  productionId Int        @unique
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  title        String     @default("TECHNICAL RIDER")
+  tourLabel    String? // "UK TOUR 2026/2027"
+  sections     String     @default("[]") // JSON [{ id, kind, key, title, body, hidden }]
+  company      String     @default("[]") // JSON [{ id, count, role }] touring company
+  running      String     @default("[]") // JSON [{ id, label, text }] estimated running times
+  crewCalls    String     @default("[]") // JSON [{ id, phase, when, lines: [{ dept, count }], note }]
+  power        String     @default("[]") // JSON [{ id, dept, supply }]
+  contactKeys  String     @default("[]") // JSON ["contact:12", "user:3"]: who is on the tour contact list, in order
+  notesPage    Boolean    @default(true) // the blank notes page at the end
+  version      Int        @default(1)
+  sentAt       DateTime?
+  changedAt    DateTime?
+  updatedById  Int?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 }
 
 /// Venue fit check part 3 (9 Dec 2026): a known problem at a venue (e.g. "trucks must reverse in

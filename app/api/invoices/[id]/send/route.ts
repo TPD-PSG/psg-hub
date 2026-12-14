@@ -19,7 +19,7 @@ async function load(id: number) {
     where: { id },
     select: {
       id: true, type: true, kind: true, number: true, status: true, party: true, netAmount: true, vatAmount: true, paidAmount: true, dueDate: true, sentAt: true,
-      client: { select: { billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } } }, entity: { select: { name: true, shortName: true } }, creditFor: { select: { number: true } },
+      client: { select: { billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, orderBy: { id: "asc" } } } }, entity: { select: { name: true, shortName: true } }, creditFor: { select: { number: true } },
     },
   });
 }

@@ -36,6 +36,10 @@ export default () => run("client-extras", async ({ db, users, login, results }) 
     made.ci.push(inv.id);
     const send = await json(await a(`/api/invoices/${inv.id}/send`));
     ok(send.to === "accounts@example.test, sam@example.test, sam.b@example.test", "sending an invoice fills in the billing contact's emails too");
+    await m(`/api/clients/${c.id}/contacts/${jo.id}`, { method: "PUT", body: JSON.stringify({ billing: true }) });
+    const send2 = await json(await a(`/api/invoices/${inv.id}/send`));
+    ok(send2.to === "accounts@example.test, sam@example.test, sam.b@example.test, jo@example.test", "with two billing contacts, sending an invoice fills in both");
+    await m(`/api/clients/${c.id}/contacts/${jo.id}`, { method: "PUT", body: JSON.stringify({ billing: false }) });
 
     // ── Credit limit ──
     await db.companyInvoice.update({ where: { id: inv.id }, data: { status: "sent" } });

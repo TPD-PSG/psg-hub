@@ -19,7 +19,7 @@ const idsOf = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? ""
 async function load(ids: number[]) {
   const rows = await prisma.companyInvoice.findMany({
     where: { id: { in: ids } }, orderBy: { number: "asc" },
-    select: { id: true, type: true, kind: true, number: true, status: true, party: true, clientId: true, client: { select: { billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } } }, entity: { select: { name: true, shortName: true } } },
+    select: { id: true, type: true, kind: true, number: true, status: true, party: true, clientId: true, client: { select: { billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, orderBy: { id: "asc" } } } }, entity: { select: { name: true, shortName: true } } },
   });
   if (rows.length !== ids.length || rows.some(r => r.type !== "sales")) return { error: "Not found", status: 404 } as const;
   if (rows.some(r => r.status === "void")) return { error: "One of them is void, so it can't be sent", status: 409 } as const;

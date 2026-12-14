@@ -25,7 +25,7 @@ export async function debtorItems(entity: EntityFilter = null): Promise<AgedItem
       where: { type: "sales", kind: "invoice", status: { notIn: ["draft", "void"] }, ...entityWhere(entity) },
       select: {
         id: true, number: true, reference: true, description: true, party: true, issueDate: true, dueDate: true, createdAt: true, netAmount: true, vatAmount: true, paidAmount: true,
-        client: { select: { id: true, name: true, billingName: true, accountRef: true, billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } } },
+        client: { select: { id: true, name: true, billingName: true, accountRef: true, billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, orderBy: { id: "asc" } } } },
       },
       take: 10000,
     }),
@@ -34,7 +34,7 @@ export async function debtorItems(entity: EntityFilter = null): Promise<AgedItem
         invoicedAt: { not: null }, paidAt: null, OR: [{ invoiceId: null }, { invoice: { status: "void" } }], // linked ones count through their invoice (12 Dec 2026)
         ...(entity == null ? {} : { production: entity === "none" ? { entityId: null } : { entityId: entity } }),
       },
-      select: { id: true, label: true, amount: true, dueDate: true, invoicedAt: true, production: { select: { name: true, bdClient: { select: { id: true, name: true, accountRef: true, billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } } } } } },
+      select: { id: true, label: true, amount: true, dueDate: true, invoicedAt: true, production: { select: { name: true, bdClient: { select: { id: true, name: true, accountRef: true, billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, orderBy: { id: "asc" } } } } } } },
     }),
   ]);
   return [
@@ -82,7 +82,7 @@ export async function aged(side: "debtors" | "creditors", entity: EntityFilter =
 export async function statementData(clientId: number) {
   const client = await prisma.client.findUnique({
     where: { id: clientId },
-    select: { id: true, name: true, billingName: true, billingAddress: true, address: true, billingEmail: true, accountRef: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, take: 1 } },
+    select: { id: true, name: true, billingName: true, billingAddress: true, address: true, billingEmail: true, accountRef: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, orderBy: { id: "asc" } } },
   });
   if (!client) return null;
   const [invs, fees, holder, settings] = await Promise.all([

@@ -6,7 +6,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import {
   CREW_DEPTS, CREW_PHASES, PHASE_LABEL, REPLY_LABEL, callsByPhase, fillHaulage, isSubHeading, mergeRead, newId, resolveContacts, riderForVenue, startsPage,
   type CompanyLine, type ContactOption, type CrewCall, type HaulageInfo, type PowerLine, type RiderContact, type RiderContactPick,
-  type RiderData, type RiderPictureInfo, type RiderSection, type RunningLine,
+  PICTURE_LIMITS, type RiderData, type RiderPictureInfo, type RiderSection, type RunningLine,
 } from "@/lib/riderCore";
 import { inp, inpStyle, sendJson, type TabProps } from "../shared";
 import TourNeeds from "./TourNeeds";
@@ -837,18 +837,34 @@ function Pictures({ prodId, sectionId, editing, pictures, all, onChange }: {
     if (!files?.length) return;
     setBusy(true); setError("");
     let list = all;
+    const upload = async (name: string, caption: string, dataUrl: string, w: number, h: number) => {
+      const r = await sendJson(`/api/productions/${prodId}/rider/pictures`, "POST", { sectionId, caption, width: w, height: h, photo: { name, dataUrl } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(j.error ?? `Couldn't add ${name}`); return false; }
+      list = [...list, j.picture];
+      onChange(list);
+      return true;
+    };
     for (const file of Array.from(files)) {
-      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setError(`${file.name}: pictures need to be JPEG, PNG or WebP`); continue; }
+      const base = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+        // A PDF drawing: each page goes in as its own picture, drawn here in the browser
+        if (file.size > 40 * 1024 * 1024) { setError(`${file.name} is too big (40 MB at most)`); continue; }
+        let pages: { dataUrl: string; w: number; h: number }[];
+        try { pages = await pdfPages(file, PICTURE_LIMITS.perSection - list.filter(p => p.sectionId === sectionId).length); } catch { setError(`${file.name} didn't open as a PDF`); continue; }
+        if (!pages.length) { setError(`No room for ${file.name}: up to ${PICTURE_LIMITS.perSection} pictures in a section`); continue; }
+        for (let i = 0; i < pages.length; i++) {
+          const pg = pages[i];
+          if (!await upload(`${base}${pages.length > 1 ? ` p${i + 1}` : ""}.${pg.dataUrl.startsWith("data:image/png") ? "png" : "jpg"}`, pages.length > 1 ? `${base}, page ${i + 1}` : base, pg.dataUrl, pg.w, pg.h)) break;
+        }
+        continue;
+      }
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setError(`${file.name}: pictures need to be a PDF, JPEG, PNG or WebP`); continue; }
       if (file.size > 6 * 1024 * 1024) { setError(`${file.name} is too big (6 MB at most)`); continue; }
       const dataUrl = await new Promise<string>(resolve => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result)); fr.readAsDataURL(file); });
       const size = await new Promise<{ w: number; h: number } | null>(resolve => { const i = new window.Image(); i.onload = () => resolve({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => resolve(null); i.src = dataUrl; });
       if (!size) { setError(`${file.name} didn't open`); continue; }
-      const caption = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
-      const r = await sendJson(`/api/productions/${prodId}/rider/pictures`, "POST", { sectionId, caption, width: size.w, height: size.h, photo: { name: file.name, dataUrl } });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setError(j.error ?? `Couldn't add ${file.name}`); continue; }
-      list = [...list, j.picture];
-      onChange(list);
+      await upload(file.name, base, dataUrl, size.w, size.h);
     }
     setBusy(false);
   }
@@ -886,13 +902,30 @@ function Pictures({ prodId, sectionId, editing, pictures, all, onChange }: {
       {editing && (
         <div className="flex flex-wrap items-center gap-2">
           <label className={`${btn} cursor-pointer`} style={{ ...border, color: "var(--psg-muted)" }}>
-            {busy ? "Adding…" : "+ Add a picture"}
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={busy} onChange={e => { void add(e.target.files); e.target.value = ""; }} />
+            {busy ? "Adding…" : "+ Add a picture or PDF drawing"}
+            <input type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={busy} onChange={e => { void add(e.target.files); e.target.value = ""; }} />
           </label>
-          <span className="text-xs" style={muted}>A drawing or photo (JPEG, PNG or WebP), e.g. the sound mix position. It prints after this section&apos;s wording.</span>
+          <span className="text-xs" style={muted}>A PDF drawing (each page becomes a picture) or a photo (JPEG, PNG or WebP), e.g. the sound mix position. It prints after this section&apos;s wording.</span>
         </div>
       )}
       {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
     </div>
   );
+}
+
+/** The pages of a PDF drawing as pictures, at most `room` of them: drawn about 2400px on the long side
+ *  (sharp in print), as PNG, or JPEG when a busy page would pass the 6 MB picture limit. */
+async function pdfPages(file: File, room: number) {
+  if (room <= 0) return [];
+  const { getDocumentProxy, renderPageAsImage } = await import("unpdf");
+  const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+  const out: { dataUrl: string; w: number; h: number }[] = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, room); n++) {
+    const vp = (await pdf.getPage(n)).getViewport({ scale: 1 });
+    const scale = Math.min(6, 2400 / Math.max(vp.width, vp.height));
+    let dataUrl = await renderPageAsImage(pdf, n, { scale, toDataURL: true });
+    if (dataUrl.length > 7.5 * 1024 * 1024) dataUrl = await renderPageAsImage(pdf, n, { scale, format: "jpeg", quality: 0.85, toDataURL: true });
+    out.push({ dataUrl, w: Math.round(vp.width * scale), h: Math.round(vp.height * scale) });
+  }
+  return out;
 }

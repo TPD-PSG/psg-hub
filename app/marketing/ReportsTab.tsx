@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { adCell, change, channelName, leadLine, salesLine, type ReportData } from "@/lib/marketingReportsCore";
 import { card, muted } from "./marketingTypes";
+import ResultsPanel from "./ResultsPanel"; // content mix and results by post, 14 Dec 2026
 
 type Row = { id: number; kind: "weekly" | "monthly"; label: string; sentAt: string | null; sentTo: string | null; totals: ReportData["totals"] };
 type List = { admin: boolean; recipients: { id: number; name: string; email: string | null }[]; reports: Row[] };
@@ -62,6 +63,7 @@ export default function ReportsTab() {
   if (!list) return <p className="text-sm" style={muted}>Loading…</p>;
   return (
     <div className="space-y-6">
+      <ResultsPanel />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="text-sm space-y-1">
           <p style={muted}>A weekly summary every Monday and a full report on the 1st of each month (with a PDF), by email.</p>

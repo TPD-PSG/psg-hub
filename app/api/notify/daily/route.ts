@@ -29,6 +29,7 @@ import { announceBatch, buildBatch } from "@/lib/marketingBot";
 import { nextWeekStart, ukWeekday } from "@/lib/marketingBotCore";
 import { markExpiredChannels } from "@/lib/marketingPosting";
 import { pullRecentMetrics } from "@/lib/marketingMetrics";
+import { pullPostStats } from "@/lib/marketingPostStats";
 import { runReports } from "@/lib/marketingReports";
 import { runSeo } from "@/lib/marketingSeo";
 import { runShops } from "@/lib/marketingShop";
@@ -563,6 +564,12 @@ async function runDaily(req: NextRequest): Promise<Response> {
   await section("marketing figures", async () => {
     const r = await pullRecentMetrics(now);
     if (r.failed.length) console.error("[marketing figures]", r.failed.join("; "));
+  });
+  // Results by post (14 Dec 2026): each post's own figures for a month after posting (live server only)
+  await section("marketing post figures", async () => {
+    if (process.env.NODE_ENV !== "production") return;
+    const r = await pullPostStats(now);
+    if (r.failed) console.error(`[marketing post figures] ${r.failed} couldn't be read`);
   });
   // Stage 2f: online sales from each brand's Shopify shop (off until one is connected)
   await section("marketing shop sales", async () => {

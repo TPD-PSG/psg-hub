@@ -1,5 +1,13 @@
 [
  {
+  "key": "marketing-mix-results",
+  "shippedAt": "2026-12-18T21:10:00Z",
+  "area": "hub",
+  "link": "/marketing?tab=reports",
+  "title": "Marketing content mix and results by post",
+  "summary": "Marketing › Reports now shows the content mix for the months you pick: how much is about shows, the brand, crew and behind the scenes, with a warning when it is lopsided. Below it, each posted post has its reach, engagement and clicks, also added up by platform, show and month. Figures come in daily from LinkedIn, Facebook and Instagram, and you can type them in for anything else."
+ },
+ {
   "key": "po-budget-lines",
   "shippedAt": "2026-12-18T21:00:00Z",
   "area": "hub",

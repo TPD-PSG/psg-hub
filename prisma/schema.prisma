@@ -8879,6 +8879,8 @@ model TvScreen {
   announcementUntil DateTime?
   announcementBy    String?
   announcementAt    DateTime?
+  // Seasonal effects (snow etc.) on this screen: always | limited (a short fall every 15 minutes) | off (14 Dec 2026)
+  seasonal          String    @default("limited")
   lastSeenAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

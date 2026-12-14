@@ -3,7 +3,7 @@
 // Admin › TV screens (14 Dec 2026): set up a wall screen, pick its pages and hours, copy its secret link
 // to open on the TV, and switch the link off or swap it for a new one.
 import { useCallback, useEffect, useState } from "react";
-import { isOffice, PLACES, TV_PAGES } from "@/lib/tvScreenCore";
+import { isOffice, PLACES, TV_PAGES, SEASONAL } from "@/lib/tvScreenCore";
 
 const card = "rounded-xl border p-4";
 const cardStyle = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
@@ -15,14 +15,14 @@ const btnStyle = { borderColor: "rgba(255,255,255,0.25)", color: "#fff" };
 
 type Screen = {
   id: number; name: string; place: string; placeLabel: string; entityId: number | null; token: string; active: boolean;
-  pages: string[]; secondsPerPage: number; dayStart: string; dayEnd: string; showMoney: boolean; managerIds: number[];
+  pages: string[]; secondsPerPage: number; dayStart: string; dayEnd: string; showMoney: boolean; managerIds: number[]; seasonal: string;
   lastSeenAt: string | null;
 };
 type Company = { id: number; name: string; shortName: string | null; color: string | null };
 type Person = { id: number; name: string };
 type Draft = Omit<Screen, "id" | "placeLabel" | "token" | "active" | "lastSeenAt">;
 
-const BLANK: Draft = { name: "", place: "office", entityId: null, pages: ["welcome"], secondsPerPage: 20, dayStart: "07:00", dayEnd: "19:00", showMoney: false, managerIds: [] };
+const BLANK: Draft = { name: "", place: "office", entityId: null, pages: ["welcome"], secondsPerPage: 20, dayStart: "07:00", dayEnd: "19:00", showMoney: false, managerIds: [], seasonal: "limited" };
 const ago = (iso: string | null) => {
   if (!iso) return "Not opened yet";
   const m = Math.round((Date.now() - Date.parse(iso)) / 60e3);
@@ -55,7 +55,7 @@ export default function TvScreensAdmin() {
   const start = (s?: Screen) => {
     setError("");
     if (!s) { setDraft(BLANK); setEditing("new"); return; }
-    setDraft({ name: s.name, place: s.place, entityId: s.entityId, pages: s.pages, secondsPerPage: s.secondsPerPage, dayStart: s.dayStart, dayEnd: s.dayEnd, showMoney: s.showMoney, managerIds: s.managerIds });
+    setDraft({ name: s.name, place: s.place, entityId: s.entityId, pages: s.pages, secondsPerPage: s.secondsPerPage, dayStart: s.dayStart, dayEnd: s.dayEnd, showMoney: s.showMoney, managerIds: s.managerIds, seasonal: s.seasonal });
     setEditing(s.id);
   };
 
@@ -119,6 +119,10 @@ export default function TvScreensAdmin() {
             <span style={muted}>to</span>
             <input type="time" className={inp} style={inpStyle} value={draft.dayEnd} onChange={e => setDraft({ ...draft, dayEnd: e.target.value })} />
           </div></div>
+        <label className="text-sm flex flex-col gap-1 md:col-span-2"><span style={muted}>Seasonal effects (like the Christmas snow)</span>
+          <select className={inp} style={inpStyle} value={draft.seasonal} onChange={e => setDraft({ ...draft, seasonal: e.target.value })}>
+            {SEASONAL.map(o => <option key={o.key} value={o.key} style={{ color: "#000" }}>{o.label}</option>)}
+          </select></label>
       </div>
 
       <div className="mt-4">
@@ -192,7 +196,7 @@ export default function TvScreensAdmin() {
                 <div className="flex-1 min-w-0">
                   <div className="text-white font-semibold">{s.name} <span className="font-normal text-sm" style={muted}>· {s.placeLabel}{!s.active && " · switched off"}</span></div>
                   <div className="text-sm mt-0.5" style={muted}>
-                    {s.pages.map(k => TV_PAGES.find(p => p.key === k)?.label).filter(Boolean).join(", ")} · {s.secondsPerPage}s a page · {s.dayStart}–{s.dayEnd}{s.showMoney && " · money allowed"}
+                    {s.pages.map(k => TV_PAGES.find(p => p.key === k)?.label).filter(Boolean).join(", ")} · {s.secondsPerPage}s a page · {s.dayStart}–{s.dayEnd}{s.seasonal === "off" ? " · no seasonal effects" : s.seasonal === "always" ? " · seasonal effects all the time" : ""}{s.showMoney && " · money allowed"}
                   </div>
                   <div className="text-xs mt-1" style={muted}>{ago(s.lastSeenAt)}</div>
                 </div>

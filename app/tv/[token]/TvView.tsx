@@ -4,7 +4,8 @@
 // the screen's pages one after another, fresh data every five minutes and a full reload each night.
 // Out of hours it dims to the clock and logo.
 import { useEffect, useMemo, useState } from "react";
-import { isNight, TV_PAGES, type TvLine, type TvMark } from "@/lib/tvScreenCore";
+import { isNight, SEASONAL_EVERY_MS, TV_PAGES, type TvLine, type TvMark } from "@/lib/tvScreenCore";
+import SeasonalOverlay from "@/components/SeasonalOverlay";
 import type { ScreenFeed } from "@/lib/tvScreen";
 
 const REFRESH_MS = 5 * 60e3;
@@ -72,6 +73,14 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
     return () => clearInterval(t);
   }, [pages.length, feed.secondsPerPage]);
 
+  // Seasonal effects: "limited" starts a fresh short fall every 15 minutes
+  const [burst, setBurst] = useState(0);
+  useEffect(() => {
+    if (feed.seasonal !== "limited") return;
+    const t = setInterval(() => setBurst(b => b + 1), SEASONAL_EVERY_MS);
+    return () => clearInterval(t);
+  }, [feed.seasonal]);
+
   const night = isNight(feed.dayStart, feed.dayEnd, now);
   const page = pages[index % pages.length] ?? "welcome";
   const bg = useMemo(() => shade(feed.look.color, 0.35), [feed.look.color]);
@@ -131,6 +140,9 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
           : lost ? <span style={{ color: "#f2c46b", fontWeight: 600 }}>Can&apos;t reach the Hub: showing what it had at {time(updated)}</span>
           : <span>Updated {time(updated)}</span>}
       </footer>
+      {feed.seasonal !== "off" && (
+        <SeasonalOverlay key={burst} tv={{ duration: feed.seasonal === "always" ? "always" : "short", mode: feed.seasonMode, intensity: feed.seasonIntensity }} />
+      )}
     </div>
   );
 }

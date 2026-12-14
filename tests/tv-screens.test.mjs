@@ -134,6 +134,16 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
       await db.complianceItem.delete({ where: { id: comp.id } }).catch(() => null);
       await db.releaseNote.deleteMany({ where: { id: { in: notes.map(n => n.id) } } });
     }
+    // Seasonal effects per screen (14 Dec 2026): all the time, now and then (default), or off
+    let f8 = await (await anon(`/api/tv/${fresh}`)).json();
+    ok(f8.seasonal === "limited" && "seasonMode" in f8, "a screen has seasonal effects now and then unless it's set otherwise, with the Hub's season in its feed");
+    r = await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ seasonal: "off" }) });
+    f8 = await (await anon(`/api/tv/${fresh}`)).json();
+    ok(r.ok && f8.seasonal === "off", "an admin can turn a screen's seasonal effects off");
+    r = await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ seasonal: "sometimes" }) });
+    ok(r.status === 400, "…and only to all the time, now and then or off");
+    await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ seasonal: "always" }) });
+
     // Stage 5: Money, only on a PSG office screen with money ticked
     const inv = await db.companyInvoice.create({ data: { type: "sales", kind: "invoice", status: "sent", description: "ZZ TV invoice", party: "ZZ TV Late Payer Ltd", netAmount: 1000, vatAmount: 200, issueDate: new Date(Date.now() - 70 * 86400e3), dueDate: new Date(Date.now() - 40 * 86400e3) } });
     try {

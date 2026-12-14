@@ -22,6 +22,7 @@ Go to **Admin → TV screens** and press **Set up a screen**.
 - **Look**: PSG navy, or a company's own colours and logo (for example TWS for the workshop).
 - **Seconds on each page**: 20 is a good start.
 - **Day hours**: outside these hours the screen dims to a clock and logo. Hours can run past midnight.
+- **Seasonal effects**: the Hub's seasonal effects, like the Christmas snow, can fall **all the time**, **now and then** (a short fall every 15 minutes, the default) or be **off** for this screen. Which season, and how heavy, follow Admin → Settings.
 - **Pages**: tick the ones you want and use the arrows to set the order.
 - **Allow money on this screen**: only offered for PSG London and PSG Stoke. See *Money* below.
 - **People who look after this screen**: they can put up announcements and change its pages (see below).
@@ -80,5 +81,5 @@ The Money page shows what clients owe, how much is overdue, the clients most ove
 ## Good to know
 
 - Use a TV's own web browser, or a small streaming stick or box with a browser. Turn off the TV's sleep timer, or the screen will go dark.
-- The Hub's seasonal effects (like the Christmas snow) show on the screens too.
+- Seasonal effects never show on the out-of-hours clock.
 - The clock and day hours are always London time.

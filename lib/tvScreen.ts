@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import { todayPage, crewPage, buildsPage, yardPage, hsPage, whatsNewPage, needsPage, moneyPage } from "@/lib/tvScreenPages";
-import { announcementOn, idList, isNight, moneyAllowed, pageList, placeLabel, TV_PAGES } from "@/lib/tvScreenCore";
+import { announcementOn, idList, isNight, moneyAllowed, pageList, placeLabel, seasonalMode, TV_PAGES } from "@/lib/tvScreenCore";
 export * from "@/lib/tvScreenCore";
 
 export const newScreenToken = () => "tv_" + randomBytes(24).toString("base64url");
@@ -23,7 +23,7 @@ type Row = Awaited<ReturnType<typeof prisma.tvScreen.findMany>>[number];
 export function adminScreen(s: Row) {
   return {
     id: s.id, name: s.name, place: s.place, placeLabel: placeLabel(s.place), entityId: s.entityId, token: s.token, active: s.active,
-    pages: pageList(s.pages), secondsPerPage: s.secondsPerPage, dayStart: s.dayStart, dayEnd: s.dayEnd,
+    pages: pageList(s.pages), secondsPerPage: s.secondsPerPage, dayStart: s.dayStart, dayEnd: s.dayEnd, seasonal: seasonalMode(s.seasonal),
     showMoney: moneyAllowed(s.place, s.showMoney), managerIds: idList(s.managerIds),
     lastSeenAt: s.lastSeenAt?.toISOString() ?? null, createdAt: s.createdAt.toISOString(),
     announcement: s.announcement, announcementUntil: s.announcementUntil?.toISOString() ?? null, announcementBy: s.announcementBy,
@@ -41,6 +41,13 @@ export async function screenPerson() {
 }
 
 /** What the TV itself gets: its settings, look and (later stages) each page's data. Null if the link is wrong or switched off. */
+/** The Hub's chosen season and amount: the screen isn't signed in, so it can't read the settings itself. */
+async function hubSeason() {
+  const rows = await prisma.setting.findMany({ where: { key: { in: ["seasonal_mode", "seasonal_intensity"] } } });
+  const v = (k: string) => rows.find(r => r.key === k)?.value ?? null;
+  return { seasonMode: v("seasonal_mode"), seasonIntensity: v("seasonal_intensity") };
+}
+
 export async function screenFeed(token: string, now = new Date()) {
   if (!validScreenToken(token)) return null;
   const s = await prisma.tvScreen.findUnique({ where: { token } });
@@ -80,6 +87,8 @@ export async function screenFeed(token: string, now = new Date()) {
     dayStart: s.dayStart,
     dayEnd: s.dayEnd,
     night: isNight(s.dayStart, s.dayEnd, now),
+    // The Hub's seasonal effect (Admin settings), for this screen to play as it's set to
+    seasonal: seasonalMode(s.seasonal), ...(await hubSeason()),
     look: {
       company: company ? company.shortName || company.name : "Production Solutions Group",
       color: company?.color && /^#[0-9a-f]{6}$/i.test(company.color) ? company.color : "#0a193d",

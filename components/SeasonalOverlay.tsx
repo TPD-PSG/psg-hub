@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 
 type Season = "christmas" | "halloween" | "spring" | "bonfire" | "newyear" | null;
 type Intensity = "light" | "normal" | "heavy";
@@ -132,7 +133,14 @@ const COUNTS: Record<NonNullable<Season>, number> = {
   newyear: 35,
 };
 
-export default function SeasonalOverlay({ previewSeason, previewIntensity, previewDuration }: { previewSeason?: Season | undefined; previewIntensity?: Intensity; previewDuration?: SeasonDuration } = {}) {
+/** A TV screen's own effect (14 Dec 2026): screens aren't signed in, so the feed brings the Hub's season and amount,
+ * and the screen sets how long it plays (no once-a-session rule). The Hub-wide one stays off /tv/ pages. */
+export type TvSeasonal = { duration: SeasonDuration; mode: string | null; intensity: string | null };
+
+export default function SeasonalOverlay({ previewSeason, previewIntensity, previewDuration, tv }: { previewSeason?: Season | undefined; previewIntensity?: Intensity; previewDuration?: SeasonDuration; tv?: TvSeasonal } = {}) {
+  const path = usePathname();
+  const hiddenOnTv = !tv && (path ?? "").startsWith("/tv/");
+  const tvDuration = tv?.duration, tvMode = tv?.mode, tvIntensity = tv?.intensity;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const preview = previewSeason !== undefined;
   // Until the settings arrive nothing shows (so a short burst that's already been seen doesn't flash)
@@ -142,7 +150,14 @@ export default function SeasonalOverlay({ previewSeason, previewIntensity, previ
   const [finished, setFinished] = useState(false);
 
   useEffect(() => {
-    if (preview) return;
+    if (preview || hiddenOnTv) return;
+    if (tv) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- settings come from the screen's feed, not a fetch
+      setSettingsDuration(tv.duration);
+      if (tv.intensity && tv.intensity in INTENSITY_MULTIPLIER) setSettingsIntensity(tv.intensity as Intensity);
+      setSettingsSeason(tv.mode && tv.mode !== "auto" ? (tv.mode === "off" ? null : tv.mode as Season) : "auto");
+      return;
+    }
     // Before signing in (the sign-in page) the settings can't be read: the date-based effect plays the
     // whole time, and doesn't count as the Hub's short burst
     fetch("/api/settings").then(r => (r.ok ? r.json() : null)).catch(() => null).then((got: Record<string, string> | null) => {
@@ -159,7 +174,7 @@ export default function SeasonalOverlay({ previewSeason, previewIntensity, previ
       }
       setSettingsSeason(d.seasonal_mode && d.seasonal_mode !== "auto" ? (d.seasonal_mode === "off" ? null : d.seasonal_mode as Season) : "auto");
     });
-  }, [preview]);
+  }, [preview, hiddenOnTv, tvDuration, tvMode, tvIntensity]); // eslint-disable-line react-hooks/exhaustive-deps -- the tv object is new each render; its values are listed
 
   const resolvedSeason: Season = preview
     ? previewSeason
@@ -170,7 +185,7 @@ export default function SeasonalOverlay({ previewSeason, previewIntensity, previ
   const intensityMultiplier = INTENSITY_MULTIPLIER[resolvedIntensity];
 
   useEffect(() => {
-    if (!season || finished) return;
+    if (!season || finished || hiddenOnTv) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // A short burst stops adding particles after a few seconds; the rest finish falling, then it's gone
     const stopAt = duration === "short" ? performance.now() + BURST_SECONDS * 1000 : Infinity;
@@ -255,9 +270,9 @@ export default function SeasonalOverlay({ previewSeason, previewIntensity, previ
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
     };
-  }, [season, intensityMultiplier, duration, finished]);
+  }, [season, intensityMultiplier, duration, finished, hiddenOnTv]);
 
-  if (!season || finished) return null;
+  if (!season || finished || hiddenOnTv) return null;
 
   return (
     <canvas

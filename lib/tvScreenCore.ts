@@ -44,6 +44,17 @@ export function londonMinutes(now: Date): number {
 }
 
 /** Out of hours? Day hours may run past midnight (e.g. 18:00 to 02:00 for a get-out night). Same start and end = always on. */
+/** Seasonal effects on a screen: the whole time, a short fall now and then, or never. */
+export const SEASONAL = [
+  { key: "always", label: "All the time" },
+  { key: "limited", label: "Now and then (a short fall every 15 minutes)" },
+  { key: "off", label: "Off" },
+] as const;
+export type SeasonalMode = (typeof SEASONAL)[number]["key"];
+export const seasonalMode = (v: unknown): SeasonalMode => (SEASONAL.some(o => o.key === v) ? (v as SeasonalMode) : "limited");
+/** How often a "limited" screen has its short fall. */
+export const SEASONAL_EVERY_MS = 15 * 60e3;
+
 export function isNight(dayStart: string, dayEnd: string, now: Date): boolean {
   const s = hm(dayStart), e = hm(dayEnd);
   if (s == null || e == null || s === e) return false;
@@ -93,6 +104,10 @@ export function screenFields(b: Record<string, unknown>, partial = false): { err
     }
   }
   if ("showMoney" in b) d.showMoney = b.showMoney === true;
+  if ("seasonal" in b) {
+    if (!SEASONAL.some(o => o.key === b.seasonal)) return { error: "Pick how the seasonal effects show" };
+    d.seasonal = b.seasonal as string;
+  }
   if ("pages" in b) {
     if (!Array.isArray(b.pages)) return { error: "Pick the pages" };
     const keys = [...new Set(b.pages.filter(isTvPage))];

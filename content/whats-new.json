@@ -1,5 +1,14 @@
 [
  {
+  "key": "tv-screens-seasonal",
+  "shippedAt": "2026-12-18T15:50:00Z",
+  "area": "admin",
+  "access": "admin",
+  "link": "/admin/tv-screens",
+  "title": "TV screens: choose how the seasonal effects show",
+  "summary": "Each TV screen now has its own setting for the Hub's seasonal effects, like the Christmas snow: all the time, now and then (a short fall every 15 minutes, the default), or off. Change it in Admin › TV screens. The snow also now falls behind the logos instead of through them."
+ },
+ {
   "key": "overdue-tasks-summary",
   "shippedAt": "2026-12-18T17:30:00Z",
   "area": "hub",

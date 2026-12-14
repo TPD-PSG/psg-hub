@@ -32,7 +32,7 @@ export async function startPdfRead(userId: number, fileName: string, buf: Buffer
   later(async () => {
     try {
       const answer = await extractJson<AiAnswer>({
-        feature: "hs-ra-pdf-import", model: "claude-sonnet-5-5", maxTokens: 64000,
+        feature: "hs-ra-pdf-import", model: "claude-sonnet-5-5", maxTokens: 64000, effort: "medium", // runs in the background, so no 60s limit; at low it stopped after a few hazards
         content: [pdfBlock(buf.toString("base64")), { type: "text", text: PROMPT }], schema: AI_SCHEMA,
       });
       const { ras, note } = fromAiAnswer(answer);

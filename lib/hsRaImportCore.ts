@@ -134,6 +134,7 @@ export type AiAnswer = { isRiskAssessment: boolean; note: string | null; ras: Ai
 
 // The schema the AI reader answers in. Every field required and none "or null", to stay inside the API's
 // structured-output limits (16 union-type fields, 24 optional fields): blanks are "", 0 or "not stated".
+// The note comes after the list (14 Dec): written first, the reader summarised there and stopped after a few hazards.
 const obj = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 const text = (description?: string) => ({ type: "string", description: `${description ? description + "; " : ""}an empty string if the PDF doesn't say` });
 const said = (what: string) => ({ type: "string", enum: ["yes", "no", "not stated"], description: `whether the PDF says ${what} are affected` });
@@ -141,7 +142,6 @@ const SCORE = "1 to 5, only if the PDF gives this score as a number on a 1–5 s
 const score = (which: string) => ({ type: "integer", description: `${which}: ${SCORE}` });
 export const AI_SCHEMA = obj({
   isRiskAssessment: { type: "boolean", description: "false if this PDF isn't a risk assessment (or RAMS) at all" },
-  note: text("anything the person checking should know, e.g. 'Scores use a 1–3 scale, so they're left blank' or 'Pages 5–6 are a method statement, not read'"),
   ras: {
     type: "array",
     items: obj({
@@ -166,6 +166,7 @@ export const AI_SCHEMA = obj({
       assessedDate: text("the date it was assessed or signed, as YYYY-MM-DD, only if printed"),
     }),
   },
+  note: text("written last, after every hazard: anything the person checking should know, in a sentence or two, e.g. 'Scores use a 1–3 scale, so they're left blank' or 'Pages 5–6 are a method statement, not read'"),
 });
 
 /** The AI's answer as risk assessments for the check screen: only well-formed ones, blanks left blank. */

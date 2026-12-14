@@ -45,8 +45,7 @@ export default function GoogleHotelSearch({ onPick, onClose, busy: outerBusy, ki
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  async function search(e?: React.FormEvent) {
-    e?.preventDefault();
+  async function search() {
     if (q.trim().length < 2) return;
     setBusy(true); setErr(null);
     try {
@@ -66,11 +65,13 @@ export default function GoogleHotelSearch({ onPick, onClose, busy: outerBusy, ki
 
   return (
     <div className="rounded border p-3 space-y-2 w-full max-w-xl" style={{ borderColor: "var(--psg-card-border)" }} aria-label={`Find a ${what} on Google`}>
-      <form onSubmit={search} className="flex items-center gap-2">
-        <input autoFocus value={q} onChange={e => setQ(e.target.value)} maxLength={120} placeholder={kind === "supplier" ? "Supplier and town, e.g. Travis Perkins Stoke" : kind === "venue" ? "Venue and town, e.g. Grand Theatre Blackpool" : "Hotel and town, e.g. Premier Inn Wimbledon"} aria-label={`${what[0].toUpperCase()}${what.slice(1)} to find on Google`} className="flex-1 min-w-0 rounded px-2 py-1.5 text-sm text-white border" style={field} />
-        <button type="submit" disabled={busy || outerBusy || q.trim().length < 2} className="rounded bg-sky-700 hover:bg-sky-600 disabled:opacity-40 px-3 py-1.5 text-sm font-semibold text-white">{busy ? "…" : "Search"}</button>
+      {/* Not a form (14 Dec 2026): it sits inside the venue and booking forms, and Return here
+          must search, not save the form around it */}
+      <div role="search" className="flex items-center gap-2">
+        <input autoFocus value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); void search(); } }} maxLength={120} placeholder={kind === "supplier" ? "Supplier and town, e.g. Travis Perkins Stoke" : kind === "venue" ? "Venue and town, e.g. Grand Theatre Blackpool" : "Hotel and town, e.g. Premier Inn Wimbledon"} aria-label={`${what[0].toUpperCase()}${what.slice(1)} to find on Google`} className="flex-1 min-w-0 rounded px-2 py-1.5 text-sm text-white border" style={field} />
+        <button type="button" onClick={() => void search()} disabled={busy || outerBusy || q.trim().length < 2} className="rounded bg-sky-700 hover:bg-sky-600 disabled:opacity-40 px-3 py-1.5 text-sm font-semibold text-white">{busy ? "…" : "Search"}</button>
         <button type="button" onClick={onClose} aria-label="Close the Google search" title="Close" className="text-sm px-1" style={muted}>✕</button>
-      </form>
+      </div>
       {err && <p role="alert" className="text-sm text-red-300 m-0">{err}</p>}
       {hits && hits.length === 0 && <p className="text-sm m-0" style={muted}>Nothing found. Try the town as well, or add it yourself with +.</p>}
       {hits && hits.length > 0 && (

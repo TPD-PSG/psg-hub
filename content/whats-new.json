@@ -1,5 +1,12 @@
 [
  {
+  "key": "tv-screens-builds-yard",
+  "shippedAt": "2026-12-18T15:20:00Z",
+  "area": "admin",
+  "title": "TV screens: TWS builds, and Yard & storage",
+  "summary": "Two more pages for TV screens. TWS builds lists every confirmed build that hasn't been delivered yet, with the stages under way and its due date: late builds in red, ones due this week in amber, and the trailers leaving the workshop this week alongside. Yard & storage shows how many yard containers and Unit 2 spaces are in use, and what's going in and out today and this week: storage arriving, items going out, bookings clearing out, and rental hires going out and coming back. A yard screen shows only the yard, a Unit 2 screen only Unit 2. Builds for shows under NDA appear as a private show build."
+ },
+ {
   "key": "look-alikes-duplicate-check",
   "shippedAt": "2026-12-18T15:00:00Z",
   "area": "hub",

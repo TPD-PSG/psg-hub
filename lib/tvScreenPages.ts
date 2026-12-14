@@ -3,7 +3,9 @@
 // no notes, and leave only as "off" (never its kind).
 import { prisma } from "@/lib/prisma";
 import { crewItems, staffItems } from "@/lib/plannerServer";
-import { buildCrew, buildWeek, londonDay, weekFrom, type TvDate } from "@/lib/tvScreenCore";
+import { buildCrew, buildWeek, dueState, londonDay, sortBuilds, storageSites, weekFrom, type TvBuild, type TvDate } from "@/lib/tvScreenCore";
+import { BUILD_STAGES, buildStageLabel, headline, normStage } from "@/lib/buildStages";
+import { KINDS } from "@/lib/storageCore";
 
 const KEY_DATE_LABELS: Record<string, string> = {
   design_presentation: "Design presentation", pre_production: "Pre-production", first_rehearsal: "First rehearsal",
@@ -88,4 +90,73 @@ export async function crewPage(now: Date) {
 async function ndaGroups() {
   const prods = await prisma.production.findMany({ where: { announcementStatus: "nda" }, select: { id: true, crewPlans: { select: { id: true } } } });
   return new Set(prods.flatMap(p => [`p${p.id}`, ...p.crewPlans.map(c => `cp${c.id}`)]));
+}
+
+// ── Stage 3 (14 Dec 2026) ───────────────────────────────────────────────────────────────────────────
+
+/** TWS builds: confirmed workshop builds not yet delivered, their stages under way and due dates; trailers leaving this week. */
+export async function buildsPage(now: Date) {
+  const week = weekFrom(now);
+  const jobs = await prisma.job.findMany({
+    where: { status: "active", OR: [{ jobType: "workshop" }, { stage: { not: null } }], stageRows: { some: { stage: "confirmation", status: "done" } } },
+    select: {
+      number: true, title: true, endDate: true,
+      client: { select: { name: true } },
+      forProduction: { select: { name: true, announcementStatus: true } },
+      production: { select: { name: true, announcementStatus: true } },
+      stageRows: { select: { stage: true, status: true } },
+      trailers: { where: { departAt: { gte: at(week[0]), lte: at(week[6], true) } }, select: { trailer: true, haulier: true, departAt: true } },
+    },
+    take: 200,
+  });
+  const builds: TvBuild[] = [];
+  const leaving: { at: string; build: string; trailer: string; haulier: string | null }[] = [];
+  for (const j of jobs) {
+    const states = j.stageRows.map(r => ({ stage: r.stage, status: r.status === "done" ? "done" as const : "open" as const }));
+    if (states.some(s => s.stage === "delivery" && s.status === "done")) continue;
+    const stage = headline(states);
+    const show = j.forProduction ?? j.production;
+    const hide = show?.announcementStatus === "nda";
+    const title = hide ? `${PRIVATE} build` : j.title;
+    const sub = hide ? null : [j.client?.name, show && show.name !== j.title ? show.name : null].filter(Boolean).join(" · ") || null;
+    const due = j.endDate ? londonDay(j.endDate) : null;
+    const open = BUILD_STAGES.filter(b => states.some(s => normStage(s.stage) === b.key && s.status === "open")).map(b => b.label);
+    builds.push({ number: j.number, title, sub, stage: stage ? buildStageLabel(stage) : null, open, due, ...dueState(due, stage, week) });
+    for (const t of j.trailers) if (t.departAt) leaving.push({ at: t.departAt.toISOString(), build: title, trailer: t.trailer, haulier: t.haulier });
+  }
+  const list = sortBuilds(builds);
+  leaving.sort((a, b) => a.at.localeCompare(b.at));
+  return { builds: list, late: list.filter(b => b.late).length, soon: list.filter(b => b.soon).length, leaving };
+}
+
+/** Yard & storage: spaces in use, and storage and rentals going in and out today and this week. */
+export async function yardPage(now: Date, place: string) {
+  const week = weekFrom(now);
+  const from = at(week[0]), to = at(week[6], true);
+  const sites = storageSites(place);
+  const siteOf = (kind: string) => (KINDS[kind as keyof typeof KINDS]?.inside ? "unit2" : "yard");
+  const [spaces, arriving, requests, ending, hiresOut, hiresBack] = await Promise.all([
+    prisma.storageSpace.findMany({ where: { planned: false }, select: { kind: true, outOfUse: true, bookings: { where: { booking: { status: { in: ["confirmed", "live", "ending"] } } }, select: { id: true } } } }),
+    prisma.storageBooking.findMany({ where: { status: "confirmed", startDate: { gte: from, lte: to } }, select: { number: true, startDate: true, client: { select: { name: true } }, contactName: true, spaces: { select: { space: { select: { code: true, kind: true } } } } } }),
+    prisma.storageItemRequest.findMany({ where: { status: "open", wantedOn: { gte: from, lte: to } }, select: { wantedOn: true, _count: { select: { items: true } }, booking: { select: { number: true, client: { select: { name: true } }, contactName: true, spaces: { select: { space: { select: { kind: true } } } } } } } }),
+    prisma.storageBooking.findMany({ where: { status: "ending", endDate: { gte: from, lte: to } }, select: { number: true, endDate: true, client: { select: { name: true } }, contactName: true, spaces: { select: { space: { select: { code: true, kind: true } } } } } }),
+    prisma.rentalHire.findMany({ where: { status: { in: ["confirmed", "out"] }, outDate: { gte: from, lte: to } }, select: { number: true, title: true, outDate: true, delivery: true } }),
+    prisma.rentalHire.findMany({ where: { status: { in: ["confirmed", "out"] }, returnDate: { gte: from, lte: to } }, select: { number: true, title: true, returnDate: true } }),
+  ]);
+  const count = (site: "yard" | "unit2") => {
+    const mine = spaces.filter(s => siteOf(s.kind) === site && !s.outOfUse);
+    return { total: mine.length, used: mine.filter(s => s.bookings.length > 0).length };
+  };
+  const shows = (spaceKinds: string[]) => spaceKinds.length === 0 || spaceKinds.some(k => sites[siteOf(k)]);
+  const who = (b: { client: { name: string } | null; contactName: string | null }) => b.client?.name ?? b.contactName ?? null;
+  const codes = (b: { spaces: { space: { code: string } }[] }) => b.spaces.map(s => s.space.code).join(", ");
+  const dates: TvDate[] = [];
+  const add = (day: Date, what: string, type: string, show: string, venue: string | null) => { const d = londonDay(day); dates.push({ show, what, type, venue, color: null, pencil: false, from: d, to: d }); };
+  for (const b of arriving) if (shows(b.spaces.map(s => s.space.kind))) add(b.startDate, "Storage in", "load_in", [b.number, who(b)].filter(Boolean).join(" · "), codes(b) || null);
+  for (const r of requests) if (shows(r.booking.spaces.map(s => s.space.kind))) add(r.wantedOn, "Items out", "get_out", [r.booking.number, who(r.booking)].filter(Boolean).join(" · "), r._count.items ? `${r._count.items} item${r._count.items === 1 ? "" : "s"}` : null);
+  for (const b of ending) if (b.endDate && shows(b.spaces.map(s => s.space.kind))) add(b.endDate, "Clearing out", "get_out", [b.number, who(b)].filter(Boolean).join(" · "), codes(b) || null);
+  for (const h of hiresOut) add(h.outDate, "Hire out", "get_out", `${h.number} ${h.title}`, h.delivery === "delivery" ? "We deliver" : h.delivery === "collection" ? "Collection" : null);
+  for (const h of hiresBack) add(h.returnDate, "Hire back", "load_in", `${h.number} ${h.title}`, null);
+  const days = buildWeek(dates, week);
+  return { days, yard: sites.yard ? count("yard") : null, unit2: sites.unit2 ? count("unit2") : null };
 }

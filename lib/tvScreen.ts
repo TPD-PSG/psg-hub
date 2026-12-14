@@ -4,7 +4,7 @@ import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
-import { todayPage, crewPage } from "@/lib/tvScreenPages";
+import { todayPage, crewPage, buildsPage, yardPage } from "@/lib/tvScreenPages";
 import { idList, isNight, moneyAllowed, pageList, placeLabel, TV_PAGES } from "@/lib/tvScreenCore";
 export * from "@/lib/tvScreenCore";
 
@@ -43,14 +43,16 @@ export async function screenFeed(token: string, now = new Date()) {
   const ready = new Set<string>(TV_PAGES.filter(p => p.ready).map(p => p.key));
   const pages = pageList(s.pages, s.place, s.showMoney).filter(k => ready.has(k));
   // Each page's data, only for the pages this screen shows; a page that fails to load is left out
-  const [today, crew] = await Promise.all([
+  const [today, crew, builds, yard] = await Promise.all([
     pages.includes("today") ? todayPage(now).catch(e => { console.error("[tv] today", e); return null; }) : null,
     pages.includes("crew") ? crewPage(now).catch(e => { console.error("[tv] crew", e); return null; }) : null,
+    pages.includes("builds") ? buildsPage(now).catch(e => { console.error("[tv] builds", e); return null; }) : null,
+    pages.includes("yard") ? yardPage(now, s.place).catch(e => { console.error("[tv] yard", e); return null; }) : null,
   ]);
   // A day with no crew jobs on skips the Crew & staff out page (Toby, 14 Dec 2026)
   const shown = pages.filter(k => !(k === "crew" && crew && crew.jobs.length === 0));
   return {
-    data: { today, crew },
+    data: { today, crew, builds, yard },
     name: s.name,
     place: placeLabel(s.place),
     secondsPerPage: s.secondsPerPage,

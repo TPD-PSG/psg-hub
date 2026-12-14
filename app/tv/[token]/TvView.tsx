@@ -108,6 +108,8 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
         {page === "welcome" && <Welcome feed={feed} now={now} />}
         {page === "today" && <Today data={feed.data.today} />}
         {page === "crew" && <Crew data={feed.data.crew} />}
+        {page === "builds" && <Builds data={feed.data.builds} />}
+        {page === "yard" && <Yard data={feed.data.yard} />}
       </main>
 
       {/* Bottom strip: which page of how many, when it last updated, any lost connection */}
@@ -174,16 +176,23 @@ function Line({ l, big }: { l: TvLine; big: boolean }) {
 
 function Today({ data }: { data: ScreenFeed["data"]["today"] }) {
   if (!data) return <Empty text="Today's shows didn't load. Trying again shortly." />;
-  const [today, ...rest] = data.days;
   const summary = [data.ins && `${data.ins} get-in${data.ins > 1 ? "s" : ""}`, data.outs && `${data.outs} get-out${data.outs > 1 ? "s" : ""}`].filter(Boolean).join(" · ");
+  return <Week days={data.days} summary={summary} nothing="Nothing on the schedule today" />;
+}
+
+type Day = { day: string; label: string; lines: TvLine[] };
+/** Today big on the left, the rest of the week on the right. */
+function Week({ days, summary, nothing, top }: { days: Day[]; summary: string; nothing: string; top?: React.ReactNode }) {
+  const [today, ...rest] = days;
   return (
     <div style={{ height: "100%", display: "grid", gridTemplateColumns: "1.15fr 1fr", gap: "2vw" }}>
       <section style={panel}>
+        {top}
         <div style={{ display: "flex", alignItems: "baseline", gap: "1vw", marginBottom: "1.2vh" }}>
           <h2 style={{ fontSize: "4.4vh", fontWeight: 800, margin: 0 }}>Today</h2>
           {summary && <span style={{ fontSize: "2.6vh", ...quiet }}>{summary}</span>}
         </div>
-        {today.lines.length ? <Capped items={today.lines} max={7} size="2.4vh" render={(l, i) => <Line key={i} l={l} big />} /> : <Empty text="Nothing on the schedule today" />}
+        {today.lines.length ? <Capped items={today.lines} max={top ? 5 : 7} size="2.4vh" render={(l, i) => <Line key={i} l={l} big />} /> : <Empty text={nothing} />}
       </section>
       <section style={panel}>
         <h2 style={{ fontSize: "3.2vh", fontWeight: 800, margin: "0 0 1vh" }}>This week</h2>
@@ -234,4 +243,71 @@ function Crew({ data }: { data: ScreenFeed["data"]["crew"] }) {
       )}
     </div>
   );
+}
+
+const dueText = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }) : "No date");
+
+function Builds({ data }: { data: ScreenFeed["data"]["builds"] }) {
+  if (!data) return <Empty text="The builds didn't load. Trying again shortly." />;
+  if (!data.builds.length) return <Empty text="No builds on in the workshop" />;
+  const time = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <div style={{ height: "100%", display: "grid", gridTemplateColumns: data.leaving.length ? "3fr 1fr" : "1fr", gap: "2vw" }}>
+      <section style={{ ...panel, background: "transparent", border: "none", padding: 0 }}>
+        <div style={{ fontSize: "3vh", marginBottom: "1.6vh", ...quiet }}>
+          <strong style={{ color: "#fff", fontSize: "4.4vh" }}>{data.builds.length}</strong> {data.builds.length === 1 ? "build" : "builds"} on
+          {data.late > 0 && <> · <strong style={{ color: "#f87171" }}>{data.late} late</strong></>}
+          {data.soon > 0 && <> · <strong style={{ color: "#fbbf24" }}>{data.soon} due this week</strong></>}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "1vh", minHeight: 0, overflow: "hidden" }}>
+          <Capped items={data.builds} max={7} size="2vh" render={(b, i) => (
+            <div key={i} style={{ ...panel, flexDirection: "row", alignItems: "center", gap: "1.4vw", padding: "1.4vh 1.4vw", borderColor: b.late ? "rgba(248,113,113,0.7)" : "rgba(255,255,255,0.1)", background: b.late ? "rgba(248,113,113,0.12)" : panel.background }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: "2.8vh", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span style={{ ...quiet, fontWeight: 500 }}>{b.number}</span> {b.title}</div>
+                {b.sub && <div style={{ fontSize: "1.9vh", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...quiet }}>{b.sub}</div>}
+              </div>
+              <div style={{ display: "flex", gap: "0.5vw", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "45%" }}>
+                {(b.open.length ? b.open : b.stage ? [b.stage] : []).slice(0, 4).map(st => (
+                  <span key={st} style={{ fontSize: "1.8vh", fontWeight: 600, padding: "0.4vh 0.7vw", borderRadius: 999, background: "rgba(255,255,255,0.14)", whiteSpace: "nowrap" }}>{st}</span>
+                ))}
+              </div>
+              <div style={{ width: "13vw", textAlign: "right", fontSize: "2.4vh", fontWeight: 700, color: b.late ? "#f87171" : b.soon ? "#fbbf24" : "rgba(255,255,255,0.8)" }}>
+                {b.late ? "Late · " : ""}{dueText(b.due)}
+              </div>
+            </div>
+          )} />
+        </div>
+      </section>
+      {data.leaving.length > 0 && (
+        <section style={panel}>
+          <h2 style={{ fontSize: "3vh", fontWeight: 800, margin: "0 0 1.2vh" }}>Leaving the workshop</h2>
+          <Capped items={data.leaving} max={8} size="1.8vh" render={(t, i) => (
+            <div key={i} style={{ padding: "0.8vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+              <div style={{ fontSize: "2.2vh", fontWeight: 700 }}>{time(t.at)}</div>
+              <div style={{ fontSize: "2vh", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.build}</div>
+              <div style={{ fontSize: "1.8vh", ...quiet }}>Trailer {t.trailer}{t.haulier ? ` · ${t.haulier}` : ""}</div>
+            </div>
+          )} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Yard({ data }: { data: ScreenFeed["data"]["yard"] }) {
+  if (!data) return <Empty text="Yard and storage didn't load. Trying again shortly." />;
+  const tile = (label: string, c: { total: number; used: number }) => (
+    <div style={{ flex: 1, background: "rgba(255,255,255,0.08)", borderRadius: "1.2vh", padding: "1.4vh 1.2vw" }}>
+      <div style={{ fontSize: "1.9vh", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", ...quiet }}>{label}</div>
+      <div style={{ fontSize: "3.4vh", fontWeight: 800 }}>{c.used} <span style={{ fontSize: "2.2vh", fontWeight: 500, ...quiet }}>of {c.total} in use · {c.total - c.used} free</span></div>
+    </div>
+  );
+  const top = (data.yard || data.unit2) ? (
+    <div style={{ display: "flex", gap: "1vw", marginBottom: "2vh" }}>
+      {data.yard && tile("Yard containers", data.yard)}
+      {data.unit2 && tile("Unit 2", data.unit2)}
+    </div>
+  ) : null;
+  const n = data.days[0].lines.length;
+  return <Week days={data.days} summary={n ? `${n} going in or out` : ""} nothing="Nothing going in or out today" top={top} />;
 }

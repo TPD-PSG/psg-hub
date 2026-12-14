@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { isNight, pageList, screenFields, hm, buildWeek, buildCrew, weekFrom, isOffice } from "../lib/tvScreenCore.ts";
+import { isNight, pageList, screenFields, hm, buildWeek, buildCrew, weekFrom, isOffice, sortBuilds, dueState, storageSites } from "../lib/tvScreenCore.ts";
 
 // TV screens (14 Dec 2026): stage 1, screens in Admin and the screen's own link
 export default () => run("tv-screens", async ({ db, users, login, anon, results }) => {
@@ -26,6 +26,12 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
   const cr = buildCrew([{ job: "J1", group: "p1", name: "Ann", role: "LX", pencil: false }, { job: "J1", group: "p1", name: "Ann", role: "LX", pencil: false }, { job: "J2", group: "p2", name: "Bo", role: null, pencil: true }, { job: "J1", group: "p1", name: "Cy", role: null, pencil: false }], [{ name: "Di", note: null }, { name: "Di", note: null }]);
   ok(cr.people === 3 && cr.jobs[0].label === "J1" && cr.jobs[0].people.length === 2 && cr.off.length === 1, "crew: people counted once, biggest job first, off once each");
   ok(isOffice("office") && isOffice("psg_stoke") && !isOffice("stoke") && JSON.stringify(pageList('["money"]', "psg_stoke", true)) === '["money"]', "PSG London and PSG Stoke are both offices that may show money");
+
+  // Stage 3: builds and the yard
+  ok(JSON.stringify(dueState("2026-12-13", "build", wk)) === '{"late":true,"soon":false}' && JSON.stringify(dueState("2026-12-13", "finished", wk)) === '{"late":false,"soon":false}' && dueState("2026-12-18", "scenic", wk).soon && !dueState(null, "build", wk).late, "a build is late past its date unless it's finished; due soon within the week");
+  const sorted = sortBuilds([{ number: "B", due: "2026-12-20", late: false }, { number: "C", due: null, late: false }, { number: "A", due: "2026-12-01", late: true }, { number: "D", due: "2026-12-16", late: false }]);
+  ok(sorted.map(b => b.number).join("") === "ADBC", "builds: late first, then by due date, undated last");
+  ok(storageSites("yard").unit2 === false && storageSites("unit2").yard === false && storageSites("office").yard && storageSites("office").unit2, "the yard screen shows the yard, Unit 2 shows Unit 2, others show both");
 
   // ── The Hub ─────────────────────────────────────────────────────────────────────
   let id = null;
@@ -64,6 +70,20 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
       ok(lines.some(l => l.show === "ZZ TV Open Show" && l.mark === "in") && lines.some(l => l.show === "Private show" && l.mark === "out" && l.venue === null), "Today: a get-in shows by name; a show under NDA is a private show with no venue");
       ok(f2.data?.crew?.jobs?.some(j => j.label === "Private show" && j.people.some(p => p.name === "ZZ TV Crew Person" && p.role === "LX")), "Crew: who's out today, by job, with the NDA show's name hidden");
       ok(!text.includes("ZZ TV Secret Show") && !text.includes("Hidden Venue"), "the NDA show's name and venue appear nowhere in the screen's feed");
+      // TWS builds: a confirmed build under NDA keeps its name off the wall
+      const job = await db.job.create({ data: { number: "ZZ-TV-J1", title: "ZZ TV Secret Show set", jobType: "workshop", forProductionId: secret.id, endDate: new Date(d0.getTime() - 86400e3), stageRows: { create: [{ stage: "confirmation", status: "done" }, { stage: "build", status: "open" }] } } });
+      const quote = await db.job.create({ data: { number: "ZZ-TV-J2", title: "ZZ TV Only a quote", jobType: "workshop", stageRows: { create: [{ stage: "quote", status: "open" }] } } });
+      try {
+        await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ pages: ["builds", "yard"] }) });
+        const f4 = await (await anon(`/api/tv/${fresh}`)).json();
+        const b = f4.data?.builds?.builds?.find(x => x.number === "ZZ-TV-J1");
+        ok(b && b.title === "Private show build" && b.late && b.open.includes("Build") && !JSON.stringify(f4).includes("ZZ TV Secret Show"), "TWS builds: a late build under way, its NDA show's name hidden");
+        ok(!f4.data.builds.builds.some(x => x.number === "ZZ-TV-J2"), "a build that's only a quote isn't on the wall");
+        ok(f4.data?.yard?.yard && typeof f4.data.yard.yard.total === "number" && f4.data.yard.days.length === 7, "Yard & storage: spaces in use and the week's moves");
+      } finally {
+        await db.job.deleteMany({ where: { id: { in: [job.id, quote.id] } } });
+      }
+      await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ pages: ["today", "crew"] }) });
       await db.productionCrew.deleteMany({ where: { crewId: crewMan.id } });
       const f3 = await (await anon(`/api/tv/${fresh}`)).json();
       ok(!f3.pages.includes("crew") || f3.data.crew.jobs.length > 0, "a day with no crew jobs on skips the Crew page");

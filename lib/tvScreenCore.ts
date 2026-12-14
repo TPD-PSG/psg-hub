@@ -19,8 +19,8 @@ export const TV_PAGES = [
   { key: "welcome", label: "Welcome", note: "Company logo, the date and a big clock", ready: true },
   { key: "today", label: "Today & this week", note: "Shows, key dates, get-ins and get-outs", ready: true },
   { key: "crew", label: "Crew & staff out", note: "Who's on which job today, who's on leave", ready: true },
-  { key: "builds", label: "TWS builds", note: "Builds by stage, due dates, late ones in red", ready: false },
-  { key: "yard", label: "Yard & storage", note: "Vans and deliveries, storage bookings in and out", ready: false },
+  { key: "builds", label: "TWS builds", note: "Builds by stage, due dates, late ones in red", ready: true },
+  { key: "yard", label: "Yard & storage", note: "Vans and deliveries, storage bookings in and out", ready: true },
   { key: "hs", label: "H&S notices", note: "Open incidents and actions, checks due", ready: false },
   { key: "announcements", label: "Announcements", note: "A message typed for this screen", ready: false },
   { key: "whatsnew", label: "What's new", note: "The latest Hub release notes", ready: false },
@@ -175,4 +175,24 @@ export function buildCrew(work: { job: string; group: string; name: string; role
   const seen = new Set<string>();
   const offList = off.filter(o => (seen.has(o.name) ? false : (seen.add(o.name), true))).sort((a, b) => a.name.localeCompare(b.name));
   return { jobs: list, people: new Set(work.map(w => w.name)).size, off: offList };
+}
+
+// ── Stage 3 (14 Dec 2026): TWS builds, Yard & storage ──────────────────────────────────────────────
+
+export type TvBuild = { number: string; title: string; sub: string | null; stage: string | null; open: string[]; due: string | null; late: boolean; soon: boolean };
+/** Builds in order: late first, then by due date, then those with no date. */
+export function sortBuilds(builds: TvBuild[]) {
+  return [...builds].sort((a, b) => Number(b.late) - Number(a.late) || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.number.localeCompare(b.number));
+}
+/** Late: past its due date and not yet finished; soon: due in the next seven days. */
+export function dueState(due: string | null, stage: string | null, week: string[]) {
+  const done = stage === "finished" || stage === "delivery";
+  return { late: !!due && due < week[0] && !done, soon: !!due && due >= week[0] && due <= week[6] && !done };
+}
+
+/** Which storage a screen shows: the yard's containers, Unit 2's inside spaces, or both. */
+export function storageSites(place: string): { yard: boolean; unit2: boolean } {
+  if (place === "yard") return { yard: true, unit2: false };
+  if (place === "unit2") return { yard: false, unit2: true };
+  return { yard: true, unit2: true };
 }

@@ -1,5 +1,12 @@
 [
  {
+  "key": "fit-check-bar-load-kg",
+  "shippedAt": "2026-12-18T02:00:00Z",
+  "area": "hub",
+  "title": "Bar loads in kilograms",
+  "summary": "In a show's tour needs, the heaviest load on one bar is now typed in kilograms, not tonnes, and a venue's bar weight limit is typed in kilograms too. The fit check shows both in kg. Other weights, like trucks and road limits, stay in tonnes."
+ },
+ {
   "key": "production-riders-page-breaks",
   "shippedAt": "2026-12-18T01:00:00Z",
   "area": "hub",

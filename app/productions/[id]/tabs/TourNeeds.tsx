@@ -115,7 +115,7 @@ export default function TourNeeds({ prodId, onSaved }: { prodId: number; onSaved
 
       {editing && (
         <form onSubmit={save} className="px-4 pb-4 space-y-4">
-          <p className="text-xs" style={muted}>Sizes in metres (e.g. 9.5), weights in tonnes. Leave a box blank if it doesn&apos;t matter for this show.</p>
+          <p className="text-xs" style={muted}>Sizes in metres (e.g. 9.5), weights in tonnes (bar loads in kg). Leave a box blank if it doesn&apos;t matter for this show.</p>
           <div className="rounded border p-3 space-y-1" style={{ borderColor: "var(--psg-card-border)" }}>
             <label className="text-xs inline-flex items-center gap-2 cursor-pointer" style={muted}>
               <span className="px-3 py-1.5 rounded border text-white" style={{ borderColor: "var(--psg-card-border)" }}>{reading ? "Reading…" : "Fill from a document"}</span>

@@ -39,6 +39,10 @@ export default () => run("fit-check", async ({ db, users, login, results }) => {
   c = checkVenue({ wingEachSideMm: 3000 }, { detail: { wingLeftMm: 2000 } });
   ok(c.result === "fail" && /Stage left/.test(line(c, "wingEachSideMm").why), "one wing too small fails even if the other isn't known");
   ok(checkVenue({ wingEachSideMm: 3000 }, { detail: { wingLeftMm: 4000 } }).result === "unknown", "one wing big enough, the other not known: not known");
+  c = checkVenue({ flyBarLoadKg: 1200 }, { detail: { flyBarLimitKg: 1500 } });
+  ok(c.lines[0].need === "1,200 kg" && c.lines[0].have === "1,500 kg" && c.lines[0].why === "300 kg to spare", "bar loads stay in kg, never tonnes");
+  const barField = NEED_FIELDS.find(f => f.key === "flyBarLoadKg");
+  ok(barField?.inKg === true && NEED_FIELDS.find(f => f.key === "truckWeightKg")?.inKg !== true, "bar load is typed in kg; truck weight stays in tonnes");
   c = checkVenue({ flyBars: 20 }, { detail: { flyingSystem: "none", flyBars: 40 } });
   ok(c.result === "fail" && line(c, "flyBars").why === "The venue has no flying", "fly bars at a venue with no flying don't fit");
   ok(checkVenue({ flyBarLoadKg: 500 }, { detail: { flyBarLimitKg: 520 } }).result === "tight" && checkVenue({ flyBarLoadKg: 500 }, { detail: { flyBarLimitKg: 600 } }).result === "pass", "weights within 5% are tight");

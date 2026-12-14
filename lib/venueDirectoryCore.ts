@@ -3,7 +3,7 @@
 // The API takes and gives sizes in millimetres and weights in kilograms; the page shows metres and tonnes.
 
 export type FieldKind = "text" | "long" | "mm" | "int" | "kg" | "bool" | "date" | { choice: [string, string][] };
-export type Field = { key: string; label: string; kind: FieldKind; hint?: string };
+export type Field = { key: string; label: string; kind: FieldKind; hint?: string; /** kg field typed and shown in kg, not tonnes */ inKg?: boolean };
 export type SectionKey = "details" | "getin" | "stage" | "rigging" | "backstage" | "safety" | "green";
 export type Section = { key: SectionKey; title: string; table: "venue" | "dropOff" | "detail"; fields: Field[] };
 
@@ -111,7 +111,7 @@ export const SECTIONS: Section[] = [
     { key: "flyBars", label: "Number of bars", kind: "int" },
     { key: "flyBarLengthMm", label: "Bar length", kind: "mm" },
     { key: "flyBarSpacingMm", label: "Bar spacing", kind: "mm" },
-    { key: "flyBarLimitKg", label: "Bar weight limit", kind: "kg" },
+    { key: "flyBarLimitKg", label: "Bar weight limit", kind: "kg", inKg: true },
     { key: "power", label: "Power supplies", kind: "long", hint: "Lighting, sound, automation: amps, phase, connectors" },
   ] },
   { key: "backstage", title: "Backstage", table: "detail", fields: [
@@ -270,7 +270,7 @@ export function showValue(field: Field, v: unknown): string | null {
   if (v === null || v === undefined || v === "") return null;
   const k = field.kind;
   if (k === "mm") return showMm(v as number);
-  if (k === "kg") return showKg(v as number);
+  if (k === "kg") return field.inKg ? `${(v as number).toLocaleString("en-GB")} kg` : showKg(v as number);
   if (k === "bool") return v ? "Yes" : "No";
   if (k === "int") return String(v);
   if (k === "date") return new Date(v as string).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -284,7 +284,7 @@ export function showValue(field: Field, v: unknown): string | null {
 export function toInput(field: Field, v: unknown): string {
   if (v === null || v === undefined) return "";
   if (field.kind === "mm") return String(Math.round(v as number) / 1000);
-  if (field.kind === "kg") return String((v as number) / 1000);
+  if (field.kind === "kg") return String(field.inKg ? v : (v as number) / 1000);
   if (field.kind === "bool") return v ? "yes" : "no";
   if (field.kind === "date") return String(v).slice(0, 10);
   return String(v);
@@ -300,7 +300,7 @@ export function fromInput(field: Field, s: string): unknown {
     return n;
   };
   if (field.kind === "mm") return Math.round(num(t) * 1000);
-  if (field.kind === "kg") return Math.round(num(t) * 1000);
+  if (field.kind === "kg") return Math.round(num(t) * (field.inKg ? 1 : 1000));
   if (field.kind === "int") {
     const n = num(t);
     if (!Number.isInteger(n)) throw new DirectoryInputError(`${field.label}: type a whole number`);
@@ -311,4 +311,4 @@ export function fromInput(field: Field, s: string): unknown {
 }
 
 /** The unit beside a form box. */
-export const unitOf = (field: Field) => field.kind === "mm" ? "m" : field.kind === "kg" ? "t" : "";
+export const unitOf = (field: Field) => field.kind === "mm" ? "m" : field.kind === "kg" ? (field.inKg ? "kg" : "t") : "";

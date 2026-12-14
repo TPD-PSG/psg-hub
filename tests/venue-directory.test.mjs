@@ -29,6 +29,8 @@ export default () => run("venue-directory", async ({ db, users, login, results }
   const kg = sectionOf("getin").fields.find(f => f.key === "weightLimitKg");
   ok(fromInput(mm, "10.5") === 10500 && toInput(mm, 10500) === "10.5", "the page types metres; the Hub stores millimetres");
   ok(fromInput(kg, "18") === 18000 && toInput(kg, 18000) === "18", "the page types tonnes; the Hub stores kilograms");
+  { const barKg = { key: "flyBarLimitKg", label: "Bar weight limit", kind: "kg", inKg: true };
+    ok(fromInput(barKg, "500") === 500 && toInput(barKg, 500) === "500", "bar weight limits are typed in kg"); }
   ok(fromInput(mm, "") === null && throws(() => fromInput(mm, "ten")), "an empty box is 'not known'; words are refused");
   ok(showMm(10500) === "10.5 m (34′ 5″)" && showKg(18000) === "18 t" && showKg(500) === "500 kg", "sizes show in metres with feet and inches; weights in tonnes");
   const now = new Date("2027-01-01T00:00:00Z");

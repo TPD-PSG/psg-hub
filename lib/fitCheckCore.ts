@@ -16,7 +16,7 @@ export const NEED_GROUPS: NeedGroup[] = [
     { key: "gridHeightMm", label: "Grid height at least", kind: "mm" },
     { key: "flyBars", label: "Fly bars needed", kind: "int" },
     { key: "flyBarLengthMm", label: "Fly bar length at least", kind: "mm" },
-    { key: "flyBarLoadKg", label: "Heaviest load on one bar", kind: "kg" },
+    { key: "flyBarLoadKg", label: "Heaviest load on one bar", kind: "kg", inKg: true },
   ] },
   { title: "Get-in", hint: "The biggest piece of set that has to go through the get-in door.", fields: [
     { key: "pieceWidthMm", label: "Biggest piece: width", kind: "mm" },
@@ -68,9 +68,11 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : n
 const mmText = (mm: number) => `${(mm / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 })} m`;
 const kgText = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString("en-GB", { maximumFractionDigits: 2 })} t` : `${kg} kg`);
 
-/** A venue size that must be at least the need (a door, a stage, a limit). */
-function atLeast(kind: "mm" | "kg" | "int", need: number, have: number | null): { result: Result; why: string } {
-  const show = kind === "mm" ? mmText : kind === "kg" ? kgText : (n: number) => String(n);
+const kgOnly = (kg: number) => `${kg.toLocaleString("en-GB")} kg`;
+
+/** A venue size that must be at least the need. inKg: bar loads stay in kg, never tonnes. */
+function atLeast(kind: "mm" | "kg" | "int", need: number, have: number | null, inKg = false): { result: Result; why: string } {
+  const show = kind === "mm" ? mmText : kind === "kg" ? (inKg ? kgOnly : kgText) : (n: number) => String(n);
   if (have == null) return { result: "unknown", why: "Not in the venue's details: check with the venue" };
   if (have < need) return { result: "fail", why: `${show(need - have)} short` };
   const spare = have - need;
@@ -78,7 +80,7 @@ function atLeast(kind: "mm" | "kg" | "int", need: number, have: number | null): 
   return tight ? { result: "tight", why: spare === 0 ? "Exactly enough" : `Only ${show(spare)} to spare` } : { result: "pass", why: `${show(spare)} to spare` };
 }
 
-type Rule = { key: string; label: string; kind: "mm" | "kg" | "int"; have: (s: VenueSizes) => number | null; haveText?: string };
+type Rule = { key: string; label: string; kind: "mm" | "kg" | "int"; have: (s: VenueSizes) => number | null; haveText?: string; inKg?: boolean };
 const d = (k: string) => (s: VenueSizes) => num(s.detail?.[k]);
 const o = (k: string) => (s: VenueSizes) => num(s.dropOff?.[k]);
 const RULES: Rule[] = [
@@ -94,7 +96,7 @@ const RULES: Rule[] = [
   { key: "gridHeightMm", label: "Grid height", kind: "mm", have: d("gridHeightMm") },
   { key: "flyBars", label: "Fly bars", kind: "int", have: s => s.detail?.flyingSystem === "none" ? 0 : num(s.detail?.flyBars) },
   { key: "flyBarLengthMm", label: "Fly bar length", kind: "mm", have: d("flyBarLengthMm") },
-  { key: "flyBarLoadKg", label: "Load on one bar", kind: "kg", have: d("flyBarLimitKg") },
+  { key: "flyBarLoadKg", label: "Load on one bar", kind: "kg", have: d("flyBarLimitKg"), inKg: true },
   { key: "pieceWidthMm", label: "Get-in door width", kind: "mm", have: o("doorWidthMm") },
   { key: "pieceHeightMm", label: "Get-in door height", kind: "mm", have: o("doorHeightMm") },
   { key: "truckLengthMm", label: "Truck length allowed", kind: "mm", have: o("lengthLimitMm") },
@@ -108,19 +110,19 @@ const ORDER: Result[] = ["fail", "unknown", "tight", "pass"];
  *  (the worst line: doesn't fit, then not known, then tight, then fits). "none" = no needs set. */
 export function checkVenue(needs: Record<string, unknown> | null | undefined, sizes: VenueSizes): VenueCheck {
   const lines: CheckLine[] = [];
-  const show = (k: Rule["kind"], v: number) => (k === "mm" ? mmText(v) : k === "kg" ? kgText(v) : String(v));
+  const show = (r: Rule, v: number) => (r.kind === "mm" ? mmText(v) : r.kind === "kg" ? (r.inKg ? kgOnly(v) : kgText(v)) : String(v));
   for (const r of RULES) {
     const need = num(needs?.[r.key]);
     if (need == null) continue;
     const have = r.have(sizes);
-    let { result, why } = atLeast(r.kind, need, have);
+    let { result, why } = atLeast(r.kind, need, have, r.inKg);
     if (r.key === "wingEachSideMm" && have == null) {
       const l = num(sizes.detail?.wingLeftMm), rt = num(sizes.detail?.wingRightMm);
       const known = l ?? rt;
       if (known != null && known < need) { result = "fail"; why = `${l != null ? "Stage left" : "Stage right"} is ${mmText(need - known)} short; the other side isn't known`; }
     }
     if (r.key === "flyBars" && sizes.detail?.flyingSystem === "none") why = "The venue has no flying";
-    lines.push({ key: r.key, label: r.label, need: show(r.kind, need), have: have == null ? null : show(r.kind, have), result, why });
+    lines.push({ key: r.key, label: r.label, need: show(r, need), have: have == null ? null : show(r, have), result, why });
   }
   // Trucks: fewer dock bays than trucks means unloading in turn (tight, not a fail)
   const trucks = num(needs?.trucks);

@@ -8,6 +8,8 @@ import { isNight, TV_PAGES, type TvLine, type TvMark } from "@/lib/tvScreenCore"
 import type { ScreenFeed } from "@/lib/tvScreen";
 
 const REFRESH_MS = 5 * 60e3;
+/** The Hub's seasonal effects (snow) sit on top of every page: logos go above them, so snow falls behind, not through. */
+const ABOVE_SNOW: React.CSSProperties = { position: "relative", zIndex: 10000 };
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif";
 const londonDay = (d: Date) => d.toLocaleDateString("en-GB", { timeZone: "Europe/London" });
 const time = (d: Date) => d.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
@@ -79,7 +81,7 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
     return (
       <div style={{ position: "fixed", inset: 0, background: "#000", color: "#6b7280", fontFamily: FONT, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3vh", cursor: "none" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
-        <img src={feed.look.logoUrl} alt={feed.look.company} style={{ height: "10vh", width: "auto", opacity: 0.35, background: "#fff", padding: "1vh 1.5vh", borderRadius: 8 }} />
+        <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "10vh", width: "auto", opacity: 0.35, background: "#fff", padding: "1vh 1.5vh", borderRadius: 8 }} />
         <div style={{ fontSize: "16vh", fontWeight: 200, fontVariantNumeric: "tabular-nums", color: "#8b93a3" }}>{time(now)}</div>
         <div style={{ fontSize: "3vh" }}>{longDate(now)}</div>
         {gone && <div style={{ fontSize: "2.2vh", color: "#f28b82" }}>This screen&apos;s link has been switched off</div>}
@@ -92,7 +94,7 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
       {/* Top strip: logo, screen name, clock */}
       <header style={{ display: "flex", alignItems: "center", gap: "2vw", padding: "2.5vh 3vw", borderBottom: "1px solid rgba(255,255,255,0.12)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
-        <img src={feed.look.logoUrl} alt={feed.look.company} style={{ height: "6vh", width: "auto", background: "#fff", padding: "0.6vh 1vh", borderRadius: 6 }} />
+        <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "6vh", width: "auto", background: "#fff", padding: "0.6vh 1vh", borderRadius: 6 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: "3.4vh", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{TV_PAGES.find(p => p.key === page)?.label ?? ""}</div>
           <div style={{ fontSize: "2vh", color: "rgba(255,255,255,0.65)" }}>{feed.name} · {feed.place}</div>
@@ -139,7 +141,7 @@ function Welcome({ feed, now }: { feed: ScreenFeed; now: Date }) {
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: "3vh" }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
-      <img src={feed.look.logoUrl} alt={feed.look.company} style={{ height: "18vh", width: "auto", background: "#fff", padding: "2vh 3vh", borderRadius: 14 }} />
+      <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "18vh", width: "auto", background: "#fff", padding: "2vh 3vh", borderRadius: 14 }} />
       <div style={{ fontSize: "7vh", fontWeight: 700 }}>{hello}</div>
       <div style={{ fontSize: "20vh", fontWeight: 200, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{time(now)}</div>
       <div style={{ fontSize: "4vh", color: "rgba(255,255,255,0.75)" }}>{longDate(now)}</div>

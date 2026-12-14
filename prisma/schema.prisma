@@ -8857,3 +8857,24 @@ model UserSignIn {
   @@index([userId, at])
   @@index([at])
 }
+
+// TV screens (14 Dec 2026): a wall screen in the office, The Workshop Stoke, the yard or Unit 2. It opens its
+// own secret link (no login), cycles through the pages picked for it and dims to a clock out of hours.
+// entityId picks the company look (null = PSG); managerIds (JSON list of user ids) can look after it too.
+model TvScreen {
+  id             Int       @id @default(autoincrement())
+  name           String
+  place          String // office | stoke | yard | unit2
+  entityId       Int? // the company whose colours and logo it shows; none = PSG
+  token          String    @unique // the secret in the screen's link
+  active         Boolean   @default(true)
+  pages          String    @default("[\"welcome\"]") // JSON list of page keys, in order
+  secondsPerPage Int       @default(20)
+  dayStart       String    @default("07:00") // London time; outside these hours it dims to a clock
+  dayEnd         String    @default("19:00")
+  showMoney      Boolean   @default(false) // office screen only
+  managerIds     String    @default("[]")
+  lastSeenAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}

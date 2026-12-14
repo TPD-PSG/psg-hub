@@ -1,0 +1,60 @@
+// TV screens (14 Dec 2026): reading and looking after screens. The screen's link carries a long random
+// token; that is its only key, so it opens nothing but its own view-only feed.
+import { randomBytes } from "crypto";
+import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { NextResponse } from "next/server";
+import { idList, isNight, moneyAllowed, pageList, placeLabel, TV_PAGES } from "@/lib/tvScreenCore";
+export * from "@/lib/tvScreenCore";
+
+export const newScreenToken = () => "tv_" + randomBytes(24).toString("base64url");
+export const validScreenToken = (t: unknown): t is string => typeof t === "string" && /^tv_[A-Za-z0-9_-]{32}$/.test(t);
+
+export async function adminOnly() {
+  const u = (await auth())?.user as { id?: string; role?: string } | undefined;
+  if (!u?.id) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  if (u.role !== "admin") return { error: NextResponse.json({ error: "Only admins set up TV screens" }, { status: 403 }) };
+  return { userId: Number(u.id) };
+}
+
+type Row = Awaited<ReturnType<typeof prisma.tvScreen.findMany>>[number];
+/** A screen as Admin sees it. */
+export function adminScreen(s: Row) {
+  return {
+    id: s.id, name: s.name, place: s.place, placeLabel: placeLabel(s.place), entityId: s.entityId, token: s.token, active: s.active,
+    pages: pageList(s.pages), secondsPerPage: s.secondsPerPage, dayStart: s.dayStart, dayEnd: s.dayEnd,
+    showMoney: moneyAllowed(s.place, s.showMoney), managerIds: idList(s.managerIds),
+    lastSeenAt: s.lastSeenAt?.toISOString() ?? null, createdAt: s.createdAt.toISOString(),
+  };
+}
+
+/** What the TV itself gets: its settings, look and (later stages) each page's data. Null if the link is wrong or switched off. */
+export async function screenFeed(token: string, now = new Date()) {
+  if (!validScreenToken(token)) return null;
+  const s = await prisma.tvScreen.findUnique({ where: { token } });
+  if (!s || !s.active) return null;
+  // Last seen: written at most every few minutes, so Admin can tell a screen that's gone quiet
+  if (!s.lastSeenAt || now.getTime() - s.lastSeenAt.getTime() > 4 * 60e3) {
+    await prisma.tvScreen.update({ where: { id: s.id }, data: { lastSeenAt: now } }).catch(() => null);
+  }
+  const e = s.entityId ? await prisma.entity.findUnique({ where: { id: s.entityId }, select: { name: true, shortName: true, color: true, logoMime: true, archived: true } }) : null;
+  const company = e && !e.archived ? e : null;
+  const ready = new Set<string>(TV_PAGES.filter(p => p.ready).map(p => p.key));
+  const pages = pageList(s.pages, s.place, s.showMoney).filter(k => ready.has(k));
+  return {
+    name: s.name,
+    place: placeLabel(s.place),
+    secondsPerPage: s.secondsPerPage,
+    dayStart: s.dayStart,
+    dayEnd: s.dayEnd,
+    night: isNight(s.dayStart, s.dayEnd, now),
+    look: {
+      company: company ? company.shortName || company.name : "Production Solutions Group",
+      color: company?.color && /^#[0-9a-f]{6}$/i.test(company.color) ? company.color : "#0a193d",
+      logoUrl: company?.logoMime ? `/api/tv/${token}/logo` : "/psg-logo.png",
+    },
+    pages: pages.length ? pages : ["welcome"],
+    at: now.toISOString(),
+  };
+}
+export type ScreenFeed = NonNullable<Awaited<ReturnType<typeof screenFeed>>>;

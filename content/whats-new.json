@@ -1,5 +1,12 @@
 [
  {
+  "key": "tv-screens-setup",
+  "shippedAt": "2026-12-18T14:00:00Z",
+  "area": "admin",
+  "title": "TV screens: set up a wall screen",
+  "summary": "Admins can now set up TV screens for the office, The Workshop Stoke, the yard and Unit 2, under Admin › TV screens. Give each one a name, a company look, its day hours and the pages it shows, then open its private link in the TV's web browser. No login is needed; the link is the key, and you can switch it off or give it a new one at any time. For now the screen shows a welcome page with the logo, date and a big clock, and dims to a clock out of hours. Shows, crew, builds, yard, H&S and notices pages follow."
+ },
+ {
   "key": "tour-stop-venue-pack",
   "shippedAt": "2026-12-18T14:00:00Z",
   "area": "hub",

@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
-import { CONDITIONS, ITEM_KINDS, MAX_ITEM_PHOTOS, MOVE_LABEL, sizeText, whereText } from "@/lib/storageItemsCore";
+import { CONDITIONS, MAX_ITEM_PHOTOS, MOVE_LABEL, sizeText, whereText } from "@/lib/storageItemsCore";
+import KindPicker from "@/app/storage/items/KindPicker";
 import { card, inp, lbl, muted, Row, send } from "../../bookings/BookingForm";
 import StorageTabs from "../../StorageTabs";
 import { btn, btnMain, CondBadge, kindLabel, photosFor, type ItemRow, type SpaceOpt } from "../ui";
@@ -84,7 +85,7 @@ export default function ItemView({ initial }: { initial: ItemData }) {
             <h2 className="text-base font-bold text-white m-0">Change the item</h2>
             <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
               <label className={lbl} style={muted}>Item<input value={f.name} onChange={e => set("name", e.target.value)} style={inp} /></label>
-              <label className={lbl} style={muted}>Type<select value={f.kind} onChange={e => set("kind", e.target.value)} style={inp}>{Object.entries(ITEM_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+              <KindPicker value={f.kind} onChange={k => set("kind", k)} lbl={lbl} inp={inp} muted={muted} />
               <label className={lbl} style={muted}>Quantity<input inputMode="numeric" value={f.quantity} onChange={e => set("quantity", e.target.value)} style={inp} /></label>
               <label className={lbl} style={muted}>Client reference<input value={f.clientRef} onChange={e => set("clientRef", e.target.value)} style={inp} /></label>
               <label className={lbl} style={muted}>Length mm<input inputMode="numeric" value={f.lengthMm} onChange={e => set("lengthMm", e.target.value)} style={inp} /></label>

@@ -25,6 +25,11 @@ export default () => run("storage-items", async ({ db, users, login, results }) 
   const list = readLoadList(parseCsv('Piece No,Description,Type,Qty,Weight (kg),Notes\r\nA1,"Flats 8×4, painted",Scenery,6,20,\r\nA2,Prop skip,props,,,"kitchen, 34 pieces"\r\n,,,,,\r\nA3,,Scenery,1,,\r\n'));
   ok(!("error" in list) && list.rows.length === 3 && list.rows[0].item.name === "Flats 8×4, painted" && list.rows[0].item.quantity === 6 && list.rows[0].item.clientRef === "A1" && list.rows[0].item.weightKg === 20 && list.rows[1].item.kind === "props" && list.rows[1].item.quantity === 1 && list.rows[1].item.condition === "unchecked" && /name/.test(list.rows[2].error ?? ""), "a CSV load list: headings matched, quotes kept, a row without a name flagged");
   ok("error" in readLoadList([["Foo", "Bar"], ["1", "2"]]), "a list without an Item/Name/Description heading is turned back");
+  // Merchandise and a type typed in by hand (14 Dec 2026)
+  ok(parseItem({ name: "Programmes", kind: "merch" }).kind === "merch" && parseItem({ name: "Mugs", kind: "Merchandise" }).kind === "merch", "Merchandise is a type (by its key or its name)");
+  ok(parseItem({ name: "Decks", kind: "  Rostra   decks " }).kind === "Rostra decks" && parseItem({ name: "X", kind: "" }).kind === "other" && parseItem({ name: "Y", kind: "x".repeat(60) }).kind.length === 40, "a type typed in by hand is kept, tidied and cut to 40 letters");
+  const ml = readLoadList([["Item", "Type"], ["Tour T-shirts", "Merch"], ["Cases", "Flight cases"]]);
+  ok(!("error" in ml) && ml.rows[0].item.kind === "merch" && ml.rows[1].item.kind === "Flight cases", "a load list's merch rows are Merchandise, and its own types are kept");
   ok(whereText({ space: { code: "C01" }, position: "Back left", status: "in" }) === "C01 · Back left" && whereText({ space: { code: "C01" }, position: null, status: "out" }) === "Out", "where an item is, as one line");
 
   // ── The API ─────────────────────────────────────────────────────────────

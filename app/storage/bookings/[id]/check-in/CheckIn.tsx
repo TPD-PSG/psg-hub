@@ -7,13 +7,14 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { alertDialog } from "@/components/Dialogs";
-import { CONDITIONS, ITEM_KINDS, MAX_ITEM_PHOTOS, type ItemIn } from "@/lib/storageItemsCore";
+import { CONDITIONS, MAX_ITEM_PHOTOS, type ItemIn } from "@/lib/storageItemsCore";
+import KindPicker from "@/app/storage/items/KindPicker";
 import { card, inp, lbl, muted, send } from "../../BookingForm";
 import StorageTabs from "../../../StorageTabs";
 import { btn, btnMain, CondBadge, fileAsDataUrl, kindLabel, photosFor, type ItemRow, type MoveRow, type RequestRow, type SpaceOpt } from "../../../items/ui";
 
 export type ItemsData = {
-  booking: { id: number; number: string; status: string; client: { name: string } | null; contactName: string | null; contactEmail: string | null; production: { name: string } | null; spaces: { space: SpaceOpt }[] };
+  booking: { id: number; number: string; status: string; client: { name: string } | null; contactName: string | null; contactEmail: string | null; production: { name: string; logoUrl?: string | null } | null; spaces: { space: SpaceOpt }[] };
   block: string | null; canEdit: boolean; items: ItemRow[]; moves: MoveRow[]; requests: RequestRow[];
 };
 
@@ -69,7 +70,7 @@ export default function CheckIn({ initial }: { initial: ItemsData }) {
           {files.length > 0 && <span className="text-xs flex gap-2 items-center" style={muted}>{files.length} photo{files.length === 1 ? "" : "s"} ready <button type="button" onClick={() => setFiles([])} style={{ color: "#F49AA8", fontWeight: 700 }}>Clear</button></span>}
           <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
             <label className={lbl} style={muted}>Item<input value={f.name} onChange={e => set("name", e.target.value)} placeholder="e.g. Truck 2 wall" style={inp} /></label>
-            <label className={lbl} style={muted}>Type<select value={f.kind} onChange={e => set("kind", e.target.value)} style={inp}>{Object.entries(ITEM_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <KindPicker value={f.kind} onChange={k => set("kind", k)} lbl={lbl} inp={inp} muted={muted} />
             <label className={lbl} style={muted}>Quantity<input inputMode="numeric" value={f.quantity} onChange={e => set("quantity", e.target.value)} style={inp} /></label>
             <label className={lbl} style={muted}>Client reference<input value={f.clientRef} onChange={e => set("clientRef", e.target.value)} placeholder="their label or piece no." style={inp} /></label>
             <label className={lbl} style={muted}>Length mm<input inputMode="numeric" value={f.lengthMm} onChange={e => set("lengthMm", e.target.value)} style={inp} /></label>

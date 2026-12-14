@@ -15,7 +15,7 @@ import { btn, btnMain, ItemTable, pill, type ItemRow, type MoveRow } from "../..
 
 export type ContainerData = {
   space: { id: number; code: string; kind: string; stackedOnId: number | null; planned: boolean; outOfUse: boolean; outOfUseReason: string | null; notes: string | null; onTop: { id: number; code: string } | null; stackedOn: { id: number; code: string } | null };
-  bookings: { weeklyRate: number; booking: { id: number; number: string; status: string; startDate: string; minWeeks: number; noticeWeeks: number; depositWeeks: number; depositClearedAt: string | null; endDate: string | null; discountPct: number; client: { id: number; name: string } | null; contactName: string | null; production: { id: number; name: string } | null } }[];
+  bookings: { weeklyRate: number; booking: { id: number; number: string; status: string; startDate: string; minWeeks: number; noticeWeeks: number; depositWeeks: number; depositClearedAt: string | null; endDate: string | null; discountPct: number; client: { id: number; name: string } | null; contactName: string | null; production: { id: number; name: string; logoUrl?: string | null } | null } }[];
   items: ItemRow[]; moves: (MoveRow & { booking: { number: string } })[];
 };
 
@@ -33,7 +33,7 @@ export default function ContainerView({ data }: { data: ContainerData }) {
   async function pdf() {
     if (!b) return;
     setBusy(true);
-    try { await downloadInventoryPDF({ number: `${b.number} · ${space.code}`, client: who, production: b.production?.name ?? null, items }, id => `/api/storage/item-photos/${id}`); }
+    try { await downloadInventoryPDF({ number: `${b.number} · ${space.code}`, client: who, production: b.production?.name ?? null, showLogoUrl: b.production?.logoUrl ?? null, items }, id => `/api/storage/item-photos/${id}`); }
     finally { setBusy(false); }
   }
 

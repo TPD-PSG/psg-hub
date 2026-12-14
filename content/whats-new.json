@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-merch-own-types-show-logo",
+  "shippedAt": "2026-12-18T10:00:00Z",
+  "area": "hub",
+  "title": "Storage: Merchandise, your own item types, and show logos on inventories",
+  "summary": "When you check in storage items, Type now includes Merchandise, and Other lets you type your own (for example Rostra or Flight cases). Load lists keep their own types too. If a storage booking is for one of our productions, that show's logo now appears at the top of its inventory PDF. Upload or change the logo on the production's page."
+ },
+ {
   "key": "storage-map-areas-edit",
   "shippedAt": "2026-12-18T09:00:00Z",
   "area": "hub",

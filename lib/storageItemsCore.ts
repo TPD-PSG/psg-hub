@@ -2,9 +2,18 @@
 // requests. Browser-safe and pure, so the pages, the routes and the tests share one copy.
 import { depositState } from "./storageBookingCore.ts";
 
-export const ITEM_KINDS = { scenery: "Scenery", props: "Props", soft: "Soft goods", costume: "Costume", kit: "Kit", other: "Other" } as const;
+export const ITEM_KINDS = { scenery: "Scenery", props: "Props", soft: "Soft goods", costume: "Costume", kit: "Kit", merch: "Merchandise", other: "Other" } as const;
 export type ItemKind = keyof typeof ITEM_KINDS;
 export const isItemKind = (k: unknown): k is ItemKind => typeof k === "string" && k in ITEM_KINDS;
+/** A type typed in by hand (14 Dec 2026): picking Other lets people write their own, e.g. "Rostra" or "Flight cases". */
+export const MAX_KIND_TEXT = 40;
+export const customKind = (t: unknown): string | null => {
+  if (typeof t !== "string") return null;
+  const v = t.replace(/\s+/g, " ").trim().slice(0, MAX_KIND_TEXT);
+  if (!v) return null;
+  const known = (Object.entries(ITEM_KINDS) as [ItemKind, string][]).find(([k, l]) => k === v.toLowerCase() || l.toLowerCase() === v.toLowerCase());
+  return known ? known[0] : v;
+};
 
 export const CONDITIONS = { good: "Good", marked: "Marked", damaged: "Damaged", unchecked: "Not checked yet" } as const;
 export type Condition = keyof typeof CONDITIONS;
@@ -27,7 +36,7 @@ const num = (v: unknown) => {
 };
 
 export type ItemIn = {
-  name: string; kind: ItemKind; quantity: number; lengthMm: number | null; widthMm: number | null; heightMm: number | null;
+  name: string; kind: string /* one of ITEM_KINDS, or a type typed in by hand */; quantity: number; lengthMm: number | null; widthMm: number | null; heightMm: number | null;
   weightKg: number | null; clientRef: string | null; value: number | null; condition: Condition; conditionNote: string | null;
   highUnitOk: boolean; position: string | null; notes: string | null;
 };
@@ -45,8 +54,8 @@ export function parseItem(b: Record<string, unknown>, partial = false): Partial<
     out.name = name;
   }
   if (has("kind")) {
-    if (b.kind != null && b.kind !== "" && !isItemKind(b.kind)) throw new ItemInputError("Pick a type: scenery, props, soft goods, costume, kit or other");
-    out.kind = isItemKind(b.kind) ? b.kind : "other";
+    if (b.kind != null && typeof b.kind !== "string") throw new ItemInputError("The type must be words");
+    out.kind = customKind(b.kind) ?? "other";
   }
   if (has("quantity")) {
     const q = b.quantity == null || b.quantity === "" ? 1 : Number(b.quantity);
@@ -123,7 +132,8 @@ const HEADERS: [keyof ItemIn | "size", RegExp][] = [
   ["notes", /^(notes?|comments?)/],
 ];
 
-const KIND_WORDS: [ItemKind, RegExp][] = [["scenery", /scen|set|flat|truck|wall/], ["props", /prop/], ["soft", /soft|cloth|drape|gauze|curtain/], ["costume", /costume|wardrobe|wig/], ["kit", /kit|light|sound|av|equip|rig/]];
+// Matched from the start of a word, so "Flight cases" isn't lighting kit (14 Dec 2026)
+const KIND_WORDS: [ItemKind, RegExp][] = [["scenery", /\b(scen|set|flat|truck|wall)/], ["props", /\bprop/], ["soft", /\b(soft|cloth|drape|gauze|curtain)/], ["costume", /\b(costume|wardrobe|wig)/], ["kit", /\b(kit|light|sound|av\b|equip|rig)/], ["merch", /\b(merch|programme|souvenir)/]];
 export const kindFromText = (t: string | null) => (t ? KIND_WORDS.find(([, re]) => re.test(t.toLowerCase()))?.[0] ?? "other" : "other") as ItemKind;
 
 export type LoadRow = { row: number; item?: Partial<ItemIn>; error?: string };
@@ -144,7 +154,7 @@ export function readLoadList(rows: unknown[][]): { rows: LoadRow[] } | { error: 
     if (out.length >= MAX_IMPORT_ROWS) return { error: `${MAX_IMPORT_ROWS} rows at most in one list` };
     const kindText = get("kind") == null ? null : String(get("kind")).trim();
     const raw: Record<string, unknown> = {
-      name: get("name") == null ? "" : String(get("name")), kind: isItemKind(kindText?.toLowerCase()) ? kindText!.toLowerCase() : kindFromText(kindText),
+      name: get("name") == null ? "" : String(get("name")), kind: isItemKind(kindText?.toLowerCase()) ? kindText!.toLowerCase() : kindText && kindFromText(kindText) === "other" ? customKind(kindText) ?? "other" : kindFromText(kindText),
       quantity: get("quantity") === "" || get("quantity") == null ? 1 : Number(get("quantity")), lengthMm: get("lengthMm"), widthMm: get("widthMm"),
       heightMm: get("heightMm"), weightKg: get("weightKg"), clientRef: get("clientRef") == null ? null : String(get("clientRef")),
       value: get("value"), position: get("position") == null ? null : String(get("position")), notes: get("notes") == null ? null : String(get("notes")),

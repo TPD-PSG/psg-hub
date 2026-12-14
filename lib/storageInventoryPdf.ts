@@ -4,6 +4,7 @@
 import jsPDF from "jspdf";
 import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe } from "@/lib/exports";
 import { PSG_SALES_BRAND } from "@/lib/quotePdf";
+import { showLogoAsset } from "@/lib/hsPdfLogo";
 import { CONDITIONS, ITEM_KINDS, isItemKind, sizeText, whereText } from "@/lib/storageItemsCore";
 
 export type InventoryItem = {
@@ -11,7 +12,8 @@ export type InventoryItem = {
   position: string | null; status: string; space: { code: string } | null; photos: { id: number }[];
   lengthMm?: number | null; widthMm?: number | null; heightMm?: number | null; weightKg?: number | null;
 };
-export type InventoryData = { number: string; client: string | null; production: string | null; title?: string; items: InventoryItem[] };
+// showLogoUrl (14 Dec 2026): when the booking is for one of our shows, its logo goes at the right of the header
+export type InventoryData = { number: string; client: string | null; production: string | null; showLogoUrl?: string | null; title?: string; items: InventoryItem[] };
 
 const THUMB = 220; // px on the long side
 
@@ -29,8 +31,9 @@ async function thumb(url: string): Promise<{ dataUrl: string; w: number; h: numb
 
 export async function downloadInventoryPDF(d: InventoryData, photoUrl: (id: number) => string) {
   const items = d.items.filter(i => i.status === "in");
-  const [logo, thumbs] = await Promise.all([
+  const [logo, showLogo, thumbs] = await Promise.all([
     fetchLogoAsset(PSG_SALES_BRAND.logoUrl ?? undefined),
+    showLogoAsset(d.showLogoUrl),
     Promise.all(items.map(i => (i.photos[0] ? thumb(photoUrl(i.photos[0].id)) : Promise.resolve(null)))),
   ]);
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
@@ -39,6 +42,12 @@ export async function downloadInventoryPDF(d: InventoryData, photoUrl: (id: numb
   if (brand.rule) { doc.setFillColor(...brand.rule); doc.rect(0, 24, W, 1.4, "F"); }
   let x = M;
   if (logo) { const h = 12, w = Math.min(40, (logo.w / logo.h) * h); drawPsgLogo(doc, logo, M, 6, w, h); x = M + w + 6; }
+  // The show's own logo on a white tile at the right, so a dark or coloured logo still shows on the band
+  if (showLogo) {
+    const h = 14, w = Math.min(44, (showLogo.w / showLogo.h) * h), lh = w / (showLogo.w / showLogo.h);
+    doc.setFillColor(255, 255, 255); doc.roundedRect(W - M - w - 3, 4, w + 6, 16, 1.5, 1.5, "F");
+    try { drawPsgLogo(doc, showLogo, W - M - w, 4 + (16 - lh) / 2, w, lh); } catch { /* a logo that won't draw is left off */ }
+  }
   doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(15);
   doc.text("Storage inventory", x, 12);
   doc.setFont("helvetica", "normal"); doc.setFontSize(9);

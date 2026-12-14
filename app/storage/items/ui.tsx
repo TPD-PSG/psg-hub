@@ -11,7 +11,7 @@ export type ItemRow = {
   lengthMm: number | null; widthMm: number | null; heightMm: number | null; weightKg: number | null; clientRef: string | null; value: number | null;
   condition: string; conditionNote: string | null; highUnitOk: boolean; status: string; source: string; notes: string | null; checkedInAt: string;
   space: { id: number; code: string; kind: string; stackedOnId: number | null } | null; photos: { id: number }[];
-  booking: { id: number; number: string; status: string; client: { id: number; name: string } | null; contactName: string | null; production: { name: string } | null };
+  booking: { id: number; number: string; status: string; client: { id: number; name: string } | null; contactName: string | null; production: { name: string; logoUrl?: string | null } | null };
 };
 export type MoveRow = {
   id: number; direction: string; date: string; staff: number; hours: number; signedBy: string | null; note: string | null; finishedAt: string | null;

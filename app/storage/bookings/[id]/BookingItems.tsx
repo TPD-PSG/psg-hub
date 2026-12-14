@@ -53,7 +53,7 @@ export default function BookingItems({ bookingId, number }: { bookingId: number;
   }
   async function pdf() {
     setPdfBusy(true);
-    try { await downloadInventoryPDF({ number, client: who, production: data!.booking.production?.name ?? null, items: data!.items }, id => `/api/storage/item-photos/${id}`); }
+    try { await downloadInventoryPDF({ number, client: who, production: data!.booking.production?.name ?? null, showLogoUrl: data!.booking.production?.logoUrl ?? null, items: data!.items }, id => `/api/storage/item-photos/${id}`); }
     finally { setPdfBusy(false); }
   }
 

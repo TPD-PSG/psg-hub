@@ -68,6 +68,7 @@ The Money page shows what clients owe, how much is overdue, the clients most ove
 - Visitors may see an office screen, so only tick it where that's all right.
 - Move a screen away from the offices and its money tick comes off.
 - People who look after a screen can't switch money on.
+- It never shows a bank balance, the Wise balance, cash flow or projections: the company's cash position stays in Finance.
 
 ## What never goes on a wall
 

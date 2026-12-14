@@ -30,7 +30,7 @@
   "access": "admin",
   "link": "/help/tv-screens",
   "title": "TV screens: Money page and a guide",
-  "summary": "PSG London and PSG Stoke office screens can now show a Money page, when an admin ticks Allow money on this screen: what clients owe, how much is overdue, the clients most overdue, what's been paid in this month, bills waiting for approval and shows over budget. It never shows anywhere else. There's also a new guide, TV screens, covering setting up a screen, every page, announcements and what never goes on a wall."
+  "summary": "PSG London and PSG Stoke office screens can now show a Money page, when an admin ticks Allow money on this screen: what clients owe, how much is overdue, the clients most overdue, what's been paid in this month, bills waiting for approval and shows over budget. It never shows a bank balance or cash position, and never shows anywhere else. There's also a new guide, TV screens, covering setting up a screen, every page, announcements and what never goes on a wall."
  },
  {
   "key": "tv-screens-notices",

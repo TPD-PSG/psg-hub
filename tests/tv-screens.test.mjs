@@ -139,6 +139,7 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
     try {
       await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ place: "office", showMoney: true, pages: ["money"] }) });
       let f7 = await (await anon(`/api/tv/${fresh}`)).json();
+      ok(JSON.stringify(Object.keys(f7.data.money ?? {}).sort()) === JSON.stringify(["billsWaiting", "late", "overBudget", "overdue", "overdueCount", "owed", "paidThisMonth"]), "Money shows only these figures: never a bank balance or cash position");
       ok(f7.pages[0] === "money" && f7.data.money?.overdue >= 1200 && f7.data.money.late.some(l => l.party === "ZZ TV Late Payer Ltd" && l.amount === 1200 && l.days >= 40), "Money: the office screen shows what's owed and the clients most overdue");
       await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ showMoney: false }) });
       f7 = await (await anon(`/api/tv/${fresh}`)).json();

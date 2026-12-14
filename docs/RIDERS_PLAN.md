@@ -51,5 +51,9 @@ Defaults I've chosen (say if any are wrong):
 | 6 | **Read an existing rider.** Upload PDF/Word; AI fills sections, crew calls, power and Tour needs for checking before saving | Tests with the AI call stubbed out |
 | 7 | **Check against venues.** Per stop: fit check result, power asked vs venue power, flying, known venue problems, unanswered problem replies | Flags on the Rider tab and send dialog; tests |
 
+**Built 14 Dec 2026, all committed, not pushed:** stage 1 c8af5d72, stage 2 55361d20, stages 3–5 81b39c21,
+stage 6 f1c266fd, stage 7 bd6a157e. Tests: `tests/riders.test.mjs` (99 checks). Migrations 20261231990800 to
+20261231991100. The venue link is `/rider/<token>` (public in `proxy.ts`).
+
 Each stage: tests in `tests/riders*.test.mjs`, tsc + eslint on changed files, a What's new note, one commit.
 Nothing is pushed without Toby's yes.

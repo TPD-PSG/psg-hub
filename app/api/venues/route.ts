@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   // a venue's spec, notes and contacts come from /api/venues/[id] when it's opened
   if (new URL(req.url).searchParams.get("list") === "1") {
     const rows = await prisma.venue.findMany({
-      select: { id: true, name: true, type: true, city: true, address: true, postcode: true, phone: true, email: true, website: true, capacity: true, techSpecName: true, techSpecMime: true, dropOff: true, sizesToCheck: true, _count: { select: { contacts: true } } },
+      select: { id: true, name: true, type: true, city: true, address: true, postcode: true, aliases: true, phone: true, email: true, website: true, capacity: true, techSpecName: true, techSpecMime: true, dropOff: true, sizesToCheck: true, _count: { select: { contacts: true } } },
       orderBy: { name: "asc" },
     });
     return NextResponse.json(rows.map(({ sizesToCheck, ...v }) => ({ ...v, sizesToCheckCount: readCheckList(sizesToCheck).length, techNotes: null, techSpecs: null, notes: null, contacts: [], partial: true })));

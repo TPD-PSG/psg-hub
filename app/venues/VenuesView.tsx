@@ -7,6 +7,7 @@ import VenueSuggestions from "./VenueSuggestions";
 import VenueOneDrive from "./VenueOneDrive";
 import VenueOneDriveLinks from "./VenueOneDriveLinks";
 import VenueOneDriveSyncAll from "./VenueOneDriveSyncAll";
+import { venueMatches } from "@/lib/lookAlikeCore";
 import { CONTACT_ROLES, DOC_KINDS, PERFORMANCE_TYPES, PLACE_TYPES, groupDocs, isPlace } from "@/lib/venueDirectoryCore";
 
 type VenueContact = { id: number; name: string; role: string | null; phone: string | null; email: string | null; notes: string | null };
@@ -35,6 +36,7 @@ export type Venue = {
   id: number; name: string; type: string; city: string | null; address: string | null; postcode: string | null;
   phone: string | null; email: string | null; website: string | null; techSpecUrl?: string | null; capacity: number | null;
   techNotes: string | null; techSpecs: string | null; techSpecName: string | null; notes: string | null;
+  aliases?: string | null; // other names (duplicate check, 14 Dec 2026)
   contacts: VenueContact[];
   dropOff?: DropOff | null;
   _count: { contacts: number };
@@ -112,7 +114,7 @@ const TYPE_COLORS: Record<string, string> = {
 };
 
 // The venue list arrives with the page (loaded on the server by page.tsx); reload() refreshes after edits
-export default function VenuesView({ initialVenues }: { initialVenues: Venue[] | null }) {
+export default function VenuesView({ initialVenues, openId }: { initialVenues: Venue[] | null; openId?: number | null }) {
   const [venues, setVenues] = useState<Venue[]>(initialVenues ?? []);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -187,6 +189,12 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
   function setCheckCount(id: number, n: number) {
     setVenues(vs => vs.map(v => v.id === id && (v.sizesToCheckCount ?? 0) !== n ? { ...v, sizesToCheckCount: n } : v));
   }
+  // ?open=<id> (duplicate check, 14 Dec 2026): open that venue once on arrival
+  useEffect(() => {
+    const v = openId ? initialVenues?.find(x => x.id === openId) : null;
+    if (v) setTimeout(() => void openVenue(v), 0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
   async function reload() {
     const data = await fetch("/api/venues?list=1").then((r) => r.json()).catch(() => null);
     if (!Array.isArray(data)) return;
@@ -493,6 +501,7 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
           <a href="/fit-check" className="px-3 py-2 rounded text-sm font-medium" style={{ color: "var(--psg-text)", backgroundColor: "rgba(61,68,212,0.18)" }}>Fit check</a>
           <button onClick={() => setShowOneDrive(true)} className="px-3 py-2 rounded text-sm font-medium" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>OneDrive folders</button>
           <VenueOneDriveSyncAll onDone={() => { if (selected) reloadDocs(); }} />
+          <a href="/look-alikes" className="px-4 py-2 rounded text-sm border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }} title="Venues, suppliers and contacts that look like the same one">Look-alikes</a>
           <button onClick={() => { setEditVenue(null); setVenueForm(BLANK_VENUE); setShowForm(true); }} className="px-4 py-2 rounded font-medium text-white text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>+ Add Venue</button>
         </div>
       </div>
@@ -917,6 +926,15 @@ export default function VenuesView({ initialVenues }: { initialVenues: Venue[] |
                 <F label="Name *"><input required className={inp} style={inpStyle} value={venueForm.name} onChange={(e) => setVenueForm((f) => ({ ...f, name: e.target.value }))} /></F>
                 <F label="Type"><select className={inp} style={inpStyle} value={venueForm.type} onChange={(e) => setVenueForm((f) => ({ ...f, type: e.target.value }))}><TypeOptions /></select></F>
               </div>
+              {/* Already in the directory? (duplicate check, 14 Dec 2026): warns, doesn't stop you */}
+              {(() => {
+                const same = venueMatches({ name: venueForm.name, city: venueForm.city, postcode: venueForm.postcode }, venues, editVenue?.id);
+                return same.length > 0 ? (
+                  <p className="text-xs" role="status" style={{ color: "#fbbf24" }}>
+                    Already in the directory: {same.slice(0, 3).map((v, i) => <span key={v.id}>{i ? ", " : ""}<button type="button" className="underline" onClick={() => { setShowForm(false); setEditVenue(null); setVenueForm(BLANK_VENUE); void openVenue(v); }}>{v.name}{v.city ? ` (${v.city})` : ""}</button></span>)}{same.length > 3 ? ` and ${same.length - 3} more` : ""}. Check it isn&apos;t the same place.
+                  </p>
+                ) : null;
+              })()}
               {formIsPlace && (
                 <F label="Supplier in Finance (optional)">
                   <select className={inp} style={inpStyle} value={venueForm.supplierId} onChange={(e) => setVenueForm((f) => ({ ...f, supplierId: e.target.value }))}>

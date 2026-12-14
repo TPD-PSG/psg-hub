@@ -3,7 +3,8 @@
 import { serverApi } from "@/lib/serverApi";
 import VenuesView, { type Venue } from "./VenuesView";
 
-export default async function VenuesPage() {
+export default async function VenuesPage({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
+  const open = Number((await searchParams).open) || null; // ?open=<id> opens that venue (duplicate check, 14 Dec 2026)
   const venues = await serverApi<Venue[]>("/api/venues?list=1");
-  return <VenuesView initialVenues={Array.isArray(venues) ? venues : null} />;
+  return <VenuesView initialVenues={Array.isArray(venues) ? venues : null} openId={open} />;
 }

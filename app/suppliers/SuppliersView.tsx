@@ -61,7 +61,7 @@ const BLANK: Omit<Supplier, "id"> = {
 };
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
-export default function SuppliersView({ initial }: { initial: Supplier[] | null }) {
+export default function SuppliersView({ initial, openId }: { initial: Supplier[] | null; openId?: number | null }) {
   const { data: session } = useSession();
   const role = (session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.role ?? "member";
   // Add, edit and import: admins and staff with the Suppliers tick (10 Dec 2026); delete stays admin-only
@@ -82,7 +82,7 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
 
   const [suppliers, setSuppliers] = useState<Supplier[]>(initial ?? []);
   const [catFilter, setCatFilter] = useState("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => (openId && initial?.find(s => s.id === openId)?.name) || "");
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<Omit<Supplier, "id">>(BLANK);
@@ -189,7 +189,7 @@ export default function SuppliersView({ initial }: { initial: Supplier[] | null 
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white">Supplier Register</h1>
-          <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>{suppliers.length} supplier{suppliers.length !== 1 ? "s" : ""} on record</p>
+          <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>{suppliers.length} supplier{suppliers.length !== 1 ? "s" : ""} on record · <Link href="/look-alikes?kind=suppliers" className="underline">Look-alikes</Link></p>
         </div>
         {canEdit && !adding && !editing && !importing && (
           <div className="flex items-center gap-2">

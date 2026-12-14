@@ -1,5 +1,12 @@
 [
  {
+  "key": "look-alikes-duplicate-check",
+  "shippedAt": "2026-12-18T15:00:00Z",
+  "area": "hub",
+  "title": "Duplicate check for venues, suppliers and contacts",
+  "summary": "A new Look-alikes page (from the Venues page, or the link on the Supplier Register) lists venues, suppliers and contacts that look like the same one, and says why: same name once The, Theatre or Ltd are left out, a near-miss spelling, the same postcode, email or phone. Open each to check and fix by hand, or press Not the same to stop the pair showing. Adding a venue now warns if it's already in the directory. Clients keep their own Tidy page, which can merge them."
+ },
+ {
   "key": "snow-slower",
   "shippedAt": "2026-12-18T15:10:00Z",
   "area": "hub",

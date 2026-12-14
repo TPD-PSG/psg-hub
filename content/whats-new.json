@@ -1,5 +1,13 @@
 [
  {
+  "key": "role-templates",
+  "shippedAt": "2026-12-18T21:30:00Z",
+  "area": "hub",
+  "link": "/admin/users",
+  "title": "Role templates for new logins",
+  "summary": "When you add or invite someone in Admin › Users, pick a template (Freelancer: crew on a show, Client: producer or GM, Staff: production manager, Staff: office and finance) and the ticks fill themselves in. Check them, then save. Made a set of ticks you will want again? Save them as your own template. Removing a template does not change anyone already set up."
+ },
+ {
   "key": "hotels-nearby",
   "shippedAt": "2026-12-18T21:20:00Z",
   "area": "hub",

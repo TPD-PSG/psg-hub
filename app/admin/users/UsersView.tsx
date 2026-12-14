@@ -1,5 +1,6 @@
 "use client";
 
+import RoleTemplates from "./RoleTemplates"; // 14 Dec 2026
 import { useEffect, useState } from "react";
 import UserAvatar from "@/components/UserAvatar";
 import { confirmDialog, alertDialog } from "@/components/Dialogs";
@@ -533,6 +534,7 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                 )}
               </div>
 
+              <RoleTemplates role={form.role} perms={perms} onApply={(role, p) => { setForm(f => ({ ...f, role })); setPerms(p); }} />
               {form.role !== "admin" && (
                 <>
                   <div className="border-t pt-4" style={{ borderColor: "var(--psg-card-border)" }}>
@@ -737,6 +739,7 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                     </div>
                   )}
 
+                  <RoleTemplates role={inviteForm.role} perms={invitePerms} onApply={(role, p) => { setInviteForm(f => ({ ...f, role })); setInvitePerms(p); }} />
                   {inviteForm.role !== "admin" && (
                     <>
                       <div className="border-t pt-3" style={{ borderColor: "var(--psg-card-border)" }}>

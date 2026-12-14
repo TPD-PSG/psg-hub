@@ -1,3 +1,4 @@
+import { readMaterialTypes } from "@/lib/workshopMaterialsCore"; // 14 Dec 2026
 import { NextRequest, NextResponse } from "next/server";
 import { checkNominal } from "@/lib/nominalCodes";
 import { missing } from "@/lib/required";
@@ -40,6 +41,8 @@ export async function POST(req: NextRequest) {
       phone: body.phone ?? null,
       website: body.website ?? null,
       address: body.address ?? null,
+      materialTypes: readMaterialTypes(body.materialTypes), // workshop materials (14 Dec 2026)
+      deliveryNote: typeof body.deliveryNote === "string" && body.deliveryNote.trim() ? body.deliveryNote.trim().slice(0, 300) : null,
       companyNumber: companyNumberOf(body.companyNumber),
       notes: body.notes ?? null,
       paymentTermsDays: body.paymentTermsDays === undefined ? undefined : termsOf(body.paymentTermsDays) ?? null,

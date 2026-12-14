@@ -1,5 +1,13 @@
 [
  {
+  "key": "workshop-materials",
+  "shippedAt": "2026-12-18T21:40:00Z",
+  "area": "hub",
+  "link": "/suppliers",
+  "title": "Workshop materials suppliers, nearest Stoke first",
+  "summary": "Suppliers has a new Materials category. Tick what each one sells the workshop (timber, sheet, steel, fixings, paint, fabric, foam and more) and add how they deliver. Pick Materials on the Suppliers page to see them nearest The Workshop Stoke first, filtered by material, with a map link for each."
+ },
+ {
   "key": "role-templates",
   "shippedAt": "2026-12-18T21:30:00Z",
   "area": "hub",

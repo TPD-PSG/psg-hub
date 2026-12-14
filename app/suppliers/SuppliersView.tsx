@@ -1,5 +1,7 @@
 "use client";
 
+import WorkshopMaterials from "./WorkshopMaterials"; // 14 Dec 2026
+import { MATERIAL_TYPES, materialLabel, materialTypesOf } from "@/lib/workshopMaterialsCore";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
@@ -16,6 +18,7 @@ export type Supplier = {
   id: number; name: string; category: string;
   contactName: string | null; email: string | null; phone: string | null;
   website: string | null; address: string | null; notes: string | null;
+  materialTypes?: string | null; deliveryNote?: string | null; // workshop materials (14 Dec 2026)
   paymentTermsDays?: number | string | null; // days; a string while typed in the form
   defaultNominal?: string | null; // Sage nominal code their invoices start with (7 Dec 2026)
   twsDefaultNominal?: string | null; // the same in TWS's own Sage (13 Dec 2026)
@@ -37,6 +40,7 @@ const CATEGORIES = [
   { key: "marketing", label: "Marketing" },
   { key: "legal", label: "Legal" },
   { key: "insurance", label: "Insurance" },
+  { key: "materials", label: "Materials" }, // workshop materials (14 Dec 2026)
   { key: "other", label: "Other" },
 ];
 
@@ -50,6 +54,7 @@ const CAT_COLORS: Record<string, string> = {
   marketing: "bg-pink-900/50 text-pink-300",
   legal: "bg-yellow-900/50 text-yellow-300",
   insurance: "bg-teal-900/50 text-teal-300",
+  materials: "bg-amber-900/50 text-amber-300",
   other: "bg-gray-800 text-gray-400",
 };
 
@@ -58,7 +63,7 @@ const inpStyle = { backgroundColor: "rgba(255,255,255,0.05)", borderColor: "var(
 
 const BLANK: Omit<Supplier, "id"> = {
   name: "", category: "other", contactName: "", email: "", phone: "", website: "", address: "", notes: "", paymentTermsDays: "" as string | number, defaultNominal: null, twsDefaultNominal: null, companyNumber: "",
-  insuranceProvider: "", insurancePolicyNo: "", insuranceCover: "", insuranceExpiry: "", preferred: false,
+  insuranceProvider: "", insurancePolicyNo: "", insuranceCover: "", insuranceExpiry: "", preferred: false, materialTypes: "", deliveryNote: "",
 };
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
@@ -118,7 +123,7 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
 
   function startEdit(s: Supplier) {
     setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "", paymentTermsDays: s.paymentTermsDays ?? "", defaultNominal: s.defaultNominal ?? null, twsDefaultNominal: s.twsDefaultNominal ?? null, companyNumber: s.companyNumber ?? "",
-      insuranceProvider: s.insuranceProvider ?? "", insurancePolicyNo: s.insurancePolicyNo ?? "", insuranceCover: s.insuranceCover ?? "", insuranceExpiry: s.insuranceExpiry ? s.insuranceExpiry.slice(0, 10) : "", preferred: !!s.preferred });
+      insuranceProvider: s.insuranceProvider ?? "", insurancePolicyNo: s.insurancePolicyNo ?? "", insuranceCover: s.insuranceCover ?? "", insuranceExpiry: s.insuranceExpiry ? s.insuranceExpiry.slice(0, 10) : "", preferred: !!s.preferred, materialTypes: s.materialTypes ?? "", deliveryNote: s.deliveryNote ?? "" });
     setAdding(false);
     setEditing(s);
   }
@@ -134,7 +139,7 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
 
   async function save() {
     setSaving(true);
-    const payload = { ...form, insuranceExpiry: form.insuranceExpiry || null, contactName: form.contactName || null, email: form.email || null, phone: form.phone || null, website: form.website || null, address: form.address || null, notes: form.notes || null };
+    const payload = { ...form, insuranceExpiry: form.insuranceExpiry || null, contactName: form.contactName || null, email: form.email || null, phone: form.phone || null, website: form.website || null, address: form.address || null, notes: form.notes || null, materialTypes: form.materialTypes || null, deliveryNote: form.deliveryNote || null };
     try {
       if (editing) {
         await fetch(`/api/suppliers/${editing.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -310,6 +315,22 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Address</label>
               <input value={form.address ?? ""} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} className={inp} style={inpStyle} placeholder="Street, City, Postcode" />
             </div>
+            {(form.category === "materials" || materialTypesOf(form.materialTypes).length > 0) && (
+              <div className="md:col-span-2 space-y-2">
+                <label className="block text-xs" style={{ color: "var(--psg-muted)" }}>What they sell the workshop</label>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {MATERIAL_TYPES.map(m => {
+                    const on = materialTypesOf(form.materialTypes).includes(m.key);
+                    return (
+                      <label key={m.key} className="flex items-center gap-1.5 text-sm text-white">
+                        <input type="checkbox" checked={on} onChange={() => setForm(f => { const now = materialTypesOf(f.materialTypes); return { ...f, materialTypes: (on ? now.filter(k => k !== m.key) : [...now, m.key]).join(",") }; })} />{m.label}
+                      </label>
+                    );
+                  })}
+                </div>
+                <input value={form.deliveryNote ?? ""} onChange={e => setForm(f => ({ ...f, deliveryNote: e.target.value }))} className={inp} style={inpStyle} maxLength={300} aria-label="Delivery" placeholder="Delivery: e.g. next day before 10am, free over £250, or collect from Hanley" />
+              </div>
+            )}
             <div className="md:col-span-2">
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Notes</label>
               <textarea value={form.notes ?? ""} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={inp} style={inpStyle} placeholder="Any useful notes…" />
@@ -325,6 +346,8 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
           </div>
         </div>
       )}
+
+      {catFilter === "materials" && <WorkshopMaterials onEdit={id => { const s = suppliers.find(x => x.id === id); if (s) startEdit(s); }} />}
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -427,6 +450,7 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
                 {s.email && <div className="flex gap-2 min-w-0"><span style={{ color: "var(--psg-muted)" }} className="shrink-0">Email</span><a href={`mailto:${s.email}`} className="text-blue-400 hover:text-blue-300 truncate">{s.email}</a></div>}
                 {s.website && <div className="flex gap-2 min-w-0"><span style={{ color: "var(--psg-muted)" }} className="shrink-0">Web</span><a href={s.website} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 truncate">{s.website.replace(/^https?:\/\//, "")}</a></div>}
                 {s.address && <div className="flex gap-2"><span style={{ color: "var(--psg-muted)" }}>Address</span><span className="text-white/70 text-xs">{s.address}</span></div>}
+                {materialTypesOf(s.materialTypes).length > 0 && <div className="flex gap-2"><span style={{ color: "var(--psg-muted)" }}>Sells</span><span className="text-white/70 text-xs">{materialTypesOf(s.materialTypes).map(materialLabel).join(", ")}{s.deliveryNote ? ` · ${s.deliveryNote}` : ""}</span></div>}
                 {s.insuranceExpiry && (() => {
                   const st = insuranceState(s.insuranceExpiry);
                   const day = new Date(s.insuranceExpiry).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

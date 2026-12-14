@@ -1,5 +1,12 @@
 [
  {
+  "key": "productions-no-company-set-psg",
+  "shippedAt": "2026-12-18T06:00:00Z",
+  "area": "hub",
+  "title": "Older productions now have a company",
+  "summary": "Productions that were made without a company are now under Production Solutions Group. You can change any of them from Edit on the production."
+ },
+ {
   "key": "new-production-company-required",
   "shippedAt": "2026-12-18T05:00:00Z",
   "area": "hub",

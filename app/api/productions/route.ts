@@ -30,6 +30,12 @@ export async function POST(req: NextRequest) {
   const limit = role === "admin" ? null : await companyLimit(Number((session?.user as { id?: string } | undefined)?.id));
   const ent = scopedEntityId(limit, body.entityId ? Number(body.entityId) : null);
   if ("error" in ent) return NextResponse.json({ error: ent.error }, { status: 400 });
+  // Every new production belongs to a company (14 Dec 2026): none picked means Production Solutions Group
+  if (ent.entityId == null) {
+    const psg = await prisma.entity.findFirst({ where: { archived: false, OR: [{ name: "Production Solutions Group" }, { shortName: "PSG" }] }, select: { id: true } });
+    // (a database without that company set up, e.g. a fresh test one, leaves it blank rather than refusing)
+    if (psg) ent.entityId = psg.id;
+  }
   // The same settings as Edit (2 Dec 2026); a venue or client that isn't there is refused, not a server error
   const venueId = body.venueId ? Number(body.venueId) : null;
   if (venueId && !(await prisma.venue.count({ where: { id: venueId } }))) return NextResponse.json({ error: "That venue isn't in the database" }, { status: 400 });
@@ -38,7 +44,7 @@ export async function POST(req: NextRequest) {
   const text = (v: unknown, max = 500) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
   const production = await prisma.production.create({
     data: {
-      ...(ent.entityId != null ? { entityId: ent.entityId } : {}),
+      entityId: ent.entityId,
       name: body.name,
       type: text(body.type, 60) ?? "Other",
       venue: body.venue || null,

@@ -25,6 +25,8 @@ export default () => run("new-production", async ({ db, users, login, results })
     ({ r, d } = await create(a, { name: "NP test plain" }));
     const plain = d.id && await db.production.findUnique({ where: { id: d.id } });
     ok(r.status === 201 && plain.internalStatus === "pencil" && !plain.isTour && plain.color === null && plain.venueId === null, "only a name is needed: pencilled, not touring, no colour");
+    const psg = await db.entity.findFirst({ where: { archived: false, OR: [{ name: "Production Solutions Group" }, { shortName: "PSG" }] } });
+    ok(plain.entityId === (psg ? psg.id : null), "a new production with no company picked goes under Production Solutions Group");
     ok((await create(a, { name: "NP bad venue", venueId: 99999999 })).r.status === 400 && (await create(a, { name: "NP bad client", bdClientId: 99999999 })).r.status === 400, "a venue or client that isn't there is refused");
     ({ d } = await create(a, { name: "NP odd values", color: "red; x", sharepointUrl: "javascript:alert(1)", internalStatus: "maybe" }));
     const odd = d.id && await db.production.findUnique({ where: { id: d.id } });

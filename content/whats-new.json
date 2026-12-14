@@ -1,5 +1,12 @@
 [
  {
+  "key": "new-production-company-required",
+  "shippedAt": "2026-12-18T05:00:00Z",
+  "area": "hub",
+  "title": "New productions always have a company",
+  "summary": "When you make a new production, the Company box is now required. It starts on Production Solutions Group, so you only need to change it if the show belongs to another company."
+ },
+ {
   "key": "two-step-go-to-hub-fixed",
   "shippedAt": "2026-12-18T04:00:00Z",
   "area": "hub",

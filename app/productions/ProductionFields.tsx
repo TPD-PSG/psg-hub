@@ -23,7 +23,7 @@ const COLOURS = ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#06b6d4
 export function useProductionLists() {
   const [venues, setVenues] = useState<VenueRef[]>([]);
   const [clients, setClients] = useState<{ id: number; name: string; type: string }[]>([]);
-  const [entities, setEntities] = useState<{ id: number; name: string; archived: boolean }[]>([]);
+  const [entities, setEntities] = useState<{ id: number; name: string; archived: boolean; shortName?: string | null }[]>([]);
   const [staff, setStaff] = useState<{ id: number; name: string }[]>([]);
   useEffect(() => {
     const get = <T,>(url: string, set: (v: T[]) => void) => fetch(url).then(r => r.json()).then(d => { if (Array.isArray(d)) set(d); }).catch(() => {});
@@ -32,8 +32,10 @@ export function useProductionLists() {
   return { venues, clients, entities, staff };
 }
 
-export function ProductionFields({ form, set, lists, logo }: {
+export function ProductionFields({ form, set, lists, logo, requireEntity = false }: {
   form: ProdForm;
+  /** New Production: a company must be picked (14 Dec 2026) */
+  requireEntity?: boolean;
   set: (patch: Partial<ProdForm>) => void;
   lists: ReturnType<typeof useProductionLists>;
   logo: React.ReactNode;
@@ -66,9 +68,9 @@ export function ProductionFields({ form, set, lists, logo }: {
         </F>
       </div>
       <F label="Proj Lead / Production Manager"><PmPicker value={form.productionManager} staff={staff} onChange={v => set({ productionManager: v })} /></F>
-      <F label="Company (entity)">
-        <select className={inp} style={inpStyle} value={form.entityId} onChange={e => set({ entityId: e.target.value })}>
-          <option value="">— none —</option>
+      <F label={requireEntity ? "Company (entity) *" : "Company (entity)"}>
+        <select className={inp} style={inpStyle} value={form.entityId} required={requireEntity} onChange={e => set({ entityId: e.target.value })}>
+          <option value="">{requireEntity ? "Pick a company" : "— none —"}</option>
           {entities.filter(en => !en.archived || String(en.id) === form.entityId).map(en => <option key={en.id} value={en.id}>{en.name}</option>)}
         </select>
       </F>

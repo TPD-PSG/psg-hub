@@ -2,7 +2,7 @@
 import { alertDialog } from "@/components/Dialogs";
 // New Production: the same settings as Edit on a production (app/productions/ProductionFields), so
 // everything can be set up front. A logo picked here is uploaded once the production exists.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProductionFields, useProductionLists, BLANK_PROD, type ProdForm } from "../ProductionFields";
 
@@ -13,6 +13,13 @@ export default function NewProductionPage() {
   const [logo, setLogo] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The company is required and starts as Production Solutions Group once the list arrives (14 Dec 2026)
+  const psgId = lists.entities.find(en => !en.archived && (/^production solutions group$/i.test(en.name.trim()) || en.shortName === "PSG"))?.id;
+  const [picked, setPicked] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-off default once the company list loads
+    if (!picked && psgId && !form.entityId) setForm(f => ({ ...f, entityId: String(psgId) }));
+  }, [psgId, picked, form.entityId]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -37,7 +44,7 @@ export default function NewProductionPage() {
     <div className="max-w-2xl">
       <h1 className="text-2xl font-bold mb-6 text-white">New Production</h1>
       <form onSubmit={submit} className="rounded-lg border p-6 space-y-3" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
-        <ProductionFields form={form} set={patch => setForm(f => ({ ...f, ...patch }))} lists={lists} logo={
+        <ProductionFields form={form} set={patch => { if ("entityId" in patch) setPicked(true); setForm(f => ({ ...f, ...patch })); }} lists={lists} requireEntity logo={
           <div className="flex items-center gap-2 flex-wrap">
             <label className="cursor-pointer text-sm px-3 py-2 rounded border font-medium text-white hover:bg-white/5 transition-colors focus-within:ring-2 focus-within:ring-blue-300" style={{ borderColor: "var(--psg-card-border)" }}>
               {logo ? "Choose another logo" : "Choose a logo (optional)"}

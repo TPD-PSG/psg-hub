@@ -1,5 +1,13 @@
 [
  {
+  "key": "po-budget-lines",
+  "shippedAt": "2026-12-18T21:00:00Z",
+  "area": "hub",
+  "link": "/finance?tab=pos",
+  "title": "Purchase orders against budget lines",
+  "summary": "When you raise a PO for a show you can pick the budget line it is against. Once Finance approve it, its total shows on the show budget as a committed cost, and it comes off again if the PO is cancelled. Supplier invoices against the PO go to Sage on that budget line nominal code."
+ },
+ {
   "key": "show-closedown",
   "shippedAt": "2026-12-18T20:50:00Z",
   "area": "hub",

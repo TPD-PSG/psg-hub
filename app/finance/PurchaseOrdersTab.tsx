@@ -17,6 +17,7 @@ type PO = {
   for: { kind: string; label: string; href: string | null } | null;
   total: number; invoiced: number; left: number; lines: Line[]; notes: string | null; sentBack: string | null; crewCancelled?: boolean; bills?: { reference: string | null; date: string | null; net: number; expenses: number; fee: number }[]; pdf: PoForPdf; pdfCompany: PoCompany;
   raisedBy: string | null; mine: boolean; approvedBy: string | null; createdAt: string; approvedAt: string | null;
+  productionId?: number | null; budgetLine?: { id: number; label: string; nominal: string | null } | null;
 };
 type Meta = { suppliers: { id: number; name: string }[]; productions: { id: number; name: string; entityId: number | null }[]; entities: { id: number; name: string }[] };
 
@@ -186,6 +187,16 @@ function Detail({ po, canApprove, viewOnly, onChanged }: { po: PO; canApprove: b
           {po.left < -0.005 && <tr><td colSpan={4} className="py-0.5 text-right text-xs" style={{ color: "#fbbf24" }}>The fee is {fmtMoney(-po.left)} more than the PO.</td></tr>}
         </tbody>
       </table>
+      {po.productionId && (
+        <div className="flex flex-wrap items-center gap-2 text-xs" style={muted}>
+          <span>Budget line:</span>
+          {viewOnly || po.status === "cancelled"
+            ? <span className="text-white">{po.budgetLine?.label ?? "None"}</span>
+            : <span className="min-w-[14rem]"><BudgetLinePick productionId={po.productionId} value={po.budgetLine ? String(po.budgetLine.id) : ""} onChange={v => act("budget_line", { budgetLineId: v || null })} /></span>}
+          {po.budgetLine?.nominal && <span>Sage nominal {po.budgetLine.nominal}</span>}
+          {po.budgetLine && ["approved", "ordered", "delivered"].includes(po.status) && <span>· committed on the show&apos;s budget</span>}
+        </div>
+      )}
       {po.notes && <p className="text-xs m-0 whitespace-pre-wrap" style={muted}>{po.notes}</p>}
       <p className="text-xs m-0" style={muted}>
         {po.raisedBy ? `Raised by ${po.raisedBy}` : "Raised automatically"} on {fmtDate(po.createdAt)}{po.approvedBy && po.approvedAt ? ` · approved by ${po.approvedBy} on ${fmtDate(po.approvedAt)}` : ""}
@@ -239,6 +250,7 @@ function NewPo({ meta, onCancel, onMade }: { meta: Meta; onCancel: () => void; o
   const [supplierId, setSupplierId] = useState("");
   const [supplierName, setSupplierName] = useState("");
   const [productionId, setProductionId] = useState("");
+  const [budgetLineId, setBudgetLineId] = useState("");
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<LineIn[]>([{ description: "", quantity: "1", unitCost: "" }]);
   const [busy, setBusy] = useState(false);
@@ -251,7 +263,7 @@ function NewPo({ meta, onCancel, onMade }: { meta: Meta; onCancel: () => void; o
     try {
       const r = await fetch("/api/finance/purchase-orders", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entityId: entityId || null, supplierId: supplierId && supplierId !== "other" ? supplierId : null, supplierName: supplierId === "other" ? supplierName : null, productionId: productionId || null, notes, submit, lines: lines.map(l => ({ description: l.description, quantity: l.quantity, unitCost: l.unitCost })) }),
+        body: JSON.stringify({ entityId: entityId || null, supplierId: supplierId && supplierId !== "other" ? supplierId : null, supplierName: supplierId === "other" ? supplierName : null, productionId: productionId || null, budgetLineId: productionId && budgetLineId ? budgetLineId : null, notes, submit, lines: lines.map(l => ({ description: l.description, quantity: l.quantity, unitCost: l.unitCost })) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) setErr(j.error ?? "That didn't save"); else onMade(j.id);
@@ -277,11 +289,16 @@ function NewPo({ meta, onCancel, onMade }: { meta: Meta; onCancel: () => void; o
           {supplierId === "other" && <input value={supplierName} onChange={e => setSupplierName(e.target.value)} maxLength={120} placeholder="Supplier name" aria-label="Supplier name" className={`${inp} mt-1`} style={inpStyle} />}
         </label>
         <label className="text-xs space-y-1" style={muted}>For a show (optional)
-          <select value={productionId} onChange={e => setProductionId(e.target.value)} className={inp} style={inpStyle}>
+          <select value={productionId} onChange={e => { setProductionId(e.target.value); setBudgetLineId(""); }} className={inp} style={inpStyle}>
             <option value="">Overheads / not a show</option>
             {meta.productions.filter(p => !entityId || !p.entityId || String(p.entityId) === entityId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
+        {productionId && (
+          <label className="text-xs space-y-1" style={muted}>Budget line
+            <BudgetLinePick productionId={Number(productionId)} value={budgetLineId} onChange={setBudgetLineId} />
+          </label>
+        )}
       </div>
       <div className="space-y-2">
         {lines.map((l, i) => (
@@ -307,5 +324,23 @@ function NewPo({ meta, onCancel, onMade }: { meta: Meta; onCancel: () => void; o
         <button onClick={onCancel} className="text-sm" style={muted}>Cancel</button>
       </div>
     </section>
+  );
+}
+
+// A show's budget lines (14 Dec 2026): approved, the PO is a committed cost on the one picked, and bills
+// against it go to Sage on that line's nominal code
+function BudgetLinePick({ productionId, value, onChange }: { productionId: number; value: string; onChange: (v: string) => void }) {
+  const [got, setGot] = useState<{ pid: number; lines: { id: number; label: string; nominal: string | null }[] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/finance/purchase-orders?budgetLines=${productionId}`).then(r => (r.ok ? r.json() : null)).then(j => { if (live) setGot({ pid: productionId, lines: j?.budgetLines ?? [] }); }).catch(() => { if (live) setGot({ pid: productionId, lines: [] }); });
+    return () => { live = false; };
+  }, [productionId]);
+  const lines = got?.pid === productionId ? got.lines : null;
+  return (
+    <select aria-label="Budget line" value={value} onChange={e => onChange(e.target.value)} disabled={!lines} className={inp} style={inpStyle}>
+      <option value="">{!lines ? "Loading…" : lines.length ? "Not against a budget line" : "This show has no budget lines yet"}</option>
+      {(lines ?? []).map(l => <option key={l.id} value={l.id}>{l.label}{l.nominal ? ` (${l.nominal})` : ""}</option>)}
+    </select>
   );
 }

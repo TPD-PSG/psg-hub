@@ -6,6 +6,7 @@ import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { Book } from "@/lib/nominalCore";
+import { billNominal } from "@/lib/poBudgetCore";
 import { SAGE_DEFAULTS, writeOffRow, adjustmentRows, expenseRow, bankLineRow, goodAccountRef, invoiceRows, paymentRow, reversalRows, sageCsv, sageAccountsCsv, sameName, suggestAccountRef, type SageAccount, type SageRow, type SageSettings } from "@/lib/sageCore";
 
 const KEYS: Record<keyof SageSettings, string> = {
@@ -37,13 +38,13 @@ export type Held = { kind: "invoice" | "payment" | "expense"; id: number; type: 
 
 const INV_SELECT = {
   id: true, type: true, kind: true, party: true, number: true, reference: true, description: true, issueDate: true, createdAt: true, netAmount: true, vatAmount: true,
-  clientId: true, supplierId: true, sageExportId: true, entityId: true,
+  clientId: true, supplierId: true, sageExportId: true, entityId: true, purchaseOrderId: true,
   client: { select: { accountRef: true, twsAccountRef: true } }, supplier: { select: { accountRef: true, defaultNominal: true, twsAccountRef: true, twsDefaultNominal: true } },
   lines: { select: { quantity: true, unitPrice: true, vatRate: true, nominalCode: true } }, nominalCode: true,
 } as const;
 
 type InvRow = { id: number; type: string; kind: string; party: string; number: string | null; reference: string | null; description: string | null; issueDate: Date | null; createdAt: Date; netAmount: number; vatAmount: number;
-  clientId: number | null; supplierId: number | null; entityId: number | null;
+  clientId: number | null; supplierId: number | null; entityId: number | null; purchaseOrderId: number | null;
   client: { accountRef: string | null; twsAccountRef: string | null } | null; supplier: { accountRef: string | null; defaultNominal: string | null; twsAccountRef: string | null; twsDefaultNominal: string | null } | null;
   lines: { quantity: number; unitPrice: number; vatRate: number; nominalCode: string | null }[]; nominalCode: string | null };
 type Party = { accountRef: string | null; twsAccountRef?: string | null } | null;
@@ -61,10 +62,17 @@ const whyNot = (i: { type: string; clientId: number | null; supplierId: number |
   if (!goodAccountRef(ref)) return `the ${who}'s Sage code "${ref}" is longer than Sage's 8 characters`;
   return null;
 };
-const rowsOf = (i: InvRow, s: SageSettings, book: Book = "psg"): SageRow[] => invoiceRows({
+/** POs against budget lines (14 Dec 2026): each PO's budget line nominal code, for the bills against it. */
+async function poNominals(invs: { purchaseOrderId: number | null }[]) {
+  const ids = [...new Set(invs.map(i => i.purchaseOrderId).filter((x): x is number => x != null))];
+  if (!ids.length) return new Map<number, string>();
+  const pos = await prisma.purchaseOrder.findMany({ where: { id: { in: ids }, budgetLine: { nominalCode: { not: null } } }, select: { id: true, budgetLine: { select: { nominalCode: true } } } });
+  return new Map(pos.filter(p => p.budgetLine?.nominalCode).map(p => [p.id, p.budgetLine!.nominalCode!]));
+}
+const rowsOf = (i: InvRow, s: SageSettings, book: Book = "psg", poNom: Map<number, string> = new Map()): SageRow[] => invoiceRows({
   type: i.type as "sales" | "purchase", kind: i.kind, account: accountOf(i, book)!, date: i.issueDate ?? i.createdAt, reference: refOf(i),
   details: i.description || i.party, net: i.netAmount, vat: i.vatAmount, lines: i.type === "sales" || i.lines.some(l => l.nominalCode) ? i.lines : undefined,
-  nominal: i.nominalCode || (i.type === "purchase" ? (book === "tws" ? i.supplier?.twsDefaultNominal : i.supplier?.defaultNominal) : null),
+  nominal: i.type === "purchase" ? billNominal(i.nominalCode, i.purchaseOrderId != null ? poNom.get(i.purchaseOrderId) : null, book === "tws" ? i.supplier?.twsDefaultNominal : i.supplier?.defaultNominal) : i.nominalCode,
 }, s).map(r => ({ ...r, extra: i.type === "purchase" ? `HUB${i.id}` : "" }));
 
 /** An invoice's Sage entries as it stands now, or why it can't have any (13 Dec 2026). */
@@ -73,7 +81,7 @@ export async function invoiceSageRows(id: number): Promise<{ rows: SageRow[]; re
   if (!i) return null;
   const book: Book = i.entityId && (await twsBookIds()).includes(i.entityId) ? "tws" : "psg";
   const why = whyNot(i, book);
-  return why ? { why, reference: refOf(i), party: i.party } : { rows: rowsOf(i, await sageSettings(book), book), reference: refOf(i), party: i.party };
+  return why ? { why, reference: refOf(i), party: i.party } : { rows: rowsOf(i, await sageSettings(book), book, await poNominals([i])), reference: refOf(i), party: i.party };
 }
 
 /**
@@ -193,6 +201,7 @@ export async function pending(book: Book = "psg") {
   }
 
   const rows: SageRow[] = [], held: Held[] = [];
+  const poNom = await poNominals(invs);
   const invIds: number[] = [], payIds: number[] = [];
   const going = new Set<number>();
 
@@ -200,7 +209,7 @@ export async function pending(book: Book = "psg") {
     const why = planWhy(i) ?? whyNot(i, book);
     const gross = Math.round((i.netAmount + i.vatAmount) * 100) / 100;
     if (why) { held.push({ kind: "invoice", id: i.id, type: i.type as "sales" | "purchase", party: i.party, partyId: i.type === "sales" ? i.clientId : i.supplierId, reference: refOf(i), amount: gross, why }); continue; }
-    rows.push(...rowsOf(i, s, book));
+    rows.push(...rowsOf(i, s, book, poNom));
     invIds.push(i.id); going.add(i.id);
     const n = fresh.find(f => `${f.type}:${f.id}` === keyOfParty(i));
     if (n) n.invoices++;

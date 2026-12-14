@@ -7,6 +7,7 @@ import { spaceLogoUrl } from "@/lib/entities";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { checkBudgetLine } from "@/lib/poBudget";
 import { canApprovePOs, createPurchaseOrder, poLines, poTotal, twsEntityIds, PO_STATUS } from "@/lib/purchaseOrders";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,12 @@ export async function GET(req: NextRequest) {
   const u = await me();
   if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (u.role !== "admin" && u.role !== "member") return NextResponse.json({ error: "PSG staff only" }, { status: 403 });
+  // A show's budget lines, to pick the one a PO is against (14 Dec 2026)
+  const blFor = Number(req.nextUrl.searchParams.get("budgetLines") || 0);
+  if (blFor) {
+    const lines = await prisma.budgetLine.findMany({ where: { productionId: blFor }, orderBy: [{ department: "asc" }, { id: "asc" }], select: { id: true, department: true, description: true, nominalCode: true } });
+    return NextResponse.json({ budgetLines: lines.map(l => ({ id: l.id, label: `${l.department}: ${l.description}`, nominal: l.nominalCode })) });
+  }
   const side = req.nextUrl.searchParams.get("side") === "tws" ? "tws" : "psg";
   const tws = await twsEntityIds();
   const sideWhere = side === "tws" ? { entityId: { in: tws } } : { OR: [{ entityId: null }, { entityId: { notIn: tws } }] };
@@ -35,6 +42,7 @@ export async function GET(req: NextRequest) {
       id: true, number: true, status: true, notes: true, sentBackNote: true, cancelledByHandAt: true, crewId: true, createdAt: true, approvedAt: true, orderedAt: true, deliveredAt: true, supplierName: true, crewPlanId: true,
       supplier: { select: { name: true, email: true, phone: true } }, entity: { select: { name: true, shortName: true, slug: true, color: true, logoMime: true, updatedAt: true } }, raisedBy: { select: { id: true, name: true } }, approvedBy: { select: { name: true } },
       job: { select: { id: true, number: true, title: true } }, production: { select: { id: true, name: true } },
+      budgetLine: { select: { id: true, department: true, description: true, nominalCode: true } },
       lines: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unit: true, unitCost: true } },
     },
   });
@@ -57,6 +65,7 @@ export async function GET(req: NextRequest) {
       company: r.entity ? r.entity.shortName ?? r.entity.name : null,
       for: plan ? { kind: "crew", label: `Crew booking: ${plan.name}`, href: `/crew/bookings/${plan.id}` } : r.production ? { kind: "show", label: r.production.name, href: `/productions/${r.production.id}` } : r.job ? { kind: "job", label: `${r.job.number} ${r.job.title}`, href: null } : null,
       crewCancelled: !!(plan && r.status === "cancelled" && r.cancelledByHandAt && r.crewId),
+      productionId: r.production?.id ?? null, budgetLine: r.budgetLine ? { id: r.budgetLine.id, label: `${r.budgetLine.department}: ${r.budgetLine.description}`, nominal: r.budgetLine.nominalCode } : null,
       total, invoiced, left: r2(total - invoiced), bills, lines: r.lines, notes: r.notes, sentBack: r.status === "draft" ? r.sentBackNote : null,
       raisedBy: r.raisedBy?.name ?? null, mine: r.raisedBy?.id === u.id, approvedBy: r.approvedBy?.name ?? null,
       createdAt: r.createdAt.toISOString(), approvedAt: r.approvedAt?.toISOString() ?? null,
@@ -98,8 +107,11 @@ export async function POST(req: NextRequest) {
   if (b.submit && !supplierId && !supplierName) return NextResponse.json({ error: "Who is it from? Pick or type the supplier" }, { status: 400 });
   const productionId = b.productionId ? Number(b.productionId) : null;
   if (productionId && !(await prisma.production.count({ where: { id: productionId } }))) return NextResponse.json({ error: "Unknown show" }, { status: 400 });
+  const budgetLineId = b.budgetLineId ? Number(b.budgetLineId) : null;
+  const lineWhy = await checkBudgetLine(budgetLineId, productionId);
+  if (lineWhy) return NextResponse.json({ error: lineWhy }, { status: 400 });
   const po = await createPurchaseOrder({
-    entityId, userId: u.id, jobId: null, productionId, supplierId, supplierName, submit: !!b.submit, lines: l.lines,
+    entityId, userId: u.id, jobId: null, productionId, budgetLineId, supplierId, supplierName, submit: !!b.submit, lines: l.lines,
     notes: typeof b.notes === "string" && b.notes.trim() ? b.notes.trim().slice(0, 1000) : null,
   });
   return NextResponse.json(po, { status: 201 });

@@ -102,7 +102,7 @@ export const PO_INCLUDE = {
  * approval limit, otherwise waiting for approval). Lines must already be checked (poLines).
  */
 export async function createPurchaseOrder(o: {
-  entityId: number | null; userId: number; jobId: number | null; productionId?: number | null; supplierId: number | null; supplierName: string | null; notes: string | null; submit: boolean;
+  entityId: number | null; userId: number; jobId: number | null; productionId?: number | null; budgetLineId?: number | null; supplierId: number | null; supplierName: string | null; notes: string | null; submit: boolean;
   lines: { description: string; quantity: number; unit: string | null; unitCost: number; stockItemId: number | null; sortOrder: number }[];
 }) {
   const { newNumber, retryOnNumberClash } = await import("@/lib/quoteData");
@@ -110,13 +110,14 @@ export async function createPurchaseOrder(o: {
   const status = !o.submit ? "draft" : await submitStatus(o.entityId, total);
   const po = await retryOnNumberClash(async () => prisma.purchaseOrder.create({
     data: {
-      number: await newNumber("PO"), entityId: o.entityId, jobId: o.jobId, productionId: o.productionId ?? null, supplierId: o.supplierId, supplierName: o.supplierName, status,
+      number: await newNumber("PO"), entityId: o.entityId, jobId: o.jobId, productionId: o.productionId ?? null, budgetLineId: o.budgetLineId ?? null, supplierId: o.supplierId, supplierName: o.supplierName, status,
       notes: o.notes, raisedById: o.userId, approvedAt: status === "approved" ? new Date() : null,
       lines: { create: o.lines },
     },
     include: PO_INCLUDE,
   }));
   if (status === "awaiting_approval") await tellFinanceOfPo(po.id).catch(e => console.error("[PO] tell Finance", e instanceof Error ? e.message : e));
+  if (po.budgetLineId) await (await import("@/lib/poBudget")).syncPoBudget(po.id);
   return { ...po, total };
 }
 

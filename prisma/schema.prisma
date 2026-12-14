@@ -435,6 +435,7 @@ model BudgetLine {
   expenses         Expense[]
   variationItems   BudgetVariationItem[]
   haulageMovements HaulageMovement[]
+  purchaseOrders   PurchaseOrder[] // POs raised against it (14 Dec 2026)
 }
 
 model BudgetVariation {
@@ -1703,6 +1704,7 @@ model Expense {
   rechargeInvoice   CompanyInvoice? @relation("ExpenseRecharge", fields: [rechargeInvoiceId], references: [id], onDelete: SetNull)
 
   documents SpendDocument[]
+  purchaseOrder PurchaseOrder? @relation("POExpense") // the PO this spend row stands for (14 Dec 2026)
 
   @@index([rechargeInvoiceId])
 }
@@ -3639,6 +3641,12 @@ model PurchaseOrder {
   production      Production?         @relation(fields: [productionId], references: [id], onDelete: SetNull)
   sentBackNote    String? // why Finance sent it back (shown to whoever raised it)
   cancelledByHandAt DateTime? // a freelancer crew PO cancelled by hand (11 Dec 2026): the booking leaves it cancelled until it's sent for a PO again
+  // Against a budget line (14 Dec 2026): approved, it's a committed cost on that line (its spend row,
+  // kept in step); bills against it go to Sage on the line's nominal code
+  budgetLineId      Int?
+  budgetLine        BudgetLine?       @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
+  budgetExpenseId   Int?              @unique
+  budgetExpense     Expense?          @relation("POExpense", fields: [budgetExpenseId], references: [id], onDelete: SetNull)
 
   @@unique([crewPlanId, crewId])
   @@index([jobId])

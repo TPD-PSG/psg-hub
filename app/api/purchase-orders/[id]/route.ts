@@ -8,9 +8,11 @@ import { prisma } from "@/lib/prisma";
 import { requirePoUser, PO_INCLUDE, poLines, poTotal, submitStatus, tellFinanceOfPo, isTwsEntity } from "@/lib/purchaseOrders";
 import { notify } from "@/lib/clientPortal";
 import { canSeeCompanyRecord } from "@/lib/spaces";
+import { checkBudgetLine, syncPoBudget } from "@/lib/poBudget";
 
 const load = (id: number) => prisma.purchaseOrder.findUnique({ where: { id }, include: PO_INCLUDE });
-const done = async (id: number) => { const po = await load(id); return NextResponse.json({ ...po, total: poTotal(po!.lines) }); };
+// Every change ends here, so the PO's committed cost on its budget line keeps in step (14 Dec 2026)
+const done = async (id: number) => { await syncPoBudget(id); const po = await load(id); return NextResponse.json({ ...po, total: poTotal(po!.lines) }); };
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,7 +27,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const now = new Date();
   // Someone else's PO (13 Dec 2026, round 5 audit): only whoever raised it, the job's or booking's PM,
   // Finance or an admin edits, sends, cancels or brings it back (anyone in the space can still mark it ordered or delivered)
-  if (["edit", "submit", "cancel", "reopen"].includes(action) && !(await ownsPo(po, u))) return bad("It's someone else's PO: ask them, or Finance", 403);
+  if (["edit", "submit", "cancel", "reopen", "budget_line"].includes(action) && !(await ownsPo(po, u))) return bad("It's someone else's PO: ask them, or Finance", 403);
 
   if (action === "edit") {
     if (po.status !== "draft") return bad("Only a draft can be edited");
@@ -45,6 +47,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
     if ("notes" in body) data.notes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : null;
     await prisma.purchaseOrder.update({ where: { id }, data });
+    return done(id);
+  }
+  // The budget line it's against (14 Dec 2026): any time before it's cancelled
+  if (action === "budget_line") {
+    if (po.status === "cancelled") return bad("This PO is cancelled");
+    const budgetLineId = body.budgetLineId ? Number(body.budgetLineId) : null;
+    const why = await checkBudgetLine(budgetLineId, po.productionId);
+    if (why) return bad(why);
+    await prisma.purchaseOrder.update({ where: { id }, data: { budgetLineId } });
     return done(id);
   }
   if (action === "submit") {

@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-map-areas-edit",
+  "shippedAt": "2026-12-18T09:00:00Z",
+  "area": "hub",
+  "title": "Storage map: add, change and remove areas",
+  "summary": "On the Storage site map, Arrange the map now has buttons to add a building, a yard or road area, a planned area or a fence. Click any area to change its kind or remove it (its ground plan picture goes with it). Spaces on it stay where they are."
+ },
+ {
   "key": "audit-log",
   "shippedAt": "2026-12-18T08:00:00Z",
   "area": "hub",

@@ -126,6 +126,23 @@ export default function StorageView({ initial }: { initial: StorageData }) {
     const json = await send("/api/storage/areas", "PUT", { areas: next });
     if (json?.areas) setAreas(json.areas);
   }
+  // Map areas (14 Dec 2026): add, change kind or remove the building, yard, road, parking, fence and planned areas
+  async function addArea(kind: MapArea["kind"]) {
+    if (areas.length >= 30) { await alertDialog("Thirty areas at most. Remove one first."); return; }
+    let n = 1; while (areas.some(x => x.id === `area-${n}`)) n++;
+    const id = `area-${n}`;
+    const a: MapArea = { id, kind, label: AREA_KIND_LABEL[kind], x: 20, y: 20, w: kind === "fence" ? 200 : 160, h: kind === "fence" ? 2 : 100 };
+    await saveAreas([...areas, a]);
+    setAreaSel(id); setSelId(null);
+  }
+  async function removeArea(a: MapArea) {
+    const plan = plans.find(p => p.areaId === a.id);
+    if (!(await confirmDialog(`Remove ${a.label || "this area"} from the map?${plan ? " Its ground plan picture is deleted too." : ""} Spaces on it stay where they are.`, { danger: true, confirmLabel: "Remove it" }))) return;
+    if (plan && !(await send(`/api/storage/plans?areaId=${encodeURIComponent(a.id)}`, "DELETE"))) return;
+    setPlans(ps => ps.filter(p => p.areaId !== a.id));
+    await saveAreas(areas.filter(x => x.id !== a.id));
+    setAreaSel(null);
+  }
   async function addSpace(kind: string, planned: boolean) {
     setBusy(true);
     const json = await send("/api/storage/spaces", "POST", { kind, planned });
@@ -258,10 +275,11 @@ export default function StorageView({ initial }: { initial: StorageData }) {
 
         {arranging && (
           <div className="flex flex-wrap items-center gap-2 text-xs p-2 rounded" style={{ background: "rgba(201,210,240,0.08)", color: "#C9D2F0" }}>
-            <span>Drag spaces, the building and the planned area into place; click the building or yard to put a ground plan behind it. Arrow keys nudge the chosen space. Add:</span>
+            <span>Drag spaces, the building and the planned area into place; click an area to rename it, change its kind, put a ground plan behind it or remove it. Arrow keys nudge the chosen space. Add:</span>
             {KIND_LIST.map(k => <button key={k} type="button" disabled={busy} onClick={() => void addSpace(k, false)} className="px-2 py-1 rounded border" style={{ borderColor: "#C9D2F0" }}>+ {KINDS[k].label}</button>)}
             <button type="button" disabled={busy} onClick={() => void addSpace("container40", true)} className="px-2 py-1 rounded border" style={{ borderColor: "#F2C46B", color: "#F2C46B" }}>+ Planned 40ft plot</button>
             <button type="button" disabled={busy} onClick={() => void addSpace("container20", true)} className="px-2 py-1 rounded border" style={{ borderColor: "#F2C46B", color: "#F2C46B" }}>+ Planned 20ft plot</button>
+            {(Object.keys(AREA_KIND_LABEL) as MapArea["kind"][]).map(k => <button key={k} type="button" disabled={busy} onClick={() => void addArea(k)} className="px-2 py-1 rounded border" style={{ borderColor: "#AEB7E0", color: "#AEB7E0" }}>+ {AREA_KIND_LABEL[k]}</button>)}
             <button type="button" disabled={busy} onClick={() => void applySiteLayout()} className="px-2 py-1 rounded border" style={{ borderColor: "#C9D2F0" }}>Use the site layout</button>
           </div>
         )}
@@ -291,7 +309,7 @@ export default function StorageView({ initial }: { initial: StorageData }) {
           <aside className="rounded border p-4 flex flex-col gap-3" style={{ flex: "1 1 240px", minWidth: 240, background: "#070B33", borderColor: "#22307A" }} aria-live="polite">
             {arranging && areaSel ? <AreaPanel key={areaSel} area={areas.find(a => a.id === areaSel)!} plan={plans.find(p => p.areaId === areaSel) ?? null}
                 onPlan={(areaId, p) => setPlans(ps => [...ps.filter(x => x.areaId !== areaId), ...(p ? [p] : [])])}
-                onSave={a => void saveAreas(areas.map(x => (x.id === a.id ? a : x)))} />
+                onSave={a => void saveAreas(areas.map(x => (x.id === a.id ? a : x)))} onRemove={() => void removeArea(areas.find(a => a.id === areaSel)!)} />
               : sel ? <SpacePanel key={sel.id} s={sel} spaces={spaces} canEdit={canEdit} busy={busy} onSave={b => saveSpace(sel.id, b)} onRemove={() => void remove(sel)} onPick={setSelId} />
               : <span className="text-sm" style={muted}>{spaces.length ? "Click any space to see it." : "Spaces show here once they're on the map."}</span>}
           </aside>
@@ -407,8 +425,11 @@ function SpacePanel({ s, spaces, canEdit, busy, onSave, onRemove, onPick }: {
   );
 }
 
-function AreaPanel({ area, plan, onSave, onPlan }: { area: MapArea; plan: MapPlan | null; onSave: (a: MapArea) => void; onPlan: (areaId: string, p: MapPlan | null) => void }) {
+const AREA_KIND_LABEL: Record<MapArea["kind"], string> = { building: "Building", zone: "Yard or road area", planned: "Planned area", fence: "Fence or wall" };
+
+function AreaPanel({ area, plan, onSave, onPlan, onRemove }: { area: MapArea; plan: MapPlan | null; onSave: (a: MapArea) => void; onPlan: (areaId: string, p: MapPlan | null) => void; onRemove: () => void }) {
   const [label, setLabel] = useState(area.label);
+  const [kind, setKind] = useState<MapArea["kind"]>(area.kind);
   const [opacity, setOpacity] = useState(plan?.opacity ?? 0.5);
   const [busy, setBusy] = useState(false);
 
@@ -446,7 +467,12 @@ function AreaPanel({ area, plan, onSave, onPlan }: { area: MapArea; plan: MapPla
     <>
       <span className={lbl} style={muted}>Map area</span>
       <label><span className={lbl} style={muted}>Label</span><input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} style={inp} /></label>
-      <button type="button" disabled={label === area.label} onClick={() => onSave({ ...area, label })} className="px-3 py-2 rounded text-sm font-bold disabled:opacity-40" style={{ backgroundColor: "#C9D2F0", color: "#000C3B" }}>Save label</button>
+      <label><span className={lbl} style={muted}>Kind</span>
+        <select value={kind} onChange={e => setKind(e.target.value as MapArea["kind"])} style={inp}>
+          {(Object.keys(AREA_KIND_LABEL) as MapArea["kind"][]).map(k => <option key={k} value={k} style={{ color: "#000" }}>{AREA_KIND_LABEL[k]}</option>)}
+        </select>
+      </label>
+      <button type="button" disabled={label === area.label && kind === area.kind} onClick={() => onSave({ ...area, label, kind, ...(kind === "fence" && area.kind !== "fence" ? { h: 2 } : kind !== "fence" && area.kind === "fence" ? { h: Math.max(area.h, 40) } : {}) })} className="px-3 py-2 rounded text-sm font-bold disabled:opacity-40" style={{ backgroundColor: "#C9D2F0", color: "#000C3B" }}>Save</button>
       <span className="text-xs" style={muted}>Drag the area to move it; drag the white square at its corner to change its size.</span>
       {area.kind !== "fence" && (
         <div className="flex flex-col gap-2 pt-3 mt-1" style={{ borderTop: "1px solid #22307A" }}>
@@ -466,6 +492,7 @@ function AreaPanel({ area, plan, onSave, onPlan }: { area: MapArea; plan: MapPla
           </>)}
         </div>
       )}
+      <button type="button" onClick={onRemove} className="px-3 py-2 rounded text-sm font-bold mt-2" style={{ border: "1px solid #F49AA8", color: "#F49AA8" }}>Remove this area</button>
     </>
   );
 }

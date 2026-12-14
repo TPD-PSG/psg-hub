@@ -1,5 +1,13 @@
 [
  {
+  "key": "show-home-card",
+  "shippedAt": "2026-12-18T20:00:00Z",
+  "area": "hub",
+  "link": "/productions",
+  "title": "A home card on every show",
+  "summary": "A show's Overview now opens with a card showing its status (planning, pencil or confirmed, announced or not), its next key date with a countdown, and a button to open the show's OneDrive folder."
+ },
+ {
   "key": "venue-logo-getin-notes",
   "shippedAt": "2026-12-18T19:50:00Z",
   "area": "hub",

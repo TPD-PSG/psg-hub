@@ -7,6 +7,7 @@ import { requireProductionAccess } from "@/lib/access";
 import { buildBudgetReport } from "@/lib/budgetReport";
 import { buildDigest } from "@/lib/showDigestCore";
 import { onAnyDay } from "@/lib/crewRun";
+import { nextKeyDate } from "@/lib/showHomeCore";
 
 export const dynamic = "force-dynamic";
 const DAY = 86_400_000;
@@ -21,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const weekEnd = new Date(start.getTime() + 7 * DAY);
   const weekAgo = new Date(start.getTime() - 6 * DAY);
 
-  const p = await prisma.production.findUnique({ where: { id: pid }, select: { id: true, isTour: true, advancingStatus: true, venue: true, venueRef: { select: { name: true, city: true } } } });
+  const p = await prisma.production.findUnique({ where: { id: pid }, select: { id: true, isTour: true, advancingStatus: true, status: true, announcementStatus: true, internalStatus: true, sharepointUrl: true, keyDates: { select: { type: true, label: true, startDate: true, endDate: true } }, venue: true, venueRef: { select: { name: true, city: true } } } });
   if (!p) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const [stops, events, crew, tasks, reports, budget] = await Promise.all([
@@ -54,6 +55,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   ].sort((a, b) => (a.at < b.at ? -1 : 1));
 
   return NextResponse.json({
+    // The show home card (14 Dec 2026): status, the next key date and the show's OneDrive folder
+    home: { status: p.status, announcementStatus: p.announcementStatus, internalStatus: p.internalStatus, folderUrl: p.sharepointUrl?.startsWith("https://") ? p.sharepointUrl : null, nextKeyDate: see("schedule") ? nextKeyDate(p.keyDates, now) : null },
     now: p.isTour ? (nowStop ? { venue: place(nowStop.venue), stop: nowStop.stopNumber, of: stops.length } : null) : { venue: p.venueRef ? place(p.venueRef) : p.venue, stop: null, of: null },
     next: p.isTour && nextStop ? { venue: place(nextStop.venue), getIn: (nextStop.loadInDate ?? nextStop.startDate)!.toISOString(), stop: nextStop.stopNumber } : null,
     budget: budgetTile,

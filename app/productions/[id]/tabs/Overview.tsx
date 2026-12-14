@@ -6,8 +6,11 @@
 // its section. Built from the shared components; sections hidden for the person are left out.
 import { useEffect, useState } from "react";
 import { Chip, EmptyState, ListRow, Panel, StatTile } from "@/components/nl";
+import { countdown, type NextKeyDate } from "@/lib/showHomeCore";
+import { ANN_LABELS, STATUS_LABELS } from "@/lib/productionStatus";
 
 type Overview = {
+  home?: { status: string; announcementStatus: string; internalStatus: string; folderUrl: string | null; nextKeyDate: NextKeyDate | null };
   now: { venue: string | null; stop: number | null; of: number | null } | null;
   next: { venue: string; getIn: string; stop: number } | null;
   budget: { total: number; net: number; pctSpent: number | null; overspends: number } | null;
@@ -42,6 +45,7 @@ export default function OverviewTab({ prodId, color, isTour }: { prodId: number;
 
   return (
     <div className="nl-page flex flex-col gap-4">
+      {o.home && <HomeCard h={o.home} color={color} schedule={sec("schedule")} />}
       {/* Four tiles */}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <StatTile label="Now" value={o.now?.venue ?? "Not on"} line={o.now?.stop ? `Stop ${o.now.stop} of ${o.now.of}` : isTour ? "Between stops" : "The show's venue"} href={isTour ? sec("tour") : undefined} />
@@ -104,5 +108,28 @@ export default function OverviewTab({ prodId, color, isTour }: { prodId: number;
         )}
       </div>
     </div>
+  );
+}
+
+/** The show home card (14 Dec 2026): where the show stands, what's next and its folder, at a glance. */
+function HomeCard({ h, color, schedule }: { h: NonNullable<Overview["home"]>; color: string | null; schedule: string }) {
+  const k = h.nextKeyDate;
+  const when = k ? `${day(k.start)}${k.end && day(k.end) !== day(k.start) ? ` to ${day(k.end)}` : ""}` : null;
+  return (
+    <section className="nl-panel p-4 flex flex-wrap items-center gap-x-6 gap-y-3" aria-label="Show home" style={{ borderLeft: `4px solid ${color ?? "var(--nl-accent)"}` }}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Chip tone={h.status === "in-production" ? "good" : h.status === "closed" ? undefined : "warn"}>{STATUS_LABELS[h.status] ?? h.status}</Chip>
+        <Chip tone={h.internalStatus === "confirmed" ? "good" : "warn"}>{h.internalStatus === "confirmed" ? "Confirmed" : "Pencil"}</Chip>
+        <Chip>{ANN_LABELS[h.announcementStatus] ?? h.announcementStatus}</Chip>
+      </div>
+      <a href={schedule} className="flex-1 min-w-[12rem] no-underline" style={{ color: "inherit" }}>
+        <div className="text-xs uppercase tracking-widest" style={{ color: "var(--nl-text-muted)" }}>Next key date</div>
+        {k ? <div className="text-sm"><span className="font-semibold">{k.label}</span> · {when} · <span className="font-semibold" style={{ color: "var(--nl-accent)" }}>{countdown(k)}</span></div>
+          : <div className="text-sm" style={{ color: "var(--nl-text-muted)" }}>None coming up. Add key dates in Schedule.</div>}
+      </a>
+      {h.folderUrl
+        ? <a href={h.folderUrl} target="_blank" rel="noopener noreferrer" className="nl-btn nl-btn-outline text-sm">Open the show folder ↗</a>
+        : <span className="text-xs" style={{ color: "var(--nl-text-muted)" }}>No OneDrive folder yet: add it with Edit.</span>}
+    </section>
   );
 }

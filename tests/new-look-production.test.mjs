@@ -1,16 +1,16 @@
 import { run } from "./lib.mjs";
 
-// New look stage 5 checks (build brief): all 16 current sections open from the grouped menu;
+// New look stage 5 checks (build brief): all 17 current sections (Rider added 14 Dec 2026) open from the grouped menu;
 // ?section= links still land on the right section; a production opens on its Overview in the new
 // look (and still on Schedule in the old); the Overview leaves out sections hidden for the person.
-const SECTIONS = ["schedule", "tour", "advancing", "callsheets", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links", "hs", "reports", "tasks", "notes", "meetings"];
+const SECTIONS = ["schedule", "tour", "advancing", "callsheets", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links", "hs", "reports", "tasks", "notes", "meetings", "rider"];
 
 export default () => run("new-look-production", async ({ db, users, login, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [free, , , admin] = users;
   const nav = await import("../lib/newLookNav.ts");
   const keys = nav.PRODUCTION_GROUPS.flatMap(g => g.sections.map(s => s.key));
-  ok(SECTIONS.every(s => keys.includes(s)) && keys.includes("overview") && keys.length === 17, "the grouped menu holds all 16 sections, plus Overview");
+  ok(SECTIONS.every(s => keys.includes(s)) && keys.includes("overview") && keys.length === 18, "the grouped menu holds all 17 sections, plus Overview");
   ok(nav.PRODUCTION_GROUPS.map(g => g.label).join() === "Plan,People,Money,Logistics,Records,Work", "grouped as the brief: Plan, People, Money, Logistics, Records, Work");
   try {
     await db.user.update({ where: { id: admin.id }, data: { preferences: JSON.stringify({ newLook: true }) } });

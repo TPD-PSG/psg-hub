@@ -3,7 +3,7 @@
 // Admin › TV screens (14 Dec 2026): set up a wall screen, pick its pages and hours, copy its secret link
 // to open on the TV, and switch the link off or swap it for a new one.
 import { useCallback, useEffect, useState } from "react";
-import { PLACES, TV_PAGES } from "@/lib/tvScreenCore";
+import { isOffice, PLACES, TV_PAGES } from "@/lib/tvScreenCore";
 
 const card = "rounded-xl border p-4";
 const cardStyle = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
@@ -103,7 +103,7 @@ export default function TvScreensAdmin() {
         <label className="text-sm flex flex-col gap-1"><span style={muted}>Name</span>
           <input className={inp} style={inpStyle} value={draft.name} maxLength={80} placeholder="e.g. Workshop floor" onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
         <label className="text-sm flex flex-col gap-1"><span style={muted}>Where it is</span>
-          <select className={inp} style={inpStyle} value={draft.place} onChange={e => setDraft({ ...draft, place: e.target.value, showMoney: e.target.value === "office" ? draft.showMoney : false })}>
+          <select className={inp} style={inpStyle} value={draft.place} onChange={e => setDraft({ ...draft, place: e.target.value, showMoney: isOffice(e.target.value) ? draft.showMoney : false })}>
             {PLACES.map(p => <option key={p.key} value={p.key} style={{ color: "#000" }}>{p.label}</option>)}
           </select></label>
         <label className="text-sm flex flex-col gap-1"><span style={muted}>Look (colours and logo)</span>
@@ -127,12 +127,12 @@ export default function TvScreensAdmin() {
           {[...draft.pages.map(k => TV_PAGES.find(p => p.key === k)!).filter(Boolean), ...TV_PAGES.filter(p => !draft.pages.includes(p.key))].map(p => {
             const on = draft.pages.includes(p.key);
             const office = "officeOnly" in p && p.officeOnly;
-            const blocked = office && draft.place !== "office";
+            const blocked = office && !isOffice(draft.place);
             return (
               <div key={p.key} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={on} disabled={blocked} onChange={() => togglePage(p.key)} id={`tv-page-${p.key}`} />
                 <label htmlFor={`tv-page-${p.key}`} className="text-white">{p.label}</label>
-                <span style={muted}>· {p.note}{!p.ready && " (coming soon)"}{blocked && " (not away from the office)"}</span>
+                <span style={muted}>· {p.note}{!p.ready && " (coming soon)"}{blocked && " (PSG offices only)"}</span>
                 {on && <span className="ml-auto flex gap-1">
                   <button type="button" className="px-2 rounded border" style={btnStyle} onClick={() => movePage(p.key, -1)} aria-label={`Move ${p.label} up`}>↑</button>
                   <button type="button" className="px-2 rounded border" style={btnStyle} onClick={() => movePage(p.key, 1)} aria-label={`Move ${p.label} down`}>↓</button>
@@ -144,10 +144,10 @@ export default function TvScreensAdmin() {
         <p className="text-xs mt-2" style={muted}>Pages marked coming soon can be ticked now; they&apos;ll show on the screen once they&apos;re built.</p>
       </div>
 
-      {draft.place === "office" && (
+      {isOffice(draft.place) && (
         <label className="mt-4 flex items-start gap-2 text-sm">
           <input type="checkbox" checked={draft.showMoney} onChange={e => setDraft({ ...draft, showMoney: e.target.checked })} className="mt-0.5" />
-          <span className="text-white">Allow money on this screen<span className="block" style={muted}>Budgets and invoices. Only the PSG office screen can show money; visitors may see it.</span></span>
+          <span className="text-white">Allow money on this screen<span className="block" style={muted}>Budgets and invoices. Only PSG London and PSG Stoke office screens can show money; visitors may see it.</span></span>
         </label>
       )}
 
@@ -173,7 +173,7 @@ export default function TvScreensAdmin() {
   return (
     <div className="max-w-4xl">
       <h1 className="text-xl font-semibold text-white mb-1">TV screens</h1>
-      <p className="text-sm mb-4" style={muted}>Wall screens in the office, The Workshop Stoke, the yard and Unit 2. Set one up, then open its link in the TV&apos;s web browser and leave it there. The link is the screen&apos;s key, so don&apos;t share it; give the screen a new link if it gets out.</p>
+      <p className="text-sm mb-4" style={muted}>Wall screens at PSG London, PSG Stoke, The Workshop Stoke, the yard and Unit 2. Set one up, then open its link in the TV&apos;s web browser and leave it there. The link is the screen&apos;s key, so don&apos;t share it; give the screen a new link if it gets out.</p>
 
       {error && <p className="text-sm mb-3" style={{ color: "#f28b82" }}>{error}</p>}
       {editing === null && <button type="button" onClick={() => start()} className={`${btn} mb-4`} style={btnStyle}>+ Set up a screen</button>}

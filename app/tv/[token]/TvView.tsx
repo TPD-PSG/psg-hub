@@ -4,7 +4,7 @@
 // the screen's pages one after another, fresh data every five minutes and a full reload each night.
 // Out of hours it dims to the clock and logo.
 import { useEffect, useMemo, useState } from "react";
-import { isNight, TV_PAGES } from "@/lib/tvScreenCore";
+import { isNight, TV_PAGES, type TvLine, type TvMark } from "@/lib/tvScreenCore";
 import type { ScreenFeed } from "@/lib/tvScreen";
 
 const REFRESH_MS = 5 * 60e3;
@@ -106,6 +106,8 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
 
       <main style={{ flex: 1, minHeight: 0, padding: "4vh 3vw" }}>
         {page === "welcome" && <Welcome feed={feed} now={now} />}
+        {page === "today" && <Today data={feed.data.today} />}
+        {page === "crew" && <Crew data={feed.data.crew} />}
       </main>
 
       {/* Bottom strip: which page of how many, when it last updated, any lost connection */}
@@ -134,6 +136,102 @@ function Welcome({ feed, now }: { feed: ScreenFeed; now: Date }) {
       <div style={{ fontSize: "7vh", fontWeight: 700 }}>{hello}</div>
       <div style={{ fontSize: "20vh", fontWeight: 200, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{time(now)}</div>
       <div style={{ fontSize: "4vh", color: "rgba(255,255,255,0.75)" }}>{longDate(now)}</div>
+    </div>
+  );
+}
+
+const MARK: Record<TvMark, { bg: string; ink: string }> = {
+  in: { bg: "#1f7a4d", ink: "#e6f7ee" },
+  out: { bg: "#b4690e", ink: "#fff4e0" },
+  show: { bg: "#2f5fb3", ink: "#e9f0ff" },
+  date: { bg: "rgba(255,255,255,0.14)", ink: "#fff" },
+};
+const panel: React.CSSProperties = { background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "1.4vh", padding: "2.4vh 1.6vw", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" };
+const quiet: React.CSSProperties = { color: "rgba(255,255,255,0.55)" };
+
+function Empty({ text }: { text: string }) {
+  return <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "4vh", ...quiet }}>{text}</div>;
+}
+
+/** Up to `max` items, then "and N more". */
+function Capped<T>({ items, max, render, size }: { items: T[]; max: number; render: (t: T, i: number) => React.ReactNode; size: string }) {
+  return <>{items.slice(0, max).map(render)}{items.length > max && <div style={{ fontSize: size, marginTop: "1vh", ...quiet }}>and {items.length - max} more</div>}</>;
+}
+
+function Line({ l, big }: { l: TvLine; big: boolean }) {
+  const m = MARK[l.mark];
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "1vw", padding: big ? "1.3vh 0" : "0.7vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)", opacity: l.pencil ? 0.65 : 1 }}>
+      <span style={{ width: "0.5vh", alignSelf: "stretch", borderRadius: 4, background: l.color || "rgba(255,255,255,0.3)", flexShrink: 0 }} />
+      <span style={{ flexShrink: 0, fontSize: big ? "2.2vh" : "1.7vh", fontWeight: 700, padding: "0.4vh 0.8vw", borderRadius: 999, background: m.bg, color: m.ink, whiteSpace: "nowrap" }}>{l.what}</span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: big ? "3.2vh" : "2.3vh", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.show}{l.pencil && <span style={{ fontWeight: 400, ...quiet }}> · pencil</span>}</span>
+        {(l.venue || l.dayOf) && <span style={{ display: "block", fontSize: big ? "2.2vh" : "1.7vh", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...quiet }}>{[l.venue, l.dayOf].filter(Boolean).join(" · ")}</span>}
+      </span>
+    </div>
+  );
+}
+
+function Today({ data }: { data: ScreenFeed["data"]["today"] }) {
+  if (!data) return <Empty text="Today's shows didn't load. Trying again shortly." />;
+  const [today, ...rest] = data.days;
+  const summary = [data.ins && `${data.ins} get-in${data.ins > 1 ? "s" : ""}`, data.outs && `${data.outs} get-out${data.outs > 1 ? "s" : ""}`].filter(Boolean).join(" · ");
+  return (
+    <div style={{ height: "100%", display: "grid", gridTemplateColumns: "1.15fr 1fr", gap: "2vw" }}>
+      <section style={panel}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: "1vw", marginBottom: "1.2vh" }}>
+          <h2 style={{ fontSize: "4.4vh", fontWeight: 800, margin: 0 }}>Today</h2>
+          {summary && <span style={{ fontSize: "2.6vh", ...quiet }}>{summary}</span>}
+        </div>
+        {today.lines.length ? <Capped items={today.lines} max={7} size="2.4vh" render={(l, i) => <Line key={i} l={l} big />} /> : <Empty text="Nothing on the schedule today" />}
+      </section>
+      <section style={panel}>
+        <h2 style={{ fontSize: "3.2vh", fontWeight: 800, margin: "0 0 1vh" }}>This week</h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: "1.2vh", minHeight: 0, overflow: "hidden" }}>
+          {rest.filter(d => d.lines.length).length === 0 && <div style={{ fontSize: "2.6vh", ...quiet }}>Nothing else this week</div>}
+          {rest.filter(d => d.lines.length).map(d => (
+            <div key={d.day}>
+              <div style={{ fontSize: "2vh", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", ...quiet }}>{d.label}</div>
+              <Capped items={d.lines} max={3} size="1.8vh" render={(l, i) => <Line key={i} l={l} big={false} />} />
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Crew({ data }: { data: ScreenFeed["data"]["crew"] }) {
+  if (!data) return <Empty text="Today's crew didn't load. Trying again shortly." />;
+  const jobs = data.jobs;
+  return (
+    <div style={{ height: "100%", display: "grid", gridTemplateColumns: data.off.length ? "3fr 1fr" : "1fr", gap: "2vw" }}>
+      <section style={{ ...panel, background: "transparent", border: "none", padding: 0 }}>
+        <div style={{ fontSize: "3vh", marginBottom: "2vh", ...quiet }}>
+          {jobs.length ? <><strong style={{ color: "#fff", fontSize: "4.4vh" }}>{data.people}</strong> {data.people === 1 ? "person" : "people"} out on <strong style={{ color: "#fff" }}>{jobs.length}</strong> {jobs.length === 1 ? "job" : "jobs"} today</> : "No one booked out today"}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, jobs.length))}, minmax(0, 1fr))`, gap: "1.6vh 1.4vw", alignContent: "start", minHeight: 0, overflow: "hidden" }}>
+          {jobs.slice(0, 9).map((j, i) => (
+            <div key={i} style={{ ...panel, padding: "1.8vh 1.2vw" }}>
+              <div style={{ fontSize: "2.6vh", fontWeight: 700, marginBottom: "0.8vh", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{j.label}</div>
+              <Capped items={j.people} max={jobs.length > 3 ? 5 : 10} size="1.8vh" render={(p, k) => (
+                <div key={k} style={{ fontSize: "2.2vh", padding: "0.3vh 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", opacity: p.pencil ? 0.6 : 1 }}>
+                  {p.name}{p.role && <span style={quiet}> · {p.role}</span>}{p.pencil && <span style={quiet}> (pencil)</span>}
+                </div>
+              )} />
+            </div>
+          ))}
+        </div>
+        {jobs.length > 9 && <div style={{ fontSize: "2vh", marginTop: "1.2vh", ...quiet }}>and {jobs.length - 9} more jobs</div>}
+      </section>
+      {data.off.length > 0 && (
+        <section style={panel}>
+          <h2 style={{ fontSize: "3.2vh", fontWeight: 800, margin: "0 0 1.2vh" }}>Off today</h2>
+          <Capped items={data.off} max={12} size="1.8vh" render={(o, i) => (
+            <div key={i} style={{ fontSize: "2.4vh", padding: "0.5vh 0" }}>{o.name}{o.note && <span style={quiet}> · {o.note}</span>}</div>
+          )} />
+        </section>
+      )}
     </div>
   );
 }

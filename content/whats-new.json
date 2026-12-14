@@ -1,10 +1,17 @@
 [
  {
+  "key": "tv-screens-today-crew",
+  "shippedAt": "2026-12-18T15:00:00Z",
+  "area": "admin",
+  "title": "TV screens: Today & this week, and Crew & staff out",
+  "summary": "TV screens have two new pages to pick in Admin › TV screens. Today & this week shows every show's key dates, get-ins, get-outs and tour dates for today and the next six days, with get-ins in green and get-outs in amber. Crew & staff out shows who's working on which job today (crew bookings, show crew and staff on shows) and which staff are off. Shows marked NDA appear as \"Private show\" with no venue, and leave shows only as off, never its kind. PSG London and PSG Stoke are now separate places, and both office screens can be allowed money."
+ },
+ {
   "key": "tv-screens-setup",
   "shippedAt": "2026-12-18T14:00:00Z",
   "area": "admin",
   "title": "TV screens: set up a wall screen",
-  "summary": "Admins can now set up TV screens for the office, The Workshop Stoke, the yard and Unit 2, under Admin › TV screens. Give each one a name, a company look, its day hours and the pages it shows, then open its private link in the TV's web browser. No login is needed; the link is the key, and you can switch it off or give it a new one at any time. For now the screen shows a welcome page with the logo, date and a big clock, and dims to a clock out of hours. Shows, crew, builds, yard, H&S and notices pages follow."
+  "summary": "Admins can now set up TV screens for PSG London, PSG Stoke, The Workshop Stoke, the yard and Unit 2, under Admin › TV screens. Give each one a name, a company look, its day hours and the pages it shows, then open its private link in the TV's web browser. No login is needed; the link is the key, and you can switch it off or give it a new one at any time. For now the screen shows a welcome page with the logo, date and a big clock, and dims to a clock out of hours. Shows, crew, builds, yard, H&S and notices pages follow."
  },
  {
   "key": "tour-stop-venue-pack",

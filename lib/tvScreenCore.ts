@@ -1,27 +1,31 @@
 // TV screens (14 Dec 2026): the rules, with no database, so the tests and the TV page share them.
 
 export const PLACES = [
-  { key: "office", label: "PSG office" },
+  { key: "office", label: "PSG London" },
+  { key: "psg_stoke", label: "PSG Stoke" },
   { key: "stoke", label: "The Workshop Stoke" },
   { key: "yard", label: "The yard" },
   { key: "unit2", label: "Unit 2" },
 ] as const;
 export type PlaceKey = (typeof PLACES)[number]["key"];
 export const isPlace = (v: unknown): v is PlaceKey => PLACES.some(p => p.key === v);
+/** The PSG offices: the only places a screen may show money. */
+export const OFFICES: readonly string[] = ["office", "psg_stoke"];
+export const isOffice = (place: string | null | undefined) => OFFICES.includes(place ?? "");
 export const placeLabel = (k: string) => PLACES.find(p => p.key === k)?.label ?? k;
 
 /** Every page a screen can show. `ready: false` ones are listed in Admin but come in a later stage. */
 export const TV_PAGES = [
   { key: "welcome", label: "Welcome", note: "Company logo, the date and a big clock", ready: true },
-  { key: "today", label: "Today & this week", note: "Shows, key dates, get-ins and get-outs", ready: false },
-  { key: "crew", label: "Crew & staff out", note: "Who's on which job today, who's on leave", ready: false },
+  { key: "today", label: "Today & this week", note: "Shows, key dates, get-ins and get-outs", ready: true },
+  { key: "crew", label: "Crew & staff out", note: "Who's on which job today, who's on leave", ready: true },
   { key: "builds", label: "TWS builds", note: "Builds by stage, due dates, late ones in red", ready: false },
   { key: "yard", label: "Yard & storage", note: "Vans and deliveries, storage bookings in and out", ready: false },
   { key: "hs", label: "H&S notices", note: "Open incidents and actions, checks due", ready: false },
   { key: "announcements", label: "Announcements", note: "A message typed for this screen", ready: false },
   { key: "whatsnew", label: "What's new", note: "The latest Hub release notes", ready: false },
   { key: "needs", label: "Needs you", note: "Team-wide items only, never anyone's own", ready: false },
-  { key: "money", label: "Money", note: "PSG office screen only, if ticked", ready: false, officeOnly: true },
+  { key: "money", label: "Money", note: "PSG London and PSG Stoke office screens only, if ticked", ready: false, officeOnly: true },
 ] as const;
 export type TvPageKey = (typeof TV_PAGES)[number]["key"];
 export const isTvPage = (v: unknown): v is TvPageKey => TV_PAGES.some(p => p.key === v);
@@ -52,12 +56,12 @@ export function idList(json: string | null | undefined): number[] {
   try { const v = JSON.parse(json ?? "[]"); return Array.isArray(v) ? [...new Set(v.map(Number).filter(n => Number.isInteger(n) && n > 0))] : []; } catch { return []; }
 }
 
-/** The page keys in a JSON list, known ones only, no repeats; money only on the office screen if ticked. */
+/** The page keys in a JSON list, known ones only, no repeats; money only on a PSG office screen if ticked. */
 export function pageList(json: string | null | undefined, place?: string, showMoney?: boolean): TvPageKey[] {
   let v: unknown;
   try { v = JSON.parse(json ?? "[]"); } catch { v = []; }
   const keys = Array.isArray(v) ? [...new Set(v.filter(isTvPage))] : [];
-  return keys.filter(k => k !== "money" || (place === "office" && showMoney === true));
+  return keys.filter(k => k !== "money" || (isOffice(place) && showMoney === true));
 }
 
 /** Check and tidy a screen from the Admin form. Returns an error message, or the fields to save. */
@@ -105,5 +109,70 @@ export function screenFields(b: Record<string, unknown>, partial = false): { err
 
 /** Money never shows away from the office: a screen moved elsewhere loses the tick. */
 export function moneyAllowed(place: string, showMoney: boolean) {
-  return place === "office" && showMoney;
+  return isOffice(place) && showMoney;
+}
+
+// ── Stage 2 (14 Dec 2026): Today & this week, Crew & staff out ─────────────────────────────────────
+
+/** A day in London as YYYY-MM-DD. */
+export const londonDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+
+/** Today and the six days after it, as YYYY-MM-DD. */
+export function weekFrom(now: Date): string[] {
+  const start = Date.parse(`${londonDay(now)}T12:00:00Z`);
+  return Array.from({ length: 7 }, (_, i) => new Date(start + i * 86400e3).toISOString().slice(0, 10));
+}
+
+/** "Today", "Tomorrow", else "Wednesday 16 Dec". */
+export function dayLabel(day: string, week: string[]): string {
+  if (day === week[0]) return "Today";
+  if (day === week[1]) return "Tomorrow";
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "short" });
+}
+
+export type TvMark = "in" | "out" | "show" | "date";
+export type TvLine = { show: string; what: string; venue: string | null; mark: TvMark; color: string | null; pencil: boolean; dayOf?: string | null };
+export type TvDate = { show: string; what: string; type: string; venue: string | null; color: string | null; pencil: boolean; from: string; to: string };
+
+const IN_TYPES = new Set(["load_in", "fit_up"]);
+const OUT_TYPES = new Set(["get_out"]);
+const SHOW_TYPES = new Set(["performance", "preview", "press_night"]);
+export const markOf = (type: string): TvMark => (IN_TYPES.has(type) ? "in" : OUT_TYPES.has(type) ? "out" : SHOW_TYPES.has(type) ? "show" : "date");
+
+/**
+ * The week, day by day. A date that lasts several days (a rehearsal period, a run) shows on its first
+ * day, and on Today while it's going on ("day 3 of 10"); get-ins and get-outs come first each day.
+ */
+export function buildWeek(dates: TvDate[], week: string[]) {
+  const order: Record<TvMark, number> = { in: 0, out: 1, show: 2, date: 3 };
+  const len = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400e3) + 1;
+  return week.map(day => {
+    const lines: TvLine[] = [];
+    for (const d of dates) {
+      if (day < d.from || day > d.to) continue;
+      const first = day === d.from;
+      if (!first && day !== week[0]) continue;
+      const total = len(d.from, d.to);
+      lines.push({ show: d.show, what: d.what, venue: d.venue, mark: markOf(d.type), color: d.color, pencil: d.pencil, dayOf: total > 1 ? `day ${len(d.from, day)} of ${total}` : null });
+    }
+    lines.sort((a, b) => order[a.mark] - order[b.mark] || a.show.localeCompare(b.show));
+    return { day, label: dayLabel(day, week), lines };
+  });
+}
+
+export type TvPerson = { name: string; role: string | null; pencil: boolean };
+export type TvJob = { label: string; people: TvPerson[] };
+/** Crew and staff at work today, by job (biggest first), and staff off. */
+export function buildCrew(work: { job: string; group: string; name: string; role: string | null; pencil: boolean }[], off: { name: string; note: string | null }[]) {
+  const jobs = new Map<string, TvJob>();
+  for (const w of work) {
+    const j = jobs.get(w.group) ?? { label: w.job, people: [] };
+    if (!j.people.some(p => p.name === w.name)) j.people.push({ name: w.name, role: w.role, pencil: w.pencil });
+    jobs.set(w.group, j);
+  }
+  const list = [...jobs.values()].map(j => ({ ...j, people: j.people.sort((a, b) => Number(a.pencil) - Number(b.pencil) || a.name.localeCompare(b.name)) }))
+    .sort((a, b) => b.people.length - a.people.length || a.label.localeCompare(b.label));
+  const seen = new Set<string>();
+  const offList = off.filter(o => (seen.has(o.name) ? false : (seen.add(o.name), true))).sort((a, b) => a.name.localeCompare(b.name));
+  return { jobs: list, people: new Set(work.map(w => w.name)).size, off: offList };
 }

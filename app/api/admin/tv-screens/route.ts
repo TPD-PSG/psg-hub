@@ -1,7 +1,7 @@
 // Admin › TV screens (14 Dec 2026): every screen, and POST to set one up (it gets its secret link straight away).
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { adminOnly, adminScreen, newScreenToken, screenFields } from "@/lib/tvScreen";
+import { adminOnly, adminScreen, isOffice, newScreenToken, screenFields } from "@/lib/tvScreen";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if ("error" in a) return a.error;
   const f = screenFields(await req.json().catch(() => ({})));
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
-  if (f.data.place !== "office") f.data.showMoney = false;
+  if (!isOffice(f.data.place as string)) f.data.showMoney = false;
   const s = await prisma.tvScreen.create({ data: { ...(f.data as { name: string; place: string }), token: newScreenToken() } });
   return NextResponse.json({ screen: adminScreen(s) }, { status: 201 });
 }

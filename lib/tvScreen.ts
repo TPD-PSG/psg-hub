@@ -4,6 +4,7 @@ import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
+import { todayPage, crewPage } from "@/lib/tvScreenPages";
 import { idList, isNight, moneyAllowed, pageList, placeLabel, TV_PAGES } from "@/lib/tvScreenCore";
 export * from "@/lib/tvScreenCore";
 
@@ -41,7 +42,13 @@ export async function screenFeed(token: string, now = new Date()) {
   const company = e && !e.archived ? e : null;
   const ready = new Set<string>(TV_PAGES.filter(p => p.ready).map(p => p.key));
   const pages = pageList(s.pages, s.place, s.showMoney).filter(k => ready.has(k));
+  // Each page's data, only for the pages this screen shows; a page that fails to load is left out
+  const [today, crew] = await Promise.all([
+    pages.includes("today") ? todayPage(now).catch(e => { console.error("[tv] today", e); return null; }) : null,
+    pages.includes("crew") ? crewPage(now).catch(e => { console.error("[tv] crew", e); return null; }) : null,
+  ]);
   return {
+    data: { today, crew },
     name: s.name,
     place: placeLabel(s.place),
     secondsPerPage: s.secondsPerPage,

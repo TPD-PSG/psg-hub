@@ -36,7 +36,10 @@ export function AddHotelButtons({ onGoogle, onManual, disabled, active }: { onGo
   );
 }
 
-export default function GoogleHotelSearch({ onPick, onClose, busy: outerBusy }: { onPick: (h: PlaceHotel) => void; onClose: () => void; busy?: boolean }) {
+// kind "venue" (14 Dec 2026): any place, for the Venues directory
+export default function GoogleHotelSearch({ onPick, onClose, busy: outerBusy, kind = "hotel" }: { onPick: (h: PlaceHotel) => void; onClose: () => void; busy?: boolean; kind?: "hotel" | "venue" }) {
+  const what = kind === "venue" ? "venue" : "hotel";
+  const k = kind === "venue" ? "&kind=venue" : "";
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<PlaceHit[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +50,7 @@ export default function GoogleHotelSearch({ onPick, onClose, busy: outerBusy }: 
     if (q.trim().length < 2) return;
     setBusy(true); setErr(null);
     try {
-      const r = await fetch(`/api/hotel-search?q=${encodeURIComponent(q.trim())}`);
+      const r = await fetch(`/api/hotel-search?q=${encodeURIComponent(q.trim())}${k}`);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j.error ?? "Couldn't search Google"); setHits(null); } else setHits(j.results ?? []);
     } catch { setErr("Couldn't reach the Hub"); } finally { setBusy(false); }
@@ -55,16 +58,16 @@ export default function GoogleHotelSearch({ onPick, onClose, busy: outerBusy }: 
   async function pick(h: PlaceHit) {
     setBusy(true); setErr(null);
     try {
-      const r = await fetch(`/api/hotel-search?placeId=${encodeURIComponent(h.placeId)}`);
+      const r = await fetch(`/api/hotel-search?placeId=${encodeURIComponent(h.placeId)}${k}`);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.hotel) setErr(j.error ?? "Couldn't get that hotel's details"); else onPick(j.hotel);
+      if (!r.ok || !j.hotel) setErr(j.error ?? `Couldn't get that ${what}'s details`); else onPick(j.hotel);
     } catch { setErr("Couldn't reach the Hub"); } finally { setBusy(false); }
   }
 
   return (
-    <div className="rounded border p-3 space-y-2 w-full max-w-xl" style={{ borderColor: "var(--psg-card-border)" }} aria-label="Find a hotel on Google">
+    <div className="rounded border p-3 space-y-2 w-full max-w-xl" style={{ borderColor: "var(--psg-card-border)" }} aria-label={`Find a ${what} on Google`}>
       <form onSubmit={search} className="flex items-center gap-2">
-        <input autoFocus value={q} onChange={e => setQ(e.target.value)} maxLength={120} placeholder="Hotel and town, e.g. Premier Inn Wimbledon" aria-label="Hotel to find on Google" className="flex-1 min-w-0 rounded px-2 py-1.5 text-sm text-white border" style={field} />
+        <input autoFocus value={q} onChange={e => setQ(e.target.value)} maxLength={120} placeholder={kind === "venue" ? "Venue and town, e.g. Grand Theatre Blackpool" : "Hotel and town, e.g. Premier Inn Wimbledon"} aria-label={`${what[0].toUpperCase()}${what.slice(1)} to find on Google`} className="flex-1 min-w-0 rounded px-2 py-1.5 text-sm text-white border" style={field} />
         <button type="submit" disabled={busy || outerBusy || q.trim().length < 2} className="rounded bg-sky-700 hover:bg-sky-600 disabled:opacity-40 px-3 py-1.5 text-sm font-semibold text-white">{busy ? "…" : "Search"}</button>
         <button type="button" onClick={onClose} aria-label="Close the Google search" title="Close" className="text-sm px-1" style={muted}>✕</button>
       </form>

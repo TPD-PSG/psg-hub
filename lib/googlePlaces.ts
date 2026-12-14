@@ -15,7 +15,12 @@ async function call(url: string, init: RequestInit, fields: string) {
 }
 
 export async function searchHotels(q: string): Promise<PlaceHit[]> {
-  const body = await call(`${BASE}/places:searchText`, { method: "POST", body: JSON.stringify({ textQuery: q, includedType: "lodging", regionCode: "GB", languageCode: "en-GB", pageSize: 8 }) },
+  return searchPlaces(q, "hotel");
+}
+
+/** Places on Google (14 Dec 2026): hotels only, or any place (venues: theatres, arenas, halls, fields). */
+export async function searchPlaces(q: string, kind: "hotel" | "venue"): Promise<PlaceHit[]> {
+  const body = await call(`${BASE}/places:searchText`, { method: "POST", body: JSON.stringify({ textQuery: q, ...(kind === "hotel" ? { includedType: "lodging" } : {}), regionCode: "GB", languageCode: "en-GB", pageSize: 8 }) },
     "places.id,places.displayName,places.formattedAddress");
   return placeHits(body);
 }

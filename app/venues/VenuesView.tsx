@@ -8,6 +8,8 @@ import VenueSuggestions from "./VenueSuggestions";
 import VenueShows from "./VenueShows";
 import { VenueLogo, VenueGetInNotes } from "./VenueGetIn";
 import NearbyMap from "@/components/NearbyMap"; // near a stop, 14 Dec 2026
+import GoogleHotelSearch from "@/components/GoogleHotelSearch"; // find a venue on Google, 14 Dec 2026
+import type { PlaceHotel } from "@/lib/googlePlacesCore";
 import VenueOneDrive from "./VenueOneDrive";
 import VenueOneDriveLinks from "./VenueOneDriveLinks";
 import VenueOneDriveSyncAll from "./VenueOneDriveSyncAll";
@@ -130,6 +132,15 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
   const [showForm, setShowForm] = useState(false);
   const [editVenue, setEditVenue] = useState<Venue | null>(null);
   const [venueForm, setVenueForm] = useState(BLANK_VENUE);
+  const [googling, setGoogling] = useState(false); // find the venue on Google (14 Dec 2026)
+  // A new venue takes everything Google has; an existing one only fills its blank boxes
+  const fromGoogle = (p: PlaceHotel) => {
+    setVenueForm(f => {
+      const fill = (now: string, g: string | null) => (editVenue ? now || g || "" : g || now);
+      return { ...f, name: fill(f.name, p.name), address: fill(f.address, p.address), city: fill(f.city, p.city), postcode: fill(f.postcode, p.postcode), phone: fill(f.phone, p.phone), website: fill(f.website, p.website) };
+    });
+    setGoogling(false);
+  };
   const [suppliers, setSuppliers] = useState<{ id: number; name: string }[] | null>(null);
   const formIsPlace = showForm && isPlace(venueForm.type);
   useEffect(() => {
@@ -944,6 +955,9 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
               <button onClick={() => { setShowForm(false); setEditVenue(null); setVenueForm(BLANK_VENUE); }} className="text-xl leading-none" style={{ color: "var(--psg-muted)" }}>×</button>
             </div>
             <form onSubmit={saveVenue} className="p-4 space-y-3">
+              {staffUser && (googling
+                ? <GoogleHotelSearch kind="venue" onPick={fromGoogle} onClose={() => setGoogling(false)} />
+                : <button type="button" onClick={() => setGoogling(true)} className="text-xs text-sky-300 hover:text-sky-200">📍 {editVenue ? "Fill blank details from Google Maps" : "Find it on Google Maps to fill this in"}</button>)}
               <div className="grid grid-cols-2 gap-3">
                 <F label="Name *"><input required className={inp} style={inpStyle} value={venueForm.name} onChange={(e) => setVenueForm((f) => ({ ...f, name: e.target.value }))} /></F>
                 <F label="Type"><select className={inp} style={inpStyle} value={venueForm.type} onChange={(e) => setVenueForm((f) => ({ ...f, type: e.target.value }))}><TypeOptions /></select></F>

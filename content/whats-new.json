@@ -1,5 +1,13 @@
 [
  {
+  "key": "venue-google",
+  "shippedAt": "2026-12-18T22:00:00Z",
+  "area": "hub",
+  "link": "/venues",
+  "title": "Find a venue on Google Maps",
+  "summary": "When you add a venue, click \"Find it on Google Maps\", type the venue and town, and pick the right one. Its name, address, town, postcode, phone and website fill themselves in, ready to check and save. Editing a venue fills in only the details it is missing. A postcode also puts the venue on the Map."
+ },
+ {
   "key": "hub-map",
   "shippedAt": "2026-12-18T21:50:00Z",
   "area": "hub",

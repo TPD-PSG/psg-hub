@@ -8,7 +8,7 @@ import { StatementDialog } from "@/app/finance/AgedTab";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { FILE_KINDS, NOTE_KINDS, guessDue, soundsLikeTask, taskTitleFrom, type ActivityEvent } from "@/lib/clientSummaryCore";
 
-export type Money = { owed: number; overdue: number; paidThisYear: number; avgDaysToPay: number | null; paidCount: number };
+export type Money = { owed: number; overdue: number; paidThisYear: number; avgDaysToPay: number | null; paidCount: number; avgDaysLate?: number | null };
 export type QuoteRow = { id: number; number: string; title: string; status: string; sentAt: string | null; validUntil: string | null; createdAt: string; total: number };
 export type JobRow = { id: number; number: string; title: string; status: string; startDate: string | null; endDate: string | null };
 export type TaskRow = { id: number; title: string; dueDate: string | null; status: string; clientNoteId: number | null; assigneeUser: { id: number; name: string } | null };
@@ -43,7 +43,7 @@ export function MoneySummary({ clientId, name, money, creditLimit = null }: { cl
     ["Owes", fmtMoney(money.owed), creditLimit != null ? `credit limit ${fmtMoney(creditLimit, { whole: true })}` : null, creditLimit != null && money.owed > creditLimit + 0.004],
     ["Overdue", fmtMoney(money.overdue), null, money.overdue > 0.004],
     ["Paid this year", fmtMoney(money.paidThisYear, { whole: true }), "from 1 April", false],
-    ["Pays in", money.avgDaysToPay == null ? "—" : `${money.avgDaysToPay} days`, money.paidCount ? `average of ${money.paidCount} invoice${money.paidCount === 1 ? "" : "s"}, last 12 months` : "no invoices paid in the last 12 months", false],
+    ["Pays in", money.avgDaysToPay == null ? "—" : `${money.avgDaysToPay} days`, money.paidCount ? `average of ${money.paidCount} invoice${money.paidCount === 1 ? "" : "s"}, last 12 months${money.avgDaysLate ? `; ${money.avgDaysLate} days after the due date` : money.avgDaysLate === 0 ? "; on time" : ""}` : "no invoices paid in the last 12 months", (money.avgDaysLate ?? 0) > 7],
   ];
   return (
     <section className="rounded-lg border p-4" style={card} aria-label="Money">

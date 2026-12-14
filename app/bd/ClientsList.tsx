@@ -7,7 +7,7 @@ import { isOpen } from "@/lib/bdPipeline";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { BLANK_CLIENT, type Client } from "./bdTypes";
 
-export type ClientFigures = { id: number; last: WorkRef | null; next: WorkRef | null; missing: string[]; overLimit?: boolean; owed?: number; overdue?: number; salesThisYear?: number; salesLastYear?: number; creditLimit?: number | null };
+export type ClientFigures = { id: number; last: WorkRef | null; next: WorkRef | null; missing: string[]; overLimit?: boolean; owed?: number; overdue?: number; salesThisYear?: number; salesLastYear?: number; creditLimit?: number | null; avgDaysToPay?: number | null; avgDaysLate?: number | null; paidCount?: number };
 type WorkRef = { kind: "production" | "job"; id: number; name: string; date: string };
 
 const muted = { color: "var(--psg-muted)" };
@@ -48,6 +48,12 @@ export default function ClientsList({ clients, figures, finance, onEdit }: {
               {finance && f && <>
                 <div>Owes <span className="text-white">{fmtMoney(f.owed ?? 0)}</span>{(f.overdue ?? 0) > 0.004 && <span style={{ color: "#f87171" }}> · {fmtMoney(f.overdue!)} overdue</span>}</div>
                 <div>This year <span className="text-white">{fmtMoney(f.salesThisYear ?? 0, { whole: true })}</span> · last {fmtMoney(f.salesLastYear ?? 0, { whole: true })}</div>
+                {f.avgDaysToPay != null && (
+                  <div title={`Average of ${f.paidCount ?? 0} invoice${f.paidCount === 1 ? "" : "s"} paid in full in the last 12 months`}>
+                    Pays in <span className="text-white">{f.avgDaysToPay} days</span>
+                    {(f.avgDaysLate ?? 0) > 0 && <span style={{ color: (f.avgDaysLate ?? 0) > 7 ? "#f87171" : undefined }}> · {f.avgDaysLate} late</span>}
+                  </div>
+                )}
               </>}
             </div>
             <button type="button" onClick={e => { e.stopPropagation(); onEdit(c); }} className="text-xs px-2 py-1 rounded border shrink-0 hover:bg-white/5 justify-self-start md:justify-self-end" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Edit</button>

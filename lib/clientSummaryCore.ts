@@ -40,7 +40,7 @@ export const salesNet = (i: { kind: string; netAmount: number }) => (i.kind === 
 
 // ── A client's page (stage 2, 13 Dec 2026) ─────────────────────────────────────────────────────────────
 
-type MoneyItem = { kind: "invoice" | "credit"; number: string | null; issueDate: Date | null; createdAt: Date; gross: number; paidAmount: number; payments: { amount: number; paidOn: Date; kind?: string }[] };
+type MoneyItem = { kind: "invoice" | "credit"; number: string | null; issueDate: Date | null; createdAt: Date; dueDate?: Date | null; gross: number; paidAmount: number; payments: { amount: number; paidOn: Date; kind?: string }[] };
 
 /**
  * Money received this financial year (payments only: not write-offs, less refunds), and the average days
@@ -50,6 +50,7 @@ export function paidSummary(items: MoneyItem[], today = new Date()) {
   const fy = fyStart(today), yearAgo = new Date(today.getTime() - 365 * 86400000);
   let paid = 0;
   const days: number[] = [];
+  const late: number[] = []; // days after the due date it was paid (0 when on time), 14 Dec 2026
   for (const i of items) {
     for (const p of i.payments) {
       if (p.paidOn < fy || p.paidOn > today) continue;
@@ -62,11 +63,13 @@ export function paidSummary(items: MoneyItem[], today = new Date()) {
     if (last < yearAgo) continue;
     const from = i.issueDate ?? i.createdAt;
     days.push(Math.max(0, Math.round((last.getTime() - from.getTime()) / 86400000)));
+    if (i.dueDate) late.push(Math.max(0, Math.round((last.getTime() - i.dueDate.getTime()) / 86400000)));
   }
   return {
     paidThisYear: Math.round(paid * 100) / 100,
     avgDaysToPay: days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : null,
     paidCount: days.length,
+    avgDaysLate: late.length ? Math.round(late.reduce((a, b) => a + b, 0) / late.length) : null,
   };
 }
 

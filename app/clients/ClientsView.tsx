@@ -9,7 +9,7 @@ import { BLANK_CLIENT, inpStyle, type Client } from "@/app/bd/bdTypes";
 import { fmtMoney } from "@/lib/format";
 
 type Filter = "all" | "owes" | "overdue" | "overlimit" | "missing" | "targets" | "archived";
-type Sort = "name" | "owed" | "sales" | "latest";
+type Sort = "name" | "owed" | "sales" | "latest" | "slowest";
 
 export default function ClientsView({ initial }: { initial: Client[] | null }) {
   const [clients, setClients] = useState<Client[]>(initial ?? []);
@@ -62,6 +62,8 @@ export default function ClientsView({ initial }: { initial: Client[] | null }) {
     .filter(c => !t || [c.name, c.billingName, c.billingEmail, c.accountRef, c.companyNumber].some(v => v?.toLowerCase().includes(t)))
     .sort((a, b) => {
       const fa = figures.get(a.id), fb = figures.get(b.id);
+      // Slowest payers first (14 Dec 2026): most days late on average, then most days to pay; never paid last
+      if (sort === "slowest") return ((fb?.avgDaysLate ?? -1) - (fa?.avgDaysLate ?? -1)) || ((fb?.avgDaysToPay ?? -1) - (fa?.avgDaysToPay ?? -1)) || a.name.localeCompare(b.name);
       if (sort === "owed") return (fb?.owed ?? 0) - (fa?.owed ?? 0) || a.name.localeCompare(b.name);
       if (sort === "sales") return (fb?.salesThisYear ?? 0) - (fa?.salesThisYear ?? 0) || a.name.localeCompare(b.name);
       if (sort === "latest") return (fb?.last?.date ?? "").localeCompare(fa?.last?.date ?? "") || a.name.localeCompare(b.name);
@@ -102,6 +104,7 @@ export default function ClientsView({ initial }: { initial: Client[] | null }) {
           <select value={sort} onChange={e => setSort(e.target.value as Sort)} className="rounded px-2 py-1.5 text-sm text-white border" style={inpStyle}>
             <option value="name">Name (targets first)</option>
             {finance && <option value="owed">Most owed</option>}
+            {finance && <option value="slowest">Slowest payers</option>}
             {finance && <option value="sales">Biggest this year</option>}
             <option value="latest">Most recent work</option>
           </select>

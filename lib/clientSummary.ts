@@ -3,9 +3,10 @@
 import { prisma } from "@/lib/prisma";
 import { debtorItems } from "@/lib/aged";
 import { agedByParty } from "@/lib/agedCore";
-import { fyStart, missingOf, salesNet, workAround, type WorkItem, type WorkRef } from "@/lib/clientSummaryCore";
+import { dueOf } from "@/lib/moneyOwed";
+import { fyStart, missingOf, paidSummary, salesNet, workAround, type WorkItem, type WorkRef } from "@/lib/clientSummaryCore";
 
-export type ClientSummary = { id: number; last: WorkRef | null; next: WorkRef | null; missing: string[]; overLimit: boolean; owed?: number; overdue?: number; salesThisYear?: number; salesLastYear?: number; creditLimit?: number | null };
+export type ClientSummary = { id: number; last: WorkRef | null; next: WorkRef | null; missing: string[]; overLimit: boolean; owed?: number; overdue?: number; salesThisYear?: number; salesLastYear?: number; creditLimit?: number | null; avgDaysToPay?: number | null; avgDaysLate?: number | null; paidCount?: number };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -38,10 +39,22 @@ export async function clientSummaries(finance: boolean, today = new Date()): Pro
       sales.set(i.clientId!, s);
     }
   }
+  // How quickly they pay (14 Dec 2026): invoices paid in full in the last 12 months, by the same rule as the client's page
+  const paying = new Map<number, ReturnType<typeof paidSummary>>();
+  if (finance) {
+    const paid = await prisma.companyInvoice.findMany({
+      where: { type: "sales", kind: "invoice", clientId: { not: null }, status: { notIn: ["draft", "void"] }, payments: { some: { paidOn: { gte: new Date(today.getTime() - 366 * 86400000) } } } },
+      select: { clientId: true, issueDate: true, createdAt: true, dueDate: true, netAmount: true, vatAmount: true, paidAmount: true, payments: { select: { amount: true, paidOn: true, kind: true } } }, take: 50000,
+    });
+    const by = new Map<number, Parameters<typeof paidSummary>[0]>();
+    for (const i of paid) (by.get(i.clientId!) ?? by.set(i.clientId!, []).get(i.clientId!)!).push({ kind: "invoice", number: null, issueDate: i.issueDate, createdAt: i.createdAt, dueDate: dueOf(i), gross: r2(i.netAmount + i.vatAmount), paidAmount: i.paidAmount, payments: i.payments });
+    for (const [id, list] of by) paying.set(id, paidSummary(list, today));
+  }
   const rows = clients.map(c => ({
     id: c.id, ...workAround(work.get(c.id) ?? [], today), missing: missingOf(c),
     overLimit: c.creditLimit != null && (owed.get(c.id)?.owed ?? 0) > c.creditLimit + 0.004,
-    ...(finance ? { owed: owed.get(c.id)?.owed ?? 0, overdue: owed.get(c.id)?.overdue ?? 0, salesThisYear: sales.get(c.id)?.now ?? 0, salesLastYear: sales.get(c.id)?.last ?? 0, creditLimit: c.creditLimit } : {}),
+    ...(finance ? { owed: owed.get(c.id)?.owed ?? 0, overdue: owed.get(c.id)?.overdue ?? 0, salesThisYear: sales.get(c.id)?.now ?? 0, salesLastYear: sales.get(c.id)?.last ?? 0, creditLimit: c.creditLimit,
+      avgDaysToPay: paying.get(c.id)?.avgDaysToPay ?? null, avgDaysLate: paying.get(c.id)?.avgDaysLate ?? null, paidCount: paying.get(c.id)?.paidCount ?? 0 } : {}),
   }));
   return { rows, fyStart: fy.toISOString() };
 }

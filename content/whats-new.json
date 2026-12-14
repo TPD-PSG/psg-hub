@@ -1,5 +1,13 @@
 [
  {
+  "key": "clients-days-to-pay",
+  "shippedAt": "2026-12-18T18:10:00Z",
+  "area": "hub",
+  "link": "/clients",
+  "title": "Clients: how quickly they pay",
+  "summary": "For people with Finance, the Clients list now shows how many days each client takes to pay on average, and how many days after the due date, over the last 12 months. Sort by Slowest payers to see who to chase or ask to pay before the job. A client's own page shows the same, in red when they pay more than a week late."
+ },
+ {
   "key": "venue-last-confirmed",
   "shippedAt": "2026-12-18T18:00:00Z",
   "area": "hub",

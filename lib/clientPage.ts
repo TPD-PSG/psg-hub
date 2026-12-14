@@ -47,7 +47,7 @@ export async function clientExtras(clientId: number, finance: boolean, today = n
 
   const quoteRows = quotes.map(q => ({ id: q.id, number: q.number, title: q.title, status: q.status, sentAt: q.sentAt, decidedAt: q.decidedAt, validUntil: q.validUntil, createdAt: q.createdAt, total: quoteTotals(q.lines, q.vatRate).net }));
 
-  let money = null as null | { owed: number; overdue: number; paidThisYear: number; avgDaysToPay: number | null; paidCount: number };
+  let money = null as null | { owed: number; overdue: number; paidThisYear: number; avgDaysToPay: number | null; paidCount: number; avgDaysLate: number | null };
   if (finance) {
     const d = await statementData(clientId);
     if (d) {

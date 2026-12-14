@@ -97,10 +97,11 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
           <div style={{ fontSize: "3.4vh", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{TV_PAGES.find(p => p.key === page)?.label ?? ""}</div>
           <div style={{ fontSize: "2vh", color: "rgba(255,255,255,0.65)" }}>{feed.name} · {feed.place}</div>
         </div>
-        <div style={{ textAlign: "right" }}>
+        {/* The Welcome page has its own big clock, so the corner one steps aside there */}
+        {page !== "welcome" && <div style={{ textAlign: "right" }}>
           <div style={{ fontSize: "6vh", fontWeight: 300, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{time(now)}</div>
           <div style={{ fontSize: "2vh", color: "rgba(255,255,255,0.65)", marginTop: "0.6vh" }}>{longDate(now)}</div>
-        </div>
+        </div>}
       </header>
 
       <main style={{ flex: 1, minHeight: 0, padding: "4vh 3vw" }}>

@@ -7,6 +7,7 @@ import type { EntityRow } from "@/lib/entities";
 import { confirmDialog, alertDialog } from "@/components/Dialogs";
 import { spaceLogoUrl } from "@/lib/entities";
 import { DEFAULT_SPACE_ACCENT } from "@/lib/spaceTheme";
+import CompanyDetails from "@/components/CompanyDetails";
 
 const inp = "rounded px-2 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
@@ -17,6 +18,7 @@ export default function EntitiesPanel({ initial }: { initial: EntityRow[] | null
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [details, setDetails] = useState<number | null>(null); // Company details, one at a time (14 Dec 2026)
   // Space settings for one company at a time
   const [space, setSpace] = useState<{ id: number; hasSpace: boolean; slug: string; shortName: string; color: string; address: string; rentalTerms: string; phone: string; kind: string } | null>(null);
   const openSpace = (en: EntityRow) => setSpace({
@@ -155,6 +157,7 @@ export default function EntitiesPanel({ initial }: { initial: EntityRow[] | null
                         <button type="button" onClick={() => move(en, -1)} aria-label={`Move ${en.name} up`} style={{ color: "var(--psg-muted)" }}>↑</button>
                         <button type="button" onClick={() => move(en, 1)} aria-label={`Move ${en.name} down`} style={{ color: "var(--psg-muted)" }}>↓</button>
                         <button type="button" onClick={() => setRenaming({ id: en.id, name: en.name })} className="text-blue-400">Rename</button>
+                        <button type="button" onClick={() => setDetails(d => (d === en.id ? null : en.id))} className="text-blue-400" aria-expanded={details === en.id}>Details</button>
                         <button type="button" onClick={() => (space?.id === en.id ? setSpace(null) : openSpace(en))} className="text-blue-400">{en.hasSpace ? "Space ✓" : "Space"}</button>
                       </>}
                       <button type="button" onClick={() => archive(en)} style={{ color: "var(--psg-muted)" }}>{en.archived ? "Restore" : "Archive"}</button>
@@ -162,6 +165,9 @@ export default function EntitiesPanel({ initial }: { initial: EntityRow[] | null
                     </div>
                   </td>
                 </tr>
+                {details === en.id && (
+                  <tr key={`${en.id}-details`}><td colSpan={years.length + 2} className="pb-4"><CompanyDetails entityId={en.id} onLogoChange={reload} /></td></tr>
+                )}
                 {space?.id === en.id && (
                   <tr key={`${en.id}-space`}>
                     <td colSpan={years.length + 2} className="pb-4">

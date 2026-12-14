@@ -1,5 +1,13 @@
 [
  {
+  "key": "company-details",
+  "shippedAt": "2026-12-18T20:40:00Z",
+  "area": "hub",
+  "link": "/admin/settings",
+  "title": "Company details in one place",
+  "summary": "In Admin › Settings › Companies, each company now has a Details button: its logo, legal name, company and VAT numbers, registered office, letterhead address and contact details together. Tender forms and invoices use them. Bank details show there too, masked; they still change in Finance’s Invoice settings."
+ },
+ {
   "key": "deal-won-post",
   "shippedAt": "2026-12-18T20:30:00Z",
   "area": "hub",

@@ -1,5 +1,29 @@
 [
  {
+  "key": "calendar-feed",
+  "shippedAt": "2026-12-18T17:20:00Z",
+  "area": "hub",
+  "link": "/calendar",
+  "title": "Your Hub calendar in Outlook and on your phone",
+  "summary": "On the Calendar, press Add to Outlook or phone to make a private link to your Hub calendar. Subscribe to it in Outlook, on an iPhone or in Google Calendar and your key dates, performances, tour stops, tasks, meetings and leave appear there, updating on their own. The link is shown once; make a new one if you lose it, and the old one stops working. Turn it off at any time."
+ },
+ {
+  "key": "calendar-filters",
+  "shippedAt": "2026-12-18T17:10:00Z",
+  "area": "hub",
+  "link": "/calendar",
+  "title": "Filter the calendar by company or person",
+  "summary": "The Calendar has two new pickers above it. Company shows only that company's shows. Person shows what someone has on: the shows they work on, their tasks and their leave. They work on the month, list and schedule views, and the month PDF says what it was filtered by."
+ },
+ {
+  "key": "calendar-leave",
+  "shippedAt": "2026-12-18T17:00:00Z",
+  "area": "hub",
+  "link": "/calendar",
+  "title": "Holidays and leave on the calendar",
+  "summary": "Approved holidays and leave now show on the Calendar for PSG staff, so you can see who is away before you book anything. Your own requests show too while they wait for approval. Other people's leave just says Away; only you and admins see what kind it is. Hide it with Holidays & leave in the calendar filters."
+ },
+ {
   "key": "tv-screens-money-guide",
   "shippedAt": "2026-12-18T15:40:00Z",
   "area": "admin",

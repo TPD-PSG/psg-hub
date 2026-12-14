@@ -1,15 +1,17 @@
 "use client";
 
 import { Fragment, useEffect, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { filterAssignments, filterEvents, filterPeople } from "@/lib/calendarFilterCore";
 import Link from "next/link";
 import { alertDialog } from "@/components/Dialogs";
+import CalendarFeedButton from "./CalendarFeedButton";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export type CalEvent = {
   id: string;
-  type: "key_date" | "task" | "tour_stop" | "performance" | "crew" | "meeting";
+  type: "key_date" | "task" | "tour_stop" | "performance" | "crew" | "meeting" | "leave";
   kdType?: string;
   title: string;
   production: string | null;
@@ -22,6 +24,8 @@ export type CalEvent = {
   venue?: string | null;
   evening?: boolean;
   matinee?: boolean;
+  personId?: number | null; // tasks: who it's assigned to; leave: whose it is (14 Dec 2026)
+  personName?: string | null;
 };
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -114,11 +118,11 @@ const ACTIVITY_COLORS: Record<string, string> = {
   "TBC":    "#6b7280",
 };
 
-type ProductionSummary = { id: number; name: string; color: string | null; venue: string | null; internalStatus: string | null; productionManager: string | null };
+type ProductionSummary = { id: number; name: string; color: string | null; venue: string | null; internalStatus: string | null; productionManager: string | null; entityId: number | null; teamIds: number[] };
 
-type ProdRow = { id: number; name: string; color: string | null; venue: string | null; venueRef?: { name: string; city: string | null } | null; internalStatus?: string | null; productionManager?: string | null };
+type ProdRow = { id: number; name: string; color: string | null; venue: string | null; venueRef?: { name: string; city: string | null } | null; internalStatus?: string | null; productionManager?: string | null; entityId?: number | null; team?: { user: { id: number; name: string } }[] };
 const toSummary = (p: ProdRow): ProductionSummary => ({
-  id: p.id, name: p.name, color: p.color,
+  id: p.id, name: p.name, color: p.color, entityId: p.entityId ?? null, teamIds: (p.team ?? []).map(t => t.user.id),
   venue: p.venueRef ? `${p.venueRef.name}${p.venueRef.city ? ", " + p.venueRef.city : ""}` : p.venue,
   internalStatus: p.internalStatus ?? "pencil",
   productionManager: p.productionManager ?? null,
@@ -132,7 +136,11 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
   const [exportingMonth, setExportingMonth] = useState(false);
   const [events, setEvents] = useState<CalEvent[]>(initial?.events ?? []);
   const [assignments, setAssignments] = useState<StaffAssignment[]>(initial?.assignments ?? []);
-  const [allProductions, setAllProductions] = useState<ProductionSummary[]>(((initial?.productions ?? []) as ProdRow[]).map(toSummary));
+  const [prodRows, setProdRows] = useState<ProdRow[]>((initial?.productions ?? []) as ProdRow[]);
+  const allProductions = prodRows.map(toSummary);
+  const [companies, setCompanies] = useState<{ id: number; name: string; archived?: boolean }[]>([]);
+  const router = useRouter();
+  const pathname = usePathname();
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"month" | "list" | "schedule">("schedule"); // Schedule first (2 Dec 2026)
 
@@ -141,9 +149,13 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
   useEffect(() => {
     if (initial) return; // already loaded on the server
     fetch("/api/calendar").then(r => r.json()).then(d => { if (Array.isArray(d)) setEvents(d); });
-    fetch("/api/productions").then(r => r.json()).then(d => { if (Array.isArray(d)) setAllProductions(d.map(toSummary)); });
+    fetch("/api/productions").then(r => r.json()).then(d => { if (Array.isArray(d)) setProdRows(d); });
     refreshAssignments();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Companies for the company filter (14 Dec 2026): only the ones this person can see come back
+  useEffect(() => {
+    fetch("/api/entities").then(r => (r.ok ? r.json() : [])).then(d => { if (Array.isArray(d)) setCompanies(d.filter((e: { archived?: boolean }) => !e.archived)); }).catch(() => {});
   }, []);
 
   function prevMonth() {
@@ -161,8 +173,23 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
   const hiddenProdIds = new Set(hiddenProdsParam ? hiddenProdsParam.split(",").map(Number) : []);
   const hiddenTypeKeys = new Set(hiddenTypesParam ? hiddenTypesParam.split(",") : []);
 
+  // Company and person filters (14 Dec 2026), kept in the address so a filtered view can be shared
+  const companyId = Number(searchParams.get("company")) || null;
+  const personId = Number(searchParams.get("person")) || null;
+  const scope = { companyId, personId };
+  const scopedEvents = filterEvents(events, scope, allProductions, assignments);
+  const scopedAssignments = filterAssignments(assignments, scope, allProductions);
+  const scopedProductions = companyId == null ? allProductions : allProductions.filter(p => p.entityId === companyId);
+  const people = filterPeople(prodRows, assignments, events);
+  function setScope(key: "company" | "person", value: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set(key, value); else params.delete(key);
+    router.replace(`${pathname}${params.size ? `?${params}` : ""}`, { scroll: false });
+  }
+  const scopeLabel = [companyId ? companies.find(c => c.id === companyId)?.name : null, personId ? people.find(p => p.id === personId)?.name : null].filter(Boolean).join(" · ");
+
   // Apply filters
-  const filteredEvents = events.filter(ev => {
+  const filteredEvents = scopedEvents.filter(ev => {
     if (ev.productionId !== null && hiddenProdIds.has(ev.productionId)) return false;
     if (hiddenTypeKeys.has(ev.type)) return false;
     return true;
@@ -227,12 +254,41 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
                 const { exportCalendarMonthPDF } = await import("@/lib/exports");
                 const filtered = hiddenProdIds.size > 0 || hiddenTypeKeys.size > 0;
                 await exportCalendarMonthPDF(year, month, filteredEvents.map(e => ({ title: e.title, production: e.production, type: e.type, startDate: e.startDate, endDate: e.endDate, color: e.color, evening: e.evening, matinee: e.matinee })),
-                  filtered ? "Some shows or kinds hidden by the filters" : "Every show");
+                  [scopeLabel || null, filtered ? "Some shows or kinds hidden by the filters" : scopeLabel ? null : "Every show"].filter(Boolean).join(" · "));
               } catch { await alertDialog("Couldn't make the PDF. Try again."); }
               finally { setExportingMonth(false); }
             }}
             className="text-xs px-3 py-1 rounded border hover:bg-white/5 transition-colors disabled:opacity-50"
             style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>↓ PDF</button>
+        </div>
+
+        {/* Company and person filters (14 Dec 2026) */}
+        <div className="flex items-center gap-2 flex-wrap text-xs" style={{ color: "var(--psg-muted)" }}>
+          {companies.length > 1 && (
+            <label className="flex items-center gap-1.5">Company
+              <select value={companyId ?? ""} onChange={e => setScope("company", e.target.value)} aria-label="Filter by company"
+                className="rounded border px-2 py-1 bg-transparent text-white" style={{ borderColor: "var(--psg-card-border)" }}>
+                <option value="">All companies</option>
+                {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          )}
+          {people.length > 0 && (
+            <label className="flex items-center gap-1.5">Person
+              <select value={personId ?? ""} onChange={e => setScope("person", e.target.value)} aria-label="Filter by person"
+                className="rounded border px-2 py-1 bg-transparent text-white" style={{ borderColor: "var(--psg-card-border)" }}>
+                <option value="">Everyone</option>
+                {people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          )}
+          {(companyId || personId) && (
+            <button type="button" onClick={() => router.replace(pathname + (() => { const q = new URLSearchParams(searchParams.toString()); q.delete("company"); q.delete("person"); return q.size ? `?${q}` : ""; })(), { scroll: false })}
+              className="px-2 py-1 rounded border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }}>Clear</button>
+          )}
+          {personId && <span>Their leave, their tasks and the shows they work on</span>}
+          <div className="flex-1" />
+          <CalendarFeedButton />
         </div>
 
         {view === "month" ? (
@@ -302,6 +358,7 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
                     {ev.type === "task" && <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/50">Task</span>}
                     {ev.type === "tour_stop" && <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/50">Tour Stop</span>}
                     {ev.type === "crew" && <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/50">Crew booked</span>}
+                    {ev.type === "leave" && <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/50">Leave</span>}
                     {ev.type === "meeting" && <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/50">Meeting</span>}
                     {ev.type === "performance" && !ev.evening && ev.matinee && <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#7c3aed33", color: "#c4b5fd" }}>Matinee only</span>}
                     {ev.type === "performance" && ev.evening && !ev.matinee && <span className="text-xs px-2 py-0.5 rounded-full bg-green-900/60 text-green-300">Evening</span>}
@@ -322,7 +379,7 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
           </div>
         ) : (
           /* ── Schedule view ── */
-          <ScheduleView year={year} month={month} assignments={assignments} productions={allProductions} events={events} onRefresh={refreshAssignments} />
+          <ScheduleView year={year} month={month} assignments={scopedAssignments} productions={scopedProductions} events={scopedEvents} onRefresh={refreshAssignments} />
         )}
 
         {/* Selected day panel — month view only */}

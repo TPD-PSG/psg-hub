@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
+import NearbyMap from "@/components/NearbyMap"; // near a stop, 14 Dec 2026
 import { exportTourSchedulePDF, exportTourScheduleXLSX } from "@/lib/exports";
 import { orderForTourList, isFinishedStop, firstDayOf, needsRenumber } from "@/lib/tourStops";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
@@ -20,6 +21,7 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
   const [venueSearch, setVenueSearch] = useState("");
   // Venue pack per tour stop (14 Dec 2026): dates, the venue's details and tech spec, contacts, rider notes, crew calls, hotels
   const [packing, setPacking] = useState<number | null>(null);
+  const [nearOpen, setNearOpen] = useState<number | null>(null);
   async function venuePack(stopId: number) {
     setPacking(stopId);
     try {
@@ -274,6 +276,10 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
                     style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}
                     title="Venue pack PDF: dates, venue details and tech spec, contacts, rider notes, crew calls and hotels"
                   >{packing === stop.id ? "Making…" : "↓ Venue pack"}</button>
+                  <button onClick={() => setNearOpen(n => (n === stop.id ? null : stop.id))} className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors"
+                    style={{ borderColor: "var(--psg-card-border)", color: nearOpen === stop.id ? "white" : "var(--psg-muted)" }} title="Hotels, other venues and suppliers near this venue">
+                    Nearby {nearOpen === stop.id ? "▲" : "▼"}
+                  </button>
                   <button
                     onClick={toggleNotes}
                     className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors flex items-center gap-1"
@@ -291,6 +297,11 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
                   <button onClick={() => deleteStop(stop.id)} className="text-xs px-2 py-1 rounded border hover:bg-red-900/20 text-red-400" style={{ borderColor: "rgba(248,113,113,0.3)" }}>Remove</button>
                 </div>
               </div>
+              {nearOpen === stop.id && (
+                <div className="px-4 pb-4 pt-3" style={{ borderTop: "1px solid var(--psg-card-border)" }}>
+                  <NearbyMap venueId={stop.venue.id} title={`Near ${stop.venue.name}`} />
+                </div>
+              )}
               {/* Notes dropdown */}
               {notesOpen && (
                 <div className="px-4 pb-4" style={{ borderTop: "1px solid var(--psg-card-border)" }}>

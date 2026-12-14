@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
+import { milesLabel } from "@/lib/geoCore";
 import ExportMenu from "@/components/ExportMenu";
 import { exportAccommodationPDF, exportAccommodationXLSX } from "@/lib/exports";
 import { confirmDialog } from "@/components/Dialogs";
@@ -12,6 +14,23 @@ export default function AccommodationTab({ prod, reload }: TabProps) {
   const id = String(prod.id);
   const [allCrew] = useList<CrewMember>("/api/crew");
   const [allHotels] = useList<HotelInfo>("/api/hotels");
+  const me = (useSession().data?.user as { name?: string | null } | undefined)?.name ?? null;
+  // How far each hotel is from the show's venue (14 Dec 2026): not for tours, whose venue changes
+  const [miles, setMiles] = useState<{ venueId: number; by: Record<number, number> } | null>(null);
+  useEffect(() => {
+    if (!prod.venueId || prod.isTour) return;
+    let live = true;
+    const venueId = prod.venueId;
+    fetch(`/api/nearby?venueId=${venueId}&kinds=hotels&miles=100`).then(r => (r.ok ? r.json() : null)).then(j => {
+      if (live && j?.items) setMiles({ venueId, by: Object.fromEntries((j.items as { id: number; miles: number }[]).map(i => [i.id, i.miles])) });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [prod.venueId, prod.isTour]);
+  const milesTo = (hotelId: number) => (miles && miles.venueId === prod.venueId ? miles.by[hotelId] : undefined);
+  async function rooming() {
+    const { downloadRoomingLists } = await import("@/lib/roomingListPdf");
+    await downloadRoomingLists(prod.name, prod.hotelBookings.map(b => ({ hotelId: b.hotelId, guest: b.crew ? b.crew.name : (b.guestName || "To be named"), roomType: b.roomType, checkIn: b.checkIn, checkOut: b.checkOut, ref: b.confirmationNo, notes: b.notes })), allHotels as unknown as { id: number; name: string }[], me);
+  }
   const [showBookingForm, setShowBookingForm] = useState(false);
   const [editBooking, setEditBooking] = useState<HotelBooking | null>(null);
   const BLANK_BOOKING = { hotelId: "", crewId: "", guestName: "", roomType: "", roomNumber: "", checkIn: "", checkOut: "", ratePerNight: "", totalCost: "", confirmationNo: "", isPaid: false, notes: "" };
@@ -99,6 +118,7 @@ export default function AccommodationTab({ prod, reload }: TabProps) {
             <ExportMenu actions={[
               { label: "Export PDF", onClick: () => exportAccommodationPDF(prod.name, prod.hotelBookings, prod.logoUrl) },
               { label: "Export Excel", onClick: () => void exportAccommodationXLSX(prod.name, prod.hotelBookings) },
+              { label: "Rooming lists for the hotels (PDF)", onClick: () => void rooming() },
             ]} />
             <button onClick={() => { setBookingForm(BLANK_BOOKING); setEditBooking(null); setShowBookingForm(true); }} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>
               + Add Booking
@@ -139,7 +159,7 @@ export default function AccommodationTab({ prod, reload }: TabProps) {
                       </td>
                       <td className="px-4 py-3">
                         <p className="text-white">{b.hotel.name}</p>
-                        {b.hotel.city && <p className="text-xs" style={{ color: "var(--psg-muted)" }}>{b.hotel.city}</p>}
+                        {(b.hotel.city || milesTo(b.hotelId) != null) && <p className="text-xs" style={{ color: "var(--psg-muted)" }}>{[b.hotel.city, milesTo(b.hotelId) != null ? `${milesLabel(milesTo(b.hotelId)!)} from the venue` : null].filter(Boolean).join(" · ")}</p>}
                       </td>
                       <td className="px-4 py-3 text-xs" style={{ color: "var(--psg-muted)" }}>
                         {b.roomType && <div>{b.roomType}</div>}

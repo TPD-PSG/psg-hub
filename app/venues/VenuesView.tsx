@@ -7,6 +7,7 @@ import VenueDirectory from "./VenueDirectory";
 import VenueSuggestions from "./VenueSuggestions";
 import VenueShows from "./VenueShows";
 import { VenueLogo, VenueGetInNotes } from "./VenueGetIn";
+import NearbyMap from "@/components/NearbyMap"; // near a stop, 14 Dec 2026
 import VenueOneDrive from "./VenueOneDrive";
 import VenueOneDriveLinks from "./VenueOneDriveLinks";
 import VenueOneDriveSyncAll from "./VenueOneDriveSyncAll";
@@ -734,6 +735,7 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
               {detailTab === "getin" && (
                 <div className="p-4 space-y-4">
                   <VenueGetInNotes venueId={selected.id} />
+                  {staffUser && <NearbyMap venueId={selected.id} title="Nearby: hotels, venues and suppliers" />}
                   <VenueDirectory venueId={selected.id} sections={["getin"]} onCheckCount={n => setCheckCount(selected.id, n)} />
                   {ts.loadIn && Object.values(ts.loadIn).some(Boolean) && (
                     <div>

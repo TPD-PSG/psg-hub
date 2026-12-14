@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import GoogleHotelSearch, { AddHotelButtons } from "@/components/GoogleHotelSearch";
 import type { PlaceHotel } from "@/lib/googlePlacesCore";
+import NearbyMap from "@/components/NearbyMap";
+import { cleanPostcode } from "@/lib/geoCore";
 
 export type Hotel = {
   id: number;
@@ -15,12 +17,13 @@ export type Hotel = {
   email: string | null;
   website: string | null;
   notes: string | null;
+  stars?: number | null; teamRating?: number | null; teamNote?: string | null; // 14 Dec 2026
   _count: { bookings: number };
 };
 
 const inp = "w-full rounded px-3 py-2 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
-const BLANK = { name: "", city: "", address: "", postcode: "", phone: "", email: "", website: "", notes: "" };
+const BLANK = { name: "", city: "", address: "", postcode: "", phone: "", email: "", website: "", notes: "", stars: "", teamRating: "", teamNote: "" };
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
 export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
@@ -30,6 +33,8 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
   const [form, setForm] = useState<typeof BLANK & { id?: number; googlePlaceId?: string }>(BLANK);
   const [finding, setFinding] = useState(false); // the pin +: find it on Google (8 Dec 2026)
   const [search, setSearch] = useState("");
+  const [near, setNear] = useState(""); // hotels near a postcode (14 Dec 2026)
+  const [saveErr, setSaveErr] = useState("");
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (!initial) reload(); }, []);
@@ -41,11 +46,11 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (form.id) {
-      await fetch(`/api/hotels/${form.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-    } else {
-      await fetch("/api/hotels", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-    }
+    const r = form.id
+      ? await fetch(`/api/hotels/${form.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) })
+      : await fetch("/api/hotels", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+    if (!r.ok) { setSaveErr((await r.json().catch(() => null))?.error ?? "Couldn't save the hotel"); return; }
+    setSaveErr("");
     setShowForm(false);
     setEditHotel(null);
     setForm(BLANK);
@@ -65,7 +70,7 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
   }
 
   function openEdit(h: Hotel) {
-    setForm({ ...h, city: h.city ?? "", address: h.address ?? "", postcode: h.postcode ?? "", phone: h.phone ?? "", email: h.email ?? "", website: h.website ?? "", notes: h.notes ?? "" });
+    setForm({ ...h, city: h.city ?? "", address: h.address ?? "", postcode: h.postcode ?? "", phone: h.phone ?? "", email: h.email ?? "", website: h.website ?? "", notes: h.notes ?? "", stars: h.stars ? String(h.stars) : "", teamRating: h.teamRating ? String(h.teamRating) : "", teamNote: h.teamNote ?? "" });
     setEditHotel(h);
     setShowForm(true);
   }
@@ -85,7 +90,15 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
       </div>
       {finding && <GoogleHotelSearch onPick={fromGoogle} onClose={() => setFinding(false)} />}
 
-      <input className={inp + " max-w-xs"} style={inpStyle} placeholder="Search name or city…" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="flex flex-wrap gap-3">
+        <input className={inp + " max-w-xs"} style={inpStyle} placeholder="Search name or city…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className={inp + " max-w-[14rem]"} style={inpStyle} placeholder="Hotels near a postcode…" aria-label="Hotels near a postcode" value={near} onChange={(e) => setNear(e.target.value)} />
+      </div>
+      {cleanPostcode(near) && (
+        <div className="rounded-lg border p-4" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+          <NearbyMap postcode={cleanPostcode(near)!} kinds={["hotel"]} title={`Hotels near ${cleanPostcode(near)}`} />
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <p className="text-center py-16" style={{ color: "var(--psg-muted)" }}>{hotels.length === 0 ? "No hotels in the directory yet." : "No results."}</p>
@@ -105,7 +118,8 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
               {filtered.map((h) => (
                 <tr key={h.id} className="border-t hover:bg-white/5 transition-colors group" style={{ borderColor: "var(--psg-card-border)" }}>
                   <td className="px-4 py-3">
-                    <p className="font-medium text-white">{h.name}</p>
+                    <p className="font-medium text-white">{h.name}{h.stars ? <span className="ml-2 text-xs text-yellow-300" title={`${h.stars}-star hotel`}>{"★".repeat(h.stars)}</span> : null}</p>
+                    {(h.teamRating || h.teamNote) && <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>{h.teamRating ? <>Our rating <span className="text-white">{h.teamRating}/5</span></> : null}{h.teamRating && h.teamNote ? " · " : ""}{h.teamNote ? `“${h.teamNote}”` : ""}</p>}
                     {(h.address || h.postcode) && <p className="text-xs mt-0.5" style={{ color: "var(--psg-muted)" }}>{[h.address, h.postcode].filter(Boolean).join(", ")}</p>}
                   </td>
                   <td className="px-4 py-3" style={{ color: "var(--psg-muted)" }}>{h.city || "—"}</td>
@@ -146,7 +160,13 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
                 <F label="Email"><input type="email" className={inp} style={inpStyle} value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} /></F>
                 <F label="Website"><input className={inp} style={inpStyle} value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} placeholder="https://…" /></F>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <F label="Stars"><select className={inp} style={inpStyle} value={form.stars} onChange={(e) => setForm((f) => ({ ...f, stars: e.target.value }))}><option value="">Not known</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} star{n > 1 ? "s" : ""}</option>)}</select></F>
+                <F label="Our rating"><select className={inp} style={inpStyle} value={form.teamRating} onChange={(e) => setForm((f) => ({ ...f, teamRating: e.target.value }))}><option value="">Not rated</option>{[[5, "5 · Great, book again"], [4, "4 · Good"], [3, "3 · OK"], [2, "2 · Poor"], [1, "1 · Avoid"]].map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select></F>
+              </div>
+              <F label="What the team says"><input className={inp} style={inpStyle} maxLength={300} placeholder="e.g. Quiet rooms, early breakfast, van parking round the back" value={form.teamNote} onChange={(e) => setForm((f) => ({ ...f, teamNote: e.target.value }))} /></F>
               <F label="Notes"><textarea rows={2} className={inp} style={inpStyle} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></F>
+              {saveErr && <p role="alert" className="text-sm text-red-400">{saveErr}</p>}
               <div className="flex gap-3 pt-2">
                 <button type="submit" className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 transition-opacity" style={{ backgroundColor: "var(--psg-blue)" }}>{editHotel ? "Save Changes" : "Add Hotel"}</button>
                 <button type="button" onClick={() => { setShowForm(false); setForm(BLANK); }} className="border px-4 py-2 rounded text-sm hover:bg-white/5 transition-colors" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Cancel</button>

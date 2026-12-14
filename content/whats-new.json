@@ -1,5 +1,13 @@
 [
  {
+  "key": "hotels-nearby",
+  "shippedAt": "2026-12-18T21:20:00Z",
+  "area": "hub",
+  "link": "/hotels",
+  "title": "Hotel ratings, distances, rooming lists and what is near a venue",
+  "summary": "Hotels now have a star rating, our own rating out of 5 and a note from the team. Type a postcode on the Hotels page to see hotels near it, nearest first. A show Accommodation tab shows how far each hotel is from the venue and makes rooming lists to send to each hotel. Each tour stop has a Nearby button, and each venue Get-in tab a Nearby panel, with a small map and list of hotels, other venues and suppliers within so many miles. Distances are as the crow flies, from postcodes."
+ },
+ {
   "key": "marketing-mix-results",
   "shippedAt": "2026-12-18T21:10:00Z",
   "area": "hub",

@@ -518,6 +518,10 @@ model Hotel {
   vanParking Boolean? // can a van park there (null: not known)
   googlePlaceId String? @unique // added from Google (8 Dec 2026): the same place isn't added twice
   crewAccommodations CrewAccommodation[]
+  // Ratings (14 Dec 2026): its official stars, and our own 1–5 with a note (who'd go back)
+  stars      Int?
+  teamRating Int?
+  teamNote   String?
 }
 
 model HotelBooking {
@@ -8992,4 +8996,14 @@ model MarketingPostStat {
   pulledAt   DateTime?
   lastError  String?
   updatedAt  DateTime      @updatedAt
+}
+
+// Where a UK postcode is (14 Dec 2026), looked up once on postcodes.io and kept: distances from a
+// venue to hotels, suppliers and other venues, and the "near a stop" map. Only the postcode is sent.
+model PostcodeGeo {
+  postcode  String   @id // upper case, one space: "SW1A 1AA"
+  lat       Float?
+  lng       Float?
+  found     Boolean  @default(true) // false: postcodes.io didn't know it (not asked again for 30 days)
+  updatedAt DateTime @updatedAt
 }

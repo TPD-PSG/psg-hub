@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { readHotelRatings } from "@/lib/geoCore";
 
 export async function PUT(req: NextRequest, {
  params }: { params: Promise<{ id: string }> }) {
@@ -11,6 +12,9 @@ export async function PUT(req: NextRequest, {
   const body = await req.json().catch(() => ({}));
   const blank = blanked(body, { name: "The name can't be blank" });
   if (blank) return blank;
+  // Ratings (14 Dec 2026): only changed when the form sends them
+  const rated = "stars" in body || "teamRating" in body || "teamNote" in body ? readHotelRatings(body) : null;
+  if (rated && "error" in rated) return NextResponse.json({ error: rated.error }, { status: 400 });
   const hotel = await prisma.hotel.update({
     where: { id: Number(id) },
     data: {
@@ -22,6 +26,7 @@ export async function PUT(req: NextRequest, {
       email:   body.email || null,
       website: body.website || null,
       notes:   body.notes || null,
+      ...(rated ?? {}),
     },
   });
   return NextResponse.json(hotel);

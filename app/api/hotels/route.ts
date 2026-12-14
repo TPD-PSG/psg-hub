@@ -3,6 +3,7 @@ import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { isPlaceId } from "@/lib/googlePlacesCore";
+import { readHotelRatings } from "@/lib/geoCore";
 
 export async function GET() {
   const session = await auth();
@@ -26,6 +27,8 @@ export async function POST(req: NextRequest) {
   const googlePlaceId = isPlaceId(body.googlePlaceId) ? body.googlePlaceId : null;
   const known = googlePlaceId ? await prisma.hotel.findUnique({ where: { googlePlaceId } }) : null;
   if (known) return NextResponse.json({ ...known, existing: true }, { status: 200 });
+  const rated = readHotelRatings(body);
+  if ("error" in rated) return NextResponse.json({ error: rated.error }, { status: 400 });
   const hotel = await prisma.hotel.create({
     data: {
       name:    body.name,
@@ -37,6 +40,7 @@ export async function POST(req: NextRequest) {
       website: body.website || null,
       notes:   body.notes || null,
       googlePlaceId,
+      ...rated,
     },
   });
   return NextResponse.json(hotel, { status: 201 });

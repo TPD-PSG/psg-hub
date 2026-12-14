@@ -1,5 +1,6 @@
 // Where postcodes are (14 Dec 2026): from the PostcodeGeo table, or looked up on postcodes.io (free,
-// no key, UK only; only the postcodes are sent) and kept. Unknown ones are asked again after 30 days.
+// no key, UK only; only the postcodes are sent) and kept, on the live server only. Unknown ones are
+// asked again after 30 days.
 import { prisma } from "@/lib/prisma";
 import { cleanPostcode, type LatLng } from "@/lib/geoCore";
 
@@ -10,6 +11,8 @@ export async function whereAre(postcodes: (string | null | undefined)[]): Promis
   const known = await prisma.postcodeGeo.findMany({ where: { postcode: { in: want } } });
   const stale = Date.now() - 30 * 86400e3;
   for (const k of known) if (k.found && k.lat != null && k.lng != null) out.set(k.postcode, { lat: k.lat, lng: k.lng });
+  // Only the live server asks postcodes.io; the dev server and tests use what's already saved
+  if (process.env.NODE_ENV !== "production") return out;
   const ask = want.filter(p => !known.some(k => k.postcode === p && (k.found || k.updatedAt.getTime() > stale)));
   for (let i = 0; i < ask.length; i += 100) {
     const batch = ask.slice(i, i + 100);

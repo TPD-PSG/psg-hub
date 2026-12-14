@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const securityHeaders = [
+const securityHeaders = (imgExtra = "") => [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -18,7 +18,7 @@ const securityHeaders = [
       // 'unsafe-eval' only for the dev server's hot reload; the live site doesn't need it (live security check)
       `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
+      `img-src 'self' data: blob:${imgExtra}`,
       "font-src 'self'",
       "connect-src 'self'",
       // Quote preview shows the PDF the page itself just made (a blob: URL) in a frame
@@ -51,8 +51,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/(.*)",
-        headers: securityHeaders,
+        // Everywhere but the map page: pictures from the Hub only
+        source: "/((?!map$).*)",
+        headers: securityHeaders(),
+      },
+      {
+        // The map page (14 Dec 2026, Toby's choice): it may also show OpenStreetMap's map pictures.
+        // Only the pictures: no scripts or data from outside, and the rest of the Hub is unchanged.
+        source: "/map",
+        headers: securityHeaders(" https://tile.openstreetmap.org"),
       },
     ];
   },

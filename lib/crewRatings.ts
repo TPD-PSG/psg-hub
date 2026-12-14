@@ -79,12 +79,16 @@ export async function rateFromChief(chief: { id: number; name: string }, chiefPi
 
 /** Averages for the picker and the directory: crew id → {avg, count}. */
 export async function ratingSummaries(crewIds: number[]) {
-  const out = new Map<number, { avg: number | null; count: number }>();
+  const out = new Map<number, { avg: number | null; count: number; noRebook: number }>();
   if (!crewIds.length) return out;
-  const rows = await prisma.crewRating.findMany({ where: { crewId: { in: crewIds } }, select: { crewId: true, score: true } });
+  // Crew job ratings, and ratings from shows' close-downs (14 Dec 2026), with how many said don't book again
+  const [rows, shows] = await Promise.all([
+    prisma.crewRating.findMany({ where: { crewId: { in: crewIds } }, select: { crewId: true, score: true } }),
+    prisma.showCrewRating.findMany({ where: { crewId: { in: crewIds } }, select: { crewId: true, score: true, rebook: true } }),
+  ]);
   for (const id of crewIds) {
-    const s = rows.filter(r => r.crewId === id).map(r => r.score);
-    if (s.length) out.set(id, { avg: averageOf(s), count: s.length });
+    const s = [...rows, ...shows].filter(r => r.crewId === id).map(r => r.score);
+    if (s.length) out.set(id, { avg: averageOf(s), count: s.length, noRebook: shows.filter(r => r.crewId === id && r.rebook === "no").length });
   }
   return out;
 }
@@ -95,8 +99,15 @@ export async function crewRatingList(crewId: number) {
     where: { crewId }, orderBy: { updatedAt: "desc" }, take: 100,
     select: { id: true, score: true, note: true, byName: true, updatedAt: true, plan: { select: { id: true, name: true } }, pick: { select: { roleId: true } } },
   });
+  // Ratings from shows' close-downs too (14 Dec 2026), with "would we book them again"
+  const shows = await prisma.showCrewRating.findMany({ where: { crewId }, orderBy: { updatedAt: "desc" }, take: 100, select: { id: true, score: true, note: true, rebook: true, byName: true, updatedAt: true, production: { select: { id: true, name: true } } } });
+  const list = [
+    ...rows.map(r => ({ id: `j${r.id}`, score: r.score, label: ratingLabel(r.score), note: r.note, by: r.byName, at: r.updatedAt.toISOString(), job: r.plan.name, href: `/crew/bookings/${r.plan.id}`, rebook: null as string | null })),
+    ...shows.map(r => ({ id: `s${r.id}`, score: r.score, label: ratingLabel(r.score), note: r.note, by: r.byName, at: r.updatedAt.toISOString(), job: r.production.name, href: `/productions/${r.production.id}?section=closedown`, rebook: r.rebook })),
+  ].sort((a, b) => (a.at < b.at ? 1 : -1));
   return {
-    avg: averageOf(rows.map(r => r.score)), count: rows.length,
-    list: rows.map(r => ({ id: r.id, score: r.score, label: ratingLabel(r.score), note: r.note, by: r.byName, at: r.updatedAt.toISOString(), job: r.plan.name, planId: r.plan.id })),
+    avg: averageOf(list.map(r => r.score)), count: list.length,
+    rebook: { yes: shows.filter(r => r.rebook === "yes").length, maybe: shows.filter(r => r.rebook === "maybe").length, no: shows.filter(r => r.rebook === "no").length },
+    list,
   };
 }

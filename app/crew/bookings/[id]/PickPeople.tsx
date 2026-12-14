@@ -28,7 +28,7 @@ type People = {
   pos?: { crewId: number; number: string; status: string; sentBack: string | null }[]; // Send for PO (8 Dec 2026)
   canEdit: boolean;
 };
-type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean; rating?: { avg: number | null; count: number } | null; skill?: { level: number; ok: boolean } | null; avail?: { asked: string[]; free: string[] | null; answeredAt: string | null; note: string | null; sentAt: string } | null };
+type Candidate = { kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null; doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean; rating?: { avg: number | null; count: number; noRebook?: number } | null; skill?: { level: number; ok: boolean } | null; avail?: { asked: string[]; free: string[] | null; answeredAt: string | null; note: string | null; sentAt: string } | null };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
@@ -139,6 +139,7 @@ function Picker({ planId, roleId, onPicked, onClose }: { planId: number; roleId:
                 {c.avail && availBadge(c.avail)}
                 {c.free && !(c.avail?.free && !c.avail.free.length) ? <span className="px-1.5 rounded bg-green-900/50 text-green-300" title="Nothing in the Hub clashes on these days: no other booking, show or blocked-out day. It doesn't mean they've said yes; Ask if free to check.">No clashes</span> : null}
                 {c.rating?.avg != null && <span className="px-1.5 rounded bg-white/10 text-yellow-300" title="Average rating">{ratingBadge(c.rating.avg, c.rating.count)}</span>}
+                {!!c.rating?.noRebook && <span className="px-1.5 rounded bg-red-900/50 text-red-300" title="A show's close-down said not to book them again: see their profile">⚠ Don&apos;t book ({c.rating.noRebook})</span>}
                 {c.skill && list?.needs && (c.skill.ok
                   ? <span className="px-1.5 rounded bg-green-900/50 text-green-300">{list.needs.skill}: {LEVELS[c.skill.level]}</span>
                   : <span className="px-1.5 rounded bg-red-900/50 text-red-300">Below level: {LEVELS[c.skill.level]} at {list.needs.skill}</span>)}

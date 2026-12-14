@@ -14,6 +14,7 @@ const PROD_SECTIONS = [
   { key: "callsheets", label: "Production Schedules" },
   { key: "advancing", label: "Advancing" },
   { key: "rider", label: "Rider" },
+  { key: "closedown", label: "Close-down" },
   { key: "contacts", label: "Contacts" },
   { key: "documents", label: "Documents" },
   { key: "links", label: "Links" },
@@ -23,8 +24,8 @@ const PROD_SECTIONS = [
 ];
 
 const DEFAULT_HIDDEN_BY_ROLE: Record<string, string[]> = {
-  client: ["budget", "crew", "advancing", "links"],
-  freelancer: ["budget", "crew", "advancing", "links"],
+  client: ["budget", "crew", "advancing", "links", "closedown"],
+  freelancer: ["budget", "crew", "advancing", "links", "closedown"],
 };
 
 const MODULES = [

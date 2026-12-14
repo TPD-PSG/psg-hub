@@ -234,6 +234,7 @@ const PRODUCTION_SECTIONS_ALL: NavItem[] = [
   { label: "Tasks", href: "", section: "tasks" },
   { label: "Notes", href: "", section: "notes" },
   { label: "Meetings", href: "", section: "meetings" },
+  { label: "Close-down", href: "", section: "closedown" },
 ];
 
 const TOUR_ONLY_SECTIONS = new Set(["tour"]);

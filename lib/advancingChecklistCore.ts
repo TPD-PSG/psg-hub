@@ -2,9 +2,11 @@
 // of advancing a venue, plus any the team adds. The rider and contra lines tick themselves from what's
 // already in the Hub; the rest are ticked by hand, with who and when. Pure, so the test runs it.
 
-export const STANDARD: { key: string; label: string; auto?: "rider" | "contraIn" | "contraSettled" }[] = [
+export type Line = { key: string; label: string; auto?: string }; // auto: the Auto flag that ticks it
+
+export const STANDARD: Line[] = [
   { key: "tech_spec", label: "Venue tech spec in" },
-  { key: "rider_sent", label: "Rider sent", auto: "rider" },
+  { key: "rider_sent", label: "Rider sent", auto: "riderSent" },
   { key: "rider_back", label: "Venue's rider answers back" },
   { key: "contra_in", label: "Contra estimate in", auto: "contraIn" },
   { key: "plans", label: "Plans drawn and sent" },
@@ -18,7 +20,7 @@ export const STANDARD: { key: string; label: string; auto?: "rider" | "contraIn"
 
 export type Tick = { at: string; by: string | null };
 export type Checklist = { done: Record<string, Tick>; extra: { key: string; label: string }[] };
-export type Auto = { riderSent?: boolean; contraIn?: boolean; contraSettled?: boolean };
+export type Auto = Record<string, boolean | undefined>; // e.g. { riderSent, contraIn, contraSettled }
 export type Item = { key: string; label: string; done: boolean; auto: boolean; custom: boolean; tick: Tick | null };
 
 export function parseChecklist(raw: string | null | undefined): Checklist {
@@ -31,10 +33,10 @@ export function parseChecklist(raw: string | null | undefined): Checklist {
 }
 
 /** Every line, in order: the standard ones, then the team's own. */
-export function checklistItems(c: Checklist, auto: Auto = {}): Item[] {
-  const autoOn = (a?: string) => (a === "rider" ? !!auto.riderSent : a === "contraIn" ? !!auto.contraIn : a === "contraSettled" ? !!auto.contraSettled : false);
+export function checklistItems(c: Checklist, auto: Auto = {}, standard: Line[] = STANDARD): Item[] {
+  const autoOn = (a?: string) => (a ? !!auto[a] : false);
   return [
-    ...STANDARD.map(s => {
+    ...standard.map(s => {
       const on = autoOn(s.auto);
       return { key: s.key, label: s.label, done: on || !!c.done[s.key], auto: on, custom: false, tick: c.done[s.key] ?? null };
     }),
@@ -47,9 +49,9 @@ export const progress = (items: Item[]) => ({ done: items.filter(i => i.done).le
 export class ChecklistError extends Error {}
 
 /** One change: tick or untick a line, add the team's own line, or remove one of theirs. */
-export function applyChange(c: Checklist, body: { tick?: unknown; done?: unknown; add?: unknown; remove?: unknown }, by: string | null, now = new Date()): Checklist {
+export function applyChange(c: Checklist, body: { tick?: unknown; done?: unknown; add?: unknown; remove?: unknown }, by: string | null, now = new Date(), standard: Line[] = STANDARD): Checklist {
   const next: Checklist = { done: { ...c.done }, extra: [...c.extra] };
-  const known = new Set([...STANDARD.map(s => s.key), ...c.extra.map(x => x.key)]);
+  const known = new Set([...standard.map(s => s.key), ...c.extra.map(x => x.key)]);
   if (typeof body.tick === "string") {
     if (!known.has(body.tick)) throw new ChecklistError("That line isn't on the checklist");
     if (body.done === false) delete next.done[body.tick];
@@ -60,7 +62,7 @@ export function applyChange(c: Checklist, body: { tick?: unknown; done?: unknown
     const label = body.add.trim().slice(0, 120);
     if (!label) throw new ChecklistError("Type what needs doing");
     if (next.extra.length >= 30) throw new ChecklistError("That's the most lines one checklist can have");
-    if (checklistItems(c).some(i => i.label.toLowerCase() === label.toLowerCase())) throw new ChecklistError("That's already on the checklist");
+    if (checklistItems(c, {}, standard).some(i => i.label.toLowerCase() === label.toLowerCase())) throw new ChecklistError("That's already on the checklist");
     let n = next.extra.length + 1, key = `x${n}`;
     while (known.has(key)) key = `x${++n}`;
     next.extra.push({ key, label });

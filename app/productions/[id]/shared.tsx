@@ -164,7 +164,7 @@ export type Production = {
   team: TeamMember[];
 };
 
-export type TabKey = "overview" | "schedule" | "budget" | "crew" | "accommodation" | "haulage" | "callsheets" | "advancing" | "contacts" | "documents" | "links" | "hs" | "reports" | "tasks" | "tour" | "notes" | "meetings" | "rider";
+export type TabKey = "overview" | "schedule" | "budget" | "crew" | "accommodation" | "haulage" | "callsheets" | "advancing" | "contacts" | "documents" | "links" | "hs" | "reports" | "tasks" | "tour" | "notes" | "meetings" | "rider" | "closedown";
 
 /** What every tab gets from the page: the production, and a way to refetch it after a change. */
 export type TabProps = {

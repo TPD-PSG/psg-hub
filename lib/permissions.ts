@@ -77,8 +77,8 @@ export function parsePerms(raw: string | null | undefined): UserPerms {
 
 // Production sections hidden by default for restricted roles (can be overridden per-user via permissions)
 export const DEFAULT_HIDDEN_SECTIONS: Record<string, string[]> = {
-  client: ["budget", "crew", "advancing", "links"],
-  freelancer: ["budget", "crew", "advancing", "links"],
+  client: ["budget", "crew", "advancing", "links", "closedown"],
+  freelancer: ["budget", "crew", "advancing", "links", "closedown"],
 };
 
 export function hiddenSectionsFor(role: string, rawPerms: string | null | undefined): Set<string> {

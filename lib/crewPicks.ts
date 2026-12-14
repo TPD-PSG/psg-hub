@@ -81,7 +81,7 @@ async function busyDates(who: { crewId?: number; userId?: number }, dates: strin
 export type Candidate = {
   kind: "crew" | "staff"; id: number; name: string; type: string; discipline: string | null;
   doesRole: boolean; expired: string[]; cantWork: string[]; busy: { date: string; label: string }[]; picked: boolean; free: boolean;
-  rating?: { avg: number | null; count: number } | null; // stage 5d: their average rating
+  rating?: { avg: number | null; count: number; noRebook?: number } | null; // stage 5d: their average rating; noRebook: shows that said don't book again
   skill?: { level: number; ok: boolean } | null; // skill ratings part B: their rating on the role's skill
   avail?: AvailView | null; // availability checks (8 Dec 2026): asked if they're free, and what they said
 };

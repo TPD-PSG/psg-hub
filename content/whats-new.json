@@ -1,5 +1,13 @@
 [
  {
+  "key": "show-closedown",
+  "shippedAt": "2026-12-18T20:50:00Z",
+  "area": "hub",
+  "link": "/productions",
+  "title": "Close-down and debrief on every show",
+  "summary": "A new Close-down section on each show: a close-down checklist (get-out, kit back, crew paid, invoices in, budget reconciled and more, some ticked for you), a debrief of what went well, problems and lessons, and ratings. Rate each crew member and say whether you would book them again, and rate the suppliers you used. Ratings show on the crew profile and the supplier card, and the crew picker warns if a show said not to book someone again."
+ },
+ {
   "key": "company-details",
   "shippedAt": "2026-12-18T20:40:00Z",
   "area": "hub",

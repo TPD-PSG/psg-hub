@@ -74,6 +74,9 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
   const [banked, setBanked] = useState<Record<number, "set" | "check">>({});
   const [bankFor, setBankFor] = useState<number | null>(null);
   const [bankReload, setBankReload] = useState(0);
+  // Ratings from shows' close-downs (14 Dec 2026)
+  const [ratings, setRatings] = useState<Record<number, { avg: number | null; count: number; latest: { score: number; note: string | null; by: string; show: string; showId: number; at: string }[] }>>({});
+  useEffect(() => { fetch("/api/suppliers/ratings").then(r => (r.ok ? r.json() : {})).then(j => setRatings(j && typeof j === "object" ? (j as typeof ratings) : {})).catch(() => {}); }, []);
   const [spend, setSpend] = useState<Record<number, { invoices: number; spent: number; pos: number; poValue: number }> | null>(null);
   useEffect(() => {
     if (!seesSpend) return;
@@ -433,6 +436,13 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
 
               {s.notes && (
                 <p className="text-xs pt-2 border-t" style={{ color: "var(--psg-muted)", borderColor: "var(--psg-card-border)" }}>{s.notes}</p>
+              )}
+
+              {ratings[s.id] && (
+                <div className="text-xs pt-2 border-t space-y-0.5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }} aria-label={`${s.name} ratings`}>
+                  <div><span className="text-yellow-300">★ {ratings[s.id].avg?.toFixed(1)}</span> from {ratings[s.id].count} show rating{ratings[s.id].count === 1 ? "" : "s"}</div>
+                  {ratings[s.id].latest.map((r, i) => <div key={i}><span className="text-yellow-300">{r.score}</span> · <Link href={`/productions/${r.showId}?section=closedown`} className="underline hover:text-white">{r.show}</Link>{r.note ? ` · “${r.note}”` : ""} · {r.by}</div>)}
+                </div>
               )}
 
               {seesSpend && spend && (() => {

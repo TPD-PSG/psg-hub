@@ -20,6 +20,7 @@ import ProductionSchedulesTab from "./tabs/ProductionSchedules"; // replaced cal
 import TourTab from "./tabs/Tour";
 import AdvancingTab from "./tabs/Advancing";
 import RiderTab from "./tabs/Rider"; // production riders, 14 Dec 2026
+import CloseDownTab from "./tabs/CloseDown"; // close-down and debrief, 14 Dec 2026
 import ContactsTab from "./tabs/Contacts";
 import DocumentsTab from "./tabs/Documents";
 import LinksTab from "./tabs/Links";
@@ -61,7 +62,7 @@ function ProductionPageInner({ id, initialProd, newLook = false, starred: starre
   const canManageTeam = isAdmin || userRole === "member";
   // Edit and Archive: admins, or staff ticked "Can edit production settings" (Delete stays admin-only)
   const canEditProd = canEditProductions(userRole, (session?.user as { permissions?: string | null } | undefined)?.permissions ?? null);
-  const DEFAULT_HIDDEN: Record<string, string[]> = { client: ["budget", "crew", "advancing", "links"], freelancer: ["budget", "crew", "advancing", "links"] };
+  const DEFAULT_HIDDEN: Record<string, string[]> = { client: ["budget", "crew", "advancing", "links", "closedown"], freelancer: ["budget", "crew", "advancing", "links", "closedown"] };
   const userPermsHidden = parsePerms((session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.permissions ?? null);
   const hiddenSections = new Set<string>(isAdmin ? [] : (userPermsHidden.hiddenSections ?? DEFAULT_HIDDEN[userRole] ?? []));
   const searchParams = useSearchParams();
@@ -264,6 +265,7 @@ function ProductionPageInner({ id, initialProd, newLook = false, starred: starre
       {tab === "tour" && prod.isTour && <TourTab {...tabProps} allVenues={allVenues} />}
       {tab === "advancing" && gated("advancing", <AdvancingTab {...tabProps} />)}
       {tab === "rider" && gated("rider", <RiderTab {...tabProps} />)}
+      {tab === "closedown" && gated("closedown", <CloseDownTab {...tabProps} />)}
       {tab === "contacts" && <ContactsTab {...tabProps} />}
       {tab === "documents" && <DocumentsTab {...tabProps} />}
       {tab === "links" && gated("links", <LinksTab {...tabProps} />)}

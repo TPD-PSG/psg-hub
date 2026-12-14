@@ -253,6 +253,10 @@ model Production {
   budgetAlertLevel        Int                      @default(0) // whole-budget overspend alert last sent (as BudgetLine.alertLevel)
   advancingStatus         String                   @default("triage")
   advancingChecklist      String? // the advancing checklist for its one venue, JSON (14 Dec 2026)
+  closeDownChecklist      String? // the close-down checklist, JSON (14 Dec 2026)
+  showLessons             ShowLesson[]
+  showCrewRatings         ShowCrewRating[]
+  supplierRatings         SupplierRating[]
   contraEstimate          Float?
   contraActual            Float?
   bdClientId              Int?
@@ -607,6 +611,7 @@ model Crew {
   hireCosts     RentalHireCost[] // travel and stay on hires, for this person
   expenses      CrewExpense[]
   availAsks          CrewAvailAsk[] // asked if they're free for a crew booking (8 Dec 2026)
+  showRatings        ShowCrewRating[] // rated in a show's close-down (14 Dec 2026)
   showAccess         ShowCrewAccess[] // shows they can see in the phone app (stage 4)
   hsSigns            HSDocumentSign[]
 }
@@ -2440,6 +2445,7 @@ model HelpTicket {
 
 model Supplier {
   rentalRepairs    RentalRepair[]
+  ratings          SupplierRating[] // rated in a show's close-down (14 Dec 2026)
   id               Int                  @id @default(autoincrement())
   name             String
   category         String               @default("other") // venue | contractor | equipment | transport | catering | marketing | legal | insurance | other
@@ -8906,4 +8912,57 @@ model TvScreen {
   lastSeenAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+}
+
+// Close-down and debrief (14 Dec 2026): what we learnt on a show, who we'd book again and how each
+// supplier did. Written in the show's Close-down section; ratings also show on the crew member's and
+// supplier's own records. PSG staff only.
+model ShowLesson {
+  id           Int        @id @default(autoincrement())
+  productionId Int
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  kind         String // problem | went_well | lesson | client (the client's feedback)
+  text         String
+  fix          String? // problems: what to do next time
+  authorId     Int?
+  authorName   String?
+  createdAt    DateTime   @default(now())
+
+  @@index([productionId])
+}
+
+// One per person per show per rater: rating again changes it
+model ShowCrewRating {
+  id           Int        @id @default(autoincrement())
+  productionId Int
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  crewId       Int
+  crew         Crew       @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  score        Int // 1 to 5
+  rebook       String // yes | maybe | no
+  note         String?
+  byUserId     Int
+  byName       String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([productionId, crewId, byUserId])
+  @@index([crewId])
+}
+
+model SupplierRating {
+  id           Int        @id @default(autoincrement())
+  supplierId   Int
+  supplier     Supplier   @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  productionId Int
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  score        Int // 1 to 5
+  note         String?
+  byUserId     Int
+  byName       String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([supplierId, productionId, byUserId])
+  @@index([supplierId])
 }

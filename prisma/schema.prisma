@@ -1366,6 +1366,7 @@ model TourStop {
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
   staffAssignments StaffAssignment[]
+  riderVenue       RiderVenue? // production riders stage 3: this venue's notes and crew calls
 }
 
 model VenueContact {
@@ -7024,6 +7025,61 @@ model ProductionRider {
   updatedById  Int?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
+  venues       RiderVenue[]
+}
+
+/// Production riders stage 3 (14 Dec 2026): one venue's own version of the show's rider. A tour has one per
+/// tour stop; a show that isn't touring has one with no stop (its own venue). Notes are added under the
+/// rider's sections; crew calls, when set, replace the rider's for this venue.
+model RiderVenue {
+  id         Int       @id @default(autoincrement())
+  riderId    Int
+  rider      ProductionRider @relation(fields: [riderId], references: [id], onDelete: Cascade)
+  tourStopId Int?      @unique
+  tourStop   TourStop? @relation(fields: [tourStopId], references: [id], onDelete: Cascade)
+  notes      String    @default("{}") // JSON { sectionId: text }
+  crewCalls  String? // JSON like the rider's; null = the rider's own
+  // Stage 4: the no-login link (/rider/<token>) and the last sending
+  token       String?   @unique
+  sentAt      DateTime?
+  sentVersion Int?
+  viewedAt    DateTime? // the link last opened
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  sends      RiderSend[]
+  replies    RiderReply[]
+
+  @@index([riderId])
+}
+
+/// Production riders stage 4: one emailing of a venue's rider, the version sent and who to.
+model RiderSend {
+  id           Int        @id @default(autoincrement())
+  riderVenueId Int
+  riderVenue   RiderVenue @relation(fields: [riderVenueId], references: [id], onDelete: Cascade)
+  version      Int
+  sentByName   String?
+  recipients   String // JSON [{ name, email }]
+  failed       String? // JSON [{ name, email, error }]
+  sentAt       DateTime   @default(now())
+
+  @@index([riderVenueId, sentAt])
+}
+
+/// Production riders stage 5: a venue's answer to one section, given on the link. The newest per section counts.
+model RiderReply {
+  id           Int        @id @default(autoincrement())
+  riderVenueId Int
+  riderVenue   RiderVenue @relation(fields: [riderVenueId], references: [id], onDelete: Cascade)
+  sectionId    String
+  status       String // ok | problem | note
+  text         String?
+  name         String // who answered, as typed on the link
+  version      Int // the rider version they were looking at
+  seenAt       DateTime? // PSG staff have read it
+  createdAt    DateTime   @default(now())
+
+  @@index([riderVenueId, sectionId])
 }
 
 /// Venue fit check part 3 (9 Dec 2026): a known problem at a venue (e.g. "trucks must reverse in

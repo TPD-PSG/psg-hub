@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import {
-  CREW_DEPTS, CREW_PHASES, PHASE_LABEL, callsByPhase, fillHaulage, isSubHeading, newId, resolveContacts,
+  CREW_DEPTS, CREW_PHASES, PHASE_LABEL, REPLY_LABEL, callsByPhase, fillHaulage, isSubHeading, newId, resolveContacts, riderForVenue,
   type CompanyLine, type ContactOption, type CrewCall, type HaulageInfo, type PowerLine, type RiderContact, type RiderContactPick,
   type RiderData, type RiderSection, type RunningLine,
 } from "@/lib/riderCore";
@@ -162,6 +162,8 @@ export default function RiderTab({ prod }: TabProps) {
         )}
       </div>
       {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+
+      {!editing && <VenuePanel prodId={prod.id} prodName={prod.name} logoUrl={prod.logoUrl} rider={rider} canEdit={canEdit} />}
 
       {shown.sections.map((s, i) => (
         (!editing && s.hidden) ? null : (
@@ -414,6 +416,263 @@ function CrewEditor({ calls, onChange }: { calls: CrewCall[]; onChange: (c: Crew
         </div>
       ))}
       <button type="button" className={btn} style={{ ...border, color: "var(--psg-muted)" }} onClick={() => onChange([...calls, { id: newId("k"), phase: "load_in", when: "", lines: [{ dept: "Stage", count: 1 }], note: "" }])}>+ Add a call</button>
+    </div>
+  );
+}
+
+// ── Stage 3: each venue's own version ──
+
+type VenueRow = {
+  tourStopId: number | null; stopNumber: number | null; venueId: number | null; venueName: string; city: string | null;
+  startDate: string | null; advancingStatus: string; notes: Record<string, string>; crewCalls: CrewCall[] | null; updatedAt: string | null;
+  sentAt: string | null; sentVersion: number | null; viewedAt: string | null; link?: string | null;
+  replies: Record<string, VenueReply>; unread: number; problems: number;
+};
+type VenueReply = { id: number; sectionId: string; status: "ok" | "problem" | "note"; text: string | null; name: string; version: number; seenAt: string | null; createdAt: string };
+const REPLY_STYLE: Record<VenueReply["status"], string> = { ok: "text-green-300", problem: "text-red-300", note: "text-sky-300" };
+const venueKey = (v: VenueRow) => String(v.tourStopId ?? "show");
+
+function VenuePanel({ prodId, prodName, logoUrl, rider, canEdit }: { prodId: number; prodName: string; logoUrl: string | null; rider: Rider; canEdit: boolean }) {
+  const [venues, setVenues] = useState<VenueRow[] | null>(null);
+  const [pick, setPick] = useState("");
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [calls, setCalls] = useState<CrewCall[] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/productions/${prodId}/rider/venues`);
+    if (r.ok) setVenues(await r.json());
+  }, [prodId]);
+  useEffect(() => { void load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect -- loads the venues once the rider shows
+
+  if (!venues) return null;
+  if (!venues.length) return <p className="text-xs" style={muted}>Add tour stops to give each venue its own notes and crew calls.</p>;
+  const v = venues.find(x => venueKey(x) === pick) ?? null;
+  const changes = (x: VenueRow) => Object.keys(x.notes).length + (x.crewCalls ? 1 : 0);
+  const sections = rider.sections.filter(s => !s.hidden);
+
+  function open(key: string) {
+    setPick(key); setEditing(false); setError("");
+    const x = venues!.find(y => venueKey(y) === key);
+    setNotes(x?.notes ?? {}); setCalls(x?.crewCalls ?? null);
+  }
+  async function save() {
+    if (!v) return;
+    setBusy(true); setError("");
+    const r = await sendJson(`/api/productions/${prodId}/rider/venues`, "PUT", { tourStopId: v.tourStopId, notes, crewCalls: calls });
+    setBusy(false);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setError(j.error ?? "Couldn't save"); return; }
+    setVenues(j); setEditing(false);
+  }
+  async function markRead() {
+    if (!v) return;
+    setBusy(true);
+    const r = await sendJson(`/api/productions/${prodId}/rider/venues`, "PATCH", { tourStopId: v.tourStopId, read: true });
+    setBusy(false);
+    if (r.ok) setVenues(await r.json());
+  }
+  async function pdf() {
+    if (!v) return;
+    setBusy(true); setError("");
+    try {
+      const { exportRiderPdf } = await import("@/lib/riderPdf");
+      await exportRiderPdf({
+        productionName: prodName, logoUrl, rider: riderForVenue(rider, { crewCalls: v.crewCalls }), version: rider.nextVersion,
+        contacts: rider.contacts, needs: rider.needs, venueName: v.venueName, venueNotes: v.notes,
+      });
+    } catch { setError("Couldn't make the PDF. Try again."); }
+    setBusy(false);
+  }
+
+  return (
+    <section className="rounded-lg border p-4 space-y-3" style={card} aria-label="Each venue's rider">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-white">Each venue&apos;s rider</h3>
+          <p className="text-xs mt-0.5" style={muted}>Add notes for one venue under any section, or give it its own crew calls. They show on that venue&apos;s PDF only.</p>
+        </div>
+        <label className="text-xs" style={muted}>Venue
+          <select className={`${inp} mt-1`} style={inpStyle} value={pick} onChange={e => open(e.target.value)}>
+            <option value="">Pick a venue</option>
+            {venues.map(x => <option key={venueKey(x)} value={venueKey(x)}>{x.stopNumber ? `${x.stopNumber}. ` : ""}{x.venueName}{x.city ? `, ${x.city}` : ""}{changes(x) ? ` · ${changes(x)} ${changes(x) === 1 ? "change" : "changes"}` : ""}{x.problems ? ` · ⚠ ${x.problems} ${x.problems === 1 ? "problem" : "problems"}` : ""}{x.unread ? ` · ${x.unread} new ${x.unread === 1 ? "answer" : "answers"}` : ""}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {v && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={pdf} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Download {v.venueName} PDF</button>
+            {canEdit && !editing && <button type="button" onClick={() => setEditing(true)} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Change for this venue</button>}
+            {canEdit && !editing && <SendRider prodId={prodId} prodName={prodName} logoUrl={logoUrl} rider={rider} venue={v} onSent={load} />}
+            {editing && <>
+              <button type="button" disabled={busy} onClick={save} className="text-xs px-3 py-1.5 rounded text-white" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Saving…" : "Save venue changes"}</button>
+              <button type="button" onClick={() => open(pick)} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Cancel</button>
+            </>}
+          </div>
+          {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+          <p className="text-xs" style={muted}>
+            {v.sentAt ? `V${v.sentVersion} sent ${fmt(v.sentAt)}${v.sentVersion !== null && v.sentVersion < rider.nextVersion ? ` · the rider has changed since: send V${rider.nextVersion}` : ""}` : "Not sent to this venue yet."}
+            {v.viewedAt ? ` · venue opened the link ${fmt(v.viewedAt)}` : v.link ? " · link not opened yet" : ""}
+          </p>
+
+          <div className="rounded border p-3 space-y-2" style={border}>
+            <p className="text-xs font-semibold uppercase tracking-widest" style={muted}>Crew calls at {v.venueName}</p>
+            {editing ? (
+              <>
+                <label className="text-xs inline-flex items-center gap-2" style={muted}>
+                  <input type="checkbox" checked={!!calls} onChange={e => setCalls(e.target.checked ? structuredClone(rider.crewCalls) : null)} /> Different crew calls at this venue
+                </label>
+                {calls && <CrewEditor calls={calls} onChange={setCalls} />}
+              </>
+            ) : <p className="text-xs" style={muted}>{v.crewCalls ? "Its own crew calls:" : "The rider's crew calls."}</p>}
+            {!editing && v.crewCalls && <CrewView calls={v.crewCalls} />}
+          </div>
+
+          {Object.keys(v.replies).length > 0 && (
+            <div className="rounded border p-3 space-y-2" style={border}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-widest" style={muted}>{v.venueName}&apos;s answers ({Object.keys(v.replies).length} of {sections.length} sections)</p>
+                {canEdit && v.unread > 0 && <button type="button" disabled={busy} onClick={markRead} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Mark {v.unread} as read</button>}
+              </div>
+              {sections.filter(s => v.replies[s.id]).map(s => {
+                const a = v.replies[s.id];
+                return (
+                  <p key={s.id} className="text-sm text-white">
+                    <span className="font-semibold uppercase text-xs tracking-wide" style={muted}>{s.title}: </span>
+                    <span className={`font-semibold ${REPLY_STYLE[a.status]}`}>{REPLY_LABEL[a.status]}</span>
+                    {!a.seenAt && <span className="ml-1 text-xs px-1.5 rounded bg-amber-500/20 text-amber-200">new</span>}
+                    {a.text ? <span className="whitespace-pre-wrap">: {a.text}</span> : null}
+                    <span className="text-xs" style={muted}> · {a.name}, {fmt(a.createdAt)} (V{a.version})</span>
+                  </p>
+                );
+              })}
+            </div>
+          )}
+
+          {sections.map(s => {
+            const note = (editing ? notes[s.id] : v.notes[s.id]) ?? "";
+            if (!editing && !note) return null;
+            return (
+              <label key={s.id} className="block text-xs" style={muted}>
+                <span className="font-semibold uppercase tracking-wide">{s.title}</span>: note for {v.venueName}
+                {editing
+                  ? <textarea className={`${inp} mt-1`} style={inpStyle} rows={2} maxLength={4000} value={note} onChange={e => setNotes(n => ({ ...n, [s.id]: e.target.value }))} />
+                  : <span className="block mt-1 text-sm text-white whitespace-pre-wrap">{note}</span>}
+              </label>
+            );
+          })}
+          {!editing && !Object.keys(v.notes).length && <p className="text-xs" style={muted}>No notes for this venue yet.</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ── Stage 4: sending a venue its rider ──
+
+type SendInfo = {
+  venueName: string; version: number; mailReady: boolean; link: string | null;
+  people: { key: string; name: string; group: string; hasEmail: boolean; ticked: boolean }[]; extra: string[];
+  sends: { version: number; sentAt: string; sentByName: string | null; count: number; failed: number }[];
+};
+
+function SendRider({ prodId, prodName, logoUrl, rider, venue, onSent }: { prodId: number; prodName: string; logoUrl: string | null; rider: Rider; venue: VenueRow; onSent: () => void }) {
+  const [info, setInfo] = useState<SendInfo | null>(null);
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState<Set<string>>(new Set());
+  const [extra, setExtra] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const stop = venue.tourStopId ?? "show";
+
+  async function start() {
+    setOpen(true); setError(""); setNote("");
+    const r = await fetch(`/api/productions/${prodId}/rider/venues/send?stop=${stop}`);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setError(j.error ?? "Couldn't load who it can go to"); return; }
+    setInfo(j); setTo(new Set(j.people.filter((p: SendInfo["people"][number]) => p.ticked).map((p: SendInfo["people"][number]) => p.key))); setExtra(j.extra.join("\n"));
+  }
+  async function copyLink() {
+    setError("");
+    const r = await sendJson(`/api/productions/${prodId}/rider/venues/send`, "POST", { stop, linkOnly: true });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setError(j.error ?? "Couldn't make the link"); return; }
+    await navigator.clipboard?.writeText(j.link).catch(() => {});
+    setNote(`Link copied: ${j.link}`); onSent();
+  }
+  async function send() {
+    if (!info) return;
+    setBusy(true); setError(""); setNote("");
+    try {
+      const { riderPdfBase64 } = await import("@/lib/riderPdf");
+      const pdf = await riderPdfBase64({
+        productionName: prodName, logoUrl, rider: riderForVenue(rider, { crewCalls: venue.crewCalls }), version: info.version,
+        contacts: rider.contacts, needs: rider.needs, venueName: venue.venueName, venueNotes: venue.notes,
+      });
+      const r = await sendJson(`/api/productions/${prodId}/rider/venues/send`, "POST", { stop, pdf, version: info.version, to: [...to], extra: extra.split(/[\s,;]+/).filter(Boolean), message });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(j.error ?? "Couldn't send"); return; }
+      setNote(`Sent V${j.version} to ${j.sent} ${j.sent === 1 ? "person" : "people"}${j.failed.length ? `. Didn't reach: ${j.failed.map((f: { email: string }) => f.email).join(", ")}` : ""}.`);
+      setOpen(false); onSent();
+    } catch { setError("Couldn't make the PDF. Try again."); } finally { setBusy(false); }
+  }
+
+  if (!open) return (
+    <>
+      <button type="button" onClick={start} className="text-xs px-3 py-1.5 rounded text-white" style={{ backgroundColor: "var(--psg-blue)" }}>Send to {venue.venueName}</button>
+      <button type="button" onClick={copyLink} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>{venue.link ? "Copy venue link" : "Make venue link"}</button>
+      {note && <p className="text-xs text-green-300 w-full" role="status">{note}</p>}
+      {error && <p className="text-xs text-red-400 w-full" role="alert">{error}</p>}
+    </>
+  );
+  const groups = info ? [...new Set(info.people.map(p => p.group))] : [];
+  return (
+    <div className="w-full rounded border p-3 space-y-3" style={border}>
+      <p className="text-sm font-semibold text-white">Send the rider to {venue.venueName}{info ? ` as V${info.version}` : ""}</p>
+      {!info && !error && <p className="text-xs" style={muted}>Loading…</p>}
+      {info && (
+        <>
+          {!info.mailReady && <p className="text-xs text-amber-200">Email isn&apos;t set up on this Hub. Download the PDF and copy the link instead.</p>}
+          {groups.map(g => (
+            <div key={g}>
+              <p className="text-xs font-semibold uppercase tracking-widest" style={muted}>{g}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-1">
+                {info.people.filter(p => p.group === g).map(p => (
+                  <label key={p.key} className="text-xs inline-flex items-center gap-2" style={muted}>
+                    <input type="checkbox" disabled={!p.hasEmail} checked={to.has(p.key)} onChange={e => setTo(s => { const n = new Set(s); if (e.target.checked) n.add(p.key); else n.delete(p.key); return n; })} />
+                    <span className={p.hasEmail ? "text-white" : ""}>{p.name}</span>{!p.hasEmail && <span>(no email)</span>}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+          {!info.people.some(p => p.group === "Venue") && <p className="text-xs" style={muted}>This venue has no contacts in the venue directory. Type their email below.</p>}
+          <label className="block text-xs" style={muted}>Other email addresses, one per line
+            <textarea className={`${inp} mt-1`} style={inpStyle} rows={2} value={extra} onChange={e => setExtra(e.target.value)} />
+          </label>
+          <label className="block text-xs" style={muted}>Message (optional)
+            <textarea className={`${inp} mt-1`} style={inpStyle} rows={3} maxLength={2000} value={message} onChange={e => setMessage(e.target.value)} />
+          </label>
+          <p className="text-xs" style={muted}>They get the PDF and a link to read it online and answer each section. {venue.tourStopId ? "A stop still in Triage moves to Rider released on the Advancing board." : "If Advancing is still in Triage it moves to Rider released."}</p>
+          {info.sends.length > 0 && (
+            <div className="text-xs" style={muted}>
+              <p className="font-semibold uppercase tracking-widest">Sent before</p>
+              {info.sends.map((s, i) => <p key={i}>V{s.version} · {fmt(s.sentAt)} · {s.count} {s.count === 1 ? "person" : "people"}{s.sentByName ? ` · by ${s.sentByName}` : ""}{s.failed ? ` · ${s.failed} didn't arrive` : ""}</p>)}
+            </div>
+          )}
+        </>
+      )}
+      {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+      <div className="flex gap-2">
+        <button type="button" disabled={busy || !info || !info.mailReady} onClick={send} className="text-xs px-3 py-1.5 rounded text-white" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Sending…" : "Send"}</button>
+        <button type="button" onClick={() => setOpen(false)} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Cancel</button>
+      </div>
     </div>
   );
 }

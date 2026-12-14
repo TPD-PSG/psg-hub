@@ -1,14 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { sendJson, useList, type Production, type TabProps, type TourStop } from "../shared";
 
 export default function AdvancingTab({ prod, setProd }: TabProps) {
   const id = String(prod.id);
   const [tourStops, , reloadTourStops] = useList<TourStop>(`/api/productions/${id}/tour-stops`);
+  // Production riders stage 5 (14 Dec 2026): each venue's answers to the rider, flagged on its card
+  const [riderFlags, setRiderFlags] = useState<Record<string, RiderFlag>>({});
+  useEffect(() => {
+    fetch(`/api/productions/${id}/rider/venues`).then(r => (r.ok ? r.json() : [])).then((rows: (RiderFlag & { tourStopId: number | null })[]) => {
+      setRiderFlags(Object.fromEntries(rows.map(r => [String(r.tourStopId ?? "show"), { problems: r.problems, unread: r.unread, sentVersion: r.sentVersion }])));
+    }).catch(() => {});
+  }, [id]);
 
   return (
-    <AdvancingBoard tourStops={tourStops}
+    <AdvancingBoard tourStops={tourStops} riderFlags={riderFlags}
       production={prod.isTour ? null : prod}
       onStatusChange={async (stopId, status) => {
         await sendJson(`/api/tour-stops/${stopId}`, "PUT", { advancingStatus: status });
@@ -41,8 +48,21 @@ const ADVANCING_COLUMNS = [
   { key: "closed",           label: "Closed / Pre Contra", color: "#fca5a5" },
 ];
 
-function AdvancingBoard({ tourStops, production, onStatusChange, onContraChange, onProdStatusChange, onProdContraChange }: {
+type RiderFlag = { problems: number; unread: number; sentVersion: number | null };
+
+/** The rider line on a card: sent version, problems and new answers, linking to the Rider tab. */
+function RiderLine({ flag }: { flag?: RiderFlag }) {
+  if (!flag || (!flag.sentVersion && !flag.problems && !flag.unread)) return null;
+  return (
+    <a href="?section=rider" onMouseDown={e => e.stopPropagation()} className="block text-xs mt-1 hover:underline" style={{ color: flag.problems ? "#fca5a5" : "var(--psg-muted)" }}>
+      Rider{flag.sentVersion ? ` V${flag.sentVersion} sent` : ""}{flag.problems ? ` · ⚠ ${flag.problems} ${flag.problems === 1 ? "problem" : "problems"}` : ""}{flag.unread ? ` · ${flag.unread} new ${flag.unread === 1 ? "answer" : "answers"}` : ""}
+    </a>
+  );
+}
+
+function AdvancingBoard({ tourStops, riderFlags, production, onStatusChange, onContraChange, onProdStatusChange, onProdContraChange }: {
   tourStops: TourStop[];
+  riderFlags: Record<string, RiderFlag>;
   production: Production | null;
   onStatusChange: (stopId: number, status: string) => Promise<void>;
   onContraChange: (stopId: number, field: "contraEstimate" | "contraActual", value: string) => Promise<void>;
@@ -93,6 +113,7 @@ function AdvancingBoard({ tourStops, production, onStatusChange, onContraChange,
                     >
                       <div className="text-xs font-semibold text-white mb-0.5">{venue.name}</div>
                       {venue.city && <div className="text-xs" style={{ color: "var(--psg-muted)" }}>{venue.city}</div>}
+                      <RiderLine flag={riderFlags.show} />
                       <div className="mt-2" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                         <button
                           className="text-xs underline"
@@ -192,6 +213,7 @@ function AdvancingBoard({ tourStops, production, onStatusChange, onContraChange,
                         {stop.stopNumber} · {stop.venue.name}
                       </div>
                       {stop.venue.city && <div className="text-xs" style={{ color: "var(--psg-muted)" }}>{stop.venue.city}</div>}
+                      <RiderLine flag={riderFlags[String(stop.id)]} />
                       {(stop.loadInDate || stop.startDate) && (
                         <div className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>
                           {fmtDate(stop.loadInDate ?? stop.startDate)}

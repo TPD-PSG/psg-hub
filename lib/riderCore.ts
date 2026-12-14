@@ -264,6 +264,65 @@ export function fillHaulage(body: string, moves: HaulageInfo[]): string {
   return lines.join("\n");
 }
 
+// ── A venue's own version (stage 3) ──
+
+export const VENUE_NOTE_MAX = 4000;
+/** A venue's notes by section id: only the rider's sections, trimmed, empty ones dropped. */
+export function cleanVenueNotes(v: unknown, sectionIds: string[]): Record<string, string> {
+  const known = new Set(sectionIds);
+  const out: Record<string, string> = {};
+  for (const [k, raw] of Object.entries(obj(v))) {
+    if (!known.has(k)) continue;
+    const t = str(raw, VENUE_NOTE_MAX);
+    if (t) out[k] = t;
+  }
+  return out;
+}
+/** The rider as one venue gets it: its own crew calls if it has them. */
+export function riderForVenue(r: RiderData, venue: { crewCalls: CrewCall[] | null } | null): RiderData {
+  return venue?.crewCalls ? { ...r, crewCalls: venue.crewCalls } : r;
+}
+
+// ── Sending (stage 4) ──
+
+export const riderFilename = (productionName: string, version: number, venueName?: string | null) =>
+  `technical-rider-${productionName}${venueName ? `-${venueName}` : ""}-v${version}.pdf`.replace(/[^A-Za-z0-9.-]+/g, "-").replace(/-+/g, "-").toLowerCase();
+
+/** The Advancing board after sending: a venue still in Triage moves to "Rider released"; one further on stays put. */
+export const releasedStatus = (current: string | null | undefined) => (!current || current === "triage" ? "rider_released" : current);
+
+// ── Venue replies (stage 5) ──
+
+export const REPLY_STATUSES = ["ok", "problem", "note"] as const;
+export type ReplyStatus = (typeof REPLY_STATUSES)[number];
+export const REPLY_LABEL: Record<ReplyStatus, string> = { ok: "OK", problem: "Problem", note: "Note" };
+export const REPLY_TEXT_MAX = 2000;
+export type ReplyInput = { sectionId: string; status: ReplyStatus; text: string | null; name: string };
+
+/** A venue's answer to one section, as typed on the link: a problem or a note needs words; OK may have none. */
+export function cleanReply(v: unknown, sectionIds: string[]): ReplyInput {
+  const o = obj(v);
+  const sectionId = typeof o.sectionId === "string" && sectionIds.includes(o.sectionId) ? o.sectionId : null;
+  if (!sectionId) throw new RiderInputError("Pick a section of the rider");
+  if (!(REPLY_STATUSES as readonly string[]).includes(String(o.status))) throw new RiderInputError("Pick OK, Problem or Note");
+  const status = o.status as ReplyStatus;
+  const text = str(o.text, REPLY_TEXT_MAX) || null;
+  if (status !== "ok" && !text) throw new RiderInputError(status === "problem" ? "Say what the problem is" : "Type your note");
+  const name = str(o.name, 80);
+  if (name.length < 2) throw new RiderInputError("Add your name, so the production team knows who answered");
+  return { sectionId, status, text, name };
+}
+
+/** The answer that counts for each section: the newest. */
+export function latestReplies<T extends { sectionId: string; createdAt: Date | string }>(rows: T[]): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const r of rows) {
+    const cur = out[r.sectionId];
+    if (!cur || new Date(r.createdAt) >= new Date(cur.createdAt)) out[r.sectionId] = r;
+  }
+  return out;
+}
+
 // ── Stored as JSON text ──
 
 export function readJson<T>(raw: string | null | undefined, fallback: T): T {

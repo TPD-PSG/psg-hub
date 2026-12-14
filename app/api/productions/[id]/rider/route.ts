@@ -4,26 +4,12 @@
 import { NextResponse } from "next/server";
 import { requireProductionAccess } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
-import { NEED_FIELDS } from "@/lib/fitCheckCore";
+import { NEEDS_SELECT, contactOptions } from "@/lib/riderServer";
 import {
-  RiderInputError, cleanContactPicks, copyRider, fromRow, nextVersion, parseRider, readJson, resolveContacts, templateRider, toRow, type ContactOption,
+  RiderInputError, cleanContactPicks, copyRider, fromRow, nextVersion, parseRider, readJson, resolveContacts, templateRider, toRow,
 } from "@/lib/riderCore";
 
 const isStaff = (role: string) => role === "admin" || role === "member";
-
-/** Stage 2: everyone who can go on the tour contact list, the show's Contacts then its PSG team. */
-async function contactOptions(productionId: number): Promise<ContactOption[]> {
-  const [contacts, team] = await Promise.all([
-    prisma.productionContact.findMany({ where: { productionId }, select: { id: true, name: true, company: true, role: true, email: true, phone: true }, orderBy: [{ section: "asc" }, { sortOrder: "asc" }] }),
-    prisma.productionTeam.findMany({ where: { productionId, user: { deactivatedAt: null } }, select: { user: { select: { id: true, name: true, email: true, mobile: true } } } }),
-  ]);
-  return [
-    ...contacts.map(c => ({ key: `contact:${c.id}`, group: "Contacts" as const, name: c.name, role: c.role, company: c.company, email: c.email, phone: c.phone })),
-    ...team.map(t => ({ key: `user:${t.user.id}`, group: "PSG team" as const, name: t.user.name, role: null, company: "Production Solutions Group", email: t.user.email, phone: t.user.mobile })),
-  ];
-}
-
-const NEEDS_SELECT = Object.fromEntries([...NEED_FIELDS.map(f => [f.key, true]), ["notes", true]]);
 
 async function load(productionId: number, staff: boolean) {
   const r = await prisma.productionRider.findUnique({ where: { productionId } });

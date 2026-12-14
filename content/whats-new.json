@@ -1,5 +1,26 @@
 [
  {
+  "key": "production-riders-venue-answers",
+  "shippedAt": "2026-12-17T21:00:00Z",
+  "area": "hub",
+  "title": "Venues answer the rider section by section",
+  "summary": "On the rider link, a venue marks each section OK, Problem or Note, with a few words and their name. You see their answers on the Rider tab, with new ones marked until you mark them read, and the Advancing board shows any problems on that venue's card."
+ },
+ {
+  "key": "production-riders-send",
+  "shippedAt": "2026-12-17T20:00:00Z",
+  "area": "hub",
+  "title": "Send a venue its rider from the Hub",
+  "summary": "Send to a venue emails its rider PDF and a link to read it online, no login needed. Tick the venue's contacts (from the venue directory), the show's contacts or the PSG team, or type an address. Sending again after a change goes out as the next version, the stop moves from Triage to Rider released on the Advancing board, and you can see when the venue opened the link. You can also just copy the link to send it yourself."
+ },
+ {
+  "key": "production-riders-venues",
+  "shippedAt": "2026-12-17T19:00:00Z",
+  "area": "hub",
+  "title": "Each venue's own rider",
+  "summary": "On a show's Rider tab, pick a venue to add notes for it under any section, or give it its own crew calls. They show on that venue's PDF only, so one rider covers the whole tour."
+ },
+ {
   "key": "production-riders-pdf",
   "shippedAt": "2026-12-17T18:00:00Z",
   "area": "hub",

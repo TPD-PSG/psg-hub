@@ -1,10 +1,12 @@
 import { run } from "./lib.mjs";
-import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage } from "../lib/riderCore.ts";
+import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage, cleanVenueNotes, riderForVenue, releasedStatus, riderFilename, cleanReply, latestReplies } from "../lib/riderCore.ts";
 
 // Production riders (14 Dec 2026). Stage 1: PSG's standard template, copying another show's rider, the
 // rules for saving, and who can see and change it. Stage 2: the contact list, haulage and tour needs
-// filled in from the Hub. Uses its own ZZ test shows, removed at the end.
-export default () => run("riders", async ({ db, users, login, results }) => {
+// filled in from the Hub. Stage 3: each venue's own notes and crew calls. Stage 4: sending a venue its
+// rider and its no-login link (never really emails: only the checks before sending are tried). Stage 5:
+// the venue answers each section on the link. Uses its own ZZ test shows, removed at the end.
+export default () => run("riders", async ({ db, users, login, anon, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [freelancer, client, member, admin] = users;
   const json = r => r.json().catch(() => ({}));
@@ -50,6 +52,25 @@ export default () => run("riders", async ({ db, users, login, results }) => {
   const filled = fillHaulage(hb, [{ haulageCompany: "ZZ Haulage", vehicleInfo: "2 x 13.6m trailers" }, { haulageCompany: "ZZ Haulage", vehicleInfo: null }]);
   ok(/^The show is being moved by: ZZ Haulage$/m.test(filled) && /^The show travels in: 2 x 13.6m trailers$/m.test(filled) && /dead's trailer/.test(filled), "haulage fills the haulier and trucks, keeping the rest");
   ok(fillHaulage("Our own words", [{ haulageCompany: "ZZ Vans", vehicleInfo: null }]).startsWith("The show is being moved by: ZZ Vans\nOur own words") && fillHaulage("x", []) === "x", "with no such line it's added at the top; no haulage changes nothing");
+
+  // ── Stage 3: a venue's own version ──
+  const vn = cleanVenueNotes({ a: "  Park round the back ", b: "", zz: "not a section", c: "x".repeat(5000) }, ["a", "b", "c"]);
+  ok(vn.a === "Park round the back" && !("b" in vn) && !("zz" in vn) && vn.c.length === 4000, "venue notes: the rider's sections only, blanks dropped, kept to a limit");
+  const ownCalls = [{ id: "k1", phase: "load_in", when: "SUNDAY", lines: [{ dept: "Stage", count: 8 }], note: "" }];
+  ok(riderForVenue(t, { crewCalls: ownCalls }).crewCalls[0].when === "SUNDAY" && riderForVenue(t, { crewCalls: null }).crewCalls === t.crewCalls, "a venue with its own crew calls gets those; otherwise the rider's");
+
+  // ── Stage 4: sending ──
+  ok(releasedStatus("triage") === "rider_released" && releasedStatus(null) === "rider_released" && releasedStatus("in_venue") === "in_venue", "sending moves Triage to Rider released, never back from further on");
+  ok(riderFilename("ZZ Show!", 3, "The ZZ Theatre") === "technical-rider-zz-show-the-zz-theatre-v3.pdf", "the PDF is named after the show, venue and version");
+
+  // ── Stage 5: answers ──
+  const rp = cleanReply({ sectionId: "a", status: "problem", text: " No 63A outlet ", name: " ZZ Tech " }, ["a"]);
+  ok(rp.status === "problem" && rp.text === "No 63A outlet" && rp.name === "ZZ Tech", "an answer keeps its section, status, words and name");
+  ok(cleanReply({ sectionId: "a", status: "ok", name: "ZZ" }, ["a"]).text === null, "OK needs no words");
+  ok(throws(() => cleanReply({ sectionId: "a", status: "problem", name: "ZZ" }, ["a"])) && throws(() => cleanReply({ sectionId: "a", status: "note", text: "x", name: "Z" }, ["a"])), "a problem needs words; everyone gives a name");
+  ok(throws(() => cleanReply({ sectionId: "b", status: "ok", name: "ZZ" }, ["a"])) && throws(() => cleanReply({ sectionId: "a", status: "maybe", name: "ZZ" }, ["a"])), "only the rider's sections, and only OK / Problem / Note");
+  const lr = latestReplies([{ sectionId: "a", createdAt: "2026-12-01", n: 1 }, { sectionId: "a", createdAt: "2026-12-03", n: 2 }, { sectionId: "b", createdAt: "2026-12-02", n: 3 }]);
+  ok(lr.a.n === 2 && lr.b.n === 3, "the newest answer per section counts");
 
   // ── The API ──
   const show = await db.production.create({ data: { name: "ZZ Rider Test Show", type: "tour", isTour: true } });
@@ -107,6 +128,81 @@ export default () => run("riders", async ({ db, users, login, results }) => {
     j = await json(await a(url));
     ok(j.rider.version === 1 && j.rider.nextVersion === 2, "changed after sending: goes out as V2");
 
+    // Stage 3: venue changes
+    const venue = await db.venue.create({ data: { name: "ZZ Rider Venue", type: "theatre", city: "ZZ Town" } });
+    try {
+      const stop = await db.tourStop.create({ data: { productionId: show.id, venueId: venue.id, stopNumber: 1 } });
+      const stopElsewhere = await db.tourStop.create({ data: { productionId: other.id, venueId: venue.id, stopNumber: 1 } });
+      const vurl = `/api/productions/${show.id}/rider/venues`;
+      let vl = await json(await a(vurl));
+      ok(Array.isArray(vl) && vl.length === 1 && vl[0].tourStopId === stop.id && vl[0].venueName === "ZZ Rider Venue" && !Object.keys(vl[0].notes).length, "a tour's venues are its tour stops, with no changes yet");
+      const cur = await json(await a(url));
+      const haul = cur.rider.sections.find(x => x.key === "haulage").id;
+      r = await a(vurl, { method: "PUT", body: JSON.stringify({ tourStopId: stop.id, notes: { [haul]: "Dock on Side Street", nope: "x" }, crewCalls: ownCalls }) });
+      vl = await json(r);
+      ok(r.ok && vl[0].notes[haul] === "Dock on Side Street" && !("nope" in vl[0].notes) && vl[0].crewCalls[0].when === "SUNDAY", "staff save a venue's notes and own crew calls");
+      ok((await json(await f(vurl)))[0].notes[haul] === "Dock on Side Street", "the show's team can see each venue's changes");
+      ok((await f(vurl, { method: "PUT", body: JSON.stringify({ tourStopId: stop.id, notes: {} }) })).status === 403, "only staff change them");
+      ok((await a(vurl, { method: "PUT", body: JSON.stringify({ tourStopId: stopElsewhere.id, notes: {} }) })).status === 400, "another show's tour stop is refused");
+      ok((await a(vurl, { method: "PUT", body: JSON.stringify({ tourStopId: null, notes: {} }) })).status === 400, "a tour needs a stop picked");
+      // Stage 4: sending and the venue link
+      await db.venueContact.create({ data: { venueId: venue.id, name: "ZZ Venue Tech", role: "Technical Manager", email: "zz-venue-tech@example.test" } });
+      const surl = `/api/productions/${show.id}/rider/venues/send`;
+      const si = await json(await a(`${surl}?stop=${stop.id}`));
+      ok(si.venueName === "ZZ Rider Venue" && si.people[0].group === "Venue" && si.people[0].ticked && si.link === null, "who it can go to: the venue's contacts first and ticked, no link yet");
+      ok(!JSON.stringify(si.people).includes("@example.test"), "email addresses stay on the server");
+      ok((await f(`${surl}?stop=${stop.id}`)).status === 403 && (await a(`${surl}?stop=${stopElsewhere.id}`)).status === 400, "staff only, and only this show's stops");
+      const pdf = Buffer.from("%PDF-1.4 test").toString("base64");
+      const post = b => a(surl, { method: "POST", body: JSON.stringify({ stop: stop.id, ...b }) });
+      ok((await post({ pdf: "bm90IGEgcGRm", version: si.version, to: [si.people[0].key] })).status === 400, "something that isn't a PDF isn't sent");
+      ok((await post({ pdf, version: si.version + 5, to: [si.people[0].key] })).status === 409, "a PDF made for another version isn't sent");
+      ok((await post({ pdf, version: si.version, extra: ["not an email"] })).status === 400, "a typed address that isn't an email is refused");
+      ok((await post({ pdf, version: si.version })).status === 400, "nobody picked: refused");
+      if (!si.mailReady) ok((await post({ pdf, version: si.version, to: [si.people[0].key] })).status === 503, "with email not set up, sending says so");
+      r = await post({ linkOnly: true });
+      const link = (await json(r)).link;
+      const token = link?.split("/rider/")[1];
+      ok(r.ok && /^[A-Za-z0-9_-]{20,80}$/.test(token ?? ""), "staff can make the venue's link without emailing");
+      ok((await json(await post({ linkOnly: true }))).link === link, "the venue keeps the same link");
+      let pv = await anon(`/api/rider/${token}`);
+      let pj = await json(pv);
+      ok(pv.status === 200 && pj.productionName === "ZZ Rider Test Show" && pj.venueName === "ZZ Rider Venue" && pj.venueNotes[haul] === "Dock on Side Street" && pj.rider.crewCalls[0].when === "SUNDAY", "the link shows this venue's rider, with its notes and crew calls, without a login");
+      ok(pj.contacts.length === 1 && !("contactOptions" in pj) && !("haulage" in pj), "it shows the contact list, nothing more");
+      // Stage 5: answering on the link
+      const powerId = pj.rider.sections.find(x => x.key === "power").id;
+      const hiddenId = pj.rider.sections.find(x => x.hidden).id;
+      const reply = b => anon(`/api/rider/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+      ok((await reply({ sectionId: powerId, status: "problem", name: "ZZ Venue Tech" })).status === 400, "a problem with no words is refused");
+      ok((await reply({ sectionId: hiddenId, status: "ok", name: "ZZ Venue Tech" })).status === 400, "a section that isn't on the rider can't be answered");
+      r = await reply({ sectionId: powerId, status: "problem", text: "No 63A outlet DSL", name: "ZZ Venue Tech" });
+      ok(r.ok && (await json(r)).replies[powerId].status === "problem", "the venue answers a section without a login");
+      await reply({ sectionId: haul, status: "ok", name: "ZZ Venue Tech" });
+      pj = await json(await anon(`/api/rider/${token}`));
+      ok(pj.replies[powerId].text === "No 63A outlet DSL" && pj.replies[haul].status === "ok", "the link shows their answers back");
+      let vrow = (await json(await a(vurl)))[0];
+      ok(vrow.problems === 1 && vrow.unread === 2 && vrow.replies[powerId].name === "ZZ Venue Tech", "staff see the answers, problems and how many are new");
+      ok((await f(vurl, { method: "PATCH", body: JSON.stringify({ tourStopId: stop.id, read: true }) })).status === 403, "only staff mark them read");
+      vrow = (await json(await a(vurl, { method: "PATCH", body: JSON.stringify({ tourStopId: stop.id, read: true }) })))[0];
+      ok(vrow.unread === 0 && vrow.problems === 1, "marked read: none new, the problem still shows");
+      await reply({ sectionId: powerId, status: "ok", text: "Sorted, we'll hire one in", name: "ZZ Venue Tech" });
+      vrow = (await json(await a(vurl)))[0];
+      ok(vrow.problems === 0 && vrow.unread === 1 && vrow.replies[powerId].status === "ok", "a newer answer replaces the problem");
+      ok((await db.riderVenue.findUnique({ where: { token } })).viewedAt !== null, "opening the link is noted");
+      ok((await anon(`/api/rider/${"x".repeat(30)}`)).status === 404 && (await anon(`/api/rider/${token}/logo`)).status === 404, "a wrong link, or a show with no logo, finds nothing");
+      ok((await anon(`/rider/${token}`)).status === 200, "the venue's page opens without a login");
+      await db.production.update({ where: { id: show.id }, data: { archived: true } });
+      ok((await anon(`/api/rider/${token}`)).status === 404, "the link stops working when the show is archived");
+      await db.production.update({ where: { id: show.id }, data: { archived: false } });
+      vl = await json(await a(vurl));
+      ok(vl[0].link === link && vl[0].viewedAt && !("link" in (await json(await f(vurl)))[0]), "staff see the link and when it was opened; the team doesn't get the link");
+
+      r = await a(vurl, { method: "PUT", body: JSON.stringify({ tourStopId: stop.id, notes: {}, crewCalls: null }) });
+      vl = await json(r);
+      ok(r.ok && !Object.keys(vl[0].notes).length && vl[0].crewCalls === null && (await db.riderVenue.count({ where: { tourStopId: stop.id } })) === 1, "clearing them goes back to the rider's own, still one record per stop");
+    } finally {
+      await db.venue.delete({ where: { id: venue.id } });
+    }
+
     // Copying
     const list = await json(await a(`/api/productions/${other.id}/rider?copyList=1`));
     ok(Array.isArray(list) && list.some(x => x.productionId === show.id && x.name === "ZZ Rider Test Show"), "other shows' riders are offered to copy");
@@ -115,6 +211,12 @@ export default () => run("riders", async ({ db, users, login, results }) => {
     j = await json(r);
     ok(r.status === 201 && j.rider.tourLabel === "UK TOUR 2099" && j.rider.version === 1 && j.rider.sentAt === null && !j.rider.sections.some(s => s.key === "video"), "a copy has the other show's rider, as a fresh V1 not yet sent");
     ok((await a(`/api/productions/${show.id}/rider`, { method: "POST", body: JSON.stringify({ from: 999999999 }) })).status !== 201, "copying from a show with no rider fails");
+    // A show that isn't touring has its own venue
+    let ol = await json(await a(`/api/productions/${other.id}/rider/venues`));
+    ok(ol.length === 1 && ol[0].tourStopId === null, "a show that isn't touring has one venue, its own");
+    r = await a(`/api/productions/${other.id}/rider/venues`, { method: "PUT", body: JSON.stringify({ tourStopId: null, notes: { [j.rider.sections[0].id]: "ZZ note" } }) });
+    ol = await json(r);
+    ok(r.ok && ol[0].notes[j.rider.sections[0].id] === "ZZ note", "and it can have its own notes");
   } finally {
     await db.production.deleteMany({ where: { id: { in: [show.id, other.id] } } });
   }

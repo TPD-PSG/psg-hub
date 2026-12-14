@@ -6,7 +6,7 @@ import jsPDF from "jspdf";
 import { addFooters, autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
 import { NEED_GROUPS } from "@/lib/fitCheckCore";
 import { showValue } from "@/lib/venueDirectoryCore";
-import { callsByPhase, isSubHeading, type RiderContact, type RiderData } from "@/lib/riderCore";
+import { callsByPhase, isSubHeading, riderFilename, type RiderContact, type RiderData } from "@/lib/riderCore";
 
 type WithAutoTable = jsPDF & { lastAutoTable: { finalY: number } };
 const NAVY: [number, number, number] = [10, 25, 65];
@@ -158,8 +158,6 @@ export async function buildRiderPdf(p: RiderForPdf) {
   return doc;
 }
 
-export const riderFilename = (productionName: string, version: number, venueName?: string | null) =>
-  `technical-rider-${productionName}${venueName ? `-${venueName}` : ""}-v${version}.pdf`.replace(/[^A-Za-z0-9.-]+/g, "-").replace(/-+/g, "-").toLowerCase();
 
 export async function exportRiderPdf(p: RiderForPdf) {
   const doc = await buildRiderPdf(p);

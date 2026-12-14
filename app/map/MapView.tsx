@@ -15,6 +15,7 @@ const KIND: Record<Kind, { plural: string; color: string; href: (id: number) => 
   hotel: { plural: "Hotels", color: "#2563eb", href: () => "/hotels" },
 };
 const muted = { color: "var(--psg-muted)" } as const;
+const CAT_LABEL: Record<string, string> = { venue: "Venues", contractor: "Contractors", freelancer: "Freelancers", equipment: "Equipment", transport: "Transport", catering: "Catering", marketing: "Marketing", legal: "Legal", insurance: "Insurance", materials: "Materials", other: "Other" };
 const inp = "rounded-lg px-3 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -27,8 +28,10 @@ export default function MapView() {
   const [ready, setReady] = useState(false);
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState("");
-  const [show, setShow] = useState<Kind[]>(["venue", "supplier", "hotel"]);
-  const [cat, setCat] = useState("");
+  const [show, setShow] = useState<Kind[]>(["venue", "supplier", "hotel"]); // suppliers: by their own ticks below
+  // Each kind of supplier has its own tick (14 Dec 2026); freelancers start off, as most are
+  // people's home addresses and they'd crowd the map
+  const [offCats, setOffCats] = useState<string[]>(["freelancer"]);
   const [q, setQ] = useState("");
 
   useEffect(() => {
@@ -51,8 +54,8 @@ export default function MapView() {
   const cats = useMemo(() => [...new Set((data?.points ?? []).filter(p => p.kind === "supplier").map(p => p.tag))].sort(), [data]);
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return (data?.points ?? []).filter(p => show.includes(p.kind) && (!cat || p.kind !== "supplier" || p.tag === cat) && (!needle || `${p.name} ${p.sub ?? ""} ${p.postcode}`.toLowerCase().includes(needle)));
-  }, [data, show, cat, q]);
+    return (data?.points ?? []).filter(p => show.includes(p.kind) && (p.kind !== "supplier" || !offCats.includes(p.tag)) && (!needle || `${p.name} ${p.sub ?? ""} ${p.postcode}`.toLowerCase().includes(needle)));
+  }, [data, show, offCats, q]);
 
   useEffect(() => {
     const mod = L.current, lg = layer.current;
@@ -78,17 +81,26 @@ export default function MapView() {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <input className={inp + " w-56"} style={inpStyle} placeholder="Find a name, town or postcode…" aria-label="Find on the map" value={q} onChange={e => setQ(e.target.value)} />
-        {(Object.keys(KIND) as Kind[]).map(k => (
+        {(["venue", "hotel"] as Kind[]).map(k => (
           <label key={k} className="flex items-center gap-1.5 text-sm text-white">
             <input type="checkbox" checked={show.includes(k)} onChange={e => setShow(s => (e.target.checked ? [...s, k] : s.filter(x => x !== k)))} />
             <span className="inline-block w-3 h-3 rounded-full border border-white" style={{ backgroundColor: KIND[k].color }} />{KIND[k].plural} <span style={muted}>({count(k)})</span>
           </label>
         ))}
-        {show.includes("supplier") && cats.length > 1 && (
-          <select aria-label="Supplier category" className={inp} style={inpStyle} value={cat} onChange={e => setCat(e.target.value)}>
-            <option value="">All supplier kinds</option>
-            {cats.map(c => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}
-          </select>
+        {cats.length > 0 && (
+          <fieldset className="flex flex-wrap items-center gap-x-3 gap-y-1 border-0 p-0 m-0">
+            <legend className="sr-only">Suppliers</legend>
+            <span className="flex items-center gap-1.5 text-sm" style={muted}><span className="inline-block w-3 h-3 rounded-full border border-white" style={{ backgroundColor: KIND.supplier.color }} />Suppliers:</span>
+            {cats.map(c => {
+              const n = (data?.points ?? []).filter(p => p.kind === "supplier" && p.tag === c).length;
+              return (
+                <label key={c} className="flex items-center gap-1 text-sm text-white">
+                  <input type="checkbox" checked={!offCats.includes(c)} onChange={e => setOffCats(o => (e.target.checked ? o.filter(x => x !== c) : [...o, c]))} />
+                  {CAT_LABEL[c] ?? c[0].toUpperCase() + c.slice(1)} <span style={muted}>({n})</span>
+                </label>
+              );
+            })}
+          </fieldset>
         )}
         <span className="flex items-center gap-1.5 text-xs" style={muted}><span className="inline-block w-3 h-3 rounded-full border-2 border-white" style={{ backgroundColor: "#111827" }} />PSG and the workshop, Stoke</span>
       </div>

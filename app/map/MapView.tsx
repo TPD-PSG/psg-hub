@@ -37,6 +37,14 @@ export default function MapView() {
   useEffect(() => {
     fetch("/api/map").then(async r => { const j = await r.json().catch(() => null); if (r.ok) setData(j); else setErr(j?.error ?? "Couldn't load the map"); }).catch(() => setErr("Couldn't reach the Hub"));
   }, []);
+  // Reached from the Hub's menu, the page swaps in without loading, so the browser keeps the last
+  // page's security rules, which block the map pictures. Load the page properly once (14 Dec 2026).
+  useEffect(() => {
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    let first = "";
+    try { first = nav ? new URL(nav.name).pathname : ""; } catch { /* keep "" */ }
+    if (first && first !== "/map") window.location.replace(window.location.href);
+  }, []);
   useEffect(() => {
     let gone = false;
     void import("leaflet").then(mod => {

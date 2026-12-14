@@ -1,5 +1,13 @@
 [
  {
+  "key": "supplier-google",
+  "shippedAt": "2026-12-18T22:10:00Z",
+  "area": "hub",
+  "link": "/suppliers",
+  "title": "Find a supplier on Google Maps",
+  "summary": "When you add a supplier, click \"Find it on Google Maps\", type the supplier and town, and pick the right one. Its name, address with postcode, phone and website fill themselves in. Editing a supplier fills in only what is missing. The postcode puts the supplier on the Map and in the workshop materials list by distance."
+ },
+ {
   "key": "venue-google",
   "shippedAt": "2026-12-18T22:00:00Z",
   "area": "hub",

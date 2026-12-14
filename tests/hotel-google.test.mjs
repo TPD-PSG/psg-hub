@@ -31,6 +31,10 @@ export default () => run("hotel-google", async ({ db, users, login, results }) =
     ok(v.status === 503 && /venue by hand/.test((await json(v)).error ?? ""), "venues: the same, worded for a venue");
   }
   ok((await c("/api/hotel-search?q=grand&kind=venue")).status >= 401, "a client login can't search for venues either");
+  if (!process.env.GOOGLE_PLACES_API_KEY) {
+    const sp = await m("/api/hotel-search?q=travis+perkins&kind=supplier"); // suppliers too (14 Dec 2026)
+    ok(sp.status === 503 && /supplier by hand/.test((await json(sp)).error ?? ""), "suppliers: the same, worded for a supplier");
+  }
 
   // Added from Google twice: one hotel in the directory
   const made = { plans: [], hotels: [] };

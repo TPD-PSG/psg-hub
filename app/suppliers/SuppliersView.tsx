@@ -1,6 +1,8 @@
 "use client";
 
 import WorkshopMaterials from "./WorkshopMaterials"; // 14 Dec 2026
+import GoogleHotelSearch from "@/components/GoogleHotelSearch"; // find a supplier on Google, 14 Dec 2026
+import type { PlaceHotel } from "@/lib/googlePlacesCore";
 import { MATERIAL_TYPES, materialLabel, materialTypesOf } from "@/lib/workshopMaterialsCore";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
@@ -98,6 +100,17 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<Omit<Supplier, "id">>(BLANK);
+  const [googling, setGoogling] = useState(false); // find the supplier on Google (14 Dec 2026)
+  // One address box here: street, town and postcode go in together. A new supplier takes what
+  // Google has; an existing one only fills its blank boxes.
+  const fromGoogle = (p: PlaceHotel) => {
+    const addr = [p.address, p.city, p.postcode].filter(Boolean).join(", ");
+    setForm(f => {
+      const fill = (now: string | null | undefined, g: string | null) => (editing ? (now ?? "") || g || "" : g || now || "");
+      return { ...f, name: fill(f.name, p.name), address: fill(f.address, addr || null), phone: fill(f.phone, p.phone), website: fill(f.website, p.website) };
+    });
+    setGoogling(false);
+  };
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false); // Sage import (10 Dec 2026)
   // Ticking several to set their category at once (10 Dec 2026): imported suppliers arrive as "Other"
@@ -231,6 +244,13 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
         <div className="rounded-xl border p-6 space-y-4" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
           <h2 className="font-semibold text-white">{editing ? "Edit Supplier" : "New Supplier"}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {(role === "admin" || role === "member") && (
+              <div className="md:col-span-2">
+                {googling
+                  ? <GoogleHotelSearch kind="supplier" onPick={fromGoogle} onClose={() => setGoogling(false)} />
+                  : <button type="button" onClick={() => setGoogling(true)} className="text-xs text-sky-300 hover:text-sky-200">📍 {editing ? "Fill blank details from Google Maps" : "Find it on Google Maps: address, phone and website"}</button>}
+              </div>
+            )}
             {/* Companies House look-up (13 Dec 2026): fills the name if empty, the registered office and the number */}
             <div className="md:col-span-2">
               <CompanyLookup start={form.name} onPick={c => setForm(f => ({ ...f, name: f.name.trim() ? f.name : c.name, address: c.address.replace(/\n/g, ", "), companyNumber: c.number }))} />

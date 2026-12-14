@@ -1,5 +1,13 @@
 [
  {
+  "key": "venue-shows-here",
+  "shippedAt": "2026-12-18T18:40:00Z",
+  "area": "hub",
+  "link": "/venues",
+  "title": "Venues: shows here",
+  "summary": "Each venue now lists the shows that have played or are booked there, from shows based at the venue and tour stops, with the company and dates. Coming and on-now shows are marked and listed first; the latest five past shows show, with a link to see them all."
+ },
+ {
   "key": "crew-worked-for",
   "shippedAt": "2026-12-18T18:30:00Z",
   "area": "hub",

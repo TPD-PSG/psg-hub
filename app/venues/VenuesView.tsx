@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { alertDialog } from "@/components/Dialogs";
 import VenueDirectory from "./VenueDirectory";
 import VenueSuggestions from "./VenueSuggestions";
+import VenueShows from "./VenueShows";
 import VenueOneDrive from "./VenueOneDrive";
 import VenueOneDriveLinks from "./VenueOneDriveLinks";
 import VenueOneDriveSyncAll from "./VenueOneDriveSyncAll";
@@ -708,6 +709,8 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
                       </div>
                     )}
                   </div>
+
+                  {!selected.partial && <VenueShows venueId={selected.id} />}
 
                   <VenueDirectory venueId={selected.id} sections={["details"]} />
 

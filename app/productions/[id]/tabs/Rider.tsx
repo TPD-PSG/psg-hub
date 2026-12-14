@@ -4,12 +4,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import {
-  CREW_DEPTS, CREW_PHASES, PHASE_LABEL, REPLY_LABEL, callsByPhase, fillHaulage, isSubHeading, newId, resolveContacts, riderForVenue,
+  CREW_DEPTS, CREW_PHASES, PHASE_LABEL, REPLY_LABEL, callsByPhase, fillHaulage, isSubHeading, mergeRead, newId, resolveContacts, riderForVenue,
   type CompanyLine, type ContactOption, type CrewCall, type HaulageInfo, type PowerLine, type RiderContact, type RiderContactPick,
   type RiderData, type RiderSection, type RunningLine,
 } from "@/lib/riderCore";
 import { inp, inpStyle, sendJson, type TabProps } from "../shared";
 import TourNeeds from "./TourNeeds";
+import type { ReadSuggestion } from "@/lib/fitCheckCore";
 
 type Rider = RiderData & {
   id: number; version: number; nextVersion: number; sentAt: string | null; changedAt: string | null; updatedAt: string;
@@ -48,14 +49,67 @@ export default function RiderTab({ prod }: TabProps) {
     fetch(`/api/productions/${prod.id}/rider?copyList=1`).then(r => (r.ok ? r.json() : [])).then(setCopyList).catch(() => setCopyList([]));
   }, [canEdit, rider, loaded, prod.id]);
 
-  async function start(from: string | number) {
+  async function start(from: string | number): Promise<Rider | null> {
     setError(""); setSaving(true);
     const r = await sendJson(`/api/productions/${prod.id}/rider`, "POST", { from });
     setSaving(false);
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { setError(j.error ?? "Couldn't start the rider"); return; }
+    if (!r.ok) { setError(j.error ?? "Couldn't start the rider"); return null; }
     setRider(j.rider); setDraft(structuredClone(j.rider));
+    return j.rider;
   }
+
+  // Stage 6: AI reads an existing rider into the form (nothing saved until Save)
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState("");
+  const [readNeeds, setReadNeeds] = useState<ReadSuggestion[]>([]);
+  async function readFile(file: File) {
+    setError(""); setReadNote(""); setReadNeeds([]);
+    const base = draft ?? (rider ? structuredClone(rider) : await start("template"));
+    if (!base) return;
+    setReading(true);
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await fetch(`/api/productions/${prod.id}/rider/read`, { method: "POST", body: fd }).catch(() => null);
+    setReading(false);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r || !r.ok) { setError(j.error ?? "Couldn't read that file"); setDraft(base); return; }
+    const { rider: merged, filled } = mergeRead(base, j.read);
+    setDraft({ ...base, ...merged });
+    setReadNeeds(j.needs ?? []);
+    setReadNote(filled
+      ? `Filled ${filled} ${filled === 1 ? "part" : "parts"} of the rider from ${j.file}. Check each section against the file, then Save rider. Nothing is saved yet.`
+      : `Nothing could be read from ${j.file}. Type the rider in, or try the PDF.`);
+  }
+  async function putNeeds() {
+    const cur = await fetch(`/api/productions/${prod.id}/fit-needs`).then(r => r.json()).catch(() => null);
+    const body: Record<string, unknown> = { ...(cur?.needs ?? {}) };
+    delete body.updatedAt;
+    for (const n of readNeeds) body[n.key] = n.value;
+    const r = await sendJson(`/api/productions/${prod.id}/fit-needs`, "PUT", body);
+    if (!r.ok) { setError((await r.json().catch(() => ({}))).error ?? "Couldn't save the sizes"); return; }
+    setReadNeeds([]); setReadNote(n => `${n} The sizes are in Tour needs.`);
+    void load();
+  }
+  const readButton = (text: string) => (
+    <label className="text-xs inline-flex items-center gap-2 cursor-pointer" style={muted}>
+      <span className={btn} style={{ ...border, color: "var(--psg-muted)" }}>{reading ? "Reading…" : text}</span>
+      <input type="file" className="sr-only" disabled={reading} accept=".pdf,.docx,.txt,application/pdf"
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void readFile(f); }} />
+    </label>
+  );
+  const readPanel = (readNote || readNeeds.length > 0) && (
+    <div className="rounded border p-3 space-y-2 text-xs" style={border} role="status">
+      {readNote && <p className="text-amber-200">{readNote}</p>}
+      {readNeeds.length > 0 && (
+        <div className="space-y-1" style={muted}>
+          <p>It also found {readNeeds.length} {readNeeds.length === 1 ? "size" : "sizes"} for Tour needs (the fit check):</p>
+          <ul className="list-disc pl-5">{readNeeds.map(n => <li key={n.key}>{n.label}: “{n.quote}”</li>)}</ul>
+          <button type="button" onClick={putNeeds} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Put these in Tour needs</button>
+        </div>
+      )}
+    </div>
+  );
 
   async function save() {
     if (!draft) return;
@@ -99,8 +153,11 @@ export default function RiderTab({ prod }: TabProps) {
               </select>
             </label>
             <button type="button" disabled={saving || !copyFrom} onClick={() => start(Number(copyFrom))} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Copy</button>
+            <span className="text-xs" style={muted}>or</span>
+            {readButton("Read an existing rider")}
           </div>
         )}
+        {canEdit && <p className="text-xs" style={muted}>Reading a rider: upload the show&apos;s rider as a PDF or Word file and AI fills in PSG&apos;s template from it, in the file&apos;s own words, for you to check and save.</p>}
         {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
       </div>
     );
@@ -162,6 +219,8 @@ export default function RiderTab({ prod }: TabProps) {
         )}
       </div>
       {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+      {editing && <div className="flex flex-wrap items-center gap-2">{readButton("Fill from a rider file")}<span className="text-xs" style={muted}>AI puts the file&apos;s wording into the sections below, for you to check before saving.</span></div>}
+      {readPanel}
 
       {!editing && <VenuePanel prodId={prod.id} prodName={prod.name} logoUrl={prod.logoUrl} rider={rider} canEdit={canEdit} />}
 

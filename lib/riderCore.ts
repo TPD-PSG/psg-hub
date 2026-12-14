@@ -117,6 +117,13 @@ const TEMPLATE: [SectionKind, string, string, string, boolean?][] = [
   ["contacts", "contacts", "Tour contact list", ""],
 ];
 
+/** The sections the AI reader (stage 6) can put words in: the template's text sections, and the words
+ *  around the crew call numbers. */
+export const READ_KEYS = [
+  ...TEMPLATE.filter(([kind]) => kind === "text").map(([, key, title]) => ({ key, title })),
+  { key: "crew", title: "Crew call (the words around the numbers)" },
+];
+
 /** A new rider from PSG's standard template. */
 export function templateRider(): RiderData {
   return {
@@ -321,6 +328,64 @@ export function latestReplies<T extends { sectionId: string; createdAt: Date | s
     if (!cur || new Date(r.createdAt) >= new Date(cur.createdAt)) out[r.sectionId] = r;
   }
   return out;
+}
+
+// ── Reading an existing rider (stage 6) ──
+
+/** What the AI read from a rider file, cleaned. Tables come back only if the file has them. */
+export type RiderRead = {
+  tourLabel: string; company: CompanyLine[]; running: RunningLine[]; crewCalls: CrewCall[]; power: PowerLine[];
+  sections: { key: string | null; title: string; body: string }[];
+};
+export function cleanRiderRead(raw: unknown): RiderRead {
+  const o = obj(raw);
+  const safe = <T,>(fn: () => T, fb: T) => { try { return fn(); } catch { return fb; } };
+  const keys = new Set(READ_KEYS.map(k => k.key));
+  const sections = safe(() => arr(o.sections, "Sections", LIMITS.sections), []).flatMap(rawS => {
+    const x = obj(rawS);
+    const body = str(x.body, LIMITS.body);
+    const key = typeof x.key === "string" && keys.has(x.key) ? x.key : null;
+    const title = str(x.title, LIMITS.sectionTitle) || READ_KEYS.find(k => k.key === key)?.title || "";
+    return body && title ? [{ key, title, body }] : [];
+  });
+  return {
+    tourLabel: str(o.tourLabel, LIMITS.tourLabel),
+    company: safe(() => cleanCompany(o.company), []),
+    running: safe(() => cleanRunning(o.running), []),
+    crewCalls: safe(() => cleanCrewCalls(o.crewCalls), []),
+    power: safe(() => cleanPower(o.power), []),
+    sections,
+  };
+}
+
+/** The rider with what was read put in: a template section's wording is replaced by the file's, a section
+ *  the template hasn't got is added before the contact list, and a table is replaced only if the file had one.
+ *  Contacts and tour needs aren't touched (they come from the Hub). Nothing is saved until staff press Save. */
+export function mergeRead(current: RiderData, read: RiderRead): { rider: RiderData; filled: number } {
+  let filled = 0;
+  const sections = current.sections.map(s => ({ ...s }));
+  for (const r of read.sections) {
+    const same = sections.find(s => (r.key && s.key === r.key) || (s.kind === "text" && s.title.trim().toLowerCase() === r.title.trim().toLowerCase()));
+    if (same) { same.body = r.body; same.hidden = false; }
+    else {
+      const at = sections.findIndex(s => s.kind === "contacts");
+      sections.splice(at >= 0 ? at : sections.length, 0, { id: newId(), kind: "text", key: null, title: r.title, body: r.body, hidden: false });
+    }
+    filled++;
+  }
+  const table = <T,>(got: T[], cur: T[]) => { if (got.length) { filled++; return got; } return cur; };
+  return {
+    rider: {
+      ...current,
+      tourLabel: read.tourLabel || current.tourLabel,
+      sections: sections.slice(0, LIMITS.sections),
+      company: table(read.company, current.company),
+      running: table(read.running, current.running),
+      crewCalls: table(read.crewCalls, current.crewCalls),
+      power: table(read.power, current.power),
+    },
+    filled,
+  };
 }
 
 // ── Stored as JSON text ──

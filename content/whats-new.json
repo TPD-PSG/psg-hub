@@ -1,5 +1,12 @@
 [
  {
+  "key": "production-riders-read",
+  "shippedAt": "2026-12-17T22:00:00Z",
+  "area": "hub",
+  "title": "Bring in an existing rider",
+  "summary": "On a show's Rider tab, Read an existing rider (or Fill from a rider file while editing) takes the rider as a PDF or Word file and AI puts it into PSG's template in the file's own words: touring company, running times, crew calls, power and every section. Sizes it finds can go straight into Tour needs. Nothing is saved until you've checked it and pressed Save rider."
+ },
+ {
   "key": "production-riders-venue-answers",
   "shippedAt": "2026-12-17T21:00:00Z",
   "area": "hub",

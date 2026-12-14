@@ -1,11 +1,12 @@
-import { run } from "./lib.mjs";
-import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage, cleanVenueNotes, riderForVenue, releasedStatus, riderFilename, cleanReply, latestReplies } from "../lib/riderCore.ts";
+import { run, BASE } from "./lib.mjs";
+import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage, cleanVenueNotes, riderForVenue, releasedStatus, riderFilename, cleanReply, latestReplies, cleanRiderRead, mergeRead } from "../lib/riderCore.ts";
 
 // Production riders (14 Dec 2026). Stage 1: PSG's standard template, copying another show's rider, the
 // rules for saving, and who can see and change it. Stage 2: the contact list, haulage and tour needs
 // filled in from the Hub. Stage 3: each venue's own notes and crew calls. Stage 4: sending a venue its
 // rider and its no-login link (never really emails: only the checks before sending are tried). Stage 5:
-// the venue answers each section on the link. Uses its own ZZ test shows, removed at the end.
+// the venue answers each section on the link. Stage 6: AI reading an existing rider (the rules for putting
+// what it read into the form, and the checks before reading; never calls the AI). Uses its own ZZ test shows, removed at the end.
 export default () => run("riders", async ({ db, users, login, anon, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [freelancer, client, member, admin] = users;
@@ -72,6 +73,25 @@ export default () => run("riders", async ({ db, users, login, anon, results }) =
   const lr = latestReplies([{ sectionId: "a", createdAt: "2026-12-01", n: 1 }, { sectionId: "a", createdAt: "2026-12-03", n: 2 }, { sectionId: "b", createdAt: "2026-12-02", n: 3 }]);
   ok(lr.a.n === 2 && lr.b.n === 3, "the newest answer per section counts");
 
+  // ── Stage 6: reading an existing rider ──
+  const rd = cleanRiderRead({
+    tourLabel: "UK TOUR 2099", company: [{ count: 12, role: "Performers" }], running: [], power: [{ dept: "Sound", supply: "63A 1Ø" }],
+    crewCalls: [{ phase: "load_in", when: "MONDAY 09:00 – 22:00", lines: [{ dept: "Stage", count: 6 }], note: "" }],
+    sections: [
+      { key: "lighting", title: "LIGHTING", body: "Lighting Designer: ZZ LD" },
+      { key: null, title: "Workshops", body: "A schools workshop on Wednesday." },
+      { key: "made_up", title: "", body: "dropped: no heading" },
+      { key: "scenic", title: "Scenic", body: "" },
+    ],
+  });
+  ok(rd.sections.length === 2 && rd.sections[1].key === null && rd.crewCalls[0].lines[0].count === 6, "what was read is cleaned: unknown keys and empty sections dropped");
+  ok(cleanRiderRead("junk").sections.length === 0 && cleanRiderRead({ company: "x" }).company.length === 0, "a broken answer reads as nothing, not an error");
+  const mr = mergeRead(t, rd);
+  const ms = mr.rider.sections;
+  ok(ms.find(x => x.key === "lighting").body === "Lighting Designer: ZZ LD" && ms.find(x => x.key === "lighting").id === t.sections.find(x => x.key === "lighting").id, "a template section gets the file's wording, keeping its place");
+  ok(ms.findIndex(x => x.title === "Workshops") === ms.findIndex(x => x.kind === "contacts") - 1, "a section of its own goes in before the contact list");
+  ok(mr.rider.company[0].role === "Performers" && mr.rider.running === t.running && mr.rider.tourLabel === "UK TOUR 2099" && mr.filled === 5, "tables the file has replace the template's; the rest are kept");
+
   // ── The API ──
   const show = await db.production.create({ data: { name: "ZZ Rider Test Show", type: "tour", isTour: true } });
   const other = await db.production.create({ data: { name: "ZZ Rider Other Show", type: "play" } });
@@ -120,6 +140,14 @@ export default () => run("riders", async ({ db, users, login, anon, results }) =
     ok(r.ok && j.rider.contacts.length === 1 && j.rider.contacts[0].name === "ZZ Rider Contact" && j.rider.contacts[0].printRole === "CSM", "saving the contact list keeps only this show's people");
     const fv = await json(await f(url));
     ok(fv.rider.contacts.length === 1 && fv.rider.contactOptions === undefined && fv.rider.haulage === undefined, "viewers see the list on the rider, not everyone who could be on it");
+
+    // Stage 6: reading a file (checks only)
+    const readUrl = `/api/productions/${show.id}/rider/read`;
+    const fileForm = (name, type, text) => { const fd = new FormData(); fd.append("file", new Blob([text], { type }), name); return fd; };
+    const postForm = (who, fd) => fetch(BASE + readUrl, { method: "POST", body: fd, headers: { cookie: who.cookie } });
+    ok((await postForm(f, fileForm("r.pdf", "application/pdf", "%PDF"))).status === 403, "only staff can read a rider file");
+    ok((await postForm(a, new FormData())).status === 400, "no file: refused");
+    ok((await postForm(a, fileForm("plan.png", "image/png", "x"))).status === 400, "a photo isn't a rider");
 
     // Sent, then changed: it'll go out as the next version
     await db.productionRider.update({ where: { productionId: show.id }, data: { sentAt: new Date(Date.now() - 60_000) } });

@@ -1,5 +1,12 @@
 [
  {
+  "key": "tour-stop-venue-pack",
+  "shippedAt": "2026-12-18T14:00:00Z",
+  "area": "hub",
+  "title": "Venue pack for each tour stop",
+  "summary": "On a production's Tour tab, each stop's PDF button is now a fuller venue pack: the stop's dates and notes, the venue's address and tech spec (get-in, stage, flying and power, backstage, safety) from the venue directory, its contacts, your rider notes and crew calls for that venue, and the hotels booked for those dates. Contras and other money are left out, so it's safe to hand to the crew."
+ },
+ {
   "key": "home-renewals-certificates",
   "shippedAt": "2026-12-18T13:00:00Z",
   "area": "hub",

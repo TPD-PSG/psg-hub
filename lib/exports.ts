@@ -50,7 +50,7 @@ function addSheet(wb: ExcelJS.Workbook, name: string, rows: (string | number | b
 const CP1252_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
 const PDF_SWAPS: Record<string, string> = {
   "→": "->", "←": "<-", "↔": "<->", "✓": "Yes", "✔": "Yes", "✗": "No", "✘": "No",
-  "−": "-", "Ł": "L", "ł": "l", "Đ": "D", "đ": "d", "≤": "<=", "≥": ">=", "≠": "!=", "‑": "-",
+  "−": "-", "Ł": "L", "ł": "l", "Đ": "D", "đ": "d", "≤": "<=", "≥": ">=", "≠": "!=", "‑": "-", "′": "'", "″": "\"", // feet and inches (venue sizes)
 };
 const printable = (ch: string) => ch <= "\xff" || CP1252_EXTRA.includes(ch);
 export function pdfText(s: string): string {

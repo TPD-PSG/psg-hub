@@ -1,9 +1,9 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { exportTourSchedulePDF, exportTourScheduleXLSX, exportVenueStopPDF } from "@/lib/exports";
+import { exportTourSchedulePDF, exportTourScheduleXLSX } from "@/lib/exports";
 import { orderForTourList, isFinishedStop, firstDayOf, needsRenumber } from "@/lib/tourStops";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import TourNeeds from "./TourNeeds";
 import { FitBadge, FitLines, NotesBadge, NotesList, StopFit, type FitResult } from "./FitCheck";
 import { inp, inpStyle, fmtDate, sendJson, useList, type TabProps, type TourStop, type VenueRef } from "../shared";
@@ -18,6 +18,18 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
   const BLANK_STOP = { venueId: "", loadInDate: "", startDate: "", endDate: "", performanceStart: "", performanceEnd: "", notes: "" };
   const [stopForm, setStopForm] = useState(BLANK_STOP);
   const [venueSearch, setVenueSearch] = useState("");
+  // Venue pack per tour stop (14 Dec 2026): dates, the venue's details and tech spec, contacts, rider notes, crew calls, hotels
+  const [packing, setPacking] = useState<number | null>(null);
+  async function venuePack(stopId: number) {
+    setPacking(stopId);
+    try {
+      const r = await fetch(`/api/tour-stops/${stopId}/pack`);
+      if (!r.ok) { await alertDialog((await r.json().catch(() => ({}))).error ?? "Couldn't make the venue pack"); return; }
+      const { buildVenuePackPdf } = await import("@/lib/venuePackPdf");
+      await buildVenuePackPdf(await r.json());
+    } catch { await alertDialog("Couldn't make the venue pack. Try again."); }
+    finally { setPacking(null); }
+  }
   const [stopError, setStopError] = useState("");
 
   // Venue fit check (9 Dec 2026): every stop's venue against the show's needs, and a quick check
@@ -257,11 +269,11 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
                     </select>
                   )}
                   <button
-                    onClick={() => exportVenueStopPDF(prod.name, stop, prod.logoUrl)}
-                    className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors"
+                    onClick={() => void venuePack(stop.id)} disabled={packing === stop.id}
+                    className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors disabled:opacity-50"
                     style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}
-                    title="Export venue sheet as PDF"
-                  >↓ PDF</button>
+                    title="Venue pack PDF: dates, venue details and tech spec, contacts, rider notes, crew calls and hotels"
+                  >{packing === stop.id ? "Making…" : "↓ Venue pack"}</button>
                   <button
                     onClick={toggleNotes}
                     className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors flex items-center gap-1"

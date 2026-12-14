@@ -1,6 +1,6 @@
 import { run, BASE } from "./lib.mjs";
 import { ampsIn, checkPower, checkStop } from "../lib/riderCheckCore.ts";
-import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage, cleanVenueNotes, riderForVenue, releasedStatus, riderFilename, startsPage, cleanReply, latestReplies, cleanRiderRead, mergeRead } from "../lib/riderCore.ts";
+import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage, cleanVenueNotes, riderForVenue, releasedStatus, riderFilename, startsPage, cleanReply, latestReplies, cleanRiderRead, mergeRead, cleanPictureMeta, pictureSize, PICTURE_LIMITS } from "../lib/riderCore.ts";
 
 // Production riders (14 Dec 2026). Stage 1: PSG's standard template, copying another show's rider, the
 // rules for saving, and who can see and change it. Stage 2: the contact list, haulage and tour needs
@@ -36,6 +36,13 @@ export default () => run("riders", async ({ db, users, login, anon, results }) =
   const pb = parseRider({ ...t, sections: t.sections.map(s => s.key === "power" ? { ...s, newPage: true } : s.key === "sound" ? { ...s, newPage: false } : s.key === "agreement" ? { ...s, newPage: "yes" } : s) });
   const by = k => pb.sections.find(s => s.key === k);
   ok(startsPage(by("power")) && !startsPage(by("sound")) && by("agreement").newPage === undefined && !startsPage({ key: null }), "a section's New page tick is kept either way, and new sections run on");
+  // Pictures: what the page sends with one, and how big it prints
+  ok(throws(() => cleanPictureMeta({ width: 10, height: 10 })) && throws(() => cleanPictureMeta({ sectionId: "s1", width: 0, height: 10 })) && throws(() => cleanPictureMeta({ sectionId: "../x", width: 10, height: 10 })), "a picture needs its section and a real size");
+  ok(cleanPictureMeta({ sectionId: "s1", caption: "  Sound Mix Position ", width: 3000, height: 2000 }).caption === "Sound Mix Position", "its caption is tidied");
+  const big = pictureSize(3000, 2000, 174, 241), tall = pictureSize(1000, 4000, 174, 241), small = pictureSize(300, 150, 174, 241);
+  ok(Math.round(big.w) === 174 && Math.round(big.h) === 116, "a big drawing prints the width of the page, in proportion");
+  ok(Math.round(tall.h) === 241 && tall.w < 174, "a tall one is never taller than a page");
+  ok(Math.round(small.w) === 51 && Math.round(small.h) === 25, "a small photo isn't stretched past its own size");
   ok(throws(() => parseRider({ company: [{ count: 1.5, role: "x" }] })) && throws(() => parseRider({ company: [{ count: -1, role: "x" }] })), "numbers are whole and never negative");
   ok(throws(() => parseRider({ sections: "x" })) && throws(() => parseRider({ sections: Array(61).fill({ title: "a" }) })), "junk or too many sections refused");
   const dup = parseRider({ sections: [{ id: "a", title: "One" }, { id: "a", title: "Two" }] });
@@ -260,6 +267,32 @@ export default () => run("riders", async ({ db, users, login, anon, results }) =
       await db.venue.delete({ where: { id: venue.id } });
     }
 
+    // Pictures under a section (the sound mix position drawing)
+    const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const purl = `/api/productions/${show.id}/rider/pictures`;
+    const sound = (await json(await a(url))).rider.sections.find(s => s.key === "sound");
+    const addPic = (who, b) => who(purl, { method: "POST", body: JSON.stringify({ sectionId: sound.id, caption: "ZZ Sound Mix Position", width: 1, height: 1, photo: { name: "zz-mix.png", dataUrl: PNG }, ...b }) });
+    ok((await addPic(f)).status === 403, "the show's team can't add pictures");
+    ok((await addPic(a, { photo: { name: "zz.pdf", dataUrl: "data:application/pdf;base64,JVBERi0=" } })).status === 400 && (await addPic(a, { width: 0 })).status === 400, "only pictures, with a size");
+    r = await addPic(a);
+    j = await json(r);
+    const pic = j.picture;
+    ok(r.status === 201 && pic.sectionId === sound.id && pic.caption === "ZZ Sound Mix Position" && pic.url === `${purl}/${pic.id}`, "staff add a picture under a section");
+    r = await f(pic.url);
+    ok(r.status === 200 && r.headers.get("content-type") === "image/png" && (await r.arrayBuffer()).byteLength > 60, "the show's team can see it");
+    ok((await c(pic.url)).status === 403 && (await a(`/api/productions/${other.id}/rider/pictures/${pic.id}`)).status === 404, "others can't, and it only opens under its own show");
+    j = await json(await f(url));
+    ok(j.rider.pictures.length === 1 && j.rider.pictures[0].id === pic.id, "the rider lists its pictures");
+    r = await a(pic.url, { method: "PATCH", body: JSON.stringify({ caption: " ZZ Mix position, row M " }) });
+    ok(r.ok && (await json(r)).caption === "ZZ Mix position, row M" && (await f(pic.url, { method: "PATCH", body: JSON.stringify({ caption: "x" }) })).status === 403, "staff change its caption; the team can't");
+    const riderRow = await db.productionRider.findUnique({ where: { productionId: show.id }, select: { id: true } });
+    const rvPic = await db.riderVenue.create({ data: { riderId: riderRow.id, token: `zz-pic-${Date.now()}-abcdefghijklmnop` } });
+    j = await json(await anon(`/api/rider/${rvPic.token}`));
+    const vp = j.pictures?.[0];
+    ok(vp && vp.url === `/api/rider/${rvPic.token}/pictures/${pic.id}` && vp.caption === "ZZ Mix position, row M", "the venue's link has the picture");
+    ok((await anon(vp.url)).status === 200 && (await anon(`/api/rider/${"x".repeat(30)}/pictures/${pic.id}`)).status === 404 && (await anon(pic.url)).status !== 200, "and opens it without a login; a wrong link doesn't, nor the Hub's own address");
+    ok(PICTURE_LIMITS.perSection === 12, "up to 12 pictures in a section");
+
     // Copying
     const list = await json(await a(`/api/productions/${other.id}/rider?copyList=1`));
     ok(Array.isArray(list) && list.some(x => x.productionId === show.id && x.name === "ZZ Rider Test Show"), "other shows' riders are offered to copy");
@@ -267,6 +300,13 @@ export default () => run("riders", async ({ db, users, login, anon, results }) =
     r = await a(`/api/productions/${other.id}/rider`, { method: "POST", body: JSON.stringify({ from: show.id }) });
     j = await json(r);
     ok(r.status === 201 && j.rider.tourLabel === "UK TOUR 2099" && j.rider.version === 1 && j.rider.sentAt === null && !j.rider.sections.some(s => s.key === "video"), "a copy has the other show's rider, as a fresh V1 not yet sent");
+    const cp = j.rider.pictures;
+    ok(cp.length === 1 && cp[0].id !== pic.id && cp[0].sectionId === sound.id && cp[0].caption === "ZZ Mix position, row M" && (await a(cp[0].url)).status === 200, "the copy brings the pictures, as its own");
+    r = await a(`/api/productions/${other.id}/rider`, { method: "PUT", body: JSON.stringify({ ...j.rider, sections: j.rider.sections.filter(s => s.key !== "sound") }) });
+    ok(r.ok && (await json(r)).rider.pictures.length === 0 && (await a(pic.url)).status === 200, "removing a section takes its pictures with it, on that rider only");
+    j = await json(await a(`/api/productions/${other.id}/rider`));
+    r = await a(pic.url, { method: "DELETE" });
+    ok(r.ok && (await a(pic.url)).status === 404 && (await json(await anon(`/api/rider/${rvPic.token}`))).pictures.length === 0, "staff take a picture off");
     ok((await a(`/api/productions/${show.id}/rider`, { method: "POST", body: JSON.stringify({ from: 999999999 }) })).status !== 201, "copying from a show with no rider fails");
     // A show that isn't touring has its own venue
     let ol = await json(await a(`/api/productions/${other.id}/rider/venues`));

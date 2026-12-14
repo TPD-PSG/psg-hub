@@ -6,7 +6,7 @@ import { confirmDialog } from "@/components/Dialogs";
 import {
   CREW_DEPTS, CREW_PHASES, PHASE_LABEL, REPLY_LABEL, callsByPhase, fillHaulage, isSubHeading, mergeRead, newId, resolveContacts, riderForVenue, startsPage,
   type CompanyLine, type ContactOption, type CrewCall, type HaulageInfo, type PowerLine, type RiderContact, type RiderContactPick,
-  type RiderData, type RiderSection, type RunningLine,
+  type RiderData, type RiderPictureInfo, type RiderSection, type RunningLine,
 } from "@/lib/riderCore";
 import { inp, inpStyle, sendJson, type TabProps } from "../shared";
 import TourNeeds from "./TourNeeds";
@@ -18,6 +18,7 @@ type Rider = RiderData & {
   // Stage 2: filled in from the Hub
   contactPicks: RiderContactPick[]; contacts: RiderContact[]; needs: Record<string, unknown> | null;
   contactOptions?: ContactOption[]; haulage?: HaulageInfo[];
+  pictures: RiderPictureInfo[];
 };
 type CopyOption = { productionId: number; name: string; archived: boolean; version: number };
 
@@ -131,7 +132,7 @@ export default function RiderTab({ prod }: TabProps) {
     setPdfBusy(true); setError("");
     try {
       const { exportRiderPdf } = await import("@/lib/riderPdf");
-      await exportRiderPdf({ productionName: prod.name, logoUrl: prod.logoUrl, rider, version: rider.nextVersion, contacts: rider.contacts, needs: rider.needs });
+      await exportRiderPdf({ productionName: prod.name, logoUrl: prod.logoUrl, rider, version: rider.nextVersion, contacts: rider.contacts, needs: rider.needs, pictures: rider.pictures });
     } catch { setError("Couldn't make the PDF. Try again."); }
     setPdfBusy(false);
   }
@@ -179,7 +180,7 @@ export default function RiderTab({ prod }: TabProps) {
     set({ sections: list });
   };
   async function removeSection(s: RiderSection) {
-    if (!await confirmDialog(`Remove the "${s.title}" section from this rider? Its wording goes when you save.`)) return;
+    if (!await confirmDialog(`Remove the "${s.title}" section from this rider? Its wording${shown.pictures?.some(p => p.sectionId === s.id) ? " and pictures go" : " goes"} when you save.`)) return;
     set({ sections: shown.sections.filter(x => x.id !== s.id) });
   }
 
@@ -251,6 +252,7 @@ export default function RiderTab({ prod }: TabProps) {
                 {editing
                   ? <input className={`${inp} max-w-md font-semibold`} style={inpStyle} maxLength={120} value={s.title} aria-label="Section heading" onChange={e => setSection(s.id, { title: e.target.value })} />
                   : <button type="button" onClick={() => toggle(s.id)} className="text-left text-sm font-semibold uppercase tracking-wide text-white truncate"><h3 className="inline">{s.title}</h3></button>}
+                {(() => { const n = rider.pictures.filter(p => p.sectionId === s.id).length; return n ? <span className="text-xs shrink-0" style={muted}>{n} {n === 1 ? "picture" : "pictures"}</span> : null; })()}
               </div>
               {editing && (
                 <div className="flex items-center gap-1 text-xs" style={muted}>
@@ -263,6 +265,10 @@ export default function RiderTab({ prod }: TabProps) {
               )}
             </div>
             {isOpen && <SectionBody section={s} rider={shown} editing={editing} set={set} setSection={patch => setSection(s.id, patch)} prodId={prod.id} onNeedsSaved={load} />}
+            {isOpen && (editing || rider.pictures.some(p => p.sectionId === s.id)) && (
+              <Pictures prodId={prod.id} sectionId={s.id} editing={editing} pictures={rider.pictures.filter(p => p.sectionId === s.id)}
+                onChange={pictures => setRider(r => (r ? { ...r, pictures } : r))} all={rider.pictures} />
+            )}
           </section>
         );
       })}
@@ -562,7 +568,7 @@ function VenuePanel({ prodId, prodName, logoUrl, rider, canEdit }: { prodId: num
       const { exportRiderPdf } = await import("@/lib/riderPdf");
       await exportRiderPdf({
         productionName: prodName, logoUrl, rider: riderForVenue(rider, { crewCalls: v.crewCalls }), version: rider.nextVersion,
-        contacts: rider.contacts, needs: rider.needs, venueName: v.venueName, venueNotes: v.notes,
+        contacts: rider.contacts, needs: rider.needs, pictures: rider.pictures, venueName: v.venueName, venueNotes: v.notes,
       });
     } catch { setError("Couldn't make the PDF. Try again."); }
     setBusy(false);
@@ -697,7 +703,7 @@ function SendRider({ prodId, prodName, logoUrl, rider, venue, onSent }: { prodId
       const { riderPdfBase64 } = await import("@/lib/riderPdf");
       const pdf = await riderPdfBase64({
         productionName: prodName, logoUrl, rider: riderForVenue(rider, { crewCalls: venue.crewCalls }), version: info.version,
-        contacts: rider.contacts, needs: rider.needs, venueName: venue.venueName, venueNotes: venue.notes,
+        contacts: rider.contacts, needs: rider.needs, pictures: rider.pictures, venueName: venue.venueName, venueNotes: venue.notes,
       });
       const r = await sendJson(`/api/productions/${prodId}/rider/venues/send`, "POST", { stop, pdf, version: info.version, to: [...to], extra: extra.split(/[\s,;]+/).filter(Boolean), message });
       const j = await r.json().catch(() => ({}));
@@ -817,5 +823,76 @@ function CheckPanel({ prodId, updatedAt }: { prodId: number; updatedAt: string }
         );
       })}
     </section>
+  );
+}
+
+/** Pictures under a section (drawings, photos): shown on the page, printed in the PDF after the wording.
+ *  Added, captioned and removed straight away while editing (not with Save rider). */
+function Pictures({ prodId, sectionId, editing, pictures, all, onChange }: {
+  prodId: number; sectionId: string; editing: boolean; pictures: RiderPictureInfo[]; all: RiderPictureInfo[]; onChange: (all: RiderPictureInfo[]) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function add(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true); setError("");
+    let list = all;
+    for (const file of Array.from(files)) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setError(`${file.name}: pictures need to be JPEG, PNG or WebP`); continue; }
+      if (file.size > 6 * 1024 * 1024) { setError(`${file.name} is too big (6 MB at most)`); continue; }
+      const dataUrl = await new Promise<string>(resolve => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result)); fr.readAsDataURL(file); });
+      const size = await new Promise<{ w: number; h: number } | null>(resolve => { const i = new window.Image(); i.onload = () => resolve({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => resolve(null); i.src = dataUrl; });
+      if (!size) { setError(`${file.name} didn't open`); continue; }
+      const caption = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      const r = await sendJson(`/api/productions/${prodId}/rider/pictures`, "POST", { sectionId, caption, width: size.w, height: size.h, photo: { name: file.name, dataUrl } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(j.error ?? `Couldn't add ${file.name}`); continue; }
+      list = [...list, j.picture];
+      onChange(list);
+    }
+    setBusy(false);
+  }
+  async function caption(p: RiderPictureInfo, text: string) {
+    if (text.trim() === p.caption) return;
+    const r = await sendJson(`/api/productions/${prodId}/rider/pictures/${p.id}`, "PATCH", { caption: text });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setError(j.error ?? "Couldn't change the caption"); return; }
+    onChange(all.map(x => (x.id === p.id ? { ...x, caption: j.caption } : x)));
+  }
+  async function remove(p: RiderPictureInfo) {
+    if (!await confirmDialog(`Take ${p.caption ? `"${p.caption}"` : "this picture"} off the rider? It goes straight away.`)) return;
+    const r = await fetch(`/api/productions/${prodId}/rider/pictures/${p.id}`, { method: "DELETE" });
+    if (!r.ok) { setError("Couldn't take it off"); return; }
+    onChange(all.filter(x => x.id !== p.id));
+  }
+  return (
+    <div className="space-y-2">
+      {pictures.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {pictures.map(p => (
+            <figure key={p.id} className="rounded border p-2 space-y-2" style={border}>
+              {editing
+                ? <input className={`${inp} text-xs`} style={inpStyle} maxLength={200} defaultValue={p.caption} placeholder="Caption (printed above it)" aria-label="Picture caption" onBlur={e => caption(p, e.target.value)} />
+                : p.caption && <figcaption className="text-xs font-semibold text-white">{p.caption}</figcaption>}
+              <a href={p.url} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a private file behind the Hub's login */}
+                <img src={p.url} alt={p.caption || "Rider picture"} loading="lazy" className="w-full h-auto rounded bg-white" />
+              </a>
+              {editing && <button type="button" onClick={() => remove(p)} className="text-xs text-red-400">Remove picture</button>}
+            </figure>
+          ))}
+        </div>
+      )}
+      {editing && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className={`${btn} cursor-pointer`} style={{ ...border, color: "var(--psg-muted)" }}>
+            {busy ? "Adding…" : "+ Add a picture"}
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={busy} onChange={e => { void add(e.target.files); e.target.value = ""; }} />
+          </label>
+          <span className="text-xs" style={muted}>A drawing or photo (JPEG, PNG or WebP), e.g. the sound mix position. It prints after this section&apos;s wording.</span>
+        </div>
+      )}
+      {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+    </div>
   );
 }

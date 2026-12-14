@@ -436,3 +436,29 @@ export function isSubHeading(line: string) {
   if (/:$/.test(t)) return true;
   return /[A-Z]/.test(t) && t === t.toUpperCase() && !/^\*/.test(t) && t.split(/\s+/).length <= 6;
 }
+
+// ── Pictures (14 Dec 2026): drawings and photos under a section, e.g. the sound mix position ──
+
+export const PICTURE_LIMITS = { perSection: 12, perRider: 60, caption: 200 };
+export type RiderPictureInfo = { id: number; sectionId: string; caption: string; width: number; height: number; url: string };
+
+/** Check what the page sent with a picture: the section it's under, its caption and its size in pixels. */
+export function cleanPictureMeta(raw: unknown): { sectionId: string; caption: string; width: number; height: number } {
+  const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const sectionId = typeof b.sectionId === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(b.sectionId) ? b.sectionId : "";
+  if (!sectionId) throw new RiderInputError("Pick the section the picture goes under");
+  const px = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 20000 ? v : 0);
+  const width = px(b.width), height = px(b.height);
+  if (!width || !height) throw new RiderInputError("That picture didn't open. Try a JPEG or PNG");
+  return { sectionId, caption: str(b.caption, PICTURE_LIMITS.caption), width, height };
+}
+
+/** A picture's printed size in mm: as wide as the page allows, never taller than a page, never blown up
+ *  past its own size at 150 dots an inch (so a small photo isn't stretched into a blur). */
+export function pictureSize(width: number, height: number, maxW: number, maxH: number) {
+  const natural = (px: number) => (px / 150) * 25.4;
+  let w = Math.min(maxW, natural(width));
+  let h = w * (height / width);
+  if (h > maxH) { h = maxH; w = h * (width / height); }
+  return { w, h };
+}

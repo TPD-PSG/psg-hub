@@ -1,10 +1,11 @@
 // Production riders stage 4 (14 Dec 2026): a venue's rider on its no-login link (the random token is the
-// key). GET: the rider as that venue gets it. Stops working when the show is archived.
+// key). GET: the rider as that venue gets it, with its pictures. Stops working when the show is archived.
 // Stage 5: POST { sectionId, status: ok | problem | note, text, name }: the venue answers one section.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { RiderInputError, cleanReply, latestReplies } from "@/lib/riderCore";
 import { TOKEN_RE, venueRider } from "@/lib/riderServer";
+import { listPictures } from "@/lib/riderPictures";
 
 const gone = () => NextResponse.json({ error: "This rider link isn't working any more. Please ask the production team for the latest rider." }, { status: 404 });
 
@@ -17,8 +18,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   if (!v || v.production.archived) return gone();
   // When the venue last opened it (at most once an hour, so a busy page doesn't write every time)
   if (!row.viewedAt || Date.now() - row.viewedAt.getTime() > 3_600_000) await prisma.riderVenue.update({ where: { id: row.id }, data: { viewedAt: new Date() } });
+  // Pictures under the sections the venue sees, fetched through this link
+  const shown = new Set(v.rider.sections.filter(s => !s.hidden).map(s => s.id));
+  const pictures = (await listPictures(v.rv.riderId, pid => `/api/rider/${token}/pictures/${pid}`)).filter(p => shown.has(p.sectionId));
   return NextResponse.json({
-    productionName: v.production.name, hasLogo: !!v.production.logoUrl, venueName: v.venueName,
+    productionName: v.production.name, pictures, hasLogo: !!v.production.logoUrl, venueName: v.venueName,
     version: v.rv.sentVersion ?? v.nextVersion, rider: v.rider, venueNotes: v.venueNotes, contacts: v.contacts, needs: v.needs,
     replies: await replies(row.id),
   }, { headers: { "Cache-Control": "no-store" } });

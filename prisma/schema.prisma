@@ -7026,6 +7026,27 @@ model ProductionRider {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   venues       RiderVenue[]
+  pictures     RiderPicture[]
+}
+
+/// A picture on a rider (14 Dec 2026): drawings and photos under a section, e.g. the sound mix position.
+/// Printed in the PDF after the section's wording and shown on the venue's link.
+model RiderPicture {
+  id        Int             @id @default(autoincrement())
+  riderId   Int
+  rider     ProductionRider @relation(fields: [riderId], references: [id], onDelete: Cascade)
+  sectionId String
+  caption   String          @default("")
+  name      String
+  mime      String
+  fileKey   String? // object key in storage; when set the bytes live there and data is ""
+  data      String          @default("")
+  width     Int
+  height    Int
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+
+  @@index([riderId, sectionId])
 }
 
 /// Production riders stage 3 (14 Dec 2026): one venue's own version of the show's rider. A tour has one per

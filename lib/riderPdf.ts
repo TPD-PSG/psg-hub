@@ -6,7 +6,7 @@ import jsPDF from "jspdf";
 import { addFooters, autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
 import { NEED_GROUPS } from "@/lib/fitCheckCore";
 import { showValue } from "@/lib/venueDirectoryCore";
-import { callsByPhase, isSubHeading, riderFilename, startsPage, type RiderContact, type RiderData } from "@/lib/riderCore";
+import { callsByPhase, isSubHeading, pictureSize, riderFilename, startsPage, type RiderContact, type RiderData, type RiderPictureInfo } from "@/lib/riderCore";
 
 type WithAutoTable = jsPDF & { lastAutoTable: { finalY: number } };
 const NAVY: [number, number, number] = [10, 25, 65];
@@ -17,7 +17,30 @@ export type RiderForPdf = {
   contacts: RiderContact[]; needs: Record<string, unknown> | null;
   /** Stage 3: the venue this copy is for, and its own notes by section id */
   venueName?: string | null; venueNotes?: Record<string, string>;
+  /** Pictures under the sections (drawings, photos), fetched from their url as the PDF is made */
+  pictures?: RiderPictureInfo[];
 };
+
+/** A picture ready for the PDF: redrawn as a JPEG at most 2000px across, on white (keeps the PDF small
+ *  enough to email, and WebP or see-through PNGs print properly). Null if it won't load. */
+async function loadPicture(url: string): Promise<string | null> {
+  try {
+    const blob = await (await fetch(url)).blob();
+    const src = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement | null>(resolve => { const i = new window.Image(); i.onload = () => resolve(i); i.onerror = () => resolve(null); i.src = src; });
+      if (!img || !img.naturalWidth) return null;
+      const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+      const g = c.getContext("2d");
+      if (!g) return null;
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.85);
+    } finally { URL.revokeObjectURL(src); }
+  } catch { return null; }
+}
 
 function bar(doc: jsPDF, showName: string, logo: LogoAsset, prodLogo: LogoAsset) {
   doc.setFillColor(...NAVY);
@@ -48,7 +71,10 @@ function bar(doc: jsPDF, showName: string, logo: LogoAsset, prodLogo: LogoAsset)
 }
 
 export async function buildRiderPdf(p: RiderForPdf) {
-  const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), p.logoUrl ? fetchLogoAsset(p.logoUrl) : Promise.resolve(null)]);
+  const [logo, prodLogo, pics] = await Promise.all([
+    fetchLogoAsset(), p.logoUrl ? fetchLogoAsset(p.logoUrl) : Promise.resolve(null),
+    Promise.all((p.pictures ?? []).filter(x => p.rider.sections.some(s => s.id === x.sectionId && !s.hidden)).map(async x => ({ ...x, dataUrl: await loadPicture(x.url) }))),
+  ]);
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })) as WithAutoTable;
   const r = p.rider;
   const drawBar = () => bar(doc, p.productionName, logo, prodLogo);
@@ -143,6 +169,16 @@ export async function buildRiderPdf(p: RiderForPdf) {
       if (typeof p.needs.notes === "string" && p.needs.notes.trim()) wording(p.needs.notes);
     }
     if (s.body.trim()) wording(s.body);
+    for (const pic of pics) {
+      if (pic.sectionId !== s.id || !pic.dataUrl) continue;
+      const cap = pic.caption.trim() ? 6 : 0;
+      const { w, h } = pictureSize(pic.width, pic.height, W - 2 * M, BOTTOM - TOP - 8);
+      room(cap + h + 2);
+      y += 1;
+      if (cap) para(pic.caption.trim(), { bold: true });
+      doc.addImage(pic.dataUrl, "JPEG", M + (W - 2 * M - w) / 2, y, w, h, undefined, "FAST");
+      y += h + 4;
+    }
     const venueNote = p.venueNotes?.[s.id]?.trim();
     if (venueNote) {
       y += 1;

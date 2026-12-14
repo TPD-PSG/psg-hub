@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { BAD, BLUE, LINE, MUTED, NAVY, TINT, button, card, input, label, page } from "@/lib/recPublicStyle";
 import { NEED_GROUPS } from "@/lib/fitCheckCore";
 import { showValue } from "@/lib/venueDirectoryCore";
-import { REPLY_LABEL, REPLY_STATUSES, callsByPhase, isSubHeading, type ReplyStatus, type RiderContact, type RiderData, type RiderSection } from "@/lib/riderCore";
+import { REPLY_LABEL, REPLY_STATUSES, callsByPhase, isSubHeading, type ReplyStatus, type RiderContact, type RiderData, type RiderPictureInfo, type RiderSection } from "@/lib/riderCore";
 
 type View = {
   productionName: string; hasLogo: boolean; venueName: string; version: number;
   rider: RiderData; venueNotes: Record<string, string>; contacts: RiderContact[]; needs: Record<string, unknown> | null;
-  replies: Record<string, Reply>;
+  replies: Record<string, Reply>; pictures: RiderPictureInfo[];
 };
 type Reply = { sectionId: string; status: ReplyStatus; text: string | null; name: string; version: number; createdAt: string };
 const STATUS_COLOUR: Record<ReplyStatus, string> = { ok: "#1a7f37", problem: BAD, note: BLUE };
@@ -96,6 +96,15 @@ function Body({ s, v }: { s: RiderSection; v: View }) {
       })}
       {s.kind === "needs" && typeof v.needs?.notes === "string" && <Wording text={v.needs.notes} />}
       <Wording text={s.body} />
+      {(v.pictures ?? []).filter(p => p.sectionId === s.id).map(p => (
+        <figure key={p.id} style={{ margin: "12px 0" }}>
+          {p.caption && <figcaption style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{p.caption}</figcaption>}
+          <a href={p.url} target="_blank" rel="noreferrer">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a private file behind the venue's link */}
+            <img src={p.url} alt={p.caption || "Rider picture"} loading="lazy" style={{ maxWidth: "100%", height: "auto", border: `1px solid ${LINE}`, borderRadius: 4 }} />
+          </a>
+        </figure>
+      ))}
       {v.venueNotes[s.id] && (
         <div style={{ background: TINT, borderLeft: `4px solid ${BLUE}`, padding: "8px 12px", marginTop: 8 }}>
           <p style={{ ...label, margin: 0 }}>For {v.venueName}</p>
@@ -119,7 +128,7 @@ export default function RiderPublicPage({ token }: { token: string | null }) {
     setBusy(true);
     try {
       const { exportRiderPdf } = await import("@/lib/riderPdf");
-      await exportRiderPdf({ productionName: v.productionName, logoUrl: v.hasLogo ? `/api/rider/${token}/logo` : null, rider: v.rider, version: v.version, contacts: v.contacts, needs: v.needs, venueName: v.venueName, venueNotes: v.venueNotes });
+      await exportRiderPdf({ productionName: v.productionName, logoUrl: v.hasLogo ? `/api/rider/${token}/logo` : null, rider: v.rider, version: v.version, contacts: v.contacts, needs: v.needs, venueName: v.venueName, venueNotes: v.venueNotes, pictures: v.pictures });
     } finally { setBusy(false); }
   }
 

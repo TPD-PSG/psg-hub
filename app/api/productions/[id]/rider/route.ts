@@ -1,10 +1,12 @@
 // Production riders, stage 1 (14 Dec 2026). GET: anyone who can open the production's Rider section
 // (?copyList=1: PSG staff, other shows' riders to copy). POST { from: "template" | productionId }: PSG staff
-// start the rider from PSG's standard template or a copy of another show's. PUT: PSG staff save it all.
+// start the rider from PSG's standard template or a copy of another show's (its pictures too). PUT: PSG staff
+// save it all; pictures under sections that have gone are removed.
 import { NextResponse } from "next/server";
 import { requireProductionAccess } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { NEEDS_SELECT, contactOptions } from "@/lib/riderServer";
+import { copyPictures, dropOrphans, listPictures } from "@/lib/riderPictures";
 import {
   RiderInputError, cleanContactPicks, copyRider, fromRow, nextVersion, parseRider, readJson, resolveContacts, templateRider, toRow,
 } from "@/lib/riderCore";
@@ -14,15 +16,16 @@ const isStaff = (role: string) => role === "admin" || role === "member";
 async function load(productionId: number, staff: boolean) {
   const r = await prisma.productionRider.findUnique({ where: { productionId } });
   if (!r) return null;
-  const [options, needs, haulage] = await Promise.all([
+  const [options, needs, haulage, pictures] = await Promise.all([
     contactOptions(productionId),
     prisma.productionFitNeeds.findUnique({ where: { productionId }, select: NEEDS_SELECT }),
     staff ? prisma.haulageMovement.findMany({ where: { productionId }, select: { haulageCompany: true, vehicleInfo: true }, orderBy: { departureAt: "asc" } }) : Promise.resolve([]),
+    listPictures(r.id, pid => `/api/productions/${productionId}/rider/pictures/${pid}`),
   ]);
   const picks = cleanContactPicks(readJson(r.contactKeys, []));
   return {
     id: r.id, ...fromRow(r), version: r.version, nextVersion: nextVersion(r), sentAt: r.sentAt, changedAt: r.changedAt, updatedAt: r.updatedAt,
-    contactPicks: picks, contacts: resolveContacts(picks, options), needs,
+    contactPicks: picks, contacts: resolveContacts(picks, options), needs, pictures,
     // Staff only: who could be added to the contact list, and the show's haulage to fill from
     ...(staff ? { contactOptions: options, haulage } : {}),
   };
@@ -57,7 +60,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (await prisma.productionRider.findUnique({ where: { productionId }, select: { id: true } })) {
     return NextResponse.json({ error: "This show already has a rider" }, { status: 409 });
   }
-  let data;
+  let data, copyFrom: number | null = null;
   if (body?.from === "template") data = templateRider();
   else {
     const fromId = Number(body?.from);
@@ -67,12 +70,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const row = await prisma.productionRider.findUnique({ where: { productionId: fromId } });
     if (!row) return NextResponse.json({ error: "That show has no rider to copy" }, { status: 404 });
     data = copyRider(fromRow(row));
+    copyFrom = row.id;
   }
+  let created;
   try {
-    await prisma.productionRider.create({ data: { productionId, ...toRow(data), updatedById: access.userId } });
+    created = await prisma.productionRider.create({ data: { productionId, ...toRow(data), updatedById: access.userId }, select: { id: true } });
   } catch {
     return NextResponse.json({ error: "This show already has a rider" }, { status: 409 });
   }
+  if (copyFrom) await copyPictures(copyFrom, created.id);
   return NextResponse.json({ rider: await load(productionId, true), canEdit: true }, { status: 201 });
 }
 
@@ -105,5 +111,6 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     where: { id: row.id },
     data: { ...toRow(data), contactKeys: JSON.stringify(picks), updatedById: access.userId, ...(row.sentAt ? { changedAt: new Date() } : {}) },
   });
+  await dropOrphans(row.id, data.sections.map(s => s.id));
   return NextResponse.json({ rider: await load(productionId, true), canEdit: true });
 }

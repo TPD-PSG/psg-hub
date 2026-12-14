@@ -120,7 +120,7 @@ export type TeamMember = { user: { id: number; name: string; email: string; role
 export type VenueRef = { id: number; name: string; city: string | null; capacity: number | null };
 export type PerfSchedule = { weekPattern: number; matineePattern: number } | null;
 export type PerfOverride = { id: number; date: string; type: string };
-export type TourStop = { id: number; venueId: number; venue: VenueRef; stopNumber: number; advancingStatus: string; contraEstimate: number | null; contraActual: number | null; loadInDate: string | null; startDate: string | null; endDate: string | null; performanceStart: string | null; performanceEnd: string | null; notes: string | null };
+export type TourStop = { id: number; venueId: number; venue: VenueRef; stopNumber: number; advancingStatus: string; contraEstimate: number | null; contraActual: number | null; advancingChecklist?: string | null; loadInDate: string | null; startDate: string | null; endDate: string | null; performanceStart: string | null; performanceEnd: string | null; notes: string | null };
 export type ProdContact = { id: number; section: string; sortOrder: number; name: string; company: string | null; role: string | null; phone: string | null; email: string | null; notes: string | null };
 export type Production = {
   internalStatus?: string | null;
@@ -145,6 +145,7 @@ export type Production = {
   haulageBudgetLineId: number | null;
   advancingStatus: string;
   contraEstimate: number | null;
+  advancingChecklist?: string | null; // the advancing checklist, JSON (14 Dec 2026)
   contraActual: number | null;
   bdClientId: number | null;
   entityId?: number | null;

@@ -252,6 +252,7 @@ model Production {
   haulageBudgetLineId     Int?
   budgetAlertLevel        Int                      @default(0) // whole-budget overspend alert last sent (as BudgetLine.alertLevel)
   advancingStatus         String                   @default("triage")
+  advancingChecklist      String? // the advancing checklist for its one venue, JSON (14 Dec 2026)
   contraEstimate          Float?
   contraActual            Float?
   bdClientId              Int?
@@ -1361,6 +1362,7 @@ model TourStop {
   advancingStatus  String            @default("triage")
   contraEstimate   Float?
   contraActual     Float?
+  advancingChecklist String? // the advancing checklist's ticks and the team's own lines, JSON (14 Dec 2026)
   loadInDate       DateTime?
   startDate        DateTime?
   endDate          DateTime?

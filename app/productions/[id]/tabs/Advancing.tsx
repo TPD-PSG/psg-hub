@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { sendJson, useList, type Production, type TabProps, type TourStop } from "../shared";
+import AdvancingChecklist from "./AdvancingChecklist";
 
 export default function AdvancingTab({ prod, setProd }: TabProps) {
   const id = String(prod.id);
@@ -114,6 +115,7 @@ function AdvancingBoard({ tourStops, riderFlags, production, onStatusChange, onC
                       <div className="text-xs font-semibold text-white mb-0.5">{venue.name}</div>
                       {venue.city && <div className="text-xs" style={{ color: "var(--psg-muted)" }}>{venue.city}</div>}
                       <RiderLine flag={riderFlags.show} />
+                      <AdvancingChecklist productionId={production.id} raw={production.advancingChecklist} auto={{ riderSent: !!riderFlags.show?.sentVersion, contraIn: production.contraEstimate != null, contraSettled: production.contraActual != null }} />
                       <div className="mt-2" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                         <button
                           className="text-xs underline"
@@ -214,6 +216,7 @@ function AdvancingBoard({ tourStops, riderFlags, production, onStatusChange, onC
                       </div>
                       {stop.venue.city && <div className="text-xs" style={{ color: "var(--psg-muted)" }}>{stop.venue.city}</div>}
                       <RiderLine flag={riderFlags[String(stop.id)]} />
+                      <AdvancingChecklist tourStopId={stop.id} raw={stop.advancingChecklist} auto={{ riderSent: !!riderFlags[String(stop.id)]?.sentVersion, contraIn: stop.contraEstimate != null, contraSettled: stop.contraActual != null }} />
                       {(stop.loadInDate || stop.startDate) && (
                         <div className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>
                           {fmtDate(stop.loadInDate ?? stop.startDate)}

@@ -1,5 +1,13 @@
 [
  {
+  "key": "advancing-checklist",
+  "shippedAt": "2026-12-18T20:10:00Z",
+  "area": "hub",
+  "link": "/productions",
+  "title": "An advancing checklist on every tour stop",
+  "summary": "Each card on a show's Advancing board now has a checklist: tech spec, rider, contra, plans, get-in, crew calls, parking, hotels and the advance email. Rider sent and the contra lines tick themselves. Add your own lines too."
+ },
+ {
   "key": "show-home-card",
   "shippedAt": "2026-12-18T20:00:00Z",
   "area": "hub",

@@ -129,6 +129,13 @@ export default () => run("recruitment-record", async ({ db, users, login, result
       const html = await r.text();
       ok(r.status === 200 && !html.includes("Application error") && html.includes("ZZ Rec"), `${path.replace(/\d+/, "[id]")} opens`);
     }
+
+    // An admin can delete an applicant now (14 Dec): not a member, not someone hired
+    ok((await m(`/api/recruitment/applicants/${p.id}`, { method: "DELETE" })).status === 403, "a member can't delete an applicant");
+    const logged = await db.recDeletionLog.count({ where: { rule: "by_hand" } });
+    ok((await a(`/api/recruitment/applicants/${p.id}`, { method: "DELETE" })).status === 200 && !(await db.recApplicant.findUnique({ where: { id: p.id } })), "an admin deletes them, record and all");
+    ok((await db.recDeletionLog.count({ where: { rule: "by_hand" } })) === logged + 1, "counted in the deletion log");
+    ok((await a(`/api/recruitment/applicants/${p.id}`, { method: "DELETE" })).status === 404, "gone");
   } finally {
     if (made.jobs.length) await db.recJob.deleteMany({ where: { id: { in: made.jobs } } });
   }

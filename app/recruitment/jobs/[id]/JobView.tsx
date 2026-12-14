@@ -129,7 +129,7 @@ export default function JobView({ job: j, form }: { job: RecJobFull; form: RecJo
             <Btn onClick={() => setStatus("filled")} disabled={busy}>Mark filled</Btn>
             <Btn onClick={() => setStatus("closed")} disabled={busy}>Close job</Btn>
           </> : <Btn onClick={() => setStatus("open")} disabled={busy}>Reopen</Btn>}
-          {j.approval !== "approved" && <Btn onClick={remove} disabled={busy}>Delete job</Btn>}
+          {(j.approval !== "approved" || j.status !== "open") && <Btn onClick={remove} disabled={busy}>Delete job</Btn>}
         </div>
         <p className="text-xs m-0 mt-2" style={muted}>Careers page address: /{j.code === "TWS" ? "jobs" : "careers"}/{j.slug}</p>
       </Panel>

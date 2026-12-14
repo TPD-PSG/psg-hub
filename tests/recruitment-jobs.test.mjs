@@ -63,6 +63,10 @@ export default () => run("recruitment-jobs", async ({ db, users, login, results 
     ok(r.status === 200 && j.approval === "approved" && j.visibility === "published" && j.state.label === "Live", "approved and published: it's live");
     ok(j.events.some(e => e.text.startsWith("Sent back")) && j.events.some(e => e.text.startsWith("Approved")), "every step is in the job's log");
     ok((await m(`/api/recruitment/jobs/${id}`, { method: "DELETE" })).status === 400, "an approved job is closed, not deleted");
+    // Closed with no applicants, an approved job can go (14 Dec)
+    const spare = (await (await a("/api/recruitment/jobs", { method: "POST", body: JSON.stringify({ company: "TWS", title: "ZZ Spare job", advert: "ZZ x", closingDate: closing, hiringManagerId: admin.id }) })).json()).id; made.jobs.push(spare);
+    await db.recJob.update({ where: { id: spare }, data: { approval: "approved", status: "closed" } });
+    ok((await a(`/api/recruitment/jobs/${spare}`, { method: "DELETE" })).status === 200 && !(await db.recJob.findUnique({ where: { id: spare } })), "a closed approved job with no applicants can be deleted");
 
     // Overview and list
     d = await (await m("/api/recruitment/overview?company=TWS")).json();

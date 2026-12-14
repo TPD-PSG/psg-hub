@@ -281,7 +281,8 @@ export async function jobApproval(me: RecMe, id: number, action: string, note: s
 export async function deleteJob(me: RecMe, id: number) {
   const j = await getJob(me, id);
   if (!j) return { error: "Not found", status: 404 as const };
-  if (j.approval === "approved") return { error: "An approved job can be closed, not deleted", status: 400 as const };
+  // An approved job that's still open is closed first; closed with no applicants left, it can go (14 Dec)
+  if (j.approval === "approved" && j.status === "open") return { error: "An approved job can be closed, not deleted", status: 400 as const };
   if (j.applicants.length) return { error: "This job has applicants: close it instead", status: 400 as const };
   await prisma.recJob.delete({ where: { id } });
   return { ok: true };

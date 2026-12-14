@@ -4,6 +4,7 @@
 // answers, experience, stage, emails, the hiring team, interviews, scorecards, tasks, comments and
 // everything that's happened, newest first.
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import type { RecApplicantFull } from "@/lib/recruitmentRecord";
@@ -15,7 +16,8 @@ import OfferPanel from "./OfferPanel";
 type Exp = RecApplicantFull["experience"][number];
 const blankExp: Exp = { role: "", company: "", from: "", to: "", note: "" };
 
-export default function ApplicantView({ initial, meId }: { initial: RecApplicantFull; meId: number }) {
+export default function ApplicantView({ initial, meId, admin = false }: { initial: RecApplicantFull; meId: number; admin?: boolean }) {
+  const router = useRouter();
   const [a, setA] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [cvId, setCvId] = useState(() => initial.files.find(f => f.kind === "cv")?.id ?? initial.files[0]?.id ?? null);
@@ -54,6 +56,16 @@ export default function ApplicantView({ initial, meId }: { initial: RecApplicant
     if (!r.ok) return alertDialog(d.error ?? "That didn't work.");
     reload();
   };
+  // Admins only (14 Dec): a test entry, or someone who asks for their details to be deleted
+  const removeApplicant = async () => {
+    if (!(await confirmDialog(`Delete ${a.name} and everything on their record (CV, notes, scores, emails)? This can't be undone.`, { confirmLabel: "Delete", danger: true }))) return;
+    setBusy(true);
+    const r = await fetch(`/api/recruitment/applicants/${a.id}`, { method: "DELETE" });
+    const d = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return alertDialog(d.error ?? "That didn't work.");
+    router.push(`/recruitment/jobs/${a.job.id}/board`);
+  };
   const isImage = shown?.mime.startsWith("image/");
   const isPdf = shown?.mime === "application/pdf";
 
@@ -74,6 +86,7 @@ export default function ApplicantView({ initial, meId }: { initial: RecApplicant
             {a.job.stages.filter(s => a.status === "disqualified" || s.key !== a.stage).map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
           <Btn onClick={() => setMail({ subject: "", body: "" })}>Email them</Btn>
+          {admin && a.status !== "hired" && <Btn onClick={removeApplicant} disabled={busy}>Delete</Btn>}
         </div>
       </div>
 

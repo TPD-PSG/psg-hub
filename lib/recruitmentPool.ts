@@ -188,6 +188,17 @@ async function deleteApplicants(ids: number[], rule: string) {
   return { count: ids.length, files: removed };
 }
 
+/** An admin deletes one applicant now (a test entry, or someone asking for their details to go, 14 Dec):
+ *  the record, their files and log go, counted in the deletion log as "by_hand". Not someone hired. */
+export async function deleteApplicantNow(me: RecMe, id: number) {
+  if (me.role !== "admin") return err("Only an admin can delete an applicant", 403);
+  const a = await prisma.recApplicant.findUnique({ where: { id }, select: { id: true, status: true, offers: { where: { status: "accepted" }, select: { id: true } } } });
+  if (!a) return err("Not found", 404);
+  if (a.status === "hired" || a.offers.length) return err("They've been hired: their details are kept in their staff file", 400);
+  await deleteApplicants([a.id], "by_hand");
+  return { ok: true as const };
+}
+
 /** Who's due for deletion now (or by a date, for the "coming up" list). */
 export async function dueForDeletion(by = new Date()) {
   const keep = await getKeep();

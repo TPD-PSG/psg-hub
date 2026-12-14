@@ -1,5 +1,12 @@
 [
  {
+  "key": "recruitment-delete-applicant",
+  "shippedAt": "2026-12-17T16:00:00Z",
+  "area": "hub",
+  "title": "Delete an applicant straight away",
+  "summary": "Admins now have a Delete button on an applicant's record, for test entries or when someone asks for their details to be removed. A closed job with no applicants left can be deleted too."
+ },
+ {
   "key": "ra-pdf-import-fixed",
   "shippedAt": "2026-12-17T15:00:00Z",
   "area": "safety",

@@ -109,6 +109,12 @@ export default () => run("fit-check", async ({ db, users, login, results }) => {
       ok(by[s2.id]?.counts.fail === 1 && by[s2.id]?.counts.unknown === 1, "a venue missing a size says so rather than passing");
       fc = await json(await m(`/api/productions/${prod.id}/fit-check?venueId=${small.id}`));
       ok(fc.venue?.name === "Fit Test Small Theatre" && fc.venue.result === "fail", "the quick check works for a venue before it's added");
+      // 14 Dec: the Fit check page (any show, any venue) uses the slim show list and this same check
+      const slim = await json(await m("/api/productions?slim=1"));
+      const mine = Array.isArray(slim) ? slim.find(x => x.id === prod.id) : null;
+      ok(mine && typeof mine.isTour === "boolean", "the Fit check page's show list says whether each show tours");
+      const page = await m("/fit-check");
+      ok(page.status === 200 && (await page.text()).includes("Fit check"), "the Fit check page opens for staff");
       ok((await m(`/api/productions/${prod.id}/fit-check?venueId=abc`)).status === 400 && (await m(`/api/productions/${prod.id}/fit-check?venueId=999999999`)).status === 404, "a bad or missing venue is refused");
       // Part 3: known problems at a venue, shared by every tour going there
       const notesUrl = `/api/productions/${prod.id}/fit-notes`;

@@ -73,7 +73,11 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
   },
   "/venues": {
     title: "Venues",
-    items: [{ label: "All Venues", href: "/venues" }],
+    items: [{ label: "All Venues", href: "/venues" }, { label: "Fit check", href: "/fit-check" }],
+  },
+  "/fit-check": {
+    title: "Venues",
+    items: [{ label: "All Venues", href: "/venues" }, { label: "Fit check", href: "/fit-check" }],
   },
   "/approve-invoices": {
     title: "Invoices to approve",

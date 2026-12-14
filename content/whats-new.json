@@ -1,5 +1,13 @@
 [
  {
+  "key": "gdpr-personal-data",
+  "shippedAt": "2026-12-18T18:50:00Z",
+  "area": "hub",
+  "link": "/admin/gdpr",
+  "title": "Admin: one person's data (GDPR)",
+  "summary": "When someone asks what the Hub holds about them, or asks for it to be deleted, admins can now look them up by email under Admin › Personal data. It lists every record matched to them, downloads it all as a file to send them, and can erase it: contact records and forms are deleted, and their login, crew record and staff profile become Removed person, so shows, bookings and money still add up. Both are recorded in the audit log."
+ },
+ {
   "key": "venue-shows-here",
   "shippedAt": "2026-12-18T18:40:00Z",
   "area": "hub",

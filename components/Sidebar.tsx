@@ -200,6 +200,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
       { label: "Terms", href: "/admin/terms" },
       { label: "What's new", href: "/admin/whats-new" },
       { label: "Audit log", href: "/admin/audit" },
+      { label: "Personal data", href: "/admin/gdpr" },
       { label: "TV screens", href: "/admin/tv-screens" },
     ],
   },

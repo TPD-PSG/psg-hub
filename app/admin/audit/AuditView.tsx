@@ -13,7 +13,7 @@ const inpStyle = { borderColor: "rgba(255,255,255,0.2)" };
 type Entry = { id: number; at: string; byName: string; area: string; action: string; label: string; detail: string | null; productionId: number | null };
 type SignIn = { id: number; at: string; who: string; kind: string; ok: boolean; why: string | null; ip: string | null; device: string | null };
 
-const AREAS: [string, string][] = [["", "All areas"], ["users", "Logins and permissions"], ["limits", "Approval limits"], ["companies", "Companies"], ["budget", "Budgets"], ["productions", "Productions"]];
+const AREAS: [string, string][] = [["", "All areas"], ["users", "Logins and permissions"], ["limits", "Approval limits"], ["companies", "Companies"], ["budget", "Budgets"], ["productions", "Productions"], ["privacy", "Personal data (GDPR)"]];
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default function AuditView() {

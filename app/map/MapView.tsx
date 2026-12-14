@@ -11,8 +11,8 @@ type Pt = { kind: Kind; id: number; name: string; sub: string | null; tag: strin
 type Data = { base: { name: string; postcode: string; lat: number; lng: number } | null; points: Pt[]; missing: number };
 const KIND: Record<Kind, { plural: string; color: string; href: (id: number) => string }> = {
   venue: { plural: "Venues", color: VENUE_COLOR, href: id => `/venues?open=${id}` },
-  supplier: { plural: "Suppliers", color: "#ea580c", href: () => "/suppliers" },
-  hotel: { plural: "Hotels", color: HOTEL_COLOR, href: () => "/hotels" },
+  supplier: { plural: "Suppliers", color: "#ea580c", href: id => `/suppliers?open=${id}` },
+  hotel: { plural: "Hotels", color: HOTEL_COLOR, href: id => `/hotels?open=${id}` },
 };
 const muted = { color: "var(--psg-muted)" } as const;
 const CAT_LABEL: Record<string, string> = { venue: "Venues", contractor: "Contractors", freelancer: "Freelancers", equipment: "Equipment", transport: "Transport", catering: "Catering", marketing: "Marketing", legal: "Legal", insurance: "Insurance", materials: "Materials", other: "Other" };

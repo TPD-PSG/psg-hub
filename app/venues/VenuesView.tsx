@@ -212,7 +212,11 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
   // ?open=<id> (duplicate check, 14 Dec 2026): open that venue once on arrival
   useEffect(() => {
     const v = openId ? initialVenues?.find(x => x.id === openId) : null;
-    if (v) setTimeout(() => void openVenue(v), 0);
+    if (v) setTimeout(() => {
+      void openVenue(v);
+      // From a link (the map, Nearby, a duplicate check): bring the opened venue into view
+      setTimeout(() => document.getElementById(`venue-${v.id}`)?.scrollIntoView({ block: "start" }), 50);
+    }, 0);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
   async function reload() {
@@ -571,7 +575,7 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
             {venues.length === 0 ? "No venues yet — add your first." : "No venues match your search."}
           </div>
         ) : filtered.map((v) => (
-          <div key={v.id}>
+          <div key={v.id} id={`venue-${v.id}`} style={{ scrollMarginTop: 72 }}>
             <button onClick={() => { if (selected?.id === v.id) setSelected(null); else void openVenue(v); setDetailTab("info"); }}
               className="w-full text-left border p-4 transition-all"
               style={{

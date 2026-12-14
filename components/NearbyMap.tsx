@@ -11,9 +11,9 @@ type Kind = "hotel" | "venue" | "supplier";
 type Item = { kind: Kind; id: number; name: string; sub: string | null; phone?: string | null; postcode: string; lat: number; lng: number; miles: number; stars?: number | null; teamRating?: number | null; teamNote?: string | null; vanParking?: boolean | null };
 type Data = { from: { postcode: string; name: string; lat: number; lng: number }; miles: number; items: Item[] };
 const KIND: Record<Kind, { label: string; plural: string; color: string; href: (id: number) => string }> = {
-  hotel: { label: "Hotel", plural: "Hotels", color: HOTEL_COLOR, href: () => "/hotels" },
+  hotel: { label: "Hotel", plural: "Hotels", color: HOTEL_COLOR, href: id => `/hotels?open=${id}` },
   venue: { label: "Venue", plural: "Venues", color: VENUE_COLOR, href: id => `/venues?open=${id}` },
-  supplier: { label: "Supplier", plural: "Suppliers", color: "#ea580c", href: () => "/suppliers" },
+  supplier: { label: "Supplier", plural: "Suppliers", color: "#ea580c", href: id => `/suppliers?open=${id}` },
 };
 const muted = { color: "var(--psg-muted)" } as const;
 const colorOf = (i: { kind: Kind; sub: string | null }) => (i.kind === "supplier" ? supplierColor(i.sub) : KIND[i.kind].color); // a supplier's sub is its kind

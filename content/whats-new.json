@@ -1,5 +1,13 @@
 [
  {
+  "key": "map-open-in-hub",
+  "shippedAt": "2026-12-18T22:40:00Z",
+  "area": "hub",
+  "link": "/map",
+  "title": "Open in the Hub from the map goes straight to the place",
+  "summary": "On the Map, Open in the Hub now opens that venue and scrolls to it, or shows just that hotel or supplier in its list."
+ },
+ {
   "key": "nearby-real-map",
   "shippedAt": "2026-12-18T22:30:00Z",
   "area": "hub",

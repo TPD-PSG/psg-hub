@@ -26,13 +26,13 @@ const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--ps
 const BLANK = { name: "", city: "", address: "", postcode: "", phone: "", email: "", website: "", notes: "", stars: "", teamRating: "", teamNote: "" };
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
-export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
+export default function HotelsView({ initial, openId }: { initial: Hotel[] | null; openId?: number | null }) {
   const [hotels, setHotels] = useState<Hotel[]>(initial ?? []);
   const [showForm, setShowForm] = useState(false);
   const [editHotel, setEditHotel] = useState<Hotel | null>(null);
   const [form, setForm] = useState<typeof BLANK & { id?: number; googlePlaceId?: string; lat?: number | null; lng?: number | null }>(BLANK);
   const [finding, setFinding] = useState(false); // the pin +: find it on Google (8 Dec 2026)
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => (openId && initial?.find(h => h.id === openId)?.name) || ""); // ?open=<id> from the map
   const [near, setNear] = useState(""); // hotels near a postcode (14 Dec 2026)
   const [saveErr, setSaveErr] = useState("");
 

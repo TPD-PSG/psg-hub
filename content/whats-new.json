@@ -1,5 +1,12 @@
 [
  {
+  "key": "production-riders-check",
+  "shippedAt": "2026-12-17T23:00:00Z",
+  "area": "hub",
+  "title": "Check the rider against every venue",
+  "summary": "The Rider tab now checks each venue on the tour: Tour needs against its stage, flying and get-in sizes (the fit check), the power the rider asks for against the venue's power details, the venue's known issues, and any problems it has raised on the rider. Each venue shows Looks fine, Things to ask or Won't work, and the Send panel warns you before sending."
+ },
+ {
   "key": "production-riders-read",
   "shippedAt": "2026-12-17T22:00:00Z",
   "area": "hub",

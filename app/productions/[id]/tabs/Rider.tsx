@@ -10,7 +10,8 @@ import {
 } from "@/lib/riderCore";
 import { inp, inpStyle, sendJson, type TabProps } from "../shared";
 import TourNeeds from "./TourNeeds";
-import type { ReadSuggestion } from "@/lib/fitCheckCore";
+import { RESULT_TEXT, type ReadSuggestion, type Result } from "@/lib/fitCheckCore";
+import type { StopCheck } from "@/lib/riderCheckCore";
 
 type Rider = RiderData & {
   id: number; version: number; nextVersion: number; sentAt: string | null; changedAt: string | null; updatedAt: string;
@@ -223,6 +224,7 @@ export default function RiderTab({ prod }: TabProps) {
       {readPanel}
 
       {!editing && <VenuePanel prodId={prod.id} prodName={prod.name} logoUrl={prod.logoUrl} rider={rider} canEdit={canEdit} />}
+      {!editing && <CheckPanel prodId={prod.id} updatedAt={rider.updatedAt} />}
 
       {shown.sections.map((s, i) => (
         (!editing && s.hidden) ? null : (
@@ -649,9 +651,12 @@ function SendRider({ prodId, prodName, logoUrl, rider, venue, onSent }: { prodId
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const stop = venue.tourStopId ?? "show";
+  const [check, setCheck] = useState<StopRow | null>(null);
 
   async function start() {
     setOpen(true); setError(""); setNote("");
+    // Stage 7: anything that won't work at this venue, shown before sending
+    fetch(`/api/productions/${prodId}/rider/check`).then(r => (r.ok ? r.json() : [])).then((rows: StopRow[]) => setCheck(rows.find(x => x.tourStopId === venue.tourStopId) ?? null)).catch(() => {});
     const r = await fetch(`/api/productions/${prodId}/rider/venues/send?stop=${stop}`);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setError(j.error ?? "Couldn't load who it can go to"); return; }
@@ -695,6 +700,9 @@ function SendRider({ prodId, prodName, logoUrl, rider, venue, onSent }: { prodId
     <div className="w-full rounded border p-3 space-y-3" style={border}>
       <p className="text-sm font-semibold text-white">Send the rider to {venue.venueName}{info ? ` as V${info.version}` : ""}</p>
       {!info && !error && <p className="text-xs" style={muted}>Loading…</p>}
+      {check && check.result !== "pass" && check.result !== "none" && (
+        <p className={`text-xs px-2 py-1 rounded ${RESULT_STYLE[check.result]}`}>Check against {venue.venueName}: {check.summary}. See Check against venues below.</p>
+      )}
       {info && (
         <>
           {!info.mailReady && <p className="text-xs text-amber-200">Email isn&apos;t set up on this Hub. Download the PDF and copy the link instead.</p>}
@@ -733,5 +741,61 @@ function SendRider({ prodId, prodName, logoUrl, rider, venue, onSent }: { prodId
         <button type="button" onClick={() => setOpen(false)} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Cancel</button>
       </div>
     </div>
+  );
+}
+
+// ── Stage 7: the rider against each venue ──
+
+type StopRow = StopCheck & { tourStopId: number | null; stopNumber: number | null; venueName: string; city: string | null; inDirectory: boolean };
+const RESULT_STYLE: Record<Result | "none", string> = {
+  pass: "bg-green-900/50 text-green-300", tight: "bg-amber-900/50 text-amber-200", fail: "bg-red-900/50 text-red-300", unknown: "bg-slate-700/60 text-slate-200", none: "bg-slate-800 text-slate-400",
+};
+const STOP_TEXT: Record<Result | "none", string> = { ...RESULT_TEXT, pass: "Looks fine", fail: "Won't work", unknown: "Things to ask", none: "Nothing to check" };
+
+function CheckPanel({ prodId, updatedAt }: { prodId: number; updatedAt: string }) {
+  const [rows, setRows] = useState<StopRow[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    fetch(`/api/productions/${prodId}/rider/check`).then(r => (r.ok ? r.json() : [])).then(setRows).catch(() => setRows([]));
+  }, [prodId, updatedAt]);
+  if (!rows?.length) return null;
+  const bad = rows.filter(r => r.result === "fail").length;
+  return (
+    <section className="rounded-lg border p-4 space-y-2" style={card} aria-label="The rider against each venue">
+      <div>
+        <h3 className="text-sm font-semibold text-white">Check against venues</h3>
+        <p className="text-xs mt-0.5" style={muted}>Tour needs (the fit check), power, each venue&apos;s known issues and problems it has raised on the rider. {bad ? `${bad} ${bad === 1 ? "venue has" : "venues have"} something that won't work.` : ""}</p>
+      </div>
+      {rows.map(r => {
+        const key = String(r.tourStopId ?? "show");
+        const isOpen = open === key;
+        return (
+          <div key={key} className="rounded border" style={border}>
+            <button type="button" onClick={() => setOpen(isOpen ? null : key)} className="w-full flex flex-wrap items-center gap-2 p-2 text-left" aria-expanded={isOpen}>
+              <span className={`text-xs px-2 py-0.5 rounded ${RESULT_STYLE[r.result]}`}>{STOP_TEXT[r.result]}</span>
+              <span className="text-sm text-white">{r.stopNumber ? `${r.stopNumber}. ` : ""}{r.venueName}{r.city ? `, ${r.city}` : ""}</span>
+              <span className="text-xs" style={muted}>{r.inDirectory ? r.summary : "Not in the venue directory: nothing to check against"}</span>
+            </button>
+            {isOpen && (
+              <div className="px-3 pb-3 space-y-2 text-xs">
+                {r.fit.lines.length > 0 && (
+                  <table className="w-full"><tbody>{r.fit.lines.map(l => (
+                    <tr key={l.key}><td className="py-0.5 pr-2" style={muted}>{l.label}</td><td className="pr-2 text-white">needs {l.need}</td><td className="pr-2 text-white">{l.have ?? "?"}</td><td><span className={`px-1.5 rounded ${RESULT_STYLE[l.result]}`}>{RESULT_TEXT[l.result]}</span> <span style={muted}>{l.why}</span></td></tr>
+                  ))}</tbody></table>
+                )}
+                {r.power.length > 0 && (
+                  <table className="w-full"><tbody>{r.power.map((p, i) => (
+                    <tr key={i}><td className="py-0.5 pr-2" style={muted}>{p.dept} power</td><td className="pr-2 text-white">{p.supply}</td><td><span className={`px-1.5 rounded ${RESULT_STYLE[p.result]}`}>{p.result === "pass" ? "Listed" : RESULT_TEXT[p.result]}</span> <span style={muted}>{p.why}</span></td></tr>
+                  ))}</tbody></table>
+                )}
+                {r.venueNotes.map((n, i) => <p key={i} className="text-amber-200">Known at this venue: {n}</p>)}
+                {r.problems > 0 && <p className="text-red-300">The venue has raised {r.problems} {r.problems === 1 ? "problem" : "problems"} on the rider: pick it under Each venue&apos;s rider to read them.</p>}
+                {!r.fit.lines.length && !r.power.length && <p style={muted}>Add Tour needs and power to the rider to check this venue.</p>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }

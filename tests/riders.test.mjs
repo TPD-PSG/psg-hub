@@ -1,4 +1,5 @@
 import { run, BASE } from "./lib.mjs";
+import { ampsIn, checkPower, checkStop } from "../lib/riderCheckCore.ts";
 import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage, cleanVenueNotes, riderForVenue, releasedStatus, riderFilename, cleanReply, latestReplies, cleanRiderRead, mergeRead } from "../lib/riderCore.ts";
 
 // Production riders (14 Dec 2026). Stage 1: PSG's standard template, copying another show's rider, the
@@ -6,7 +7,8 @@ import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, call
 // filled in from the Hub. Stage 3: each venue's own notes and crew calls. Stage 4: sending a venue its
 // rider and its no-login link (never really emails: only the checks before sending are tried). Stage 5:
 // the venue answers each section on the link. Stage 6: AI reading an existing rider (the rules for putting
-// what it read into the form, and the checks before reading; never calls the AI). Uses its own ZZ test shows, removed at the end.
+// what it read into the form, and the checks before reading; never calls the AI). Stage 7: the rider
+// against each venue (sizes, power, known issues, problems raised). Uses its own ZZ test shows, removed at the end.
 export default () => run("riders", async ({ db, users, login, anon, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [freelancer, client, member, admin] = users;
@@ -91,6 +93,18 @@ export default () => run("riders", async ({ db, users, login, anon, results }) =
   ok(ms.find(x => x.key === "lighting").body === "Lighting Designer: ZZ LD" && ms.find(x => x.key === "lighting").id === t.sections.find(x => x.key === "lighting").id, "a template section gets the file's wording, keeping its place");
   ok(ms.findIndex(x => x.title === "Workshops") === ms.findIndex(x => x.kind === "contacts") - 1, "a section of its own goes in before the contact list");
   ok(mr.rider.company[0].role === "Performers" && mr.rider.running === t.running && mr.rider.tourLabel === "UK TOUR 2099" && mr.filled === 5, "tables the file has replace the template's; the rest are kept");
+
+  // ── Stage 7: checking against venues ──
+  ok(ampsIn("2 x 125A 3ph, 63 amps and a 13A socket").join() === "125,63,13" && ampsIn("power lock").length === 0, "amps are read from power wording");
+  const pc = checkPower([{ dept: "Lighting", supply: "200A power lock" }, { dept: "Sound", supply: "63A 1Ø" }, { dept: "Video", supply: "from LX" }, { dept: "Spare", supply: "" }], "400A TPN DSL, 63A single phase SR");
+  ok(pc.length === 3 && pc[0].result === "pass" && /400A/.test(pc[0].why) && pc[1].result === "pass" && pc[2].result === "unknown", "power: listed amps count as listed (to confirm); no amps in the rider's line is to check by hand");
+  ok(checkPower([{ dept: "Lighting", supply: "400A" }], "125A 3 phase")[0].result === "fail" && checkPower([{ dept: "Lighting", supply: "400A" }], "")[0].result === "unknown" && checkPower([{ dept: "Lighting", supply: "400A" }], "ask the TM")[0].result === "unknown",
+    "too little listed won't work; no power details is to ask, never a pass");
+  const sc = checkStop({ needs: { prosWidthMm: 9000 }, sizes: { detail: { prosWidthMm: 9500 } }, power: [{ dept: "LX", supply: "200A" }], venuePower: "400A", fitNotes: [], problems: 0 });
+  ok(sc.result === "pass" && sc.summary === "Everything checked looks fine", "a venue where everything fits looks fine");
+  const sc2 = checkStop({ needs: { prosWidthMm: 9000 }, sizes: { detail: { prosWidthMm: 9500 } }, power: [], venuePower: null, fitNotes: ["Reverse in off the main road"], problems: 2 });
+  ok(sc2.result === "fail" && /2 problems raised/.test(sc2.summary) && /1 known venue issue/.test(sc2.summary), "problems the venue raised count as won't work; known issues are listed");
+  ok(checkStop({ needs: null, sizes: {}, power: [], venuePower: null, fitNotes: [], problems: 0 }).result === "none", "nothing to check: says so");
 
   // ── The API ──
   const show = await db.production.create({ data: { name: "ZZ Rider Test Show", type: "tour", isTour: true } });
@@ -223,6 +237,15 @@ export default () => run("riders", async ({ db, users, login, anon, results }) =
       await db.production.update({ where: { id: show.id }, data: { archived: false } });
       vl = await json(await a(vurl));
       ok(vl[0].link === link && vl[0].viewedAt && !("link" in (await json(await f(vurl)))[0]), "staff see the link and when it was opened; the team doesn't get the link");
+
+      // Stage 7: the check, per venue
+      await db.venueDetail.create({ data: { venueId: venue.id, prosWidthMm: 8000, power: "125A 3 phase" } });
+      await db.venueFitNote.create({ data: { venueId: venue.id, text: "ZZ reverse in off the main road" } });
+      const ck = await json(await a(`/api/productions/${show.id}/rider/check`));
+      const c1 = ck.find(x => x.tourStopId === stop.id);
+      ok(c1 && c1.inDirectory && c1.result === "fail" && c1.fit.lines.find(l => l.key === "prosWidthMm").result === "fail", "the check uses Tour needs against the venue's sizes (9 m pros into 8 m won't fit)");
+      ok(c1.power[0].result === "fail" && c1.venueNotes[0] === "ZZ reverse in off the main road", "and power against the venue's power, with its known issues");
+      ok((await f(`/api/productions/${show.id}/rider/check`)).status === 200 && (await c(`/api/productions/${show.id}/rider/check`)).status === 403, "the show's team can see the check; others can't");
 
       r = await a(vurl, { method: "PUT", body: JSON.stringify({ tourStopId: stop.id, notes: {}, crewCalls: null }) });
       vl = await json(r);

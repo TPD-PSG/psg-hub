@@ -4,7 +4,7 @@
 // using the same email as sending it on its own. A client's invoices going to the same address go in
 // one email ("Please see attached invoices 3140 and 3144 for payment."), with their crew expenses
 // sheets (12 Dec 2026). Shown as one box per email, with its invoices listed inside (14 Dec 2026).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import type { Invoice } from "./financeTypes";
 
@@ -19,6 +19,15 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
   const [rows, setRows] = useState<Row[] | null>(null);
   const [running, setRunning] = useState(false);
   const [from, setFrom] = useState<string | null>(null);
+  // Everything went (14 Dec 2026): a big "Sent", then the window closes itself
+  const [allSent, setAllSent] = useState<{ emails: number; invoices: number; to: string[] } | null>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
+  useEffect(() => {
+    if (!allSent) return;
+    const t = setTimeout(() => closeRef.current(), 2500);
+    return () => clearTimeout(t);
+  }, [allSent]);
 
   useEffect(() => {
     let live = true;
@@ -44,6 +53,8 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
   async function sendAll() {
     if (!rows) return;
     setRunning(true);
+    let failed = 0, sentEmails = 0, sentInvoices = 0;
+    const sentTo: string[] = [];
     const pdfLib = await import("@/lib/salesInvoicePdf");
     const sheetLib = await import("@/lib/crewExpenseSheetPdf");
     const groups = new Map<string, Row[]>();
@@ -72,12 +83,15 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
           : await fetch("/api/invoices/send-together", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, ids, pdfs }) });
         if (!r.ok) throw new Error(await errOf(r));
         for (const id of ids) set(id, { state: "sent" });
+        sentEmails++; sentInvoices += ids.length; sentTo.push(group[0].to);
       } catch (e) {
+        failed++;
         for (const id of ids) set(id, { state: "failed", error: e instanceof Error ? e.message : "It didn't send" });
       }
     }
     setRunning(false);
     onDone();
+    if (!failed && sentEmails) setAllSent({ emails: sentEmails, invoices: sentInvoices, to: sentTo });
   }
 
   const ready = rows?.filter(r => r.state !== "sent" && r.to.trim()).length ?? 0;
@@ -87,6 +101,19 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Send invoices">
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg border p-4 space-y-3" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
+        {allSent ? (
+          <div className="py-10 flex flex-col items-center text-center gap-3" role="status" aria-live="polite">
+            <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ backgroundColor: "rgba(16,185,129,0.15)" }}>
+              <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#10b981" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </div>
+            <p className="text-2xl font-semibold text-white">Sent</p>
+            <p className="text-sm" style={muted}>
+              {allSent.invoices} invoice{allSent.invoices === 1 ? "" : "s"} in {allSent.emails} email{allSent.emails === 1 ? "" : "s"}
+              {allSent.to.length === 1 ? <> to {allSent.to[0]}</> : null}
+            </p>
+            <button type="button" onClick={onClose} className="mt-2 px-3 py-1.5 rounded text-sm border" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Close</button>
+          </div>
+        ) : <>
         <h2 className="text-lg font-semibold text-white">Send {invoices.length} invoice{invoices.length === 1 ? "" : "s"}{rows ? ` in ${emails.length} email${emails.length === 1 ? "" : "s"}` : ""}</h2>
         <p className="text-sm" style={muted}>
           Each box below is one email. A client&apos;s invoices to the same address go together, with every PDF, any crew expenses sheets and the Finance signature{from ? `, from ${from}` : ""}. Drafts get the next number first.
@@ -99,11 +126,11 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
               const total = g.reduce((t, x) => t + (x.credit ? -Math.abs(x.gross) : x.gross), 0);
               const state = g.some(x => x.state === "sending") ? "Sending…" : done ? "Sent" : g.some(x => x.state === "failed") ? "Didn't send" : "";
               return (
-                <li key={r.group} className="rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
+                <li key={r.group} className="rounded border p-3 space-y-2" style={{ borderColor: done ? "#10b981" : g.some(x => x.state === "failed") ? "#f87171" : "var(--psg-card-border)", backgroundColor: done ? "rgba(16,185,129,0.08)" : undefined }}>
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="font-medium text-white">Email {gi + 1}{emails.length > 1 ? ` of ${emails.length}` : ""} · {r.party}</span>
                     <span style={muted}>{g.length === 1 ? "1 invoice" : `${g.length} invoices attached`}{g.length > 1 ? ` · ${fmtMoney(total)} in all` : ""}</span>
-                    <span className="ml-auto text-xs" style={{ color: state === "Sent" ? "#10b981" : state === "Didn't send" ? "#f87171" : "var(--psg-muted)" }}>{state}</span>
+                    <span className="ml-auto text-sm font-semibold" style={{ color: state === "Sent" ? "#10b981" : state === "Didn't send" ? "#f87171" : "var(--psg-muted)" }}>{state === "Sent" ? "✓ Sent" : state}</span>
                   </div>
                   <ul className="text-sm space-y-0.5">
                     {g.map(x => (
@@ -137,6 +164,7 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
             </button>
           ) : null}
         </div>
+        </>}
       </div>
     </div>
   );

@@ -1,5 +1,12 @@
 [
  {
+  "key": "production-riders-fold",
+  "shippedAt": "2026-12-18T00:00:00Z",
+  "area": "hub",
+  "title": "Rider sections fold away",
+  "summary": "On a show's Rider tab, each section now shows just its heading until you open it, so the page is much shorter. Click a heading (or the arrow) to open or close it, or use Open all sections / Close all sections. A section you add while editing opens straight away."
+ },
+ {
   "key": "production-riders-check",
   "shippedAt": "2026-12-17T23:00:00Z",
   "area": "hub",

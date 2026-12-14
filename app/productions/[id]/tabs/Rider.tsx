@@ -36,6 +36,9 @@ export default function RiderTab({ prod }: TabProps) {
   const [saving, setSaving] = useState(false);
   const [copyList, setCopyList] = useState<CopyOption[] | null>(null);
   const [copyFrom, setCopyFrom] = useState("");
+  // Sections start folded to their headings to save space; open the ones you're working on
+  const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setOpenIds(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/productions/${prod.id}/rider`);
@@ -226,13 +229,29 @@ export default function RiderTab({ prod }: TabProps) {
       {!editing && <VenuePanel prodId={prod.id} prodName={prod.name} logoUrl={prod.logoUrl} rider={rider} canEdit={canEdit} />}
       {!editing && <CheckPanel prodId={prod.id} updatedAt={rider.updatedAt} />}
 
-      {shown.sections.map((s, i) => (
-        (!editing && s.hidden) ? null : (
-          <section key={s.id} className="rounded-lg border p-4 space-y-3" style={{ ...card, opacity: s.hidden ? 0.6 : 1 }} aria-label={s.title}>
+      {(() => {
+        const ids = shown.sections.filter(s => editing || !s.hidden).map(s => s.id);
+        const allOpen = ids.length > 0 && ids.every(id => openIds.has(id));
+        return ids.length > 1 && (
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setOpenIds(allOpen ? new Set() : new Set(ids))} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>{allOpen ? "Close all sections" : "Open all sections"}</button>
+          </div>
+        );
+      })()}
+
+      {shown.sections.map((s, i) => {
+        if (!editing && s.hidden) return null;
+        const isOpen = openIds.has(s.id);
+        return (
+          <section key={s.id} className={`rounded-lg border ${isOpen ? "p-4 space-y-3" : "px-4 py-2.5"}`} style={{ ...card, opacity: s.hidden ? 0.6 : 1 }} aria-label={s.title}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {editing
-                ? <input className={`${inp} max-w-md font-semibold`} style={inpStyle} maxLength={120} value={s.title} aria-label="Section heading" onChange={e => setSection(s.id, { title: e.target.value })} />
-                : <h3 className="text-sm font-semibold uppercase tracking-wide text-white">{s.title}</h3>}
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <button type="button" onClick={() => toggle(s.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Close" : "Open"} ${s.title}`}
+                  className="px-1 text-xs shrink-0 hover:text-white" style={muted}>{isOpen ? "▾" : "▸"}</button>
+                {editing
+                  ? <input className={`${inp} max-w-md font-semibold`} style={inpStyle} maxLength={120} value={s.title} aria-label="Section heading" onChange={e => setSection(s.id, { title: e.target.value })} />
+                  : <button type="button" onClick={() => toggle(s.id)} className="text-left text-sm font-semibold uppercase tracking-wide text-white truncate"><h3 className="inline">{s.title}</h3></button>}
+              </div>
               {editing && (
                 <div className="flex items-center gap-1 text-xs" style={muted}>
                   <label className="inline-flex items-center gap-1 mr-2"><input type="checkbox" checked={!s.hidden} onChange={e => setSection(s.id, { hidden: !e.target.checked })} /> On the rider</label>
@@ -242,13 +261,13 @@ export default function RiderTab({ prod }: TabProps) {
                 </div>
               )}
             </div>
-            <SectionBody section={s} rider={shown} editing={editing} set={set} setSection={patch => setSection(s.id, patch)} prodId={prod.id} onNeedsSaved={load} />
+            {isOpen && <SectionBody section={s} rider={shown} editing={editing} set={set} setSection={patch => setSection(s.id, patch)} prodId={prod.id} onNeedsSaved={load} />}
           </section>
-        )
-      ))}
+        );
+      })}
 
       {editing && (
-        <button type="button" onClick={() => set({ sections: [...shown.sections, { id: newId(), kind: "text", key: null, title: "New section", body: "", hidden: false }] })}
+        <button type="button" onClick={() => { const id = newId(); set({ sections: [...shown.sections, { id, kind: "text", key: null, title: "New section", body: "", hidden: false }] }); setOpenIds(o => new Set(o).add(id)); }}
           className={btn} style={{ ...border, color: "var(--psg-muted)" }}>+ Add a section</button>
       )}
     </div>

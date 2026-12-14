@@ -1,5 +1,12 @@
 [
  {
+  "key": "storage-change-confirmed-booking",
+  "shippedAt": "2026-12-18T11:00:00Z",
+  "area": "hub",
+  "title": "Change a confirmed storage booking",
+  "summary": "Confirmed and live storage bookings now have the Change button too. You can change the production, the contact, what's going in and the notes. Who pays, the client, the spaces, dates and charges stay fixed once it's confirmed: use Extend for a longer term."
+ },
+ {
   "key": "storage-merch-own-types-show-logo",
   "shippedAt": "2026-12-18T10:00:00Z",
   "area": "hub",

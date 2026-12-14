@@ -49,6 +49,8 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
   options: Options; spaces: SpaceRow[]; booking?: BookingRow; presetSpace?: number; presetDeal?: number;
 }) {
   const router = useRouter();
+  // Confirmed, live or ending (14 Dec 2026): the details can still change, but dates, spaces and charges are fixed
+  const locked = !!booking && !["pencil", "quote"].includes(booking.status);
   const r = options.rates;
   const deal0 = presetDeal ? options.deals.find(d => d.id === presetDeal) : undefined;
   const [f, setF] = useState(() => ({
@@ -107,7 +109,9 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
     return next;
   });
 
-  const body = () => ({
+  const body = () => locked ? {
+    productionId: f.productionId || null, contactName: f.contactName, contactEmail: f.contactEmail, forWhat: f.forWhat, notes: f.notes,
+  } : ({
     billTo: f.billTo,
     clientId: f.clientId || null, opportunityId: f.opportunityId || null, productionId: f.productionId || null,
     contactName: f.contactName, contactEmail: f.contactEmail, forWhat: f.forWhat, startDate: f.startDate, minWeeks: f.minWeeks,
@@ -116,8 +120,9 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
     spaces: Object.entries(picked).map(([spaceId, rate]) => ({ spaceId: Number(spaceId), weeklyRate: rate })),
   });
 
+
   const save = async (then: "pencil" | "send" | "confirm") => {
-    if (Object.values(picked).some(v => v.trim() === "")) { await alertDialog("Give a weekly rate for each inside space."); return; }
+    if (!locked && Object.values(picked).some(v => v.trim() === "")) { await alertDialog("Give a weekly rate for each inside space."); return; }
     setBusy(true);
     try {
       const saved = booking ? await send(`/api/storage/bookings/${booking.id}`, "PATCH", body()) : await send("/api/storage/bookings", "POST", body());
@@ -136,6 +141,8 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
     <div className="grid gap-4 items-start" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
       <section className="rounded-lg border p-4 flex flex-col gap-3" style={card} aria-label="Client and space">
         <h2 className="text-base font-bold text-white m-0">Client</h2>
+        {locked && <p className="text-xs m-0 p-2" style={{ background: "#13205E", borderLeft: "3px solid #F2C46B", color: "#F2C46B" }}>This booking is {booking!.status === "confirmed" ? "confirmed" : "live"}: you can change the production, contact, what&apos;s going in and notes. Who pays, the client, spaces, dates and charges are fixed. Use Extend for a longer term, or cancel and book again.</p>}
+        <fieldset disabled={locked} className="contents" style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
         <label className={lbl} style={muted}>Who pays
           <select value={f.billTo} onChange={set("billTo")} style={inp}>
             {Object.entries(BILL_TO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -154,6 +161,7 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
             {deals.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
           </select>
         </label>
+        </fieldset>
         <label className={lbl} style={muted}>Production (optional)
           <select value={f.productionId} onChange={set("productionId")} style={inp}>
             <option value="">None</option>
@@ -166,6 +174,7 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
         </div>
         <label className={lbl} style={muted}>What&apos;s going in<input value={f.forWhat} onChange={set("forWhat")} style={inp} placeholder="e.g. set, soft goods and boxed props" maxLength={300} /></label>
 
+        <fieldset disabled={locked} className="contents" style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
         <h2 className="text-base font-bold text-white m-0 mt-2">Space</h2>
         <div className="flex flex-col gap-1.5" role="group" aria-label="Spaces on the booking">
           {bookable.length === 0 && <p className="text-sm m-0" style={muted}>No spaces on the map yet. Add them on the site map first.</p>}
@@ -184,9 +193,11 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
             );
           })}
         </div>
+        </fieldset>
       </section>
 
       <section className="rounded-lg border p-4 flex flex-col gap-3" style={card} aria-label="Dates and charges">
+        <fieldset disabled={locked} className="contents" style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>
         <h2 className="text-base font-bold text-white m-0">Dates and charges</h2>
         <div className="grid grid-cols-2 gap-2">
           <label className={lbl} style={muted}>Goes in<input type="date" value={f.startDate} onChange={set("startDate")} style={inp} /></label>
@@ -207,6 +218,7 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
           <input aria-label="Loading out hours" inputMode="decimal" value={f.loadOutHours} onChange={set("loadOutHours")} style={inp} />
         </div>
         <span className="text-xs" style={muted}>{gbp(n(f.staffRate))} an hour per person, {r.minCallHours}-hour minimum call. Loading out is charged at actual hours later.</span>
+        </fieldset>
         <label className={lbl} style={muted}>Notes (ours only, not on the quote)<textarea value={f.notes} onChange={set("notes")} rows={3} style={inp} maxLength={2000} /></label>
       </section>
 

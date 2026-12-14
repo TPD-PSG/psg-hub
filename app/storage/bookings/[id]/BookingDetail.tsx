@@ -60,7 +60,8 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
   // Stage 3: marking the deposit cleared is for admins, and only while it's waiting
   const actions = actionsFor(b.status).filter(a => a !== "depositCleared" || (initial.canEdit && dep.needed && !dep.cleared));
   const blockedLive = actions.includes("live") && !dep.cleared;
-  const canEdit = ["pencil", "quote"].includes(b.status);
+  // Confirmed and live bookings can be changed too (14 Dec 2026): their details only; the form locks the money
+  const canEdit = ["pencil", "quote", "confirmed", "live", "ending"].includes(b.status);
 
   return (
     <div className="flex flex-col gap-5">

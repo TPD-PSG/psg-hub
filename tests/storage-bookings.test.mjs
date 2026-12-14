@@ -117,6 +117,10 @@ export default () => run("storage-bookings", async ({ db, users, login, results 
     r = await post(M2, `/api/storage/bookings/${b1.id}/action`, { action: "confirm" });
     ok(r.status === 200 && (await json(r)).booking.status === "confirmed", "confirming holds the space");
     ok((await M2(`/api/storage/bookings/${b1.id}`, { method: "PATCH", body: JSON.stringify({ minWeeks: 30 }) })).status === 400, "charges are fixed once confirmed");
+    // 14 Dec 2026: a confirmed booking's details still change (what the form sends when it's locked)
+    const det = await M2(`/api/storage/bookings/${b1.id}`, { method: "PATCH", body: JSON.stringify({ productionId: null, contactName: "ZZ New contact", contactEmail: "new@example.test", forWhat: "Set and merch", notes: "Moved to the back" }) });
+    const after = await db.storageBooking.findUnique({ where: { id: b1.id } });
+    ok(det.ok && after.contactName === "ZZ New contact" && after.forWhat === "Set and merch" && after.notes === "Moved to the back", "a confirmed booking's contact, what's going in and notes can be changed");
     ok((await post(M2, `/api/storage/bookings/${b2.id}/action`, { action: "confirm" })).status === 409, "another booking can't be confirmed on a held space");
     map = await json(await A("/api/storage/spaces"));
     ok(map.spaces.find(s => s.id === s40).booking?.state === "Reserved", "the map shows the space reserved");

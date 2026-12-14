@@ -1,5 +1,13 @@
 [
  {
+  "key": "overdue-tasks-summary",
+  "shippedAt": "2026-12-18T17:30:00Z",
+  "area": "hub",
+  "link": "/tasks?filter=overdue",
+  "title": "One morning summary of your overdue tasks",
+  "summary": "Instead of a separate notice for every late task every morning, you now get one that lists them, oldest first, with the show each is for. It goes the way you have chosen for task reminders in My notifications, by email too if that is on. Tasks has a new Overdue filter, and the summary opens it. Tasks due today still get a notice each."
+ },
+ {
   "key": "calendar-feed",
   "shippedAt": "2026-12-18T17:20:00Z",
   "area": "hub",

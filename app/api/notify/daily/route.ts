@@ -5,6 +5,7 @@ import { recordRun } from "@/lib/job-status";
 import { summariseDaily } from "@/lib/jobSummaries";
 import { weekDigest } from "@/lib/showDigest";
 import { digestLine, mondayOf } from "@/lib/showDigestCore";
+import { overdueSummary } from "@/lib/overdueSummaryCore";
 import { allLeads, hsLeadIds, incidentPath, localStaff } from "@/lib/incidents";
 import { checkState, KIND_LABEL as CHECK_LABEL } from "@/lib/equipmentCore";
 import { REMIND_DAYS } from "@/lib/complianceCore";
@@ -108,23 +109,27 @@ async function runDaily(req: NextRequest): Promise<Response> {
   };
   const inDays = (left: number) => (left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`);
 
-  // ── 1. Tasks due today or overdue (not done) ──────────────────────────────
+  // ── 1. Tasks due today, and overdue ones (not done) ───────────────────────
+  // Due today: one notice each. Overdue (14 Dec 2026): one morning summary per person listing them
+  // all, rather than a notice for every late task every day (see lib/overdueSummaryCore).
   await section("tasks due", async () => {
     const overdueTasks = await prisma.task.findMany({
       where: { status: { not: "done" }, dueDate: { lt: endOfToday }, assigneeUserId: { not: null } },
       select: { id: true, title: true, dueDate: true, assigneeUserId: true, production: { select: { name: true } } },
+      orderBy: { dueDate: "asc" },
     });
+    const late = new Map<number, typeof overdueTasks>();
     for (const task of overdueTasks) {
       if (!task.assigneeUserId) continue;
+      if (task.dueDate && new Date(task.dueDate) < startOfToday) { late.set(task.assigneeUserId, [...(late.get(task.assigneeUserId) ?? []), task]); continue; }
       const link = `/tasks?highlight=${task.id}`;
       if (sentLinks.has(`${task.assigneeUserId}|${link}`)) continue;
-      const label = task.dueDate && new Date(task.dueDate) >= startOfToday ? "due today" : "overdue";
-      add({
-        userId: task.assigneeUserId,
-        title: `Task ${label}: ${task.title}`,
-        body: task.production ? ` · ${task.production.name}` : undefined,
-        link,
-      }, `task-${task.id}`);
+      add({ userId: task.assigneeUserId, title: `Task due today: ${task.title}`, body: task.production ? ` · ${task.production.name}` : undefined, link }, `task-${task.id}`);
+    }
+    for (const [userId, tasks] of late) {
+      const n = overdueSummary(tasks.map(t => ({ id: t.id, title: t.title, production: t.production?.name ?? null, dueDate: t.dueDate! })), now);
+      if (sentLinks.has(`${userId}|${n.link}`)) continue;
+      add({ userId, ...n }, `task-overdue-${userId}`);
     }
   });
 

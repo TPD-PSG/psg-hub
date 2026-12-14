@@ -61,7 +61,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt
 
 function emailHtml(d: Delivery) {
   const url = d.link ? (d.link.startsWith("http") ? d.link : `${origin()}${d.link}`) : origin();
-  return `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px"><p style="font-size:17px;font-weight:bold">${esc(d.title)}</p>${d.body ? `<p>${esc(d.body)}</p>` : ""}<p><a href="${esc(url)}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Open in the PSG Hub</a></p><p style="color:#5f626a;font-size:12px">You get these emails because of your notification settings. Change them in the Hub under <a href="${esc(origin())}/notifications?tab=settings">My notifications → Settings</a>.</p></div>`;
+  return `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:560px"><p style="font-size:17px;font-weight:bold">${esc(d.title)}</p>${d.body ? `<p>${esc(d.body).replace(/\n/g, "<br>")}</p>` : ""}<p><a href="${esc(url)}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Open in the PSG Hub</a></p><p style="color:#5f626a;font-size:12px">You get these emails because of your notification settings. Change them in the Hub under <a href="${esc(origin())}/notifications?tab=settings">My notifications → Settings</a>.</p></div>`;
 }
 
 /** Send notifications: in the Hub, by email and by WhatsApp, as each person has chosen. A kind-less

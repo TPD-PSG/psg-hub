@@ -104,7 +104,7 @@ function History({ initial, areas }: { initial: Page | null; areas: string[] }) 
             <span aria-hidden className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: n.read ? "transparent" : "var(--tws-accent, var(--psg-blue))" }} />
             <span className="min-w-0 flex-1">
               <span className={`block text-sm text-white ${n.read ? "" : "font-semibold"}`}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}</span>
-              {n.body && <span className="block text-xs mt-0.5 break-words" style={muted}>{n.body}</span>}
+              {n.body && <span className="block text-xs mt-0.5 break-words whitespace-pre-line" style={muted}>{n.body}</span>}
               <span className="block text-xs mt-1" style={muted}>{when(n.createdAt)}</span>
             </span>
           </button>

@@ -306,6 +306,13 @@ export default function TasksPanel({ productionId, initial }: Props) {
   const [users, setUsers] = useState<User[]>(initial?.users ?? []);
   const arrivedWithPage = useRef(!!initial && productionId === undefined);
   const [statusFilter, setStatusFilter] = useState("active");
+  // ?filter=overdue opens on the overdue ones (the morning summary links here, 14 Dec 2026); after the
+  // first paint, so the page from the server and the browser match
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("filter") !== "overdue") return;
+    const t = setTimeout(() => setStatusFilter("overdue"), 0);
+    return () => clearTimeout(t);
+  }, []);
   // My tasks by show (10 Dec 2026): "all", "none" (company-wide) or a production id
   const [showFilter, setShowFilter] = useState("all");
 
@@ -468,8 +475,11 @@ export default function TasksPanel({ productionId, initial }: Props) {
   const scoped = showPicked ? tasks.filter(t => (showFilter === "none" ? t.production?.id == null : String(t.production?.id) === showFilter)) : tasks;
   const showLabel = !showPicked ? null : showFilter === "none" ? "Company-wide" : mineShows.find(([id]) => String(id) === showFilter)?.[1] ?? null;
 
+  const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+  const isOverdue = (t: Task) => t.status !== "done" && !!t.dueDate && new Date(t.dueDate) < startOfToday;
   const filtered = scoped.filter((t) => {
     if (statusFilter === "active") return t.status !== "done";
+    if (statusFilter === "overdue") return isOverdue(t);
     if (statusFilter === "done") return t.status === "done";
     if (statusFilter === "signoff") return t.status === "awaiting_signoff";
     return true;
@@ -479,6 +489,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
     active: scoped.filter(t => t.status !== "done").length,
     signoff: scoped.filter(t => t.status === "awaiting_signoff").length,
     done: scoped.filter(t => t.status === "done").length,
+    overdue: scoped.filter(isOverdue).length,
   };
 
   const groupedTasks: { label: string; tasks: Task[]; productionId: number | null }[] = [];
@@ -601,6 +612,7 @@ export default function TasksPanel({ productionId, initial }: Props) {
         <div className="flex gap-2 flex-wrap items-center">
           {[
             { key: "active", label: `Active (${counts.active})` },
+            ...(counts.overdue || statusFilter === "overdue" ? [{ key: "overdue", label: `Overdue (${counts.overdue})` }] : []),
             { key: "signoff", label: `Sign-off (${counts.signoff})` },
             { key: "done", label: `Done (${counts.done})` },
             { key: "all", label: "All" },

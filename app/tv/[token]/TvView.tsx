@@ -126,6 +126,7 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
         {page === "whatsnew" && <WhatsNew data={feed.data.whatsnew} />}
         {page === "needs" && <Needs data={feed.data.needs} />}
         {page === "money" && <Money data={feed.data.money} />}
+        {page === "apps" && <Apps data={feed.data.apps} />}
       </main>
 
       {/* Bottom strip: which page of how many, when it last updated, any lost connection */}
@@ -471,6 +472,64 @@ function Money({ data }: { data: ScreenFeed["data"]["money"] }) {
             )} />
           </section>
         )}
+      </div>
+    </div>
+  );
+}
+
+function Apps({ data }: { data: ScreenFeed["data"]["apps"] }) {
+  if (!data) return <Empty text="The apps didn't answer. Trying again shortly." />;
+  const income = data.apps.some(a => a.income !== null);
+  const n = (v: number | null) => (v === null ? "–" : v.toLocaleString("en-GB"));
+  const tiles = [
+    { label: "Paying customers", value: n(data.paying), tone: "#fff" },
+    { label: "On a trial", value: n(data.trial), tone: "#fff" },
+    { label: "New this month", value: n(data.newThisMonth), tone: "#4ade80" },
+    { label: "Waiting for us", value: n(data.waiting), tone: data.waiting ? "#fbbf24" : "#fff" },
+    ...(income ? [{ label: "Monthly recurring income", value: data.recurring === null ? "–" : gbp(data.recurring), tone: "#4ade80" }] : []),
+  ];
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", gap: "2vh" }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`, gap: "1vw" }}>
+        {tiles.map(t => (
+          <div key={t.label} style={{ ...panel, padding: "2vh 1.4vw" }}>
+            <div style={{ fontSize: "5.4vh", fontWeight: 800, color: t.tone, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{t.value}</div>
+            <div style={{ fontSize: "2.1vh", ...quiet }}>{t.label}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: `repeat(${Math.min(data.apps.length, 5)}, minmax(0, 1fr))`, gap: "1vw" }}>
+        {data.apps.map(a => {
+          const light = a.building ? "rgba(255,255,255,0.3)" : a.up === true ? "#4ade80" : a.up === false ? "#f87171" : "#fbbf24";
+          const state = a.building ? "Being built" : a.up === true ? "Up" : a.up === false ? "Down" : "Not connected";
+          const row = (label: string, value: string, tone?: string) => (
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "2.4vh", padding: "0.7vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+              <span style={quiet}>{label}</span><span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", color: tone }}>{value}</span>
+            </div>
+          );
+          return (
+            <section key={a.key} style={{ ...panel, borderTop: `0.6vh solid ${a.colour}`, opacity: a.building ? 0.55 : 1 }}>
+              <div style={{ fontSize: "3.4vh", fontWeight: 800, marginBottom: "0.6vh" }}>{a.name}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6vw", fontSize: "2.4vh", marginBottom: "1.4vh" }}>
+                <span style={{ width: "1.6vh", height: "1.6vh", borderRadius: 999, background: light, boxShadow: a.up === false ? "0 0 1.2vh #f87171" : "none" }} />
+                <span style={{ fontWeight: 600 }}>{state}</span>
+                {a.errors24h ? <span style={{ ...quiet, fontSize: "2vh" }}>· {a.errors24h} errors today</span> : null}
+              </div>
+              {!a.building && !a.connected && <div style={{ fontSize: "2.1vh", ...quiet }}>No figures from this app right now</div>}
+              {!a.building && a.connected && <>
+                {row("Paying", n(a.paying))}
+                {row("Trials", n(a.trial))}
+                {row("New this month", n(a.newThisMonth), a.newThisMonth ? "#4ade80" : undefined)}
+                {row("Waiting for us", n(a.waiting), a.waiting ? "#fbbf24" : undefined)}
+                {a.income && <>
+                  {row("Recurring", a.income.recurring === null ? "–" : gbp(a.income.recurring))}
+                  {row("Paid this month", gbp(a.income.paid ?? 0), "#4ade80")}
+                  {a.income.failed > 0 && row("Failed payments", String(a.income.failed), "#f87171")}
+                </>}
+              </>}
+            </section>
+          );
+        })}
       </div>
     </div>
   );

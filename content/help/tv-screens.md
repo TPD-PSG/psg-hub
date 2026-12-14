@@ -47,6 +47,7 @@ The link is the screen's key, so don't share it. If it gets out, press **New lin
 - **What's new**: the latest Hub notes for everyone. Skipped when there's nothing new.
 - **Needs you**: team-wide items only: insurances and accreditations running out, and crew bookings this week with places still to fill. Skipped when there's nothing.
 - **Money**: PSG London and PSG Stoke only (see below).
+- **Apps**: PSG London and PSG Stoke only. Each of PSG's apps (x-over, Stage Door, Stagecycle, Nightrun, and Stagestruck once it's live): whether it's up or down, errors today, paying customers, trials, new sign-ups this month and how many items are waiting for us. Numbers only, never a customer's name. App income (monthly recurring income, paid this month and failed payments) shows only when the screen has money ticked.
 
 ## Announcements (My TV screens)
 
@@ -68,7 +69,7 @@ The Money page shows what clients owe, how much is overdue, the clients most ove
 - It can only go on a **PSG London** or **PSG Stoke** screen, and only when an admin ticks **Allow money on this screen**.
 - Visitors may see an office screen, so only tick it where that's all right.
 - Move a screen away from the offices and its money tick comes off.
-- People who look after a screen can't switch money on.
+- People who look after a screen can't switch money on, or add the Money or Apps pages.
 - It never shows a bank balance, the Wise balance, cash flow or projections: the company's cash position stays in Finance.
 
 ## What never goes on a wall

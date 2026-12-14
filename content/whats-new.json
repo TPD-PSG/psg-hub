@@ -1,5 +1,14 @@
 [
  {
+  "key": "tv-screens-apps",
+  "shippedAt": "2026-12-18T16:00:00Z",
+  "area": "admin",
+  "access": "admin",
+  "link": "/admin/tv-screens",
+  "title": "TV screens: an Apps page for the PSG offices",
+  "summary": "PSG London and PSG Stoke screens can now show an Apps page: each of our apps (x-over, Stage Door, Stagecycle, Nightrun, and Stagestruck once it's live) with whether it's up or down, paying customers, trials, new sign-ups this month and items waiting for us. Numbers only, never a customer's name. App income shows too when the screen has money ticked. Tick Apps in Admin › TV screens."
+ },
+ {
   "key": "crew-fees-expenses-later",
   "shippedAt": "2026-12-18T19:10:00Z",
   "area": "hub",

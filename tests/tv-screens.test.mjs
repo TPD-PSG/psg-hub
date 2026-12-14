@@ -144,6 +144,20 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
     ok(r.status === 400, "…and only to all the time, now and then or off");
     await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ seasonal: "always" }) });
 
+    // Apps page (14 Dec 2026): PSG office screens only, numbers only, income only with money ticked
+    await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ place: "psg_stoke", showMoney: false, pages: ["apps", "welcome"] }) });
+    let f9 = await (await anon(`/api/tv/${fresh}`)).json();
+    const appKeys = ["building", "colour", "connected", "errors24h", "income", "key", "name", "newThisMonth", "paying", "trial", "up", "waiting"];
+    ok(f9.pages[0] === "apps" && f9.data.apps?.apps.length >= 4 && f9.data.apps.apps.every(x => JSON.stringify(Object.keys(x).sort()) === JSON.stringify(appKeys)), "Apps: an office screen shows each app with numbers only (no names or inbox titles)");
+    ok(f9.data.apps.recurring === null && f9.data.apps.apps.every(x => x.income === null), "…and no app income unless money is ticked");
+    await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ place: "stoke" }) });
+    f9 = await (await anon(`/api/tv/${fresh}`)).json();
+    ok(!f9.pages.includes("apps") && f9.data.apps === null, "…and never on a screen away from the PSG offices");
+    await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ place: "office", pages: ["welcome"] }) });
+    r = await m(`/api/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ pages: ["apps", "money", "welcome"] }) });
+    f9 = await (await anon(`/api/tv/${fresh}`)).json();
+    ok(r.ok && !f9.pages.includes("apps") && !f9.pages.includes("money"), "someone who only looks after a screen can't add the Apps or Money pages");
+
     // Stage 5: Money, only on a PSG office screen with money ticked
     const inv = await db.companyInvoice.create({ data: { type: "sales", kind: "invoice", status: "sent", description: "ZZ TV invoice", party: "ZZ TV Late Payer Ltd", netAmount: 1000, vatAmount: 200, issueDate: new Date(Date.now() - 70 * 86400e3), dueDate: new Date(Date.now() - 40 * 86400e3) } });
     try {

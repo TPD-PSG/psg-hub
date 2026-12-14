@@ -14,6 +14,9 @@ export const OFFICES: readonly string[] = ["office", "psg_stoke"];
 export const isOffice = (place: string | null | undefined) => OFFICES.includes(place ?? "");
 export const placeLabel = (k: string) => PLACES.find(p => p.key === k)?.label ?? k;
 
+/** Pages only a PSG office screen can have (and only an admin can add). */
+export const officeOnlyPage = (k: string) => TV_PAGES.some(p => p.key === k && "officeOnly" in p && p.officeOnly);
+
 /** Every page a screen can show. `ready: false` ones are listed in Admin but come in a later stage. */
 export const TV_PAGES = [
   { key: "welcome", label: "Welcome", note: "Company logo, the date and a big clock", ready: true },
@@ -26,6 +29,7 @@ export const TV_PAGES = [
   { key: "whatsnew", label: "What's new", note: "The latest Hub release notes", ready: true },
   { key: "needs", label: "Needs you", note: "Team-wide items only, never anyone's own", ready: true },
   { key: "money", label: "Money", note: "PSG London and PSG Stoke office screens only, if ticked", ready: true, officeOnly: true },
+  { key: "apps", label: "Apps", note: "PSG's apps: up or down, customers, items waiting (income only if money is ticked). PSG offices only", ready: true, officeOnly: true },
 ] as const;
 export type TvPageKey = (typeof TV_PAGES)[number]["key"];
 export const isTvPage = (v: unknown): v is TvPageKey => TV_PAGES.some(p => p.key === v);
@@ -72,7 +76,7 @@ export function pageList(json: string | null | undefined, place?: string, showMo
   let v: unknown;
   try { v = JSON.parse(json ?? "[]"); } catch { v = []; }
   const keys = Array.isArray(v) ? [...new Set(v.filter(isTvPage))] : [];
-  return keys.filter(k => k !== "money" || (isOffice(place) && showMoney === true));
+  return keys.filter(k => (k !== "money" || (isOffice(place) && showMoney === true)) && (k !== "apps" || isOffice(place)));
 }
 
 /** Check and tidy a screen from the Admin form. Returns an error message, or the fields to save. */

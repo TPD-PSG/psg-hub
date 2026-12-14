@@ -9,6 +9,8 @@ import { KINDS } from "@/lib/storageCore";
 import { readPlan } from "@/lib/crewPlanCore";
 import { places, readIds } from "@/lib/crewPickCore";
 import { debtorItems } from "@/lib/aged";
+import { appsHealth, appsOverview } from "@/lib/appsFeed";
+import { isBuildingResult } from "@/lib/appsFeedCore";
 import { agedByParty } from "@/lib/agedCore";
 
 const KEY_DATE_LABELS: Record<string, string> = {
@@ -263,5 +265,44 @@ export async function moneyPage(now: Date, entityId: number | null) {
     billsWaiting: waiting,
     late: parties.filter(p => overdueOf(p) > 0.5).slice(0, 6).map(p => ({ party: p.party, amount: r0(overdueOf(p)), days: Math.max(0, p.oldestDays) })),
     overBudget: [...shows.values()].sort(),
+  };
+}
+
+// ── Apps (14 Dec 2026): PSG's own apps, PSG London and PSG Stoke office screens only ───────────────────────
+
+/**
+ * Each app: up or down, paying customers, trials, new this month and how many items are waiting for PSG staff.
+ * Numbers only: never a customer's name, an inbox title or a failed bill's account. Income (monthly recurring,
+ * billed and paid this month, failed payments) only when `income` (an office screen with money ticked).
+ * Uses the Apps space's own copies (kept a minute), so screens don't add to the apps' load.
+ */
+export async function appsPage(income: boolean) {
+  const [o, health] = await Promise.all([appsOverview(), appsHealth()]);
+  const pounds = (p: number | null | undefined) => (p == null ? null : Math.round(p / 100));
+  const apps = o.apps.map(r => {
+    const h = health.find(x => x.key === r.key);
+    const building = isBuildingResult(r);
+    const up = h?.ok ? h.data.ok && h.data.db.ok : null; // null: no health answer (not connected yet)
+    const d = r.ok ? r.data : null;
+    return {
+      key: r.key, name: r.name, colour: r.colour, building, connected: r.ok,
+      up: building ? null : up,
+      errors24h: h?.ok ? (h.data.errors24h ?? null) : null,
+      paying: d?.customers.paying ?? null, trial: d?.customers.trial ?? null, newThisMonth: d?.customers.newThisMonth ?? null,
+      waiting: d ? d.inbox.length : null,
+      income: income && d ? {
+        recurring: pounds(d.money.recurringPence), billed: pounds(d.money.thisMonth.billedPence), paid: pounds(d.money.thisMonth.paidPence),
+        failed: (d.failedBills ?? []).length,
+      } : null,
+    };
+  });
+  // No app answering: totals are unknown (null), not 0
+  const anyConnected = apps.some(a => a.connected);
+  const sum = (f: (a: (typeof apps)[number]) => number | null) => (anyConnected ? apps.reduce((n, a) => n + (f(a) ?? 0), 0) : null);
+  return {
+    apps,
+    down: apps.filter(a => a.up === false).length,
+    paying: sum(a => a.paying), trial: sum(a => a.trial), newThisMonth: sum(a => a.newThisMonth), waiting: sum(a => a.waiting),
+    recurring: income ? sum(a => a.income?.recurring ?? null) : null,
   };
 }

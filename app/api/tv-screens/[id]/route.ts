@@ -2,6 +2,7 @@
 // Admins and the people named on the screen; where it is, its look, link and money tick stay in Admin.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { officeOnlyPage } from "@/lib/tvScreenCore";
 import { adminScreen, announceUntil, ANNOUNCE_MAX, pageList, screenFields, screenPerson } from "@/lib/tvScreen";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!pages.includes("announcements") && !("pages" in b)) data.pages = JSON.stringify(["announcements", ...pages]);
   }
   // Pages and timing only (and announcements must be one of the pages to show)
+  // Office-only pages (Money, Apps) stay as an admin set them: someone who looks after a screen can keep or
+  // drop them but not add them
+  if (!p.admin && Array.isArray(b.pages)) {
+    const had = pageList(s.pages);
+    b.pages = b.pages.filter((k: unknown) => !officeOnlyPage(String(k)) || had.includes(k as never));
+  }
   const f = screenFields(Object.fromEntries(["pages", "secondsPerPage", "dayStart", "dayEnd"].filter(k => k in b).map(k => [k, b[k]])), true);
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
   Object.assign(data, f.data);

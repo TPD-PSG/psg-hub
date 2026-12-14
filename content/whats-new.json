@@ -1,5 +1,12 @@
 [
  {
+  "key": "snow-slower",
+  "shippedAt": "2026-12-18T15:10:00Z",
+  "area": "hub",
+  "title": "Gentler Christmas snow",
+  "summary": "The Christmas snow now falls at about half the speed, so it's less distracting on the Hub and on the TV screens."
+ },
+ {
   "key": "tv-screens-today-crew",
   "shippedAt": "2026-12-18T15:00:00Z",
   "area": "admin",

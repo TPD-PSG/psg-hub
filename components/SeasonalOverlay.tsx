@@ -46,12 +46,13 @@ function makeParticle(canvas: HTMLCanvasElement, season: Season): Particle {
   if (season === "christmas") {
     return {
       x, y,
-      vx: (Math.random() - 0.5) * 0.4,
-      vy: 0.6 + Math.random() * 0.8,
+      // Half the old speed (14 Dec 2026): it was distracting, above all on the TV screens
+      vx: (Math.random() - 0.5) * 0.2,
+      vy: 0.3 + Math.random() * 0.4,
       size: 2 + Math.random() * 3,
       opacity: 0.5 + Math.random() * 0.5,
       wobble: 0,
-      wobbleSpeed: 0.02 + Math.random() * 0.02,
+      wobbleSpeed: 0.01 + Math.random() * 0.01,
       wobbleOffset: Math.random() * Math.PI * 2,
       rotation: 0, rotSpeed: 0,
     };

@@ -1,5 +1,13 @@
 [
  {
+  "key": "suppliers-preferred-insurance",
+  "shippedAt": "2026-12-18T18:20:00Z",
+  "area": "hub",
+  "link": "/suppliers",
+  "title": "Suppliers: ★ preferred, and insurance reminders",
+  "summary": "Star the suppliers you want people to use first: they are listed first on Suppliers and in supplier pickers, and the ★ Preferred filter shows just them. The Insurance running out filter shows anyone whose insurance has run out or runs out within 30 days. People who look after suppliers are now reminded 30 and 7 days before a supplier's insurance runs out, on the day, and on Mondays after until it's updated."
+ },
+ {
   "key": "clients-days-to-pay",
   "shippedAt": "2026-12-18T18:10:00Z",
   "area": "hub",

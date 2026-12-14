@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const suppliers = await prisma.supplier.findMany({ orderBy: { name: "asc" } });
+  const suppliers = await prisma.supplier.findMany({ orderBy: [{ preferred: "desc" }, { name: "asc" }] }); // preferred first (14 Dec 2026)
   return NextResponse.json(suppliers);
 }
 
@@ -45,6 +45,7 @@ export async function POST(req: NextRequest) {
       paymentTermsDays: body.paymentTermsDays === undefined ? undefined : termsOf(body.paymentTermsDays) ?? null,
       defaultNominal: nominal.code, // Sage code their invoices start with (7 Dec 2026)
       twsDefaultNominal: twsNominal.code,
+      preferred: body.preferred === true, // 14 Dec 2026
       ...insurance, // public liability (12 Dec 2026), for Stage Door
     },
   });

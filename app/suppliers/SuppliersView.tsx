@@ -23,6 +23,7 @@ export type Supplier = {
   companyNumber?: string | null; // Companies House number (13 Dec 2026)
   // Public liability insurance (12 Dec 2026): Stage Door warns when a contractor's has run out
   insuranceProvider?: string | null; insurancePolicyNo?: string | null; insuranceCover?: string | null; insuranceExpiry?: string | null;
+  preferred?: boolean; // ★ the ones to use first (14 Dec 2026)
 };
 
 const CATEGORIES = [
@@ -57,7 +58,7 @@ const inpStyle = { backgroundColor: "rgba(255,255,255,0.05)", borderColor: "var(
 
 const BLANK: Omit<Supplier, "id"> = {
   name: "", category: "other", contactName: "", email: "", phone: "", website: "", address: "", notes: "", paymentTermsDays: "" as string | number, defaultNominal: null, twsDefaultNominal: null, companyNumber: "",
-  insuranceProvider: "", insurancePolicyNo: "", insuranceCover: "", insuranceExpiry: "",
+  insuranceProvider: "", insurancePolicyNo: "", insuranceCover: "", insuranceExpiry: "", preferred: false,
 };
 
 // The list arrives with the page (loaded on the server by page.tsx); if that failed it loads here
@@ -82,6 +83,9 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
 
   const [suppliers, setSuppliers] = useState<Supplier[]>(initial ?? []);
   const [catFilter, setCatFilter] = useState("all");
+  // ★ Preferred only, and insurance run out or running out within 30 days (14 Dec 2026)
+  const [onlyPreferred, setOnlyPreferred] = useState(false);
+  const [onlyInsurance, setOnlyInsurance] = useState(false);
   const [search, setSearch] = useState(() => (openId && initial?.find(s => s.id === openId)?.name) || "");
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [adding, setAdding] = useState(false);
@@ -111,12 +115,19 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
 
   function startEdit(s: Supplier) {
     setForm({ name: s.name, category: s.category, contactName: s.contactName ?? "", email: s.email ?? "", phone: s.phone ?? "", website: s.website ?? "", address: s.address ?? "", notes: s.notes ?? "", paymentTermsDays: s.paymentTermsDays ?? "", defaultNominal: s.defaultNominal ?? null, twsDefaultNominal: s.twsDefaultNominal ?? null, companyNumber: s.companyNumber ?? "",
-      insuranceProvider: s.insuranceProvider ?? "", insurancePolicyNo: s.insurancePolicyNo ?? "", insuranceCover: s.insuranceCover ?? "", insuranceExpiry: s.insuranceExpiry ? s.insuranceExpiry.slice(0, 10) : "" });
+      insuranceProvider: s.insuranceProvider ?? "", insurancePolicyNo: s.insurancePolicyNo ?? "", insuranceCover: s.insuranceCover ?? "", insuranceExpiry: s.insuranceExpiry ? s.insuranceExpiry.slice(0, 10) : "", preferred: !!s.preferred });
     setAdding(false);
     setEditing(s);
   }
 
   function cancel() { setAdding(false); setEditing(null); }
+
+  async function togglePreferred(s: Supplier) {
+    const preferred = !s.preferred;
+    setSuppliers(list => list.map(x => (x.id === s.id ? { ...x, preferred } : x)));
+    const r = await fetch(`/api/suppliers/${s.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferred }) }).catch(() => null);
+    if (!r?.ok) setSuppliers(list => list.map(x => (x.id === s.id ? { ...x, preferred: !preferred } : x)));
+  }
 
   async function save() {
     setSaving(true);
@@ -176,6 +187,8 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
 
   const visible = suppliers.filter(s => {
     if (catFilter !== "all" && s.category !== catFilter) return false;
+    if (onlyPreferred && !s.preferred) return false;
+    if (onlyInsurance && !["expired", "soon"].includes(insuranceState(s.insuranceExpiry) ?? "")) return false;
     if (search) {
       const q = search.toLowerCase();
       return s.name.toLowerCase().includes(q) || (s.contactName ?? "").toLowerCase().includes(q) || (s.email ?? "").toLowerCase().includes(q);
@@ -282,6 +295,10 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Runs out on</label>
               <input type="date" value={form.insuranceExpiry ?? ""} onChange={e => setForm(f => ({ ...f, insuranceExpiry: e.target.value }))} className={inp} style={inpStyle} />
             </div>
+            <label className="flex items-center gap-2 text-sm self-end pb-2" style={{ color: "var(--psg-muted)" }}>
+              <input type="checkbox" checked={!!form.preferred} onChange={e => setForm(f => ({ ...f, preferred: e.target.checked }))} />
+              ★ Preferred supplier (listed first)
+            </label>
             <div>
               <label className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Company number</label>
               <input value={form.companyNumber ?? ""} onChange={e => setForm(f => ({ ...f, companyNumber: e.target.value.toUpperCase() }))} className={inp} style={inpStyle} placeholder="e.g. 02203926 (Companies House)" maxLength={10} />
@@ -325,6 +342,13 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
                 color: catFilter === c.key ? "white" : "var(--psg-muted)",
               }}>
               {c.label}
+            </button>
+          ))}
+          {[{ on: onlyPreferred, set: setOnlyPreferred, label: "★ Preferred" }, { on: onlyInsurance, set: setOnlyInsurance, label: "Insurance running out" }].map(f => (
+            <button key={f.label} type="button" onClick={() => f.set(v => !v)} aria-pressed={f.on}
+              className="px-3 py-1.5 rounded-lg text-xs border transition-colors"
+              style={{ borderColor: f.on ? "var(--psg-blue)" : "var(--psg-card-border)", backgroundColor: f.on ? "rgba(59,130,246,0.15)" : "transparent", color: f.on ? "white" : "var(--psg-muted)" }}>
+              {f.label}
             </button>
           ))}
         </div>
@@ -376,7 +400,12 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
                   <input type="checkbox" className="mt-1 shrink-0" checked={picked.has(s.id)} onChange={() => togglePick(s.id)} aria-label={`Tick ${s.name}`} />
                 )}
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-white truncate">{s.name}</h3>
+                  <h3 className="font-semibold text-white truncate">
+                    {canEdit
+                      ? <button type="button" onClick={() => void togglePreferred(s)} aria-pressed={!!s.preferred} title={s.preferred ? "Preferred: press to take the star off" : "Mark as a preferred supplier"} className="mr-1" style={{ color: s.preferred ? "#fbbf24" : "var(--psg-muted)" }}>{s.preferred ? "★" : "☆"}</button>
+                      : s.preferred ? <span className="mr-1" style={{ color: "#fbbf24" }} title="Preferred supplier">★</span> : null}
+                    {s.name}
+                  </h3>
                   <span className={`inline-block mt-1 text-xs px-2 py-0.5 rounded-full ${CAT_COLORS[s.category] ?? CAT_COLORS.other}`}>
                     {CATEGORIES.find(c => c.key === s.category)?.label ?? s.category}
                   </span>

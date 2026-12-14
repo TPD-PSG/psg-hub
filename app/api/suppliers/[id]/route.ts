@@ -44,6 +44,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       defaultNominal: nominal.code, // Sage code their invoices start with (7 Dec 2026)
       twsDefaultNominal: twsNominal.code,
       ...insurance, // public liability (12 Dec 2026), for Stage Door
+      preferred: body.preferred === undefined ? undefined : body.preferred === true, // 14 Dec 2026
     },
   });
   // Their email or phone changed (13 Dec 2026): Finance is told, as remittances go to that email and bank
@@ -56,6 +57,19 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     await notify((await financePeople()).filter(x => x !== me), { title: `${by} changed ${supplier.name}'s contact details`, body: `${moved.join("; ")}. Remittances go to their email, and bank checks ring their number: if you didn't expect this, check it.`, link: "/suppliers", kind: "supplier_bank_changed" }).catch(() => {});
   }
   return NextResponse.json(supplier);
+}
+
+/** The ★ Preferred star (14 Dec 2026): { preferred: true | false }, without the whole form. */
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const who = session.user as { role?: string; permissions?: string | null };
+  if (!canEditSuppliers(who.role, who.permissions)) return NextResponse.json({ error: "You need the Suppliers section to edit suppliers" }, { status: 403 });
+  const id = Number((await params).id) || 0;
+  const body = await req.json().catch(() => ({}));
+  if (typeof body.preferred !== "boolean") return NextResponse.json({ error: "Say whether they're preferred" }, { status: 400 });
+  if (!(await prisma.supplier.findUnique({ where: { id }, select: { id: true } }))) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json(await prisma.supplier.update({ where: { id }, data: { preferred: body.preferred } }));
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

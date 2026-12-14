@@ -9,6 +9,7 @@ import { overdueSummary } from "@/lib/overdueSummaryCore";
 import { allLeads, hsLeadIds, incidentPath, localStaff } from "@/lib/incidents";
 import { checkState, KIND_LABEL as CHECK_LABEL } from "@/lib/equipmentCore";
 import { REMIND_DAYS } from "@/lib/complianceCore";
+import { canEditSuppliers } from "@/lib/permissions";
 import { crewReminders, type Expiring } from "@/lib/crewRemindCore";
 import { checkStatus as hsCheckStatus } from "@/lib/hsChecksCore";
 import { QUAL_KINDS, isQualKind } from "@/lib/crewCore";
@@ -43,7 +44,7 @@ import type { NotifyKind } from "@/lib/notifyKinds";
 
 // Which kind of notification each daily reminder is (by its key), so it follows each person's
 // notification settings. Others (RIDDOR, kit checks, compliance, refreshers, tenders) show in the Hub.
-const DAILY_KINDS: [string, NotifyKind][] = [["task-", "task_due"], ["signoff-", "signoff_needed"], ["kd-", "key_date"], ["todo-", "invoice_due"], ["meeting-actions-", "meeting_actions"], ["closed-", "show_closed"], ["incident-action-", "incident_action"], ["digest-", "weekly_digest"], ["crew-expiry-", "crew_expiry"], ["hs-ticket-", "hs_ticket"], ["hs-check-", "hs_check"]];
+const DAILY_KINDS: [string, NotifyKind][] = [["task-", "task_due"], ["signoff-", "signoff_needed"], ["kd-", "key_date"], ["todo-", "invoice_due"], ["meeting-actions-", "meeting_actions"], ["closed-", "show_closed"], ["incident-action-", "incident_action"], ["digest-", "weekly_digest"], ["crew-expiry-", "crew_expiry"], ["hs-ticket-", "hs_ticket"], ["hs-check-", "hs_check"], ["supplier-ins-", "supplier_insurance"]];
 
 export const dynamic = "force-dynamic";
 
@@ -383,6 +384,27 @@ async function runDaily(req: NextRequest): Promise<Response> {
         for (const userId of new Set([...(it.ownerId ? [it.ownerId] : []), ...admins.map(u => u.id)])) {
           sendOnce({ userId, title, body: `Upload the new ${what === "renewal" ? "certificate or schedule" : "version"} on the Compliance register when it's done.`, link: `/compliance?item=${it.id}&w=${what}&r=${stage}` }, `compliance-${it.id}-${what}-${userId}`);
         }
+      }
+    }
+  });
+
+  // ── 4i-2. Suppliers' insurance (14 Dec 2026): 30 and 7 days before and on the day, then a Monday nudge
+  //          for up to 8 weeks after, to whoever can edit suppliers (the kind needs the Suppliers section)
+  await section("supplier insurance", async () => {
+    const sups = await prisma.supplier.findMany({
+      where: { insuranceExpiry: { not: null, gte: new Date(now.getTime() - 56 * 86400e3), lte: new Date(now.getTime() + 31 * 86400e3) } },
+      select: { id: true, name: true, insuranceExpiry: true, insuranceProvider: true },
+    });
+    if (!sups.length) return;
+    const staff = await prisma.user.findMany({ where: { role: { in: ["admin", "member"] }, deactivatedAt: null }, select: { id: true, role: true, permissions: true } });
+    const editors = staff.filter(u => canEditSuppliers(u.role, u.permissions)).map(u => u.id);
+    for (const sup of sups) {
+      const left = daysUntil(sup.insuranceExpiry!);
+      const stage = left < 0 ? (isMondayUk ? `late-${ukDay(now)}` : null) : stageFor(left, [30, 7, 0]);
+      if (stage === null) continue;
+      const title = (left < 0 ? `${sup.name}'s insurance has run out` : `${sup.name}'s insurance runs out ${inDays(left)}`).slice(0, 200);
+      for (const userId of editors) {
+        sendOnce({ userId, title, body: `Ask them for the new certificate, then put the new date on their supplier record.${sup.insuranceProvider ? ` (${sup.insuranceProvider})` : ""}`, link: `/suppliers?insurance=${sup.id}&r=${stage}` }, `supplier-ins-${sup.id}-${userId}`);
       }
     }
   });

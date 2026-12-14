@@ -47,6 +47,8 @@ export async function screenFeed(token: string, now = new Date()) {
     pages.includes("today") ? todayPage(now).catch(e => { console.error("[tv] today", e); return null; }) : null,
     pages.includes("crew") ? crewPage(now).catch(e => { console.error("[tv] crew", e); return null; }) : null,
   ]);
+  // A day with no crew jobs on skips the Crew & staff out page (Toby, 14 Dec 2026)
+  const shown = pages.filter(k => !(k === "crew" && crew && crew.jobs.length === 0));
   return {
     data: { today, crew },
     name: s.name,
@@ -60,7 +62,7 @@ export async function screenFeed(token: string, now = new Date()) {
       color: company?.color && /^#[0-9a-f]{6}$/i.test(company.color) ? company.color : "#0a193d",
       logoUrl: company?.logoMime ? `/api/tv/${token}/logo` : "/psg-logo.png",
     },
-    pages: pages.length ? pages : ["welcome"],
+    pages: shown.length ? shown : ["welcome"],
     at: now.toISOString(),
   };
 }

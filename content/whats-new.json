@@ -11,7 +11,7 @@
   "shippedAt": "2026-12-18T15:00:00Z",
   "area": "admin",
   "title": "TV screens: Today & this week, and Crew & staff out",
-  "summary": "TV screens have two new pages to pick in Admin › TV screens. Today & this week shows every show's key dates, get-ins, get-outs and tour dates for today and the next six days, with get-ins in green and get-outs in amber. Crew & staff out shows who's working on which job today (crew bookings, show crew and staff on shows) and which staff are off. Shows marked NDA appear as \"Private show\" with no venue, and leave shows only as off, never its kind. PSG London and PSG Stoke are now separate places, and both office screens can be allowed money."
+  "summary": "TV screens have two new pages to pick in Admin › TV screens. Today & this week shows every show's key dates, get-ins, get-outs and tour dates for today and the next six days, with get-ins in green and get-outs in amber. Crew & staff out shows who's working on which job today (crew bookings, show crew and staff on shows) and which staff are off. On a day with no crew jobs on, the screen skips that page. Shows marked NDA appear as \"Private show\" with no venue, and leave shows only as off, never its kind. PSG London and PSG Stoke are now separate places, and both office screens can be allowed money."
  },
  {
   "key": "tv-screens-setup",

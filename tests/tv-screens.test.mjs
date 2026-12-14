@@ -64,6 +64,9 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
       ok(lines.some(l => l.show === "ZZ TV Open Show" && l.mark === "in") && lines.some(l => l.show === "Private show" && l.mark === "out" && l.venue === null), "Today: a get-in shows by name; a show under NDA is a private show with no venue");
       ok(f2.data?.crew?.jobs?.some(j => j.label === "Private show" && j.people.some(p => p.name === "ZZ TV Crew Person" && p.role === "LX")), "Crew: who's out today, by job, with the NDA show's name hidden");
       ok(!text.includes("ZZ TV Secret Show") && !text.includes("Hidden Venue"), "the NDA show's name and venue appear nowhere in the screen's feed");
+      await db.productionCrew.deleteMany({ where: { crewId: crewMan.id } });
+      const f3 = await (await anon(`/api/tv/${fresh}`)).json();
+      ok(!f3.pages.includes("crew") || f3.data.crew.jobs.length > 0, "a day with no crew jobs on skips the Crew page");
     } finally {
       await db.production.deleteMany({ where: { id: { in: [open.id, secret.id] } } });
       await db.crew.delete({ where: { id: crewMan.id } }).catch(() => null);

@@ -24,7 +24,7 @@ export default () => run("round4-step4", async ({ db, users, login, anon, result
     ok((await a("/api/venues/abc")).status === 404 && (await anon(`/api/venues/${v.id}`)).status !== 200, "a bad venue link is not found, and signed-out people get nothing");
 
     const slim = await (await a("/api/productions?slim=1")).json();
-    ok(Array.isArray(slim) && slim.every(p => Object.keys(p).sort().join() === "id,name,venue,venueRef"), "the short show list has names and venues only");
+    ok(Array.isArray(slim) && slim.every(p => Object.keys(p).sort().join() === "id,isTour,name,venue,venueRef"), "the short show list has names, venues and whether it tours only");
 
     // Moving a report: the page asks first, with how many will move
     const p1 = await db.production.create({ data: { name: "Zz Round4 Show", type: "Other" } });

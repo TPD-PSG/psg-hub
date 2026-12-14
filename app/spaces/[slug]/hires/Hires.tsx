@@ -619,8 +619,10 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                   // Hires invoiced before 3 Dec 2026 keep their link to the invoice raised in Finance
                   ? <a href="/finance?tab=sales" className="font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Invoice in Finance ({full.invoice.status})</a>
                   : <>
-                    {feesFlag && <FinanceFlag hireId={form.id} flag={feesFlag} body={{ kind: "fees" }} label="Flag fees to invoice (before the job)" now={totals?.net} before={() => save()} onChange={() => { open(form.id!); reload(); }} />}
+                    {feesFlag && <FinanceFlag hireId={form.id} flag={feesFlag} body={{ kind: "fees" }} label={feesFirst && form.status !== "returned" ? "Flag fees to invoice (before the job)" : "Flag fees to invoice (expenses later)"} now={feesFirst && form.status === "confirmed" ? totals?.net : undefined} before={() => save()} onChange={() => { open(form.id!); reload(); }} />}
                     {!feesFlag && feesFirst && <FinanceFlag hireId={form.id} flag={null} body={{ kind: "fees" }} label="Flag fees to invoice (before the job)" before={() => save()} onChange={() => { open(form.id!); reload(); }} />}
+                    {/* Any crew job: the fees now, its crew expenses on a second invoice once they're all in (14 Dec 2026) */}
+                    {!feesFlag && !feesFirst && !invoiceFlag && form.kind === "crew" && <FinanceFlag hireId={form.id} flag={null} body={{ kind: "fees" }} label="Flag fees only (expenses later)" before={() => save()} onChange={() => { open(form.id!); reload(); }} />}
                     {feesFlag?.status === "done" && <span className="text-sm" style={{ color: feesFlag.paidAt ? "var(--tws-ink)" : "var(--tws-warn-ink)" }}>{feesFlag.paidAt ? `Fees paid ${fmtDate(feesFlag.paidAt)}` : "Fees not paid yet"}</span>}
                     {(!feesFirst || feesFlag?.status === "done" || form.status === "returned") && <FinanceFlag hireId={form.id} flag={invoiceFlag} body={{ kind: "invoice" }} label={feesFlag ? "Flag expenses and extras to invoice" : "Flag ready to invoice"} now={totals ? (feesFlag ? Math.round((totals.net - feesFlag.netAmount) * 100) / 100 : totals.net) : undefined} before={() => save()} onChange={() => { open(form.id!); reload(); }} />}
                   </>)}

@@ -83,6 +83,24 @@ export default () => run("crew-fees-first", async ({ db, users, login, results }
     r = await send(a, `/api/rentals/hires/${j2.id}/flags`, "POST", { kind: "invoice" });
     ok(r.ok && (await flags(j2.id))[0]?.netAmount === 500, "…and is invoiced in full after");
 
+    // Any crew job: fees now, crew expenses later (14 Dec 2026)
+    const j7 = await job(onAcct);
+    await send(a, `/api/rentals/hires/${j7.id}`, "PATCH", { status: "confirmed" });
+    const cost = await db.rentalHireCost.create({ data: { hireId: j7.id, kind: "travel", description: "ZZ Train", quantity: 1, unitCost: 40 } });
+    const zzCrew = await db.crew.create({ data: { name: `ZZ Fees Crew ${tag}`, email: `zz-fees-${tag}@example.test`, discipline: "LX" } });
+    made.crew = zzCrew.id;
+    await db.crewExpense.create({ data: { crewId: zzCrew.id, kind: "train", description: `ZZ Train ${tag}`, amount: 40, status: "approved", hireCostId: cost.id } });
+    await db.rentalHireCharge.create({ data: { hireId: j7.id, description: "ZZ Train", quantity: 1, unitPrice: 41, costId: cost.id } });
+    r = await send(a, `/api/rentals/hires/${j7.id}/flags`, "POST", { kind: "fees" });
+    let fees = (await flags(j7.id)).find(x => x.kind === "fees");
+    ok(r.ok && fees?.netAmount === 500 && fees.vatAmount === 100 && /expenses to follow/.test(fees.description), "an on-account job can invoice its fees on their own, leaving out the crew expenses already in (£500, not £541)");
+    await db.rentalHireCharge.create({ data: { hireId: j7.id, description: "ZZ Crew expenses later", quantity: 1, unitPrice: 30 } });
+    r = await send(a, `/api/rentals/hires/${j7.id}/flags`, "POST", { kind: "invoice" });
+    inv = (await flags(j7.id)).find(x => x.kind === "invoice");
+    ok(r.ok && inv?.netAmount === 71, "the second invoice has the expenses and what's added since (£71)");
+    r = await send(a, `/api/rentals/hires/${j2.id}/flags`, "POST", { kind: "fees" });
+    ok(r.status === 409, "a job already flagged to invoice in full can't have its fees flagged too");
+
     // Set on the job: overrides the client, both ways
     const j3 = await job(onAcct, { feesFirst: true });
     r = await send(a, `/api/rentals/hires/${j3.id}`, "PATCH", { status: "confirmed" });
@@ -108,6 +126,7 @@ export default () => run("crew-fees-first", async ({ db, users, login, results }
       await db.rentalHire.deleteMany({ where: { entityId: made.entity } }).catch(() => {});
       await db.entity.deleteMany({ where: { id: made.entity } }).catch(() => {});
     }
+    if (made.crew) { await db.crewExpense.deleteMany({ where: { crewId: made.crew } }).catch(() => {}); await db.crew.delete({ where: { id: made.crew } }).catch(() => {}); }
     if (made.clients.length) await db.client.deleteMany({ where: { id: { in: made.clients } } }).catch(() => {});
   }
 });

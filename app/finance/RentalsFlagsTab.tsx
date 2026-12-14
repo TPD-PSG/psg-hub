@@ -17,7 +17,7 @@ type Flag = {
 };
 
 const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const KIND = { invoice: "Invoice", fees: "Fees before the job", crew_pay: "Crew pay", subhire: "Sub-hire", repair: "Repair", cost: "Travel and stay" } as const;
+const KIND = { invoice: "Invoice", fees: "Fees", crew_pay: "Crew pay", subhire: "Sub-hire", repair: "Repair", cost: "Travel and stay" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
 
 export default function RentalsFlagsTab() {
@@ -119,7 +119,7 @@ export default function RentalsFlagsTab() {
       {show === "open" && feesDue.length > 0 && (
         <section className="space-y-2" aria-label="Fees not paid yet">
           <h2 className="text-sm font-semibold text-white">Crew job fees not paid yet <span className="font-normal" style={muted}>· {feesDue.length}</span></h2>
-          <p className="text-xs" style={muted}>Invoiced before the job. Press Mark paid when the money is in: the crew job and its booking show a warning until then.</p>
+          <p className="text-xs" style={muted}>Fees invoiced on their own, before the job or with expenses to follow. Press Mark paid when the money is in: the crew job and its booking show a warning until then.</p>
           <ul className="space-y-2">{feesDue.map(row)}</ul>
         </section>
       )}

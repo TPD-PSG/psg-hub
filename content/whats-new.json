@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-fees-expenses-later",
+  "shippedAt": "2026-12-18T19:10:00Z",
+  "area": "hub",
+  "link": "/finance?tab=rentals",
+  "title": "Crew jobs: invoice the fees now, expenses later",
+  "summary": "Any crew job can now have its fees invoiced on their own while the crew's expenses are still coming in: press Flag fees only (expenses later) on the job. Crew expenses already on the job are left out. When they're all in, Flag expenses and extras to invoice makes the second invoice, with the expenses sheet."
+ },
+ {
   "key": "bulk-number-drafts",
   "shippedAt": "2026-12-18T19:00:00Z",
   "area": "hub",

@@ -9,7 +9,7 @@ import { HIRE_INCLUDE } from "@/lib/rentalHires";
 import { hireTotals, invoiceDue, feesFirstOf } from "@/lib/rentals";
 import { draftInvoiceForFlag } from "@/lib/flagInvoices";
 
-export const FLAG_KINDS = { invoice: "Ready to invoice", fees: "Fees to invoice before the job", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay", cost: "Travel or stay ready to pay", tws_invoice: "TWS build to invoice" } as const;
+export const FLAG_KINDS = { invoice: "Ready to invoice", fees: "Crew job fees to invoice", crew_pay: "Crew ready to pay", subhire: "Sub-hire ready to pay", repair: "Repair ready to pay", cost: "Travel or stay ready to pay", tws_invoice: "TWS build to invoice" } as const;
 export type FlagKind = keyof typeof FLAG_KINDS;
 
 
@@ -33,22 +33,35 @@ export const payEach = (j: { payRate: number | null; payUnit: string; hours: num
 
 export type Draft = { key: string; entityId: number; kind: FlagKind; hireId: number | null; crewOfferId?: number; subHireId?: number; repairId?: number; costId?: number; party: string; description: string; netAmount: number; vatAmount: number; dueDate: Date | null; details: string | null };
 
+/** Crew expenses recharged onto a hire (its travel and stay charges that came from a claim), ex VAT. */
+async function crewExpenseCharges(hireId: number) {
+  const rows = await prisma.rentalHireCharge.findMany({ where: { hireId, cost: { crewExpense: { isNot: null } } }, select: { quantity: true, unitPrice: true } });
+  return r2(rows.reduce((a, c) => a + c.quantity * c.unitPrice, 0));
+}
+
 /** Work out the flag for something on a hire, or say why it can't be flagged yet. */
 export async function draftFlag(hireId: number, b: { kind?: unknown; offerId?: unknown; subHireId?: unknown; costId?: unknown }): Promise<{ draft: Draft } | { error: string; status?: number }> {
   const hire = await prisma.rentalHire.findUnique({ where: { id: hireId }, include: HIRE_INCLUDE });
   if (!hire) return { error: "Not found", status: 404 };
   const base = { entityId: hire.entityId, hireId: hire.id };
-  // A crew job's fees, invoiced before the job (12 Dec 2026): what the job comes to when it's confirmed
+  // A crew job's fees on their own (12 Dec 2026): before the job, for clients who pay first; or, any crew
+  // job, after it while the crew's expenses are still coming in (14 Dec 2026, Toby: "hold off expenses ...
+  // but still want to invoice for the fees"). Crew expenses already on the job are left out; they and
+  // anything added later go on the second invoice ("Flag expenses and extras to invoice").
   if (b.kind === "fees") {
-    if (hire.kind !== "crew") return { error: "Only crew jobs have their fees invoiced before the job" };
+    if (hire.kind !== "crew") return { error: "Only crew jobs have their fees invoiced on their own" };
     if (!["confirmed", "out", "returned"].includes(hire.status)) return { error: "Confirm the job before flagging its fees" };
     if (!hire.clientName) return { error: "Add the client's name first" };
+    if (hire.financeFlags.some(f => f.kind === "invoice")) return { error: "The job is already flagged to invoice in full. Ask Finance to take that off first.", status: 409 };
     const t = hireTotals({ ...hire, lines: hire.lines.map(l => ({ ...l, weightKg: l.product.weightKg })) });
-    if (t.net <= 0) return { error: "There's nothing to invoice: the job comes to £0" };
+    const exp = await crewExpenseCharges(hire.id);
+    const net = r2(t.net - exp), vat = r2((net * hire.vatRate) / 100);
+    if (net <= 0) return { error: "There's nothing to invoice: the job's fees come to £0" };
     const now = new Date(); now.setUTCHours(0, 0, 0, 0);
     const before = new Date(hire.outDate.getTime() - 86400000);
-    return { draft: { ...base, key: `fees:${hire.id}`, kind: "fees", party: hire.clientName, description: `Crew job ${hire.number}: ${hire.title} · fees, to be paid before the job`, netAmount: t.net, vatAmount: t.vat, dueDate: before < now ? now : before,
-      details: [`${hire.entity.name} · first day ${day(hire.outDate)}, last day ${day(hire.returnDate)}`, "The client pays before the job. Crew expenses and anything added later go on a second invoice after it.", hire.customerPo ? `Customer PO ${hire.customerPo}` : null, hire.clientEmail ? `Invoice to ${hire.clientEmail}` : null, hire.production ? `Production: ${hire.production.name}` : null].filter(Boolean).join("\n") } };
+    const ahead = before >= now && feesFirstOf(hire);
+    return { draft: { ...base, key: `fees:${hire.id}`, kind: "fees", party: hire.clientName, description: `Crew job ${hire.number}: ${hire.title} · fees${ahead ? ", to be paid before the job" : ", expenses to follow"}`, netAmount: net, vatAmount: vat, dueDate: ahead ? before : invoiceDue(hire.paymentTerms, now, now),
+      details: [`${hire.entity.name} · first day ${day(hire.outDate)}, last day ${day(hire.returnDate)}`, ahead ? "The client pays before the job. Crew expenses and anything added later go on a second invoice after it." : "The fees only. Crew expenses go on a second invoice once they're all in.", exp > 0.005 ? `Crew expenses already on the job (${gbpTxt(exp)}) are left for the second invoice.` : null, hire.customerPo ? `Customer PO ${hire.customerPo}` : null, hire.clientEmail ? `Invoice to ${hire.clientEmail}` : null, hire.production ? `Production: ${hire.production.name}` : null].filter(Boolean).join("\n") } };
   }
   if (b.kind === "invoice") {
     if (!["confirmed", "out", "returned"].includes(hire.status)) return { error: "Confirm the hire before flagging it to invoice" };

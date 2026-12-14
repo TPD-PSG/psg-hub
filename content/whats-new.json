@@ -1,5 +1,13 @@
 [
  {
+  "key": "home-alerts-strip",
+  "shippedAt": "2026-12-18T20:20:00Z",
+  "area": "hub",
+  "link": "/",
+  "title": "An alerts strip on Home",
+  "summary": "Home now opens with a short line of alerts when something needs a look: budget lines over on your shows, renewals overdue or due, and for admins, crew certs running out and imports that have stopped. Each one links to where it's sorted."
+ },
+ {
   "key": "advancing-checklist",
   "shippedAt": "2026-12-18T20:10:00Z",
   "area": "hub",

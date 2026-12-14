@@ -15,6 +15,7 @@ import { newHomeData, type CalEvent } from "@/lib/newHome";
 import NewHome from "./NewHome";
 import { homeShows } from "@/lib/myShows";
 import { renewalAlerts } from "@/lib/renewalAlerts";
+import { homeAlerts } from "@/lib/homeAlerts";
 
 const list = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
 
@@ -54,7 +55,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       newHomeData(viewer, { calEvents: list<CalEvent>(calEvents), entityOverview: entityOverview && Array.isArray(entityOverview.rows) ? entityOverview : null }),
       homeShows(viewer, list<CalEvent>(calEvents)).catch(() => null),
     ]);
-    return <NewHome viewer={viewer} data={data} shows={shows} />;
+    const alerts = await homeAlerts(viewer).catch(() => []);
+    return <NewHome viewer={viewer} data={data} shows={shows} alerts={alerts} />;
   }
   const [tasks, allTasks, productions, property, quickLinks, settings, opportunities, invoices, expenses, salesBrands, salesTasks, calEvents, entityOverview] = await Promise.all([
     serverApi(`/api/tasks?assigneeId=${viewer.id}`),
@@ -85,6 +87,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     // Home tidy-ups (14 Dec 2026): My week and My shows
     shows: await homeShows(viewer, list<CalEvent>(calEvents)).catch(() => null),
     renewals: staff ? await renewalAlerts(viewer).catch(() => []) : [],
+    alerts: staff ? await homeAlerts(viewer).catch(() => []) : [],
     spaces: await spacesFor({ id: viewer.id, role: viewer.role }).catch(() => []),
     // Sources a user's modules block (e.g. finance for a freelancer) come back null too; only treat
     // the always-available ones as a sign the server couldn't reach its own API

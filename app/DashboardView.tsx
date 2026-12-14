@@ -1,5 +1,7 @@
 "use client";
 
+import HomeAlertsStrip from "@/components/HomeAlertsStrip";
+import type { HomeAlert } from "@/lib/homeAlertsCore";
 import { useEffect, useState, useRef } from "react";
 import { ClassicMyWeek } from "@/components/MyWeekPanels";
 import type { HomeShows } from "@/lib/myShows";
@@ -246,6 +248,7 @@ export type Viewer = { id: number; name: string; role: string; permissions: stri
 export type DashboardData = {
   tasks: Task[]; allTasks: Task[]; productions: Production[]; maintenance: Maintenance[]; quickLinks: QuickLink[];
   shows?: HomeShows | null; // My week and My shows (14 Dec 2026)
+  alerts?: HomeAlert[]; // the alerts strip (14 Dec 2026)
   renewals?: { late: boolean; text: string }[]; // renewals and certificates expired or due in 30 days (14 Dec 2026)
   news: string | null; opportunities: Opportunity[]; invoices: Invoice[];
   expenses: { id: number; status: string; netAmount: number; vatAmount: number }[];
@@ -334,6 +337,7 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
 
   return (
     <div className="max-w-6xl space-y-0">
+      <HomeAlertsStrip alerts={initial.alerts ?? []} />
 
       {/* News banner */}
       {news && !newsDismissed && (

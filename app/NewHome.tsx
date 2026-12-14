@@ -4,6 +4,8 @@
 // what's happening now, and where do I go next. Full width. The panels follow the person's Home
 // role (director, PM, office; set by admins in Users), never a switch on the page.
 // Built only from the shared components (components/nl). No cash or bank figures for any role.
+import HomeAlertsStrip from "@/components/HomeAlertsStrip";
+import type { HomeAlert } from "@/lib/homeAlertsCore";
 import ApprovalsWaiting from "@/components/ApprovalsWaiting";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -23,7 +25,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday
 const k = (n: number) => (n >= 1e6 ? `£${(n / 1e6).toFixed(1)}m` : n >= 1e3 ? `£${Math.round(n / 1e3)}k` : `£${Math.round(n)}`);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export default function NewHome({ viewer, data, shows }: { viewer: { name: string; role: string; permissions: string | null }; data: HomeData; shows?: HomeShows | null }) {
+export default function NewHome({ viewer, data, shows, alerts = [] }: { viewer: { name: string; role: string; permissions: string | null }; data: HomeData; shows?: HomeShows | null; alerts?: HomeAlert[] }) {
   const groups = useMemo(() => navFor({ role: viewer.role, permissions: viewer.permissions }), [viewer.role, viewer.permissions]);
   const pages = useMemo(() => navPages(groups, searchExtras({ role: viewer.role, permissions: viewer.permissions })), [groups, viewer.role, viewer.permissions]);
   const [pins, setPins] = useState(data.pins);
@@ -75,6 +77,7 @@ export default function NewHome({ viewer, data, shows }: { viewer: { name: strin
         <div className="w-full sm:w-80"><SearchField placeholder="Search the Hub" onFocus={openSearch} /></div>
       </div>
 
+      {alerts.length > 0 && <div className="nl-o-1"><HomeAlertsStrip alerts={alerts} look="new" /></div>}
       {/* 2. Needs you (hidden completely when nothing needs the person and nothing's hidden) */}
       <div className="nl-o-1"><NeedsYou items={needs.slice(0, 8).map(n => ({ href: n.href, text: n.text, when: n.when }))} onHide={i => takeOff(i, false)} onDelete={i => takeOff(i, true)} hidden={hiddenNeeds} onShowHidden={() => showHidden()} deleted={deletedNeeds} onBringBack={() => showHidden(true)} /></div>
 

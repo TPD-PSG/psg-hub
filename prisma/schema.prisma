@@ -8874,6 +8874,11 @@ model TvScreen {
   dayEnd         String    @default("19:00")
   showMoney      Boolean   @default(false) // office screen only
   managerIds     String    @default("[]")
+  // Stage 4: a message typed for this screen by an admin or one of its people, until a set time (none = until removed)
+  announcement      String?
+  announcementUntil DateTime?
+  announcementBy    String?
+  announcementAt    DateTime?
   lastSeenAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

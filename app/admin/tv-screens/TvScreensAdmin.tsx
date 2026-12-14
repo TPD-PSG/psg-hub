@@ -160,7 +160,7 @@ export default function TvScreensAdmin() {
               style={{ borderColor: on ? "var(--psg-accent, #4f7cff)" : "rgba(255,255,255,0.2)", backgroundColor: on ? "rgba(79,124,255,0.2)" : "transparent", color: on ? "#fff" : "var(--psg-muted)" }}>{p.name}</button>;
           })}
         </div>
-        <p className="text-xs mt-1" style={muted}>They&apos;ll be able to type announcements and change the pages once Announcements is built.</p>
+        <p className="text-xs mt-1" style={muted}>They can put up announcements and change the pages in My TV screens.</p>
       </div>
 
       <div className="flex gap-2 mt-4">
@@ -176,7 +176,10 @@ export default function TvScreensAdmin() {
       <p className="text-sm mb-4" style={muted}>Wall screens at PSG London, PSG Stoke, The Workshop Stoke, the yard and Unit 2. Set one up, then open its link in the TV&apos;s web browser and leave it there. The link is the screen&apos;s key, so don&apos;t share it; give the screen a new link if it gets out.</p>
 
       {error && <p className="text-sm mb-3" style={{ color: "#f28b82" }}>{error}</p>}
-      {editing === null && <button type="button" onClick={() => start()} className={`${btn} mb-4`} style={btnStyle}>+ Set up a screen</button>}
+      {editing === null && <div className="flex gap-2 mb-4">
+        <button type="button" onClick={() => start()} className={btn} style={btnStyle}>+ Set up a screen</button>
+        <a href="/tv-screens" className={btn} style={btnStyle}>Announcements: My TV screens</a>
+      </div>}
       {editing === "new" && <div className="mb-4">{form}</div>}
 
       {loading ? <p className="text-sm" style={muted}>Loading…</p> : screens.length === 0 && editing === null ? (

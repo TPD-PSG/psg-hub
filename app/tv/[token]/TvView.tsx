@@ -110,6 +110,10 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
         {page === "crew" && <Crew data={feed.data.crew} />}
         {page === "builds" && <Builds data={feed.data.builds} />}
         {page === "yard" && <Yard data={feed.data.yard} />}
+        {page === "announcements" && <Announcement data={feed.data.announcement} />}
+        {page === "hs" && <Hs data={feed.data.hs} />}
+        {page === "whatsnew" && <WhatsNew data={feed.data.whatsnew} />}
+        {page === "needs" && <Needs data={feed.data.needs} />}
       </main>
 
       {/* Bottom strip: which page of how many, when it last updated, any lost connection */}
@@ -310,4 +314,103 @@ function Yard({ data }: { data: ScreenFeed["data"]["yard"] }) {
   ) : null;
   const n = data.days[0].lines.length;
   return <Week days={data.days} summary={n ? `${n} going in or out` : ""} nothing="Nothing going in or out today" top={top} />;
+}
+
+function Announcement({ data }: { data: ScreenFeed["data"]["announcement"] }) {
+  if (!data) return <Empty text="No announcement" />;
+  const len = data.text.length;
+  const size = len < 60 ? "8vh" : len < 140 ? "6vh" : "4.6vh";
+  const when = data.at ? new Date(data.at).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "0 6vw", gap: "4vh" }}>
+      <div style={{ fontSize: "2.6vh", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.2em", color: "#fbbf24" }}>Announcement</div>
+      <div style={{ fontSize: size, fontWeight: 700, lineHeight: 1.25, overflowWrap: "anywhere" }}>{data.text}</div>
+      {(data.by || when) && <div style={{ fontSize: "2.6vh", ...quiet }}>{[data.by, when].filter(Boolean).join(" · ")}</div>}
+    </div>
+  );
+}
+
+const ddmmm = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+
+function Hs({ data }: { data: ScreenFeed["data"]["hs"] }) {
+  if (!data) return <Empty text="H&S didn't load. Trying again shortly." />;
+  const days = data.daysSinceAccident;
+  const good = days === null || days >= 30;
+  return (
+    <div style={{ height: "100%", display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: "2vw" }}>
+      <section style={{ ...panel, alignItems: "center", justifyContent: "center", textAlign: "center", gap: "1.5vh", background: good ? "rgba(74,222,128,0.1)" : "rgba(251,191,36,0.1)", borderColor: good ? "rgba(74,222,128,0.4)" : "rgba(251,191,36,0.4)" }}>
+        {days === null ? (
+          <div style={{ fontSize: "5vh", fontWeight: 800 }}>No accidents on record</div>
+        ) : (
+          <>
+            <div style={{ fontSize: "22vh", fontWeight: 800, lineHeight: 1, color: good ? "#4ade80" : "#fbbf24", fontVariantNumeric: "tabular-nums" }}>{days}</div>
+            <div style={{ fontSize: "4vh", fontWeight: 700 }}>{days === 1 ? "day" : "days"} since the last accident</div>
+          </>
+        )}
+        <div style={{ fontSize: "2.4vh", marginTop: "2vh", ...quiet }}>See something unsafe? Report it in the Hub or scan the incident QR code.</div>
+      </section>
+      <section style={{ display: "flex", flexDirection: "column", gap: "2vh", minHeight: 0 }}>
+        <div style={{ display: "flex", gap: "1vw" }}>
+          {[
+            { n: data.open.length, label: data.open.length === 1 ? "open incident" : "open incidents", bad: data.open.length > 0 },
+            { n: data.actionsOverdue, label: data.actionsOverdue === 1 ? "action overdue" : "actions overdue", bad: data.actionsOverdue > 0 },
+            { n: data.checks.filter(c => c.overdue).length, label: "checks overdue", bad: data.checks.some(c => c.overdue) },
+          ].map(t => (
+            <div key={t.label} style={{ ...panel, flex: 1, padding: "1.6vh 1.2vw" }}>
+              <div style={{ fontSize: "5vh", fontWeight: 800, color: t.bad ? "#f87171" : "#4ade80" }}>{t.n}</div>
+              <div style={{ fontSize: "2vh", ...quiet }}>{t.label}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ ...panel, flex: 1 }}>
+          <h2 style={{ fontSize: "3vh", fontWeight: 800, margin: "0 0 1vh" }}>Checks due this week</h2>
+          {data.checks.length === 0 ? <div style={{ fontSize: "2.4vh", ...quiet }}>None due</div> : (
+            <Capped items={data.checks} max={7} size="1.8vh" render={(c, i) => (
+              <div key={i} style={{ display: "flex", gap: "1vw", alignItems: "baseline", padding: "0.8vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize: "2.4vh", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}{c.place && <span style={{ fontWeight: 400, ...quiet }}> · {c.place}</span>}</span>
+                <span style={{ fontSize: "2.2vh", fontWeight: 700, color: c.overdue || c.failed ? "#f87171" : "rgba(255,255,255,0.8)" }}>{c.failed ? "Failed · " : c.overdue ? "Overdue · " : ""}{ddmmm(c.due)}</span>
+              </div>
+            )} />
+          )}
+          {data.open.length > 0 && <>
+            <h2 style={{ fontSize: "3vh", fontWeight: 800, margin: "2vh 0 1vh" }}>Open incidents</h2>
+            <Capped items={data.open} max={4} size="1.8vh" render={(o, i) => (
+              <div key={i} style={{ fontSize: "2.2vh", padding: "0.5vh 0" }}>{o.kind}<span style={quiet}> · {ddmmm(o.when)}{o.where ? ` · ${o.where}` : ""}{o.investigating ? " · being looked into" : ""}</span></div>
+            )} />
+          </>}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function WhatsNew({ data }: { data: ScreenFeed["data"]["whatsnew"] }) {
+  if (!data?.length) return <Empty text="Nothing new in the Hub lately" />;
+  return (
+    <div style={{ height: "100%", display: "grid", gridTemplateColumns: data.length > 1 ? "1fr 1fr" : "1fr", gridAutoRows: "minmax(0, 1fr)", gap: "2vh 2vw" }}>
+      {data.map((n, i) => (
+        <section key={i} style={panel}>
+          <div style={{ fontSize: "1.9vh", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", ...quiet }}>New in the Hub · {ddmmm(n.when)}</div>
+          <div style={{ fontSize: "3.4vh", fontWeight: 800, margin: "0.8vh 0 1.2vh" }}>{n.title}</div>
+          <div style={{ fontSize: "2.3vh", lineHeight: 1.4, color: "rgba(255,255,255,0.82)", overflow: "hidden" }}>{n.summary}</div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Needs({ data }: { data: ScreenFeed["data"]["needs"] }) {
+  if (!data?.length) return <Empty text="Nothing needs anyone right now" />;
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", gap: "1.2vh" }}>
+      <div style={{ fontSize: "3vh", marginBottom: "0.8vh", ...quiet }}><strong style={{ color: "#fff", fontSize: "4.4vh" }}>{data.length}</strong> {data.length === 1 ? "thing needs" : "things need"} the team</div>
+      <Capped items={data} max={8} size="2vh" render={(n, i) => (
+        <div key={i} style={{ ...panel, flexDirection: "row", alignItems: "center", gap: "1.4vw", padding: "1.4vh 1.4vw", borderColor: n.late ? "rgba(248,113,113,0.7)" : "rgba(255,255,255,0.1)", background: n.late ? "rgba(248,113,113,0.12)" : panel.background }}>
+          <span style={{ width: "1.4vh", height: "1.4vh", borderRadius: 999, background: n.late ? "#f87171" : "#fbbf24", flexShrink: 0 }} />
+          <span style={{ flex: 1, minWidth: 0, fontSize: "2.8vh", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{n.text}</span>
+          {n.sub && <span style={{ fontSize: "2.3vh", color: n.late ? "#f87171" : "rgba(255,255,255,0.75)", whiteSpace: "nowrap" }}>{n.sub}</span>}
+        </div>
+      )} />
+    </div>
+  );
 }

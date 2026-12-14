@@ -1,5 +1,14 @@
 [
  {
+  "key": "tv-screens-notices",
+  "shippedAt": "2026-12-18T15:30:00Z",
+  "area": "admin",
+  "access": "staff",
+  "link": "/tv-screens",
+  "title": "TV screens: announcements, H&S, What's new and Needs you",
+  "summary": "Four more pages for TV screens. Announcements: in My TV screens (under Calendar and schedule, or from Admin › TV screens), admins and the people named on a screen can put up a message, such as \"Fire drill at 2pm\", for the rest of today, 3 days, a week or until they take it down. They can also change which pages that screen shows. H&S notices shows days since the last accident, open incidents (the kind, place and date only, never who or what happened), overdue H&S actions and site checks due. What's new shows the latest Hub notes for everyone. Needs you shows team-wide items: insurances and accreditations running out, and crew bookings this week with places still to fill. Pages with nothing to show are skipped."
+ },
+ {
   "key": "tv-screens-builds-yard",
   "shippedAt": "2026-12-18T15:20:00Z",
   "area": "admin",

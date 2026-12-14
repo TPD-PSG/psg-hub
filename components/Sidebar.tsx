@@ -47,6 +47,10 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
     title: "Resource planning",
     items: [{ label: "Resource planner", href: "/planner" }, { label: "Holidays and leave", href: "/leave" }],
   },
+  "/tv-screens": {
+    title: "TV screens",
+    items: [{ label: "My TV screens", href: "/tv-screens" }],
+  },
   "/leave": {
     title: "Resource planning",
     items: [{ label: "Resource planner", href: "/planner" }, { label: "Holidays and leave", href: "/leave" }],
@@ -247,6 +251,7 @@ const EVENT_TYPE_FILTERS = [
   { key: "task", label: "Tasks", color: "#6b7280" },
   { key: "crew", label: "Crew booked", color: "#f472b6" },
   { key: "meeting", label: "Meetings", color: "#22c55e" },
+  { key: "leave", label: "Holidays & leave", color: "#94a3b8" },
 ];
 
 // ── Main sidebar inner ────────────────────────────────────────────────────────

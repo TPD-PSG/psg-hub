@@ -21,10 +21,10 @@ export const TV_PAGES = [
   { key: "crew", label: "Crew & staff out", note: "Who's on which job today, who's on leave", ready: true },
   { key: "builds", label: "TWS builds", note: "Builds by stage, due dates, late ones in red", ready: true },
   { key: "yard", label: "Yard & storage", note: "Vans and deliveries, storage bookings in and out", ready: true },
-  { key: "hs", label: "H&S notices", note: "Open incidents and actions, checks due", ready: false },
-  { key: "announcements", label: "Announcements", note: "A message typed for this screen", ready: false },
-  { key: "whatsnew", label: "What's new", note: "The latest Hub release notes", ready: false },
-  { key: "needs", label: "Needs you", note: "Team-wide items only, never anyone's own", ready: false },
+  { key: "hs", label: "H&S notices", note: "Open incidents and actions, checks due", ready: true },
+  { key: "announcements", label: "Announcements", note: "A message typed for this screen", ready: true },
+  { key: "whatsnew", label: "What's new", note: "The latest Hub release notes", ready: true },
+  { key: "needs", label: "Needs you", note: "Team-wide items only, never anyone's own", ready: true },
   { key: "money", label: "Money", note: "PSG London and PSG Stoke office screens only, if ticked", ready: false, officeOnly: true },
 ] as const;
 export type TvPageKey = (typeof TV_PAGES)[number]["key"];
@@ -196,3 +196,45 @@ export function storageSites(place: string): { yard: boolean; unit2: boolean } {
   if (place === "unit2") return { yard: false, unit2: true };
   return { yard: true, unit2: true };
 }
+
+// ── Stage 4 (14 Dec 2026): Announcements, H&S notices, What's new, Needs you ───────────────────────
+
+export const ANNOUNCE_MAX = 280;
+/** How long an announcement stays up. */
+export const ANNOUNCE_FOR = [
+  { key: "today", label: "Until the end of today" },
+  { key: "3days", label: "For 3 days" },
+  { key: "week", label: "For a week" },
+  { key: "removed", label: "Until I take it down" },
+] as const;
+
+/** When an announcement typed now for this long comes down (London end of day), or null for never. */
+export function announceUntil(forKey: unknown, now: Date): Date | null | undefined {
+  const days = forKey === "today" ? 0 : forKey === "3days" ? 2 : forKey === "week" ? 6 : forKey === "removed" ? null : undefined;
+  if (days === undefined) return undefined;
+  if (days === null) return null;
+  const end = weekFrom(now)[days];
+  // 23:59 London that day: UTC midnight of the next day, less the London offset, near enough (an hour either side)
+  const utc = Date.parse(`${end}T23:59:00Z`);
+  const offset = new Date(utc).toLocaleString("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }) === "00" ? 3600e3 : 0;
+  return new Date(utc - offset);
+}
+
+/** Is the screen's announcement up right now? */
+export const announcementOn = (s: { announcement: string | null; announcementUntil: Date | null }, now: Date) =>
+  !!s.announcement?.trim() && (!s.announcementUntil || s.announcementUntil.getTime() > now.getTime());
+
+/** Days since a date (whole days, London), or null. */
+export function daysSince(d: Date | null, now: Date): number | null {
+  if (!d) return null;
+  return Math.max(0, Math.round((Date.parse(`${londonDay(now)}T12:00:00Z`) - Date.parse(`${londonDay(d)}T12:00:00Z`)) / 86400e3));
+}
+
+/** A check's next due date: the latest record's, else when it was first due. */
+export function checkDue(firstDue: Date, records: { doneAt: Date; nextDue: Date }[]): Date {
+  const last = [...records].sort((a, b) => b.doneAt.getTime() - a.doneAt.getTime())[0];
+  return last ? last.nextDue : firstDue;
+}
+
+/** Release notes a wall may show: published, for everyone or all staff (no admin or finance notes). */
+export const wallNote = (n: { published: boolean; access: string }) => n.published && (n.access === "everyone" || n.access === "staff");

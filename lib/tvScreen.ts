@@ -4,8 +4,8 @@ import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
-import { todayPage, crewPage, buildsPage, yardPage } from "@/lib/tvScreenPages";
-import { idList, isNight, moneyAllowed, pageList, placeLabel, TV_PAGES } from "@/lib/tvScreenCore";
+import { todayPage, crewPage, buildsPage, yardPage, hsPage, whatsNewPage, needsPage } from "@/lib/tvScreenPages";
+import { announcementOn, idList, isNight, moneyAllowed, pageList, placeLabel, TV_PAGES } from "@/lib/tvScreenCore";
 export * from "@/lib/tvScreenCore";
 
 export const newScreenToken = () => "tv_" + randomBytes(24).toString("base64url");
@@ -26,7 +26,18 @@ export function adminScreen(s: Row) {
     pages: pageList(s.pages), secondsPerPage: s.secondsPerPage, dayStart: s.dayStart, dayEnd: s.dayEnd,
     showMoney: moneyAllowed(s.place, s.showMoney), managerIds: idList(s.managerIds),
     lastSeenAt: s.lastSeenAt?.toISOString() ?? null, createdAt: s.createdAt.toISOString(),
+    announcement: s.announcement, announcementUntil: s.announcementUntil?.toISOString() ?? null, announcementBy: s.announcementBy,
+    announcementOn: announcementOn(s, new Date()),
   };
+}
+
+/** Admins, or staff named on a screen (stage 4): who may type its announcement and change its pages. */
+export async function screenPerson() {
+  const u = (await auth())?.user as { id?: string; role?: string; name?: string | null; email?: string | null } | undefined;
+  if (!u?.id) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  if (u.role !== "admin" && u.role !== "member") return { error: NextResponse.json({ error: "Only PSG staff look after TV screens" }, { status: 403 }) };
+  const id = Number(u.id);
+  return { id, admin: u.role === "admin", name: (u.name || u.email || "Someone").slice(0, 80), mayRun: (s: { managerIds: string }) => u.role === "admin" || idList(s.managerIds).includes(id) };
 }
 
 /** What the TV itself gets: its settings, look and (later stages) each page's data. Null if the link is wrong or switched off. */
@@ -49,10 +60,18 @@ export async function screenFeed(token: string, now = new Date()) {
     pages.includes("builds") ? buildsPage(now).catch(e => { console.error("[tv] builds", e); return null; }) : null,
     pages.includes("yard") ? yardPage(now, s.place).catch(e => { console.error("[tv] yard", e); return null; }) : null,
   ]);
+  const [hs, whatsnew, needs] = await Promise.all([
+    pages.includes("hs") ? hsPage(now, company ? s.entityId : null).catch(e => { console.error("[tv] hs", e); return null; }) : null,
+    pages.includes("whatsnew") ? whatsNewPage(now).catch(e => { console.error("[tv] whatsnew", e); return null; }) : null,
+    pages.includes("needs") ? needsPage(now).catch(e => { console.error("[tv] needs", e); return null; }) : null,
+  ]);
+  const announcement = announcementOn(s, now) ? { text: s.announcement!.trim(), by: s.announcementBy, at: s.announcementAt?.toISOString() ?? null } : null;
   // A day with no crew jobs on skips the Crew & staff out page (Toby, 14 Dec 2026)
-  const shown = pages.filter(k => !(k === "crew" && crew && crew.jobs.length === 0));
+  // …and pages with nothing to say are skipped too: no announcement up, no new notes, nothing needing anyone
+  const shown = pages.filter(k => !(k === "crew" && crew && crew.jobs.length === 0) && !(k === "announcements" && !announcement)
+    && !(k === "whatsnew" && whatsnew && whatsnew.length === 0) && !(k === "needs" && needs && needs.length === 0));
   return {
-    data: { today, crew, builds, yard },
+    data: { today, crew, builds, yard, hs, whatsnew, needs, announcement },
     name: s.name,
     place: placeLabel(s.place),
     secondsPerPage: s.secondsPerPage,

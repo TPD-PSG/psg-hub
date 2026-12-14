@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { isNight, pageList, screenFields, hm, buildWeek, buildCrew, weekFrom, isOffice, sortBuilds, dueState, storageSites } from "../lib/tvScreenCore.ts";
+import { isNight, pageList, screenFields, hm, buildWeek, buildCrew, weekFrom, isOffice, sortBuilds, dueState, storageSites, announceUntil, announcementOn, daysSince, checkDue, wallNote } from "../lib/tvScreenCore.ts";
 
 // TV screens (14 Dec 2026): stage 1, screens in Admin and the screen's own link
 export default () => run("tv-screens", async ({ db, users, login, anon, results }) => {
@@ -32,6 +32,14 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
   const sorted = sortBuilds([{ number: "B", due: "2026-12-20", late: false }, { number: "C", due: null, late: false }, { number: "A", due: "2026-12-01", late: true }, { number: "D", due: "2026-12-16", late: false }]);
   ok(sorted.map(b => b.number).join("") === "ADBC", "builds: late first, then by due date, undated last");
   ok(storageSites("yard").unit2 === false && storageSites("unit2").yard === false && storageSites("office").yard && storageSites("office").unit2, "the yard screen shows the yard, Unit 2 shows Unit 2, others show both");
+
+  // Stage 4: announcements, H&S, What's new
+  const winter = at("2026-12-14T10:00:00Z"), summer = at("2026-07-14T10:00:00Z");
+  ok(announceUntil("today", winter).toISOString() === "2026-12-14T23:59:00.000Z" && announceUntil("today", summer).toISOString() === "2026-07-14T22:59:00.000Z" && announceUntil("week", winter).toISOString().startsWith("2026-12-20") && announceUntil("removed", winter) === null && announceUntil("nonsense", winter) === undefined, "announcements come down at the end of the London day asked for, or never");
+  ok(announcementOn({ announcement: "Hi", announcementUntil: null }, winter) && !announcementOn({ announcement: "Hi", announcementUntil: at("2026-12-14T09:00:00Z") }, winter) && !announcementOn({ announcement: "  ", announcementUntil: null }, winter), "an announcement is up until its time, and a blank one never is");
+  ok(daysSince(at("2026-12-11T23:30:00Z"), winter) === 3 && daysSince(null, winter) === null, "days since the last accident, London days");
+  ok(checkDue(at("2026-01-01T00:00:00Z"), [{ doneAt: at("2026-11-01T00:00:00Z"), nextDue: at("2026-12-01T00:00:00Z") }, { doneAt: at("2026-10-01T00:00:00Z"), nextDue: at("2026-11-01T00:00:00Z") }]).toISOString().startsWith("2026-12-01"), "a check is next due from its latest record");
+  ok(wallNote({ published: true, access: "everyone" }) && wallNote({ published: true, access: "staff" }) && !wallNote({ published: true, access: "admin" }) && !wallNote({ published: true, access: "module:finance" }) && !wallNote({ published: false, access: "everyone" }), "only notes for everyone or all staff reach a wall");
 
   // ── The Hub ─────────────────────────────────────────────────────────────────────
   let id = null;
@@ -90,6 +98,41 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
     } finally {
       await db.production.deleteMany({ where: { id: { in: [open.id, secret.id] } } });
       await db.crew.delete({ where: { id: crewMan.id } }).catch(() => null);
+    }
+    // Stage 4: the people who look after a screen, its announcement, and the H&S, What's new and Needs you pages
+    await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ managerIds: [member.id], pages: ["hs", "whatsnew", "needs"] }) });
+    let mine = await (await m("/api/tv-screens")).json();
+    ok(mine.screens?.some(x => x.id === id && x.token === null), "someone named on a screen sees it in My TV screens, without its secret link");
+    const cl = await login(users[1].email);
+    ok((await cl(`/api/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ announcement: "x", for: "today" }) })).status === 403, "a client login can't touch a screen");
+    ok((await m(`/api/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ announcement: "x".repeat(400), for: "today" }) })).status === 400, "an announcement too long to read across a room is turned back");
+    r = await m(`/api/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ announcement: "ZZ Fire drill at 2pm", for: "today", place: "yard", showMoney: true }) });
+    const after = (await r.json()).screen;
+    ok(r.ok && after?.announcementOn && after.pages[0] === "announcements" && after.place === "psg_stoke", "they put up an announcement (its page added first); where the screen is stays an admin's");
+    let f5 = await (await anon(`/api/tv/${fresh}`)).json();
+    ok(f5.pages[0] === "announcements" && f5.data.announcement?.text === "ZZ Fire drill at 2pm" && f5.data.announcement.by, "the screen shows the announcement and who put it up");
+    await m(`/api/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ clear: true }) });
+    f5 = await (await anon(`/api/tv/${fresh}`)).json();
+    ok(!f5.pages.includes("announcements") && f5.data.announcement === null, "taken down, the Announcements page is skipped");
+    // H&S, What's new and Needs you, with things that must never reach a wall
+    const soon5 = new Date(Date.now() + 5 * 86400e3);
+    const inc = await db.incident.create({ data: { number: 90000 + Math.floor(Math.random() * 9999), year: 2099, kind: "accident", occurredAt: new Date(Date.now() - 2 * 86400e3), description: "ZZ TV secret description", injuredName: "ZZ TV Injured Person", reporterName: "ZZ TV Reporter", location: "Workshop floor" } });
+    const comp = await db.complianceItem.create({ data: { category: "insurance", name: "ZZ TV Public liability", cover: "£10m ZZ cover", expiresAt: soon5 } });
+    const notes = await Promise.all([
+      db.releaseNote.create({ data: { key: `zz-tv-${Date.now()}-a`, title: "ZZ TV note for all", summary: "For everyone", area: "hub", access: "everyone", shippedAt: new Date(Date.now() - 60e3) } }),
+      db.releaseNote.create({ data: { key: `zz-tv-${Date.now()}-b`, title: "ZZ TV admin-only note", summary: "Admins", area: "admin", access: "admin", shippedAt: new Date(Date.now() - 60e3) } }),
+    ]);
+    try {
+      const f6 = await (await anon(`/api/tv/${fresh}`)).json();
+      const t6 = JSON.stringify(f6);
+      ok(f6.data.hs && f6.data.hs.daysSinceAccident <= 2 && f6.data.hs.open.some(o => o.kind === "Accident" && o.where === "Workshop floor"), "H&S: days since the last accident and open incidents, by kind and place");
+      ok(!t6.includes("ZZ TV Injured Person") && !t6.includes("ZZ TV secret description") && !t6.includes("ZZ TV Reporter"), "…never who was hurt, what happened or who reported it");
+      ok(f6.data.needs.some(n => n.text.startsWith("ZZ TV Public liability") && /Runs out/.test(n.sub)) && !t6.includes("£10m ZZ cover"), "Needs you: an insurance running out, without its cover amount");
+      ok(f6.data.whatsnew.some(n => n.title === "ZZ TV note for all") && !t6.includes("ZZ TV admin-only note"), "What's new: notes for everyone, never admin-only ones");
+    } finally {
+      await db.incident.delete({ where: { id: inc.id } }).catch(() => null);
+      await db.complianceItem.delete({ where: { id: comp.id } }).catch(() => null);
+      await db.releaseNote.deleteMany({ where: { id: { in: notes.map(n => n.id) } } });
     }
     ok((await a(`/api/admin/tv-screens/${id}`, { method: "DELETE" })).ok && !(await db.tvScreen.findUnique({ where: { id } })), "a screen can be deleted");
     id = null;

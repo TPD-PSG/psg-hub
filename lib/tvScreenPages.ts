@@ -3,9 +3,11 @@
 // no notes, and leave only as "off" (never its kind).
 import { prisma } from "@/lib/prisma";
 import { crewItems, staffItems } from "@/lib/plannerServer";
-import { buildCrew, buildWeek, dueState, londonDay, sortBuilds, storageSites, weekFrom, type TvBuild, type TvDate } from "@/lib/tvScreenCore";
+import { buildCrew, buildWeek, checkDue, daysSince, dueState, wallNote, londonDay, sortBuilds, storageSites, weekFrom, type TvBuild, type TvDate } from "@/lib/tvScreenCore";
 import { BUILD_STAGES, buildStageLabel, headline, normStage } from "@/lib/buildStages";
 import { KINDS } from "@/lib/storageCore";
+import { readPlan } from "@/lib/crewPlanCore";
+import { places, readIds } from "@/lib/crewPickCore";
 
 const KEY_DATE_LABELS: Record<string, string> = {
   design_presentation: "Design presentation", pre_production: "Pre-production", first_rehearsal: "First rehearsal",
@@ -159,4 +161,72 @@ export async function yardPage(now: Date, place: string) {
   for (const h of hiresBack) add(h.returnDate, "Hire back", "load_in", `${h.number} ${h.title}`, null);
   const days = buildWeek(dates, week);
   return { days, yard: sites.yard ? count("yard") : null, unit2: sites.unit2 ? count("unit2") : null };
+}
+
+// ── Stage 4 (14 Dec 2026) ───────────────────────────────────────────────────────────────────────────
+
+const INCIDENT_KIND: Record<string, string> = { accident: "Accident", near_miss: "Near miss", dangerous_occurrence: "Dangerous occurrence", ill_health: "Ill health", property_damage: "Property damage" };
+
+/**
+ * H&S notices: days since the last accident, open incidents (kind, place and date only: never who or what
+ * happened), overdue H&S actions, and site checks overdue or due this week. A screen in a company's look
+ * counts that company's incidents; others count the whole group.
+ */
+export async function hsPage(now: Date, entityId: number | null) {
+  const week = weekFrom(now);
+  const scope = entityId ? { entityId } : {};
+  const [lastAccident, open, incidentActions, checks] = await Promise.all([
+    prisma.incident.findFirst({ where: { ...scope, kind: "accident" }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } }),
+    prisma.incident.findMany({ where: { ...scope, status: { in: ["open", "investigating"] } }, orderBy: { occurredAt: "desc" }, select: { kind: true, occurredAt: true, location: true, venueName: true, status: true }, take: 50 }),
+    prisma.incidentAction.count({ where: { doneAt: null, dueDate: { lt: at(week[0]) }, incident: scope } }),
+    prisma.hsCheck.findMany({ where: { archived: false }, select: { name: true, place: true, firstDue: true, records: { orderBy: { doneAt: "desc" }, take: 1, select: { doneAt: true, nextDue: true, passed: true, actionText: true, actionDoneAt: true, actionDue: true } } } }),
+  ]);
+  const checkActions = checks.filter(c => { const r = c.records[0]; return r && !r.passed && r.actionText && !r.actionDoneAt && r.actionDue && r.actionDue < at(week[0]); }).length;
+  const due = checks.map(c => ({ name: c.name, place: c.place, due: londonDay(checkDue(c.firstDue, c.records)), failed: !!c.records[0] && !c.records[0].passed && !c.records[0].actionDoneAt }))
+    .filter(c => c.due <= week[6]).sort((a, b) => a.due.localeCompare(b.due));
+  return {
+    daysSinceAccident: daysSince(lastAccident?.occurredAt ?? null, now),
+    open: open.map(i => ({ kind: INCIDENT_KIND[i.kind] ?? i.kind, when: londonDay(i.occurredAt), where: i.venueName || i.location || null, investigating: i.status === "investigating" })),
+    actionsOverdue: incidentActions + checkActions,
+    checks: due.map(c => ({ ...c, overdue: c.due < week[0] })),
+  };
+}
+
+/** What's new: the latest notes everyone may see, from the last three weeks. */
+export async function whatsNewPage(now: Date) {
+  const notes = await prisma.releaseNote.findMany({ where: { published: true, shippedAt: { gte: new Date(now.getTime() - 21 * 86400e3), lte: now } }, orderBy: { shippedAt: "desc" }, select: { title: true, summary: true, shippedAt: true, access: true, published: true }, take: 30 });
+  return notes.filter(wallNote).slice(0, 4).map(n => ({ title: n.title, summary: n.summary.length > 260 ? `${n.summary.slice(0, 257).replace(/\s+\S*$/, "")}…` : n.summary, when: londonDay(n.shippedAt) }));
+}
+
+/** "today", "tomorrow", else "Wed 16 Dec". */
+const shortDay = (day: string, week: string[]) => (day === week[0] ? "today" : day === week[1] ? "tomorrow" : new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }));
+
+/** Needs you, team-wide: company insurances and the like running out, and crew bookings this week with places to fill. */
+export async function needsPage(now: Date) {
+  const week = weekFrom(now);
+  const soon = new Date(now.getTime() + 30 * 86400e3);
+  const [renewals, plans] = await Promise.all([
+    prisma.complianceItem.findMany({ where: { archived: false, OR: [{ expiresAt: { lte: soon } }, { reviewAt: { lte: soon } }] }, select: { name: true, category: true, expiresAt: true, reviewAt: true, entity: { select: { shortName: true, name: true } } }, take: 30 }),
+    prisma.crewPlan.findMany({ where: { isTemplate: false, status: { in: ["pencil", "confirmed"] } }, select: { name: true, content: true, production: { select: { announcementStatus: true } }, picks: { select: { id: true, roleId: true, dayIds: true, status: true } } }, take: 300, orderBy: { updatedAt: "desc" } }),
+  ]);
+  const items: { text: string; sub: string | null; late: boolean; sort: string }[] = [];
+  for (const r of renewals) {
+    const d = r.expiresAt && (!r.reviewAt || r.expiresAt <= r.reviewAt) ? r.expiresAt : r.reviewAt;
+    if (!d) continue;
+    const day = londonDay(d), late = day < week[0];
+    const kind = r.expiresAt === d ? (late ? "Ran out" : "Runs out") : (late ? "Review was due" : "Review due");
+    items.push({ text: `${r.name}${r.entity ? ` (${r.entity.shortName || r.entity.name})` : ""}`, sub: `${kind} ${shortDay(day, week)}`, late, sort: day });
+  }
+  for (const p of plans) {
+    const content = readPlan(p.content);
+    const picks = p.picks.map(k => ({ ...k, dayIds: readIds(k.dayIds) }));
+    const dayDate = new Map(content.days.map(d => [d.id, d.date]));
+    const gaps = places(content, picks).filter(x => x.open > 0 && (dayDate.get(x.dayId) ?? "") >= week[0] && (dayDate.get(x.dayId) ?? "") <= week[6]);
+    if (!gaps.length) continue;
+    const open = gaps.reduce((n, g) => n + g.open, 0);
+    const first = gaps.map(g => dayDate.get(g.dayId)!).sort()[0];
+    const name = p.production?.announcementStatus === "nda" ? `${PRIVATE} crew` : p.name;
+    items.push({ text: name, sub: `${open} crew place${open === 1 ? "" : "s"} to fill, from ${shortDay(first, week)}`, late: first === week[0], sort: first });
+  }
+  return items.sort((a, b) => Number(b.late) - Number(a.late) || a.sort.localeCompare(b.sort)).map(({ text, sub, late }) => ({ text, sub, late }));
 }

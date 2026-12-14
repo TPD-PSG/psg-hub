@@ -2412,12 +2412,14 @@ model HelpTicket {
   description      String?
   category         String    @default("bug") // bug | feature | question | other
   priority         String    @default("medium") // low | medium | high | urgent
-  status           String    @default("open") // open | in_progress | resolved | closed
+  status           String    @default("open") // open | in_progress | waiting | resolved | closed
   createdByUserId  Int?
   createdByUser    User?     @relation("TicketCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
   assignedToUserId Int?
   assignedToUser   User?     @relation("TicketAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
   resolvedAt       DateTime?
+  // Response times (14 Dec 2026): when an admin first picked it up (moved it on from Open, or assigned it)
+  firstResponseAt  DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }

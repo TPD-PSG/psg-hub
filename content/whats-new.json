@@ -1,5 +1,13 @@
 [
  {
+  "key": "helpdesk-response-times",
+  "shippedAt": "2026-12-18T17:50:00Z",
+  "area": "hub",
+  "link": "/helpdesk",
+  "title": "Help desk: Waiting on you, and reply times",
+  "summary": "Tickets have a new Waiting on you status for when the Hub team needs more from whoever raised it. They are told, and can add a note to their ticket, which puts it back to In progress. Each priority has a reply target (urgent 4 hours, high 1 day, medium 2 days, low 5 days), and tickets near or past it are marked. Admins see the typical first reply and time to resolve over the last 90 days."
+ },
+ {
   "key": "repeating-tasks",
   "shippedAt": "2026-12-18T17:40:00Z",
   "area": "hub",

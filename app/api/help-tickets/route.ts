@@ -3,6 +3,7 @@ import { missing } from "@/lib/required";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { alertNewTicket } from "@/lib/adminAlerts";
+import { REPLY_TARGET_HOURS } from "@/lib/helpdeskCore";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +41,8 @@ export async function POST(req: NextRequest) {
     data: {
       title: body.title,
       description: body.description || null,
-      category: body.category || "bug",
-      priority: body.priority || "medium",
+      category: ["bug", "feature", "question", "other"].includes(body.category) ? body.category : "bug",
+      priority: body.priority in REPLY_TARGET_HOURS ? body.priority : "medium",
       createdByUserId: userId,
     },
     include,

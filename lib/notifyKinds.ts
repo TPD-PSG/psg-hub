@@ -88,7 +88,7 @@ export const NOTIFY_KINDS = [
   { key: "leave_decided", label: "Your holiday or leave is approved or declined", area: "Holidays", audience: "staff", email: true },
   { key: "ticket_new", label: "Someone raises a help desk ticket (admins)", area: "Hub", audience: "staff", teams: true },
   { key: "idea_new", label: "Someone adds an idea to the roadmap (admins)", area: "Hub", audience: "staff", teams: true },
-  { key: "ticket_resolved", label: "A help desk ticket you raised is resolved", area: "Hub", audience: "staff" },
+  { key: "ticket_resolved", label: "A help desk ticket you raised is resolved or needs more from you", area: "Hub", audience: "staff" },
   { key: "idea_done", label: "A roadmap idea you raised is done", area: "Hub", audience: "staff" },
   { key: "whats_new", label: "What's new in the Hub: Monday email of last week's additions", area: "Hub", audience: "staff", hub: false, email: true, ownEmail: true },
   { key: "fun_roundup", label: "The Fun Corner round-up", area: "Hub", audience: "staff", needs: { module: "fun" } },
@@ -96,7 +96,7 @@ export const NOTIFY_KINDS = [
   { key: "variation_for_client", label: "A variation to approve, or recorded", area: "Your builds", audience: "client" },
   { key: "repair_update", label: "A repair booked in or done", area: "Your builds", audience: "client" },
   { key: "designer_samples", label: "Samples or pieces to look at", area: "Your builds", audience: "client" },
-  { key: "ticket_resolved_client", label: "A help desk ticket you raised is resolved", area: "Help desk", audience: "client" },
+  { key: "ticket_resolved_client", label: "A help desk ticket you raised is resolved or needs more from you", area: "Help desk", audience: "client" },
   { key: "app_failed_payment", label: "A customer's payment failed in one of PSG's apps (x-over, Stage Door, Stagecycle, Nightrun)", area: "PSG Apps", audience: "staff", needs: { module: "apps" }, email: true },
   { key: "designer_added", label: "You're added as the designer on a build", area: "Your builds", audience: "client" },
 ] as const satisfies readonly KindDef[];

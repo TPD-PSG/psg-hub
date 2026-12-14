@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDay as fmtDate } from "@/lib/format";
+import { fmtHours, replyDueAt, replyState, responseStats, REPLY_TARGET_HOURS } from "@/lib/helpdeskCore";
 
 export type Ticket = {
   id: number;
@@ -15,6 +16,7 @@ export type Ticket = {
   status: string;
   createdAt: string;
   resolvedAt: string | null;
+  firstResponseAt?: string | null;
   createdByUser: { id: number; name: string } | null;
   assignedToUser: { id: number; name: string } | null;
 };
@@ -25,6 +27,7 @@ const PRIORITIES = ["low", "medium", "high", "urgent"];
 const COLUMNS: { key: string; label: string; color: string }[] = [
   { key: "open",        label: "Open",        color: "#3b82f6" },
   { key: "in_progress", label: "In Progress",  color: "#f59e0b" },
+  { key: "waiting",     label: "Waiting on you", color: "#a855f7" }, // waiting on whoever raised it (14 Dec 2026)
   { key: "resolved",    label: "Resolved",     color: "#10b981" },
   { key: "closed",      label: "Closed",       color: "#6b7280" },
 ];
@@ -70,6 +73,10 @@ export default function HelpdeskView({ initial, isAdmin }: { initial: HelpdeskIn
   const [form, setForm] = useState(BLANK);
   const [submitting, setSubmitting] = useState(false);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  // "Now" for reply targets, set after the first paint (the page from the server and the browser match)
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => { const t = setTimeout(() => setNow(new Date()), 0); const i = setInterval(() => setNow(new Date()), 60_000); return () => { clearTimeout(t); clearInterval(i); }; }, []);
 
   async function load(all: boolean) {
     const r = await fetch(`/api/help-tickets${all ? "?all=1" : ""}`);
@@ -105,11 +112,22 @@ export default function HelpdeskView({ initial, isAdmin }: { initial: HelpdeskIn
     load(showAll);
   }
 
+  async function addNote(id: number) {
+    const note = (notes[id] ?? "").trim();
+    if (!note) return;
+    await fetch(`/api/help-tickets/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note }) });
+    setNotes(n => ({ ...n, [id]: "" }));
+    load(showAll);
+  }
+
   function toggleExpanded(id: number) {
     setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   }
 
   const openCount = tickets.filter(t => t.status === "open").length;
+  const asDates = (t: Ticket) => ({ createdAt: new Date(t.createdAt), priority: t.priority, status: t.status, firstResponseAt: t.firstResponseAt ? new Date(t.firstResponseAt) : null, resolvedAt: t.resolvedAt ? new Date(t.resolvedAt) : null });
+  const stats = showAll && now ? responseStats(tickets.map(asDates), now) : null;
+  const lateCount = now ? tickets.filter(t => replyState(asDates(t), now) === "late").length : 0;
 
   return (
     <div className="space-y-6">
@@ -177,6 +195,18 @@ export default function HelpdeskView({ initial, isAdmin }: { initial: HelpdeskIn
         </form>
       )}
 
+      {/* Response times (14 Dec 2026): admins, across the team, last 90 days */}
+      {stats && stats.raised > 0 && (
+        <div className="rounded-xl border px-4 py-3 flex flex-wrap gap-x-8 gap-y-2 text-sm" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }} data-testid="helpdesk-stats">
+          <span style={{ color: "var(--psg-muted)" }}>Last 90 days: <b className="text-white">{stats.raised}</b> raised</span>
+          <span style={{ color: "var(--psg-muted)" }}>Typical first reply: <b className="text-white">{stats.medianReplyHours === null ? "—" : fmtHours(stats.medianReplyHours)}</b></span>
+          <span style={{ color: "var(--psg-muted)" }}>Replied within target: <b className="text-white">{stats.onTimePct === null ? "—" : `${stats.onTimePct}%`}</b></span>
+          <span style={{ color: "var(--psg-muted)" }}>Typical time to resolve: <b className="text-white">{stats.medianResolveHours === null ? "—" : fmtHours(stats.medianResolveHours)}</b></span>
+          {lateCount > 0 && <span className="text-red-400 font-medium">{lateCount} past the reply target</span>}
+          <span className="text-xs w-full" style={{ color: "var(--psg-muted)" }}>Reply targets: urgent {REPLY_TARGET_HOURS.urgent} hours, high 1 day, medium 2 days, low 5 days. A ticket counts as replied to when it&apos;s moved on from Open or given to someone.</span>
+        </div>
+      )}
+
       {/* Kanban board */}
       {tickets.length === 0 ? (
         <div className="text-sm py-10 text-center" style={{ color: "var(--psg-muted)" }}>
@@ -214,6 +244,12 @@ export default function HelpdeskView({ initial, isAdmin }: { initial: HelpdeskIn
                               <div className="flex items-center gap-1.5 flex-wrap mb-1">
                                 <span className="text-xs font-mono" style={{ color: "var(--psg-muted)" }}>#{ticket.id}</span>
                                 {badge(ticket.priority, PRIORITY_COLORS[ticket.priority] ?? "#6b7280")}
+                                {now && showAll && (() => {
+                                  const st = replyState(asDates(ticket), now);
+                                  if (st === "late") return <span className="text-xs font-medium text-red-400">Reply overdue</span>;
+                                  if (st === "soon") return <span className="text-xs font-medium text-amber-400" title={`Reply by ${replyDueAt(new Date(ticket.createdAt), ticket.priority).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}>Reply due soon</span>;
+                                  return null;
+                                })()}
                               </div>
                               <p className="text-sm font-medium text-white leading-snug">{ticket.title}</p>
                             </div>
@@ -236,8 +272,20 @@ export default function HelpdeskView({ initial, isAdmin }: { initial: HelpdeskIn
                               {showAll && ticket.createdByUser && (
                                 <p className="text-xs" style={{ color: "var(--psg-muted)" }}>by {ticket.createdByUser.name}</p>
                               )}
+                              {ticket.firstResponseAt && (
+                                <p className="text-xs" style={{ color: "var(--psg-muted)" }}>First reply after {fmtHours((new Date(ticket.firstResponseAt).getTime() - new Date(ticket.createdAt).getTime()) / 3_600_000)}</p>
+                              )}
                               {ticket.resolvedAt && (
                                 <p className="text-xs" style={{ color: "var(--psg-muted)" }}>Resolved {fmtDate(ticket.resolvedAt)}</p>
+                              )}
+                              {ticket.status === "waiting" && ticket.createdByUser?.id === Number((session?.user as { id?: string } | undefined)?.id) && (
+                                <p className="text-xs font-medium" style={{ color: "#a855f7" }}>This needs more from you: add a note below.</p>
+                              )}
+                              {ticket.status !== "closed" && (ticket.createdByUser?.id === Number((session?.user as { id?: string } | undefined)?.id) || role === "admin") && (
+                                <div className="flex gap-1.5">
+                                  <input value={notes[ticket.id] ?? ""} onChange={e => setNotes(n => ({ ...n, [ticket.id]: e.target.value }))} placeholder="Add a note…" aria-label="Add a note" className="text-xs rounded px-2 py-1 border flex-1 min-w-0 text-white" style={inpStyle} />
+                                  <button onClick={() => addNote(ticket.id)} disabled={!(notes[ticket.id] ?? "").trim()} className="text-xs px-2 py-1 rounded border disabled:opacity-40" style={{ borderColor: "var(--psg-card-border)", color: "white" }}>Add</button>
+                                </div>
                               )}
 
                               {/* Admin controls */}

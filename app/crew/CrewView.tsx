@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { CompanyUse } from "@/lib/crewCompaniesCore";
 import Link from "next/link";
 import ExportMenu from "@/components/ExportMenu";
 import { exportCrewPDF, exportCrewXLSX } from "@/lib/exports";
@@ -89,6 +90,11 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
   const [levels, setLevels] = useState<Record<number, Record<number, number>>>({});
   const [filterSkill, setFilterSkill] = useState(0);
   const [minLevel, setMinLevel] = useState(1);
+  // Which PSG companies have used each person (14 Dec 2026): from confirmed crew bookings and show crew
+  const [usedBy, setUsedBy] = useState<Record<number, CompanyUse[]>>({});
+  const [filterUsedBy, setFilterUsedBy] = useState("any"); // any | none | <entityId>
+  useEffect(() => { fetch("/api/crew/companies").then(r => (r.ok ? r.json() : null)).then(d => { if (d?.byCrew) setUsedBy(d.byCrew); }).catch(() => {}); }, []);
+  const usedByCompanies = [...new Map(Object.values(usedBy).flat().map(u => [u.entityId, u.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   useEffect(() => { fetch("/api/crew/skills?levels=1").then(r => r.json()).then(d => { if (d.groups) { setSkillGroups(d.groups); setLevels(d.levels ?? {}); } }).catch(() => {}); }, []);
   const [showForm, setShowForm] = useState(false);
   const [editMember, setEditMember] = useState<CrewMember | null>(null);
@@ -167,7 +173,9 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
     const matchDiscipline = filterDiscipline === "All" || m.discipline === filterDiscipline;
     const matchType = filterType === "all" || typeOf(m) === filterType || (filterType === "tws" && (m.worksFor === "tws" || m.worksFor === "both"));
     const matchSkill = !filterSkill || (levels[m.id]?.[filterSkill] ?? 0) >= minLevel;
-    return matchSearch && matchDiscipline && matchType && matchSkill;
+    const used = usedBy[m.id] ?? [];
+    const matchUsed = filterUsedBy === "any" || (filterUsedBy === "none" ? used.length === 0 : used.some(u => String(u.entityId) === filterUsedBy));
+    return matchSearch && matchDiscipline && matchType && matchSkill && matchUsed;
   });
 
   const expiredCount = crew.filter((m) => isExpired(m.insuranceExpiry)).length;
@@ -252,6 +260,13 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
           <option value="crew">Crew only</option>
           <option value="tws">TWS people</option>
         </select>
+        {usedByCompanies.length > 0 && (
+          <select aria-label="Worked for" className={inp + " w-auto"} style={inpStyle} value={filterUsedBy} onChange={(e) => setFilterUsedBy(e.target.value)}>
+            <option value="any">Worked for any company</option>
+            {usedByCompanies.map(([id, name]) => <option key={id} value={String(id)}>Worked for {name}</option>)}
+            <option value="none">Not booked yet</option>
+          </select>
+        )}
         {skillGroups.length > 0 && (
           <>
             <select aria-label="Skill" className={inp + " w-auto"} style={inpStyle} value={filterSkill} onChange={(e) => setFilterSkill(Number(e.target.value))}>
@@ -308,6 +323,7 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
                 <th className="px-4 py-3 text-left font-medium text-white">Contact</th>
                 <th className="px-4 py-3 text-left font-medium text-white">Crew app</th>
                 <th className="px-4 py-3 text-left font-medium text-white">Company</th>
+                <th className="px-4 py-3 text-left font-medium text-white" title="PSG companies that have booked them: confirmed crew bookings and show crew">Worked for</th>
                 <th className="px-4 py-3 text-left font-medium text-white">Insurance</th>
                 <th className="px-4 py-3 text-left font-medium text-white">Productions</th>
                 <th className="px-4 py-3" />
@@ -340,6 +356,18 @@ export default function CrewView({ initial, initialSearch = "", openSignups = fa
                         : <span style={{ color: "var(--psg-muted)" }}>No email</span>}
                     </td>
                     <td className="px-4 py-3 text-sm" style={{ color: "var(--psg-muted)" }}>{m.company || "—"}</td>
+                    <td className="px-4 py-3 text-xs">
+                      {(usedBy[m.id] ?? []).length === 0 ? <span style={{ color: "var(--psg-muted)" }}>—</span> : (
+                        <div className="flex flex-wrap gap-1">
+                          {usedBy[m.id].map(u => (
+                            <span key={u.entityId} className="px-1.5 py-0.5 rounded whitespace-nowrap" style={{ backgroundColor: `${u.color ?? "#64748b"}33`, color: "white" }}
+                              title={`${u.times} booking${u.times === 1 ? "" : "s"}${u.last ? `, latest ${fmtDate(u.last)}` : ""}`}>
+                              {u.name} ×{u.times}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-xs">
                       {m.insuranceExpiry ? (
                         <span className={`px-2 py-0.5 rounded-full font-medium ${expired ? "bg-red-900/60 text-red-300" : expiringSoon ? "bg-yellow-900/60 text-yellow-300" : "bg-green-900/40 text-green-400"}`}>

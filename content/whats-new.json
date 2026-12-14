@@ -1,5 +1,13 @@
 [
  {
+  "key": "crew-worked-for",
+  "shippedAt": "2026-12-18T18:30:00Z",
+  "area": "hub",
+  "link": "/crew",
+  "title": "Crew: which companies they have worked for",
+  "summary": "The Crew list has a new Worked for column showing each PSG company that has booked the person and how many times (hover for the latest). It counts confirmed crew bookings and show crew places. Use the Worked for filter to see who a company has used before, or who has not been booked yet."
+ },
+ {
   "key": "suppliers-preferred-insurance",
   "shippedAt": "2026-12-18T18:20:00Z",
   "area": "hub",

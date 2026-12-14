@@ -134,6 +134,25 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
       await db.complianceItem.delete({ where: { id: comp.id } }).catch(() => null);
       await db.releaseNote.deleteMany({ where: { id: { in: notes.map(n => n.id) } } });
     }
+    // Stage 5: Money, only on a PSG office screen with money ticked
+    const inv = await db.companyInvoice.create({ data: { type: "sales", kind: "invoice", status: "sent", description: "ZZ TV invoice", party: "ZZ TV Late Payer Ltd", netAmount: 1000, vatAmount: 200, issueDate: new Date(Date.now() - 70 * 86400e3), dueDate: new Date(Date.now() - 40 * 86400e3) } });
+    try {
+      await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ place: "office", showMoney: true, pages: ["money"] }) });
+      let f7 = await (await anon(`/api/tv/${fresh}`)).json();
+      ok(f7.pages[0] === "money" && f7.data.money?.overdue >= 1200 && f7.data.money.late.some(l => l.party === "ZZ TV Late Payer Ltd" && l.amount === 1200 && l.days >= 40), "Money: the office screen shows what's owed and the clients most overdue");
+      await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ showMoney: false }) });
+      f7 = await (await anon(`/api/tv/${fresh}`)).json();
+      ok(!f7.pages.includes("money") && f7.data.money === null && !JSON.stringify(f7).includes("ZZ TV Late Payer"), "untick money and none of it reaches the screen");
+      await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ place: "yard", showMoney: true }) });
+      f7 = await (await anon(`/api/tv/${fresh}`)).json();
+      ok(f7.data.money === null && !JSON.stringify(f7).includes("ZZ TV Late Payer"), "…and never on a screen away from the offices");
+      r = await m(`/api/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ pages: ["money", "welcome"] }) });
+      await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ place: "office" }) });
+      f7 = await (await anon(`/api/tv/${fresh}`)).json();
+      ok(f7.data.money === null, "someone who only looks after a screen can't switch money on");
+    } finally {
+      await db.companyInvoice.delete({ where: { id: inv.id } }).catch(() => null);
+    }
     ok((await a(`/api/admin/tv-screens/${id}`, { method: "DELETE" })).ok && !(await db.tvScreen.findUnique({ where: { id } })), "a screen can be deleted");
     id = null;
   } finally {

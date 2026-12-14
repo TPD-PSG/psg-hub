@@ -8,6 +8,8 @@ import { BUILD_STAGES, buildStageLabel, headline, normStage } from "@/lib/buildS
 import { KINDS } from "@/lib/storageCore";
 import { readPlan } from "@/lib/crewPlanCore";
 import { places, readIds } from "@/lib/crewPickCore";
+import { debtorItems } from "@/lib/aged";
+import { agedByParty } from "@/lib/agedCore";
 
 const KEY_DATE_LABELS: Record<string, string> = {
   design_presentation: "Design presentation", pre_production: "Pre-production", first_rehearsal: "First rehearsal",
@@ -229,4 +231,37 @@ export async function needsPage(now: Date) {
     items.push({ text: name, sub: `${open} crew place${open === 1 ? "" : "s"} to fill, from ${shortDay(first, week)}`, late: first === week[0], sort: first });
   }
   return items.sort((a, b) => Number(b.late) - Number(a.late) || a.sort.localeCompare(b.sort)).map(({ text, sub, late }) => ({ text, sub, late }));
+}
+
+// ── Stage 5 (14 Dec 2026): Money, PSG London and PSG Stoke office screens only, when ticked ────────────
+
+/**
+ * Money: what clients owe and how much is overdue (the same sums as Finance's Money owed), the clients most
+ * overdue, what's been paid in this month, bills waiting for approval and shows with budget lines over.
+ * A screen in a company's look shows that company's; others the whole group.
+ */
+export async function moneyPage(now: Date, entityId: number | null) {
+  const monthStart = at(`${londonDay(now).slice(0, 7)}-01`);
+  const entity = entityId ?? null;
+  const [items, paid, waiting, over] = await Promise.all([
+    debtorItems(entity),
+    prisma.companyInvoice.findMany({ where: { type: "sales", kind: "invoice", status: "paid", paidAt: { gte: monthStart }, ...(entity ? { entityId: entity } : {}) }, select: { netAmount: true, vatAmount: true } }),
+    prisma.companyInvoice.count({ where: { type: "purchase", approval: { in: ["waiting", "queried"] }, status: { not: "void" }, ...(entity ? { entityId: entity } : {}) } }),
+    prisma.budgetLine.findMany({ where: { alertLevel: 100, production: { archived: false, ...(entity ? { entityId: entity } : {}) } }, select: { production: { select: { id: true, name: true, announcementStatus: true } } }, take: 200 }),
+  ]);
+  const parties = agedByParty(items, now);
+  const owed = parties.reduce((n, p) => n + p.total, 0);
+  const overdueOf = (p: (typeof parties)[number]) => p.total - p.bands.not_due;
+  const overdue = parties.reduce((n, p) => n + overdueOf(p), 0);
+  const shows = new Map<number, string>();
+  for (const b of over) shows.set(b.production.id, b.production.announcementStatus === "nda" ? PRIVATE : b.production.name);
+  const r0 = (n: number) => Math.round(n);
+  return {
+    owed: r0(owed), overdue: r0(overdue),
+    overdueCount: parties.filter(p => overdueOf(p) > 0.5).length,
+    paidThisMonth: r0(paid.reduce((n, i) => n + i.netAmount + i.vatAmount, 0)),
+    billsWaiting: waiting,
+    late: parties.filter(p => overdueOf(p) > 0.5).slice(0, 6).map(p => ({ party: p.party, amount: r0(overdueOf(p)), days: Math.max(0, p.oldestDays) })),
+    overBudget: [...shows.values()].sort(),
+  };
 }

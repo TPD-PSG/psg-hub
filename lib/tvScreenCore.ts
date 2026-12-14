@@ -25,7 +25,7 @@ export const TV_PAGES = [
   { key: "announcements", label: "Announcements", note: "A message typed for this screen", ready: true },
   { key: "whatsnew", label: "What's new", note: "The latest Hub release notes", ready: true },
   { key: "needs", label: "Needs you", note: "Team-wide items only, never anyone's own", ready: true },
-  { key: "money", label: "Money", note: "PSG London and PSG Stoke office screens only, if ticked", ready: false, officeOnly: true },
+  { key: "money", label: "Money", note: "PSG London and PSG Stoke office screens only, if ticked", ready: true, officeOnly: true },
 ] as const;
 export type TvPageKey = (typeof TV_PAGES)[number]["key"];
 export const isTvPage = (v: unknown): v is TvPageKey => TV_PAGES.some(p => p.key === v);

@@ -4,7 +4,7 @@ import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
-import { todayPage, crewPage, buildsPage, yardPage, hsPage, whatsNewPage, needsPage } from "@/lib/tvScreenPages";
+import { todayPage, crewPage, buildsPage, yardPage, hsPage, whatsNewPage, needsPage, moneyPage } from "@/lib/tvScreenPages";
 import { announcementOn, idList, isNight, moneyAllowed, pageList, placeLabel, TV_PAGES } from "@/lib/tvScreenCore";
 export * from "@/lib/tvScreenCore";
 
@@ -60,6 +60,8 @@ export async function screenFeed(token: string, now = new Date()) {
     pages.includes("builds") ? buildsPage(now).catch(e => { console.error("[tv] builds", e); return null; }) : null,
     pages.includes("yard") ? yardPage(now, s.place).catch(e => { console.error("[tv] yard", e); return null; }) : null,
   ]);
+  // Money: pageList has already dropped it unless this is a PSG office screen with money ticked
+  const money = pages.includes("money") && moneyAllowed(s.place, s.showMoney) ? await moneyPage(now, company ? s.entityId : null).catch(e => { console.error("[tv] money", e); return null; }) : null;
   const [hs, whatsnew, needs] = await Promise.all([
     pages.includes("hs") ? hsPage(now, company ? s.entityId : null).catch(e => { console.error("[tv] hs", e); return null; }) : null,
     pages.includes("whatsnew") ? whatsNewPage(now).catch(e => { console.error("[tv] whatsnew", e); return null; }) : null,
@@ -71,7 +73,7 @@ export async function screenFeed(token: string, now = new Date()) {
   const shown = pages.filter(k => !(k === "crew" && crew && crew.jobs.length === 0) && !(k === "announcements" && !announcement)
     && !(k === "whatsnew" && whatsnew && whatsnew.length === 0) && !(k === "needs" && needs && needs.length === 0));
   return {
-    data: { today, crew, builds, yard, hs, whatsnew, needs, announcement },
+    data: { today, crew, builds, yard, hs, whatsnew, needs, announcement, money },
     name: s.name,
     place: placeLabel(s.place),
     secondsPerPage: s.secondsPerPage,

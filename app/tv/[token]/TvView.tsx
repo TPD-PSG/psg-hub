@@ -114,6 +114,7 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
         {page === "hs" && <Hs data={feed.data.hs} />}
         {page === "whatsnew" && <WhatsNew data={feed.data.whatsnew} />}
         {page === "needs" && <Needs data={feed.data.needs} />}
+        {page === "money" && <Money data={feed.data.money} />}
       </main>
 
       {/* Bottom strip: which page of how many, when it last updated, any lost connection */}
@@ -411,6 +412,52 @@ function Needs({ data }: { data: ScreenFeed["data"]["needs"] }) {
           {n.sub && <span style={{ fontSize: "2.3vh", color: n.late ? "#f87171" : "rgba(255,255,255,0.75)", whiteSpace: "nowrap" }}>{n.sub}</span>}
         </div>
       )} />
+    </div>
+  );
+}
+
+const gbp = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
+
+function Money({ data }: { data: ScreenFeed["data"]["money"] }) {
+  if (!data) return <Empty text="The money figures didn't load. Trying again shortly." />;
+  const tiles = [
+    { label: "Owed to us", value: gbp(data.owed), tone: "#fff" },
+    { label: data.overdueCount === 1 ? "Overdue, 1 client" : `Overdue, ${data.overdueCount} clients`, value: gbp(data.overdue), tone: data.overdue > 0 ? "#f87171" : "#4ade80" },
+    { label: "Paid in this month", value: gbp(data.paidThisMonth), tone: "#4ade80" },
+    { label: data.billsWaiting === 1 ? "Bill waiting for approval" : "Bills waiting for approval", value: String(data.billsWaiting), tone: data.billsWaiting ? "#fbbf24" : "#fff" },
+  ];
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", gap: "2vh" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "1vw" }}>
+        {tiles.map(t => (
+          <div key={t.label} style={{ ...panel, padding: "2vh 1.4vw" }}>
+            <div style={{ fontSize: "5.4vh", fontWeight: 800, color: t.tone, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{t.value}</div>
+            <div style={{ fontSize: "2.1vh", ...quiet }}>{t.label}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: data.overBudget.length ? "2fr 1fr" : "1fr", gap: "2vw" }}>
+        <section style={panel}>
+          <h2 style={{ fontSize: "3vh", fontWeight: 800, margin: "0 0 1.2vh" }}>Most overdue</h2>
+          {data.late.length === 0 ? <div style={{ fontSize: "2.6vh", ...quiet }}>No one is late paying</div> : data.late.map((l, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "baseline", gap: "1vw", padding: "1vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: "2.8vh", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.party}</span>
+              <span style={{ fontSize: "2.2vh", color: l.days > 60 ? "#f87171" : "rgba(255,255,255,0.7)" }}>{l.days} days late</span>
+              <span style={{ width: "12vw", textAlign: "right", fontSize: "2.8vh", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{gbp(l.amount)}</span>
+            </div>
+          ))}
+        </section>
+        {data.overBudget.length > 0 && (
+          <section style={panel}>
+            <h2 style={{ fontSize: "3vh", fontWeight: 800, margin: "0 0 1.2vh" }}>Shows over budget</h2>
+            <Capped items={data.overBudget} max={8} size="1.8vh" render={(n, i) => (
+              <div key={i} style={{ fontSize: "2.4vh", padding: "0.6vh 0", display: "flex", alignItems: "center", gap: "0.8vw" }}>
+                <span style={{ width: "1.2vh", height: "1.2vh", borderRadius: 999, background: "#f87171", flexShrink: 0 }} />{n}
+              </div>
+            )} />
+          </section>
+        )}
+      </div>
     </div>
   );
 }

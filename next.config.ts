@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const securityHeaders = (imgExtra = "") => [
+const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -18,7 +18,9 @@ const securityHeaders = (imgExtra = "") => [
       // 'unsafe-eval' only for the dev server's hot reload; the live site doesn't need it (live security check)
       `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
       "style-src 'self' 'unsafe-inline'",
-      `img-src 'self' data: blob:${imgExtra}`,
+      // OpenStreetMap's map pictures (14 Dec 2026, Toby's choice): the Map page and the Nearby panels
+      // on venues and tour stops. Pictures only: no outside scripts or data.
+      "img-src 'self' data: blob: https://tile.openstreetmap.org",
       "font-src 'self'",
       "connect-src 'self'",
       // Quote preview shows the PDF the page itself just made (a blob: URL) in a frame
@@ -51,15 +53,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Everywhere but the map page: pictures from the Hub only
-        source: "/((?!map$).*)",
-        headers: securityHeaders(),
-      },
-      {
-        // The map page (14 Dec 2026, Toby's choice): it may also show OpenStreetMap's map pictures.
-        // Only the pictures: no scripts or data from outside, and the rest of the Hub is unchanged.
-        source: "/map",
-        headers: securityHeaders(" https://tile.openstreetmap.org"),
+        source: "/(.*)",
+        headers: securityHeaders,
       },
     ];
   },

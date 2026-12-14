@@ -1,9 +1,11 @@
 "use client";
-// What's near a place (14 Dec 2026): hotels, venues and suppliers within so many miles, on a small map
-// drawn by the Hub (no outside map service: the Hub's security rules keep pages to our own server)
-// and as a list, nearest first. Each opens in Google Maps. Distances are as the crow flies.
-import { useEffect, useMemo, useState } from "react";
-import { mapsLink, milesLabel, plot } from "@/lib/geoCore";
+// What's near a place (14 Dec 2026): hotels, venues and suppliers within so many miles, on a small
+// OpenStreetMap map with rings, and as a list, nearest first. Each opens in Google Maps. Distances
+// are as the crow flies.
+import "leaflet/dist/leaflet.css";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CircleMarker, LayerGroup, Map as LMap } from "leaflet";
+import { mapsLink, milesLabel } from "@/lib/geoCore";
 
 type Kind = "hotel" | "venue" | "supplier";
 type Item = { kind: Kind; id: number; name: string; sub: string | null; phone?: string | null; postcode: string; lat: number; lng: number; miles: number; stars?: number | null; teamRating?: number | null; teamNote?: string | null; vanParking?: boolean | null };
@@ -22,6 +24,12 @@ export default function NearbyMap({ venueId, postcode, kinds = ["hotel", "venue"
   const [show, setShow] = useState<Kind[]>(kinds);
   const [got, setGot] = useState<{ key: string; d: Data | null; err: string } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<LMap | null>(null);
+  const layer = useRef<LayerGroup | null>(null);
+  const L = useRef<typeof import("leaflet") | null>(null);
+  const dots = useRef(new Map<string, CircleMarker>());
+  const [ready, setReady] = useState(false);
   const key = `${venueId ?? ""}|${postcode ?? ""}|${miles}|${kinds.join(",")}`;
   useEffect(() => {
     if (!venueId && !postcode) return;
@@ -34,6 +42,41 @@ export default function NearbyMap({ venueId, postcode, kinds = ["hotel", "venue"
   }, [key]);
   const cur = got?.key === key ? got : null;
   const items = useMemo(() => (cur?.d?.items ?? []).filter(i => show.includes(i.kind)), [cur, show]);
+  const hasData = !!cur?.d;
+  // The map appears once there's something to show, and goes with the panel
+  useEffect(() => {
+    if (!hasData) return;
+    let gone = false;
+    void import("leaflet").then(mod => {
+      if (gone || !box.current || map.current) return;
+      L.current = mod;
+      const m = mod.map(box.current, { zoomControl: true, scrollWheelZoom: false });
+      mod.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(m);
+      layer.current = mod.layerGroup().addTo(m);
+      map.current = m;
+      setReady(true);
+    });
+    return () => { gone = true; map.current?.remove(); map.current = null; layer.current = null; setReady(false); };
+  }, [hasData]);
+  const d0 = cur?.d;
+  useEffect(() => {
+    const mod = L.current, lg = layer.current, m = map.current;
+    if (!ready || !mod || !lg || !m || !d0) return;
+    lg.clearLayers(); dots.current.clear();
+    const c: [number, number] = [d0.from.lat, d0.from.lng];
+    for (const r of [d0.miles / 2, d0.miles]) mod.circle(c, { radius: r * 1609.34, color: "#6366f1", weight: 1, fill: false, dashArray: "4 4", interactive: false }).addTo(lg);
+    mod.circleMarker(c, { radius: 8, color: "#fff", weight: 3, fillColor: "#111827", fillOpacity: 1 }).bindTooltip(d0.from.name).addTo(lg);
+    for (const i of items) {
+      const k = `${i.kind}${i.id}`;
+      const dot = mod.circleMarker([i.lat, i.lng], { radius: 6, color: "#fff", weight: 1.5, fillColor: KIND[i.kind].color, fillOpacity: 0.95 })
+        .bindTooltip(`${i.name}: ${milesLabel(i.miles)}`)
+        .on("mouseover", () => setHover(k)).on("mouseout", () => setHover(null))
+        .addTo(lg);
+      dots.current.set(k, dot);
+    }
+    m.fitBounds(mod.latLng(c).toBounds(d0.miles * 2 * 1609.34), { padding: [8, 8] });
+  }, [ready, d0, items]);
+  useEffect(() => { for (const [k, dot] of dots.current) dot.setRadius(k === hover ? 9 : 6); }, [hover]);
   if (!venueId && !postcode) return null;
   const d = cur?.d;
   return (
@@ -50,21 +93,8 @@ export default function NearbyMap({ venueId, postcode, kinds = ["hotel", "venue"
       {!cur && <p className="text-xs m-0" style={muted}>Looking…</p>}
       {cur?.err && <p className="text-xs m-0 text-amber-300">{cur.err}</p>}
       {d && (
-        <div className="grid gap-3 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-          <svg viewBox="0 0 100 100" className="w-full max-w-[260px] aspect-square rounded border" style={{ borderColor: "var(--psg-card-border)", backgroundColor: "var(--psg-dark-bg)" }} role="img" aria-label={`${items.length} places within ${d.miles} miles of ${d.from.name}`}>
-            {[0.25, 0.5].map(r => <circle key={r} cx={50} cy={50} r={r * 100} fill="none" stroke="var(--psg-card-border)" strokeWidth={0.4} />)}
-            <text x={50} y={2.8} textAnchor="middle" fontSize={3} fill="var(--psg-muted)">{d.miles / 2} mi ring · {d.miles} mi edge</text>
-            {items.map(i => {
-              const p = plot(d.from, i, d.miles);
-              const k = `${i.kind}${i.id}`;
-              return (
-                <g key={k} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)}>
-                  <circle cx={p.x * 100} cy={p.y * 100} r={hover === k ? 3 : 2} fill={KIND[i.kind].color} stroke="var(--psg-dark-bg)" strokeWidth={0.6}><title>{`${i.name}: ${milesLabel(i.miles)}`}</title></circle>
-                </g>
-              );
-            })}
-            <rect x={47.5} y={47.5} width={5} height={5} fill="#fff" stroke="var(--psg-dark-bg)" strokeWidth={0.6}><title>{d.from.name}</title></rect>
-          </svg>
+        <div className="grid gap-3 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+          <div ref={box} role="application" aria-label={`Map: ${items.length} places within ${d.miles} miles of ${d.from.name}`} className="w-full aspect-square rounded border overflow-hidden" style={{ borderColor: "var(--psg-card-border)", backgroundColor: "#e5e7eb", maxWidth: 320 }} />
           <div className="min-w-0">
             {items.length === 0 ? <p className="text-xs m-0" style={muted}>Nothing within {d.miles} miles of {d.from.name}{d.from.name !== d.from.postcode ? ` (${d.from.postcode})` : ""}. Places need a postcode to show here.</p> : (
               <ul className="m-0 p-0 list-none text-sm max-h-72 overflow-y-auto divide-y" style={{ borderColor: "var(--psg-card-border)" }}>

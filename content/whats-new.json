@@ -1,5 +1,13 @@
 [
  {
+  "key": "nearby-real-map",
+  "shippedAt": "2026-12-18T22:30:00Z",
+  "area": "hub",
+  "link": "/venues",
+  "title": "Nearby panels now show a real map",
+  "summary": "The Nearby panel on a venue Get-in tab and on each tour stop now shows a small street map, with rings at half and full distance and the same coloured dots for hotels, venues and suppliers. Hover a dot or a name to match them up."
+ },
+ {
   "key": "places-worldwide",
   "shippedAt": "2026-12-18T22:20:00Z",
   "area": "hub",

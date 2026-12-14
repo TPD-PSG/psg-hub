@@ -22,8 +22,9 @@ export default () => run("hub-map", async ({ db, users, login, results, base }) 
     ok(!find(made.lost.name) && j.missing >= 1, "places without a postcode are counted, not shown");
     const page = await a("/map");
     ok(page.status === 200 && (page.headers.get("content-security-policy") ?? "").includes("tile.openstreetmap.org"), "the map page loads and may show map pictures");
-    const other = await a("/hotels");
-    ok(!(other.headers.get("content-security-policy") ?? "").includes("openstreetmap"), "other pages still can't");
+    const other = await a("/venues"); // the Nearby panels show the map too (14 Dec 2026)
+    const csp = other.headers.get("content-security-policy") ?? "";
+    ok(csp.includes("img-src 'self' data: blob: https://tile.openstreetmap.org") && /script-src 'self'/.test(csp) && /connect-src 'self'/.test(csp), "other pages may show map pictures, but still no outside scripts or data");
     const f = await login(freelancer.email);
     ok((await f("/api/map")).status === 403, "freelancers can't see the map's data");
   } catch (e) { ok(false, `threw: ${e instanceof Error ? e.stack : e}`); }

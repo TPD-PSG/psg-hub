@@ -9,17 +9,18 @@ export type PackBlock =
   | { kind: "rows"; title: string; rows: PackRow[] }
   | { kind: "table"; title: string; head: string[]; body: string[][] }
   | { kind: "text"; title: string; text: string };
-export type VenuePack = { show: string; logoUrl: string | null; stop: number; venue: string; subtitle: string; techSpecUrl: string | null; blocks: PackBlock[] };
+export type VenuePack = { show: string; logoUrl: string | null; venueLogoUrl?: string | null; stop: number; venue: string; subtitle: string; techSpecUrl: string | null; blocks: PackBlock[] };
 
 type Row = Record<string, unknown>;
 export type PackInput = {
   production: { name: string; logoUrl: string | null };
   stop: { stopNumber: number; loadInDate: Date | string | null; startDate: Date | string | null; endDate: Date | string | null; performanceStart: Date | string | null; performanceEnd: Date | string | null; notes: string | null };
-  venue: Row & { name: string; city: string | null; techSpecUrl: string | null; address?: string | null; postcode?: string | null; phone?: string | null; email?: string | null; website?: string | null; capacity?: number | null };
+  venue: Row & { id?: number; logoMime?: string | null; name: string; city: string | null; techSpecUrl: string | null; address?: string | null; postcode?: string | null; phone?: string | null; email?: string | null; website?: string | null; capacity?: number | null };
   dropOff: Row | null; detail: Row | null;
   contacts: { name: string; role: string | null; phone: string | null; email: string | null; notes: string | null }[];
   rider: { sections: RiderSection[]; crewCalls: CrewCall[] } | null;
   venueNotes: Record<string, string>;
+  getInNotes?: { text: string; createdAt: Date | string }[]; // the venue's get-in notes (14 Dec 2026)
   hotels: { hotel: { name: string; address: string | null; postcode: string | null; phone: string | null }; guestName: string | null; roomType: string | null; checkIn: Date | string; checkOut: Date | string; confirmationNo: string | null }[];
 };
 
@@ -37,6 +38,7 @@ export function buildVenuePack(p: PackInput): VenuePack {
     .map(([k, x]) => [k, typeof x === "string" ? x.trim() : x] as [string, unknown]).filter((r): r is PackRow => typeof r[1] === "string" && !!r[1]);
   if (place.length) blocks.push({ kind: "rows", title: "Venue", rows: place });
   if (s.notes?.trim()) blocks.push({ kind: "text", title: "Notes for this stop", text: s.notes.trim() });
+  if (p.getInNotes?.length) blocks.push({ kind: "rows", title: "Get-in notes from past visits", rows: p.getInNotes.map(n => [new Date(n.createdAt).toLocaleDateString("en-GB", { timeZone: "Europe/London", month: "short", year: "numeric" }), n.text] as PackRow) });
 
   // The venue directory's sections, in its order, with only the values that are filled in
   const tables: Record<string, Row | null> = { venue: p.venue, dropOff: p.dropOff, detail: p.detail };
@@ -63,7 +65,7 @@ export function buildVenuePack(p: PackInput): VenuePack {
   }
 
   return {
-    show: p.production.name, logoUrl: p.production.logoUrl, stop: s.stopNumber, venue: p.venue.name,
+    show: p.production.name, logoUrl: p.production.logoUrl, venueLogoUrl: p.venue.logoMime && p.venue.id ? `/api/venues/${p.venue.id}/logo` : null, stop: s.stopNumber, venue: p.venue.name,
     subtitle: [p.venue.city, dates[0] ? `${dates[0][0]} ${dates[0][1]}` : null].filter(Boolean).join(" · "),
     techSpecUrl: p.venue.techSpecUrl, blocks,
   };

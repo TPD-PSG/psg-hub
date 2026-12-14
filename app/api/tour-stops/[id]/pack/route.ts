@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     where: { id: Number(id) },
     include: {
       production: { select: { id: true, name: true, logoUrl: true } },
-      venue: { include: { dropOff: true, detail: true, contacts: { orderBy: { name: "asc" } } } },
+      venue: { include: { dropOff: true, detail: true, contacts: { orderBy: { name: "asc" } }, fitNotes: { orderBy: { createdAt: "desc" }, take: 20, select: { text: true, createdAt: true } } } },
       riderVenue: true,
     },
   });
@@ -34,9 +34,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     rider = { sections: forVenue.sections, crewCalls: forVenue.crewCalls };
     venueNotes = cleanVenueNotes(readJson(stop.riderVenue?.notes, {}), r.sections.map(x => x.id));
   }
-  const { dropOff, detail, contacts, ...venue } = stop.venue;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the logo's bytes stay out of the pack
+  const { dropOff, detail, contacts, fitNotes, logoData: _l, ...venue } = stop.venue;
   return NextResponse.json(buildVenuePack({
-    production: stop.production, stop, venue: venue as never, dropOff, detail, contacts, rider, venueNotes,
+    production: stop.production, stop, venue: venue as never, dropOff, detail, contacts, rider, venueNotes, getInNotes: fitNotes,
     hotels: bookings.filter(b => overlaps(b, from, to)),
   }));
 }

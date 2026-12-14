@@ -23,12 +23,18 @@ function bar(doc: jsPDF, title: string, logo: LogoAsset, prodLogo: LogoAsset) {
 }
 
 export async function buildVenuePackPdf(p: VenuePack) {
-  const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), p.logoUrl ? fetchLogoAsset(p.logoUrl) : Promise.resolve(null)]);
+  const [logo, prodLogo, venueLogo] = await Promise.all([fetchLogoAsset(), p.logoUrl ? fetchLogoAsset(p.logoUrl) : Promise.resolve(null), p.venueLogoUrl ? fetchLogoAsset(p.venueLogoUrl) : Promise.resolve(null)]);
   const doc = pdfSafe(new jsPDF({ unit: "mm", format: "a4" })) as WithAutoTable;
   const head = () => bar(doc, p.show, logo, prodLogo);
   head();
+  // The venue's own logo, top right under the bar (14 Dec 2026), at most 30 × 14 mm
+  let titleRight = W - M;
+  if (venueLogo) {
+    const k = Math.min(30 / venueLogo.w, 14 / venueLogo.h), w = venueLogo.w * k, h = venueLogo.h * k;
+    try { doc.addImage(venueLogo.dataUrl, W - M - w, 24, w, h); titleRight = W - M - w - 4; } catch { /* a logo it can't draw is left off */ }
+  }
   doc.setFont("helvetica", "bold"); doc.setFontSize(18);
-  doc.text(`Stop ${p.stop}: ${p.venue}`, M, 30, { maxWidth: W - 2 * M });
+  doc.text(`Stop ${p.stop}: ${p.venue}`, M, 30, { maxWidth: titleRight - M });
   doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(90, 90, 90);
   doc.text(`Venue pack${p.subtitle ? ` · ${p.subtitle}` : ""}`, M, 37);
   doc.setTextColor(0, 0, 0);

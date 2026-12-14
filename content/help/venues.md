@@ -57,6 +57,11 @@ A venue can be linked to its folder in the SharePoint venue library. Its files a
 - **AI fills in the venue from its files.** Each file copied from OneDrive is read by AI when it's new or changed (PDF, Word, spreadsheets and photos), and the details it states go into the venue's cells: get-in, stage, flying, backstage, safety, the front address and contacts, plus the tech spec. The newest file wins, even over a value someone typed. A file only changes what it actually says: anything it doesn't mention is left as it is, and nothing is guessed. A value filled from a file has a faint page mark after it: hover to see which file, click to open it. Typing over the value removes the mark. Under each file you'll see what it filled (e.g. "AI read: 12 cells, 1 contact"), or why it couldn't be read. Drawings in DWG, old .doc files and videos aren't read.
 - Files over 25 MB aren't copied: open them in OneDrive. Folders starting "OLD", "Archive" or "_", and "DO NOT USE" folders, are left out.
 
+## Logo and get-in notes
+
+- **Logo:** click the box beside a venue's name to add its logo (PNG, JPEG or WebP, under 1 MB). It appears on the venue and at the top of each venue pack for a tour stop there. Click it again to change it, or **Remove**.
+- **Get-in notes:** on the **Get-in** tab, add what we learnt getting in there ("Dock opens 8am; 7.5t max on the street"). Each note shows who wrote it and when. They're flagged on every tour going to that venue (the venue fit check's known problems) and listed in its venue packs. Whoever added a note, or an admin, can remove it.
+
 ## Editing and deleting
 
 Use **Edit** to change a venue's details. Click **Delete**, then **Yes, delete** to remove it. If Night Run uses the venue for haulage, you are warned first.

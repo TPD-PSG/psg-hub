@@ -1,5 +1,13 @@
 [
  {
+  "key": "venue-logo-getin-notes",
+  "shippedAt": "2026-12-18T19:50:00Z",
+  "area": "hub",
+  "link": "/venues",
+  "title": "Venues: logos and get-in notes",
+  "summary": "Add a venue's logo beside its name; it goes on its venue packs too. The Get-in tab now has get-in notes: what we learnt getting in, with who wrote it and when. They're flagged on every tour going there and printed in the venue pack."
+ },
+ {
   "key": "bulk-send-by-email",
   "shippedAt": "2026-12-18T19:40:00Z",
   "area": "hub",

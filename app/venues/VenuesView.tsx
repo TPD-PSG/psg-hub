@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { useSession } from "next-auth/react";
 import { alertDialog } from "@/components/Dialogs";
 import VenueDirectory from "./VenueDirectory";
 import VenueSuggestions from "./VenueSuggestions";
 import VenueShows from "./VenueShows";
+import { VenueLogo, VenueGetInNotes } from "./VenueGetIn";
 import VenueOneDrive from "./VenueOneDrive";
 import VenueOneDriveLinks from "./VenueOneDriveLinks";
 import VenueOneDriveSyncAll from "./VenueOneDriveSyncAll";
@@ -37,6 +39,7 @@ export type Venue = {
   id: number; name: string; type: string; city: string | null; address: string | null; postcode: string | null;
   phone: string | null; email: string | null; website: string | null; techSpecUrl?: string | null; capacity: number | null;
   techNotes: string | null; techSpecs: string | null; techSpecName: string | null; notes: string | null;
+  logoMime?: string | null; // has a logo (14 Dec 2026)
   aliases?: string | null; // other names (duplicate check, 14 Dec 2026)
   contacts: VenueContact[];
   dropOff?: DropOff | null;
@@ -120,6 +123,8 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [selected, setSelected] = useState<Venue | null>(null);
+  const role = (useSession().data?.user as { role?: string } | undefined)?.role;
+  const staffUser = role === "admin" || role === "member"; // logo and get-in notes (14 Dec 2026)
   const [detailTab, setDetailTab] = useState<"info" | "getin" | "stage" | "rigging" | "lx" | "sound" | "facilities" | "hs" | "docs">("info");
   const [showForm, setShowForm] = useState(false);
   const [editVenue, setEditVenue] = useState<Venue | null>(null);
@@ -583,7 +588,8 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
             {/* Panel header */}
             <div className="p-4 border-b" style={{ borderColor: "var(--psg-card-border)" }}>
               <div className="flex items-start justify-between gap-2">
-                <div>
+                {!selected.partial && staffUser && <VenueLogo venueId={selected.id} has={!!selected.logoMime} onChange={has => { const logoMime = has ? "image/png" : null; setSelected(v => (v && v.id === selected.id ? { ...v, logoMime } : v)); }} />}
+                <div className="flex-1 min-w-0">
                   <h2 className="font-semibold text-sm">{selected.name}</h2>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TYPE_COLORS[selected.type] ?? TYPE_COLORS.other}`}>{selected.type}</span>
@@ -727,6 +733,7 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
               {/* GET-IN TAB (shared venue directory) */}
               {detailTab === "getin" && (
                 <div className="p-4 space-y-4">
+                  <VenueGetInNotes venueId={selected.id} />
                   <VenueDirectory venueId={selected.id} sections={["getin"]} onCheckCount={n => setCheckCount(selected.id, n)} />
                   {ts.loadIn && Object.values(ts.loadIn).some(Boolean) && (
                     <div>

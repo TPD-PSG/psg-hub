@@ -1152,6 +1152,10 @@ model Venue {
   // AI reads the copied files (8 Dec 2026, Toby: newest document wins, even over typed values): which
   // document each value came from, JSON { "dropOff.dockHeightMm": { docId, name, modified } }
   aiFieldSources  String?
+  // The venue's logo (14 Dec 2026): on its page and its venue packs. In R2, or the database without R2.
+  logoKey         String?
+  logoData        String?
+  logoMime        String?
 
   @@index([updatedAt])
 }

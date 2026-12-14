@@ -1,5 +1,13 @@
 [
  {
+  "key": "bulk-number-drafts",
+  "shippedAt": "2026-12-18T19:00:00Z",
+  "area": "hub",
+  "link": "/finance?tab=sales",
+  "title": "Finance: number several draft invoices at once",
+  "summary": "On Finance › Sales, tick draft invoices and press Give numbers to turn them all into real invoices in one go, oldest first, without emailing them. Each gets the same checks as numbering one on its own, and any that can't be numbered are listed with the reason."
+ },
+ {
   "key": "gdpr-personal-data",
   "shippedAt": "2026-12-18T18:50:00Z",
   "area": "hub",

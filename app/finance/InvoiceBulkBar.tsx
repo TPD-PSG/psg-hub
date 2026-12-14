@@ -1,5 +1,6 @@
 "use client";
-// Bulk actions on ticked Sales or Purchase invoices (6 Dec 2026): mark paid, send (sales), approve or
+// Bulk actions on ticked Sales or Purchase invoices (6 Dec 2026): mark paid, send (sales), give drafts
+// their numbers without emailing them (sales, 14 Dec 2026), approve or
 // put on a payment run (purchase), and download as a spreadsheet: the ticked ones, or everything the
 // filters match.
 import { useState } from "react";
@@ -61,6 +62,24 @@ export default function InvoiceBulkBar({ type, picked, items, query, onClear, on
     if (!(await confirmDialog(`Approve the ${n} ticked supplier invoice${n === 1 ? "" : "s"} as Finance? Their budget owners won't be asked.`, { confirmLabel: "Approve" }))) return;
     await bulk({ action: "approve" }, "approved");
   }
+  // Drafts become real invoices: each gets the next number, oldest first, with the same checks as one on its own
+  async function numberAll() {
+    const drafts = chosen.filter(i => i.type === "sales" && !i.number && i.status !== "void")
+      .sort((a, b) => (a.issueDate ?? "").localeCompare(b.issueDate ?? "") || a.id - b.id);
+    if (!drafts.length) { await alertDialog("None of the ticked invoices is a draft."); return; }
+    if (!(await confirmDialog(`Give the ${drafts.length} ticked draft${drafts.length === 1 ? "" : "s"} their invoice numbers? They aren't emailed; send them afterwards, or post them yourself. Numbers can't be taken back, only credited.`, { confirmLabel: "Give numbers" }))) return;
+    setBusy(true);
+    const skipped: Skip[] = [];
+    let done = 0;
+    for (const d of drafts) {
+      const r = await fetch(`/api/invoices/${d.id}/issue`, { method: "POST" }).catch(() => null);
+      if (r?.ok) done++; else skipped.push({ name: d.client?.name ?? d.party, why: r ? await errOf(r) : "didn't connect" });
+    }
+    setBusy(false);
+    const left = chosen.length - drafts.length;
+    await alertDialog(said(done, skipped, done === 1 ? "draft numbered" : "drafts numbered") + (left ? `\n\n${left} ticked already had a number or were void.` : ""));
+    onClear(); onDone();
+  }
   async function toRun() {
     if (!payOn) return;
     setBusy(true);
@@ -89,6 +108,7 @@ export default function InvoiceBulkBar({ type, picked, items, query, onClear, on
                 <button type="button" disabled={busy || !paidOn} onClick={markPaid} className={btn} style={{ backgroundColor: "#10b981", borderColor: "#10b981", color: "#fff" }}>Mark paid</button>
                 <button type="button" onClick={() => setPaidOn(null)} className="text-xs" style={{ color: "var(--psg-muted)" }}>Cancel</button>
               </span>}
+          {type === "sales" && <button type="button" disabled={busy} onClick={numberAll} className={btn} style={{ borderColor: "#16a34a", color: "#4ade80" }} title="Turn drafts into real invoices without emailing them">Give numbers</button>}
           {type === "sales" && <button type="button" disabled={busy} onClick={() => setSending(true)} className={btn} style={{ borderColor: "var(--psg-blue)", color: "#fff" }}>Send…</button>}
           {type === "purchase" && <button type="button" disabled={busy} onClick={approveAll} className={btn} style={{ borderColor: "#16a34a", color: "#4ade80" }}>Approve</button>}
           {type === "purchase" && (payOn === null
@@ -103,7 +123,7 @@ export default function InvoiceBulkBar({ type, picked, items, query, onClear, on
           <button type="button" disabled={busy} onClick={() => saveFile(`/api/invoices/export?type=${type}&ids=${[...picked].join(",")}`, "invoices.csv")} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Download ticked</button>
         </>
       ) : (
-        <span style={{ color: "var(--psg-muted)" }}>Tick invoices to mark them paid, {type === "sales" ? "send them" : "approve them, put them on a payment run"} or download them.</span>
+        <span style={{ color: "var(--psg-muted)" }}>Tick invoices to mark them paid, {type === "sales" ? "give drafts their numbers, send them" : "approve them, put them on a payment run"} or download them.</span>
       )}
       <button type="button" onClick={() => saveFile(`/api/invoices/export?${query}`, "invoices.csv")} className="ml-auto text-xs text-blue-400 hover:text-blue-300">Download everything matching as a spreadsheet</button>
       {sending && <BulkSendInvoices invoices={chosen.filter(i => i.type === "sales")} onClose={() => { setSending(false); onClear(); onDone(); }} onDone={() => {}} />}

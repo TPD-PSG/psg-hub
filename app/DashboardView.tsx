@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { ClassicMyWeek } from "@/components/MyWeekPanels";
+import type { HomeShows } from "@/lib/myShows";
 import EntityOverview from "@/components/EntityOverview";
 import type { EntityOverviewRow, Visibility } from "@/lib/entityOverview";
 import type { SpaceTheme } from "@/lib/spaces";
@@ -243,6 +245,8 @@ function QuickSearch({ productions, tasks }: { productions: Production[]; tasks:
 export type Viewer = { id: number; name: string; role: string; permissions: string | null };
 export type DashboardData = {
   tasks: Task[]; allTasks: Task[]; productions: Production[]; maintenance: Maintenance[]; quickLinks: QuickLink[];
+  shows?: HomeShows | null; // My week and My shows (14 Dec 2026)
+  renewals?: { late: boolean; text: string }[]; // renewals and certificates expired or due in 30 days (14 Dec 2026)
   news: string | null; opportunities: Opportunity[]; invoices: Invoice[];
   expenses: { id: number; status: string; netAmount: number; vatAmount: number }[];
   salesBrands: SalesBrand[]; salesTasksCount: number; calEvents: CalEvent[];
@@ -325,7 +329,8 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
   })();
   const firstName = viewer.name.split(" ")[0] ?? "";
 
-  const waitingCount = overdueTasks.length + dueSoonTasks.length + urgentMaint.length;
+  const renewals = initial.renewals ?? [];
+  const waitingCount = overdueTasks.length + dueSoonTasks.length + urgentMaint.length + renewals.length;
 
   return (
     <div className="max-w-6xl space-y-0">
@@ -353,6 +358,9 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
 
       {/* Company spaces, in their own colours */}
       <SpaceHomeBanners spaces={initial.spaces ?? []} />
+
+      {/* My week and My shows (14 Dec 2026) */}
+      {initial.shows && <ClassicMyWeek shows={initial.shows} />}
 
       {/* Top two-column section */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
@@ -385,6 +393,10 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
             )}
             {urgentMaint.length > 0 && (
               <WaitingRow count={urgentMaint.length} label="Urgent maintenance" sub="Open urgent issues at Cockshute" href="/property?tab=Maintenance" alert />
+            )}
+            {renewals.length > 0 && (
+              <WaitingRow count={renewals.length} label="Renewals and certificates" sub={renewals.slice(0, 2).map(r => r.text).join(" · ") + (renewals.length > 2 ? " …" : "")}
+                href={renewals.every(r => /^Your /.test(r.text)) ? "/health-safety/me" : "/compliance"} alert={renewals.some(r => r.late)} />
             )}
             {waitingCount === 0 && (
               <div className="text-sm py-2" style={{ color: "var(--psg-muted)" }}>{showAllTasks ? "Nothing waiting on the team right now." : "Nothing waiting on you right now."}</div>

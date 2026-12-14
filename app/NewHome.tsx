@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { cleanHex, edgeOf, inkOn } from "@/lib/colourInk";
 import { Button, Chip, EmptyState, ListRow, NeedsYou, Panel, PinnedShortcut, SearchField, SpaceCard, StatTile } from "@/components/nl";
+import { NewLookMyWeek } from "@/components/MyWeekPanels";
+import type { HomeShows } from "@/lib/myShows";
 import { navFor, navPages, searchExtras } from "@/lib/newLookNav";
 import type { HomeData } from "@/lib/newHome";
 
@@ -21,7 +23,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday
 const k = (n: number) => (n >= 1e6 ? `£${(n / 1e6).toFixed(1)}m` : n >= 1e3 ? `£${Math.round(n / 1e3)}k` : `£${Math.round(n)}`);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export default function NewHome({ viewer, data }: { viewer: { name: string; role: string; permissions: string | null }; data: HomeData }) {
+export default function NewHome({ viewer, data, shows }: { viewer: { name: string; role: string; permissions: string | null }; data: HomeData; shows?: HomeShows | null }) {
   const groups = useMemo(() => navFor({ role: viewer.role, permissions: viewer.permissions }), [viewer.role, viewer.permissions]);
   const pages = useMemo(() => navPages(groups, searchExtras({ role: viewer.role, permissions: viewer.permissions })), [groups, viewer.role, viewer.permissions]);
   const [pins, setPins] = useState(data.pins);
@@ -78,6 +80,9 @@ export default function NewHome({ viewer, data }: { viewer: { name: string; role
 
       {/* Everything waiting for my approval, from every part of the Hub (11 Dec 2026) */}
       <ApprovalsWaiting />
+
+      {/* My week and My shows (14 Dec 2026) */}
+      {shows && <div className="nl-o-2"><NewLookMyWeek shows={shows} /></div>}
 
       {/* 3. Space cards */}
       <div className="nl-o-7 grid gap-3 md:grid-cols-3">

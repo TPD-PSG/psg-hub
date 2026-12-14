@@ -6,6 +6,7 @@ import ProductionView from "./ProductionView";
 import type { Production } from "./shared";
 import { auth } from "@/auth";
 import { newLookFor } from "@/lib/newLook";
+import { myShowIds, noteViewed } from "@/lib/myShows";
 
 export default async function ProductionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,6 +22,10 @@ export default async function ProductionPage({ params }: { params: Promise<{ id:
   // Same JSON shape the API returns (dates as strings), so the client code is unchanged
   const initialProd = JSON.parse(JSON.stringify(result.data)) as Production;
   const session = await auth();
-  const newLook = await newLookFor(Number((session?.user as { id?: string } | undefined)?.id)).catch(() => false);
-  return <ProductionView key={id} id={id} initialProd={initialProd} newLook={newLook} />;
+  const me = Number((session?.user as { id?: string } | undefined)?.id);
+  const newLook = await newLookFor(me).catch(() => false);
+  // Home tidy-ups (14 Dec 2026): it goes on their recently viewed list; is it pinned to their Home?
+  await noteViewed(me, initialProd.id).catch(() => null);
+  const starred = (await myShowIds(me).catch(() => ({ starred: [] as number[] }))).starred.includes(initialProd.id);
+  return <ProductionView key={id} id={id} initialProd={initialProd} newLook={newLook} starred={starred} />;
 }

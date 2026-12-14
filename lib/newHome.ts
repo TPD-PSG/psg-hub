@@ -10,6 +10,7 @@ import { readAttention } from "./importAttention";
 import { visibleWhere } from "./incidents";
 import { homeRoleOf, pinsFor, PIN_DEFAULTS, hiddenNeedsFor, setHiddenNeeds, NEEDS_DELETED, type HomeRole } from "./newLook";
 import { createHash } from "crypto";
+import { renewalAlerts } from "./renewalAlerts";
 import type { EntityOverviewRow } from "./entityOverview";
 
 const DAY = 86_400_000;
@@ -59,6 +60,8 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
     can("productions") && seeBudget ? prisma.budgetLine.findMany({ where: { alertLevel: 100, production: { archived: false, team: { some: { userId: viewer.id } }, ...(limit ? { entityId: { in: limit } } : {}) } }, select: { id: true, department: true, description: true, updatedAt: true, production: { select: { id: true, name: true } } }, take: 10 }) : [],
     viewer.role === "admin" ? readAttention(prisma).catch(() => null) : null,
   ]);
+  // Renewals and certificates (14 Dec 2026): compliance items they look after, and their own H&S tickets
+  const renewals = await renewalAlerts(viewer, now).catch(() => []);
   // Holidays waiting for me: my named people's, and (admins) anyone's without a named approver still here
   const leave = staff ? await prisma.leaveRequest.findMany({ where: { status: "pending", userId: { not: viewer.id }, user: { OR: [{ leaveApproverId: viewer.id }, ...(viewer.role === "admin" ? [{ leaveApproverId: null }, { leaveApprover: { deactivatedAt: { not: null } } }] : [])] } },
     select: { id: true, kind: true, startDate: true, endDate: true, startHalf: true, endHalf: true, days: true, createdAt: true, user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 20 }) : [];
@@ -76,6 +79,7 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
     ...salesTasks.map(t => ({ key: `sales:${t.id}`, version: (t.dueDate ?? now).toISOString(), href: "/sales?tab=tasks", text: `Sales task: ${t.title}`, at: (t.dueDate ?? now).toISOString(), when: t.dueDate ? ago(t.dueDate, now) : "" })),
     ...overBudget.map(b => ({ key: `budget:${b.id}`, version: b.updatedAt.toISOString(), href: `/productions/${b.production.id}?section=budget`, text: `Over budget: ${b.department}: ${b.description} · ${b.production.name}`, at: b.updatedAt.toISOString(), when: ago(b.updatedAt, now) })),
     ...(attention?.items ?? []).map(i => ({ key: `import:${short(`${i.subject}|${i.receivedAt ?? ""}`)}`, version: i.receivedAt ?? "1", href: "/admin/settings", text: `Show report didn't import: ${i.subject}`, at: i.receivedAt ?? attention!.at, when: ago(new Date(i.receivedAt ?? attention!.at), now) })),
+    ...renewals.map(r => ({ key: r.key, version: r.version, href: r.href, text: r.text, at: r.late ? r.at : now.toISOString(), when: r.late ? ago(new Date(r.at), now) : "" })),
   ].sort((a, b) => (a.at < b.at ? 1 : -1));
   // (An import problem's version is its email's time, not the import run's: that changed every run, so hidden ones came back. 3 Dec)
   // What the person has hidden stays hidden until it changes. Hidden things that have gone are forgotten.

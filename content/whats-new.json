@@ -1,5 +1,19 @@
 [
  {
+  "key": "home-renewals-certificates",
+  "shippedAt": "2026-12-18T13:00:00Z",
+  "area": "hub",
+  "title": "Renewals and certificates on Home",
+  "summary": "Home now flags compliance items you look after (insurances, accreditations, policies) that have run out or are due in the next 30 days, and your own H&S tickets (IPAF, first aid and the like) that are running out. Admins see every company's. On the classic Home they're under Waiting on you; on the new look, in Needs you."
+ },
+ {
+  "key": "home-my-week-my-shows",
+  "shippedAt": "2026-12-18T12:00:00Z",
+  "area": "hub",
+  "title": "My week and My shows on Home",
+  "summary": "Home has two new panels. My week shows the next seven days, day by day: your shows' key dates and tour stops, and your tasks (late ones at the top of today). My shows lists the productions you've pinned with the new star next to a production's name, and the ones you opened lately."
+ },
+ {
   "key": "storage-change-confirmed-booking",
   "shippedAt": "2026-12-18T11:00:00Z",
   "area": "hub",

@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import Image from "next/image";
 import TasksPanel from "@/components/TasksPanel";
 import { parsePerms, canEditProductions } from "@/lib/permissions";
-import { confirmDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { ProductionFields, useProductionLists } from "../ProductionFields";
 import { Modal, Btns, NoAccess, fmtDate, sendJson, STATUS_COLORS, ANN_COLORS, ANN_LABELS, type Production, type TabKey, type TabProps } from "./shared";
 import OverviewTab from "./tabs/Overview";
@@ -45,8 +45,16 @@ function formFromProd(data: Production) {
   };
 }
 
-function ProductionPageInner({ id, initialProd, newLook = false }: { id: string; initialProd: Production; newLook?: boolean }) {
+function ProductionPageInner({ id, initialProd, newLook = false, starred: starred0 = false }: { id: string; initialProd: Production; newLook?: boolean; starred?: boolean }) {
   const router = useRouter();
+  // Pinned to my Home (14 Dec 2026)
+  const [starred, setStarred] = useState(starred0);
+  async function toggleStar() {
+    const next = !starred;
+    setStarred(next);
+    const r = await fetch("/api/me/starred-productions", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productionId: Number(id), on: next }) }).catch(() => null);
+    if (!r?.ok) { setStarred(!next); const j = r ? await r.json().catch(() => ({})) : {}; await alertDialog(j.error ?? "That didn't save. Try again."); }
+  }
   const { data: session } = useSession();
   const isAdmin = (session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.role === "admin";
   const userRole = (session?.user as { id?: string; role?: string; permissions?: string | null } | undefined)?.role ?? "member";
@@ -170,6 +178,8 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
           <div className="flex items-center gap-2 flex-wrap">
             {prod.color && <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: prod.color }} />}
             <h1 className="text-2xl font-bold text-white">{prod.name}</h1>
+            <button type="button" onClick={() => void toggleStar()} aria-pressed={starred} title={starred ? "Pinned to your Home: click to unpin" : "Pin to your Home"} aria-label={starred ? "Unpin from your Home" : "Pin to your Home"}
+              className="text-xl leading-none px-1" style={{ color: starred ? "#F2C46B" : "var(--psg-muted)", background: "none", border: 0, cursor: "pointer" }}>{starred ? "★" : "☆"}</button>
             <span className="text-sm" style={{ color: "var(--psg-muted)" }}>{prod.type}</span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[prod.status] ?? "bg-white/10 text-white/50"}`}>{prod.status}</span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ANN_COLORS[prod.announcementStatus] ?? "bg-white/10 text-white/50"}`}>{ANN_LABELS[prod.announcementStatus] ?? prod.announcementStatus}</span>
@@ -294,10 +304,10 @@ function ProductionPageInner({ id, initialProd, newLook = false }: { id: string;
   );
 }
 
-export default function ProductionView({ id, initialProd, newLook = false }: { id: string; initialProd: Production; newLook?: boolean }) {
+export default function ProductionView({ id, initialProd, newLook = false, starred = false }: { id: string; initialProd: Production; newLook?: boolean; starred?: boolean }) {
   return (
     <Suspense>
-      <ProductionPageInner id={id} initialProd={initialProd} newLook={newLook} />
+      <ProductionPageInner id={id} initialProd={initialProd} newLook={newLook} starred={starred} />
     </Suspense>
   );
 }

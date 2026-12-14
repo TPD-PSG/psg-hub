@@ -1,5 +1,12 @@
 [
  {
+  "key": "production-riders-pdf",
+  "shippedAt": "2026-12-17T18:00:00Z",
+  "area": "hub",
+  "title": "Rider PDF, contacts and haulage filled in",
+  "summary": "Download a show's rider as a PDF laid out like PSG's riders, with the show's logo and PSG's on every page and a notes page at the end. Tick who goes on the tour contact list from the show's Contacts and PSG team, fill the haulage section from the show's Haulage in one click, and put Tour needs (the fit check sizes) on the rider so they're only typed once."
+ },
+ {
   "key": "production-riders",
   "shippedAt": "2026-12-17T17:00:00Z",
   "area": "hub",

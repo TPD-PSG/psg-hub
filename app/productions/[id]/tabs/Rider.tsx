@@ -4,12 +4,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import {
-  CREW_DEPTS, CREW_PHASES, PHASE_LABEL, callsByPhase, isSubHeading, newId,
-  type CompanyLine, type CrewCall, type PowerLine, type RiderData, type RiderSection, type RunningLine,
+  CREW_DEPTS, CREW_PHASES, PHASE_LABEL, callsByPhase, fillHaulage, isSubHeading, newId, resolveContacts,
+  type CompanyLine, type ContactOption, type CrewCall, type HaulageInfo, type PowerLine, type RiderContact, type RiderContactPick,
+  type RiderData, type RiderSection, type RunningLine,
 } from "@/lib/riderCore";
 import { inp, inpStyle, sendJson, type TabProps } from "../shared";
+import TourNeeds from "./TourNeeds";
 
-type Rider = RiderData & { id: number; version: number; nextVersion: number; sentAt: string | null; changedAt: string | null; updatedAt: string };
+type Rider = RiderData & {
+  id: number; version: number; nextVersion: number; sentAt: string | null; changedAt: string | null; updatedAt: string;
+  // Stage 2: filled in from the Hub
+  contactPicks: RiderContactPick[]; contacts: RiderContact[]; needs: Record<string, unknown> | null;
+  contactOptions?: ContactOption[]; haulage?: HaulageInfo[];
+};
 type CopyOption = { productionId: number; name: string; archived: boolean; version: number };
 
 const muted = { color: "var(--psg-muted)" };
@@ -58,6 +65,17 @@ export default function RiderTab({ prod }: TabProps) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setError(j.error ?? "Couldn't save"); return; }
     setRider(j.rider); setDraft(null);
+  }
+
+  const [pdfBusy, setPdfBusy] = useState(false);
+  async function downloadPdf() {
+    if (!rider) return;
+    setPdfBusy(true); setError("");
+    try {
+      const { exportRiderPdf } = await import("@/lib/riderPdf");
+      await exportRiderPdf({ productionName: prod.name, logoUrl: prod.logoUrl, rider, version: rider.nextVersion, contacts: rider.contacts, needs: rider.needs });
+    } catch { setError("Couldn't make the PDF. Try again."); }
+    setPdfBusy(false);
   }
 
   if (!loaded) return <p className="text-sm py-8 text-center" style={muted}>Loading…</p>;
@@ -129,9 +147,10 @@ export default function RiderTab({ prod }: TabProps) {
             </label>
           )}
         </div>
-        {canEdit && (
+        {(
           <div className="flex gap-2 shrink-0">
-            {editing ? (
+            {!editing && <button type="button" disabled={pdfBusy} onClick={downloadPdf} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>{pdfBusy ? "Making PDF…" : "Download PDF"}</button>}
+            {!canEdit ? null : editing ? (
               <>
                 <button type="button" disabled={saving} onClick={save} className="text-xs px-3 py-1.5 rounded text-white" style={{ backgroundColor: "var(--psg-blue)" }}>{saving ? "Saving…" : "Save rider"}</button>
                 <button type="button" onClick={() => { setDraft(null); setError(""); }} className={btn} style={{ ...border, color: "var(--psg-muted)" }}>Cancel</button>
@@ -160,7 +179,7 @@ export default function RiderTab({ prod }: TabProps) {
                 </div>
               )}
             </div>
-            <SectionBody section={s} rider={shown} editing={editing} set={set} setSection={patch => setSection(s.id, patch)} />
+            <SectionBody section={s} rider={shown} editing={editing} set={set} setSection={patch => setSection(s.id, patch)} prodId={prod.id} onNeedsSaved={load} />
           </section>
         )
       ))}
@@ -195,20 +214,88 @@ function TextBox({ value, onChange, rows = 6, label = "Wording" }: { value: stri
   );
 }
 
-function SectionBody({ section: s, rider, editing, set, setSection }: {
-  section: RiderSection; rider: RiderData; editing: boolean; set: (p: Partial<RiderData>) => void; setSection: (p: Partial<RiderSection>) => void;
+function SectionBody({ section: s, rider, editing, set, setSection, prodId, onNeedsSaved }: {
+  section: RiderSection; rider: Rider; editing: boolean; set: (p: Partial<Rider>) => void; setSection: (p: Partial<RiderSection>) => void;
+  prodId: number; onNeedsSaved: () => void;
 }) {
   const bodyBox = editing ? <TextBox value={s.body} onChange={v => setSection({ body: v })} rows={s.kind === "text" ? 8 : 3} label={s.kind === "text" ? "Wording" : "Wording under the table (optional)"} /> : <Wording text={s.body} />;
   if (s.kind === "company") return <>{editing ? <CompanyEditor rows={rider.company} onChange={company => set({ company })} /> : <CompanyView rows={rider.company} />}{bodyBox}</>;
   if (s.kind === "running") return <>{editing ? <RunningEditor rows={rider.running} onChange={running => set({ running })} /> : <RunningView rows={rider.running} />}{bodyBox}</>;
   if (s.kind === "crew") return <>{editing ? <CrewEditor calls={rider.crewCalls} onChange={crewCalls => set({ crewCalls })} /> : <CrewView calls={rider.crewCalls} />}{bodyBox}</>;
   if (s.kind === "power") return <>{editing ? <PowerEditor rows={rider.power} onChange={power => set({ power })} /> : <PowerView rows={rider.power} />}{bodyBox}</>;
-  if (s.kind === "contacts") return <><p className="text-xs" style={muted}>Filled in from the show&apos;s Contacts and PSG team.</p>{bodyBox}</>;
-  if (s.kind === "needs") return <><p className="text-xs" style={muted}>Filled in from the sizes in Tour needs (fit check), so they&apos;re typed once.</p>{bodyBox}</>;
+  if (s.kind === "contacts") return <>{editing ? <ContactPicker rider={rider} onChange={contactPicks => set({ contactPicks })} /> : <ContactsView rows={rider.contacts} />}{bodyBox}</>;
+  if (s.kind === "needs") return <><p className="text-xs" style={muted}>The sizes from Tour needs, the same ones the fit check uses. Change them here or on Tour stops.</p><TourNeeds prodId={prodId} onSaved={onNeedsSaved} />{bodyBox}</>;
+  if (s.key === "haulage" && editing) {
+    const moves = rider.haulage ?? [];
+    return (
+      <>
+        <div className="flex flex-wrap items-center gap-2 text-xs" style={muted}>
+          <button type="button" disabled={!moves.length} className={btn} style={{ ...border, color: "var(--psg-muted)" }} onClick={() => setSection({ body: fillHaulage(s.body, moves) })}>Fill from Haulage</button>
+          <span>{moves.length ? `Puts in the haulier and trucks from the show's ${moves.length} haulage ${moves.length === 1 ? "movement" : "movements"}.` : "No haulage on this show yet."}</span>
+        </div>
+        {bodyBox}
+      </>
+    );
+  }
   return bodyBox;
 }
 
 // ── Tables ──
+
+function ContactsView({ rows }: { rows: RiderContact[] }) {
+  if (!rows.length) return empty("contacts on the list");
+  return (
+    <div className="overflow-x-auto">
+      <table className="text-sm text-white w-full">
+        <thead><tr className="text-xs text-left" style={muted}><th className={`${cell} pl-0`}>Role</th><th className={cell}>Name</th><th className={cell}>Email</th><th className={cell}>Phone</th></tr></thead>
+        <tbody>{rows.map(c => <tr key={c.key}><td className={`${cell} pl-0`}>{c.printRole}</td><td className={cell}>{c.name}</td><td className={cell}>{c.email}</td><td className={cell}>{c.phone}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function ContactPicker({ rider, onChange }: { rider: Rider; onChange: (p: RiderContactPick[]) => void }) {
+  const options = rider.contactOptions ?? [];
+  const picks = rider.contactPicks;
+  const picked = new Set(picks.map(p => p.key));
+  const resolved = resolveContacts(picks, options);
+  const move = (i: number, by: number) => {
+    const list = [...picks]; const j = i + by;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]]; onChange(list);
+  };
+  if (!options.length) return <p className="text-xs" style={muted}>Add people on the show&apos;s Contacts or PSG team first, then tick who goes on the rider.</p>;
+  return (
+    <div className="space-y-3">
+      {resolved.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs" style={muted}>On the rider, in this order. Change a role to print it differently.</p>
+          {resolved.map((c, i) => (
+            <div key={c.key} className="flex items-center gap-2">
+              <input className={`${inp} w-48`} style={inpStyle} aria-label={`Role for ${c.name}`} maxLength={200} placeholder={c.printRole}
+                value={picks[i].role} onChange={e => onChange(picks.map((p, j) => (j === i ? { ...p, role: e.target.value } : p)))} />
+              <span className="text-sm text-white flex-1 min-w-0 truncate">{c.name}<span style={muted}>{c.email ? ` · ${c.email}` : ""}</span></span>
+              <button type="button" className="text-xs px-2" style={muted} aria-label="Move up" onClick={() => move(i, -1)}>▲</button>
+              <button type="button" className="text-xs px-2" style={muted} aria-label="Move down" onClick={() => move(i, 1)}>▼</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <details className="text-xs" style={muted} open={!resolved.length}>
+        <summary className="cursor-pointer">Tick who goes on the rider ({picks.length} of {options.length})</summary>
+        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1">
+          {options.map(o => (
+            <label key={o.key} className="inline-flex items-center gap-2">
+              <input type="checkbox" checked={picked.has(o.key)}
+                onChange={e => onChange(e.target.checked ? [...picks, { key: o.key, role: "" }] : picks.filter(p => p.key !== o.key))} />
+              <span className="text-white">{o.name}</span><span>{[o.role, o.group === "PSG team" ? "PSG team" : o.company].filter(Boolean).join(" · ")}</span>
+            </label>
+          ))}
+        </div>
+      </details>
+    </div>
+  );
+}
 
 const cell = "px-2 py-1";
 const empty = (what: string) => <p className="text-xs" style={muted}>No {what} yet.</p>;

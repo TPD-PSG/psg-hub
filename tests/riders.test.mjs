@@ -1,8 +1,9 @@
 import { run } from "./lib.mjs";
-import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError } from "../lib/riderCore.ts";
+import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage } from "../lib/riderCore.ts";
 
 // Production riders (14 Dec 2026). Stage 1: PSG's standard template, copying another show's rider, the
-// rules for saving, and who can see and change it. Uses its own ZZ test shows, removed at the end.
+// rules for saving, and who can see and change it. Stage 2: the contact list, haulage and tour needs
+// filled in from the Hub. Uses its own ZZ test shows, removed at the end.
 export default () => run("riders", async ({ db, users, login, results }) => {
   const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
   const [freelancer, client, member, admin] = users;
@@ -35,6 +36,20 @@ export default () => run("riders", async ({ db, users, login, results }) => {
   ok(nextVersion({ version: 2, sentAt: "2026-12-01", changedAt: "2026-12-02" }) === 3 && nextVersion({ version: 2, sentAt: "2026-12-02", changedAt: "2026-12-01" }) === 2 && nextVersion({ version: 1, sentAt: null, changedAt: null }) === 1,
     "it goes out as the next version only when changed after sending");
   ok(isSubHeading("TRIGGER WARNINGS") && isSubHeading("Ball Drop:") && !isSubHeading("*PLEASE NOTE, WE ENDEAVOUR") && !isSubHeading("The show travels in 2 x 13.6M Trailers."), "capital lines and 'Heading:' print as sub-headings");
+
+  // ── Stage 2: filled in from the Hub ──
+  const picks = cleanContactPicks([{ key: "contact:5", role: " CSM " }, { key: "contact:5" }, { key: "user:2" }, { key: "crew:1" }, { key: "contact:x" }]);
+  ok(picks.length === 2 && picks[0].role === "CSM" && picks[1].key === "user:2", "contact picks: contacts and PSG team only, each once");
+  const opts = [
+    { key: "user:2", group: "PSG team", name: "ZZ PM", role: null, company: "Production Solutions Group", email: "zz-pm@example.test", phone: null },
+    { key: "contact:5", group: "Contacts", name: "ZZ CSM", role: "Company Stage Manager", company: null, email: null, phone: "07000" },
+  ];
+  const res = resolveContacts([...picks, { key: "contact:99", role: "" }], opts);
+  ok(res.length === 2 && res[0].name === "ZZ CSM" && res[0].printRole === "CSM" && res[1].printRole === "Production Management", "the list prints in the picked order, with the role typed or theirs; someone gone is left out");
+  const hb = templateRider().sections.find(x => x.key === "haulage").body;
+  const filled = fillHaulage(hb, [{ haulageCompany: "ZZ Haulage", vehicleInfo: "2 x 13.6m trailers" }, { haulageCompany: "ZZ Haulage", vehicleInfo: null }]);
+  ok(/^The show is being moved by: ZZ Haulage$/m.test(filled) && /^The show travels in: 2 x 13.6m trailers$/m.test(filled) && /dead's trailer/.test(filled), "haulage fills the haulier and trucks, keeping the rest");
+  ok(fillHaulage("Our own words", [{ haulageCompany: "ZZ Vans", vehicleInfo: null }]).startsWith("The show is being moved by: ZZ Vans\nOur own words") && fillHaulage("x", []) === "x", "with no such line it's added at the top; no haulage changes nothing");
 
   // ── The API ──
   const show = await db.production.create({ data: { name: "ZZ Rider Test Show", type: "tour", isTour: true } });
@@ -70,6 +85,20 @@ export default () => run("riders", async ({ db, users, login, results }) => {
     ok(r.status === 409, "a save on top of someone else's newer changes is refused");
     r = await a(url, { method: "PUT", body: JSON.stringify({ ...j.rider, company: [{ count: "x", role: "Cast" }] }) });
     ok(r.status === 400 && /whole number/.test((await json(r)).error), "a bad number is refused in plain words");
+
+    // Stage 2: contact list, haulage and tour needs come with the rider
+    const contact = await db.productionContact.create({ data: { productionId: show.id, name: "ZZ Rider Contact", role: "CSM", email: "zz-rider-contact@example.test" } });
+    const otherContact = await db.productionContact.create({ data: { productionId: other.id, name: "ZZ Not This Show" } });
+    await db.haulageMovement.create({ data: { productionId: show.id, haulageCompany: "ZZ Rider Haulage", vehicleInfo: "1 x 7.5t", fromLocation: "A", toLocation: "B", departureAt: new Date() } });
+    await db.productionFitNeeds.create({ data: { productionId: show.id, prosWidthMm: 9000 } });
+    j = await json(await a(url));
+    ok(j.rider.contactOptions.some(o => o.key === `contact:${contact.id}`) && !j.rider.contactOptions.some(o => o.key === `contact:${otherContact.id}`), "staff can pick from this show's contacts only");
+    ok(j.rider.haulage[0].haulageCompany === "ZZ Rider Haulage" && j.rider.needs.prosWidthMm === 9000, "the show's haulage and tour needs come with it");
+    r = await a(url, { method: "PUT", body: JSON.stringify({ ...j.rider, contactPicks: [{ key: `contact:${contact.id}`, role: "" }, { key: `contact:${otherContact.id}`, role: "" }] }) });
+    j = await json(r);
+    ok(r.ok && j.rider.contacts.length === 1 && j.rider.contacts[0].name === "ZZ Rider Contact" && j.rider.contacts[0].printRole === "CSM", "saving the contact list keeps only this show's people");
+    const fv = await json(await f(url));
+    ok(fv.rider.contacts.length === 1 && fv.rider.contactOptions === undefined && fv.rider.haulage === undefined, "viewers see the list on the rider, not everyone who could be on it");
 
     // Sent, then changed: it'll go out as the next version
     await db.productionRider.update({ where: { productionId: show.id }, data: { sentAt: new Date(Date.now() - 60_000) } });

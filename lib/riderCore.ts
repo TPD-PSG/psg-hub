@@ -218,6 +218,52 @@ export function parseRider(body: Record<string, unknown>): RiderData {
   };
 }
 
+// ── Filled in from the Hub (stage 2) ──
+
+/** Who is on the tour contact list, in order: "contact:12" (the show's Contacts) or "user:3" (PSG team),
+ *  with the role to print when it should differ from theirs. */
+export type RiderContactPick = { key: string; role: string };
+export type ContactOption = { key: string; group: "Contacts" | "PSG team"; name: string; role: string | null; company: string | null; email: string | null; phone: string | null };
+export type RiderContact = ContactOption & { printRole: string };
+
+export function cleanContactPicks(v: unknown): RiderContactPick[] {
+  const seen = new Set<string>();
+  return arr(v, "Contact list").flatMap(raw => {
+    const o = obj(raw);
+    const key = typeof o.key === "string" && /^(contact|user):\d{1,9}$/.test(o.key) ? o.key : null;
+    if (!key || seen.has(key)) return [];
+    seen.add(key);
+    return [{ key, role: str(o.role, LIMITS.short) }];
+  });
+}
+/** The picked people as they print, in the picked order; anyone no longer on the show is left out. */
+export function resolveContacts(picks: RiderContactPick[], options: ContactOption[]): RiderContact[] {
+  const byKey = new Map(options.map(o => [o.key, o]));
+  return picks.flatMap(p => {
+    const o = byKey.get(p.key);
+    return o ? [{ ...o, printRole: p.role || o.role || (o.group === "PSG team" ? "Production Management" : "") }] : [];
+  });
+}
+
+export type HaulageInfo = { haulageCompany: string; vehicleInfo: string | null };
+/** The haulage section with the haulier and trucks from the show's Haulage: the "moved by" and "travels in"
+ *  lines are filled (or added at the top); everything else is kept as written. */
+export function fillHaulage(body: string, moves: HaulageInfo[]): string {
+  const uniq = (xs: (string | null)[]) => [...new Set(xs.map(x => (x ?? "").trim()).filter(Boolean))];
+  const companies = uniq(moves.map(m => m.haulageCompany));
+  const vehicles = uniq(moves.map(m => m.vehicleInfo));
+  if (!companies.length && !vehicles.length) return body;
+  const lines = body.split("\n");
+  const put = (re: RegExp, text: string | null, at: number) => {
+    if (!text) return;
+    const i = lines.findIndex(l => re.test(l.trim()));
+    if (i >= 0) lines[i] = text; else lines.splice(Math.min(at, lines.length), 0, text);
+  };
+  put(/^the show is being moved by/i, companies.length ? `The show is being moved by: ${companies.join(", ")}` : null, 0);
+  put(/^the show travels in/i, vehicles.length ? `The show travels in: ${vehicles.join(", ")}` : null, 1);
+  return lines.join("\n");
+}
+
 // ── Stored as JSON text ──
 
 export function readJson<T>(raw: string | null | undefined, fallback: T): T {

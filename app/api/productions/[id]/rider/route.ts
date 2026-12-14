@@ -4,14 +4,42 @@
 import { NextResponse } from "next/server";
 import { requireProductionAccess } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
-import { RiderInputError, copyRider, fromRow, nextVersion, parseRider, templateRider, toRow } from "@/lib/riderCore";
+import { NEED_FIELDS } from "@/lib/fitCheckCore";
+import {
+  RiderInputError, cleanContactPicks, copyRider, fromRow, nextVersion, parseRider, readJson, resolveContacts, templateRider, toRow, type ContactOption,
+} from "@/lib/riderCore";
 
 const isStaff = (role: string) => role === "admin" || role === "member";
 
-async function load(productionId: number) {
+/** Stage 2: everyone who can go on the tour contact list, the show's Contacts then its PSG team. */
+async function contactOptions(productionId: number): Promise<ContactOption[]> {
+  const [contacts, team] = await Promise.all([
+    prisma.productionContact.findMany({ where: { productionId }, select: { id: true, name: true, company: true, role: true, email: true, phone: true }, orderBy: [{ section: "asc" }, { sortOrder: "asc" }] }),
+    prisma.productionTeam.findMany({ where: { productionId, user: { deactivatedAt: null } }, select: { user: { select: { id: true, name: true, email: true, mobile: true } } } }),
+  ]);
+  return [
+    ...contacts.map(c => ({ key: `contact:${c.id}`, group: "Contacts" as const, name: c.name, role: c.role, company: c.company, email: c.email, phone: c.phone })),
+    ...team.map(t => ({ key: `user:${t.user.id}`, group: "PSG team" as const, name: t.user.name, role: null, company: "Production Solutions Group", email: t.user.email, phone: t.user.mobile })),
+  ];
+}
+
+const NEEDS_SELECT = Object.fromEntries([...NEED_FIELDS.map(f => [f.key, true]), ["notes", true]]);
+
+async function load(productionId: number, staff: boolean) {
   const r = await prisma.productionRider.findUnique({ where: { productionId } });
   if (!r) return null;
-  return { id: r.id, ...fromRow(r), version: r.version, nextVersion: nextVersion(r), sentAt: r.sentAt, changedAt: r.changedAt, updatedAt: r.updatedAt };
+  const [options, needs, haulage] = await Promise.all([
+    contactOptions(productionId),
+    prisma.productionFitNeeds.findUnique({ where: { productionId }, select: NEEDS_SELECT }),
+    staff ? prisma.haulageMovement.findMany({ where: { productionId }, select: { haulageCompany: true, vehicleInfo: true }, orderBy: { departureAt: "asc" } }) : Promise.resolve([]),
+  ]);
+  const picks = cleanContactPicks(readJson(r.contactKeys, []));
+  return {
+    id: r.id, ...fromRow(r), version: r.version, nextVersion: nextVersion(r), sentAt: r.sentAt, changedAt: r.changedAt, updatedAt: r.updatedAt,
+    contactPicks: picks, contacts: resolveContacts(picks, options), needs,
+    // Staff only: who could be added to the contact list, and the show's haulage to fill from
+    ...(staff ? { contactOptions: options, haulage } : {}),
+  };
 }
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -30,7 +58,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const ok = await Promise.all(rows.map(r => requireProductionAccess(r.productionId).then(a => !("error" in a))));
     return NextResponse.json(rows.filter((_, i) => ok[i]).map(r => ({ productionId: r.productionId, name: r.production.name, archived: r.production.archived, version: r.version, updatedAt: r.updatedAt })));
   }
-  return NextResponse.json({ rider: await load(Number(id)), canEdit });
+  return NextResponse.json({ rider: await load(Number(id), canEdit), canEdit });
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -59,7 +87,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   } catch {
     return NextResponse.json({ error: "This show already has a rider" }, { status: 409 });
   }
-  return NextResponse.json({ rider: await load(productionId), canEdit: true }, { status: 201 });
+  return NextResponse.json({ rider: await load(productionId, true), canEdit: true }, { status: 201 });
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -76,11 +104,20 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (body.updatedAt && new Date(String(body.updatedAt)).getTime() !== row.updatedAt.getTime()) {
     return NextResponse.json({ error: "Someone else changed this rider while you were editing. Reload to see their changes." }, { status: 409 });
   }
-  let data;
-  try { data = parseRider(body as Record<string, unknown>); } catch (e) {
+  let data, picks;
+  try {
+    data = parseRider(body as Record<string, unknown>);
+    picks = cleanContactPicks((body as Record<string, unknown>).contactPicks);
+  } catch (e) {
     if (e instanceof RiderInputError) return NextResponse.json({ error: e.message }, { status: 400 });
     throw e;
   }
-  await prisma.productionRider.update({ where: { id: row.id }, data: { ...toRow(data), updatedById: access.userId, ...(row.sentAt ? { changedAt: new Date() } : {}) } });
-  return NextResponse.json({ rider: await load(productionId), canEdit: true });
+  // Only people on this show can go on its contact list
+  const known = new Set((await contactOptions(productionId)).map(o => o.key));
+  picks = picks.filter(p => known.has(p.key));
+  await prisma.productionRider.update({
+    where: { id: row.id },
+    data: { ...toRow(data), contactKeys: JSON.stringify(picks), updatedById: access.userId, ...(row.sentAt ? { changedAt: new Date() } : {}) },
+  });
+  return NextResponse.json({ rider: await load(productionId, true), canEdit: true });
 }

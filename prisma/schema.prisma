@@ -7016,7 +7016,7 @@ model ProductionRider {
   running      String     @default("[]") // JSON [{ id, label, text }] estimated running times
   crewCalls    String     @default("[]") // JSON [{ id, phase, when, lines: [{ dept, count }], note }]
   power        String     @default("[]") // JSON [{ id, dept, supply }]
-  contactKeys  String     @default("[]") // JSON ["contact:12", "user:3"]: who is on the tour contact list, in order
+  contactKeys  String     @default("[]") // JSON [{ key: "contact:12" | "user:3", role }]: who is on the tour contact list, in order
   notesPage    Boolean    @default(true) // the blank notes page at the end
   version      Int        @default(1)
   sentAt       DateTime?

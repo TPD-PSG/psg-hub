@@ -21,7 +21,11 @@ export default () => run("report-waiting", async ({ results }) => {
   ok(a.body.length + a.link.length < 300, "…short enough for WhatsApp");
 
   // An email that names no show (6 Dec 2026, "Show report 4") can be given one in Hub Settings
-  const { attentionFrom } = await import("../lib/importAttention.ts");
+  const { attentionFrom, isReplyWithoutReport } = await import("../lib/importAttention.ts");
+  // Reply-all chat on a report isn't a report (14 Dec 2026); a reply carrying one still is
+  ok(isReplyWithoutReport({ subject: "RE: Show report 17.", hasAttachments: false }) && isReplyWithoutReport({ subject: "Re: Show report 14", hasAttachments: false }), "a reply with no attachment is talk, not a report");
+  ok(!isReplyWithoutReport({ subject: "RE: Show report 17.", hasAttachments: true }) && !isReplyWithoutReport({ subject: "Show report 17.", hasAttachments: false }) && !isReplyWithoutReport({ subject: "Rehearsal report 3", hasAttachments: false }), "replies with a report, and reports themselves, still import");
+  ok(attentionFrom([{ subject: "RE: Show report 17.", status: "skipped_reply" }]).items.length === 0, "replies aren't listed as needing attention");
   const nm = attentionFrom([{ subject: "Show report 4", from: "sm@example.test", receivedAt: "2026-12-06T15:14:58Z", status: "skipped_no_match", messageId: "m9" }]);
   ok(nm.items[0]?.reason === "no_match" && nm.items[0].messageId === "m9" && !nm.items[0].choices, "an email that names no show keeps its id, so someone can choose its show");
   ok(waitingFor(nm, 5).length === 0, "…without showing on every show's Reports tab");

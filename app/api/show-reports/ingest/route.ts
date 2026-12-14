@@ -9,7 +9,7 @@ import { isReportAttachment, isDocx, DOCX_MIME } from "@/lib/reportFiles";
 import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { saveFile, removeFile } from "@/lib/storage";
-import { attentionFrom, saveAttentionNow } from "@/lib/importAttention";
+import { attentionFrom, isReplyWithoutReport, saveAttentionNow } from "@/lib/importAttention";
 import { alertShowReports, alertWhichShow } from "@/lib/showReportAlert";
 import { matchCandidates, decideBeforeReading, decideFromReport, placesFor, type ShowForMatch } from "@/lib/reportMatch";
 import { readUndecided, mergeUndecided, removeAttentionItem, readAttention } from "@/lib/importAttention";
@@ -209,6 +209,13 @@ async function runIngest(req: NextRequest): Promise<Response> {
 
     if (importedKeys.has(dedupKey)) {
       results.push({ ...about(msg), status: "already_imported" });
+      return;
+    }
+
+    // Reply-all chat on a report ("RE: Show report 17", no attachment, 14 Dec 2026): not a report,
+    // so it's left alone and not listed as needing attention. A reply carrying a report still imports.
+    if (!chosenTo && isReplyWithoutReport(msg)) {
+      results.push({ ...about(msg), status: "skipped_reply" });
       return;
     }
 

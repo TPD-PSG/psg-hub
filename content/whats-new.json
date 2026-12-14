@@ -1,5 +1,13 @@
 [
  {
+  "key": "report-replies-skipped",
+  "shippedAt": "2026-12-18T22:50:00Z",
+  "area": "hub",
+  "link": "/admin/settings",
+  "title": "Replies to show reports no longer show as failed imports",
+  "summary": "When people reply-all to a show report (for example RE: Show report 17) without attaching anything, the Hub now knows it is a conversation, not a report, and no longer lists it as a show report that did not import."
+ },
+ {
   "key": "map-open-in-hub",
   "shippedAt": "2026-12-18T22:40:00Z",
   "area": "hub",

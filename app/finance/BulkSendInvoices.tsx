@@ -3,12 +3,12 @@
 // each is numbered (if it's a draft), made into its PDF and emailed from finance@, one after another,
 // using the same email as sending it on its own. A client's invoices going to the same address go in
 // one email ("Please see attached invoices 3140 and 3144 for payment."), with their crew expenses
-// sheets (12 Dec 2026).
+// sheets (12 Dec 2026). Shown as one box per email, with its invoices listed inside (14 Dec 2026).
 import { useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import type { Invoice } from "./financeTypes";
 
-type Row = { id: number; clientKey: string; cc: string; ccSuggest: { name: string; email: string }[]; party: string; number: string | null; gross: number; credit: boolean; to: string; sentAt: string | null; state: "ready" | "sending" | "sent" | "failed"; error?: string };
+type Row = { id: number; group: string; clientKey: string; cc: string; ccSuggest: { name: string; email: string }[]; party: string; number: string | null; gross: number; credit: boolean; to: string; sentAt: string | null; state: "ready" | "sending" | "sent" | "failed"; error?: string };
 
 const inp = "w-full rounded px-2 py-1 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
@@ -26,14 +26,21 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
       const d = await fetch(`/api/invoices/${i.id}/send`).then(r => (r.ok ? r.json() : null)).catch(() => null);
       if (d?.from) setFrom(d.from);
       return { id: i.id, cc: "", ccSuggest: d?.ccSuggest ?? [], clientKey: i.client?.id ? `c${i.client.id}` : `p${i.party.trim().toLowerCase()}`, party: i.client?.name ?? i.party, number: i.number ?? null, gross: i.netAmount + i.vatAmount, credit: i.kind === "credit", to: d?.to ?? "", sentAt: d?.sentAt ?? null, state: "ready" as const };
-    })).then(r => { if (live) setRows(r); });
+    })).then(r => {
+      // One email per client and address, worked out once; change the address in the box and they all follow
+      const addr = (to: string) => to.split(/[,;]/).map(x => x.trim().toLowerCase()).filter(Boolean).sort().join(",");
+      if (live) setRows(r.map(x => ({ ...x, group: x.to.trim() ? `${x.clientKey}|${addr(x.to)}` : `solo${x.id}` })));
+    });
     return () => { live = false; };
   }, [invoices]);
 
   const set = (id: number, x: Partial<Row>) => setRows(rs => rs?.map(r => (r.id === id ? { ...r, ...x } : r)) ?? null);
 
-  // One email per client and address
-  const groupKey = (r: Row) => `${r.clientKey}|${r.to.split(/[,;]/).map(s => s.trim().toLowerCase()).filter(Boolean).sort().join(",")}`;
+  const setGroup = (g: string, x: Partial<Row>) => setRows(rs => rs?.map(r => (r.group === g ? { ...r, ...x } : r)) ?? null);
+  const groupKey = (r: Row) => r.group;
+  // The emails, in the order their first invoice appears
+  const emails: Row[][] = [];
+  for (const r of rows ?? []) { const e = emails.find(g => g[0].group === r.group); if (e) e.push(r); else emails.push([r]); }
   async function sendAll() {
     if (!rows) return;
     setRunning(true);
@@ -74,46 +81,59 @@ export default function BulkSendInvoices({ invoices, onClose, onDone }: { invoic
   }
 
   const ready = rows?.filter(r => r.state !== "sent" && r.to.trim()).length ?? 0;
+  const readyEmails = emails.filter(g => g.some(r => r.state !== "sent" && r.to.trim())).length;
   const noEmail = rows?.filter(r => !r.to.trim()).length ?? 0;
   const finished = !!rows && !running && rows.some(r => r.state === "sent" || r.state === "failed");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Send invoices">
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg border p-4 space-y-3" style={{ backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" }}>
-        <h2 className="text-lg font-semibold text-white">Send {invoices.length} invoice{invoices.length === 1 ? "" : "s"}</h2>
+        <h2 className="text-lg font-semibold text-white">Send {invoices.length} invoice{invoices.length === 1 ? "" : "s"}{rows ? ` in ${emails.length} email${emails.length === 1 ? "" : "s"}` : ""}</h2>
         <p className="text-sm" style={muted}>
-          Check who each one goes to. Drafts get the next number first. Each goes with its PDF, any crew expenses sheets and the Finance signature{from ? `, from ${from}` : ""}. A client&apos;s invoices to the same address go together in one email.
+          Each box below is one email. A client&apos;s invoices to the same address go together, with every PDF, any crew expenses sheets and the Finance signature{from ? `, from ${from}` : ""}. Drafts get the next number first.
           {noEmail > 0 && <span style={{ color: "#fbbf24" }}> {noEmail} ha{noEmail === 1 ? "s" : "ve"} no email address and won&apos;t be sent unless you add one.</span>}
         </p>
         {!rows ? <p className="text-sm" style={muted}>Loading…</p> : (
-          <ul className="space-y-2">
-            {rows.map(r => (
-              <li key={r.id} className="rounded border p-2 space-y-1" style={{ borderColor: "var(--psg-card-border)" }}>
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-medium text-white">{r.party}</span>
-                  <span style={muted}>{r.credit ? "Credit note" : "Invoice"} {r.number ?? "(draft)"} · {fmtMoney(r.gross)}{r.sentAt ? ` · sent before on ${fmtDate(r.sentAt)}` : ""}{(() => { const n = r.to.trim() ? rows.filter(x => x.id !== r.id && x.state !== "sent" && x.to.trim() && groupKey(x) === groupKey(r)).length : 0; return n ? ` · in one email with ${n} other${n === 1 ? "" : "s"}` : ""; })()}</span>
-                  <span className="ml-auto text-xs" style={{ color: r.state === "sent" ? "#10b981" : r.state === "failed" ? "#f87171" : "var(--psg-muted)" }}>
-                    {r.state === "sent" ? "Sent" : r.state === "sending" ? "Sending…" : r.state === "failed" ? "Didn't send" : ""}
-                  </span>
-                </div>
-                <label className="sr-only" htmlFor={`bulk-to-${r.id}`}>Email to for {r.party}</label>
-                <input id={`bulk-to-${r.id}`} className={inp} style={inpStyle} value={r.to} disabled={running || r.state === "sent"} onChange={e => set(r.id, { to: e.target.value })} placeholder="accounts@client.co.uk" />
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="sr-only" htmlFor={`bulk-cc-${r.id}`}>CC for {r.party}</label>
-                  <input id={`bulk-cc-${r.id}`} className={inp} style={{ ...inpStyle, flex: "1 1 14rem" }} value={r.cc} disabled={running || r.state === "sent"} onChange={e => set(r.id, { cc: e.target.value })} placeholder="CC (optional)" />
-                  {r.ccSuggest.filter(p => !r.cc.toLowerCase().includes(p.email.toLowerCase())).map(p => (
-                    <button key={p.email} type="button" disabled={running || r.state === "sent"} className="text-xs underline" style={{ color: "var(--psg-blue-light, #93c5fd)" }} onClick={() => set(r.id, { cc: [r.cc.trim(), p.email].filter(Boolean).join(", ") })}>+ CC {p.name} (PM)</button>
-                  ))}
-                </div>
-                {r.error && <p className="text-xs text-red-400">{r.error}</p>}
-              </li>
-            ))}
+          <ul className="space-y-3">
+            {emails.map((g, gi) => {
+              const r = g[0], done = g.every(x => x.state === "sent"), locked = running || done;
+              const total = g.reduce((t, x) => t + (x.credit ? -Math.abs(x.gross) : x.gross), 0);
+              const state = g.some(x => x.state === "sending") ? "Sending…" : done ? "Sent" : g.some(x => x.state === "failed") ? "Didn't send" : "";
+              return (
+                <li key={r.group} className="rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-medium text-white">Email {gi + 1}{emails.length > 1 ? ` of ${emails.length}` : ""} · {r.party}</span>
+                    <span style={muted}>{g.length === 1 ? "1 invoice" : `${g.length} invoices attached`}{g.length > 1 ? ` · ${fmtMoney(total)} in all` : ""}</span>
+                    <span className="ml-auto text-xs" style={{ color: state === "Sent" ? "#10b981" : state === "Didn't send" ? "#f87171" : "var(--psg-muted)" }}>{state}</span>
+                  </div>
+                  <ul className="text-sm space-y-0.5">
+                    {g.map(x => (
+                      <li key={x.id} className="flex flex-wrap items-center gap-2" style={muted}>
+                        <span className="text-white">{x.credit ? "Credit note" : "Invoice"} {x.number ?? "(draft, numbered when sent)"}</span>
+                        <span>{fmtMoney(x.gross)}{x.sentAt ? ` · sent before on ${fmtDate(x.sentAt)}` : ""}</span>
+                        {x.state === "failed" && x.error && <span className="text-red-400 text-xs">{x.error}</span>}
+                        {g.length > 1 && !locked && <button type="button" className="ml-auto text-xs underline" style={muted} onClick={() => set(x.id, { group: `solo${x.id}` })}>Send on its own</button>}
+                      </li>
+                    ))}
+                  </ul>
+                  <label className="block text-xs" style={muted} htmlFor={`bulk-to-${r.id}`}>To</label>
+                  <input id={`bulk-to-${r.id}`} className={inp} style={inpStyle} value={r.to} disabled={locked} onChange={e => setGroup(r.group, { to: e.target.value })} placeholder="accounts@client.co.uk" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="sr-only" htmlFor={`bulk-cc-${r.id}`}>CC for email {gi + 1}</label>
+                    <input id={`bulk-cc-${r.id}`} className={inp} style={{ ...inpStyle, flex: "1 1 14rem" }} value={r.cc} disabled={locked} onChange={e => setGroup(r.group, { cc: e.target.value })} placeholder="CC (optional)" />
+                    {[...new Map(g.flatMap(x => x.ccSuggest).map(p => [p.email.toLowerCase(), p])).values()].filter(p => !r.cc.toLowerCase().includes(p.email.toLowerCase())).map(p => (
+                      <button key={p.email} type="button" disabled={locked} className="text-xs underline" style={{ color: "var(--psg-blue-light, #93c5fd)" }} onClick={() => setGroup(r.group, { cc: [r.cc.trim(), p.email].filter(Boolean).join(", ") })}>+ CC {p.name} (PM)</button>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} disabled={running} className="px-3 py-1.5 rounded text-sm border disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>{finished ? "Close" : "Cancel"}</button>
           {!finished || ready > 0 ? (
             <button type="button" onClick={sendAll} disabled={running || !ready} className="px-3 py-1.5 rounded text-sm font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>
-              {running ? "Sending…" : `Send ${ready}`}
+              {running ? "Sending…" : readyEmails === ready ? `Send ${ready} email${ready === 1 ? "" : "s"}` : `Send ${readyEmails} email${readyEmails === 1 ? "" : "s"} (${ready} invoices)`}
             </button>
           ) : null}
         </div>

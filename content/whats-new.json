@@ -1,5 +1,13 @@
 [
  {
+  "key": "bulk-send-by-email",
+  "shippedAt": "2026-12-18T19:40:00Z",
+  "area": "hub",
+  "link": "/finance",
+  "title": "Sending several invoices: one box per email",
+  "summary": "Send… now shows one box for each email that will go out, with the invoices it carries listed inside and one To and CC for the lot. Every billing contact is filled in. Send on its own takes an invoice out into an email of its own."
+ },
+ {
   "key": "client-several-billing-contacts",
   "shippedAt": "2026-12-18T19:30:00Z",
   "area": "hub",

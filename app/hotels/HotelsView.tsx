@@ -30,7 +30,7 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
   const [hotels, setHotels] = useState<Hotel[]>(initial ?? []);
   const [showForm, setShowForm] = useState(false);
   const [editHotel, setEditHotel] = useState<Hotel | null>(null);
-  const [form, setForm] = useState<typeof BLANK & { id?: number; googlePlaceId?: string }>(BLANK);
+  const [form, setForm] = useState<typeof BLANK & { id?: number; googlePlaceId?: string; lat?: number | null; lng?: number | null }>(BLANK);
   const [finding, setFinding] = useState(false); // the pin +: find it on Google (8 Dec 2026)
   const [search, setSearch] = useState("");
   const [near, setNear] = useState(""); // hotels near a postcode (14 Dec 2026)
@@ -65,7 +65,7 @@ export default function HotelsView({ initial }: { initial: Hotel[] | null }) {
 
   // Found on Google: the form opens filled in, to check before adding
   function fromGoogle(h: PlaceHotel) {
-    setForm({ ...BLANK, name: h.name, city: h.city ?? "", address: h.address ?? "", postcode: h.postcode ?? "", phone: h.phone ?? "", website: h.website ?? "", googlePlaceId: h.googlePlaceId });
+    setForm({ ...BLANK, name: h.name, city: h.city ?? "", address: h.address ?? "", postcode: h.postcode ?? "", phone: h.phone ?? "", website: h.website ?? "", googlePlaceId: h.googlePlaceId, lat: h.lat ?? null, lng: h.lng ?? null });
     setEditHotel(null); setFinding(false); setShowForm(true);
   }
 

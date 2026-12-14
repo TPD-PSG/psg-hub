@@ -1,5 +1,13 @@
 [
  {
+  "key": "places-worldwide",
+  "shippedAt": "2026-12-18T22:20:00Z",
+  "area": "hub",
+  "link": "/map",
+  "title": "The map and Nearby now work anywhere in the world",
+  "summary": "Venues, hotels and suppliers outside the UK, like Dublin, now go on the Map and show in Nearby with distances. Picking a place from Google Maps keeps exactly where it is. Places already in the Hub without a UK postcode are found from their address once and remembered. Change an address and the Hub finds it again."
+ },
+ {
   "key": "supplier-google",
   "shippedAt": "2026-12-18T22:10:00Z",
   "area": "hub",

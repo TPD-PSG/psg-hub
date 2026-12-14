@@ -2,13 +2,20 @@
 // No server imports, so the tests can check it without calling Google.
 
 export type PlaceHit = { placeId: string; name: string; address: string | null };
-export type PlaceHotel = { name: string; address: string | null; city: string | null; postcode: string | null; phone: string | null; website: string | null; googlePlaceId: string };
+export type PlaceHotel = { name: string; address: string | null; city: string | null; postcode: string | null; phone: string | null; website: string | null; googlePlaceId: string; lat?: number | null; lng?: number | null };
 
 type Component = { longText?: string; shortText?: string; types?: string[] };
 type Place = {
   id?: string; displayName?: { text?: string }; formattedAddress?: string; addressComponents?: Component[];
   nationalPhoneNumber?: string; internationalPhoneNumber?: string; websiteUri?: string;
+  location?: { latitude?: number; longitude?: number }; // where it is (14 Dec 2026), anywhere in the world
 };
+
+/** A latitude and longitude, if they're real numbers in range. */
+export function latLngOf(v: { latitude?: unknown; longitude?: unknown } | null | undefined): { lat: number; lng: number } | null {
+  const lat = Number(v?.latitude), lng = Number(v?.longitude);
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0) ? { lat, lng } : null;
+}
 
 const PLACE_ID = /^[A-Za-z0-9_-]{10,300}$/;
 export const isPlaceId = (v: unknown): v is string => typeof v === "string" && PLACE_ID.test(v);
@@ -43,5 +50,6 @@ export function placeToHotel(body: unknown): PlaceHotel | null {
     name: name.slice(0, 120), address: (street || fallback || null)?.slice(0, 400) ?? null, city: city?.slice(0, 80) ?? null,
     postcode: postcode?.slice(0, 12) ?? null, phone: (p.nationalPhoneNumber ?? p.internationalPhoneNumber)?.slice(0, 40) ?? null,
     website: p.websiteUri && /^https?:\/\//.test(p.websiteUri) ? p.websiteUri.slice(0, 300) : null, googlePlaceId: p.id!,
+    lat: latLngOf(p.location)?.lat ?? null, lng: latLngOf(p.location)?.lng ?? null,
   };
 }

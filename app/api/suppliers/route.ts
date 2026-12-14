@@ -1,3 +1,4 @@
+import { geoFields } from "@/lib/placeGeo"; // map positions worldwide, 14 Dec 2026
 import { readMaterialTypes } from "@/lib/workshopMaterialsCore"; // 14 Dec 2026
 import { NextRequest, NextResponse } from "next/server";
 import { checkNominal } from "@/lib/nominalCodes";
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest) {
   if ("error" in insurance) return NextResponse.json({ error: insurance.error }, { status: 400 });
   const supplier = await prisma.supplier.create({
     data: {
+      ...geoFields(body),
       name: body.name,
       category: body.category ?? "other",
       contactName: body.contactName ?? null,

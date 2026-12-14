@@ -1,3 +1,4 @@
+import { geoFields } from "@/lib/placeGeo"; // map positions worldwide, 14 Dec 2026
 import { NextRequest, NextResponse } from "next/server";
 import { missing } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
   if ("error" in rated) return NextResponse.json({ error: rated.error }, { status: 400 });
   const hotel = await prisma.hotel.create({
     data: {
+      ...geoFields(body),
       name:    body.name,
       city:    body.city || null,
       address: body.address || null,

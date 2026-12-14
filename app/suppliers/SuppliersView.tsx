@@ -101,6 +101,7 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<Omit<Supplier, "id">>(BLANK);
   const [googling, setGoogling] = useState(false); // find the supplier on Google (14 Dec 2026)
+  const [pickedAt, setPickedAt] = useState<{ lat: number; lng: number } | null>(null); // where Google says it is
   // One address box here: street, town and postcode go in together. A new supplier takes what
   // Google has; an existing one only fills its blank boxes.
   const fromGoogle = (p: PlaceHotel) => {
@@ -109,6 +110,7 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
       const fill = (now: string | null | undefined, g: string | null) => (editing ? (now ?? "") || g || "" : g || now || "");
       return { ...f, name: fill(f.name, p.name), address: fill(f.address, addr || null), phone: fill(f.phone, p.phone), website: fill(f.website, p.website) };
     });
+    if (p.lat != null && p.lng != null) setPickedAt({ lat: p.lat, lng: p.lng });
     setGoogling(false);
   };
   const [saving, setSaving] = useState(false);
@@ -132,6 +134,7 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
     setForm(BLANK);
     setEditing(null);
     setAdding(true);
+    setPickedAt(null); setGoogling(false);
   }
 
   function startEdit(s: Supplier) {
@@ -139,6 +142,7 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
       insuranceProvider: s.insuranceProvider ?? "", insurancePolicyNo: s.insurancePolicyNo ?? "", insuranceCover: s.insuranceCover ?? "", insuranceExpiry: s.insuranceExpiry ? s.insuranceExpiry.slice(0, 10) : "", preferred: !!s.preferred, materialTypes: s.materialTypes ?? "", deliveryNote: s.deliveryNote ?? "" });
     setAdding(false);
     setEditing(s);
+    setPickedAt(null); setGoogling(false);
   }
 
   function cancel() { setAdding(false); setEditing(null); }
@@ -152,7 +156,8 @@ export default function SuppliersView({ initial, openId }: { initial: Supplier[]
 
   async function save() {
     setSaving(true);
-    const payload = { ...form, insuranceExpiry: form.insuranceExpiry || null, contactName: form.contactName || null, email: form.email || null, phone: form.phone || null, website: form.website || null, address: form.address || null, notes: form.notes || null, materialTypes: form.materialTypes || null, deliveryNote: form.deliveryNote || null };
+    const payload = { ...form, insuranceExpiry: form.insuranceExpiry || null, contactName: form.contactName || null, email: form.email || null, phone: form.phone || null, website: form.website || null, address: form.address || null, notes: form.notes || null, materialTypes: form.materialTypes || null, deliveryNote: form.deliveryNote || null, ...(pickedAt ?? {}) };
+    setPickedAt(null);
     try {
       if (editing) {
         await fetch(`/api/suppliers/${editing.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });

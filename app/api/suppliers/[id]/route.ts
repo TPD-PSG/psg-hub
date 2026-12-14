@@ -1,3 +1,4 @@
+import { geoFields } from "@/lib/placeGeo"; // map positions worldwide, 14 Dec 2026
 import { readMaterialTypes } from "@/lib/workshopMaterialsCore"; // 14 Dec 2026
 import { NextRequest, NextResponse } from "next/server";
 import { checkNominal } from "@/lib/nominalCodes";
@@ -22,7 +23,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const body = await req.json().catch(() => ({}));
   const blank = blanked(body, { name: "The name can't be blank" });
   if (blank) return blank;
-  const was = await prisma.supplier.findUnique({ where: { id: Number(id) }, select: { defaultNominal: true, twsDefaultNominal: true, email: true, phone: true, name: true } });
+  const was = await prisma.supplier.findUnique({ where: { id: Number(id) }, select: { defaultNominal: true, twsDefaultNominal: true, email: true, phone: true, name: true, address: true } });
   const nominal = await checkNominal(body.defaultNominal, was?.defaultNominal);
   if ("error" in nominal) return NextResponse.json({ error: nominal.error }, { status: 400 });
   const twsNominal = await checkNominal(body.twsDefaultNominal, was?.twsDefaultNominal, "tws"); // TWS's own Sage (13 Dec 2026)
@@ -32,6 +33,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const supplier = await prisma.supplier.update({
     where: { id: Number(id) },
     data: {
+      ...geoFields(body, was ? { address: was.address } : null),
       name: body.name,
       category: body.category,
       contactName: body.contactName ?? null,

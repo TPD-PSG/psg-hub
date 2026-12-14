@@ -133,12 +133,14 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
   const [editVenue, setEditVenue] = useState<Venue | null>(null);
   const [venueForm, setVenueForm] = useState(BLANK_VENUE);
   const [googling, setGoogling] = useState(false); // find the venue on Google (14 Dec 2026)
+  const [pickedAt, setPickedAt] = useState<{ lat: number; lng: number } | null>(null); // where Google says it is
   // A new venue takes everything Google has; an existing one only fills its blank boxes
   const fromGoogle = (p: PlaceHotel) => {
     setVenueForm(f => {
       const fill = (now: string, g: string | null) => (editVenue ? now || g || "" : g || now);
       return { ...f, name: fill(f.name, p.name), address: fill(f.address, p.address), city: fill(f.city, p.city), postcode: fill(f.postcode, p.postcode), phone: fill(f.phone, p.phone), website: fill(f.website, p.website) };
     });
+    if (p.lat != null && p.lng != null) setPickedAt({ lat: p.lat, lng: p.lng });
     setGoogling(false);
   };
   const [suppliers, setSuppliers] = useState<{ id: number; name: string }[] | null>(null);
@@ -226,7 +228,8 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
 
   async function saveVenue(e: React.FormEvent) {
     e.preventDefault();
-    const body = JSON.stringify({ ...venueForm, supplierId: isPlace(venueForm.type) ? venueForm.supplierId : null });
+    const body = JSON.stringify({ ...venueForm, supplierId: isPlace(venueForm.type) ? venueForm.supplierId : null, ...(pickedAt ?? {}) });
+    setPickedAt(null);
     if (editVenue) {
       await fetch(`/api/venues/${editVenue.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
     } else {
@@ -526,7 +529,7 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
           <button onClick={() => setShowOneDrive(true)} className="px-3 py-2 rounded text-sm font-medium" style={{ color: "var(--psg-muted)", backgroundColor: "rgba(255,255,255,0.05)" }}>OneDrive folders</button>
           <VenueOneDriveSyncAll onDone={() => { if (selected) reloadDocs(); }} />
           <a href="/look-alikes" className="px-4 py-2 rounded text-sm border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }} title="Venues, suppliers and contacts that look like the same one">Look-alikes</a>
-          <button onClick={() => { setEditVenue(null); setVenueForm(BLANK_VENUE); setShowForm(true); }} className="px-4 py-2 rounded font-medium text-white text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>+ Add Venue</button>
+          <button onClick={() => { setEditVenue(null); setVenueForm(BLANK_VENUE); setPickedAt(null); setGoogling(false); setShowForm(true); }} className="px-4 py-2 rounded font-medium text-white text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>+ Add Venue</button>
         </div>
       </div>
 
@@ -609,7 +612,7 @@ export default function VenuesView({ initialVenues, openId }: { initialVenues: V
                   </div>
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  <button disabled={!!selected.partial} title={selected.partial ? "Loading the venue…" : undefined} onClick={() => { if (selected.partial) return; setEditVenue(selected); setVenueForm({ name: selected.name, type: selected.type, city: selected.city ?? "", address: selected.address ?? "", postcode: selected.postcode ?? "", phone: selected.phone ?? "", email: selected.email ?? "", website: selected.website ?? "", techSpecUrl: selected.techSpecUrl ?? "", capacity: selected.capacity?.toString() ?? "", techNotes: selected.techNotes ?? "", notes: selected.notes ?? "", supplierId: selected.supplierId ? String(selected.supplierId) : "" }); setShowForm(true); }}
+                  <button disabled={!!selected.partial} title={selected.partial ? "Loading the venue…" : undefined} onClick={() => { if (selected.partial) return; setEditVenue(selected); setVenueForm({ name: selected.name, type: selected.type, city: selected.city ?? "", address: selected.address ?? "", postcode: selected.postcode ?? "", phone: selected.phone ?? "", email: selected.email ?? "", website: selected.website ?? "", techSpecUrl: selected.techSpecUrl ?? "", capacity: selected.capacity?.toString() ?? "", techNotes: selected.techNotes ?? "", notes: selected.notes ?? "", supplierId: selected.supplierId ? String(selected.supplierId) : "" }); setPickedAt(null); setGoogling(false); setShowForm(true); }}
                     className="text-xs px-2 py-1 rounded disabled:opacity-40" style={{ color: "var(--psg-blue)", backgroundColor: "rgba(59,130,246,0.1)" }}>Edit</button>
                   {confirmDelete === selected.id ? (
                     <span className="flex items-center gap-1">

@@ -2,7 +2,7 @@
 // The search asks only for names and addresses (Google's cheaper fields); the phone and website are
 // fetched once, for the one picked. Nothing is sent but what was typed. Hotels and other places to stay
 // in the UK first.
-import { placeHits, placeToHotel, type PlaceHit, type PlaceHotel } from "@/lib/googlePlacesCore";
+import { latLngOf, placeHits, placeToHotel, type PlaceHit, type PlaceHotel } from "@/lib/googlePlacesCore";
 
 const BASE = "https://places.googleapis.com/v1";
 const key = () => process.env.GOOGLE_PLACES_API_KEY?.trim() || null;
@@ -27,6 +27,14 @@ export async function searchPlaces(q: string, kind: "hotel" | "venue"): Promise<
 
 export async function hotelFromGoogle(placeId: string): Promise<PlaceHotel | null> {
   const body = await call(`${BASE}/places/${encodeURIComponent(placeId)}?languageCode=en-GB&regionCode=GB`, { method: "GET" },
-    "id,displayName,formattedAddress,addressComponents,nationalPhoneNumber,internationalPhoneNumber,websiteUri");
+    "id,displayName,formattedAddress,addressComponents,nationalPhoneNumber,internationalPhoneNumber,websiteUri,location");
   return placeToHotel(body);
+}
+
+/** Where a place is, from its name and address (14 Dec 2026), for places with no UK postcode. One
+ * search, asking only for the position. Null if Google isn't set up or doesn't find it. */
+export async function locate(text: string): Promise<{ lat: number; lng: number } | null> {
+  if (!key() || text.trim().length < 3) return null;
+  const body = await call(`${BASE}/places:searchText`, { method: "POST", body: JSON.stringify({ textQuery: text.slice(0, 200), languageCode: "en-GB", pageSize: 1 }) }, "places.location") as { places?: { location?: { latitude?: number; longitude?: number } }[] };
+  return latLngOf(body.places?.[0]?.location);
 }

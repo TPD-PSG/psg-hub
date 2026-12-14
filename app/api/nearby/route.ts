@@ -4,8 +4,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { whereAre } from "@/lib/geo";
-import { cleanPostcode, milesBetween, postcodeIn } from "@/lib/geoCore";
+import { GEO_SELECT, placeAll, ukPostcodeOf } from "@/lib/placeGeo";
+import { cleanPostcode, milesBetween } from "@/lib/geoCore";
 
 export const dynamic = "force-dynamic";
 const KINDS = ["hotels", "venues", "suppliers"] as const;
@@ -15,31 +15,34 @@ export async function GET(req: NextRequest) {
   if (role !== "admin" && role !== "member") return NextResponse.json({ error: "For PSG staff" }, { status: 403 });
   const sp = req.nextUrl.searchParams;
   const venueId = Number(sp.get("venueId")) || null;
-  const venue = venueId ? await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, name: true, postcode: true, address: true, city: true } }) : null;
+  const venue = venueId ? await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, name: true, postcode: true, address: true, city: true, country: true, ...GEO_SELECT } }) : null;
   if (venueId && !venue) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const from = venue ? cleanPostcode(venue.postcode) ?? postcodeIn(venue.address) : cleanPostcode(sp.get("postcode"));
-  if (!from) return NextResponse.json({ error: venue ? `${venue.name} has no postcode yet: add it on the venue` : "Type a UK postcode" }, { status: 400 });
+  const typed = venue ? null : cleanPostcode(sp.get("postcode"));
+  if (!venue && !typed) return NextResponse.json({ error: "Type a UK postcode" }, { status: 400 });
   const miles = Math.min(200, Math.max(1, Number(sp.get("miles")) || 15));
   const kinds = (sp.get("kinds") ?? KINDS.join(",")).split(",").filter((k): k is (typeof KINDS)[number] => (KINDS as readonly string[]).includes(k));
 
   const [hotels, venues, suppliers] = await Promise.all([
-    kinds.includes("hotels") ? prisma.hotel.findMany({ where: { postcode: { not: null } }, select: { id: true, name: true, city: true, address: true, postcode: true, phone: true, stars: true, teamRating: true, teamNote: true, vanParking: true }, take: 5000 }) : [],
-    kinds.includes("venues") ? prisma.venue.findMany({ where: { OR: [{ postcode: { not: null } }, { address: { not: null } }], ...(venue ? { id: { not: venue.id } } : {}) }, select: { id: true, name: true, city: true, address: true, postcode: true }, take: 5000 }) : [],
-    kinds.includes("suppliers") ? prisma.supplier.findMany({ where: { address: { not: null } }, select: { id: true, name: true, category: true, address: true, phone: true }, take: 5000 }) : [],
+    kinds.includes("hotels") ? prisma.hotel.findMany({ select: { id: true, name: true, city: true, address: true, postcode: true, phone: true, stars: true, teamRating: true, teamNote: true, vanParking: true, ...GEO_SELECT }, take: 5000 }) : [],
+    kinds.includes("venues") ? prisma.venue.findMany({ where: venue ? { id: { not: venue.id } } : {}, select: { id: true, name: true, city: true, address: true, postcode: true, country: true, ...GEO_SELECT }, take: 5000 }) : [],
+    kinds.includes("suppliers") ? prisma.supplier.findMany({ select: { id: true, name: true, category: true, address: true, phone: true, ...GEO_SELECT }, take: 5000 }) : [],
   ]);
-  const pcOf = new Map<string, string | null>();
-  for (const h of hotels) pcOf.set(`h${h.id}`, cleanPostcode(h.postcode) ?? postcodeIn(h.address));
-  for (const v of venues) pcOf.set(`v${v.id}`, cleanPostcode(v.postcode) ?? postcodeIn(v.address));
-  for (const s of suppliers) pcOf.set(`s${s.id}`, postcodeIn(s.address));
-  const geo = await whereAre([from, ...pcOf.values()]);
-  const centre = geo.get(from);
-  if (!centre) return NextResponse.json({ error: `Couldn't find where ${from} is` }, { status: 400 });
-  const near = (key: string) => { const pc = pcOf.get(key); const ll = pc ? geo.get(pc) : undefined; return ll ? { ...ll, postcode: pc!, miles: Math.round(milesBetween(centre, ll) * 10) / 10 } : null; };
+  // Anywhere in the world (14 Dec 2026): saved positions, UK postcodes, then Google by address
+  const { at, postcodes } = await placeAll([
+    ...(venue ? [{ kind: "venue" as const, ...venue }] : []),
+    ...hotels.map(h => ({ kind: "hotel" as const, ...h })),
+    ...venues.map(v => ({ kind: "venue" as const, ...v })),
+    ...suppliers.map(x => ({ kind: "supplier" as const, ...x })),
+  ], typed ? [typed] : []);
+  const centre = venue ? at.get(`venue${venue.id}`) : postcodes.get(typed!);
+  if (!centre) return NextResponse.json({ error: venue ? `Couldn't find where ${venue.name} is yet: add its postcode or address` : `Couldn't find where ${typed} is` }, { status: 400 });
+  const near = (key: string, pc: string | null) => { const ll = at.get(key); return ll ? { ...ll, postcode: pc ?? "", miles: Math.round(milesBetween(centre, ll) * 10) / 10 } : null; };
   type Item = { kind: "hotel" | "venue" | "supplier"; id: number; name: string; sub: string | null; phone?: string | null; postcode: string; lat: number; lng: number; miles: number; stars?: number | null; teamRating?: number | null; teamNote?: string | null; vanParking?: boolean | null };
   const items: Item[] = [];
-  for (const h of hotels) { const n = near(`h${h.id}`); if (n && n.miles <= miles) items.push({ kind: "hotel", id: h.id, name: h.name, sub: h.city, phone: h.phone, stars: h.stars, teamRating: h.teamRating, teamNote: h.teamNote, vanParking: h.vanParking, ...n }); }
-  for (const v of venues) { const n = near(`v${v.id}`); if (n && n.miles <= miles) items.push({ kind: "venue", id: v.id, name: v.name, sub: v.city, ...n }); }
-  for (const s of suppliers) { const n = near(`s${s.id}`); if (n && n.miles <= miles) items.push({ kind: "supplier", id: s.id, name: s.name, sub: s.category, phone: s.phone, ...n }); }
+  for (const h of hotels) { const n = near(`hotel${h.id}`, ukPostcodeOf(h) ?? h.postcode); if (n && n.miles <= miles) items.push({ kind: "hotel", id: h.id, name: h.name, sub: h.city, phone: h.phone, stars: h.stars, teamRating: h.teamRating, teamNote: h.teamNote, vanParking: h.vanParking, ...n }); }
+  for (const v of venues) { const n = near(`venue${v.id}`, ukPostcodeOf(v) ?? v.postcode); if (n && n.miles <= miles) items.push({ kind: "venue", id: v.id, name: v.name, sub: v.city, ...n }); }
+  for (const x of suppliers) { const n = near(`supplier${x.id}`, ukPostcodeOf(x)); if (n && n.miles <= miles) items.push({ kind: "supplier", id: x.id, name: x.name, sub: x.category, phone: x.phone, ...n }); }
   items.sort((a, b) => a.miles - b.miles);
+  const from = venue ? ukPostcodeOf(venue) ?? venue.postcode ?? venue.city ?? "" : typed!;
   return NextResponse.json({ from: { postcode: from, name: venue?.name ?? from, ...centre }, miles, items: items.slice(0, 300) });
 }

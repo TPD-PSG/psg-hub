@@ -1,6 +1,7 @@
 // Crew booking accommodation (8 Dec 2026, like TeamTrack): GET the hotels on a booking with their
 // people; POST adds a hotel, picked from the shared Hotels directory (hotelId) or new (hotel: {...},
 // saved to the directory). The proxy lets only the Crew area write here (Productions can look).
+import { geoFields } from "@/lib/placeGeo"; // map positions worldwide, 14 Dec 2026
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { crewUser } from "@/lib/crewPeople";
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     // Found on Google (8 Dec 2026): the directory's copy if it's already there, else saved with its place id
     const placeId = (b.hotel as { googlePlaceId?: unknown } | null)?.googlePlaceId;
     const known = isPlaceId(placeId) ? await prisma.hotel.findUnique({ where: { googlePlaceId: placeId }, select: { id: true, name: true, vanParking: true } }) : null;
-    hotel = known ?? await prisma.hotel.create({ data: { ...f, googlePlaceId: isPlaceId(placeId) ? placeId : null }, select: { id: true, name: true, vanParking: true } });
+    hotel = known ?? await prisma.hotel.create({ data: { ...f, ...geoFields((b.hotel ?? {}) as Record<string, unknown>), googlePlaceId: isPlaceId(placeId) ? placeId : null }, select: { id: true, name: true, vanParking: true } });
   }
   const last = await prisma.crewAccommodation.findFirst({ where: { planId: p.id }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
   const made = await prisma.crewAccommodation.create({ data: { planId: p.id, hotelId: hotel.id, hotelName: hotel.name, vanParking: hotel.vanParking ?? false, sortOrder: (last?.sortOrder ?? -1) + 1 } });

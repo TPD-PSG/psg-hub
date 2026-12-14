@@ -85,7 +85,7 @@ export default function MapView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h1 className="text-2xl font-bold text-white m-0">Map</h1>
-        <p className="text-sm m-0" style={muted}>{data ? `${shown.length} of ${data.points.length} places shown${data.missing ? ` · ${data.missing} have no postcode yet, so aren't on it` : ""}` : err || "Finding everyone… the first time can take a minute"}</p>
+        <p className="text-sm m-0" style={muted}>{data ? `${shown.length} of ${data.points.length} places shown${data.missing ? ` · ${data.missing} can't be placed yet (no address, or not found), so aren't on it` : ""}` : err || "Finding everyone… the first time can take a minute"}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <input className={inp + " w-56"} style={inpStyle} placeholder="Find a name, town or postcode…" aria-label="Find on the map" value={q} onChange={e => setQ(e.target.value)} />
@@ -113,7 +113,7 @@ export default function MapView() {
         <span className="flex items-center gap-1.5 text-xs" style={muted}><span className="inline-block w-3 h-3 rounded-full border-2 border-white" style={{ backgroundColor: "#111827" }} />PSG and the workshop, Stoke</span>
       </div>
       <div ref={box} role="application" aria-label="Map of venues, suppliers and hotels" className="w-full rounded-xl border overflow-hidden" style={{ height: "min(72vh, 760px)", borderColor: "var(--psg-card-border)", backgroundColor: "#e5e7eb" }} />
-      <p className="text-[11px] m-0" style={muted}>Places are put at their postcode. Add a postcode to a venue, hotel or a supplier&apos;s address to put it on the map.</p>
+      <p className="text-[11px] m-0" style={muted}>Places anywhere in the world: from a Google Maps pick, a UK postcode, or found from the address. Missing one? Edit it and use Find it on Google Maps.</p>
     </div>
   );
 }

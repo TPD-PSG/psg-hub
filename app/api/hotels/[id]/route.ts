@@ -1,3 +1,4 @@
+import { geoFields } from "@/lib/placeGeo"; // map positions worldwide, 14 Dec 2026
 import { NextRequest, NextResponse } from "next/server";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -15,9 +16,11 @@ export async function PUT(req: NextRequest, {
   // Ratings (14 Dec 2026): only changed when the form sends them
   const rated = "stars" in body || "teamRating" in body || "teamNote" in body ? readHotelRatings(body) : null;
   if (rated && "error" in rated) return NextResponse.json({ error: rated.error }, { status: 400 });
+  const was = await prisma.hotel.findUnique({ where: { id: Number(id) }, select: { address: true, city: true, postcode: true } });
   const hotel = await prisma.hotel.update({
     where: { id: Number(id) },
     data: {
+      ...geoFields(body, was),
       name:    body.name,
       city:    body.city || null,
       address: body.address || null,

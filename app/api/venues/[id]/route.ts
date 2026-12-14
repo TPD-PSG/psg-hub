@@ -1,3 +1,4 @@
+import { geoFields } from "@/lib/placeGeo"; // map positions worldwide, 14 Dec 2026
 import { NextRequest, NextResponse } from "next/server";
 import { blanked } from "@/lib/required";
 import { prisma } from "@/lib/prisma";
@@ -26,9 +27,11 @@ export async function PUT(req: NextRequest, {
   const body = await req.json().catch(() => ({}));
   const blank = blanked(body, { name: "The name can't be blank" });
   if (blank) return blank;
+  const was = await prisma.venue.findUnique({ where: { id: Number(id) }, select: { address: true, city: true, postcode: true } });
   const venue = await prisma.venue.update({
     where: { id: Number(id) },
     data: {
+      ...geoFields(body, was),
       name: body.name ?? undefined,
       type: body.type ?? undefined,
       city: body.city ?? undefined,

@@ -1,3 +1,4 @@
+import { geoFields } from "@/lib/placeGeo"; // map positions worldwide, 14 Dec 2026
 import { NextRequest, NextResponse } from "next/server";
 import { supplierIdOf } from "@/lib/venueDirectoryCore";
 import { missing } from "@/lib/required";
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest) {
   if (bad) return bad;
   const venue = await prisma.venue.create({
     data: {
+      ...geoFields(body),
       name: body.name,
       type: body.type || "other",
       city: body.city || null,

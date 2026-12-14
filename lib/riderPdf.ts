@@ -6,7 +6,7 @@ import jsPDF from "jspdf";
 import { addFooters, autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
 import { NEED_GROUPS } from "@/lib/fitCheckCore";
 import { showValue } from "@/lib/venueDirectoryCore";
-import { callsByPhase, isSubHeading, riderFilename, type RiderContact, type RiderData } from "@/lib/riderCore";
+import { callsByPhase, isSubHeading, riderFilename, startsPage, type RiderContact, type RiderData } from "@/lib/riderCore";
 
 type WithAutoTable = jsPDF & { lastAutoTable: { finalY: number } };
 const NAVY: [number, number, number] = [10, 25, 65];
@@ -108,8 +108,12 @@ export async function buildRiderPdf(p: RiderForPdf) {
     y = doc.lastAutoTable.finalY + 5;
   };
 
+  let first = true;
   for (const s of r.sections) {
     if (s.hidden) continue;
+    // Like PSG's own riders: the crew call, haulage, each department and the contacts start a fresh page
+    if (!first && startsPage(s) && y > TOP) { doc.addPage(); drawBar(); y = TOP; }
+    first = false;
     heading(s.title);
     if (s.kind === "company" && r.company.length) {
       for (const c of r.company) para(`${c.count != null ? `${c.count} x ` : ""}${c.role}`);

@@ -1,6 +1,6 @@
 import { run, BASE } from "./lib.mjs";
 import { ampsIn, checkPower, checkStop } from "../lib/riderCheckCore.ts";
-import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage, cleanVenueNotes, riderForVenue, releasedStatus, riderFilename, cleanReply, latestReplies, cleanRiderRead, mergeRead } from "../lib/riderCore.ts";
+import { templateRider, copyRider, parseRider, fromRow, toRow, nextVersion, callsByPhase, isSubHeading, RiderInputError, cleanContactPicks, resolveContacts, fillHaulage, cleanVenueNotes, riderForVenue, releasedStatus, riderFilename, startsPage, cleanReply, latestReplies, cleanRiderRead, mergeRead } from "../lib/riderCore.ts";
 
 // Production riders (14 Dec 2026). Stage 1: PSG's standard template, copying another show's rider, the
 // rules for saving, and who can see and change it. Stage 2: the contact list, haulage and tour needs
@@ -30,6 +30,12 @@ export default () => run("riders", async ({ db, users, login, anon, results }) =
   ok(p.title === "TECHNICAL RIDER" && p.company.length === 1 && p.company[0].count === 12 && p.company[0].role === "Performers", "blank title is TECHNICAL RIDER; blank roles dropped; numbers read");
   ok(p.crewCalls[0].phase === "other" && p.crewCalls[0].lines.length === 1, "an unknown call is 'other'; departments with no number or name are dropped");
   ok(throws(() => parseRider({ sections: [{ kind: "text", title: "" }] })), "every section needs a heading");
+  // Page breaks as in Curious, Prima Facie and Morse: crew call, haulage, each department, other information and contacts
+  const brk = t.sections.filter(startsPage).map(s => s.key).join();
+  ok(brk === "crew,haulage,scenic,lighting,sound,video,wardrobe,other,contacts", "the PDF starts PSG's usual sections on a new page, as the show riders do");
+  const pb = parseRider({ ...t, sections: t.sections.map(s => s.key === "power" ? { ...s, newPage: true } : s.key === "sound" ? { ...s, newPage: false } : s.key === "agreement" ? { ...s, newPage: "yes" } : s) });
+  const by = k => pb.sections.find(s => s.key === k);
+  ok(startsPage(by("power")) && !startsPage(by("sound")) && by("agreement").newPage === undefined && !startsPage({ key: null }), "a section's New page tick is kept either way, and new sections run on");
   ok(throws(() => parseRider({ company: [{ count: 1.5, role: "x" }] })) && throws(() => parseRider({ company: [{ count: -1, role: "x" }] })), "numbers are whole and never negative");
   ok(throws(() => parseRider({ sections: "x" })) && throws(() => parseRider({ sections: Array(61).fill({ title: "a" }) })), "junk or too many sections refused");
   const dup = parseRider({ sections: [{ id: "a", title: "One" }, { id: "a", title: "Two" }] });

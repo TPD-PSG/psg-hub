@@ -8,7 +8,13 @@ export const SECTION_KINDS = ["text", "company", "running", "crew", "power", "co
 export type SectionKind = (typeof SECTION_KINDS)[number];
 
 /** A section of the rider. key marks a template section (haulage, lighting…) so fills and the AI reader find it. */
-export type RiderSection = { id: string; kind: SectionKind; key: string | null; title: string; body: string; hidden: boolean };
+export type RiderSection = { id: string; kind: SectionKind; key: string | null; title: string; body: string; hidden: boolean; newPage?: boolean };
+
+/** PSG's riders start these sections on a fresh page (Curious, Prima Facie and Morse all do): the crew
+ *  call, then haulage, each department, other information and the contact list. The rest run on. */
+export const NEW_PAGE_KEYS = new Set(["crew", "haulage", "scenic", "lighting", "sound", "video", "wardrobe", "other", "contacts"]);
+/** Whether a section starts on a new page in the PDF: its own tick if set, else PSG's usual layout. */
+export const startsPage = (s: Pick<RiderSection, "key" | "newPage">) => s.newPage ?? (s.key != null && NEW_PAGE_KEYS.has(s.key));
 export type CompanyLine = { id: string; count: number | null; role: string };
 export type RunningLine = { id: string; label: string; text: string };
 export const CREW_PHASES = ["load_in", "show", "load_out", "other"] as const;
@@ -189,7 +195,7 @@ export function cleanSections(v: unknown): RiderSection[] {
     const title = str(s.title, LIMITS.sectionTitle);
     if (!title) throw new RiderInputError("Every section needs a heading");
     const key = typeof s.key === "string" && /^[a-z_]{1,20}$/.test(s.key) ? s.key : null;
-    return { id, kind, key, title, body: str(s.body, LIMITS.body), hidden: s.hidden === true };
+    return { id, kind, key, title, body: str(s.body, LIMITS.body), hidden: s.hidden === true, ...(typeof s.newPage === "boolean" ? { newPage: s.newPage } : {}) };
   });
 }
 export const cleanCompany = (v: unknown): CompanyLine[] =>

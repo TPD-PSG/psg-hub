@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import {
-  CREW_DEPTS, CREW_PHASES, PHASE_LABEL, REPLY_LABEL, callsByPhase, fillHaulage, isSubHeading, mergeRead, newId, resolveContacts, riderForVenue,
+  CREW_DEPTS, CREW_PHASES, PHASE_LABEL, REPLY_LABEL, callsByPhase, fillHaulage, isSubHeading, mergeRead, newId, resolveContacts, riderForVenue, startsPage,
   type CompanyLine, type ContactOption, type CrewCall, type HaulageInfo, type PowerLine, type RiderContact, type RiderContactPick,
   type RiderData, type RiderSection, type RunningLine,
 } from "@/lib/riderCore";
@@ -255,6 +255,7 @@ export default function RiderTab({ prod }: TabProps) {
               {editing && (
                 <div className="flex items-center gap-1 text-xs" style={muted}>
                   <label className="inline-flex items-center gap-1 mr-2"><input type="checkbox" checked={!s.hidden} onChange={e => setSection(s.id, { hidden: !e.target.checked })} /> On the rider</label>
+                  <label className="inline-flex items-center gap-1 mr-2" title="In the PDF, this section starts at the top of a fresh page"><input type="checkbox" checked={startsPage(s)} onChange={e => setSection(s.id, { newPage: e.target.checked })} /> New page</label>
                   <button type="button" className="px-2 py-1 hover:text-white" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
                   <button type="button" className="px-2 py-1 hover:text-white" aria-label="Move down" disabled={i === shown.sections.length - 1} onClick={() => move(i, 1)}>▼</button>
                   {s.kind === "text" && <button type="button" className="px-2 py-1 text-red-400" onClick={() => removeSection(s)}>Remove</button>}

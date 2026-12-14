@@ -1,5 +1,12 @@
 [
  {
+  "key": "production-riders-page-breaks",
+  "shippedAt": "2026-12-18T01:00:00Z",
+  "area": "hub",
+  "title": "Rider PDFs break pages like PSG's riders",
+  "summary": "The rider PDF now starts the crew call, haulage, scenic, lighting, sound, video, wardrobe, other information and the contact list each on a fresh page, the way Curious Incident, Prima Facie and Inspector Morse are laid out. While editing, each section has a New page tick to change it, for example to give CCTV its own page."
+ },
+ {
   "key": "production-riders-fold",
   "shippedAt": "2026-12-18T00:00:00Z",
   "area": "hub",

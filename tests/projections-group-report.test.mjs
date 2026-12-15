@@ -1,0 +1,33 @@
+import { run, BASE } from "./lib.mjs";
+import { writeFileSync } from "node:fs";
+
+// Finance › Projections: the whole group's year as a PDF, any time (15 Dec 2026)
+export default () => run("projections-group-report", async ({ db, users, login, results }) => {
+  const ok = (c, l) => results.push(`${c ? "PASS" : "FAIL"}  ${l}`);
+  const [, , member, admin] = users;
+  const made = [];
+  const YE = "2031-03-31";
+  try {
+    const a = await login(admin.email);
+    let r = await a(`/api/finance/projections/group/report?yearEnd=${YE}`);
+    ok(r.status === 400, "a year with no projections says so");
+    for (const [name, open] of [["ZZ Report one", 20000], ["ZZ Report two", 5000]]) {
+      const e = await db.entity.create({ data: { name, slug: name.toLowerCase().replace(/ /g, "-") } });
+      const p = await db.projection.create({ data: { entityId: e.id, yearEnd: new Date(`${YE}T00:00:00Z`) } });
+      const v = await db.projectionVersion.create({ data: { projectionId: p.id, number: 1, label: "V1", firstWeek: new Date("2030-04-01"), weeks: 52, createdById: admin.id, openingBalance: open, weekNotes: "[]" } });
+      await db.projectionLine.create({ data: { versionId: v.id, section: "income", dir: "in", name: "ZZ Sales", nominalCode: "4000", amounts: JSON.stringify(Array(52).fill(1000)), sortOrder: 0 } });
+      made.push({ e, p });
+    }
+    r = await a(`/api/finance/projections/group/report?yearEnd=${YE}`);
+    const buf = Buffer.from(await r.arrayBuffer());
+    writeFileSync("/private/tmp/claude-501/s/066538844325/scratchpad/group-report.pdf", buf);
+    ok(r.status === 200 && r.headers.get("content-type") === "application/pdf" && buf.subarray(0, 4).toString() === "%PDF", "the group report comes as a PDF");
+    ok(/Group report 2031-03-31\.pdf/.test(r.headers.get("content-disposition") ?? ""), "it's named for the year");
+    await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ modules: ["finance"], allProductions: false }) } });
+    const m = await login(member.email);
+    ok((await m(`/api/finance/projections/group/report?yearEnd=${YE}`)).status === 403, "it needs the Projections tick");
+  } finally {
+    for (const x of made) { await db.projection.delete({ where: { id: x.p.id } }).catch(() => {}); await db.entity.delete({ where: { id: x.e.id } }).catch(() => {}); }
+    await db.user.update({ where: { id: member.id }, data: { permissions: users[2].perms } }).catch(() => {});
+  }
+});

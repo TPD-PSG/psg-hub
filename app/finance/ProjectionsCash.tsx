@@ -656,6 +656,10 @@ export function GroupView({ years }: { years: string[] }) {
                 </div>
               );
             })()}
+            {ye && g && g.companies.length > 0 && (
+              // 15 Dec 2026: the whole year for the group, any time (like each company's PDF)
+              <a href={`/api/finance/projections/group/report?yearEnd=${ye}`} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded border text-xs" style={{ ...border, color: "#fff" }}>Group report (PDF)</a>
+            )}
             <label className="flex flex-col gap-1 text-xs" style={muted}>Year
               <select className={inp} style={inpStyle} value={ye} onChange={e => setYe(e.target.value)}>{years.map(y => <option key={y} value={y}>Year to {fmtDate(y)}</option>)}</select>
             </label>
@@ -671,7 +675,7 @@ export function GroupView({ years }: { years: string[] }) {
             </div>
             <p className="text-xs" style={muted}>
               Each company&apos;s main version: {g.companies.map(c => `${c.name} ${c.label}`).join(" · ") || "none yet"}.
-              {g.missing.length ? ` No projection for this year: ${g.missing.join(", ")}.` : ""} Lines marked as money between the companies are left out of the group&apos;s P&amp;L sales and costs; the cash is each company&apos;s real cash.
+              {" "}Lines marked as money between the companies are left out of the group&apos;s P&amp;L sales and costs; the cash is each company&apos;s real cash.
             </p>
           </>
         )}

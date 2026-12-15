@@ -4,7 +4,8 @@
 import { prisma } from "@/lib/prisma";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { DEV_APPS_SEED, WHITEBOARDS, columnLabel, describeChange, parseRoadmapImport, toRoadView, toView, type DevAppPatch, type DevAppView, type RoadColumn, type RoadmapPatch, type RoadmapImport, type RoadmapItemView, toWorkView, weeksTaken, workLabel, type WorkItemView, type WorkPatch, type WorkStatus } from "@/lib/devAppsCore";
+import { DEV_APPS_SEED, WHITEBOARDS, columnLabel, describeChange, parseRoadmapImport, toRoadView, toView, type DevAppPatch, type DevAppView, type RoadColumn, type RoadmapPatch, type RoadmapImport, type RoadmapItemView, toWorkView, weeksTaken, workLabel, type WorkItemView, type WorkPatch, type WorkStatus, addDays, dayText, mondayOf, noticeTeamsText, rangeText, toNoticeView, weeksFrom, DEFAULT_EMERGENCIES, type BlockKind, type BlockView, type ClosedWeekView, type NoticePatch, type NoticeView } from "@/lib/devAppsCore";
+import { londonToday } from "@/lib/today";
 
 let seeded = false;
 /** Add the starting apps if there are none yet (once per server start; safe to call on every page). */
@@ -76,7 +77,7 @@ export async function nowItems(): Promise<RoadmapItemView[]> {
   return rows.map(toRoadView);
 }
 
-const log = (appId: number, by: DevActor, action: string, detail: string) =>
+const log = (appId: number | null, by: DevActor, action: string, detail: string) =>
   prisma.devAppLog.create({ data: { appId, userId: by.id, userName: by.name, source: by.source ?? "hub", action, detail: detail.slice(0, 1000) } });
 
 /** The end of a column (new and moved items go to the bottom). */
@@ -223,4 +224,124 @@ export async function deleteWork(appId: number, id: number, by: DevActor): Promi
   await prisma.devWorkItem.delete({ where: { id } });
   await log(appId, by, "work", `Work: removed "${before.title}"`);
   return true;
+}
+
+// ── Stage 4: dev schedule, closed weeks and Hub notices ───────────────────────────────────────────────────
+export async function scheduleFor(from: string, count: number): Promise<{ weeks: string[]; blocks: BlockView[]; closed: ClosedWeekView[]; notices: NoticeView[] }> {
+  const weeks = weeksFrom(from, count);
+  const [first, last] = [weeks[0], weeks[weeks.length - 1]];
+  const [blocks, closed, notices] = await Promise.all([
+    prisma.devScheduleBlock.findMany({ where: { weekStart: { gte: first, lte: last } }, include: { app: { select: { key: true } }, workItem: { select: { title: true } } }, orderBy: [{ weekStart: "asc" }, { id: "asc" }] }),
+    prisma.devClosedWeek.findMany({ where: { weekStart: { gte: first, lte: last } }, orderBy: { weekStart: "asc" } }),
+    prisma.hubNotice.findMany({ where: { cancelledAt: null, startsOn: { lte: addDays(last, 6) }, endsOn: { gte: first } }, orderBy: { startsOn: "asc" } }),
+  ]);
+  return {
+    weeks,
+    blocks: blocks.map(b => ({ id: b.id, appId: b.appId, appKey: b.app.key, weekStart: b.weekStart, kind: b.kind === "pencilled" ? "pencilled" : "planned", note: b.note, workItemId: b.workItemId, workTitle: b.workItem?.title ?? null, source: b.source })),
+    closed: closed.map(c => ({ weekStart: c.weekStart, reason: c.reason })),
+    notices: notices.map(toNoticeView),
+  };
+}
+
+/** Put (or change) an app's block in a week: one block per app per week. */
+export async function setBlock(appId: number, weekStart: string, patch: { kind?: BlockKind; note?: string | null; workItemId?: number | null }, by: DevActor): Promise<{ ok: true } | { error: string }> {
+  if (patch.workItemId != null && !(await prisma.devWorkItem.findFirst({ where: { id: patch.workItemId, appId }, select: { id: true } }))) return { error: "That work item isn't on this app" };
+  const before = await prisma.devScheduleBlock.findUnique({ where: { appId_weekStart: { appId, weekStart } } });
+  await prisma.devScheduleBlock.upsert({
+    where: { appId_weekStart: { appId, weekStart } },
+    create: { appId, weekStart, kind: patch.kind ?? "planned", note: patch.note ?? null, workItemId: patch.workItemId ?? null, source: by.source ?? "hub", createdBy: by.id },
+    update: patch,
+  });
+  const kind = patch.kind ?? before?.kind ?? "planned";
+  await log(appId, by, "schedule", `Dev schedule: ${before ? "changed" : kind === "pencilled" ? "pencilled in" : "planned"} the week of ${dayText(weekStart)}${before && patch.kind && patch.kind !== before.kind ? ` (now ${patch.kind})` : ""}`);
+  return { ok: true };
+}
+
+export async function clearBlock(appId: number, weekStart: string, by: DevActor): Promise<boolean> {
+  const n = await prisma.devScheduleBlock.deleteMany({ where: { appId, weekStart } });
+  if (n.count) await log(appId, by, "schedule", `Dev schedule: cleared the week of ${dayText(weekStart)}`);
+  return n.count > 0;
+}
+
+/** Move a block to another week (and/or app): refused if that cell already has one. */
+export async function moveBlock(id: number, to: { appId: number; weekStart: string }, by: DevActor): Promise<{ ok: true } | { error: string } | null> {
+  const b = await prisma.devScheduleBlock.findUnique({ where: { id } });
+  if (!b) return null;
+  if (b.appId === to.appId && b.weekStart === to.weekStart) return { ok: true };
+  if (await prisma.devScheduleBlock.findUnique({ where: { appId_weekStart: to } })) return { error: "That week already has a block for that app" };
+  await prisma.devScheduleBlock.update({ where: { id }, data: { appId: to.appId, weekStart: to.weekStart, ...(to.appId !== b.appId ? { workItemId: null } : {}) } });
+  await log(to.appId, by, "schedule", `Dev schedule: moved from the week of ${dayText(b.weekStart)} to ${dayText(to.weekStart)}`);
+  return { ok: true };
+}
+
+export async function setClosedWeek(weekStart: string, closed: boolean, reason: string | null, by: DevActor) {
+  if (closed) await prisma.devClosedWeek.upsert({ where: { weekStart }, create: { weekStart, reason, createdBy: by.id }, update: { reason } });
+  else await prisma.devClosedWeek.deleteMany({ where: { weekStart } });
+  await log(null, by, "schedule", `Dev schedule: week of ${dayText(weekStart)} ${closed ? `closed${reason ? ` (${reason})` : ""}` : "opened again"}`);
+}
+
+/** This week's focus (planned blocks) and the next PSG Hub freeze: for the All apps band. */
+export async function devFocus(today: string = londonToday()) {
+  const monday = mondayOf(today);
+  const [blocks, closed, freeze] = await Promise.all([
+    prisma.devScheduleBlock.findMany({ where: { weekStart: monday }, include: { app: { select: { key: true, name: true } } }, orderBy: { id: "asc" } }),
+    prisma.devClosedWeek.findUnique({ where: { weekStart: monday } }),
+    prisma.hubNotice.findFirst({ where: { cancelledAt: null, freeze: true, endsOn: { gte: today } }, orderBy: { startsOn: "asc" } }),
+  ]);
+  return {
+    closed: closed ? { reason: closed.reason } : null,
+    focus: [...blocks].sort((a, b) => (a.kind === "pencilled" ? 1 : 0) - (b.kind === "pencilled" ? 1 : 0)).map(b => ({ key: b.app.key, name: b.app.name, pencilled: b.kind === "pencilled", note: b.note })),
+    freeze: freeze ? toNoticeView(freeze) : null,
+  };
+}
+
+// Hub notices
+export async function listNotices(): Promise<NoticeView[]> {
+  return (await prisma.hubNotice.findMany({ orderBy: [{ startsOn: "desc" }, { id: "desc" }], take: 50 })).map(toNoticeView);
+}
+/** The notice showing today (the most recently started, if two overlap). Never throws: the band just doesn't show. */
+export async function noticeToday(today: string = londonToday()): Promise<NoticeView | null> {
+  const n = await prisma.hubNotice.findFirst({ where: { cancelledAt: null, startsOn: { lte: today }, endsOn: { gte: today } }, orderBy: [{ startsOn: "desc" }, { id: "desc" }] }).catch(() => null);
+  return n ? toNoticeView(n) : null;
+}
+const PSG_HUB = () => prisma.devApp.findUnique({ where: { key: "psg-hub" }, select: { id: true } });
+export async function saveNotice(id: number | null, patch: NoticePatch, by: DevActor): Promise<NoticeView | { error: string } | null> {
+  const before = id ? await prisma.hubNotice.findUnique({ where: { id } }) : null;
+  if (id && !before) return null;
+  const startsOn = patch.startsOn ?? before?.startsOn, endsOn = patch.endsOn ?? before?.endsOn;
+  if (startsOn && endsOn && endsOn < startsOn) return { error: "The notice can't end before it starts" };
+  // Changing the dates of one already posted to Teams posts it again from its (new) start
+  const redo = before?.teamsPostedAt && ((patch.startsOn && patch.startsOn !== before.startsOn) || (patch.endsOn && patch.endsOn !== before.endsOn));
+  const row = before
+    ? await prisma.hubNotice.update({ where: { id: before.id }, data: { ...patch, ...(redo ? { teamsPostedAt: null } : {}) } })
+    : await prisma.hubNotice.create({ data: { title: patch.title!, startsOn: patch.startsOn!, endsOn: patch.endsOn!, reason: patch.reason ?? null, emergencies: patch.emergencies ?? DEFAULT_EMERGENCIES.join("\n"), freeze: patch.freeze ?? true, postTeams: patch.postTeams ?? true, createdBy: by.id } });
+  const hub = await PSG_HUB();
+  await log(hub?.id ?? null, by, "notice", `Hub notice: ${before ? "changed" : "set up"} "${row.title}", ${rangeText(row.startsOn, row.endsOn)}`);
+  await postDueNotices().catch(() => 0);
+  return toNoticeView(row);
+}
+export async function cancelNotice(id: number, by: DevActor): Promise<boolean> {
+  const n = await prisma.hubNotice.findUnique({ where: { id } });
+  if (!n || n.cancelledAt) return false;
+  await prisma.hubNotice.update({ where: { id }, data: { cancelledAt: new Date() } });
+  const hub = await PSG_HUB();
+  await log(hub?.id ?? null, by, "notice", `Hub notice: took down "${n.title}"`);
+  return true;
+}
+/** Post notices whose start date has come to the Teams channels, once each (the hourly job and every save call this). */
+export async function postDueNotices(today: string = londonToday()): Promise<number> {
+  // Only the live Hub posts: locally and in tests nothing goes to Teams (and nothing is marked as posted)
+  if (process.env.NODE_ENV !== "production") return 0;
+  const due = await prisma.hubNotice.findMany({ where: { cancelledAt: null, postTeams: true, teamsPostedAt: null, startsOn: { lte: today }, endsOn: { gte: today } } });
+  let posted = 0;
+  for (const n of due) {
+    // Claim it first, so two servers or two ticks never post it twice
+    const claimed = await prisma.hubNotice.updateMany({ where: { id: n.id, teamsPostedAt: null }, data: { teamsPostedAt: new Date() } });
+    if (!claimed.count) continue;
+    const { title, body } = noticeTeamsText(toNoticeView(n));
+    const { postToChannels } = await import("@/lib/teams");
+    await postToChannels([{ kind: "hub_notice", title, body, link: "/helpdesk" }]).catch(e => console.error("[hub notice] teams", e instanceof Error ? e.message : e));
+    posted++;
+  }
+  return posted;
 }

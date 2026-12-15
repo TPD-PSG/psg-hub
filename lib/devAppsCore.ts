@@ -1,6 +1,7 @@
 // Apps development (15 Dec 2026), the plain part: the four groups, the six stages, the 17 apps the area starts
 // with (from the PSG app family summary and the build plan), the links between apps, and checking an edit.
 // No database, no React: browser-safe and importable by the tests (relative imports only). docs/APPS_DEV.md
+import { londonToday } from "./today.ts";
 
 export const DEV_GROUPS = [
   { key: "shows", label: "Shows and audiences", blurb: "Selling tickets and looking after audiences and supporters" },
@@ -390,4 +391,95 @@ export function briefForClaude(app: Pick<DevAppView, "name" | "repo" | "testUrl"
     w.brief?.trim() || "(No brief written yet: write it with Claude in chat, then paste it into this work item.)",
   ];
   return lines.filter(l => l !== null).join("\n");
+}
+
+
+// ── Stage 4: dev schedule and Hub notices ──────────────────────────────────────────────────────────────────
+export const BLOCK_KINDS = [{ key: "planned", label: "Planned" }, { key: "pencilled", label: "Pencilled" }] as const;
+export type BlockKind = (typeof BLOCK_KINDS)[number]["key"];
+export type BlockView = { id: number; appId: number; appKey: string; weekStart: string; kind: BlockKind; note: string | null; workItemId: number | null; workTitle: string | null; source: string };
+export type ClosedWeekView = { weekStart: string; reason: string | null };
+export type NoticeView = { id: number; title: string; reason: string | null; emergencies: string[]; startsOn: string; endsOn: string; freeze: boolean; postTeams: boolean; teamsPostedAt: string | null; cancelledAt: string | null };
+
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`)) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v;
+/** Add days to a YYYY-MM-DD date. */
+export function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10);
+}
+/** `count` Mondays starting with the week `from` falls in. */
+export const weeksFrom = (from: string, count: number) => Array.from({ length: count }, (_, i) => addDays(mondayOf(from), i * 7));
+/** "15 Dec" (or "15 Dec 2027" when `year`). */
+export function dayText(day: string, year = false): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
+}
+/** "4–17 Jan", "29 Dec – 9 Jan", one day as "4 Jan". */
+export function rangeText(a: string, b: string): string {
+  if (a === b) return dayText(a);
+  const [da, db] = [new Date(`${a}T12:00:00Z`), new Date(`${b}T12:00:00Z`)];
+  return da.getUTCMonth() === db.getUTCMonth() && da.getUTCFullYear() === db.getUTCFullYear() ? `${da.getUTCDate()}–${dayText(b)}` : `${dayText(a)} – ${dayText(b)}`;
+}
+
+/** A schedule block, checked. Week can be any day: it's stored as its Monday. */
+export function parseBlock(body: unknown): { patch: { weekStart?: string; kind?: BlockKind; note?: string | null; workItemId?: number | null } } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Nothing to save" };
+  const b = body as Record<string, unknown>;
+  const patch: { weekStart?: string; kind?: BlockKind; note?: string | null; workItemId?: number | null } = {};
+  if ("weekStart" in b) { if (!isDay(b.weekStart)) return { error: "Week should be a date" }; patch.weekStart = mondayOf(b.weekStart); }
+  if ("kind" in b) { if (!BLOCK_KINDS.some(k => k.key === b.kind)) return { error: "A block is planned or pencilled" }; patch.kind = b.kind as BlockKind; }
+  if ("note" in b) patch.note = clean(b.note, 120);
+  if ("workItemId" in b) {
+    const v = b.workItemId;
+    if (v === null || v === "" || v === undefined) patch.workItemId = null;
+    else { const n = Number(v); if (!Number.isInteger(n) || n <= 0) return { error: "Unknown work item" }; patch.workItemId = n; }
+  }
+  return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
+}
+
+export const DEFAULT_EMERGENCIES = ["Can't log in", "Money or pay wrong", "Data lost", "Safety"];
+export type NoticePatch = Partial<{ title: string; reason: string | null; emergencies: string | null; startsOn: string; endsOn: string; freeze: boolean; postTeams: boolean }>;
+/** A Hub notice, checked: a title, start and end dates (end not before start, at most a year long). */
+export function parseNotice(body: unknown, create = false): { patch: NoticePatch } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Nothing to save" };
+  const b = body as Record<string, unknown>;
+  const patch: NoticePatch = {};
+  if ("title" in b || create) { const t = clean(b.title, 120); if (!t) return { error: "The notice needs a title" }; patch.title = t; }
+  if ("reason" in b) patch.reason = clean(b.reason, 600);
+  if ("emergencies" in b) {
+    const raw = Array.isArray(b.emergencies) ? b.emergencies.map(String) : String(b.emergencies ?? "").split("\n");
+    const list = raw.map(x => x.replace(/\s+/g, " ").trim().slice(0, 80)).filter(Boolean).slice(0, 12);
+    patch.emergencies = list.length ? list.join("\n") : null;
+  }
+  for (const f of ["startsOn", "endsOn"] as const) {
+    if (!(f in b) && !create) continue;
+    if (!isDay(b[f])) return { error: f === "startsOn" ? "Give the date the notice starts" : "Give the date the notice ends" };
+    patch[f] = b[f] as string;
+  }
+  for (const f of ["freeze", "postTeams"] as const) if (f in b) patch[f] = b[f] === true || b[f] === "true" || b[f] === "on";
+  if (patch.startsOn && patch.endsOn) {
+    if (patch.endsOn < patch.startsOn) return { error: "The notice can't end before it starts" };
+    if (patch.endsOn > addDays(patch.startsOn, 366)) return { error: "A notice can run for a year at most" };
+  }
+  return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
+}
+type NoticeRow = { id: number; title: string; reason: string | null; emergencies: string | null; startsOn: string; endsOn: string; freeze: boolean; postTeams: boolean; teamsPostedAt: Date | null; cancelledAt: Date | null };
+export const toNoticeView = (n: NoticeRow): NoticeView => ({
+  ...n, emergencies: n.emergencies ? n.emergencies.split("\n").filter(Boolean) : [], teamsPostedAt: n.teamsPostedAt?.toISOString() ?? null, cancelledAt: n.cancelledAt?.toISOString() ?? null,
+});
+/** Is the notice showing on this (London) day? */
+export const noticeShowing = (n: Pick<NoticeView, "startsOn" | "endsOn" | "cancelledAt">, today: string = londonToday()) => !n.cancelledAt && n.startsOn <= today && today <= n.endsOn;
+export function noticeState(n: Pick<NoticeView, "startsOn" | "endsOn" | "cancelledAt">, today: string = londonToday()): "cancelled" | "scheduled" | "showing" | "ended" {
+  if (n.cancelledAt) return "cancelled";
+  return today < n.startsOn ? "scheduled" : today > n.endsOn ? "ended" : "showing";
+}
+/** Does a notice (a freeze) touch the week starting on this Monday? */
+export const noticeInWeek = (n: Pick<NoticeView, "startsOn" | "endsOn" | "cancelledAt" | "freeze">, monday: string) => n.freeze && !n.cancelledAt && n.startsOn <= addDays(monday, 6) && n.endsOn >= monday;
+/** The pages that carry the notice band: every kind of Hub Home, and the help pages (where problems are reported). */
+export function noticePage(path: string): boolean {
+  return path === "/" || /^\/(help|helpdesk|my-builds|my-hires|my-storage|designer)(\/|$)/.test(path) || /^\/spaces\/[^/]+(\/my-work)?\/?$/.test(path);
+}
+/** The Teams post: one short message with the dates and what still counts. */
+export function noticeTeamsText(n: Pick<NoticeView, "title" | "reason" | "emergencies" | "startsOn" | "endsOn">): { title: string; body: string } {
+  const bits = [`${rangeText(n.startsOn, n.endsOn)}.`, n.reason, n.emergencies.length ? `Still an emergency: ${n.emergencies.join(", ").toLowerCase()}. Report it through the Help Desk.` : null];
+  return { title: n.title, body: bits.filter(Boolean).join(" ") };
 }

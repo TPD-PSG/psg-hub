@@ -46,7 +46,7 @@ export default async () => {
 
   // ── The menu ──
   const nav = N.appsDevNav("/spaces/apps", [{ key: "ticketnest", name: "Ticketnest" }]);
-  ok(nav.dev.map(i => i.label).join() === "All apps,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps and the four groups");
+  ok(nav.dev.map(i => i.label).join() === "All apps,Dev schedule,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/schedule" && nav.dev[2].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps, Dev schedule and the four groups");
   ok(nav.pinned.length === 1 && nav.pinned[0].href === "/spaces/apps/apps/app/ticketnest", "PINNED apps link to their pages");
 
   // ── Stage 2: roadmaps ──
@@ -75,6 +75,21 @@ export default async () => {
   ok(C.weeksTaken("2026-12-01", "2026-12-15") === 2 && C.weeksTaken("2026-12-01", "2026-12-02") === 0.5 && C.weeksTaken("2026-12-01", "2026-12-12") === 1.5, "weeks taken to the nearest half week");
   const cb = C.briefForClaude({ name: "Ticketnest", repo: "TPD-PSG/ticketnest", testUrl: null, liveUrl: "https://ticketnest.co.uk" }, { title: "Checkout 2", brief: "Build the Square payment.", stageNo: 2, stageOf: 3, roadmapTitle: "Checkout", plannedWeek: null });
   ok(cb.startsWith("# Ticketnest: Checkout 2 (stage 2 of 3)") && cb.includes("Repo: https://github.com/TPD-PSG/ticketnest") && cb.includes("Roadmap item: Checkout") && !cb.includes("Test site") && cb.endsWith("Build the Square payment."), "Copy for Claude Code: app, repo, links, then the brief");
+
+  // ── Stage 4: dev schedule and Hub notices ──
+  ok(C.weeksFrom("2026-12-17", 3).join() === "2026-12-14,2026-12-21,2026-12-28" && C.addDays("2026-12-31", 1) === "2027-01-01", "the schedule's weeks start on Mondays");
+  ok(C.rangeText("2027-01-04", "2027-01-17") === "4–17 Jan" && C.rangeText("2026-12-29", "2027-01-09") === "29 Dec – 9 Jan" && C.rangeText("2027-01-04", "2027-01-04") === "4 Jan", "notice dates read naturally");
+  ok(C.parseBlock({ weekStart: "2026-12-17", kind: "pencilled" }).patch.weekStart === "2026-12-14" && C.parseBlock({ kind: "maybe" }).error && C.parseBlock({ weekStart: "2026-02-30" }).error, "a block is planned or pencilled, in a real week");
+  const Nt = b => C.parseNotice(b, true);
+  ok(Nt({ title: "PSG Hub: emergency fixes only", startsOn: "2027-01-04", endsOn: "2027-01-17" }).patch?.endsOn === "2027-01-17" && Nt({ title: "x", startsOn: "2027-01-17", endsOn: "2027-01-04" }).error === "The notice can't end before it starts" && Nt({ title: "x", startsOn: "2027-01-04" }).error && Nt({ title: "", startsOn: "2027-01-04", endsOn: "2027-01-05" }).error, "a notice needs a title and a start and end, in order");
+  ok(Nt({ title: "x", startsOn: "2027-01-04", endsOn: "2028-06-01" }).error && Nt({ title: "x", startsOn: "2027-01-04", endsOn: "2027-01-05", emergencies: "Can't log in\n\n  Safety  " }).patch.emergencies === "Can't log in\nSafety", "at most a year; emergencies one per line, blanks dropped");
+  const nv = { startsOn: "2027-01-04", endsOn: "2027-01-17", cancelledAt: null, freeze: true };
+  ok(!C.noticeShowing(nv, "2027-01-03") && C.noticeShowing(nv, "2027-01-04") && C.noticeShowing(nv, "2027-01-17") && !C.noticeShowing(nv, "2027-01-18") && !C.noticeShowing({ ...nv, cancelledAt: "x" }, "2027-01-05"), "a notice shows from its start date to its end date, not once taken down");
+  ok(C.noticeState(nv, "2026-12-20") === "scheduled" && C.noticeState(nv, "2027-01-10") === "showing" && C.noticeState(nv, "2027-02-01") === "ended", "notice states");
+  ok(C.noticeInWeek(nv, "2026-12-28") === false && C.noticeInWeek(nv, "2027-01-04") && C.noticeInWeek(nv, "2027-01-11") && !C.noticeInWeek(nv, "2027-01-18") && !C.noticeInWeek({ ...nv, freeze: false }, "2027-01-04"), "freeze weeks on the schedule");
+  ok(["/", "/helpdesk", "/help", "/help/psg-storage", "/spaces/the-workshop", "/spaces/the-workshop/my-work", "/my-builds", "/designer"].every(C.noticePage) && !["/finance", "/spaces/the-workshop/jobs", "/helpdesky", "/admin"].some(C.noticePage), "the band is on every kind of Home and the help pages only");
+  const tt = C.noticeTeamsText({ title: "PSG Hub: emergency fixes only", reason: "Building Ticketnest.", emergencies: ["Can't log in", "Safety"], startsOn: "2027-01-04", endsOn: "2027-01-17" });
+  ok(tt.title === "PSG Hub: emergency fixes only" && tt.body === "4–17 Jan. Building Ticketnest. Still an emergency: can't log in, safety. Report it through the Help Desk.", "the Teams post");
 
   // ── Through the API (needs the dev server) ──
   const api = await run("apps-dev", async ({ db, users, login, anon, check, results: r }) => {
@@ -160,7 +175,55 @@ export default async () => {
       await check("admin", "remove work", admin(`${wk}/${w1.item.id}`, { method: "DELETE" }), 200);
       const wlog = await db.devAppLog.findMany({ where: { appId: foyer.id, action: "work" }, orderBy: { id: "desc" }, take: 8 });
       r.push(`${wlog.some(l => l.detail.includes('saved the brief for "ZZ checkout 2"')) && wlog.some(l => l.detail.includes("from Building to Done")) ? "PASS" : "FAIL"}  work changes are in the history`);
+
+      // Stage 4: schedule blocks, closed weeks, notices
+      const sc = "/api/apps/dev/schedule";
+      await check("member", "GET the dev schedule with the Apps tick", m(`${sc}?from=2031-03-05&weeks=4`), 200);
+      await check("member", "book time without Can act", m(sc, { method: "POST", body: JSON.stringify({ app: "the-foyer", weekStart: "2031-03-05" }) }), 403);
+      await check("admin", "book a week that isn't a date", admin(sc, { method: "POST", body: JSON.stringify({ app: "the-foyer", weekStart: "soon" }) }), 400);
+      await check("admin", "book time on an app that doesn't exist", admin(sc, { method: "POST", body: JSON.stringify({ app: "zz-none", weekStart: "2031-03-05" }) }), 404);
+      await check("admin", "pencil in The Foyer (a Wednesday)", admin(sc, { method: "POST", body: JSON.stringify({ app: "the-foyer", weekStart: "2031-03-05", kind: "pencilled", note: "ZZ seat map" }) }), 200);
+      await check("admin", "…then make it planned", admin(sc, { method: "POST", body: JSON.stringify({ app: "the-foyer", weekStart: "2031-03-03", kind: "planned" }) }), 200);
+      await check("admin", "book the week after too", admin(sc, { method: "POST", body: JSON.stringify({ app: "the-foyer", weekStart: "2031-03-10" }) }), 200);
+      const sv = await (await admin(`${sc}?from=2031-03-03&weeks=3`)).json();
+      const fb = sv.blocks?.filter(b => b.appKey === "the-foyer") ?? [];
+      r.push(`${sv.weeks?.join() === "2031-03-03,2031-03-10,2031-03-17" && fb.length === 2 && fb[0].weekStart === "2031-03-03" && fb[0].kind === "planned" && fb[0].note === "ZZ seat map" ? "PASS" : "FAIL"}  one block per app per week, stored on its Monday`);
+      await check("admin", "a block can't be dragged onto a week that has one", admin(`${sc}/blocks/${fb[0].id}`, { method: "PATCH", body: JSON.stringify({ app: "the-foyer", weekStart: "2031-03-10" }) }), 409);
+      await check("admin", "drag a block to a free week", admin(`${sc}/blocks/${fb[0].id}`, { method: "PATCH", body: JSON.stringify({ app: "the-foyer", weekStart: "2031-03-17" }) }), 200);
+      const wo = await db.devWorkItem.create({ data: { appId: (await db.devApp.findUnique({ where: { key: "x-over" } })).id, title: "ZZ other app's work" } });
+      await check("admin", "link a block to another app's work", admin(sc, { method: "POST", body: JSON.stringify({ app: "the-foyer", weekStart: "2031-03-17", workItemId: wo.id }) }), 400);
+      await db.devWorkItem.delete({ where: { id: wo.id } });
+      await check("admin", "clear a week", admin(sc, { method: "DELETE", body: JSON.stringify({ app: "the-foyer", weekStart: "2031-03-17" }) }), 200);
+      await check("member", "close a week without Can act", m(`${sc}/closed`, { method: "POST", body: JSON.stringify({ weekStart: "2031-03-24" }) }), 403);
+      await check("admin", "close a week (Christmas, say)", admin(`${sc}/closed`, { method: "POST", body: JSON.stringify({ weekStart: "2031-03-26", reason: "ZZ holiday" }) }), 200);
+      const cw = await db.devClosedWeek.findUnique({ where: { weekStart: "2031-03-24" } });
+      r.push(`${cw?.reason === "ZZ holiday" ? "PASS" : "FAIL"}  the closed week is stored on its Monday`);
+      await check("admin", "open it again", admin(`${sc}/closed`, { method: "POST", body: JSON.stringify({ weekStart: "2031-03-24", closed: false }) }), 200);
+      // A notice showing today shows to a client login too (on Home); one that starts tomorrow doesn't yet
+      const nt = "/api/apps/dev/notices";
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
+      const plus = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+      await check("member", "set up a notice without Can act", m(nt, { method: "POST", body: JSON.stringify({ title: "ZZ no", startsOn: today, endsOn: today }) }), 403);
+      await check("admin", "a notice that ends before it starts", admin(nt, { method: "POST", body: JSON.stringify({ title: "ZZ bad", startsOn: plus(today, 3), endsOn: today }) }), 400);
+      const later = await (await admin(nt, { method: "POST", body: JSON.stringify({ title: "ZZ Hub fixes only (tomorrow)", startsOn: plus(today, 1), endsOn: plus(today, 14), postTeams: false }) })).json();
+      const client = await login("test-client@example.test");
+      const homeBefore = await (await admin("/?all=1")).text();
+      r.push(`${later.notice?.id && !homeBefore.includes("ZZ Hub fixes only") ? "PASS" : "FAIL"}  a notice starting tomorrow isn't showing yet`);
+      const now = await (await admin(nt, { method: "POST", body: JSON.stringify({ title: "ZZ Hub fixes only (today)", startsOn: today, endsOn: plus(today, 13), reason: "ZZ testing the band.", postTeams: false }) })).json();
+      const [homeNow, helpNow, finNow] = await Promise.all([admin("/?all=1").then(x => x.text()), client("/helpdesk").then(x => x.text()), admin("/finance").then(x => x.text())]);
+      r.push(`${homeNow.includes("ZZ Hub fixes only (today)") && helpNow.includes("ZZ Hub fixes only (today)") ? "PASS" : "FAIL"}  a notice starting today shows to every Hub user (staff Home, client Help Desk)`);
+      r.push(`${!finNow.includes('aria-label="PSG Hub notice"') ? "PASS" : "FAIL"}  …but not across every page`);
+      await check("admin", "take the notice down", admin(`${nt}/${now.notice.id}`, { method: "DELETE" }), 200);
+      const homeAfter = await (await admin("/?all=1")).text();
+      r.push(`${!homeAfter.includes("ZZ Hub fixes only (today)") ? "PASS" : "FAIL"}  once taken down it stops showing straight away`);
+      await check("admin", "move the later notice's dates", admin(`${nt}/${later.notice.id}`, { method: "PATCH", body: JSON.stringify({ startsOn: plus(today, 2), endsOn: plus(today, 1) }) }), 400);
+      const slog = await db.devAppLog.findMany({ where: { action: { in: ["schedule", "notice"] }, userId: { in: users.map(u => u.id) } }, orderBy: { id: "desc" }, take: 12 });
+      r.push(`${slog.some(l => l.detail.startsWith("Dev schedule: pencilled in")) && slog.some(l => l.detail.includes('took down "ZZ Hub fixes only (today)"')) ? "PASS" : "FAIL"}  schedule and notice changes are in the history`);
     } finally {
+      await db.devScheduleBlock.deleteMany({ where: { weekStart: { gte: "2031-03-03", lte: "2031-03-31" } } });
+      await db.devClosedWeek.deleteMany({ where: { reason: { startsWith: "ZZ" } } });
+      await db.hubNotice.deleteMany({ where: { title: { startsWith: "ZZ" } } });
+      await db.devAppLog.deleteMany({ where: { appId: null, detail: { contains: "ZZ" } } });
       await db.devWorkItem.deleteMany({ where: { appId: foyer.id, title: { startsWith: "ZZ" } } });
       await db.devRoadmapItem.deleteMany({ where: { appId: foyer.id, title: { startsWith: "ZZ" } } });
       await db.devApp.update({ where: { id: foyer.id }, data: { stage: foyer.stage, nextMilestone: foyer.nextMilestone, stageChangedAt: foyer.stageChangedAt } });

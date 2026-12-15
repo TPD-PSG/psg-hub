@@ -23,6 +23,8 @@ import { pendingTermsFor } from "@/lib/terms";
 import TermsText from "@/lib/termsText";
 import TermsGate from "@/components/TermsGate";
 import { prisma } from "@/lib/prisma";
+import HubNoticeBand from "@/components/HubNoticeBand";
+import { noticeToday } from "@/lib/devApps";
 
 export const metadata: Metadata = {
   title: "PSG Hub",
@@ -53,6 +55,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Terms and conditions not yet agreed to: the Hub waits until they are
   const terms = userId ? await pendingTermsFor(userId).catch(() => null) : null;
   const agreedBefore = terms ? (await prisma.termsAcceptance.count({ where: { userId } }).catch(() => 0)) > 0 : false;
+  // PSG Hub notice (Apps development stage 4, 15 Dec 2026): the band on Hub Home and the help pages while one runs
+  const hubNotice = userId ? await noticeToday().catch(() => null) : null;
   return (
     <html lang="en" {...(newLook ? { "data-new-look": "", className: nlFontVars } : {})}>
       <head>
@@ -90,6 +94,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <UserNav />
               </header>
             }>
+              <HubNoticeBand notice={hubNotice} />
               {children}
             </AppChrome>
           </MobileSidebarProvider>

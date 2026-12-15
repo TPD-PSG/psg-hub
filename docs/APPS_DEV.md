@@ -47,6 +47,21 @@ Same door as the rest of the space: admins and PSG staff with the Apps tick may 
 - API: `GET|POST /api/apps/dev/<key>/work`, `PATCH|DELETE …/work/<id>`, `POST …/work/order`. History line per change.
 - Overview: "Work on now" (Building and Testing). `?tab=work&item=<id>` opens one item.
 
+## Stage 4 (15 Dec 2026): dev schedule and Hub notices
+
+- `DevScheduleBlock` (one per app per week, `weekStart` = the Monday as YYYY-MM-DD; planned or pencilled; note;
+  optional work item of that app), `DevClosedWeek` (weeks with no development, greyed) and `HubNotice` (title, reason,
+  what still counts as an emergency, startsOn/endsOn London dates both included, freeze tick, Teams tick).
+- Page `apps/schedule` (menu: Development › Dev schedule): 12 weeks from this week, back and forward 4; click a square
+  to book, drag a block to a free square, click a week to close it. Freeze weeks come from notices with the freeze tick.
+  All apps has a band: this week's focus (planned first) and the next freeze.
+- The notice band (`components/HubNoticeBand.tsx`, in the root layout) shows on every kind of Home (`/`, a space's
+  home or My work, client and designer homes) and the help pages (`/help`, `/helpdesk`), while the notice runs.
+- Teams: on the notice's first day the Hub posts it once to the Teams channels that have "A PSG Hub notice starts"
+  ticked (Hub Settings › Teams channels). An hourly job (instrumentation.ts) and every save do this; live server only.
+- API: `GET|POST|DELETE /api/apps/dev/schedule`, `PATCH /api/apps/dev/schedule/blocks/<id>`,
+  `POST /api/apps/dev/schedule/closed`, `GET|POST /api/apps/dev/notices`, `PATCH|DELETE /api/apps/dev/notices/<id>`.
+
 ## Later stages
 
 2 Roadmaps · 3 Work board and briefs · 4 Dev schedule and Hub notices · 5 Bugs, feedback, support, releases ·

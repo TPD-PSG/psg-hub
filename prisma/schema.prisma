@@ -9490,6 +9490,7 @@ model DevApp {
   logs           DevAppLog[]
   roadmap        DevRoadmapItem[]
   work           DevWorkItem[]
+  blocks         DevScheduleBlock[]
 }
 
 // Apps development stage 2 (15 Dec 2026): an app's roadmap, Now / Next / Later (and Done)
@@ -9535,9 +9536,57 @@ model DevWorkItem {
   createdBy     Int?
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
+  blocks        DevScheduleBlock[]
 
   @@index([appId, status, sortOrder])
   @@index([plannedWeek])
+}
+
+// Apps development stage 4 (15 Dec 2026): who gets the development time, week by week
+model DevScheduleBlock {
+  id         Int          @id @default(autoincrement())
+  appId      Int
+  app        DevApp       @relation(fields: [appId], references: [id], onDelete: Cascade)
+  weekStart  String // the Monday, YYYY-MM-DD
+  kind       String       @default("planned") // planned (solid) | pencilled (dashed)
+  note       String?
+  workItemId Int?
+  workItem   DevWorkItem? @relation(fields: [workItemId], references: [id], onDelete: SetNull)
+  source     String       @default("hub") // hub | claude | connector
+  createdBy  Int?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@unique([appId, weekStart])
+  @@index([weekStart])
+}
+
+// A week with no development at all (holiday, closed), shown greyed on the schedule
+model DevClosedWeek {
+  weekStart String   @id // the Monday, YYYY-MM-DD
+  reason    String?
+  createdBy Int?
+  createdAt DateTime @default(now())
+}
+
+// A notice to every Hub user, e.g. "PSG Hub: emergency fixes only, 4–17 Jan". Shows as a band on Hub Home and the
+// help pages from startsOn to endsOn (London dates, both included) and posts to the Teams channels once it starts.
+model HubNotice {
+  id            Int       @id @default(autoincrement())
+  title         String
+  reason        String?
+  emergencies   String? // what still counts as an emergency, one per line
+  startsOn      String // YYYY-MM-DD
+  endsOn        String // YYYY-MM-DD
+  freeze        Boolean   @default(true) // shown on the dev schedule as PSG Hub freeze weeks
+  postTeams     Boolean   @default(true)
+  teamsPostedAt DateTime?
+  cancelledAt   DateTime?
+  createdBy     Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([startsOn, endsOn])
 }
 
 // Every change in the Apps development area: who, what, and where it came from (the Hub, Claude, the connector)

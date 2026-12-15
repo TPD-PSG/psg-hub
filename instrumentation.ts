@@ -37,6 +37,12 @@ export async function register() {
     setTimeout(wise, 160e3);
     setInterval(wise, 3600e3);
   }
+  // Apps development stage 4 (15 Dec 2026): once an hour, post Hub notices whose start date has come to Teams (once each)
+  const hubNotices = () => import("./lib/devApps").then(m => m.postDueNotices())
+    .then(n => { if (n) console.log(`[hub notices] posted ${n} to Teams`); })
+    .catch(e => console.error("[hub notices]", e instanceof Error ? e.message : e));
+  setTimeout(hubNotices, 155e3);
+  setInterval(hubNotices, 3600e3);
   // Repeating invoices (13 Dec 2026): once an hour, make the drafts whose date has come and tell Finance
   const recurring = () => import("./lib/recurringInvoices").then(m => m.runRecurringInvoices())
     .then(r => { if (r.made) console.log(`[repeating invoices] made ${r.made} draft(s)`); })

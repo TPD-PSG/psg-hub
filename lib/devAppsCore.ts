@@ -37,6 +37,7 @@ export type DevAppView = {
   company: string | null; domains: string[]; repo: string | null; testUrl: string | null; liveUrl: string | null;
   iconUrl: string | null; initials: string; colour: string | null; nextMilestone: string | null; target: string | null;
   feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: string | null; updatedAt: string;
+  whiteboardUrl: string | null; roadmapMovedAt: string | null; // stage 2
 };
 
 /** Initials for an app without an icon: "Ticketnest" → "TN" is given; otherwise first letters of up to two words. */
@@ -50,7 +51,7 @@ export function initialsFor(name: string, given?: string | null): string {
 // ── The apps the area starts with ─────────────────────────────────────────────────────────────────────────
 // Stages agreed with Toby 15 Dec 2026 (the mock-up's; "Designed" apps start in Planning). Domains, repos and
 // links only where known; everything is editable on the app's page.
-export type DevAppSeed = Omit<Partial<DevAppView>, "domains" | "initials"> & { key: string; name: string; group: DevGroup; stage: DevStage; domains?: string[]; initials?: string };
+export type DevAppSeed = Omit<Partial<DevAppView>, "domains" | "initials" | "whiteboardUrl" | "roadmapMovedAt"> & { key: string; name: string; group: DevGroup; stage: DevStage; domains?: string[]; initials?: string };
 const PSG = "Production Solutions Group";
 export const DEV_APPS_SEED: DevAppSeed[] = [
   // Shows and audiences
@@ -98,6 +99,27 @@ export const DEV_APPS_SEED: DevAppSeed[] = [
     whatItDoes: "Trucking and haulage for touring shows: jobs, drivers, vehicles and billing", whoUses: "Haulage companies and their clients", money: "Subscription", company: PSG,
     domains: ["night-run.app"], repo: "NIGHT-RUN-app/night-run", liveUrl: "https://www.night-run.app", feedKey: "nightrun" },
 ];
+
+/** Each app's old Whiteboard roadmap (stage 2): where there were two copies, the later one. */
+export const WHITEBOARDS: Record<string, string> = {
+  "ticketnest": "https://claude.ai/artifact/5XbjyErox5KBPvpAYZPRNk",
+  "stagestruck": "https://claude.ai/artifact/CSapMZvc4qkZ5w3GMnxXte",
+  "the-foyer": "https://claude.ai/artifact/Uxzo1AjGLD6oYsFGFqYkKk",
+  "house-seats": "https://claude.ai/artifact/L7c9UzAMBRq6SMnjnZtjXs",
+  "friend-of-the-house": "https://claude.ai/artifact/FMqtbEgYN8VLi6rNS4ZHKW",
+  "the-laminate": "https://claude.ai/artifact/HUzKERdhJ9j6goG4WB8Ygw",
+  "crew-tent": "https://claude.ai/artifact/E5gLQ3hMKK9Msy6HZizetE",
+  "fieldguide": "https://claude.ai/artifact/KKaaJvJLRfqdVCSBFQHrSC",
+  "stage-door": "https://claude.ai/artifact/Pzjffegy1UJ3chAjttuACS",
+  "pitch-list": "https://claude.ai/artifact/XPPwuAexrqDRnTnv4Zosje",
+  "show-ready": "https://claude.ai/artifact/YcRuHQhwGrRT5WnTL2p1Nr",
+  "bed-and-boards": "https://claude.ai/artifact/5raVh32zexubCrVStWyG45",
+  "prep-bay": "https://claude.ai/artifact/1L1L24dvr2RF28H9j4c85b",
+  "psg-hub": "https://claude.ai/artifact/4gUu3C5TgeTjfnSYwC7tAe",
+  "x-over": "https://claude.ai/artifact/Q2WPCxs8fcsXT8gfK5szug",
+  "stagecycle": "https://claude.ai/artifact/NTXC1dQYAyx2p2da9RGJcL",
+  "nightrun": "https://claude.ai/artifact/7ZvRwVwanRdPKZBUTzM9z4",
+};
 
 // ── How the apps connect (the build plan's "Links between apps") ──────────────────────────────────────────
 export type DevLink = { from: string; to: string; note: string };
@@ -202,11 +224,58 @@ export function describeChange(before: Record<string, unknown>, patch: DevAppPat
 }
 
 /** The database row as the pages see it. */
-export function toView(r: { id: number; key: string; name: string; group: string; stage: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null; domains: string; repo: string | null; testUrl: string | null; liveUrl: string | null; iconUrl: string | null; initials: string | null; colour: string | null; nextMilestone: string | null; target: string | null; feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: Date | null; updatedAt: Date }): DevAppView {
+export function toView(r: { id: number; key: string; name: string; group: string; stage: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null; domains: string; repo: string | null; testUrl: string | null; liveUrl: string | null; iconUrl: string | null; initials: string | null; colour: string | null; nextMilestone: string | null; target: string | null; feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: Date | null; updatedAt: Date; whiteboardUrl?: string | null; roadmapMovedAt?: Date | null }): DevAppView {
   let domains: string[] = [];
   try { const d = JSON.parse(r.domains); if (Array.isArray(d)) domains = d.filter(x => typeof x === "string"); } catch { /* keep none */ }
   return {
     ...r, group: (GROUP_KEYS.includes(r.group as DevGroup) ? r.group : "psg") as DevGroup, stage: (STAGE_KEYS.includes(r.stage as DevStage) ? r.stage : "ideas") as DevStage,
     domains, initials: initialsFor(r.name, r.initials), stageChangedAt: r.stageChangedAt?.toISOString() ?? null, updatedAt: r.updatedAt.toISOString(),
+    whiteboardUrl: r.whiteboardUrl ?? null, roadmapMovedAt: r.roadmapMovedAt?.toISOString() ?? null,
   };
+}
+
+// ── Stage 2: roadmaps ─────────────────────────────────────────────────────────────────────────────────────
+export const ROAD_COLUMNS = [
+  { key: "now", label: "Now", blurb: "Being worked on, or next to pick up" },
+  { key: "next", label: "Next", blurb: "Agreed, after what's in Now" },
+  { key: "later", label: "Later", blurb: "Wanted, not planned yet" },
+  { key: "done", label: "Done", blurb: "Built" },
+] as const;
+export type RoadColumn = (typeof ROAD_COLUMNS)[number]["key"];
+export const ROAD_KEYS = ROAD_COLUMNS.map(c => c.key) as RoadColumn[];
+export const columnLabel = (k: string) => ROAD_COLUMNS.find(c => c.key === k)?.label ?? k;
+
+export type RoadmapItemView = { id: number; appId: number; column: RoadColumn; title: string; note: string | null; label: string | null; sortOrder: number; source: string; updatedAt: string };
+export function toRoadView(r: { id: number; appId: number; column: string; title: string; note: string | null; label: string | null; sortOrder: number; source: string; updatedAt: Date }): RoadmapItemView {
+  return { ...r, column: (ROAD_KEYS.includes(r.column as RoadColumn) ? r.column : "later") as RoadColumn, updatedAt: r.updatedAt.toISOString() };
+}
+
+export type RoadmapPatch = Partial<{ column: RoadColumn; title: string; note: string | null; label: string | null }>;
+/** A new or changed roadmap item from the browser (or later Claude), checked. `create` needs a title. */
+export function parseRoadmapItem(body: unknown, create = false): { patch: RoadmapPatch } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Nothing to save" };
+  const b = body as Record<string, unknown>;
+  const patch: RoadmapPatch = {};
+  if ("title" in b || create) { const t = clean(b.title, 120); if (!t) return { error: "An item needs a title" }; patch.title = t; }
+  if ("note" in b) patch.note = clean(b.note, 600);
+  if ("label" in b) patch.label = clean(b.label, 40);
+  if ("column" in b || create) {
+    const c = b.column ?? "later";
+    if (!ROAD_KEYS.includes(c as RoadColumn)) return { error: "Column must be Now, Next, Later or Done" };
+    patch.column = c as RoadColumn;
+  }
+  return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
+}
+
+/** A Whiteboard's items as written into content/app-roadmaps/<key>.json (checked; bad rows dropped). */
+export type RoadmapImport = { app: string; whiteboard: string; items: { column: RoadColumn; title: string; note: string | null; label: string | null }[]; summary: string };
+export function parseRoadmapImport(raw: unknown, key: string): RoadmapImport | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (r.app !== key || !Array.isArray(r.items)) return null;
+  const items = r.items.flatMap(i => {
+    const p = parseRoadmapItem(i, true);
+    return "patch" in p ? [{ column: p.patch.column!, title: p.patch.title!, note: p.patch.note ?? null, label: p.patch.label ?? null }] : [];
+  }).slice(0, 200);
+  return { app: key, whiteboard: typeof r.whiteboard === "string" ? r.whiteboard : "", items, summary: clean(r.summary, 600) ?? "" };
 }

@@ -22,6 +22,19 @@ Same door as the rest of the space: admins and PSG staff with the Apps tick may 
 - Assumed (editable on each app's page): Ticketnest's company "Ticketnest Ltd (to be registered)", everything else
   Production Solutions Group; domains, repos and links only where already known.
 
+## Stage 2 (15 Dec 2026): roadmaps
+
+- `DevRoadmapItem` (column now/next/later/done, title, note, short status label, order, source) and two new
+  `DevApp` columns: `whiteboardUrl` (all 17 linked; where there were two copies of a board, the later one) and
+  `roadmapMovedAt` (set when the Whiteboard's items are brought in: only ever once).
+- The Whiteboards were read once (15 Dec) into `content/app-roadmaps/<key>.json` for PSG Hub, x-over and Nightrun.
+  The Roadmap tab's "Bring in" button copies them into the app's roadmap. The PSG Hub copy was corrected where the
+  board was behind (inter-company charges, rentals website and site sign-in moved to Done; the Apps area added to Now).
+  Other apps: write the same file for the app and its Bring in button appears.
+- API: `GET|POST /api/apps/dev/<key>/roadmap`, `PATCH|DELETE …/roadmap/<id>`, `POST …/roadmap/order`,
+  `POST …/roadmap/whiteboard`. Every change writes a history line.
+- Overview shows the Now column; each group page shows every app's Now ("Group roadmap").
+
 ## Later stages
 
 2 Roadmaps · 3 Work board and briefs · 4 Dev schedule and Hub notices · 5 Bugs, feedback, support, releases ·

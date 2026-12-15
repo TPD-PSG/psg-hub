@@ -1,0 +1,235 @@
+{
+ "app": "nightrun",
+ "whiteboard": "https://claude.ai/artifact/7ZvRwVwanRdPKZBUTzM9z4",
+ "items": [
+  {
+   "column": "now",
+   "title": "Finish going live on DigitalOcean (London)",
+   "note": "Domain, email, 2FA, Microsoft sign-in and file storage done; still to do: venue directory token, scheduled jobs, rotate the sign-in secret",
+   "label": "In progress"
+  },
+  {
+   "column": "now",
+   "title": "Backups, restore test and uptime alerts",
+   "note": "App side done (error log, weekly clean-up); still to do: storage versioning, a restore test, an uptime monitor",
+   "label": "In progress"
+  },
+  {
+   "column": "now",
+   "title": "Run every PSG job through Night Run (build step 15)",
+   "note": "Last step of the build order before licensing to other hauliers",
+   "label": "Next step"
+  },
+  {
+   "column": "now",
+   "title": "Pilot on PSG's own fleet: vans first, then artics",
+   "note": "Weekly feedback from planners and drivers; track time saved for marketing"
+  },
+  {
+   "column": "now",
+   "title": "Fix and polish before the first outside haulier",
+   "note": "Audit done 27 Nov, all 71 findings fixed; 4 partly done (backups, uptime, removed files, documents by production)",
+   "label": "Mostly done"
+  },
+  {
+   "column": "now",
+   "title": "Drivers' hours checks in planning, tours and the driver app",
+   "note": "Hours left today, hours vs show calls, hours check when planning, breaks on long runs; tachograph hours already imported",
+   "label": "Waiting on rules"
+  },
+  {
+   "column": "now",
+   "title": "EU touring rules still open: cabotage log, euros, EU routing",
+   "note": "Cabotage/EU movement log, quotes and invoices in euros (rate source, VAT), UK and EU routing",
+   "label": "Waiting on decisions"
+  },
+  {
+   "column": "now",
+   "title": "Sage 50: invoices out and payments back",
+   "note": "Credit checks and Sage account refs done; the rest waits for Sage 50's web version",
+   "label": "Blocked"
+  },
+  {
+   "column": "next",
+   "title": "Link to x-over so productions can book transport"
+  },
+  {
+   "column": "next",
+   "title": "Fines and penalty notices matched to driver and job",
+   "note": "Liability transferred or recharged"
+  },
+  {
+   "column": "next",
+   "title": "Operating centres: vehicles based there vs authorised"
+  },
+  {
+   "column": "next",
+   "title": "Transport manager log: checks, meetings, actions"
+  },
+  {
+   "column": "next",
+   "title": "RAMS for venues, from the job and venue notes"
+  },
+  {
+   "column": "next",
+   "title": "Yearly compliance audit, actions tracked to done"
+  },
+  {
+   "column": "next",
+   "title": "Insurance claims: from incident report to outcome"
+  },
+  {
+   "column": "next",
+   "title": "Weather and road closure alerts on booked routes"
+  },
+  {
+   "column": "next",
+   "title": "Report dashboards: compliance, money, fleet replacement, quote win-rate",
+   "note": "OCRS/defects/overdue; aged debt and profit per client; cost per mile and lease end; win-rate and revenue"
+  },
+  {
+   "column": "next",
+   "title": "Carbon per move and per tour (Theatre Green Book)"
+  },
+  {
+   "column": "next",
+   "title": "Enquiries pipeline: web, email, portal to won or lost"
+  },
+  {
+   "column": "next",
+   "title": "Licensing: onboarding and data import for new hauliers",
+   "label": "Phase 2"
+  },
+  {
+   "column": "next",
+   "title": "Licensing: compliance review by a transport specialist",
+   "label": "Phase 2"
+  },
+  {
+   "column": "next",
+   "title": "Licensing: pilot with 2-3 event hauliers",
+   "label": "Phase 2"
+  },
+  {
+   "column": "next",
+   "title": "Own brand, not shown as a PSG product",
+   "label": "Phase 2"
+  },
+  {
+   "column": "next",
+   "title": "Data processing agreement for each haulier",
+   "label": "Phase 2"
+  },
+  {
+   "column": "next",
+   "title": "Open API and webhooks",
+   "label": "Phase 2"
+  },
+  {
+   "column": "later",
+   "title": "Helpdesk, ideas board and public roadmap, as in x-over"
+  },
+  {
+   "column": "later",
+   "title": "More telematics providers before licensing"
+  },
+  {
+   "column": "later",
+   "title": "More accounting links: Xero, QuickBooks after Sage 50"
+  },
+  {
+   "column": "later",
+   "title": "Load plans for each truck",
+   "label": "Phase 3"
+  },
+  {
+   "column": "later",
+   "title": "Sell to rental, production and exhibition companies",
+   "label": "Phase 3"
+  },
+  {
+   "column": "done",
+   "title": "Foundations: companies, users and roles, vehicles, drivers, clients",
+   "note": "Shared core with documents and an audit log of every change"
+  },
+  {
+   "column": "done",
+   "title": "Planner and jobs",
+   "note": "Weekly board, bookings, clash/licence/off-road checks, subbing out, multi-stop runs, repeating jobs, best vehicle and driver suggestions"
+  },
+  {
+   "column": "done",
+   "title": "Quoting and invoicing",
+   "note": "Rate cards, quote PDFs and options, versioned terms, fuel surcharge, credit limits, tour invoice schedules, quote to booking to invoice"
+  },
+  {
+   "column": "done",
+   "title": "Fleet compliance",
+   "note": "Every vehicle size; inspections, MOTs, tachograph, LOLER, O-licence, defects, OCRS, running costs, DVSA visit export"
+  },
+  {
+   "column": "done",
+   "title": "Driver records and compliance",
+   "note": "Licences, DVLA checks, CPC, medicals, card downloads, infringements, training, onboarding, Schengen counter, PPE"
+  },
+  {
+   "column": "done",
+   "title": "Driver app",
+   "note": "Today view, walkaround checks, defects, proof of delivery, offline, messages, fuel log, timesheets, fit-to-drive check"
+  },
+  {
+   "column": "done",
+   "title": "Touring and Europe",
+   "note": "Show-linked schedules, tour packs, venue access, crossings, carnets, customs, CMR notes, lorry bans, country rules, PM sign-off"
+  },
+  {
+   "column": "done",
+   "title": "Deads trailers: location, next move, weekly charge",
+   "note": "Moves on the planner, permit expiry, parking photo in the driver app, status in the client portal"
+  },
+  {
+   "column": "done",
+   "title": "Tracking: Webfleet live map, arrival estimates, imports",
+   "note": "Tachograph and Allstar fuel card imports, tracking privacy notices"
+  },
+  {
+   "column": "done",
+   "title": "Client portal",
+   "note": "Trucks now, tour moves, approvals, documents, quotes and invoices, request a truck, email alerts, team access"
+  },
+  {
+   "column": "done",
+   "title": "Maintenance and workshop",
+   "note": "Planner, work orders, inspection sheets, brake tests, parts, tyres, outside garages, workshop diary"
+  },
+  {
+   "column": "done",
+   "title": "Reports: vehicle use, margin per vehicle and client, empty miles"
+  },
+  {
+   "column": "done",
+   "title": "Team fun wall",
+   "note": "Stories and photos, shout-outs, tour albums, polls; staff only"
+  },
+  {
+   "column": "done",
+   "title": "Platform basics: Microsoft sign-in, 2FA, search, notification settings",
+   "note": "Branded emails with each haulier's own letterhead"
+  },
+  {
+   "column": "done",
+   "title": "Lookups: Companies House, postcodes, what3words, Outlook calendar"
+  },
+  {
+   "column": "done",
+   "title": "Platform admin with separate, isolated company accounts",
+   "note": "Set up hauliers, terms and support views; demo account with sample data"
+  },
+  {
+   "column": "done",
+   "title": "Subscription billing by bundle through Square",
+   "note": "Bundles from Essentials £79 to Enterprise; workshop add-on, onboarding fees, annual discount, founding offer; drafts until switched on"
+  }
+ ],
+ "summary": "The board's 15-step build order and phase 1 boxes are nearly all green, so those are grouped by area under done. Now holds the go-live and pilot work plus phase 1 lines blocked on rules or Sage 50; next holds the unticked phase 1 lines added 26 Nov and the open phase 2 licensing lines; later holds the board's outlined LATER items and phase 3 Grow."
+}

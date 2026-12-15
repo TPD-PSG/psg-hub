@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-roadmaps",
+  "shippedAt": "2026-12-19T02:40:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: a roadmap for every app",
+  "summary": "Each app's page in the PSG Apps space now has a Roadmap tab with Now, Next and Later columns (and Done, folded away). Add items, give them a short status such as Building or Blocked, drag them between columns or into order, or use the Move menu. Each app's old Whiteboard stays linked; for PSG Hub, x-over and Nightrun, press Bring in to move the Whiteboard's items across in one go. The Overview shows what's in Now, and each group page shows what every app in it is working on now."
+ },
+ {
   "key": "apps-dev-all-apps",
   "shippedAt": "2026-12-19T02:30:00.000Z",
   "area": "hub",

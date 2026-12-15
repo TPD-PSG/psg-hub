@@ -49,6 +49,21 @@ export default async () => {
   ok(nav.dev.map(i => i.label).join() === "All apps,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps and the four groups");
   ok(nav.pinned.length === 1 && nav.pinned[0].href === "/spaces/apps/apps/app/ticketnest", "PINNED apps link to their pages");
 
+  // ── Stage 2: roadmaps ──
+  const { readFileSync } = await import("node:fs");
+  const R = b => C.parseRoadmapItem(b, true);
+  ok(R({ title: "Checkout" }).patch?.column === "later" && R({ title: "x", column: "now" }).patch.column === "now", "a new item goes to Later unless a column is given");
+  ok(R({ title: " " }).error === "An item needs a title" && R({ title: "x", column: "soon" }).error && C.parseRoadmapItem({ column: "done" }).patch.column === "done", "titles needed, only Now/Next/Later/Done");
+  ok(R({ title: "x", label: "Blocked: bank account not open yet and more words here" }).patch.label.length === 40, "status labels kept short");
+  ok(Object.keys(C.WHITEBOARDS).length === 17 && S.every(a => C.WHITEBOARDS[a.key]?.startsWith("https://claude.ai/artifact/")), "every app has its Whiteboard linked");
+  for (const k of ["psg-hub", "x-over", "nightrun"]) {
+    const raw = JSON.parse(readFileSync(new URL(`../content/app-roadmaps/${k}.json`, import.meta.url), "utf8"));
+    const imp = C.parseRoadmapImport(raw, k);
+    const cols = new Set(imp?.items.map(i => i.column));
+    ok(imp && imp.items.length === raw.items.length && imp.items.length >= 20 && ["now", "next", "later", "done"].every(c => cols.has(c)) && raw.whiteboard === C.WHITEBOARDS[k], `${k}: the Whiteboard copy is ready (${imp?.items.length} items, every row valid)`);
+  }
+  ok(C.parseRoadmapImport({ app: "x-over", items: [] }, "nightrun") === null && C.parseRoadmapImport({ app: "nightrun", items: [{ title: "" }, { title: "ok", column: "now" }] }, "nightrun").items.length === 1, "a copy for another app is refused; bad rows dropped");
+
   // ── Through the API (needs the dev server) ──
   const api = await run("apps-dev", async ({ db, users, login, anon, check, results: r }) => {
     const member = users.find(u => u.role === "member");
@@ -74,7 +89,41 @@ export default async () => {
       r.push(`${moved.status === 200 && after.stage !== foyer.stage && after.nextMilestone === "ZZ pilot venue" ? "PASS" : "FAIL"}  admin      moves an app and sets its milestone`);
       const log = await db.devAppLog.findFirst({ where: { appId: foyer.id }, orderBy: { id: "desc" } });
       r.push(`${log?.detail.includes("Stage:") && log.detail.includes("ZZ pilot venue") && log.userName && log.source === "hub" ? "PASS" : "FAIL"}  the change is in the history with who made it`);
+
+      // Stage 2: roadmap items
+      const rm = "/api/apps/dev/the-foyer/roadmap";
+      await check("member", "GET the roadmap with the Apps tick", m(rm), 200);
+      await check("member", "add a roadmap item without Can act", m(rm, { method: "POST", body: JSON.stringify({ title: "ZZ no" }) }), 403);
+      await check("admin", "add an item with no title", admin(rm, { method: "POST", body: JSON.stringify({ title: "" }) }), 400);
+      const a1 = await (await admin(rm, { method: "POST", body: JSON.stringify({ title: "ZZ seat ordering", column: "next" }) })).json();
+      const a2 = await (await admin(rm, { method: "POST", body: JSON.stringify({ title: "ZZ bar screen", column: "now", label: "Building" }) })).json();
+      r.push(`${a1.item?.column === "next" && a2.item?.label === "Building" ? "PASS" : "FAIL"}  admin      adds items to Next and Now`);
+      await check("admin", "move an item to Now", admin(`${rm}/${a1.item.id}`, { method: "PATCH", body: JSON.stringify({ column: "now" }) }), 200);
+      await check("admin", "put Now in a new order", admin(`${rm}/order`, { method: "POST", body: JSON.stringify({ column: "now", ids: [a1.item.id, a2.item.id] }) }), 200);
+      const nowList = (await (await admin(rm)).json()).items.filter(i => i.column === "now" && i.title.startsWith("ZZ"));
+      r.push(`${nowList.map(i => i.title).join() === "ZZ seat ordering,ZZ bar screen" ? "PASS" : "FAIL"}  the order sticks (${nowList.map(i => i.title).join()})`);
+      await check("admin", "an item from another app can't be changed", admin(`/api/apps/dev/x-over/roadmap/${a1.item.id}`, { method: "PATCH", body: JSON.stringify({ column: "done" }) }), 404);
+      await check("admin", "no Whiteboard copy for The Foyer yet", admin(`${rm}/whiteboard`, { method: "POST" }), 409);
+      await check("member", "remove without Can act", m(`${rm}/${a2.item.id}`, { method: "DELETE" }), 403);
+      await check("admin", "remove an item", admin(`${rm}/${a2.item.id}`, { method: "DELETE" }), 200);
+      const rlog = await db.devAppLog.findMany({ where: { appId: foyer.id, action: "roadmap" }, orderBy: { id: "desc" }, take: 3 });
+      r.push(`${rlog.some(l => l.detail.includes('removed "ZZ bar screen"')) && rlog.some(l => l.detail.includes("from Next to Now")) ? "PASS" : "FAIL"}  roadmap changes are in the history`);
+      // Bringing the Nightrun Whiteboard in, once (put back afterwards)
+      const nr = await db.devApp.findUnique({ where: { key: "nightrun" } });
+      if (nr && !nr.roadmapMovedAt) {
+        try {
+          const first = await admin("/api/apps/dev/nightrun/roadmap/whiteboard", { method: "POST" });
+          const body = await first.json().catch(() => ({}));
+          r.push(`${first.status === 200 && body.added >= 20 ? "PASS" : "FAIL"}  admin      brings Nightrun's Whiteboard in (${body.added} items)`);
+          await check("admin", "…but never twice", admin("/api/apps/dev/nightrun/roadmap/whiteboard", { method: "POST" }), 409);
+        } finally {
+          await db.devRoadmapItem.deleteMany({ where: { appId: nr.id, source: "whiteboard" } });
+          await db.devApp.update({ where: { id: nr.id }, data: { roadmapMovedAt: null } });
+          await db.devAppLog.deleteMany({ where: { appId: nr.id, userId: { in: users.map(u => u.id) } } });
+        }
+      } else r.push("PASS  (Nightrun's Whiteboard already brought in here: import not re-tested)");
     } finally {
+      await db.devRoadmapItem.deleteMany({ where: { appId: foyer.id, title: { startsWith: "ZZ" } } });
       await db.devApp.update({ where: { id: foyer.id }, data: { stage: foyer.stage, nextMilestone: foyer.nextMilestone, stageChangedAt: foyer.stageChangedAt } });
       await db.devAppLog.deleteMany({ where: { appId: foyer.id, createdAt: { gte: new Date(Date.now() - 10 * 60_000) }, userId: { in: users.map(u => u.id) } } });
     }

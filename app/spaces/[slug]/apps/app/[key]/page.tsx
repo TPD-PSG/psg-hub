@@ -2,7 +2,7 @@
 // "Can act in the apps" (checked again by /api/apps/dev/<key>).
 import { notFound } from "next/navigation";
 import { appsSpacePage } from "@/lib/appsSpace";
-import { devAppHistory, getDevApp, listDevApps } from "@/lib/devApps";
+import { devAppHistory, getDevApp, listDevApps, roadmapFor, whiteboardImport } from "@/lib/devApps";
 import { AppPage } from "@/components/apps/DevAppsViews";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { user, base } = await appsSpacePage(slug);
   const app = await getDevApp(key);
   if (!app) notFound();
-  const [apps, history] = await Promise.all([listDevApps(), devAppHistory(app.id)]);
-  return <div className="p-4 sm:p-6"><AppPage key={app.key} initial={app} apps={apps} history={history} canManage={user.canManage} base={base} tab={tab ?? "overview"} /></div>;
+  const [apps, history, roadmap, wb] = await Promise.all([listDevApps(), devAppHistory(app.id), roadmapFor(app.id), app.roadmapMovedAt ? null : whiteboardImport(app.key)]);
+  return <div className="p-4 sm:p-6"><AppPage key={app.key} initial={app} apps={apps} history={history} canManage={user.canManage} base={base} tab={tab ?? "overview"} roadmap={roadmap} whiteboardReady={wb?.items.length ?? 0} /></div>;
 }

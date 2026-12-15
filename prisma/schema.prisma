@@ -9483,9 +9483,30 @@ model DevApp {
   pinned         Boolean   @default(false) // shown under Pinned in the menu
   sortOrder      Int       @default(0)
   stageChangedAt DateTime?
+  whiteboardUrl  String? // stage 2: the app's old Whiteboard roadmap, linked until it's moved across
+  roadmapMovedAt DateTime? // stage 2: when the Whiteboard's items were brought in (never brought in twice)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   logs           DevAppLog[]
+  roadmap        DevRoadmapItem[]
+}
+
+// Apps development stage 2 (15 Dec 2026): an app's roadmap, Now / Next / Later (and Done)
+model DevRoadmapItem {
+  id        Int      @id @default(autoincrement())
+  appId     Int
+  app       DevApp   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  column    String   @default("later") // now | next | later | done
+  title     String
+  note      String?
+  label     String? // short status, e.g. "Building", "Blocked: bank"
+  sortOrder Int      @default(0)
+  source    String   @default("hub") // hub | whiteboard | claude | connector
+  createdBy Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([appId, column, sortOrder])
 }
 
 // Every change in the Apps development area: who, what, and where it came from (the Hub, Claude, the connector)

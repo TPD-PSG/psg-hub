@@ -1,0 +1,364 @@
+{
+ "app": "psg-hub",
+ "whiteboard": "https://claude.ai/artifact/4gUu3C5TgeTjfnSYwC7tAe",
+ "items": [
+  {
+   "column": "now",
+   "title": "Apps area: plan and track every PSG app",
+   "note": "12 build stages; stage 1 live 15 Dec 2026",
+   "label": "Building"
+  },
+  {
+   "column": "now",
+   "title": "Switch off Flex: import stock, run side by side, then cancel",
+   "note": "Import items, kits and packages (needs a Flex export), run both for a quiet season, export Flex history; deposits and card payments optional",
+   "label": "Blocked: Flex export"
+  },
+  {
+   "column": "now",
+   "title": "PSG Hub and TWS Hub phone apps in the app stores",
+   "note": "Both apps built; waiting on store review; working offline comes next",
+   "label": "In store review"
+  },
+  {
+   "column": "now",
+   "title": "Morning briefing: shows, tasks, approvals, deadlines",
+   "note": "Starred 'do first' item on Home, tasks and calendar"
+  },
+  {
+   "column": "now",
+   "title": "Health and safety set-up after go-live",
+   "note": "Appoint a Head of H&S, named competent person per show, policy v2, first aiders and fire marshals, tickets per role, import 18 TWS risk assessments",
+   "label": "To set up"
+  },
+  {
+   "column": "now",
+   "title": "Recruitment set-up after go-live",
+   "note": "Careers page on the PSG site, jobs page on the TWS site, Indeed and job boards, import from Sage HR then switch it off",
+   "label": "To set up"
+  },
+  {
+   "column": "now",
+   "title": "Storage set-up after go-live",
+   "note": "Real container positions on the map, long-term discounts, TWS recharge rate, storage terms on quotes, high-unit rules",
+   "label": "To set up"
+  },
+  {
+   "column": "now",
+   "title": "Invoice matching: prove the right line on 9 of 10 test invoices",
+   "note": "Feature is live; the accuracy check is still open",
+   "label": "Checking"
+  },
+  {
+   "column": "next",
+   "title": "Sage profit and loss cards per company",
+   "note": "Read-only P&L refreshed nightly, month and year to date on dashboard and Finance; Sage stays the source",
+   "label": "Blocked: Sage API"
+  },
+  {
+   "column": "done",
+   "title": "Work between our companies: recharges and true profit",
+   "note": "Inter-company charges PSG ↔ TWS, live 11 Dec 2026",
+   "label": "Built"
+  },
+  {
+   "column": "next",
+   "title": "Meeting polls: grey out busy times",
+   "note": "Hide slots clashing with shows, holidays and crew bookings; rest of meeting polls is live"
+  },
+  {
+   "column": "next",
+   "title": "Smaller additions to live modules",
+   "note": "Shopify orders in Sales, card spends matched to receipts in Sage, sign in with Microsoft 365, AI-tidied spreadsheet imports"
+  },
+  {
+   "column": "next",
+   "title": "Marketing extras: crew and workshop features, LinkedIn plan",
+   "note": "Features with a photo library; LinkedIn plan for producers and general managers"
+  },
+  {
+   "column": "next",
+   "title": "E-signatures for contracts, NDAs, crew agreements and quotes",
+   "note": "Starred start-here gap; reuses the sign-off already built; signed PDF filed"
+  },
+  {
+   "column": "next",
+   "title": "Supplier portal by link: certificates, PO confirmations, invoices",
+   "note": "Starred start-here gap"
+  },
+  {
+   "column": "done",
+   "title": "Visitor and contractor sign-in at Cockshute, with fire roll call",
+   "note": "Done by Stage Door (its own app), live 12 Dec 2026",
+   "label": "Built"
+  },
+  {
+   "column": "next",
+   "title": "Company deadlines: VAT, Companies House, renewals, owners",
+   "note": "Starred start-here gap"
+  },
+  {
+   "column": "done",
+   "title": "Rentals catalogue on the website from Hub stock",
+   "note": "Rentals website and Friday offers, live 11 Dec 2026",
+   "label": "Built"
+  },
+  {
+   "column": "next",
+   "title": "Events section stage 1: event record and planning",
+   "note": "Event record, created from a won quote, schedule, site plans, team, templates, clash flags; questions to answer before starting",
+   "label": "To decide first"
+  },
+  {
+   "column": "later",
+   "title": "Events stage 2: safety and licensing",
+   "note": "Event management plan, RAMS, licences tracker, supplier certificates, weather and welfare plans, sign-off pack PDF"
+  },
+  {
+   "column": "later",
+   "title": "Events stage 3: suppliers and kit",
+   "note": "Supplier bookings, kit from stock, crew offers, POs, load-in plan with Night Run, power plan, accreditation"
+  },
+  {
+   "column": "later",
+   "title": "Events stage 4: on the day",
+   "note": "Run sheets, awards scripts, call sheets on phones, stand plans, client login, live issues log"
+  },
+  {
+   "column": "later",
+   "title": "Events stage 5: wrap and report",
+   "note": "Budget vs actual, ready to invoice, debrief and client score, case studies, carbon report, re-book next year"
+  },
+  {
+   "column": "later",
+   "title": "People and HR records",
+   "note": "Employees and freelancers, contracts, pay rates, certificates and emergency contacts with strict access"
+  },
+  {
+   "column": "later",
+   "title": "Night Run link: book trucking from a production",
+   "note": "Job status, trailers and costs back in the Hub"
+  },
+  {
+   "column": "later",
+   "title": "Microsoft 365 links: Outlook calendar sync, files to SharePoint"
+  },
+  {
+   "column": "later",
+   "title": "Europe-ready: several currencies and regions",
+   "note": "New companies added without code changes; Europe in year 3, Middle East in year 4"
+  },
+  {
+   "column": "later",
+   "title": "Move to a bigger database (Postgres)",
+   "note": "Only when load or reporting needs it; backups and file storage carry over"
+  },
+  {
+   "column": "later",
+   "title": "Post-show debriefs with client score",
+   "note": "Feeds case studies and the tender library"
+  },
+  {
+   "column": "later",
+   "title": "Contracts and leases register with notice reminders"
+  },
+  {
+   "column": "later",
+   "title": "Monthly management pack for the board",
+   "note": "Key figures from every module plus Sage, as a PDF"
+  },
+  {
+   "column": "later",
+   "title": "Starters and leavers checklists",
+   "note": "Kit, licences and Hub access removed when people leave"
+  },
+  {
+   "column": "later",
+   "title": "Carbon reporting per show and per year",
+   "note": "Night Run miles, set materials, reuse; for clients and tenders"
+  },
+  {
+   "column": "later",
+   "title": "Risk register and business continuity plan"
+  },
+  {
+   "column": "later",
+   "title": "AI quotes and proposals from past jobs and wins"
+  },
+  {
+   "column": "later",
+   "title": "Client extras: emails on client page, set-up form, scorecard, feedback",
+   "note": "Outlook emails saved, new client account set-up with Sage, client feedback after every job, revenue and days-to-pay scorecard"
+  },
+  {
+   "column": "later",
+   "title": "Producer portal: schedule, budget report, sign-offs, documents"
+  },
+  {
+   "column": "later",
+   "title": "Freelancer extras: timesheets, profiles, inductions before day one",
+   "note": "Timesheets from bookings with self-billed invoices into Sage; TWS freelancer availability, rates and skills"
+  },
+  {
+   "column": "later",
+   "title": "Training matrix, 1:1s and reviews"
+  },
+  {
+   "column": "later",
+   "title": "Running the business: templates, SOP library, assets, bookings",
+   "note": "Document templates from Hub data, how-we-work library, company assets, data retention clean-up, van and room bookings, big-spend approvals"
+  },
+  {
+   "column": "later",
+   "title": "On the road: lone working check-ins and site broadcasts"
+  },
+  {
+   "column": "later",
+   "title": "Insurance claims log and yearly rate review"
+  },
+  {
+   "column": "later",
+   "title": "Links to Stagecycle and x-over",
+   "note": "End-of-life sets to giveaway; x-over shows share schedule and contacts"
+  },
+  {
+   "column": "later",
+   "title": "Live Sage and rentals cards on the dashboard"
+  },
+  {
+   "column": "done",
+   "title": "BD pipeline and revenue forecast against target",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Cross-company dashboard",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Show-report digest and weekly producer summary",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Meeting minutes to tasks",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Close the audit tail; audit rounds 3 and 5 fixed",
+   "note": "Prisma 8 and next-auth v5 upgrades wait for stable releases",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Quotes and job costing with margin per job",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Invoice-to-budget matching",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Venue fit check for touring shows",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Ask across live data, following permissions",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Call sheets built from bookings and the schedule",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Compliance register and tender pack",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Resource planning, holidays and clash warnings",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Tenders and bids, with answer library",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Event quote builder and crew offers across PSG",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Replace Flex stages: stock, quotes, warehouse, crew, invoicing",
+   "note": "Serialised kit, QR scanning, sub-hires, damage, hotels and travel, reports; Flex switch-off still to do",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Replace TeamTrack: crew grid, bookings, crew app, pay",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "The Workshop Stoke space and 11-stage build rework",
+   "note": "Designer portal, sampling, labels, delivery board, inductions, equipment checks",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Storage: yard and Unit 2 bookings and billing",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Group health and safety: all 7 stages",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Recruitment, replacing Sage HR",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Meeting polls with Teams and Zoom",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Marketing module: brands, bot drafts, direct posting, reports",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Finance: payment runs, aged debts, cash flow, POs, Sage export",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Home, calendar and productions add-ons",
+   "note": "Approvals in Waiting on you, My week, calendar feed, overspend alerts, venue packs, close-down checklist",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Admin and security: two-step sign-in, audit log, GDPR tools",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Notifications by Teams and WhatsApp; Monday What's new email",
+   "label": "Built"
+  }
+ ],
+ "summary": "Navy-outlined board items (Flex switch-off, phone apps) and the white 'to set up' lists under newly live modules went to Now; NEXT-labelled cards still white, starred start-here gaps and remaining to-add items went to Next, with Events stage 1 (questions to answer first) there too. LATER cards, Events stages 2-5 and the unstarred 'across the business' gaps went to Later, and every green-ticked module or stage went to Done, merged into one item per module."
+}

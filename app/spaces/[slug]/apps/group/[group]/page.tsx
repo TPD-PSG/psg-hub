@@ -2,7 +2,7 @@
 // PSG products) and how they connect. Apps tick; checked fresh.
 import { notFound } from "next/navigation";
 import { appsSpacePage } from "@/lib/appsSpace";
-import { listDevApps } from "@/lib/devApps";
+import { listDevApps, nowItems } from "@/lib/devApps";
 import { GROUP_KEYS, groupLabel, type DevGroup } from "@/lib/devAppsCore";
 import { GroupView } from "@/components/apps/DevAppsViews";
 
@@ -17,5 +17,5 @@ export default async function Page({ params }: { params: Promise<{ slug: string;
   const { slug, group } = await params;
   const { base } = await appsSpacePage(slug);
   if (!GROUP_KEYS.includes(group as DevGroup)) notFound();
-  return <div className="p-4 sm:p-6"><GroupView group={group as DevGroup} apps={await listDevApps()} base={base} /></div>;
+  return <div className="p-4 sm:p-6"><GroupView group={group as DevGroup} apps={await listDevApps()} now={await nowItems()} base={base} /></div>;
 }

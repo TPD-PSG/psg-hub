@@ -1,0 +1,239 @@
+{
+ "app": "x-over",
+ "whiteboard": "https://claude.ai/artifact/Q2WPCxs8fcsXT8gfK5szug",
+ "items": [
+  {
+   "column": "now",
+   "title": "Pilot on 1–2 of our own productions: one West End, one tour",
+   "note": "Demos and pilots started 4 Dec once build stages 1–14 and email were live",
+   "label": "Pilot"
+  },
+  {
+   "column": "now",
+   "title": "Weekly feedback from company and general managers",
+   "note": "Logged on the roadmap board during the pilot",
+   "label": "Pilot"
+  },
+  {
+   "column": "now",
+   "title": "Collect quotes and time saved for marketing",
+   "label": "Pilot"
+  },
+  {
+   "column": "now",
+   "title": "Fix and polish before public launch",
+   "note": "Site is live at www.x-over.app behind a Coming soon password",
+   "label": "Pilot"
+  },
+  {
+   "column": "now",
+   "title": "Founding-client price for first customers",
+   "label": "Pilot"
+  },
+  {
+   "column": "now",
+   "title": "WhatsApp notifications: waiting for Meta to approve the wording",
+   "note": "Meta account, number and payment set up 6 Dec",
+   "label": "Waiting"
+  },
+  {
+   "column": "next",
+   "title": "Technical hub: kit lists, inventory and QR check-in/out per department",
+   "note": "LX, sound, video and stage; serial numbers and locations",
+   "label": "Next"
+  },
+  {
+   "column": "next",
+   "title": "Technical hub: hire orders and hire returns",
+   "note": "Dates, suppliers, costs, condition and missing kit"
+  },
+  {
+   "column": "next",
+   "title": "Technical hub: LOLER, PAT and inspection records",
+   "note": "Due dates, certificates per item, faults and repairs log"
+  },
+  {
+   "column": "next",
+   "title": "Technical hub: department paperwork, budgets and tech crew rota",
+   "note": "Plots, patch and cue sheets; budgets linked to GM POs; show calls"
+  },
+  {
+   "column": "next",
+   "title": "Technical hub: pre-show checks on a phone and show report tasks",
+   "note": "Also consumables reorders and truck pack shared with tour logistics"
+  },
+  {
+   "column": "next",
+   "title": "Shared timesheets and expenses/POs across Company and Stage management",
+   "note": "Listed under 'Build once, share across apps', not yet ticked"
+  },
+  {
+   "column": "later",
+   "title": "Health & safety: risk assessments, incident log, RAMS sign-off",
+   "note": "Also training records, fire checks, inspections; later COSHH, effects sign-off, audits"
+  },
+  {
+   "column": "later",
+   "title": "AI & integrations: AI assistant, daily digest and clash check",
+   "note": "Later: AI drafts of call sheets and notices, AI forecasts"
+  },
+  {
+   "column": "later",
+   "title": "Accounting and payroll integrations: Xero, QuickBooks, Sage, BrightPay",
+   "note": "Board notes accounting integrations come after launch"
+  },
+  {
+   "column": "later",
+   "title": "Ticketing feeds: Spektrix, Tessitura, ATG, Ticketmaster"
+  },
+  {
+   "column": "later",
+   "title": "Microsoft 365 / Google sign-in and Spotlight integration"
+  },
+  {
+   "column": "later",
+   "title": "Slack/Teams alerts, DocuSign, cloud drive links, open API and Zapier"
+  },
+  {
+   "column": "later",
+   "title": "Tour logistics: tour schedule, get-in/out plan, travel and digs",
+   "note": "Also venue advance questions, truck pack, travel days; later haulage, per diems"
+  },
+  {
+   "column": "later",
+   "title": "Venue spec database: ground plans, get-in route and 'will it fit?' check",
+   "note": "Venue profiles and contacts already come from venue sync; later venues edit own profiles"
+  },
+  {
+   "column": "later",
+   "title": "International touring: per diems, visas, carnets and overseas tax",
+   "note": "Also insurance, local laws per country, currency, time zones, translations"
+  },
+  {
+   "column": "later",
+   "title": "Remount packs: show-in-a-box export for revivals",
+   "note": "Original production record, design packs, resident director's bible, licensing packs"
+  },
+  {
+   "column": "later",
+   "title": "Company management extras: cast change planning and cast-change slips",
+   "note": "Also company directory, events, digs database, travel links, welfare log"
+  },
+  {
+   "column": "later",
+   "title": "Company management: pensions, payslips in the app, leavers and musician deps",
+   "note": "Also producer dashboard, rehearsal room bookings, stage door visitors"
+  },
+  {
+   "column": "later",
+   "title": "General management extras: investor reports, grants and sponsorship",
+   "note": "Also co-producer splits, tour feasibility, ticket yield, board packs, multi-currency"
+  },
+  {
+   "column": "later",
+   "title": "Stage management extras: AI script import and AI report drafts",
+   "note": "Also line notes, fight/intimacy calls, tablet prompt book, show control links"
+  },
+  {
+   "column": "later",
+   "title": "Contracts extras: AI contract reading, agent portal, bulk issue",
+   "note": "Also overseas contracts, fee analysis, image rights"
+  },
+  {
+   "column": "later",
+   "title": "Young performers extras: online LA submission, parent payments, travel",
+   "note": "Also chaperone pay, children in several shows, medical notes, wellbeing"
+  },
+  {
+   "column": "later",
+   "title": "Casting extras: self-tapes, casting reels, agent feedback, AI summaries"
+  },
+  {
+   "column": "later",
+   "title": "Department preview apps: tour packing, stores, designer sign-off, Green Book",
+   "note": "Later lines across Costume, Wigs and Props, incl. AI lists from the script"
+  },
+  {
+   "column": "later",
+   "title": "Platform: live chat support and in-app release notes"
+  },
+  {
+   "column": "done",
+   "title": "Foundations, company core and schedules (stages 1–3)",
+   "note": "Roles, people, productions, venues, casting, cover map, absences, call sheets, rotas, timesheets",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Dashboards and company member phone app (stages 4–5)",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Platform: helpdesk, support tickets, status page, AI import, billing (stage 6)",
+   "note": "Also knowledge base, public roadmap, ideas board, admin portal; billing rebuilt 3 Dec",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "General management: money, deals and investors (stages 7–8)",
+   "note": "Budgets, POs, box office, settlements, cash flow, recoupment, royalties, tax relief, VAT",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "General management: operations, marketing and reporting (stages 9–10)",
+   "note": "Contract tracker, tour planner, campaigns, press, weekly P&L, scenarios, close-down",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Rest of Company management (stage 11)",
+   "note": "Digs, comps, joiner pack, documents, tour mode, physio, incidents, data protection",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Stage management first version (stage 12)",
+   "note": "Rehearsal and show reports, prompt book, cues, calls, tech schedule, SM phone app",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Add-ons: Contracts, Young performers, Casting / Recruitment (stage 13)",
+   "note": "Union templates, pay calculator, e-signing; licences, chaperones; auditions and offers",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Launch list (stage 14): live site, venue sync, audits, email, legal, demo data",
+   "note": "Password reset, sign-up, gross potential per venue, AI features live 6 Dec",
+   "label": "Built"
+  },
+  {
+   "column": "done",
+   "title": "Blocking & choreography (stages 15–17)",
+   "note": "Stage maps, formations, playback, performer phone view; hidden preview, done 5 Dec",
+   "label": "Preview"
+  },
+  {
+   "column": "done",
+   "title": "Costume & wardrobe (stages 18–22)",
+   "note": "Bible, fittings, running plot, dresser rota, budget, repairs and laundry; done 5 Dec",
+   "label": "Preview"
+  },
+  {
+   "column": "done",
+   "title": "Wigs, hair & make-up (stages 23–27)",
+   "note": "Wig list, plots, fittings, allergy notes, rota, stock, wig care; done 9 Dec",
+   "label": "Preview"
+  },
+  {
+   "column": "done",
+   "title": "Props (stages 28–32)",
+   "note": "Shared props list, tables, running plot, crew rota, sourcing, breakages; done 10 Dec",
+   "label": "Preview"
+  }
+ ],
+ "summary": "Built (green) lines were rolled up by build stage (1–14 for launch, 15–32 for the hidden preview apps) into done items, with preview apps labelled Preview. Now holds the open pilot-box lines plus WhatsApp awaiting Meta approval; Next is the Technical hub (the recommended next build) split into its first-version groups, plus the unticked shared timesheets/expenses line. Later covers the cream 'Later' modules and the outlined later lines from each module, grouped by module."
+}

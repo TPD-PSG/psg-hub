@@ -7,7 +7,8 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import { ArrowRight, ExternalLink, Pin, PinOff, Pencil } from "lucide-react";
 import { fmtTime } from "@/lib/format";
-import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage } from "@/lib/devAppsCore";
+import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage, type RoadmapItemView } from "@/lib/devAppsCore";
+import { RoadmapTab } from "@/components/apps/DevRoadmap";
 import { Panel, SidePanel, Tile, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, inputCls, inputStyle, muted, bad } from "@/components/apps/AppsUi";
 
 // ── Small pieces ──────────────────────────────────────────────────────────────────────────────────────────
@@ -150,7 +151,7 @@ export function AllAppsBoard({ initial, canManage, base }: { initial: DevAppView
 }
 
 // ── A group ───────────────────────────────────────────────────────────────────────────────────────────────
-export function GroupView({ group, apps, base }: { group: DevGroup; apps: DevAppView[]; base: string }) {
+export function GroupView({ group, apps, base, now = [] }: { group: DevGroup; apps: DevAppView[]; base: string; now?: RoadmapItemView[] }) {
   const g = DEV_GROUPS.find(x => x.key === group)!;
   const inGroup = apps.filter(a => a.group === group);
   const byKey = useMemo(() => new Map(apps.map(a => [a.key, a])), [apps]);
@@ -177,6 +178,20 @@ export function GroupView({ group, apps, base }: { group: DevGroup; apps: DevApp
           </Link>
         ))}
       </div>
+      <Panel title="Group roadmap: Now" note="What each app in the group is working on now. Open an app for its full roadmap.">
+        <div className="grid gap-3 md:grid-cols-2">
+          {inGroup.map(a => {
+            const list = now.filter(i => i.appId === a.id).sort((x, y) => x.sortOrder - y.sortOrder);
+            return (
+              <div key={a.key} className="border-t pt-2" style={{ borderColor: "var(--psg-card-border)" }}>
+                <Link href={`${base}/apps/app/${a.key}?tab=roadmap`} className="flex items-center gap-2 font-bold text-white no-underline hover:underline text-sm"><AppIcon app={a} size={22} />{a.name}</Link>
+                {list.length === 0 ? <p className="text-xs m-0 mt-1" style={muted}>Nothing in Now{a.whiteboardUrl && !a.roadmapMovedAt ? " (roadmap still on its Whiteboard)" : ""}</p>
+                  : <ul className="m-0 mt-1 pl-4 text-xs text-white space-y-0.5">{list.map(i => <li key={i.id}>{i.title}</li>)}</ul>}
+              </div>
+            );
+          })}
+        </div>
+      </Panel>
       <Panel title="How they connect" note={links.length ? undefined : "No links to other apps yet."}>
         <ul className="m-0 p-0 list-none">
           {links.map((l, i) => {
@@ -209,7 +224,7 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 no-underline" style={{ color: "#C9D2F0" }}>{children}<ExternalLink size={12} aria-hidden /></a>
 );
 
-export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string }) {
+export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number }) {
   const [app, setApp] = useState(initial);
   const [history, setHistory] = useState(firstHistory);
   const [editing, setEditing] = useState(false);
@@ -218,14 +233,18 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
   const current = APP_TABS.find(t => t.key === tab) ?? APP_TABS[0];
   const byKey = new Map(apps.map(a => [a.key, a]));
   const next = nextStage(app.stage);
+  const nowList = roadmap.filter(i => i.column === "now").sort((a, b) => a.sortOrder - b.sortOrder);
 
+  async function refreshHistory() {
+    const res = await fetch(`/api/apps/dev/${app.key}`, { cache: "no-store" });
+    const json = await res.json().catch(() => null);
+    if (Array.isArray(json?.history)) setHistory(json.history);
+  }
   async function change(body: Record<string, unknown>) {
     setBusy(true); setError(null);
     try {
       setApp(await saveApp(app.key, body));
-      const res = await fetch(`/api/apps/dev/${app.key}`, { cache: "no-store" });
-      const json = await res.json().catch(() => null);
-      if (Array.isArray(json?.history)) setHistory(json.history);
+      await refreshHistory();
       return true;
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't save"); return false; }
     finally { setBusy(false); }
@@ -256,7 +275,9 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
       </nav>
       {error && <p role="alert" className="text-sm m-0" style={bad}>{error}</p>}
 
-      {current.key !== "overview" ? (
+      {current.key === "roadmap" ? (
+        <RoadmapTab app={app} initial={roadmap} whiteboardReady={whiteboardReady} canManage={canManage} />
+      ) : current.key !== "overview" ? (
         <Panel title={current.label}><p className="text-sm m-0" style={muted}>Coming in stage {"stage" in current ? current.stage : ""} of the Apps build plan.</p></Panel>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start">
@@ -277,7 +298,12 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
               </div>
               {canManage && <div className="mt-3"><button type="button" onClick={() => setEditing(true)} className={btnGhost} style={btnGhostStyle}><Pencil size={14} aria-hidden /> Edit details</button></div>}
             </section>
-            <Panel title="Roadmap: Now" note="The roadmap comes in the next stage of the Apps build."><span /></Panel>
+            <Panel title="Roadmap: Now" right={<Link href={`${base}/apps/app/${app.key}?tab=roadmap`} className="text-sm font-bold no-underline" style={{ color: "#C9D2F0" }}>Full roadmap →</Link>}
+              note={nowList.length ? undefined : app.whiteboardUrl && !app.roadmapMovedAt ? "Still on the app's Whiteboard: open the Roadmap tab to bring it in." : "Nothing in Now yet."}>
+              <ul className="m-0 p-0 list-none">
+                {nowList.map(i => <li key={i.id} className="py-2 text-sm border-t text-white" style={{ borderColor: "var(--psg-card-border)" }}>{i.title}{i.label && <span className="text-xs ml-2" style={muted}>{i.label}</span>}</li>)}
+              </ul>
+            </Panel>
           </div>
           <div className="space-y-4">
             <Panel title="Next steps">

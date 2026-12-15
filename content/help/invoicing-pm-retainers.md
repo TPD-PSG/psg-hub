@@ -35,7 +35,7 @@ That's **£3,500 plus VAT** to catch up, on three invoices. Later months appear 
 5. **Click Make the invoice** on the month. The Hub makes a **draft** sales invoice for that month.
 6. **Finish it in Sales invoices.** Open the draft. Type the client's order number in **Reference**: it prints as **Order No**. Then check it and send it as usual.
 
-Do it once for each month: for Curious Incident, that's September, October and November.
+Do it once for each month: for Curious Incident, that's September, October and November. **Several months waiting?** You can put them all on one invoice instead: click **Or one invoice for all 3 months** at the top of the Retainer section. Each month is then marked as invoiced by it.
 
 ## What the invoice looks like
 

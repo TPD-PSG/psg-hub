@@ -1,5 +1,21 @@
 [
  {
+  "key": "map-shows-fix",
+  "shippedAt": "2026-12-18T23:50:00Z",
+  "area": "hub",
+  "link": "/map",
+  "title": "Map: every booked show now shows on its venues",
+  "summary": "Tour dates still to come now all show when you click a venue on the map. Some were being left out."
+ },
+ {
+  "key": "pm-retainer-several-months",
+  "shippedAt": "2026-12-18T23:40:00Z",
+  "area": "hub",
+  "link": "/finance",
+  "title": "Several retainer months on one invoice",
+  "summary": "Retainers are still invoiced monthly, but when several months are waiting you can put them all on one invoice: Or one invoice for all N months, on Finance › Production Management."
+ },
+ {
   "key": "guide-pm-retainers",
   "shippedAt": "2026-12-18T23:30:00Z",
   "area": "hub",

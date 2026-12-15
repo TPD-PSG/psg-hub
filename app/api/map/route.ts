@@ -26,17 +26,17 @@ export async function GET() {
     ...suppliers.map(s => ({ kind: "supplier" as const, ...s })),
     ...hotels.map(h => ({ kind: "hotel" as const, ...h })),
   ], [WORKSHOP_POSTCODE]);
-  // Shows coming to each venue: its tour dates, and shows in it, that haven't finished yet
-  const today = new Date(`${londonToday()}T00:00:00Z`);
-  const live = { archived: false };
-  const notOver = (a: string, b: string) => ({ OR: [{ [a]: { gte: today } }, { [a]: null, [b]: { gte: today } }, { [a]: null, [b]: null }] });
+  // Shows coming to each venue: its tour dates, and shows in it, that haven't finished yet. Read whole and
+  // filtered here (15 Dec 2026: the database filter left out most of Curious Incident's dated stops)
+  const today = londonToday();
+  const over = (...ds: (Date | null)[]) => { const end = ds.find(d => d); return !!end && end.toISOString().slice(0, 10) < today; };
   const [stops, sitting] = await Promise.all([
-    prisma.tourStop.findMany({ where: { production: live, ...notOver("performanceEnd", "endDate") }, select: { venueId: true, performanceStart: true, performanceEnd: true, startDate: true, endDate: true, production: { select: { id: true, name: true } } } }),
-    prisma.production.findMany({ where: { ...live, isTour: false, venueId: { not: null }, OR: [{ endDate: { gte: today } }, { endDate: null }] }, select: { id: true, name: true, venueId: true, startDate: true, endDate: true } }),
+    prisma.tourStop.findMany({ select: { venueId: true, performanceStart: true, performanceEnd: true, startDate: true, endDate: true, production: { select: { id: true, name: true, archived: true } } } }),
+    prisma.production.findMany({ where: { archived: false, isTour: false, venueId: { not: null } }, select: { id: true, name: true, venueId: true, startDate: true, endDate: true } }),
   ]);
   const shows = comingShows([
-    ...stops.map(t => ({ venueId: t.venueId, id: t.production.id, name: t.production.name, from: t.performanceStart ?? t.startDate, to: t.performanceEnd ?? t.endDate })),
-    ...sitting.map(p => ({ venueId: p.venueId!, id: p.id, name: p.name, from: p.startDate, to: p.endDate })),
+    ...stops.filter(t => !t.production.archived && !over(t.performanceEnd, t.endDate)).map(t => ({ venueId: t.venueId, id: t.production.id, name: t.production.name, from: t.performanceStart ?? t.startDate, to: t.performanceEnd ?? t.endDate })),
+    ...sitting.filter(p => !over(p.endDate)).map(p => ({ venueId: p.venueId!, id: p.id, name: p.name, from: p.startDate, to: p.endDate })),
   ]);
   type Pt = { kind: "venue" | "supplier" | "hotel"; id: number; name: string; sub: string | null; tag: string; postcode: string; lat: number; lng: number; phone?: string | null; extra?: string | null; shows?: { id: number; name: string; from: string | null; to: string | null }[] };
   const points: Pt[] = [];

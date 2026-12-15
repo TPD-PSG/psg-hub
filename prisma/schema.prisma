@@ -9067,6 +9067,7 @@ model Asset {
 
   @@index([entityId, status])
   @@index([type])
+  checks           AssetCheck[] // stage 2: PAT, service, guard, lifting…
 }
 
 // A photo, receipt or other paper on an asset
@@ -9097,4 +9098,51 @@ model AssetEvent {
   userName String?
 
   @@index([assetId, at])
+}
+
+// Assets stage 2 (15 Dec 2026): the checks each type of asset needs, and how often. Set per type in
+// Assets › Checks › Types; a new asset gets its type's checks.
+model AssetTypeCheck {
+  id             Int    @id @default(autoincrement())
+  type           String // as Asset.type
+  kind           String // pat | service | guard | thorough_exam | inspection | calibration | other
+  label          String @default("") // its own name, for "other"
+  intervalMonths Int
+
+  @@unique([type, kind, label])
+}
+
+// One check one asset needs; its records say when it was done and when it's next due
+model AssetCheck {
+  id             Int                 @id @default(autoincrement())
+  assetId        Int
+  asset          Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  kind           String
+  label          String              @default("")
+  intervalMonths Int
+  firstDue       DateTime? // when a never-done check is first due (none: asks for the last one done)
+  archived       Boolean             @default(false)
+  createdAt      DateTime            @default(now())
+  records        AssetCheckRecord[]
+
+  @@index([assetId])
+}
+
+model AssetCheckRecord {
+  id        Int        @id @default(autoincrement())
+  checkId   Int
+  check     AssetCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  doneAt    DateTime
+  passed    Boolean
+  doneBy    String? // who did it: a person or a testing company
+  notes     String?
+  nextDue   DateTime? // a pass: doneAt + the interval
+  certName  String? // the certificate
+  certMime  String?
+  certKey   String?
+  certData  String?
+  byUserId  Int?
+  createdAt DateTime   @default(now())
+
+  @@index([checkId, doneAt])
 }

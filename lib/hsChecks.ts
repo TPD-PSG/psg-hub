@@ -14,7 +14,7 @@ import { checkStatus, daysTo, intervalLabel, isUnit, readItems, type CheckStatus
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
 export type DueLine = {
-  key: string; source: "site" | "tws" | "rentals"; id: number | null; name: string; company: string; place: string | null;
+  key: string; source: "site" | "tws" | "rentals" | "assets"; id: number | null; name: string; company: string; place: string | null;
   often: string; last: string | null; lastPassed: boolean | null; due: string | null; status: CheckStatus; href: string; count?: number;
   every?: number; unit?: string;
 };
@@ -86,6 +86,15 @@ export async function checksPage(userId: number, role: string, limit: number[] |
         });
       }
     }
+  }
+  // Assets stage 2 (15 Dec 2026): checks on company kit (PAT, service, guards…), logged in Assets
+  if (entityIds.length) {
+    const { dueList } = await import("@/lib/assetChecks");
+    for (const l of await dueList({ entityIds, now })) lines.push({
+      key: `ast${l.checkId}`, source: "assets", id: null, name: `${l.name}: ${l.number} ${l.asset}`, company: codeOfEntity.get(l.entityId)!, place: l.location,
+      often: intervalLabel(l.often, "month"), last: l.last, lastPassed: l.lastPassed, due: l.due, status: l.status === "never" ? "first" : l.status,
+      href: `/assets/${encodeURIComponent(l.number)}`,
+    });
   }
   const order: Record<CheckStatus, number> = { failed: 0, overdue: 1, due: 2, first: 3, ok: 4 };
   lines.sort((a, b) => order[a.status] - order[b.status] || (a.due ?? "9").localeCompare(b.due ?? "9"));

@@ -8,6 +8,15 @@
   "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
  },
  {
+  "key": "assets-checks",
+  "shippedAt": "2026-12-19T00:40:00Z",
+  "area": "hub",
+  "link": "/assets/checks",
+  "access": "staff",
+  "title": "Assets: PAT tests, services and other checks",
+  "summary": "Each type of asset now has its checks (a PAT test every two years for IT, service, PAT and guard checks for workshop machines, and so on), set in Assets › Types and keepers. Log a result with its certificate on the asset or on the Checks due list. Overdue or failed checks go to each company's keepers (or the admins) in Waiting on you, show in Health and safety › Inspections and checks, and are summed up in the Compliance register."
+ },
+ {
   "key": "tv-money-apps-ticks",
   "shippedAt": "2026-12-19T00:20:00Z",
   "area": "hub",

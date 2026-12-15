@@ -34,9 +34,19 @@ export async function register(v: CViewer) {
   const items = await prisma.complianceItem.findMany({ where: visibleItems(v), include: ITEM_INCLUDE, orderBy: [{ archived: "asc" }, { category: "asc" }, { name: "asc" }] });
   const entities = await prisma.entity.findMany({ where: { archived: false, ...(v.limit ? { id: { in: v.limit } } : {}) }, select: { id: true, name: true, shortName: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] });
   const staff = await prisma.user.findMany({ where: { role: { in: ["admin", "member"] } }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+  // Assets stage 2 (15 Dec 2026): equipment checks done in Assets feed the register as a summary per company
+  const { dueList } = await import("@/lib/assetChecks");
+  const lines = await dueList({ entityIds: v.limit, now }).catch(() => []);
+  const byCo = new Map<number, { entityId: number; company: string; total: number; ok: number; due: number; overdue: number; failed: number; never: number; certs: number }>();
+  for (const l of lines) {
+    const r = byCo.get(l.entityId) ?? { entityId: l.entityId, company: l.company, total: 0, ok: 0, due: 0, overdue: 0, failed: 0, never: 0, certs: 0 };
+    r.total++; r[l.status]++; if (l.hasCert) r.certs++;
+    byCo.set(l.entityId, r);
+  }
   return {
     admin: v.admin, me: v.userId, entities, staff,
     items: items.map(i => ({ ...i, status: complianceStatus(i, now), canManage: canManage(v, i) })),
+    assetChecks: [...byCo.values()],
   };
 }
 

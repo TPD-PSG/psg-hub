@@ -19,14 +19,14 @@ export const STATUS_TONE: Record<CheckStatus, { background: string; color: strin
   failed: { background: "#3A1820", color: "#FFB4A8" }, overdue: { background: "#3A1820", color: "#FFB4A8" },
   due: { background: "#2A2410", color: "#F2C46B" }, first: { background: "#2A2410", color: "#F2C46B" }, ok: { background: "#123B2C", color: "#7FE0A8" },
 };
-const SOURCE = { site: "Site check", tws: "TWS equipment", rentals: "Rentals kit" };
+const SOURCE = { site: "Site check", tws: "TWS equipment", rentals: "Rentals kit", assets: "Company asset" };
 const short = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit", timeZone: "Europe/London" }) : "—");
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
 
 export default function ChecksView({ data, code }: { data: ChecksPage; code: string | null }) {
   const router = useRouter();
   const [view, setView] = useState<"list" | "calendar">("list");
-  const [source, setSource] = useState<"all" | "site" | "tws" | "rentals">("all");
+  const [source, setSource] = useState<"all" | "site" | "tws" | "rentals" | "assets">("all");
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState(false);
   const lines = data.lines.filter(l => (!code || l.company === code) && (source === "all" || l.source === source));
@@ -65,7 +65,7 @@ export default function ChecksView({ data, code }: { data: ChecksPage; code: str
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="text-sm px-3 py-1 font-semibold" style={view === v ? primary : muted}>{v === "list" ? "Due list" : "Calendar"}</button>
           ))}
           <select value={source} onChange={e => setSource(e.target.value as typeof source)} aria-label="Which checks" className="ml-auto text-xs rounded px-2 py-1 border" style={{ borderColor: "var(--psg-card-border)", backgroundColor: "rgba(255,255,255,0.04)", color: "#fff" }}>
-            <option value="all">All checks</option><option value="site">Site checks</option><option value="tws">TWS equipment</option><option value="rentals">Rentals kit</option>
+            <option value="all">All checks</option><option value="site">Site checks</option><option value="tws">TWS equipment</option><option value="rentals">Rentals kit</option><option value="assets">Company assets</option>
           </select>
         </div>
         {view === "list" ? (

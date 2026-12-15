@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 // The group compliance register (26 Nov 2026): insurances, accreditations, policies, certificates
 // and registrations, each tagged with the company that owns it (or group-wide), with renewal and
@@ -17,7 +18,7 @@ type Item = {
   validFrom: string | null; expiresAt: string | null; reviewAt: string | null; version: string | null; owner: { id: number; name: string } | null; notes: string | null; archived: boolean;
   documents: Doc[]; status: ComplianceStatus; canManage: boolean;
 };
-export type RegisterData = { admin: boolean; me: number; entities: { id: number; name: string; shortName: string | null }[]; staff: { id: number; name: string }[]; items: Item[] };
+export type RegisterData = { admin: boolean; me: number; entities: { id: number; name: string; shortName: string | null }[]; staff: { id: number; name: string }[]; items: Item[]; assetChecks?: { entityId: number; company: string; total: number; ok: number; due: number; overdue: number; failed: number; never: number; certs: number }[] };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -83,6 +84,16 @@ export default function ComplianceView({ initial }: { initial: RegisterData }) {
           </div>
         ))}
       </div>
+
+      {/* Assets stage 2 (15 Dec 2026): equipment checks done in Assets, per company */}
+      {(d.assetChecks ?? []).length > 0 && (
+        <section className="rounded-xl border px-4 py-3 flex flex-col gap-1" style={card} aria-label="Equipment checks from Assets">
+          <div className="flex items-center gap-2"><strong className="text-sm text-white">Equipment checks (from Assets)</strong><Link href="/assets/checks" className="text-xs underline ml-auto" style={muted}>Checks due list</Link></div>
+          {d.assetChecks!.map(r => (
+            <p key={r.entityId} className="text-sm m-0" style={muted}><span className="text-white font-semibold">{r.company}</span>: {r.total} check{r.total === 1 ? "" : "s"} · {r.ok} in date{r.due ? ` · ${r.due} due soon` : ""}{r.overdue ? <span style={{ color: "#fca5a5" }}> · {r.overdue} overdue</span> : ""}{r.failed ? <span style={{ color: "#fca5a5" }}> · {r.failed} failed</span> : ""}{r.never ? ` · ${r.never} not done yet` : ""} · {r.certs} with a certificate</p>
+          ))}
+        </section>
+      )}
 
       <div className="flex flex-wrap gap-2 items-center">
         <select aria-label="Company" style={{ ...inp, width: "auto" }} value={who} onChange={e => setWho(e.target.value)}>

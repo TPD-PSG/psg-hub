@@ -95,6 +95,9 @@ export async function createAsset(body: Record<string, unknown>, v: AssetViewer,
     try {
       const a = await prisma.asset.create({ data: { ...data, number: n, createdById: v.userId }, select: ASSET_SELECT });
       await logEvent(a.id, opts.event ? "imported" : "added", opts.event ?? `Added to the register as ${n}`, v);
+      // Stage 2: its type's checks (PAT, service…)
+      const { addTypeChecks } = await import("@/lib/assetChecks");
+      await addTypeChecks(a.id, a.type, v);
       return a;
     } catch (e) {
       // Two people adding at once can pick the same next number: try the one after
@@ -121,6 +124,7 @@ export async function updateAsset(id: number, body: Record<string, unknown>, v: 
   }
   const words = changeText(before as unknown as Record<string, unknown>, data);
   const a = await prisma.asset.update({ where: { id }, data: next, select: ASSET_SELECT });
+  if (data.type && data.type !== before.type) { const { addTypeChecks } = await import("@/lib/assetChecks"); await addTypeChecks(id, data.type, v); }
   if (next.number) await logEvent(id, "edited", `Number changed from ${before.number} to ${next.number}: print a new label`, v);
   if (words) await logEvent(id, data.status !== undefined && data.status !== before.status ? "status" : words.startsWith("Moved") ? "moved" : "edited", words, v);
   return a;

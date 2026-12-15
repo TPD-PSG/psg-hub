@@ -9,6 +9,7 @@ import { FILE_KINDS, MAX_ASSET_FILES } from "@/lib/assetsCore";
 import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import AssetForm from "../AssetForm";
+import AssetChecks from "../AssetChecks";
 import { btn, btnMain, card, fileAsDataUrl, muted, Row, send, StatusBadge, typeLabel, type AssetEventRow, type AssetRow } from "../ui";
 
 export type AssetData = { asset: AssetRow; events: AssetEventRow[]; seeValue: boolean };
@@ -76,6 +77,8 @@ export default function AssetView({ initial, added }: { initial: AssetData; adde
           </div>
         </section>
       )}
+
+      <AssetChecks assetId={a.id} onChange={reload} />
 
       <section className="rounded-lg border p-4 flex flex-col gap-3" style={card}>
         <div className="flex flex-wrap items-center justify-between gap-2">

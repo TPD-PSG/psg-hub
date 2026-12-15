@@ -59,7 +59,7 @@ const STAFF_AREAS = [
   "/api/admin", "/api/bd", "/api/intercompany", "/api/tenders", "/api/recruitment", "/api/invoice-approvals",
   "/api/coster-setup", "/api/costers", "/api/contacts", "/api/user-invites", "/api/staff-hours",
   "/api/compliance", "/api/compliance-documents", "/api/hotel-search", "/api/crew-expenses",
-  "/api/assets", "/api/asset-files", // Assets register (15 Dec 2026): any PSG or TWS staff login
+  "/api/assets", "/api/asset-files", "/api/asset-checks", "/api/asset-check-records", // Assets register (15 Dec 2026): any PSG or TWS staff login
 ];
 
 // Upload size caps, checked before any route reads the body

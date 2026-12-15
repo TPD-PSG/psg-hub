@@ -30,6 +30,8 @@ export function StatusBadge({ s }: { s: string }) {
 
 const TABS = [
   { href: "/assets", label: "Register" },
+  { href: "/assets/checks", label: "Checks due" }, // stage 2
+  { href: "/assets/checks/settings", label: "Types and keepers" },
   { href: "/assets/import", label: "Import" },
 ];
 export function AssetTabs({ on }: { on: string }) {

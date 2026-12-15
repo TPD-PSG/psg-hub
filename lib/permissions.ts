@@ -7,7 +7,7 @@
 // Projections tick; pay in its staff plan only for admins and those with See salaries too.
 // appsManage (13 Dec 2026): with the Apps section, can act in PSG's apps (create accounts, reply, approve, account
 // actions). appsSupportSignIn: can sign in to a customer's account to help, when the customer allows it.
-export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean };
+export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean };
 
 /** How much of Finance › Projections this login has: "edit", "view" (Finance view only) or null. */
 export function projectionsLevel(role: string | null | undefined, rawPerms: string | null | undefined): "edit" | "view" | null {
@@ -93,6 +93,15 @@ export function canAccess(perms: UserPerms | null, module: string, role: string)
   if (role === "crew") return false; // crew app logins (stage 3a): only the crew app, never a Hub module
   if (!perms) return false;
   return perms.modules.includes(module);
+}
+
+/** Deleting storage items (15 Dec 2026, Toby): admins, and PSG staff with Storage and the
+ *  "Can delete storage items" tick in Admin › Users. */
+export function canDeleteStorageItems(role: string | null | undefined, rawPerms: string | null | undefined): boolean {
+  if (role === "admin") return true;
+  if (role !== "member") return false;
+  const p = parsePerms(rawPerms);
+  return p.modules.includes("storage") && p.storageDelete === true;
 }
 
 /** Who can add, edit and import suppliers (10 Dec 2026): admins, and PSG staff with the Suppliers tick.

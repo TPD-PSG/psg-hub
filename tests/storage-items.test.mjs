@@ -164,6 +164,15 @@ export default () => run("storage-items", async ({ db, users, login, results }) 
     ok(r.status === 201 && j.items.find(i => i.id === wall.id).status === "in" && j.items.find(i => i.id === wall.id).condition === "damaged", "items come back with their condition checked");
     ok((await M(`/api/storage/items/${stairs.id}`, { method: "DELETE" })).status === 403, "staff can't delete items (admins only)");
     ok((await M(`/api/storage/bookings/${b.id}/items`, { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemIds: [wall.id] }) })).status === 403, "staff can't delete ticked items either");
+    // …unless ticked "Can delete storage items" in Admin › Users (15 Dec 2026)
+    const was = (await db.user.findUnique({ where: { id: member.id }, select: { permissions: true } })).permissions;
+    const p0 = was ? JSON.parse(was) : { modules: ["storage"], allProductions: true };
+    await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ ...p0, modules: [...new Set([...(p0.modules ?? []), "storage"])], storageDelete: true }) } });
+    const M2 = await login(member.email);
+    ok((await json(await M2(`/api/storage/bookings/${b.id}/items`))).canDelete === true, "staff with the tick are told they can delete");
+    r = await M2(`/api/storage/items/${stairs.id}`, { method: "DELETE" });
+    ok(r.status === 200, "…and can delete an item");
+    await db.user.update({ where: { id: member.id }, data: { permissions: was } });
 
     r = await post(C, `/api/my-storage/${b.id}/items`, { itemIds: [truck.id], wantedOn: "2099-07-01" });
     const req2 = (await json(await M("/api/storage/requests"))).open.find(x => x.bookingId === b.id);
@@ -187,8 +196,7 @@ export default () => run("storage-items", async ({ db, users, login, results }) 
     ok(r.status === 200 && j.deleted === 1 && !j.items.some(i => i.id === wall.id), "an admin deletes a ticked item, even one that has been out and back");
     ok((await db.storageItem.count({ where: { bookingId: b.id } })) === before - 1, "only the ticked item goes");
     ok((await A(`/api/storage/bookings/${b.id}/items`, { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemIds: [] }) })).status === 400, "nothing ticked, nothing deleted");
-    r = await A(`/api/storage/items/${stairs.id}`, { method: "DELETE" });
-    ok(r.status === 200, "an admin can delete one item from its own page");
+    ok((await A(`/api/storage/items/${stairs.id}`, { method: "DELETE" })).status === 404, "a deleted item is gone");
   } finally {
     await db.storageItem.deleteMany({ where: { bookingId: { in: made.bookings } } });
     await db.storageBooking.deleteMany({ where: { id: { in: made.bookings } } });

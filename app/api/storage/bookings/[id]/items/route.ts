@@ -1,7 +1,7 @@
 // Storage, stage 4 (9 Dec 2026): a booking's items. GET: the items, moves and requests, and whether
 // items can go in yet. POST: check one item in ({ item fields, spaceId, photos }) or many at once
 // ({ rows: [item], spaceId, source }), e.g. the checked rows of a load list.
-// DELETE (15 Dec 2026): take the ticked items off ({ itemIds }), admins only.
+// DELETE (15 Dec 2026): take the ticked items off ({ itemIds }), admins and staff with "Can delete storage items".
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { storageViewer } from "@/lib/storageServer";
@@ -18,7 +18,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   await syncDeposits();
   const b = id ? await bookingForItems(id) : null;
   if (!b) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ booking: b, block: checkInBlock(b), canEdit: v.canEdit, ...(await bookingItems(b.id)) });
+  return NextResponse.json({ booking: b, block: checkInBlock(b), canEdit: v.canEdit, canDelete: v.canDelete, ...(await bookingItems(b.id)) });
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const v = await storageViewer();
   if ("error" in v) return v.error;
-  if (!v.canEdit) return NextResponse.json({ error: "Only an admin can delete items" }, { status: 403 });
+  if (!v.canDelete) return NextResponse.json({ error: "You need \"Can delete storage items\" to delete items (Admin › Users)" }, { status: 403 });
   const id = idOf((await params).id);
   const body = await req.json().catch(() => ({}));
   const ids = Array.isArray(body.itemIds) ? body.itemIds.map(Number).filter(Number.isInteger) : [];

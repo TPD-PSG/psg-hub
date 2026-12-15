@@ -14,7 +14,7 @@ import StorageTabs from "../../StorageTabs";
 import { btn, btnMain, CondBadge, kindLabel, photosFor, type ItemRow, type SpaceOpt } from "../ui";
 
 export type ItemData = {
-  item: ItemRow; spaces: SpaceOpt[]; canEdit: boolean;
+  item: ItemRow; spaces: SpaceOpt[]; canEdit: boolean; canDelete?: boolean;
   moves: { condition: string | null; move: { id: number; direction: string; date: string; staff: number; hours: number; signedBy: string | null; createdBy: { name: string | null } | null } }[];
 };
 
@@ -102,7 +102,7 @@ export default function ItemView({ initial }: { initial: ItemData }) {
             <label className={lbl} style={muted}>Notes<textarea rows={2} value={f.notes} onChange={e => set("notes", e.target.value)} style={inp} /></label>
             <div className="flex gap-2 flex-wrap">
               <button type="button" disabled={busy} onClick={() => void save()} style={btnMain}>Save</button>
-              {initial.canEdit && <button type="button" onClick={() => void del()} style={{ ...btn, borderColor: "#F49AA8", color: "#F49AA8" }}>Delete item</button>}
+              {initial.canDelete && <button type="button" onClick={() => void del()} style={{ ...btn, borderColor: "#F49AA8", color: "#F49AA8" }}>Delete item</button>}
             </div>
           </section>
         ) : (

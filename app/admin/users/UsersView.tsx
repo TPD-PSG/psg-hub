@@ -48,7 +48,7 @@ const MODULES = [
   { key: "apps", label: "Apps", note: "PSG's software: support, requests and billing across x-over, Stage Door, Stagecycle and Nightrun" },
 ];
 
-type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean };
+type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean };
 export type User = {
   id: number; name: string; email: string; role: string; avatarUrl?: string | null;
   color?: string | null; permissions: string | null; createdAt: string; costDayRate?: number | null; homeEntityId?: number | null; clientId?: number | null;
@@ -299,6 +299,7 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
       modules: p.modules.includes(key) ? p.modules.filter((m) => m !== key) : [...p.modules, key],
       // Unticking Apps also takes away acting in the apps and signing in to customer accounts
       ...(key === "apps" && p.modules.includes("apps") ? { appsManage: false, appsSupportSignIn: false } : {}),
+      ...(key === "storage" && p.modules.includes("storage") ? { storageDelete: false } : {}),
     }));
   }
 
@@ -575,6 +576,16 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                                 </div>
                               </label>
                             </>
+                          )}
+                          {/* Storage (15 Dec 2026): deleting items, otherwise admins only */}
+                          {m.key === "storage" && perms.modules.includes("storage") && form.role === "member" && (
+                            <label className="flex items-start gap-3 cursor-pointer ml-7 mt-1.5">
+                              <input type="checkbox" checked={!!perms.storageDelete} onChange={e => setPerms(p => ({ ...p, storageDelete: e.target.checked }))} className="w-4 h-4 rounded mt-0.5" />
+                              <div>
+                                <div className="text-sm">Can delete storage items</div>
+                                <div className="text-xs" style={{ color: "var(--psg-muted)" }}>Deletes items from a storage booking. They come off the booking, the labels and the in-and-out log, and can&apos;t be got back.</div>
+                              </div>
+                            </label>
                           )}
                           {/* Projections (12 Dec 2026): the company projections, and pay in their staff plan */}
                           {m.key === "finance" && perms.modules.includes("finance") && (

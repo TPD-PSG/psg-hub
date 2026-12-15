@@ -1,5 +1,13 @@
 [
  {
+  "key": "storage-delete-permission",
+  "shippedAt": "2026-12-19T00:10:00Z",
+  "area": "hub",
+  "link": "/admin/users",
+  "title": "Let staff delete storage items",
+  "summary": "Admin › Users has a new tick under Storage: Can delete storage items. Staff with it can delete items from storage bookings, which used to be admins only."
+ },
+ {
   "key": "budget-pdf-voided-recharges",
   "shippedAt": "2026-12-19T00:00:00Z",
   "area": "hub",

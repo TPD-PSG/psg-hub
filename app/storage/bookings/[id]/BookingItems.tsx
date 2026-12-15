@@ -76,7 +76,7 @@ export default function BookingItems({ bookingId, number }: { bookingId: number;
           {inStore.length > 0 && <button type="button" disabled={pdfBusy} onClick={() => void pdf()} style={btn}>{pdfBusy ? "Making the PDF…" : "Inventory (PDF)"}</button>}
           {inStore.length > 0 && mode !== "out" && <button type="button" onClick={() => startMode("out")} style={btn}>Load out</button>}
           {out.length > 0 && mode !== "back" && <button type="button" onClick={() => startMode("back")} style={btn}>Back in</button>}
-          {data.canEdit && !mode && picked.size > 0 && <button type="button" disabled={busy} onClick={() => void del()} style={{ ...btn, borderColor: "#F49AA8", color: "#F49AA8" }}>Delete ({picked.size})</button>}
+          {data.canDelete && !mode && picked.size > 0 && <button type="button" disabled={busy} onClick={() => void del()} style={{ ...btn, borderColor: "#F49AA8", color: "#F49AA8" }}>Delete ({picked.size})</button>}
         </div>
       </div>
       {data.block && data.items.length === 0 && <p className="text-sm m-0" style={muted}>{data.block}</p>}
@@ -113,7 +113,7 @@ export default function BookingItems({ bookingId, number }: { bookingId: number;
         </div>
       )}
 
-      <ItemTable items={shown} picked={mode || inStore.length || (data.canEdit && data.items.length) ? picked : undefined} onPick={pick} empty={data.block ? "Nothing in yet." : "Nothing in yet: check items in when they arrive."} />
+      <ItemTable items={shown} picked={mode || inStore.length || (data.canDelete && data.items.length) ? picked : undefined} onPick={pick} empty={data.block ? "Nothing in yet." : "Nothing in yet: check items in when they arrive."} />
 
       {data.moves.length > 0 && (
         <details>

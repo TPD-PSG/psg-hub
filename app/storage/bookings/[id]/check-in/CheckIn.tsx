@@ -15,7 +15,7 @@ import { btn, btnMain, CondBadge, fileAsDataUrl, kindLabel, photosFor, type Item
 
 export type ItemsData = {
   booking: { id: number; number: string; status: string; client: { name: string } | null; contactName: string | null; contactEmail: string | null; production: { name: string; logoUrl?: string | null } | null; spaces: { space: SpaceOpt }[] };
-  block: string | null; canEdit: boolean; items: ItemRow[]; moves: MoveRow[]; requests: RequestRow[];
+  block: string | null; canEdit: boolean; canDelete?: boolean; items: ItemRow[]; moves: MoveRow[]; requests: RequestRow[];
 };
 
 type Form = Record<"name" | "kind" | "quantity" | "lengthMm" | "widthMm" | "heightMm" | "weightKg" | "clientRef" | "value" | "condition" | "conditionNote" | "position", string> & { highUnitOk: boolean; spaceId: string };

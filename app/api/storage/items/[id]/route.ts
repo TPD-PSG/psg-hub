@@ -1,6 +1,6 @@
 // Storage, stage 4 (9 Dec 2026): one item, by its id or its code (what the QR label scans to).
 // GET: the item and its history. PATCH: change its details or move it (any storage staff).
-// DELETE: take an item off (admins only). 15 Dec 2026, Toby: any item, out-and-back ones too.
+// DELETE: take an item off (admins, and staff with "Can delete storage items"). 15 Dec 2026, Toby: any item.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { storageViewer } from "@/lib/storageServer";
@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     prisma.storageMoveItem.findMany({ where: { itemId: item.id }, select: { condition: true, move: { select: { id: true, direction: true, date: true, staff: true, hours: true, signedBy: true, createdBy: { select: { name: true } } } } }, orderBy: { move: { date: "desc" } } }),
     prisma.storageBookingSpace.findMany({ where: { bookingId: item.bookingId }, select: { space: { select: { id: true, code: true, kind: true, stackedOnId: true } } } }),
   ]);
-  return NextResponse.json({ item, moves, spaces: spaces.map(s => s.space), canEdit: v.canEdit });
+  return NextResponse.json({ item, moves, spaces: spaces.map(s => s.space), canEdit: v.canEdit, canDelete: v.canDelete });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -62,7 +62,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const v = await storageViewer();
   if ("error" in v) return v.error;
-  if (!v.canEdit) return NextResponse.json({ error: "Only an admin can delete an item" }, { status: 403 });
+  if (!v.canDelete) return NextResponse.json({ error: "You need \"Can delete storage items\" to delete an item (Admin › Users)" }, { status: 403 });
   const id = Number((await params).id);
   const item = Number.isInteger(id) ? await prisma.storageItem.findUnique({ where: { id }, select: { id: true } }) : null;
   if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });

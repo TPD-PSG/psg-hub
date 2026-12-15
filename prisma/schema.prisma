@@ -9080,6 +9080,9 @@ model Asset {
   // stage 5: a TWS workshop machine's asset record (its inductions and safety checks stay on the machine)
   machineId        Int?            @unique
   machine          Machine?        @relation(fields: [machineId], references: [id], onDelete: SetNull)
+  repairs          AssetRepair[] // stage 7
+  disposals        AssetDisposal[]
+  losses           AssetLoss[]
 }
 
 // A photo, receipt or other paper on an asset
@@ -9252,4 +9255,85 @@ model SoftwareSeat {
 
   @@index([softwareId, removedAt])
   @@index([userId, removedAt])
+}
+
+// Assets stage 7 (15 Dec 2026): a fault and its repair. The warranty is checked first; the repair
+// costs add up on the asset. An open repair puts it In repair; fixed puts it back.
+model AssetRepair {
+  id             Int       @id @default(autoincrement())
+  assetId        Int
+  asset          Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  fault          String
+  reportedAt     DateTime  @default(now())
+  reportedById   Int?
+  reportedByName String?
+  underWarranty  Boolean   @default(false) // in warranty on the day it was reported
+  warrantyClaim  Boolean   @default(false) // being claimed under the warranty
+  fixer          String? // who fixes it: the supplier, a repairer, or us
+  cost           Float? // before VAT
+  status         String    @default("open") // open | with_fixer | fixed | cant_fix
+  closedAt       DateTime?
+  notes          String?
+  wasStatus      String? // the asset's status before, to put it back when fixed
+
+  @@index([assetId])
+}
+
+// Selling, scrapping, recycling or writing off an asset: a reason, any director approves, IT kit
+// needs its data-wipe certificate first; then Finance closes the Sage fixed asset.
+model AssetDisposal {
+  id              Int       @id @default(autoincrement())
+  assetId         Int
+  asset           Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  method          String // sell | scrap | recycle | write_off
+  reason          String
+  saleValue       Float?
+  recycler        String? // who took it (decided per disposal for now)
+  status          String    @default("pending") // pending | approved | rejected
+  requestedAt     DateTime  @default(now())
+  requestedById   Int?
+  requestedByName String?
+  decidedAt       DateTime?
+  decidedById     Int?
+  decidedByName   String?
+  decisionNote    String?
+  wipeName        String? // data-wipe certificate
+  wipeMime        String?
+  wipeKey         String?
+  wipeData        String?
+  wipeAt          DateTime?
+  sageClosedAt    DateTime? // Finance closed the Sage fixed asset
+  sageClosedBy    String?
+  wasStatus       String?
+
+  @@index([assetId])
+  @@index([status])
+}
+
+// Lost or stolen: the steps (lock and wipe, cut access, the 72-hour breach decision, police and insurance).
+model AssetLoss {
+  id               Int       @id @default(autoincrement())
+  assetId          Int
+  asset            Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  kind             String // lost | stolen
+  happenedAt       DateTime
+  place            String?
+  details          String
+  personalData     Boolean   @default(false) // could personal data have been on it
+  reportedAt       DateTime  @default(now())
+  reportedById     Int?
+  reportedByName   String?
+  lockedAt         DateTime? // locked and wiped remotely
+  accessCutAt      DateTime? // Microsoft 365 and Hub access cut
+  breach           String? // reportable | not_reportable (null = not decided yet)
+  breachAt         DateTime?
+  breachByName     String?
+  breachNote       String?
+  policeRef        String?
+  insuranceRef     String?
+  foundAt          DateTime? // turned up again
+  closedAt         DateTime?
+  wasStatus        String?
+
+  @@index([assetId])
 }

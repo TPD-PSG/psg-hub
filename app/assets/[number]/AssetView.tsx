@@ -12,6 +12,7 @@ import AssetForm from "../AssetForm";
 import AssetChecks from "../AssetChecks";
 import AssetHolder, { type IssueRow } from "../AssetHolder";
 import AssetMachine from "../AssetMachine";
+import AssetCare from "../AssetCare";
 import { btn, btnMain, card, fileAsDataUrl, muted, Row, send, StatusBadge, typeLabel, type AssetEventRow, type AssetRow } from "../ui";
 
 export type AssetData = { asset: AssetRow; events: AssetEventRow[]; issues: IssueRow[]; seeValue: boolean; me?: number | null };
@@ -86,6 +87,8 @@ export default function AssetView({ initial, added }: { initial: AssetData; adde
       <AssetHolder asset={a} issues={issues} onChange={async j => { setA(j.asset); setIssues(j.issues); await reload(); }} />
 
       <AssetChecks assetId={a.id} onChange={reload} />
+
+      <AssetCare asset={a} onAsset={async x => { setA(x); await reload(); }} />
 
       <section className="rounded-lg border p-4 flex flex-col gap-3" style={card}>
         <div className="flex flex-wrap items-center justify-between gap-2">

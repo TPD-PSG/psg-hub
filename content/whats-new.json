@@ -24,6 +24,15 @@
   "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
  },
  {
+  "key": "assets-repairs-disposals",
+  "shippedAt": "2026-12-19T01:40:00Z",
+  "area": "hub",
+  "link": "/assets",
+  "access": "staff",
+  "title": "Assets: repairs, disposals, lost or stolen",
+  "summary": "Each asset's page now has Report a fault (it checks the warranty first and keeps the repair costs), Dispose of it (a director approves in Waiting on you; laptops and phones need their data-wipe certificate first; then it comes off the insurance list and Finance is asked to close it in Sage) and Lost or stolen (it walks you through locking and wiping it, cutting access, the 72-hour data breach decision, the police reference and the insurance claim)."
+ },
+ {
   "key": "assets-software",
   "shippedAt": "2026-12-19T01:30:00Z",
   "area": "hub",

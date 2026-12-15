@@ -114,6 +114,13 @@ export async function updateAsset(id: number, body: Record<string, unknown>, v: 
   const before = await prisma.asset.findUnique({ where: { id } });
   if (!before) return null;
   const data = parseAsset(body, true);
+  // Stage 7: disposing of it needs a director's approval, and lost or stolen has its steps, so neither is a plain edit.
+  if (data.status !== undefined && data.status !== before.status) {
+    if (data.status === "disposed") throw new AssetInputError("Use Dispose of it on the asset's page: a director approves it");
+    if (data.status === "lost") throw new AssetInputError("Use Lost or stolen on the asset's page: it walks you through the steps");
+    if (before.status === "disposed" && v.role !== "admin") throw new AssetInputError("Only a director can bring back a disposed asset");
+    if (before.status === "lost" && (await prisma.assetLoss.count({ where: { assetId: id, closedAt: null } }))) throw new AssetInputError("Use It's turned up on its lost or stolen report");
+  }
   await checkCompany(data.entityId);
   if ("supplierId" in data) { if (data.supplierId) await checkSupplier(data); }
   const next: Partial<AssetIn> & { number?: string } = { ...data };

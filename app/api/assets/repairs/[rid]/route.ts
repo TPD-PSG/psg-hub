@@ -1,0 +1,18 @@
+// Assets stage 7 (15 Dec 2026): a repair moves on { status, fixer, cost, notes, warrantyClaim }.
+import { NextRequest, NextResponse } from "next/server";
+import { assetViewer } from "@/lib/assetsServer";
+import { changeRepair } from "@/lib/assetCare";
+import { careError, carePanel } from "@/lib/assetCareRoute";
+
+export const dynamic = "force-dynamic";
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ rid: string }> }) {
+  const v = await assetViewer();
+  if ("error" in v) return v.error;
+  const id = Number((await params).rid);
+  let assetId: number | null = null;
+  try { assetId = Number.isInteger(id) ? await changeRepair(id, (await req.json().catch(() => ({}))) as Record<string, unknown>, v) : null; }
+  catch (e) { return careError(e); }
+  if (!assetId) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json(await carePanel(assetId, v));
+}

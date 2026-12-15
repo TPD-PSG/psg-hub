@@ -1,0 +1,212 @@
+// Apps development (15 Dec 2026), the plain part: the four groups, the six stages, the 17 apps the area starts
+// with (from the PSG app family summary and the build plan), the links between apps, and checking an edit.
+// No database, no React: browser-safe and importable by the tests (relative imports only). docs/APPS_DEV.md
+
+export const DEV_GROUPS = [
+  { key: "shows", label: "Shows and audiences", blurb: "Selling tickets and looking after audiences and supporters" },
+  { key: "events", label: "Events and on site", blurb: "Passes, volunteers, site maps, sign-in and traders at events and sites" },
+  { key: "kit", label: "Kit and touring", blurb: "Kit checks, touring digs and rental software" },
+  { key: "psg", label: "PSG products", blurb: "PSG's own platforms" },
+] as const;
+export type DevGroup = (typeof DEV_GROUPS)[number]["key"];
+export const GROUP_KEYS = DEV_GROUPS.map(g => g.key) as DevGroup[];
+export const groupLabel = (k: string) => DEV_GROUPS.find(g => g.key === k)?.label ?? k;
+
+export const DEV_STAGES = [
+  { key: "ideas", label: "Ideas", tone: "#AEB7E0", bg: "#2A3266" },
+  { key: "planning", label: "Planning", tone: "#C9D2F0", bg: "#1A2466" },
+  { key: "building", label: "Building", tone: "#000C3B", bg: "#C9D2F0" },
+  { key: "launching", label: "Launching", tone: "#F2C46B", bg: "#2A2410" },
+  { key: "live", label: "Live", tone: "#7FE0A8", bg: "#123B2C" },
+  { key: "on_hold", label: "On hold", tone: "#AEB7E0", bg: "#2A3266" },
+] as const;
+export type DevStage = (typeof DEV_STAGES)[number]["key"];
+export const STAGE_KEYS = DEV_STAGES.map(s => s.key) as DevStage[];
+export const stageLabel = (k: string) => DEV_STAGES.find(s => s.key === k)?.label ?? k;
+/** The stage after this one, for "Move to …" (none after Live; On hold goes back to Planning). */
+export function nextStage(k: string): DevStage | null {
+  if (k === "on_hold") return "planning";
+  const i = STAGE_KEYS.indexOf(k as DevStage);
+  return i >= 0 && i < STAGE_KEYS.indexOf("live") ? STAGE_KEYS[i + 1] : null;
+}
+
+/** An app as the pages see it. */
+export type DevAppView = {
+  id: number; key: string; name: string; group: DevGroup; stage: DevStage;
+  tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null;
+  company: string | null; domains: string[]; repo: string | null; testUrl: string | null; liveUrl: string | null;
+  iconUrl: string | null; initials: string; colour: string | null; nextMilestone: string | null; target: string | null;
+  feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: string | null; updatedAt: string;
+};
+
+/** Initials for an app without an icon: "Ticketnest" → "TN" is given; otherwise first letters of up to two words. */
+export function initialsFor(name: string, given?: string | null): string {
+  const g = (given ?? "").trim();
+  if (g) return g.slice(0, 3);
+  const words = name.replace(/[^A-Za-z0-9 ]+/g, " ").trim().split(/\s+/).filter(w => !/^(the|of|and)$/i.test(w));
+  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
+}
+
+// ── The apps the area starts with ─────────────────────────────────────────────────────────────────────────
+// Stages agreed with Toby 15 Dec 2026 (the mock-up's; "Designed" apps start in Planning). Domains, repos and
+// links only where known; everything is editable on the app's page.
+export type DevAppSeed = Omit<Partial<DevAppView>, "domains" | "initials"> & { key: string; name: string; group: DevGroup; stage: DevStage; domains?: string[]; initials?: string };
+const PSG = "Production Solutions Group";
+export const DEV_APPS_SEED: DevAppSeed[] = [
+  // Shows and audiences
+  { key: "ticketnest", name: "Ticketnest", group: "shows", stage: "launching", tagline: "Ticketing (was Doors)", target: "Jan 2027", initials: "TN", colour: "#E8A33D",
+    whatItDoes: "Ticketing for small shows: seating, pricing, door scanning and payouts", whoUses: "Organisers and audiences", money: "Booking fee per ticket", company: "Ticketnest Ltd (to be registered)", domains: ["ticketnest.uk"], pinned: true },
+  { key: "stagestruck", name: "Stagestruck", group: "shows", stage: "launching", tagline: "Youth and amateur companies", target: "Jan 2027", iconUrl: "/app-icons/stagestruck.png", colour: "#1FA6A0",
+    whatItDoes: "Runs youth and amateur theatre companies: rehearsals, cast, parents and fees", whoUses: "Companies and parents", money: "Subscription plus fees on payments", company: PSG,
+    domains: ["stage-struck.app"], repo: "STAGE-STRUCK/APP", testUrl: "https://test.stage-struck.app", liveUrl: "https://www.stage-struck.app", feedKey: "stagestruck", pinned: true },
+  { key: "the-foyer", name: "The Foyer", group: "shows", stage: "planning", tagline: "Interval orders from the seat", iconUrl: "/app-icons/the-foyer.png", colour: "#E3B04B",
+    whatItDoes: "Audiences order interval drinks, programmes and merch from their seat", whoUses: "Venues, producers and audiences", money: "All-in fee: drinks 2.5% + 20p; programmes and merch 8% + 25p", company: PSG, domains: ["the-foyer.app"] },
+  { key: "house-seats", name: "House Seats", group: "shows", stage: "planning", tagline: "Press nights and guest lists", iconUrl: "/app-icons/house-seats.png", colour: "#6A2C91",
+    whatItDoes: "Press nights and guest lists: invites, seating plans and check-in", whoUses: "Producers and press teams", money: "Fee per event", company: PSG },
+  { key: "friend-of-the-house", name: "Friend of the House", group: "shows", stage: "planning", tagline: "Seats, Friends, Gift Aid", iconUrl: "/app-icons/friend-of-the-house.png", colour: "#B0284A",
+    whatItDoes: "Name-a-seat plaques, Friends memberships and donations with Gift Aid", whoUses: "Venues and supporters", money: "Small % of money raised; paid plan for bigger venues", company: PSG },
+  // Events and on site
+  { key: "the-laminate", name: "The Laminate", group: "events", stage: "planning", tagline: "Accreditation", iconUrl: "/app-icons/the-laminate.png", colour: "#F5A623",
+    whatItDoes: "Accreditation: pass requests, zones, phone QR passes and gate check-in", whoUses: "Event and tour organisers, crew", money: "Published monthly plans, aiming under ~£45/month for small events", company: PSG },
+  { key: "crew-tent", name: "Crew Tent", group: "events", stage: "planning", tagline: "Festival volunteers", iconUrl: "/app-icons/crew-tent.png", colour: "#F6C431",
+    whatItDoes: "Volunteers: sign-up, rotas, shift swaps, check-in and meal tokens", whoUses: "Festivals and volunteers", money: "Fee per event by volunteer numbers; bundle with The Laminate", company: PSG },
+  { key: "fieldguide", name: "Fieldguide", group: "events", stage: "planning", tagline: "Site maps and wayfinding", iconUrl: "/app-icons/fieldguide.png", colour: "#F26B21",
+    whatItDoes: "Site map and wayfinding: stages, set times, accessible routes and live alerts", whoUses: "Festival audiences and organisers", money: "Fee per event by size; sponsored pins for traders", company: PSG },
+  { key: "stage-door", name: "Stage Door", group: "events", stage: "live", tagline: "Site sign-in, PSG sites", iconUrl: "/app-icons/stage-door.png", colour: "#FFB020",
+    whatItDoes: "Site sign-in by QR, fire roll call and visitor inductions", whoUses: "PSG sites first, then licensed to venues", money: "Licence per site", company: PSG,
+    domains: ["stage-door.app"], repo: "TPD-PSG/STAGEDOOR", liveUrl: "https://www.stage-door.app", feedKey: "stage-door" },
+  { key: "pitch-list", name: "Pitch List", group: "events", stage: "planning", tagline: "Festival traders", iconUrl: "/app-icons/pitch-list.png", colour: "#E0245E",
+    whatItDoes: "Festival traders: applications, documents, pitch layout and pitch fees", whoUses: "Organisers, food and market traders", money: "Fee per trader or % of pitch fees", company: PSG },
+  // Kit and touring
+  { key: "show-ready", name: "Show Ready", group: "kit", stage: "on_hold", tagline: "Kit inspections", iconUrl: "/app-icons/show-ready.png", colour: "#FF6A13",
+    whatItDoes: "Kit inspections: QR tags, PAT and LOLER schedules, lockouts and audit packs", whoUses: "PSG Rentals and TWS first, then others", money: "Monthly fee by number of items; book-an-inspector add-on", company: PSG },
+  { key: "bed-and-boards", name: "Bed & Boards", group: "kit", stage: "planning", tagline: "Touring digs (working name)", iconUrl: "/app-icons/bed-and-boards.png", colour: "#C8602A",
+    whatItDoes: "Touring digs: find, review and book digs near each venue", whoUses: "Touring cast and crew, landlords", money: "Booking commission from landlords; featured listings", company: PSG },
+  { key: "prep-bay", name: "Prep Bay", group: "kit", stage: "planning", tagline: "Rental software, from Hub Rentals", iconUrl: "/app-icons/prep-bay.png", colour: "#2F6BFF",
+    whatItDoes: "Rental software: stock, quotes, jobs, warehouse scanning and online booking", whoUses: "PSG Rentals first, then rental houses", money: "Flat monthly plan per company, not per user; small fee on online bookings", company: PSG },
+  // PSG products
+  { key: "psg-hub", name: "PSG Hub", group: "psg", stage: "live", tagline: "Internal · always building", iconUrl: "/psg-logo.png", colour: "#C9D2F0",
+    whatItDoes: "PSG's own staff platform: productions, crew, rentals, finance, H&S and more", whoUses: "PSG and TWS staff, crew and freelancers", money: "Internal (not sold)", company: PSG,
+    domains: ["hub.production-solutions.group"], repo: "TPD-PSG/psg-hub", liveUrl: "https://hub.production-solutions.group", pinned: true },
+  { key: "x-over", name: "x-over", group: "psg", stage: "building", tagline: "Theatre management suite", initials: "x", colour: "#E4572E",
+    whatItDoes: "Theatre company management: company, schedules, money, deals and stage management", whoUses: "Producers, general managers and companies", money: "Subscription", company: PSG,
+    domains: ["x-over.app"], repo: "X-OVER-app/x-over", liveUrl: "https://www.x-over.app", feedKey: "x-over" },
+  { key: "stagecycle", name: "Stagecycle", group: "psg", stage: "launching", tagline: "Sustainability · Green Book demo", initials: "SC", colour: "#7FD1A3",
+    whatItDoes: "Theatre sustainability: Green Book reports and the set giveaway (Second Act)", whoUses: "Productions and venues", money: "Subscription per production or building", company: PSG,
+    domains: ["stagecycle.app"], repo: "TPD-PSG/STAGECYCLE", liveUrl: "https://www.stagecycle.app", feedKey: "stagecycle" },
+  { key: "nightrun", name: "Nightrun", group: "psg", stage: "building", tagline: "Trucking", initials: "NR", colour: "#FF8A3D",
+    whatItDoes: "Trucking and haulage for touring shows: jobs, drivers, vehicles and billing", whoUses: "Haulage companies and their clients", money: "Subscription", company: PSG,
+    domains: ["night-run.app"], repo: "NIGHT-RUN-app/night-run", liveUrl: "https://www.night-run.app", feedKey: "nightrun" },
+];
+
+// ── How the apps connect (the build plan's "Links between apps") ──────────────────────────────────────────
+export type DevLink = { from: string; to: string; note: string };
+export const DEV_LINKS: DevLink[] = [
+  { from: "ticketnest", to: "the-foyer", note: "ticket buyers order from their booking" },
+  { from: "the-foyer", to: "friend-of-the-house", note: "orders lead to supporters" },
+  { from: "the-laminate", to: "crew-tent", note: "passes for volunteers" },
+  { from: "the-laminate", to: "pitch-list", note: "passes for traders" },
+  { from: "the-laminate", to: "ticketnest", note: "passes for guest lists" },
+  { from: "fieldguide", to: "pitch-list", note: "shows pitches on the site map" },
+  { from: "fieldguide", to: "crew-tent", note: "shows volunteer posts on the site map" },
+  { from: "prep-bay", to: "show-ready", note: "runs inspections through Show Ready" },
+  { from: "prep-bay", to: "nightrun", note: "deliveries through Nightrun" },
+  { from: "stage-door", to: "psg-hub", note: "feeds hours on site into crew profiles" },
+];
+/** The links touching one app, each from that app's side ("out" = it feeds the other one). */
+export function linksFor(key: string): { other: string; note: string; dir: "out" | "in" }[] {
+  return DEV_LINKS.flatMap((l): { other: string; note: string; dir: "out" | "in" }[] => l.from === key ? [{ other: l.to, note: l.note, dir: "out" }] : l.to === key ? [{ other: l.from, note: l.note, dir: "in" }] : []);
+}
+
+// ── Checking an edit ──────────────────────────────────────────────────────────────────────────────────────
+const TEXT_FIELDS = ["name", "tagline", "whatItDoes", "whoUses", "money", "company", "repo", "nextMilestone", "target", "initials"] as const;
+const URL_FIELDS = ["testUrl", "liveUrl"] as const;
+export const FIELD_LABEL: Record<string, string> = {
+  name: "Name", tagline: "Short line", whatItDoes: "What it does", whoUses: "Who uses it", money: "Money", company: "Company",
+  repo: "Repo", nextMilestone: "Next milestone", target: "Target", initials: "Initials", testUrl: "Test link", liveUrl: "Live link",
+  domains: "Domains", stage: "Stage", group: "Group", pinned: "Pinned", iconUrl: "Icon", colour: "Colour",
+};
+const clean = (v: unknown, max: number): string | null => {
+  if (v == null) return null;
+  const s = String(v).replace(/[\u0000-\u001f]+/g, " ").trim();
+  return s ? s.slice(0, max) : null;
+};
+/** A web link the page can safely show: https only (http for localhost), no passwords in it. */
+export function safeUrl(v: unknown): string | null {
+  const s = clean(v, 300);
+  if (!s) return null;
+  try {
+    const u = new URL(s);
+    if (u.username || u.password) return null;
+    if (u.protocol === "https:" || (u.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname))) return u.toString().replace(/\/$/, "");
+  } catch { /* not a link */ }
+  return null;
+}
+/** A domain name, lower case, no scheme or path ("https://www.X.app/" → "www.x.app"). */
+export function cleanDomain(v: unknown): string | null {
+  const s = clean(v, 120)?.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  return s && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s) ? s : null;
+}
+/** A GitHub "owner/name" (a full github.com link is cut down to that). */
+export function cleanRepo(v: unknown): string | null {
+  const s = clean(v, 200)?.replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "");
+  return s && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(s) ? s : null;
+}
+
+export type DevAppPatch = Partial<{
+  name: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null;
+  repo: string | null; nextMilestone: string | null; target: string | null; initials: string | null; testUrl: string | null; liveUrl: string | null;
+  domains: string; stage: DevStage; group: DevGroup; pinned: boolean; colour: string | null;
+}>;
+/** Turn what the browser sent into a safe change, or say what's wrong. Unknown fields are ignored. */
+export function parseDevAppPatch(body: unknown): { patch: DevAppPatch } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Nothing to save" };
+  const b = body as Record<string, unknown>;
+  const patch: DevAppPatch = {};
+  for (const f of TEXT_FIELDS) if (f in b) {
+    const v = clean(b[f], f === "whatItDoes" || f === "money" || f === "whoUses" ? 600 : f === "initials" ? 3 : 160);
+    if (f === "repo") { if (v && !cleanRepo(v)) return { error: "Repo should look like owner/name (from GitHub)" }; patch.repo = cleanRepo(v); continue; }
+    if (f === "name") { if (!v) return { error: "An app needs a name" }; patch.name = v; continue; }
+    (patch as Record<string, string | null>)[f] = v;
+  }
+  for (const f of URL_FIELDS) if (f in b) {
+    if (clean(b[f], 300) && !safeUrl(b[f])) return { error: `${FIELD_LABEL[f]} must be a full https:// link` };
+    patch[f] = safeUrl(b[f]);
+  }
+  if ("domains" in b) {
+    const raw = Array.isArray(b.domains) ? b.domains : String(b.domains ?? "").split(/[\s,]+/);
+    const list = raw.map(cleanDomain);
+    if (raw.some((r, i) => clean(r, 120) && !list[i])) return { error: "A domain doesn't look right (e.g. ticketnest.uk)" };
+    patch.domains = JSON.stringify([...new Set(list.filter(Boolean))].slice(0, 12));
+  }
+  if ("stage" in b) { if (!STAGE_KEYS.includes(b.stage as DevStage)) return { error: "Unknown stage" }; patch.stage = b.stage as DevStage; }
+  if ("group" in b) { if (!GROUP_KEYS.includes(b.group as DevGroup)) return { error: "Unknown group" }; patch.group = b.group as DevGroup; }
+  if ("pinned" in b) patch.pinned = b.pinned === true;
+  if ("colour" in b) { const c = clean(b.colour, 7); if (c && !/^#[0-9a-fA-F]{6}$/.test(c)) return { error: "Colour should be like #1FA6A0" }; patch.colour = c; }
+  return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
+}
+
+/** A plain line for the history from a change, e.g. "Stage: Planning → Building; Domains changed". */
+export function describeChange(before: Record<string, unknown>, patch: DevAppPatch): string {
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(patch)) {
+    const was = before[k];
+    if ((was ?? null) === (v ?? null)) continue;
+    if (k === "stage") parts.push(`Stage: ${stageLabel(String(was))} → ${stageLabel(String(v))}`);
+    else if (k === "group") parts.push(`Group: ${groupLabel(String(was))} → ${groupLabel(String(v))}`);
+    else if (k === "pinned") parts.push(v ? "Pinned" : "Unpinned");
+    else if (k === "domains") parts.push(`Domains: ${(JSON.parse(String(v)) as string[]).join(", ") || "none"}`);
+    else parts.push(`${FIELD_LABEL[k] ?? k}: ${v ?? "(cleared)"}`);
+  }
+  return parts.join("; ").slice(0, 1000);
+}
+
+/** The database row as the pages see it. */
+export function toView(r: { id: number; key: string; name: string; group: string; stage: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null; domains: string; repo: string | null; testUrl: string | null; liveUrl: string | null; iconUrl: string | null; initials: string | null; colour: string | null; nextMilestone: string | null; target: string | null; feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: Date | null; updatedAt: Date }): DevAppView {
+  let domains: string[] = [];
+  try { const d = JSON.parse(r.domains); if (Array.isArray(d)) domains = d.filter(x => typeof x === "string"); } catch { /* keep none */ }
+  return {
+    ...r, group: (GROUP_KEYS.includes(r.group as DevGroup) ? r.group : "psg") as DevGroup, stage: (STAGE_KEYS.includes(r.stage as DevStage) ? r.stage : "ideas") as DevStage,
+    domains, initials: initialsFor(r.name, r.initials), stageChangedAt: r.stageChangedAt?.toISOString() ?? null, updatedAt: r.updatedAt.toISOString(),
+  };
+}

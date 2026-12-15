@@ -11,7 +11,7 @@ import NotificationBell from "@/components/NotificationBell";
 import HelpLink from "@/components/HelpLink";
 import UserNav from "@/components/UserNav";
 import type { SpaceTheme } from "@/lib/spaces";
-import { appsSpaceNav } from "@/lib/appsSpaceNav";
+import { appsDevNav, appsSpaceNav } from "@/lib/appsSpaceNav";
 import { APPS } from "@/lib/appsFeedCore";
 
 const capsFont = "var(--tws-caps-font), var(--tws-font), sans-serif";
@@ -20,7 +20,8 @@ const capsFont = "var(--tws-caps-font), var(--tws-font), sans-serif";
 // shared pages only (freelancer logins, 27 Nov 2026).
 // appsManage: in an Apps space, may this person act in the apps (shows New account in the menu)
 // materials: a freelancer with the Materials & kit tick also gets that page (15 Dec 2026)
-export default function SpaceShell({ space, staff = true, appsManage = false, materials = false, children }: { space: SpaceTheme; staff?: boolean; appsManage?: boolean; materials?: boolean; children: React.ReactNode }) {
+// appsPinned: in an Apps space, the apps pinned to the menu (Apps development, 15 Dec 2026)
+export default function SpaceShell({ space, staff = true, appsManage = false, materials = false, appsPinned = [], children }: { space: SpaceTheme; staff?: boolean; appsManage?: boolean; materials?: boolean; appsPinned?: { key: string; name: string }[]; children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const [menu, setMenu] = useState(false);
   const base = `/spaces/${space.slug}`;
@@ -79,6 +80,9 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
     { href: `${base}/crew/people`, label: "Crew directory" }, { href: `${base}/crew/people?signups=1`, label: "Sign-ups" },
     { href: `${base}/crew/pay-rates`, label: "Pay rates and IR35" }, { href: `${base}/crew/expenses`, label: "Crew expenses" },
   ] : [];
+  // Apps development (15 Dec 2026): All apps, the four groups and pinned apps, under their own headings
+  const dev = space.kind === "apps" ? appsDevNav(base, appsPinned) : { dev: [], pinned: [] };
+  const sections: [string, { href: string; label: string }[]][] = [["CREWING", crewing], ["DEVELOPMENT", dev.dev], ["PINNED", dev.pinned]];
   const shared = [
     { href: "/tasks", label: "My tasks" }, { href: "/calendar", label: "Calendar" },
     { href: "/help", label: "Guides" }, { href: "/helpdesk", label: "Help desk" },
@@ -100,13 +104,13 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
           );
         })}
       </div>
-      {crewing.length > 0 && (
-        <div className="flex flex-col">
-          <span className="px-6 pb-2" style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-accent)" }}>CREWING</span>
-          {crewing.map(i => {
+      {sections.map(([title, items]) => items.length > 0 && (
+        <div key={title} className="flex flex-col">
+          <span className="px-6 pb-2" style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-accent)" }}>{title}</span>
+          {items.map(i => {
             // The most specific match lights up (the grid, not Bookings; the directory, not Sign-ups)
             const path = i.href.split("?")[0];
-            const best = crewing.map(x => x.href.split("?")[0]).filter(x => pathname === x || pathname.startsWith(`${x}/`)).sort((a, b) => b.length - a.length)[0];
+            const best = items.map(x => x.href.split("?")[0]).filter(x => pathname === x || pathname.startsWith(`${x}/`)).sort((a, b) => b.length - a.length)[0];
             const on = path === best && !i.href.includes("?");
             return (
               <Link key={i.href} href={i.href} onClick={() => setMenu(false)} aria-current={on ? "page" : undefined}
@@ -116,7 +120,7 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
             );
           })}
         </div>
-      )}
+      ))}
       <div className="flex flex-col">
         <span className="px-6 pb-2" style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-accent)" }}>SHARED WITH PSG</span>
         {shared.map(i => <Link key={i.href} href={i.href} className="px-6 py-2.5 text-sm" style={{ color: "var(--tws-nav-ink)" }}>{i.label}</Link>)}

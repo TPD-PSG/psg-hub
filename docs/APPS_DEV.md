@@ -1,0 +1,29 @@
+# Apps development (PSG Apps space)
+
+Plan: "PSG Hub – Apps development: build plan" (Claude Doc https://claude.ai/artifact/ECfoDNskcnuEQUCeHC2nYw),
+mock-ups https://claude.ai/artifact/NaNuTUMmnMAPPxvggyT56o, app family summary https://claude.ai/artifact/JBtE6X1wB4j2SJMkAC4j3L.
+
+Lives inside the existing PSG Apps space (`/spaces/<slug>/apps/...`), under a DEVELOPMENT heading in its menu.
+Same door as the rest of the space: admins and PSG staff with the Apps tick may look; changing anything needs
+"Can act in the apps" (Admin › Users). Every change writes a `DevAppLog` line (who, what, source hub/claude/connector).
+
+## Stage 1 (15 Dec 2026): apps list and app pages
+
+- `DevApp` (one row per app) and `DevAppLog` (history). Plain rules, the 17 starting apps and the links between
+  apps: `lib/devAppsCore.ts`. Database side: `lib/devApps.ts` (adds the starting apps once, when the table is empty,
+  so an app removed later never comes back).
+- API: `GET /api/apps/dev`, `GET|PATCH /api/apps/dev/<key>`.
+- Pages: `apps/all` (board by stage, drag or pick to move; or by group), `apps/group/<shows|events|kit|psg>`,
+  `apps/app/<key>` (tabs, Overview first; the other tabs fill in at later stages).
+- Icons: `public/app-icons/<key>.png` from the mock-ups. No icon yet: Ticketnest, x-over, Stagecycle, Nightrun
+  (initials shown). PSG Hub uses `/psg-logo.png`.
+- Starting stages (Toby, 15 Dec): Ticketnest, Stagestruck, Stagecycle = Launching; Stage Door, PSG Hub = Live;
+  x-over, Nightrun = Building; Show Ready = On hold; the 9 "Designed" apps = Planning.
+- Assumed (editable on each app's page): Ticketnest's company "Ticketnest Ltd (to be registered)", everything else
+  Production Solutions Group; domains, repos and links only where already known.
+
+## Later stages
+
+2 Roadmaps · 3 Work board and briefs · 4 Dev schedule and Hub notices · 5 Bugs, feedback, support, releases ·
+6 Launch and money · 7 Numbers and dev recharge · 8 Rules and brand · 9 Health and renewals · 10 Ideas inbox and
+links · 11 Ask Claude panel (needs an Anthropic API key and spend cap) · 12 PSG Hub connector (needs custom connectors).

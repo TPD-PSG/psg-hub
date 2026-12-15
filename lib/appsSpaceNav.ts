@@ -13,6 +13,20 @@ export function appsSpaceNav(base: string, canManage: boolean): { href: string; 
   ];
 }
 
+/** Apps development (15 Dec 2026): the menu's DEVELOPMENT part (All apps and the four groups) and PINNED apps. */
+export function appsDevNav(base: string, pinned: { key: string; name: string }[] = []): { dev: { href: string; label: string }[]; pinned: { href: string; label: string }[] } {
+  return {
+    dev: [
+      { href: `${base}/apps/all`, label: "All apps" },
+      { href: `${base}/apps/group/shows`, label: "Shows and audiences" },
+      { href: `${base}/apps/group/events`, label: "Events and on site" },
+      { href: `${base}/apps/group/kit`, label: "Kit and touring" },
+      { href: `${base}/apps/group/psg`, label: "PSG products" },
+    ],
+    pinned: pinned.map(p => ({ href: `${base}/apps/app/${p.key}`, label: p.name })),
+  };
+}
+
 /** May someone open a space of this kind? An Apps space only if they can see the Apps section (on top of the
  *  usual space rules); every other kind is unchanged. */
 export const spaceKindAllowed = (kind: string | null | undefined, canApps: boolean) => kind !== "apps" || canApps;

@@ -9456,3 +9456,49 @@ model AssetDraft {
   @@unique([invoiceId, lineId])
   @@index([status])
 }
+
+// Apps development (15 Dec 2026): every PSG app from idea to live, in the PSG Apps space (docs/APPS_DEV.md).
+// Stage 1: the apps themselves (17 at first, four groups). The plain rules are in lib/devAppsCore.ts.
+model DevApp {
+  id             Int       @id @default(autoincrement())
+  key            String    @unique // its address in the Hub, e.g. "ticketnest"
+  name           String
+  group          String // shows | events | kit | psg
+  stage          String    @default("ideas") // ideas | planning | building | launching | live | on_hold
+  tagline        String? // one short line under the name
+  whatItDoes     String?
+  whoUses        String?
+  money          String? // how it makes money
+  company        String? // the company that owns it, e.g. "Production Solutions Group", "Ticketnest Ltd"
+  domains        String    @default("[]") // JSON list, e.g. ["ticketnest.uk"]
+  repo           String? // GitHub owner/name
+  testUrl        String?
+  liveUrl        String?
+  iconUrl        String? // its app icon; none = initials
+  initials       String?
+  colour         String? // its brand colour (#RRGGBB)
+  nextMilestone  String?
+  target         String? // e.g. "Jan 2027"
+  feedKey        String? // its key in the Apps space's live feeds (x-over, stage-door …), if it has one
+  pinned         Boolean   @default(false) // shown under Pinned in the menu
+  sortOrder      Int       @default(0)
+  stageChangedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  logs           DevAppLog[]
+}
+
+// Every change in the Apps development area: who, what, and where it came from (the Hub, Claude, the connector)
+model DevAppLog {
+  id        Int      @id @default(autoincrement())
+  appId     Int?
+  app       DevApp?  @relation(fields: [appId], references: [id], onDelete: Cascade)
+  userId    Int?
+  userName  String?
+  source    String   @default("hub") // hub | claude | connector
+  action    String // e.g. "stage", "edit", "created"
+  detail    String // plain words, e.g. "Stage: Planning → Building"
+  createdAt DateTime @default(now())
+
+  @@index([appId, createdAt])
+}

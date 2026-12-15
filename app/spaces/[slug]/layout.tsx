@@ -8,6 +8,7 @@ import { spaceBySlug, canSeeSpace } from "@/lib/spaces";
 import { tokensForSpace } from "@/lib/spaceTheme";
 import { appsViewer } from "@/lib/appsFeed";
 import SpaceShell from "@/components/SpaceShell";
+import { pinnedDevApps } from "@/lib/devApps";
 
 const body = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--tws-font", display: "swap" });
 const capsFace = Josefin_Sans({ subsets: ["latin"], weight: ["700"], variable: "--tws-caps-font", display: "swap" });
@@ -40,9 +41,10 @@ export default async function SpaceLayout({ children, params }: { children: Reac
   if (!space || !allowed) return <>{children}</>;
   // An Apps space: its menu shows New account only to those who can act in the apps
   const apps = space.kind === "apps" ? await appsViewer() : null;
+  const pinned = apps ? await pinnedDevApps().catch(() => []) : []; // Apps development: pinned apps in the menu
   return (
     <div className={`${body.variable} ${capsFace.variable}`} style={{ ...tokensForSpace(space), fontFamily: "var(--tws-font), system-ui, sans-serif" } as React.CSSProperties}>
-      <SpaceShell space={space} staff={user?.role === "admin" || user?.role === "member"} appsManage={!!apps?.canManage} materials={canUseSpaceMaterials(user?.role, user?.permissions)}>{children}</SpaceShell>
+      <SpaceShell space={space} staff={user?.role === "admin" || user?.role === "member"} appsManage={!!apps?.canManage} appsPinned={pinned} materials={canUseSpaceMaterials(user?.role, user?.permissions)}>{children}</SpaceShell>
     </div>
   );
 }

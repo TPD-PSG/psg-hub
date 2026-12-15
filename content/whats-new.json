@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-all-apps",
+  "shippedAt": "2026-12-19T02:30:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: every app from idea to live",
+  "summary": "The PSG Apps space has a new Development part in its menu. All apps shows the 17 apps (the 13 in the app family plus PSG Hub, x-over, Stagecycle and Nightrun) by stage, from Ideas to Live, or by group; drag an app to move its stage. Each group has its own page showing how its apps connect, and each app has a page starting on Overview: what it does, who uses it, money, company, domains, repo and test and live links, with a history of every change. Pin the apps you're working on to the menu."
+ },
+ {
   "key": "three-show-days",
   "shippedAt": "2026-12-19T01:31:00.000Z",
   "area": "hub",

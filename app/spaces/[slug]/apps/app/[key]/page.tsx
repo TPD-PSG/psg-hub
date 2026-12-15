@@ -1,0 +1,22 @@
+// Apps development (15 Dec 2026): one app's page, tabs starting on Overview. Apps tick to look; changes need
+// "Can act in the apps" (checked again by /api/apps/dev/<key>).
+import { notFound } from "next/navigation";
+import { appsSpacePage } from "@/lib/appsSpace";
+import { devAppHistory, getDevApp, listDevApps } from "@/lib/devApps";
+import { AppPage } from "@/components/apps/DevAppsViews";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ key: string }> }) {
+  const app = await getDevApp((await params).key).catch(() => null);
+  return { title: `${app?.name ?? "App"} · PSG Apps` };
+}
+
+export default async function Page({ params, searchParams }: { params: Promise<{ slug: string; key: string }>; searchParams: Promise<{ tab?: string }> }) {
+  const [{ slug, key }, { tab }] = await Promise.all([params, searchParams]);
+  const { user, base } = await appsSpacePage(slug);
+  const app = await getDevApp(key);
+  if (!app) notFound();
+  const [apps, history] = await Promise.all([listDevApps(), devAppHistory(app.id)]);
+  return <div className="p-4 sm:p-6"><AppPage key={app.key} initial={app} apps={apps} history={history} canManage={user.canManage} base={base} tab={tab ?? "overview"} /></div>;
+}

@@ -308,32 +308,32 @@ function PerformanceSchedulePanel({
   }
 
   // Build calendar grid. Days follow the saved pattern, so the calendar matches what everyone else sees.
-  const start = openingNight ? new Date(openingNight) : null;
-  const end = closingNight ? new Date(closingNight) : null;
+  // Dates are stepped as plain YYYY-MM-DD in UTC (15 Dec 2026): stepping local dates slipped a day when the
+  // clocks went forward, putting every show from late March onto the wrong weekday.
+  const startStr = openingNight ? openingNight.slice(0, 10) : null;
+  const endStr = closingNight ? closingNight.slice(0, 10) : null;
   const ix = indexOverrides(overrides);
+  const addDays = (d: string, n: number) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)).toISOString().slice(0, 10);
 
   type CalDay = { date: Date; dateStr: string; inRun: boolean; shows: Show[]; perf: boolean; matinee: boolean };
   const weeks: CalDay[][] = [];
   const now = new Date();
-  if (start && end) {
+  if (startStr && endStr && /^\d{4}-\d{2}-\d{2}$/.test(startStr) && /^\d{4}-\d{2}-\d{2}$/.test(endStr)) {
     // Go back to Monday of opening week
-    const cur = new Date(start);
-    const startDay = cur.getDay(); // 0=Sun
-    const daysBack = startDay === 0 ? 6 : startDay - 1;
-    cur.setDate(cur.getDate() - daysBack);
+    const startDay = new Date(`${startStr}T00:00:00Z`).getUTCDay(); // 0=Sun
+    let cur = addDays(startStr, -(startDay === 0 ? 6 : startDay - 1));
 
-    while (cur <= end || weeks.length === 0) {
+    while (cur <= endStr || weeks.length === 0) {
       const week: CalDay[] = [];
       for (let d = 0; d < 7; d++) {
-        const date = new Date(cur);
-        const dateStr = date.toISOString().slice(0, 10);
-        const inRun = date >= start && date <= end;
+        const dateStr = cur;
+        const inRun = dateStr >= startStr && dateStr <= endStr;
         const shows = inRun ? showsOn(dateStr, savedSched, ix) : [];
-        week.push({ date, dateStr, inRun, shows, perf: shows.some(x => x.kind === "evening"), matinee: shows.some(x => x.kind !== "evening") });
-        cur.setDate(cur.getDate() + 1);
+        week.push({ date: new Date(`${dateStr}T12:00:00`), dateStr, inRun, shows, perf: shows.some(x => x.kind === "evening"), matinee: shows.some(x => x.kind !== "evening") });
+        cur = addDays(cur, 1);
       }
       weeks.push(week);
-      if (cur > end) break;
+      if (cur > endStr) break;
     }
   }
 
@@ -421,7 +421,7 @@ function PerformanceSchedulePanel({
       </div>
 
       {/* Calendar grid */}
-      {!start || !end ? (
+      {!weeks.length ? (
         <p className="text-sm py-2" style={{ color: "var(--psg-muted)" }}>
           Set an opening night and closing night in Key Dates to see the calendar.
         </p>

@@ -24,6 +24,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "performance-calendar-clock-change",
+  "shippedAt": "2026-12-19T02:57:00.000Z",
+  "area": "hub",
+  "link": "/productions",
+  "title": "Performance calendar: shows on the right days after the clocks change",
+  "summary": "From the end of March the performance calendar (and its PDF) showed every date a day out, with each day's shows on the wrong weekday. Dates now stay right all year."
+ },
+ {
   "key": "projections-grid-lines",
   "shippedAt": "2026-12-19T02:55:00.000Z",
   "area": "hub",

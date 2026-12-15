@@ -32,6 +32,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "projections-staff-sections",
+  "shippedAt": "2026-12-19T02:59:00.000Z",
+  "area": "hub",
+  "link": "/finance?tab=projections",
+  "title": "Projections: staff plan sections, job titles and drag to reorder",
+  "summary": "Put people in the staff plan into sections you name (Management, Workshop and so on), each with its people's pay, NI and pension added up. Job titles and names can now be changed, and you can drag people up and down or into another section, and drag whole sections into a new order."
+ },
+ {
   "key": "projections-start-next-year",
   "shippedAt": "2026-12-19T02:58:00.000Z",
   "area": "hub",

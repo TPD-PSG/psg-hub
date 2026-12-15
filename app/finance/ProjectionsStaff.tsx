@@ -5,8 +5,13 @@
 // year's rates in one box. Lines "from the staff plan" carry it into the weekly cash; "Link lines" sets
 // the wages, NI and pension lines up in one go. Pay shows only with the See salaries tick; everyone with
 // Projections sees the company's monthly totals.
+// Sections (15 Dec 2026, Toby): people go into teams he names (Management, Workshop…), stored as the row's
+// office (the workbook's Office column fills it). Each section has a heading with its people's pay added up;
+// they're headings only, the cash lines still cover the whole plan or one part. Drag a person by the ⋮⋮ handle
+// to move them up or down, or onto another section's heading or people to put them in that section; drag a
+// section's heading by its handle to move the whole section (No section stays last).
 import { useEffect, useState } from "react";
-import { confirmDialog } from "@/components/Dialogs";
+import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { fmtMoney } from "@/lib/format";
 
 type Kind = "wages" | "ni" | "pension";
@@ -105,18 +110,31 @@ function LinkLines({ v, onChanged }: { v: V; onChanged: () => Promise<void> }) {
   );
 }
 
+/** A text box saved when you leave it: a person's job title, name or section (a section can be typed new or
+ *  picked from those already used). `required` boxes go back to what was saved if emptied. */
+function TextBox({ value, label, onSave, list, placeholder, width = "w-32", max = 200, required = false }: { value: string | null; label: string; onSave: (s: string) => void; list?: string; placeholder?: string; width?: string; max?: number; required?: boolean }) {
+  const [text, setText] = useState(value ?? "");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- shows the saved text after a reload
+  useEffect(() => { setText(value ?? ""); }, [value]);
+  return <input aria-label={label} list={list} className={`${inp} ${width}`} style={inpStyle} value={text} maxLength={max} placeholder={placeholder}
+    onChange={e => setText(e.target.value)}
+    onBlur={() => { const t = text.trim(); if (required && !t) { setText(value ?? ""); return; } if (t !== (value ?? "")) onSave(t); }}
+    onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setText(value ?? ""); } }} />;
+}
+
 function AddPerson({ v, onDone }: { v: V; onDone: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [role, setRole] = useState("");
   const [name, setName] = useState("");
   const [emp, setEmp] = useState<number>(v.entityId);
+  const [section, setSection] = useState("");
   const [salary, setSalary] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   if (!open) return <button type="button" onClick={() => setOpen(true)} className={`${btn} border`} style={{ ...border, ...muted }}>+ Add a person</button>;
   const add = async () => {
     setBusy(true); setErr("");
-    const e = await send(`/api/finance/projections/versions/${v.id}/staff`, "POST", { role, name, entityId: emp, salary: salary.replace(/[£,\s]/g, "") });
+    const e = await send(`/api/finance/projections/versions/${v.id}/staff`, "POST", { role, name, office: section, entityId: emp, salary: salary.replace(/[£,\s]/g, "") });
     setBusy(false);
     if (e) { setErr(e); return; }
     setRole(""); setName(""); setSalary(""); setOpen(false);
@@ -126,6 +144,7 @@ function AddPerson({ v, onDone }: { v: V; onDone: () => Promise<void> }) {
     <div className="flex flex-wrap items-end gap-2">
       <label className="flex flex-col gap-1 text-xs" style={muted}>Role<input autoFocus className={inp} style={inpStyle} value={role} onChange={e => setRole(e.target.value)} maxLength={200} /></label>
       <label className="flex flex-col gap-1 text-xs" style={muted}>Name (or leave blank for a new post)<input className={inp} style={inpStyle} value={name} onChange={e => setName(e.target.value)} maxLength={200} /></label>
+      <label className="flex flex-col gap-1 text-xs" style={muted}>Section<input list="staff-sections" className={`${inp} w-32`} style={inpStyle} value={section} onChange={e => setSection(e.target.value)} maxLength={60} placeholder="No section" /></label>
       <label className="flex flex-col gap-1 text-xs" style={muted}>Employed by
         <select className={inp} style={inpStyle} value={emp} onChange={e => setEmp(Number(e.target.value))}>
           {v.staffPlan.employers.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
@@ -152,6 +171,58 @@ export function StaffPlan({ v, onChanged }: { v: V; onChanged: () => Promise<voi
     setErr(e ?? ""); if (!e) await onChanged();
   };
   const linked = v.lines.filter(l => sp.linked.includes(l.id));
+  // sections in the order they first come in the plan, people with none at the end
+  const names = [...new Set(v.staff.map(p => p.office?.trim() || "").filter(Boolean))];
+  const groups = names.length ? [...names.map(n => ({ name: n, people: v.staff.filter(p => (p.office?.trim() || "") === n) })), { name: "", people: v.staff.filter(p => !p.office?.trim()) }].filter(g => g.people.length) : [{ name: "", people: v.staff }];
+  const cols = canPeople ? 12 : 10;
+  const [drag, setDrag] = useState<number | null>(null);
+  const [over, setOver] = useState<{ id: number | null; section: string } | null>(null);
+  // drop the dragged person before person `beforeId` (or at the end of `section` when null)
+  const drop = async (beforeId: number | null, section: string) => {
+    const who = v.staff.find(p => p.id === drag);
+    setDrag(null); setOver(null);
+    if (!who) return;
+    const flat = groups.flatMap(g => g.people.map(p => ({ id: p.id, section: g.name }))).filter(x => x.id !== who.id);
+    let at = beforeId != null ? flat.findIndex(x => x.id === beforeId) : -1;
+    if (at < 0) { const last = flat.map(x => x.section).lastIndexOf(section); at = last < 0 ? (section ? 0 : flat.length) : last + 1; }
+    flat.splice(at, 0, { id: who.id, section });
+    if (flat.every((x, i) => x.id === v.staff[i]?.id && x.section === (v.staff[i]?.office?.trim() || ""))) return;
+    const e = await send(`/api/finance/projections/versions/${v.id}/staff`, "PATCH", { order: flat });
+    setErr(e ?? ""); await onChanged();
+  };
+  // whole sections move too: drag a section's heading onto another to put it before that one
+  const [dragSec, setDragSec] = useState<string | null>(null);
+  const [overSec, setOverSec] = useState<string | null>(null);
+  const dropSection = async (before: string) => {
+    const from = dragSec;
+    setDragSec(null); setOverSec(null);
+    const moving = groups.find(g => g.name === from);
+    if (!moving || from === before) return;
+    const rest = groups.filter(g => g.name !== from);
+    const at = rest.findIndex(g => g.name === before);
+    rest.splice(at < 0 ? rest.length : at, 0, moving);
+    const flat = rest.flatMap(g => g.people.map(p => ({ id: p.id, section: g.name })));
+    if (flat.every((x, i) => x.id === v.staff[i]?.id)) return;
+    const e = await send(`/api/finance/projections/versions/${v.id}/staff`, "PATCH", { order: flat });
+    setErr(e ?? ""); await onChanged();
+  };
+  const sectionZone = (name: string) => canPeople && dragSec != null ? {
+    onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (overSec !== name) setOverSec(name); },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); void dropSection(name); },
+  } : {};
+  const dropZone = (id: number | null, section: string) => canPeople && drag != null ? {
+    onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (over?.id !== id || over?.section !== section) setOver({ id, section }); },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); void drop(id, section); },
+  } : {};
+  const rename = async (from: string) => {
+    const to = await promptDialog(`Rename the section "${from}" to:`, { confirmLabel: "Rename", placeholder: from });
+    if (!to || to === from) return;
+    for (const p of v.staff.filter(x => (x.office?.trim() || "") === from)) {
+      const e = await send(`/api/finance/projections/versions/${v.id}/staff/${p.id}`, "PATCH", { office: to });
+      if (e) { setErr(e); return; }
+    }
+    setErr(""); await onChanged();
+  };
   const employerName = (p: StaffPerson) => sp.employers.find(e => e.id === p.entityId)?.name ?? p.company ?? v.company;
   const row = (label: string, a: Months, total: number, strong = false) => (
     <tr className="border-t" style={border}>
@@ -204,7 +275,7 @@ export function StaffPlan({ v, onChanged }: { v: V; onChanged: () => Promise<voi
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="text-xs text-left" style={muted}>
-            <th scope="col" className="px-2 py-1.5 font-medium">Role</th><th scope="col" className="px-2 py-1.5 font-medium">Name</th>
+            {canPeople && <th scope="col" className="w-6"><span className="sr-only">Move</span></th>}<th scope="col" className="px-2 py-1.5 font-medium">Job title</th><th scope="col" className="px-2 py-1.5 font-medium">Name</th><th scope="col" className="px-2 py-1.5 font-medium">Section</th>
             <th scope="col" className="px-2 py-1.5 font-medium">Employed by</th><th scope="col" className="px-2 py-1.5 font-medium">Paid (Apr–Mar)</th>
             <th scope="col" className="px-2 py-1.5 font-medium text-right">Salary (last year)</th>
             <th scope="col" className="px-2 py-1.5 font-medium text-right">From 1 April</th>
@@ -212,10 +283,42 @@ export function StaffPlan({ v, onChanged }: { v: V; onChanged: () => Promise<voi
             <th scope="col" className="px-2 py-1.5 font-medium">Director</th>{canPeople && <th scope="col"><span className="sr-only">Take out</span></th>}
           </tr></thead>
           <tbody>
-            {v.staff.map(p => (
-              <tr key={p.id} className="border-t align-top" style={{ ...border, opacity: p.counted ? 1 : 0.6 }}>
-                <td className="px-2 py-1.5 text-white whitespace-nowrap">{p.role}{!p.counted && <div className="text-xs whitespace-normal" style={muted}>Not counted here: another company employs them</div>}</td>
-                <td className="px-2 py-1.5 whitespace-nowrap" style={muted}>{p.name ?? "New post"}</td>
+            {groups.map(g => {
+              const counted = g.people.filter(p => p.counted);
+              const add = (f: (p: StaffPerson) => number | null | undefined) => counted.reduce((t, p) => t + (f(p) ?? 0), 0);
+              const pay = counted.every(p => p.paid != null);
+              return [
+              names.length ? (
+                <tr key={`s-${g.name}`} className="border-t" {...(dragSec != null ? sectionZone(g.name) : dropZone(null, g.name))}
+                  style={{ ...border, opacity: dragSec === g.name ? 0.4 : 1, ...(over && over.id === null && over.section === g.name ? { boxShadow: "inset 0 -2px 0 #60a5fa" } : overSec === g.name ? { boxShadow: "inset 0 2px 0 #60a5fa" } : {}) }}>
+                  <th scope="rowgroup" colSpan={cols} className="px-2 pt-3 pb-1 text-left">
+                    {canPeople && g.name && (
+                      <span draggable role="button" tabIndex={-1} aria-label={`Drag the ${g.name} section to move it`} title="Drag to move the whole section"
+                        onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", g.name); setDragSec(g.name); }}
+                        onDragEnd={() => { setDragSec(null); setOverSec(null); }}
+                        className="cursor-grab select-none mr-1.5 text-base leading-none font-normal" style={muted}>⋮⋮</span>
+                    )}
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-white">{g.name || "No section"}</span>
+                    <span className="ml-2 text-xs font-normal" style={muted}>{g.people.length} {g.people.length === 1 ? "person" : "people"}
+                      {pay && counted.length > 0 && <> · pay {whole(add(p => p.paid))} · NI {whole(add(p => p.worked?.ni))} · pension {whole(add(p => p.worked?.pension))}</>}</span>
+                    {canPeople && g.name && <button type="button" onClick={() => void rename(g.name)} className="ml-2 text-xs font-normal underline" style={{ color: "#93c5fd" }}>Rename</button>}
+                  </th>
+                </tr>
+              ) : null,
+              ...g.people.map(p => (
+              <tr key={p.id} className="border-t align-top" {...dropZone(p.id, g.name)}
+                style={{ ...border, opacity: drag === p.id ? 0.4 : p.counted ? 1 : 0.6, ...(over?.id === p.id ? { boxShadow: "inset 0 2px 0 #60a5fa" } : {}) }}>
+                {canPeople && (
+                  <td className="pl-1 py-1.5">
+                    <span draggable role="button" tabIndex={-1} aria-label={`Drag ${p.role} to move them`} title="Drag to move up, down or into another section"
+                      onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(p.id)); setDrag(p.id); }}
+                      onDragEnd={() => { setDrag(null); setOver(null); }}
+                      className="cursor-grab select-none px-1 text-base leading-none" style={muted}>⋮⋮</span>
+                  </td>
+                )}
+                <td className="px-2 py-1.5 text-white whitespace-nowrap">{canPeople ? <TextBox value={p.role} label={`Job title of ${p.role}`} width="w-44" required onSave={r => void patchPerson(p.id, { role: r })} /> : p.role}{!p.counted && <div className="text-xs whitespace-normal" style={muted}>Not counted here: another company employs them</div>}</td>
+                <td className="px-2 py-1.5 whitespace-nowrap" style={muted}>{canPeople ? <TextBox value={p.name} label={`Name of ${p.role}`} placeholder="New post" onSave={n => void patchPerson(p.id, { name: n })} /> : p.name ?? "New post"}</td>
+                <td className="px-2 py-1.5">{canPeople ? <TextBox value={p.office} label={`Section of ${p.role}`} list="staff-sections" placeholder="No section" max={60} onSave={o => void patchPerson(p.id, { office: o })} /> : <span style={muted}>{p.office ?? ""}</span>}</td>
                 <td className="px-2 py-1.5">
                   {canPeople
                     ? <select aria-label={`Employer of ${p.role}`} className={`${inp} max-w-[11rem]`} style={inpStyle} value={p.entityId ?? v.entityId} onChange={e => void patchPerson(p.id, { entityId: Number(e.target.value) })}>
@@ -259,11 +362,14 @@ export function StaffPlan({ v, onChanged }: { v: V; onChanged: () => Promise<voi
                 <td className="px-2 py-1.5"><input type="checkbox" aria-label={`${p.role} is a director`} disabled={!canPeople} checked={p.director} onChange={e => void patchPerson(p.id, { director: e.target.checked })} /></td>
                 {canPeople && <td className="px-2 py-1.5"><button type="button" onClick={() => void remove(p)} className="text-xs underline" style={{ color: "#f87171" }}>Take out</button></td>}
               </tr>
-            ))}
-            {!v.staff.length && <tr><td colSpan={10} className="px-2 py-2" style={muted}>No one in the staff plan yet.</td></tr>}
+              )),
+              ];
+            })}
+            {!v.staff.length && <tr><td colSpan={cols} className="px-2 py-2" style={muted}>No one in the staff plan yet.</td></tr>}
           </tbody>
         </table>
       </div>
+      <datalist id="staff-sections">{names.map(n => <option key={n} value={n} />)}</datalist>
       {canPeople && <AddPerson v={v} onDone={onChanged} />}
       {!v.seeSalaries && <p className="text-xs" style={muted}>Each person&apos;s pay is hidden: it needs the See salaries tick (Admin › Users). The totals below are the whole company&apos;s.</p>}
       {canPeople && <p className="text-xs" style={muted}>From 1 April, NI and pension show the worked-out figure in grey: type a figure to use their own instead (clear it to go back).</p>}

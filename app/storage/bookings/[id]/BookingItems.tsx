@@ -5,7 +5,7 @@
 // in with their condition, and the in-and-out log.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { alertDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { fmtDate } from "@/lib/format";
 import { CONDITIONS, MOVE_LABEL } from "@/lib/storageItemsCore";
 import { downloadInventoryPDF } from "@/lib/storageInventoryPdf";
@@ -46,6 +46,15 @@ export default function BookingItems({ bookingId, number }: { bookingId: number;
       fresh(j); setMode(""); setPicked(new Set()); setRequestId(null);
     } finally { setBusy(false); }
   }
+  async function del() {
+    const n = picked.size;
+    if (!(await confirmDialog(`Delete ${n} item${n === 1 ? "" : "s"}? They come off the booking, the labels and the in-and-out log, and can't be got back.`, { danger: true, confirmLabel: "Delete" }))) return;
+    setBusy(true);
+    try {
+      const j = await send(`/api/storage/bookings/${bookingId}/items`, "DELETE", { itemIds: [...picked] });
+      if (j) { fresh(j); setPicked(new Set()); }
+    } finally { setBusy(false); }
+  }
   async function decline() {
     if (!declining?.reason.trim()) { await alertDialog("Say why, so the client knows."); return; }
     const j = await send(`/api/storage/requests/${declining.id}`, "POST", { action: "decline", reason: declining.reason });
@@ -67,6 +76,7 @@ export default function BookingItems({ bookingId, number }: { bookingId: number;
           {inStore.length > 0 && <button type="button" disabled={pdfBusy} onClick={() => void pdf()} style={btn}>{pdfBusy ? "Making the PDF…" : "Inventory (PDF)"}</button>}
           {inStore.length > 0 && mode !== "out" && <button type="button" onClick={() => startMode("out")} style={btn}>Load out</button>}
           {out.length > 0 && mode !== "back" && <button type="button" onClick={() => startMode("back")} style={btn}>Back in</button>}
+          {data.canEdit && !mode && picked.size > 0 && <button type="button" disabled={busy} onClick={() => void del()} style={{ ...btn, borderColor: "#F49AA8", color: "#F49AA8" }}>Delete ({picked.size})</button>}
         </div>
       </div>
       {data.block && data.items.length === 0 && <p className="text-sm m-0" style={muted}>{data.block}</p>}
@@ -103,7 +113,7 @@ export default function BookingItems({ bookingId, number }: { bookingId: number;
         </div>
       )}
 
-      <ItemTable items={shown} picked={mode || inStore.length ? picked : undefined} onPick={pick} empty={data.block ? "Nothing in yet." : "Nothing in yet: check items in when they arrive."} />
+      <ItemTable items={shown} picked={mode || inStore.length || (data.canEdit && data.items.length) ? picked : undefined} onPick={pick} empty={data.block ? "Nothing in yet." : "Nothing in yet: check items in when they arrive."} />
 
       {data.moves.length > 0 && (
         <details>

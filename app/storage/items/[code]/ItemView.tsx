@@ -45,7 +45,7 @@ export default function ItemView({ initial }: { initial: ItemData }) {
     if (await send(`/api/storage/item-photos/${id}`, "DELETE")) setI(x => ({ ...x, photos: x.photos.filter(p => p.id !== id) }));
   }
   async function del() {
-    if (!(await confirmDialog(`Delete ${i.code} (${i.name})? Only for an item checked in by mistake: it can't be got back.`, { danger: true, confirmLabel: "Delete" }))) return;
+    if (!(await confirmDialog(`Delete ${i.code} (${i.name})? It comes off the booking, the labels and the in-and-out log, and can't be got back.`, { danger: true, confirmLabel: "Delete" }))) return;
     if (await send(`/api/storage/items/${i.id}`, "DELETE")) router.push(`/storage/bookings/${i.bookingId}`);
   }
 
@@ -102,7 +102,7 @@ export default function ItemView({ initial }: { initial: ItemData }) {
             <label className={lbl} style={muted}>Notes<textarea rows={2} value={f.notes} onChange={e => set("notes", e.target.value)} style={inp} /></label>
             <div className="flex gap-2 flex-wrap">
               <button type="button" disabled={busy} onClick={() => void save()} style={btnMain}>Save</button>
-              {initial.canEdit && <button type="button" onClick={() => void del()} style={{ ...btn, borderColor: "#F49AA8", color: "#F49AA8" }}>Delete (checked in by mistake)</button>}
+              {initial.canEdit && <button type="button" onClick={() => void del()} style={{ ...btn, borderColor: "#F49AA8", color: "#F49AA8" }}>Delete item</button>}
             </div>
           </section>
         ) : (

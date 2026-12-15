@@ -1,5 +1,13 @@
 [
  {
+  "key": "storage-delete-items-2026-12",
+  "shippedAt": "2026-12-18T23:00:00Z",
+  "area": "hub",
+  "link": "/storage",
+  "title": "Delete storage items, and no QR line on the inventory",
+  "summary": "Admins can tick items on a storage booking and delete them in one go, including items that have been out and back. The inventory PDF no longer says every item has a QR label."
+ },
+ {
   "key": "report-replies-skipped",
   "shippedAt": "2026-12-18T22:50:00Z",
   "area": "hub",

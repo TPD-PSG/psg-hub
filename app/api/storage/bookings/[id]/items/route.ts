@@ -1,11 +1,13 @@
 // Storage, stage 4 (9 Dec 2026): a booking's items. GET: the items, moves and requests, and whether
 // items can go in yet. POST: check one item in ({ item fields, spaceId, photos }) or many at once
 // ({ rows: [item], spaceId, source }), e.g. the checked rows of a load list.
+// DELETE (15 Dec 2026): take the ticked items off ({ itemIds }), admins only.
 import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 import { storageViewer } from "@/lib/storageServer";
 import { syncDeposits } from "@/lib/storageBookingServer";
 import { checkInBlock, ItemInputError, MAX_IMPORT_ROWS, parseItem } from "@/lib/storageItemsCore";
-import { addItemPhotos, checkPhotos, bookingForItems, bookingItems, createItem, idOf, itemError, openCheckIn, readyForItems, spaceFor } from "@/lib/storageItemsServer";
+import { addItemPhotos, checkPhotos, bookingForItems, bookingItems, createItem, deleteItem, idOf, itemError, openCheckIn, readyForItems, spaceFor } from "@/lib/storageItemsServer";
 
 export const dynamic = "force-dynamic";
 
@@ -54,4 +56,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await addItemPhotos(made.id, body.photos);
     return NextResponse.json({ made: [made], ...(await bookingItems(b.id)) }, { status: 201 });
   } catch (e) { return itemError(e); }
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const v = await storageViewer();
+  if ("error" in v) return v.error;
+  if (!v.canEdit) return NextResponse.json({ error: "Only an admin can delete items" }, { status: 403 });
+  const id = idOf((await params).id);
+  const body = await req.json().catch(() => ({}));
+  const ids = Array.isArray(body.itemIds) ? body.itemIds.map(Number).filter(Number.isInteger) : [];
+  if (!id || !ids.length) return NextResponse.json({ error: "Tick the items to delete" }, { status: 400 });
+  // Only this booking's items: an id from another booking is left alone
+  const items = await prisma.storageItem.findMany({ where: { id: { in: ids }, bookingId: id }, select: { id: true } });
+  if (!items.length) return NextResponse.json({ error: "None of those items are on this booking" }, { status: 404 });
+  for (const it of items) await deleteItem(it.id);
+  return NextResponse.json({ deleted: items.length, ...(await bookingItems(id)) });
 }

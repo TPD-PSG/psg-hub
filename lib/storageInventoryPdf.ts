@@ -54,7 +54,7 @@ export async function downloadInventoryPDF(d: InventoryData, photoUrl: (id: numb
   doc.text([d.number, d.client, d.production].filter(Boolean).join(" · "), x, 18);
   doc.setTextColor(40, 40, 40); doc.setFontSize(9);
   const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  doc.text(`${items.length} item${items.length === 1 ? "" : "s"} in store on ${today}. Each has a QR label with its code. The client insures their own items.`, M, 32);
+  doc.text(`${items.length} item${items.length === 1 ? "" : "s"} in store on ${today}. The client insures their own items.`, M, 32);
 
   const ROW_H = 24;
   autoTable(doc, {

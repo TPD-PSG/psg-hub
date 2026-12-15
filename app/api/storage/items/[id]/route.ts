@@ -1,6 +1,6 @@
 // Storage, stage 4 (9 Dec 2026): one item, by its id or its code (what the QR label scans to).
 // GET: the item and its history. PATCH: change its details or move it (any storage staff).
-// DELETE: an item checked in by mistake (admins only).
+// DELETE: take an item off (admins only). 15 Dec 2026, Toby: any item, out-and-back ones too.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { storageViewer } from "@/lib/storageServer";
@@ -64,9 +64,8 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if ("error" in v) return v.error;
   if (!v.canEdit) return NextResponse.json({ error: "Only an admin can delete an item" }, { status: 403 });
   const id = Number((await params).id);
-  const item = Number.isInteger(id) ? await prisma.storageItem.findUnique({ where: { id }, select: { id: true, _count: { select: { moves: { where: { move: { direction: { not: "in" } } } } } } } }) : null;
+  const item = Number.isInteger(id) ? await prisma.storageItem.findUnique({ where: { id }, select: { id: true } }) : null;
   if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (item._count.moves) return NextResponse.json({ error: "This item has been out and back, so its history is kept. Change its details instead." }, { status: 409 });
   await deleteItem(id);
   return NextResponse.json({ deleted: true });
 }

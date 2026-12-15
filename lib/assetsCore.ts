@@ -21,11 +21,12 @@ export const ASSET_STATUS = {
   repair: "In repair",
   lost: "Lost or stolen",
   disposed: "Disposed",
+  moved: "Moved to Kit and stock", // stage 8
 } as const;
 export type AssetStatus = keyof typeof ASSET_STATUS;
 export const isAssetStatus = (s: unknown): s is AssetStatus => typeof s === "string" && s in ASSET_STATUS;
 /** Still on the books: everything but disposed. */
-export const onRegister = (status: string) => status !== "disposed";
+export const onRegister = (status: string) => status !== "disposed" && status !== "moved";
 
 export const STATUS_TONE: Record<string, { bg: string; fg: string }> = {
   in_use: { bg: "#1F6B45", fg: "#E6FFF1" },
@@ -33,6 +34,7 @@ export const STATUS_TONE: Record<string, { bg: string; fg: string }> = {
   repair: { bg: "#8A5A00", fg: "#FFF3D6" },
   lost: { bg: "#8B1D2C", fg: "#FFE3E7" },
   disposed: { bg: "#3A3F55", fg: "#C9CDD9" },
+  moved: { bg: "#3A3F55", fg: "#C9CDD9" },
 };
 
 export const FILE_KINDS = { photo: "Photo", receipt: "Receipt", other: "Other paper" } as const;

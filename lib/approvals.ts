@@ -14,6 +14,8 @@ import { monthName } from "@/lib/intercompanyCore";
 import { checksWaitingFor } from "@/lib/assetChecks";
 import { softwareWaitingFor } from "@/lib/software";
 import { careWaitingFor } from "@/lib/assetCare";
+import { outsWaitingFor } from "@/lib/assetOuts";
+import { movesWaitingFor } from "@/lib/assetMoves";
 
 /** submittedAt: when it was made or sent in; requestedAt: when approval was (last) asked for, if known (ISO). */
 export type ApprovalItem = { text: string; detail: string | null; href: string; submittedAt: string | null; requestedAt: string | null };
@@ -26,7 +28,7 @@ const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean
 
 export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]; total: number }> {
   const limit = v.role === "admin" ? null : await companyLimit(v.id);
-  const [lists, hs, access, recCompanies, icMonths, assetChecks, toSign, software, care] = await Promise.all([
+  const [lists, hs, access, recCompanies, icMonths, assetChecks, toSign, software, care, kitOut, moves] = await Promise.all([
     approveLists(v),
     hsOverview({ userId: v.id, role: v.role, limit, code: null, allNeeds: true }).catch(() => null),
     hsAccess(v.id, v.role),
@@ -37,6 +39,8 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
     prisma.assetIssue.findMany({ where: { userId: v.id, returnedAt: null, signedAt: null, cage: false }, select: { issuedAt: true, asset: { select: { number: true, name: true } } }, orderBy: { issuedAt: "asc" } }).catch(() => []),
     softwareWaitingFor(v.id, v.role).catch(() => []), // Assets stage 6: renewals and leavers' seats
     careWaitingFor(v.id, v.role).catch(() => []), // Assets stage 7: disposals, lost or stolen, close in Sage
+    outsWaitingFor(v.id).catch(() => []), // Assets stage 8: company kit not back from a get-out
+    movesWaitingFor(v.id, v.role).catch(() => []), // Assets stage 8: moves to approve, Sage to update
   ]);
 
   // When each was asked for (the phone app's lists don't carry it)
@@ -102,6 +106,8 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
     { key: "intercompany", title: "Inter-company charges", href: "/intercompany", items: icMonths.map(m => ({ text: `${monthName(m.month)}: approve for ${m.company}`, detail: m.net, href: `/intercompany?month=${m.month}`, ...same(m.draftedAt.toISOString()) })) },
     // Assets stage 2 (15 Dec 2026): overdue or failed checks on company kit, for that company's keepers (admins when none)
     { key: "assetChecks", title: "Asset checks", href: "/assets/checks", items: assetChecks.map(l => ({ text: `${l.name} ${l.status === "failed" ? "failed" : "overdue"}: ${l.number} ${l.asset}`, detail: join(l.company, l.location, l.status === "failed" ? "don't use it until it passes" : l.due && `due ${day(l.due.slice(0, 10))}`), href: `/assets/${encodeURIComponent(l.number)}`, ...same(l.due ?? l.last) })) },
+    { key: "kitNotBack", title: "Company kit not back from a show", href: "/assets/out", items: kitOut.map(x => ({ text: x.text, detail: x.detail, href: x.href, ...same(x.at) })) },
+    { key: "assetMoves", title: "Kit moving to or from Assets", href: "/assets/out#moves", items: moves.map(x => ({ text: x.text, detail: x.detail, href: x.href, ...same(x.at) })) },
     { key: "assetCare", title: "Asset disposals and losses", href: "/assets", items: care.map(x => ({ text: x.text, detail: x.detail, href: x.href, ...same(x.at) })) },
     { key: "software", title: "Software renewals and seats", href: "/assets/software", items: software.map(x => ({ text: x.text, detail: x.detail, href: "/assets/software", ...same(x.at) })) },
     { key: "assetSign", title: "Sign for your kit", href: "/assets/mine", items: toSign.map(i => ({ text: `Sign for ${i.asset.number} ${i.asset.name}`, detail: "Read the use policy and sign", href: "/assets/mine", ...same(i.issuedAt.toISOString()) })) },

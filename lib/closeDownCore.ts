@@ -6,6 +6,7 @@ export const CLOSE_DOWN: Line[] = [
   { key: "final_report", label: "Final show report filed", auto: "finalReport" },
   { key: "get_out", label: "Get-out done and venue signed off" },
   { key: "hires_back", label: "Hired kit returned" },
+  { key: "company_kit_back", label: "Company kit scanned back (Assets)", auto: "companyKitBack" }, // Assets stage 8
   { key: "deposits", label: "Deposits back" },
   { key: "crew_paid", label: "Final crew pay sent" },
   { key: "invoices_in", label: "All supplier invoices in" },
@@ -44,11 +45,13 @@ export function readRebook(v: unknown): string {
 }
 
 /** "Crew rated" ticks once everyone on the show has a rating from someone; "Suppliers rated" once any supplier has. */
-export function autoTicks(a: { finalReport: boolean; lessons: number; crewOnShow: number[]; crewRated: number[]; suppliersRated: number }) {
+export function autoTicks(a: { finalReport: boolean; lessons: number; crewOnShow: number[]; crewRated: number[]; suppliersRated: number; companyKitOut?: number; companyKitSent?: number }) {
   const rated = new Set(a.crewRated);
   return {
     finalReport: a.finalReport, lessons: a.lessons > 0,
     crewRated: a.crewOnShow.length > 0 && a.crewOnShow.every(id => rated.has(id)),
     suppliersRated: a.suppliersRated > 0,
+    // Assets stage 8: ticks once everything sent out to the show has been scanned back
+    companyKitBack: (a.companyKitSent ?? 0) > 0 && (a.companyKitOut ?? 0) === 0,
   };
 }

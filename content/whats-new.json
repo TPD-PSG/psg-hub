@@ -32,6 +32,15 @@
   "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
  },
  {
+  "key": "assets-out-on-shows",
+  "shippedAt": "2026-12-19T01:50:00Z",
+  "area": "hub",
+  "link": "/assets/out",
+  "access": "staff",
+  "title": "Assets: company kit out on shows, and moving kit",
+  "summary": "Assets › Out on shows scans our own kit out to a show (or another site) and back at the get-out, with a phone camera or a scanner. It's listed on the show's Close-down, which ticks Company kit scanned back once it's all in; anything not back by the get-out goes to the show's team in Waiting on you. You can also move an item between Assets and Kit and stock either way, keeping its label and history: a director approves, and Finance is told if Sage needs changing."
+ },
+ {
   "key": "assets-repairs-disposals",
   "shippedAt": "2026-12-19T01:40:00Z",
   "area": "hub",

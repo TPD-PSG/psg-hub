@@ -32,7 +32,7 @@ export async function saveTypeChecks(type: string, raw: unknown, v: AssetViewer)
     prisma.assetTypeCheck.deleteMany({ where: { type } }),
     ...list.map(c => prisma.assetTypeCheck.create({ data: { type, ...c } })),
   ]);
-  const assets = await prisma.asset.findMany({ where: { type, status: { notIn: ["disposed"] } }, select: { id: true } });
+  const assets = await prisma.asset.findMany({ where: { type, status: { notIn: ["disposed", "moved"] } }, select: { id: true } });
   for (const a of assets) await addTypeChecks(a.id, type, v);
   return typeChecks();
 }
@@ -120,7 +120,7 @@ export type DueLine = {
 export async function dueList(opts: { entityIds?: number[] | null; now?: Date } = {}): Promise<DueLine[]> {
   const now = opts.now ?? new Date();
   const rows = await prisma.assetCheck.findMany({
-    where: { archived: false, asset: { status: { notIn: ["disposed", "lost"] }, ...(opts.entityIds ? { entityId: { in: opts.entityIds } } : {}) } },
+    where: { archived: false, asset: { status: { notIn: ["disposed", "lost", "moved"] }, ...(opts.entityIds ? { entityId: { in: opts.entityIds } } : {}) } },
     select: { ...CHECK_SELECT, records: { ...CHECK_SELECT.records, take: 1 }, asset: { select: { id: true, number: true, name: true, entityId: true, location: true, type: true, status: true, entity: { select: { name: true, shortName: true } } } } },
   });
   return rows.filter(c => onRegister(c.asset.status)).map(c => {

@@ -2,6 +2,7 @@
 // A show's Close-down (14 Dec 2026): the close-down checklist, lessons learnt, crew ratings with
 // "would you book them again", and supplier ratings. Ratings also show on each crew member's and
 // supplier's own record. PSG staff only.
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { checklistItems, progress, type Checklist } from "@/lib/advancingChecklistCore";
@@ -15,6 +16,7 @@ type D = {
   crew: { crewId: number; name: string; role: string | null; ratings: Rating[] }[];
   suppliers: { supplierId: number; name: string; ratings: Rating[] }[];
   allSuppliers: { id: number; name: string }[];
+  companyKit?: { id: number; number: string; name: string; outAt: string; dueBack: string | null; backAt: string | null; overdue: boolean }[]; // Assets stage 8
 };
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" } as const;
 const muted = { color: "var(--psg-muted)" } as const;
@@ -63,6 +65,24 @@ export default function CloseDownTab({ prod }: TabProps) {
         </div>
         <AddLine onAdd={label => act({ action: "tick", add: label })} />
       </section>
+
+      {(d.companyKit?.length ?? 0) > 0 && (
+        <section aria-label="Company kit on the show" className="rounded-lg border p-4 space-y-2" style={card}>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-semibold text-white m-0">Company kit on the show</h2>
+            <Link href="/assets/out" className="text-sm" style={{ color: "#C9D2F0" }}>Scan kit back</Link>
+          </div>
+          <p className="text-xs m-0" style={muted}>Our own kit (Assets) sent out to this show. Anything not scanned back by the get-out goes to the show&apos;s team in Waiting on you.</p>
+          <ul className="m-0 pl-0 list-none text-sm space-y-1">
+            {d.companyKit!.map(k => (
+              <li key={k.id} style={{ color: k.backAt ? "var(--psg-muted)" : k.overdue ? "#fca5a5" : "white" }}>
+                <Link href={`/assets/${encodeURIComponent(k.number)}`} style={{ color: "inherit" }}>{k.number} {k.name}</Link>
+                {" · "}{k.backAt ? `back ${new Date(k.backAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : k.overdue ? "not back: overdue" : k.dueBack ? `due back ${new Date(k.dueBack).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "out"}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Lessons d={d} busy={busy} act={act} />
 

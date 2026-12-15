@@ -36,8 +36,9 @@ export async function cageSignOut(assetId: number, v: AssetViewer) {
   const a = await prisma.asset.findUnique({ where: { id: assetId }, select: { id: true, number: true, name: true, status: true, entityId: true, issues: { where: { returnedAt: null }, select: { personName: true, userId: true } } } });
   if (!a) return null;
   if (a.entityId !== (await twsEntityId())) throw new IssueInputError("The tool cage is for The Workshop Stoke's kit");
-  if (!["in_use", "spare"].includes(a.status)) throw new IssueInputError(`${a.number} isn't available: it's ${a.status === "repair" ? "in repair" : a.status === "lost" ? "lost or stolen" : "disposed"}`);
+  if (!["in_use", "spare"].includes(a.status)) throw new IssueInputError(`${a.number} isn't available: it's ${a.status === "repair" ? "in repair" : a.status === "lost" ? "lost or stolen" : a.status === "moved" ? "moved to Kit and stock" : "disposed"}`);
   if (a.issues.length) throw new IssueInputError(a.issues[0].userId === v.userId ? "You've already got it" : `${a.issues[0].personName} has it`);
+  if (await prisma.assetOut.count({ where: { assetId: a.id, backAt: null } })) throw new IssueInputError(`${a.number} is out on a show`); // stage 8
   const user = await prisma.user.findUnique({ where: { id: v.userId ?? 0 }, select: { name: true, email: true } });
   const personName = user?.name || user?.email || v.name || "Someone";
   const block = await machineBlock(a.id, { userId: v.userId, personName });

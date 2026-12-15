@@ -53,7 +53,8 @@ export async function returnAsset(assetId: number, b: Record<string, unknown>, v
 export async function issueAsset(assetId: number, b: Record<string, unknown>, v: AssetViewer) {
   const asset = await prisma.asset.findUnique({ where: { id: assetId }, select: { id: true, status: true } });
   if (!asset) return null;
-  if (!onRegister(asset.status) || asset.status === "lost") throw new IssueInputError("Disposed, lost or stolen kit can't be issued");
+  if (!onRegister(asset.status) || asset.status === "lost") throw new IssueInputError("Disposed, moved, lost or stolen kit can't be issued");
+  if (await prisma.assetOut.count({ where: { assetId: asset.id, backAt: null } })) throw new IssueInputError("It's out on a show: scan it back first");
   let userId: number | null = null, personName = txt(b.personName, 120);
   if (b.userId != null && b.userId !== "") {
     const u = await prisma.user.findUnique({ where: { id: Number(b.userId) || 0 }, select: { id: true, name: true, email: true, deactivatedAt: true } });

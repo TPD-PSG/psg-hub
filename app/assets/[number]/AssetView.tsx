@@ -13,6 +13,7 @@ import AssetChecks from "../AssetChecks";
 import AssetHolder, { type IssueRow } from "../AssetHolder";
 import AssetMachine from "../AssetMachine";
 import AssetCare from "../AssetCare";
+import AssetMove from "../AssetMove";
 import { btn, btnMain, card, fileAsDataUrl, muted, Row, send, StatusBadge, typeLabel, type AssetEventRow, type AssetRow } from "../ui";
 
 export type AssetData = { asset: AssetRow; events: AssetEventRow[]; issues: IssueRow[]; seeValue: boolean; me?: number | null };
@@ -89,6 +90,8 @@ export default function AssetView({ initial, added }: { initial: AssetData; adde
       <AssetChecks assetId={a.id} onChange={reload} />
 
       <AssetCare asset={a} onAsset={async x => { setA(x); await reload(); }} />
+
+      <AssetMove asset={a} onDone={reload} />
 
       <section className="rounded-lg border p-4 flex flex-col gap-3" style={card}>
         <div className="flex flex-wrap items-center justify-between gap-2">

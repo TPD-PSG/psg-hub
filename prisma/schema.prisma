@@ -216,6 +216,7 @@ model User {
 }
 
 model Production {
+  assetOuts       AssetOut[] // Assets stage 8: company kit out on the show
   storageBookings StorageBooking[]
   crewPlans               CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id                      Int                      @id @default(autoincrement())
@@ -9083,6 +9084,7 @@ model Asset {
   repairs          AssetRepair[] // stage 7
   disposals        AssetDisposal[]
   losses           AssetLoss[]
+  outs             AssetOut[] // stage 8: out on a show or site
 }
 
 // A photo, receipt or other paper on an asset
@@ -9336,4 +9338,54 @@ model AssetLoss {
   wasStatus        String?
 
   @@index([assetId])
+}
+
+// Assets stage 8 (15 Dec 2026): company kit scanned out to a show (or another site) and back at the
+// get-out. Not back by the day it's due (the show's last day) = flagged to the show's PM.
+model AssetOut {
+  id           Int         @id @default(autoincrement())
+  assetId      Int
+  asset        Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  productionId Int?
+  production   Production? @relation(fields: [productionId], references: [id], onDelete: SetNull)
+  site         String? // when it isn't one of our shows
+  outAt        DateTime    @default(now())
+  outById      Int?
+  outByName    String?
+  dueBack      DateTime? // the get-out: the show's last day unless changed
+  backAt       DateTime?
+  backById     Int?
+  backByName   String?
+  backNotes    String?
+
+  @@index([assetId])
+  @@index([productionId])
+  @@index([backAt])
+}
+
+// Moving an item between Assets and Kit and stock (either way), keeping its history and QR label: any
+// staff ask, a director approves, Finance is told when a Sage fixed asset changes.
+model AssetTransfer {
+  id              Int       @id @default(autoincrement())
+  direction       String // to_kit | to_asset
+  assetId         Int? // the asset (to_kit), or the one made or brought back (to_asset)
+  unitId          Int? // the kit unit (to_asset), or the one made or brought back (to_kit)
+  productId       Int? // to_kit: the kit product it joins
+  entityId        Int? // to_asset: the company that owns it
+  type            String? // to_asset: its asset type
+  label           String // what it is, for the lists: "A-0012 Makita drill"
+  reason          String
+  status          String    @default("pending") // pending | approved | rejected
+  requestedAt     DateTime  @default(now())
+  requestedById   Int?
+  requestedByName String?
+  decidedAt       DateTime?
+  decidedById     Int?
+  decidedByName   String?
+  decisionNote    String?
+  financeNeeded   Boolean   @default(false) // a Sage fixed asset is affected
+  financeDoneAt   DateTime?
+  financeDoneBy   String?
+
+  @@index([status])
 }

@@ -20,7 +20,7 @@ async function assetOf(id: number) {
 export async function addRepair(assetId: number, b: Record<string, unknown>, v: AssetViewer) {
   const a = await assetOf(assetId);
   if (!a) return null;
-  if (a.status === "disposed") throw new CareInputError("It's been disposed of");
+  if (a.status === "disposed" || a.status === "moved") throw new CareInputError(a.status === "moved" ? "It's been moved to Kit and stock" : "It's been disposed of");
   const r = parseRepair(b);
   const warranty = inWarranty(a.warrantyEnd);
   const rep = await prisma.assetRepair.create({ data: { assetId, ...r, underWarranty: warranty, reportedById: v.userId, reportedByName: v.name, wasStatus: a.status === "repair" ? null : a.status } });
@@ -201,5 +201,5 @@ export async function careWaitingFor(userId: number, role: string) {
 
 /** The insurance list: everything still held (not disposed of, not lost or stolen). Stage 9 adds the download. */
 export function insuranceList() {
-  return prisma.asset.findMany({ where: { status: { notIn: ["disposed", "lost"] } }, orderBy: { number: "asc" }, select: { id: true, number: true, name: true, type: true, entityId: true, serial: true, replacementValue: true, location: true, status: true } });
+  return prisma.asset.findMany({ where: { status: { notIn: ["disposed", "lost", "moved"] } }, orderBy: { number: "asc" }, select: { id: true, number: true, name: true, type: true, entityId: true, serial: true, replacementValue: true, location: true, status: true } });
 }

@@ -58,7 +58,7 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
     { key: "operations", label: "Operations", href: "/property", icon: "Wrench", match: ["/property", "/suppliers", "/compliance", "/assets"],
       subs: [{ label: "Cockshute Industrial Estate", href: "/property", keywords: ["property", "estate"] }, { label: "Compliance register", href: "/compliance", keywords: ["insurance", "accreditations"] }, { label: "Supplier register", href: "/suppliers", keywords: ["suppliers"] },
         // Assets (15 Dec 2026): company kit that isn't for hire, PSG and TWS, any staff login
-        { label: "Assets", href: "/assets", keywords: ["assets", "asset register", "laptops", "phones", "it", "tools", "power tools", "machines", "ppe", "office kit", "fixed assets", "asset tag", "software", "subscriptions", "licences", "renewals", "seats"] }],
+        { label: "Assets", href: "/assets", keywords: ["assets", "asset register", "laptops", "phones", "it", "tools", "power tools", "machines", "ppe", "office kit", "fixed assets", "asset tag", "software", "subscriptions", "licences", "renewals", "seats", "out on shows", "get-out", "kit out"] }],
       show: (v, can) => can("property") || can("suppliers") || staff(v),
       subShow: { "/property": (v, can) => can("property"), "/suppliers": (v, can) => can("suppliers"), "/compliance": v => staff(v), "/assets": v => staff(v) } },
     // Group Health & Safety (build plan, 10 Dec 2026): its own item, every staff login

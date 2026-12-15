@@ -7,6 +7,7 @@ import { requireProductionAccess } from "@/lib/access";
 import { ChecklistError, applyChange, parseChecklist } from "@/lib/advancingChecklistCore";
 import { CLOSE_DOWN, DebriefError, autoTicks, readLesson, readRebook } from "@/lib/closeDownCore";
 import { readRating } from "@/lib/crewRatingCore";
+import { outList } from "@/lib/assetOuts";
 
 async function who(id: string) {
   const access = await requireProductionAccess(id, "closedown");
@@ -29,6 +30,7 @@ async function load(pid: number, userId: number, admin: boolean) {
     prisma.showReport.count({ where: { productionId: pid, ...(p.endDate ? { reportDate: { gte: new Date(p.endDate.getTime() - 86400e3) } } : {}) } }),
     prisma.supplier.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" }, take: 2000 }),
   ]);
+  const companyKit = await outList({ productionId: pid, withBack: true }); // Assets stage 8
   // Everyone once, with every rating given
   const people = new Map<number, { crewId: number; name: string; role: string | null }>();
   for (const c of crew) if (!people.has(c.crewId)) people.set(c.crewId, { crewId: c.crewId, name: c.crew.name, role: c.role });
@@ -37,13 +39,14 @@ async function load(pid: number, userId: number, admin: boolean) {
   const sup = new Map<number, string>();
   for (const x of [...poSup, ...invSup]) if (x.supplierId && x.supplier) sup.set(x.supplierId, x.supplier.name);
   for (const r of supplierRatings) sup.set(r.supplierId, r.supplier.name);
-  const auto = autoTicks({ finalReport: reportAfterEnd > 0, lessons: lessons.length, crewOnShow: [...people.keys()], crewRated: crewRatings.map(r => r.crewId), suppliersRated: supplierRatings.length });
+  const auto = autoTicks({ finalReport: reportAfterEnd > 0, lessons: lessons.length, crewOnShow: [...people.keys()], crewRated: crewRatings.map(r => r.crewId), suppliersRated: supplierRatings.length, companyKitSent: companyKit.length, companyKitOut: companyKit.filter(k => !k.backAt).length });
   return {
     checklist: parseChecklist(p.closeDownChecklist), auto,
     lessons: lessons.map(l => ({ id: l.id, kind: l.kind, text: l.text, fix: l.fix, by: l.authorName, at: l.createdAt.toISOString(), canDelete: admin || l.authorId === userId })),
     crew: [...people.values()].map(c => ({ ...c, ratings: crewRatings.filter(r => r.crewId === c.crewId).map(r => ({ ...rate(r), rebook: r.rebook })) })),
     suppliers: [...sup.entries()].map(([supplierId, name]) => ({ supplierId, name, ratings: supplierRatings.filter(r => r.supplierId === supplierId).map(rate) })).sort((a, b) => a.name.localeCompare(b.name)),
     allSuppliers,
+    companyKit: companyKit.map(k => ({ id: k.id, number: k.asset.number, name: k.asset.name, outAt: k.outAt, dueBack: k.dueBack, backAt: k.backAt, overdue: k.overdue })),
   };
 }
 

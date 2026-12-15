@@ -47,6 +47,7 @@ export const ASSET_SELECT = {
   // Stage 3: who has it now
   issues: { where: { returnedAt: null }, take: 1, orderBy: { id: "desc" as const }, select: { id: true, userId: true, personName: true, issuedAt: true, signedAt: true, dueBack: true, cage: true } },
   setAsides: { select: { id: true, personName: true, startDate: true } }, // stage 4: kept for a new starter
+  outs: { where: { backAt: null }, take: 1, select: { id: true, site: true, dueBack: true, outAt: true, production: { select: { id: true, name: true } } } }, // stage 8: out on a show
 } as const;
 
 /** Book value is for Finance and directors only. */
@@ -118,6 +119,7 @@ export async function updateAsset(id: number, body: Record<string, unknown>, v: 
   if (data.status !== undefined && data.status !== before.status) {
     if (data.status === "disposed") throw new AssetInputError("Use Dispose of it on the asset's page: a director approves it");
     if (data.status === "lost") throw new AssetInputError("Use Lost or stolen on the asset's page: it walks you through the steps");
+    if (data.status === "moved" || before.status === "moved") throw new AssetInputError("Moving to and from Kit and stock goes through Move to Kit and stock: a director approves it");
     if (before.status === "disposed" && v.role !== "admin") throw new AssetInputError("Only a director can bring back a disposed asset");
     if (before.status === "lost" && (await prisma.assetLoss.count({ where: { assetId: id, closedAt: null } }))) throw new AssetInputError("Use It's turned up on its lost or stolen report");
   }
@@ -143,9 +145,12 @@ export async function updateAsset(id: number, body: Record<string, unknown>, v: 
 /** One asset by its id or its number (what a label holds). */
 export async function findAsset(idOrNumber: string) {
   const s = decodeURIComponent(idOrNumber);
-  return /^\d+$/.test(s)
-    ? prisma.asset.findUnique({ where: { id: Number(s) }, select: ASSET_SELECT })
-    : prisma.asset.findUnique({ where: { number: s.trim().toUpperCase() }, select: ASSET_SELECT });
+  if (/^\d+$/.test(s)) {
+    // Stage 8: a kit label moved into Assets keeps its number, which may be all digits (e.g. 01140)
+    if (s.startsWith("0") || s.length >= 5) { const byNumber = await prisma.asset.findUnique({ where: { number: s }, select: ASSET_SELECT }); if (byNumber) return byNumber; }
+    return prisma.asset.findUnique({ where: { id: Number(s) }, select: ASSET_SELECT });
+  }
+  return prisma.asset.findUnique({ where: { number: s.trim().toUpperCase() }, select: ASSET_SELECT });
 }
 
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+);base64,([\s\S]+)$/;

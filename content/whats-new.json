@@ -24,6 +24,15 @@
   "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
  },
  {
+  "key": "storage-booking-logo",
+  "shippedAt": "2026-12-19T00:50:00Z",
+  "area": "hub",
+  "link": "/storage/bookings",
+  "access": "staff",
+  "title": "Storage: a logo on every booking",
+  "summary": "A storage booking for one of our productions uses the show's logo. For anyone else's show, upload their logo on the booking (Logo box). It goes on the inventory PDFs for the booking and the container."
+ },
+ {
   "key": "assets-checks",
   "shippedAt": "2026-12-19T00:40:00Z",
   "area": "hub",

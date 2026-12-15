@@ -7265,6 +7265,12 @@ model StorageBooking {
 
   @@index([clientId])
   @@index([status])
+  // Its own logo (15 Dec 2026), for a client show that isn't one of our productions; a linked production's logo comes first
+  logoName      String?
+  logoMime      String?
+  logoKey       String?
+  logoData      String?
+  logoAt        DateTime?
 }
 
 // Storage, stage 4 (9 Dec 2026): the client's items, assetted. The code (SB-0001, or a Rentals unit's

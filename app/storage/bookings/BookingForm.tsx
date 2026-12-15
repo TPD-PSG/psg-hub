@@ -26,7 +26,7 @@ export type BookingRow = {
   depositClearedAt: string | null; depositClearedBy: string | null; depositWarnedAt: string | null; billTo: string;
   depositInvoice: { id: number; number: string | null; status: string; netAmount: number; vatAmount: number; paidAmount: number; paidAt: string | null; dueDate: string | null; voidedAt: string | null } | null;
   client: { id: number; name: string; billingEmail: string | null } | null; opportunity: { id: number; title: string } | null;
-  production: { id: number; name: string } | null; createdBy: { id: number; name: string } | null;
+  production: { id: number; name: string; logoUrl?: string | null } | null; logoAt?: string | null; logoName?: string | null; createdBy: { id: number; name: string } | null;
   spaces: { spaceId: number; weeklyRate: number; space: { id: number; code: string; kind: string; stackedOnId: number | null } }[];
 };
 

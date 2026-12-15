@@ -15,7 +15,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!space) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const links = await prisma.storageBookingSpace.findMany({
     where: { spaceId: id, booking: { status: { in: FIRM } } },
-    select: { weeklyRate: true, booking: { select: { id: true, number: true, status: true, startDate: true, minWeeks: true, noticeWeeks: true, depositWeeks: true, depositClearedAt: true, endDate: true, discountPct: true, client: { select: { id: true, name: true } }, contactName: true, production: { select: { id: true, name: true, logoUrl: true } } } } },
+    select: { weeklyRate: true, booking: { select: { id: true, number: true, status: true, startDate: true, minWeeks: true, noticeWeeks: true, depositWeeks: true, depositClearedAt: true, endDate: true, discountPct: true, client: { select: { id: true, name: true } }, contactName: true, logoAt: true, production: { select: { id: true, name: true, logoUrl: true } } } } },
     orderBy: { booking: { startDate: "asc" } },
   });
   const ids = links.map(l => l.booking.id);

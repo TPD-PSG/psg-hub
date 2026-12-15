@@ -14,7 +14,7 @@ import StorageTabs from "../../../StorageTabs";
 import { btn, btnMain, CondBadge, fileAsDataUrl, kindLabel, PhotoButtons, photosFor, type ItemRow, type MoveRow, type RequestRow, type SpaceOpt } from "../../../items/ui";
 
 export type ItemsData = {
-  booking: { id: number; number: string; status: string; client: { name: string } | null; contactName: string | null; contactEmail: string | null; production: { name: string; logoUrl?: string | null } | null; spaces: { space: SpaceOpt }[] };
+  booking: { id: number; number: string; status: string; client: { name: string } | null; contactName: string | null; contactEmail: string | null; production: { name: string; logoUrl?: string | null } | null; logoAt?: string | null; spaces: { space: SpaceOpt }[] };
   block: string | null; canEdit: boolean; canDelete?: boolean; items: ItemRow[]; moves: MoveRow[]; requests: RequestRow[];
 };
 

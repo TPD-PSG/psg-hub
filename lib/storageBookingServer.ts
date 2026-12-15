@@ -24,7 +24,8 @@ export const BOOKING_SELECT = {
   depositInvoice: { select: { id: true, number: true, status: true, netAmount: true, vatAmount: true, paidAmount: true, paidAt: true, dueDate: true, voidedAt: true } },
   client: { select: { id: true, name: true, billingEmail: true } },
   opportunity: { select: { id: true, title: true } },
-  production: { select: { id: true, name: true } },
+  production: { select: { id: true, name: true, logoUrl: true } },
+  logoAt: true, logoName: true, // own logo (15 Dec 2026)
   createdBy: { select: { id: true, name: true } },
   spaces: { select: { spaceId: true, weeklyRate: true, space: { select: { id: true, code: true, kind: true, stackedOnId: true } } }, orderBy: { space: { code: "asc" } } },
 } as const;

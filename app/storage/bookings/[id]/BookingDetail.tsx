@@ -15,6 +15,7 @@ import BookingForm, { card, inp, muted, Row, send, type BookingRow, type Options
 import { STATUS_TONE } from "../BookingsList";
 import StorageTabs from "../../StorageTabs";
 import BookingItems from "./BookingItems";
+import BookingLogo from "./BookingLogo";
 import { londonToday } from "@/lib/today";
 
 type ChargeRow = { id: number; kind: string; description: string; amount: number; month: string; label: string; invoiceId: number | null; number: string | null; state: ChargeState };
@@ -123,6 +124,8 @@ export default function BookingDetail({ initial, spaces, options }: { initial: {
               </div>
             )}
           </section>
+
+          <BookingLogo b={b} onChange={x => setB(p => ({ ...p, ...x }))} />
 
           {["confirmed", "live", "ending", "ended"].includes(b.status) && (
             <section className="rounded-lg border p-4 flex flex-col gap-1" style={card} aria-label="Deposit">

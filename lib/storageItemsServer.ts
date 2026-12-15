@@ -12,7 +12,7 @@ export const ITEM_SELECT = {
   conditionNote: true, highUnitOk: true, status: true, source: true, storedPieceId: true, rentalUnitId: true, notes: true,
   checkedInAt: true, space: { select: { id: true, code: true, kind: true, stackedOnId: true } },
   photos: { select: { id: true }, orderBy: { id: "asc" } },
-  booking: { select: { id: true, number: true, status: true, client: { select: { id: true, name: true } }, contactName: true, production: { select: { name: true, logoUrl: true } } } },
+  booking: { select: { id: true, number: true, status: true, client: { select: { id: true, name: true } }, contactName: true, logoAt: true, production: { select: { name: true, logoUrl: true } } } },
 } as const;
 
 export const MOVE_SELECT = {
@@ -28,7 +28,7 @@ export const REQUEST_SELECT = {
 
 const BOOKING_FOR_ITEMS = {
   id: true, number: true, status: true, startDate: true, endDate: true, depositWeeks: true, depositClearedAt: true, clientId: true,
-  contactName: true, contactEmail: true, client: { select: { name: true, billingEmail: true } }, production: { select: { name: true, logoUrl: true } },
+  contactName: true, contactEmail: true, client: { select: { name: true, billingEmail: true } }, logoAt: true, production: { select: { name: true, logoUrl: true } },
   spaces: { select: { space: { select: { id: true, code: true, kind: true, stackedOnId: true } } }, orderBy: { space: { code: "asc" } } },
 } as const;
 

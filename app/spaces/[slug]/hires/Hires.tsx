@@ -4,6 +4,7 @@
 // its kit from going out to coming back), goes out and comes back. While editing, each line shows
 // what's free over the hire's dates, counting every other confirmed hire. An event quote is a hire
 // split into sections (3 Dec 2026), each with its own kit, charges, dates if it needs them, and margin.
+import SearchSelect from "@/components/SearchSelect";
 import VenuePicker from "@/components/VenuePicker";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -397,8 +398,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2"><label style={lbl} htmlFor="h-title">{form.kind === "crew" ? "Name of the job" : "Name of the hire"}</label><input id="h-title" style={input} required maxLength={160} {...set("title")} placeholder={form.kind === "crew" ? "e.g. Wembley crew load in" : form.sections.length ? "e.g. Awards dinner, Birmingham ICC" : "e.g. Lighting for the Lowry gala"} /></div>
               <div><label style={lbl} htmlFor="h-clientco">Client company <span className="font-normal">(their client logins see this hire)</span></label>
-                <select id="h-clientco" style={input} value={form.clientId} onChange={e => { const c = (data.clients ?? []).find(x => String(x.id) === e.target.value); setForm({ ...form, clientId: e.target.value, clientName: c ? c.name : form.clientName, clientEmail: c?.billingEmail && !form.clientEmail ? c.billingEmail : form.clientEmail, clientAddress: c ? clientAddressText(c) || form.clientAddress : form.clientAddress }); }}>
-                  <option value="">Not one of our clients yet</option>{(data.clients ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+                <SearchSelect id="h-clientco" style={input} value={form.clientId} placeholder="Type a client's name" noneLabel="Not one of our clients yet" options={(data.clients ?? []).map(c => ({ value: String(c.id), label: c.name }))} onChange={v => { const c = (data.clients ?? []).find(x => String(x.id) === v); setForm({ ...form, clientId: v, clientName: c ? c.name : form.clientName, clientEmail: c?.billingEmail && !form.clientEmail ? c.billingEmail : form.clientEmail, clientAddress: c ? clientAddressText(c) || form.clientAddress : form.clientAddress }); }} /></div>
               {/* Crew job fees before the job (12 Dec 2026): from the client's credit terms, or set for this job */}
               {form.kind === "crew" && (() => { const c = (data.clients ?? []).find(x => String(x.id) === form.clientId); const theirs = c ? (c.creditTerms === "account" ? "on account: invoice after the job" : "pay before the job") : "not one of our clients yet: pay before the job";
                 return <div><label style={lbl} htmlFor="h-fees">When the fees are invoiced</label>
@@ -415,7 +415,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               <div><label style={lbl} htmlFor="h-back">Comes back</label><input id="h-back" type="date" style={input} required min={form.outDate} {...set("returnDate")} /></div>
               </>)}
               {form.kind === "crew" && <div className="sm:col-span-2 flex flex-col gap-1.5"><label style={lbl} htmlFor="h-to">Venue / site <span className="font-normal">(on the quote)</span></label>
-                {!!venues?.length && <VenuePicker ariaLabel="Pick a venue from Venues" style={input} venues={venues} value={null} placeholder="Pick from Venues: type a name or town" onPick={async v => {
+                {venues?.length !== 0 && <VenuePicker ariaLabel="Pick a venue from Venues" style={input} venues={venues ?? []} value={null} placeholder={venues ? "Pick from Venues: type a name or town" : "Loading venues…"} onPick={async v => {
                   if (!v) return;
                   // The full record has the drop-off (loading) address, used when there's no address on file
                   const full: VenueAddr | null = await fetch(`/api/venues/${v.id}`).then(r => (r.ok ? r.json() : null)).catch(() => null);

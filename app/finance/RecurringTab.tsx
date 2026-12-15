@@ -1,6 +1,7 @@
 "use client";
 // Repeating invoices (13 Dec 2026, Toby): e.g. monthly storage. On each date the Hub makes the draft in
 // Sales and tells Finance, who check, number and send it.
+import SearchSelect from "@/components/SearchSelect";
 import { useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
@@ -76,9 +77,7 @@ export default function RecurringTab() {
       {form && (
         <section className="rounded-lg border p-4 space-y-3" style={card} aria-label={form.id ? "Change the repeating invoice" : "New repeating invoice"}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-xs" style={muted}>Client<select className={inp} style={inpStyle} value={form.clientId} onChange={e => setForm({ ...form, clientId: e.target.value })}>
-              <option value="">Pick a client…</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select></label>
+            <label className="text-xs" style={muted}>Client<SearchSelect className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} value={String(form.clientId ?? "")} placeholder="Type a client's name" options={clients.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setForm({ ...form, clientId: v })} /></label>
             <label className="text-xs" style={muted}>Description<input className={inp} style={inpStyle} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="e.g. Storage, Unit 2 bay 4" /></label>
             <label className="text-xs" style={muted}>How often<select className={inp} style={inpStyle} value={form.every} onChange={e => setForm({ ...form, every: e.target.value as Every })}>
               {(Object.keys(EVERY) as Every[]).map(k => <option key={k} value={k}>{EVERY[k]}</option>)}

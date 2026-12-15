@@ -2,6 +2,7 @@
 
 // Quotes in a company space: its quotes with status, price and margin, and "+ New quote", which
 // starts a quote for this company (optionally from a template) and opens it here.
+import SearchSelect from "@/components/SearchSelect";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -78,7 +79,7 @@ export default function SpaceQuotes({ space, canQuote, quotes, templates, client
                 <div><label htmlFor="nq-title" style={lbl}>What&apos;s it for?</label>
                   <input id="nq-title" required style={input} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. Panto palace flats and portal" /></div>
                 <div><label htmlFor="nq-client" style={lbl}>Client</label>
-                  <select id="nq-client" style={input} value={form.clientId} onChange={e => setForm({ ...form, clientId: e.target.value })}><option value="">Pick later</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+                  <SearchSelect id="nq-client" style={input} value={String(form.clientId ?? "")} placeholder="Type a client, or pick later" noneLabel="Pick later" options={clients.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setForm({ ...form, clientId: v })} /></div>
                 <div><label htmlFor="nq-job" style={lbl}>For build</label>
                   <select id="nq-job" style={input} value={form.jobId} onChange={e => setForm({ ...form, jobId: e.target.value })}><option value="">Not yet a build</option>{jobs.map(j => <option key={j.id} value={j.id}>{j.name}</option>)}</select></div>
                 <div><label htmlFor="nq-tpl" style={lbl}>Start from</label>

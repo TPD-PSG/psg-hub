@@ -7,6 +7,7 @@
 // status, PDF for the client, and "Save as template". Workshop feedback (27 Nov 2026): an
 // "Add a line" bar that clears after each line, stock and last-paid-price lookup, units that
 // follow the section, insert a line anywhere, section subtotals, a running total, and Preview.
+import SearchSelect from "@/components/SearchSelect";
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -327,9 +328,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
         <div className="md:col-span-3"><label htmlFor="q-title" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Title (on the PDF)</label>
           <input id="q-title" className={inp} style={inpStyle} value={head.title} onChange={e => setH({ title: e.target.value })} /></div>
         <div><label htmlFor="q-client" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Client</label>
-          <select id="q-client" className={inp} style={inpStyle} value={head.clientId} onChange={e => setH({ clientId: e.target.value })}>
-            <option value="">— None —</option>{clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <SearchSelect id="q-client" className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} value={String(head.clientId ?? "")} placeholder="Type a client's name" noneLabel="None" options={clients.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setH({ clientId: v })} />
           <CreditWarning clientId={head.clientId} className="mt-1" /></div>
         <div><label htmlFor="q-deal" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>BD deal</label>
           <select id="q-deal" className={inp} style={inpStyle} value={head.opportunityId} onChange={e => setH({ opportunityId: e.target.value })}>

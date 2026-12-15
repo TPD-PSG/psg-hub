@@ -1,6 +1,7 @@
 "use client";
 // A production's settings (2 Dec 2026): the same fields when a production is added (New Production)
 // and when it's edited (Edit on the production), so nothing has to be filled in twice.
+import SearchSelect from "@/components/SearchSelect";
 import VenuePicker from "@/components/VenuePicker";
 import { useEffect, useState } from "react";
 import { F, inp, inpStyle, STATUS_OPTS, ANN_OPTS, ANN_LABELS, type VenueRef } from "./[id]/shared";
@@ -76,10 +77,7 @@ export function ProductionFields({ form, set, lists, logo, requireEntity = false
         </select>
       </F>
       <F label="Client (from BD)">
-        <select className={inp} style={inpStyle} value={form.bdClientId} onChange={e => set({ bdClientId: e.target.value })}>
-          <option value="">— none —</option>
-          {clients.map(c => <option key={c.id} value={c.id}>{c.name} · {c.type}</option>)}
-        </select>
+        <SearchSelect className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} value={String(form.bdClientId ?? "")} placeholder="Type a client's name" noneLabel="None" options={clients.map(c => ({ value: String(c.id), label: c.name, hint: c.type }))} onChange={v => set({ bdClientId: v })} />
       </F>
       <F label="Venue (from database)">
         <VenuePicker venues={venues} value={form.venueId} onPick={v => set({ venueId: v ? String(v.id) : "" })} className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} noneLabel="None: use the freetext below" />

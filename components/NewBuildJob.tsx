@@ -2,6 +2,7 @@
 
 // "+ New build job" on a company space's home: name, client, the show it's for, build dates and
 // how it leaves. Creates the job in this company at the Quote stage and opens it.
+import SearchSelect from "@/components/SearchSelect";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { alertDialog } from "@/components/Dialogs";
@@ -51,9 +52,7 @@ export default function NewBuildJob({ slug }: { slug: string }) {
               <input id="nbj-title" required autoFocus style={input} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="e.g. Panto palace flats and portal" /></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><label htmlFor="nbj-client" style={lbl}>Client</label>
-                <select id="nbj-client" style={input} value={f.clientId} onChange={e => setF({ ...f, clientId: e.target.value })}>
-                  <option value="">{lists ? "Not set" : "Loading…"}</option>{lists?.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select></div>
+                <SearchSelect id="nbj-client" style={input} value={String(f.clientId ?? "")} placeholder={lists ? "Type a client's name" : "Loading…"} noneLabel="Not set" options={(lists?.clients ?? []).map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setF({ ...f, clientId: v })} /></div>
               <div><label htmlFor="nbj-show" style={lbl}>For production</label>
                 <select id="nbj-show" style={input} value={f.forProductionId} onChange={e => setF({ ...f, forProductionId: e.target.value })}>
                   <option value="">{lists ? "Not on the Hub / none" : "Loading…"}</option>{lists?.productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}

@@ -1,5 +1,13 @@
 [
  {
+  "key": "client-type-ahead",
+  "shippedAt": "2026-12-19T01:24:00.000Z",
+  "area": "hub",
+  "link": "/spaces/psg-rentals-crewing/hires",
+  "title": "Type to find a client",
+  "summary": "Picking a client on hire and crew quotes, BD quotes and deals, workshop quotes, build jobs, jobs, productions, storage bookings and repeating invoices is now a box you type into: start typing the name and pick from the matches."
+ },
+ {
   "key": "recruitment-tick",
   "shippedAt": "2026-12-19T01:23:00.000Z",
   "area": "hub",

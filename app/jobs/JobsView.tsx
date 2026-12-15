@@ -2,6 +2,7 @@
 
 // All jobs: type, company, client, days logged and, for those who may see money, price, actual
 // cost and margin. Directors, BD and finance can open a job by hand.
+import SearchSelect from "@/components/SearchSelect";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -61,7 +62,7 @@ export default function JobsView({ initial, entities, clients }: { initial: { se
           <div><label htmlFor="nj-entity" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Company</label>
             <select id="nj-entity" className={inp} style={inpStyle} value={form.entityId} onChange={e => setForm({ ...form, entityId: e.target.value })}><option value="">—</option>{entities.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
           <div><label htmlFor="nj-client" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Client</label>
-            <select id="nj-client" className={inp} style={inpStyle} value={form.clientId} onChange={e => setForm({ ...form, clientId: e.target.value })}><option value="">—</option>{clients.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+            <SearchSelect id="nj-client" className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} value={String(form.clientId ?? "")} placeholder="Type a client's name" noneLabel="None" options={clients.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setForm({ ...form, clientId: v })} /></div>
           <div><label htmlFor="nj-price" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Agreed price (£, if no quote)</label>
             <input id="nj-price" type="number" min={0} className={inp} style={inpStyle} value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} /></div>
           <div className="flex gap-2 items-end md:col-span-2">

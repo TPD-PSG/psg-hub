@@ -3,6 +3,7 @@
 // Storage, stage 2 (9 Dec 2026): a new storage booking, or changing one while it's a pencil or a quote.
 // Client (or a won deal), the space(s), dates and charges; the summary on the right works out the
 // weekly fee, the minimum term, the deposit and when it must clear, as the quote will show them.
+import SearchSelect from "@/components/SearchSelect";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { alertDialog } from "@/components/Dialogs";
@@ -150,10 +151,7 @@ export default function BookingForm({ options, spaces, booking, presetSpace, pre
         </label>
         {f.billTo !== "client" && <p className="text-xs m-0" style={muted}>{f.billTo === "tws" ? "No deposit. Each month's run recharges TWS at the internal rate (Storage › Rates), not an invoice." : "No deposit and no charge: it shows as our own use."}</p>}
         <label className={lbl} style={muted}>Client
-          <select value={f.clientId} onChange={e => setF(p => ({ ...p, clientId: e.target.value, opportunityId: "" }))} style={inp}>
-            <option value="">Not on the client list</option>
-            {options.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <SearchSelect value={String(f.clientId ?? "")} style={inp} placeholder="Type a client's name" noneLabel="Not on the client list" options={options.clients.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setF(p => ({ ...p, clientId: v, opportunityId: "" }))} />
         </label>
         <label className={lbl} style={muted}>From a won deal (optional)
           <select value={f.opportunityId} onChange={e => { const d = options.deals.find(x => String(x.id) === e.target.value); setF(p => ({ ...p, opportunityId: e.target.value, clientId: d?.clientId ? String(d.clientId) : p.clientId })); }} style={inp}>

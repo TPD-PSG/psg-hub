@@ -1,4 +1,5 @@
 // Add / edit opportunity form modal.
+import SearchSelect from "@/components/SearchSelect";
 import { STAGES, LEAD_SOURCES } from "@/lib/bdPipeline";
 import { OPP_TYPES, BLANK_OPP, inp, inpStyle, type Client, type EntityOption, type Opportunity, type UserOption } from "./bdTypes";
 
@@ -51,10 +52,7 @@ export default function OpportunityModal({ editOpp, oppForm, setOppForm, setShow
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: "var(--psg-muted)" }}>Client</label>
-              <select className={inp} style={inpStyle} value={oppForm.clientId} onChange={e => setOppForm(f => ({ ...f, clientId: e.target.value }))}>
-                <option value="">— None —</option>
-                {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <SearchSelect className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} value={String(oppForm.clientId ?? "")} placeholder="Type a client's name" noneLabel="None" options={clients.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setOppForm(f => ({ ...f, clientId: v }))} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

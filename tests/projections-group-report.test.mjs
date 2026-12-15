@@ -22,6 +22,10 @@ export default () => run("projections-group-report", async ({ db, users, login, 
     const buf = Buffer.from(await r.arrayBuffer());
     writeFileSync("/private/tmp/claude-501/s/066538844325/scratchpad/group-report.pdf", buf);
     ok(r.status === 200 && r.headers.get("content-type") === "application/pdf" && buf.subarray(0, 4).toString() === "%PDF", "the group report comes as a PDF");
+    const gj = await (await a(`/api/finance/projections/group?yearEnd=${YE}`)).json();
+    const tot = x => Math.round((x ?? []).reduce((t, n) => t + n, 0));
+    ok(tot(gj.moneyIn) === 104000 && tot(gj.moneyOut) > 0, `the group's money in and out add up each company's (sales in; their VAT out)`);
+    ok(gj.companies?.every(c => tot(c.moneyIn) === 52000), "each company's money in is kept too");
     ok(/Group report 2031-03-31\.pdf/.test(r.headers.get("content-disposition") ?? ""), "it's named for the year");
     await db.user.update({ where: { id: member.id }, data: { permissions: JSON.stringify({ modules: ["finance"], allProductions: false }) } });
     const m = await login(member.email);

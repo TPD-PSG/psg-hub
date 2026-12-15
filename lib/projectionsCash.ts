@@ -226,18 +226,21 @@ export function groupGrid(companies: { entityId: number; name: string; grid: Gri
   const rows = companies.map(c => {
     const at = new Map(c.grid.dates.map((d, i) => [d, i]));
     let lastClose = c.grid.opening[0] ?? 0;
-    const net: number[] = [], closing: number[] = [];
+    const net: number[] = [], closing: number[] = [], moneyIn: number[] = [], moneyOut: number[] = [];
     for (const d of dates) {
       const i = at.get(d);
-      if (i == null) { net.push(0); closing.push(lastClose); continue; }
-      net.push(c.grid.net[i]); lastClose = c.grid.closing[i]; closing.push(lastClose);
+      if (i == null) { net.push(0); moneyIn.push(0); moneyOut.push(0); closing.push(lastClose); continue; }
+      net.push(c.grid.net[i]); moneyIn.push(c.grid.moneyIn[i] ?? 0); moneyOut.push(c.grid.moneyOut[i] ?? 0); lastClose = c.grid.closing[i]; closing.push(lastClose);
     }
-    return { entityId: c.entityId, name: c.name, net, closing, opening: c.grid.opening[0] ?? 0, lowest: c.grid.lowest, yearEnd: c.grid.yearEnd };
+    return { entityId: c.entityId, name: c.name, net, closing, moneyIn, moneyOut, opening: c.grid.opening[0] ?? 0, lowest: c.grid.lowest, yearEnd: c.grid.yearEnd };
   });
   const net = dates.map((_, i) => p2(rows.reduce((t, r) => t + r.net[i], 0)));
   const closing = dates.map((_, i) => p2(rows.reduce((t, r) => t + r.closing[i], 0)));
+  // 15 Dec 2026: money in and out for the group, each company's real cash added up
+  const moneyIn = dates.map((_, i) => p2(rows.reduce((t, r) => t + r.moneyIn[i], 0)));
+  const moneyOut = dates.map((_, i) => p2(rows.reduce((t, r) => t + r.moneyOut[i], 0)));
   let lowest = { week: 0, amount: Infinity };
   closing.forEach((c, i) => { if (c < lowest.amount) lowest = { week: i, amount: c }; });
   if (!dates.length) lowest = { week: 0, amount: 0 };
-  return { dates, companies: rows, net, closing, lowest, opening: p2(rows.reduce((t, r) => t + r.opening, 0)) };
+  return { dates, companies: rows, net, closing, moneyIn, moneyOut, lowest, opening: p2(rows.reduce((t, r) => t + r.opening, 0)) };
 }

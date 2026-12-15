@@ -39,7 +39,7 @@ export async function groupYear(ye: string) {
   }
   const g = groupGrid(used);
   return {
-    yearEnd: ye, dates: g.dates, net: g.net, closing: g.closing, lowest: g.lowest, opening: g.opening,
+    yearEnd: ye, dates: g.dates, net: g.net, moneyIn: g.moneyIn, moneyOut: g.moneyOut, closing: g.closing, lowest: g.lowest, opening: g.opening,
     companies: g.companies.map(c => { const u = used.find(x => x.entityId === c.entityId)!; return { ...c, label: u.label, versionId: u.versionId }; }),
     pl: groupPL(accounts), bs: groupBS(accounts), summary: groupSummary(accounts),
     inter: interPairs(inter, new Map(companies.map(c => [c.id, c.label]))), relief: groupRelief(accounts),

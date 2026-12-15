@@ -2,6 +2,8 @@
 // for the individual companies"): the whole group's year as one PDF, any time (the review pack only comes once
 // a quarter is over). Each company's headline figures, cash by month for each company and the group, the
 // group's P&L by Sage code, its balance sheet and the weekly cash by company (13 weeks a page). No pay.
+// 15 Dec 2026 (Toby): money in and out over the year for the group and each company. It's each company's real
+// cash added up, so money paid between the group's companies is in both (out of one, into the other).
 import { projectionBrand } from "@/lib/projectionsBrand";
 import { buildProjectionPdf, type PdfRow, type PdfTable } from "@/lib/projectionsPdf";
 import { groupYear } from "@/lib/projectionsGroup";
@@ -18,24 +20,34 @@ export async function groupReportPdf(ye: string, today = londonToday()) {
   if (!g.companies.length) return { error: "No company has a projection for this year yet" };
   const tables: PdfTable[] = [];
 
+  const weeks = weeksInYear(g.dates, ye);
+  const monthOf = new Map(weeks.map(i => [i, monthOfWeek(g.dates[i], ye)]));
+  const addUp = (a: number[]) => { const m = Array(12).fill(0); for (const i of weeks) m[monthOf.get(i)!] += a[i] ?? 0; return m.map(p2); };
+  const inM = addUp(g.moneyIn), outM = addUp(g.moneyOut), yearIn = sum(inM), yearOut = sum(outM);
+  const byCo = new Map(g.companies.map(c => [c.entityId, { in: sum(addUp(c.moneyIn)), out: sum(addUp(c.moneyOut)) }]));
+
   // each company
   const sales = g.pl.sections.find(s => s.key === "sales");
-  tables.push({ title: "Each company", note: "Each company's main version for the year.", head: ["Company", "Version", "Sales", "Profit before tax", "Profit after tax", "Cash at the year end", "Net assets at the year end"], widths: [62, 26, 28, 30, 30, 32, 36], rows: [
-    ...g.summary.map(s => ({ cells: [s.name, s.label, s.sales, s.net, s.afterTax, s.cashEnd, s.netAssetsEnd] })),
-    { cells: ["Whole group", "", sales?.total ?? 0, g.pl.netTotal, g.pl.afterTax ?? g.pl.netTotal, g.bs.cash.end, g.bs.net.end], bold: true, rule: true },
+  tables.push({ title: "Each company", note: "Each company's main version for the year.", head: ["Company", "Version", "Money in", "Money out", "Sales", "Profit before tax", "Profit after tax", "Cash at the year end", "Net assets at the year end"], widths: [50, 20, 26, 26, 24, 26, 26, 28, 32], rows: [
+    ...g.summary.map(s => ({ cells: [s.name, s.label, byCo.get(s.entityId)?.in ?? 0, byCo.get(s.entityId)?.out ?? 0, s.sales, s.net, s.afterTax, s.cashEnd, s.netAssetsEnd] })),
+    { cells: ["Whole group", "", yearIn, yearOut, sales?.total ?? 0, g.pl.netTotal, g.pl.afterTax ?? g.pl.netTotal, g.bs.cash.end, g.bs.net.end], bold: true, rule: true },
   ] });
 
   // cash by month: each company's cash at the end of each month, then the group's
-  const weeks = weeksInYear(g.dates, ye);
-  const monthOf = new Map(weeks.map(i => [i, monthOfWeek(g.dates[i], ye)]));
   const lastOf = (a: number[]) => { const m: (number | null)[] = Array(12).fill(null); for (const i of weeks) m[monthOf.get(i)!] = a[i] ?? null; return m; };
-  const addUp = (a: number[]) => { const m = Array(12).fill(0); for (const i of weeks) m[monthOf.get(i)!] += a[i] ?? 0; return m.map(p2); };
   const net = addUp(g.net);
-  tables.push({ title: "Cash by month", note: "Cash at the end of each month (weeks go in the month their Friday is in)", head: ["", ...MONTH_NAMES, "Year"], widths: [46, ...Array(13).fill(15)], rows: [
+  tables.push({ title: "Cash by month", note: "Weeks go in the month their Friday is in; with VAT. Money paid between the group's companies is counted out of one and into the other", head: ["", ...MONTH_NAMES, "Year"], widths: [46, ...Array(13).fill(15)], rows: [
+    { cells: ["The whole group"], heading: true },
+    { cells: ["Money in", ...inM, yearIn] },
+    { cells: ["Money out", ...outM, yearOut] },
+    { cells: ["Net cash flow", ...net, sum(net)], bold: true, rule: true },
+    { cells: ["Money in by company"], heading: true },
+    ...g.companies.map(c => { const m = addUp(c.moneyIn); return { cells: [c.name, ...m, sum(m)] }; }),
+    { cells: ["Money out by company"], heading: true },
+    ...g.companies.map(c => { const m = addUp(c.moneyOut); return { cells: [c.name, ...m, sum(m)] }; }),
     { cells: ["Cash at the end of the month"], heading: true },
     ...g.companies.map(c => ({ cells: [c.name, ...lastOf(c.closing), null] })),
     { cells: ["Whole group", ...lastOf(g.closing), null], bold: true, rule: true },
-    { cells: ["Group net cash flow", ...net, sum(net)], bold: true },
   ] });
 
   // the group's P&L by Sage code
@@ -77,11 +89,14 @@ export async function groupReportPdf(ye: string, today = londonToday()) {
     const r: PdfRow[] = [];
     for (const c of g.companies) {
       r.push({ cells: [`${c.name} · ${c.label}`], heading: true });
-      r.push({ cells: ["Net cash flow", ...pick(c.net)] });
+      r.push({ cells: ["Money in", ...pick(c.moneyIn)] });
+      r.push({ cells: ["Money out", ...pick(c.moneyOut)] });
       r.push({ cells: ["Cash at the end of the week", ...pick(c.closing)], bold: true });
     }
     r.push({ cells: ["Whole group"], heading: true });
-    r.push({ cells: ["Net cash flow", ...pick(g.net)], bold: true, rule: true });
+    r.push({ cells: ["Money in", ...pick(g.moneyIn)], rule: true });
+    r.push({ cells: ["Money out", ...pick(g.moneyOut)] });
+    r.push({ cells: ["Net cash flow", ...pick(g.net)], bold: true });
     r.push({ cells: ["Cash at the end of the week", ...pick(g.closing)], bold: true });
     const head = wk.map(i => new Date(`${g.dates[i]}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }));
     tables.push({ title: `Weekly cash: weeks ${from + 1}–${from + wk.length}`, note: "Week commencing; each company's real cash, with VAT", head: ["", ...head, ...Array(13 - wk.length).fill("")], widths: [58, ...Array(13).fill(16.5)], rows: r });
@@ -95,6 +110,8 @@ export async function groupReportPdf(ye: string, today = londonToday()) {
     summary: [
       ["Companies", g.companies.map(c => `${c.name} ${c.label}`).join(", ")],
       ["Cash at the start", money(g.opening)],
+      ["Money in over the year", money(yearIn)],
+      ["Money out over the year", money(yearOut)],
       ["Lowest point", `${money(low.amount)} (w/c ${day(g.dates[low.week] ?? ye)})`],
       ["Cash at the end", money(g.closing.at(-1) ?? g.opening)],
       ["Group profit before tax", money(g.pl.netTotal)],

@@ -1,0 +1,29 @@
+// Assets (15 Dec 2026): one asset, by id or number (what its label holds), with its history.
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { assetViewer, findAsset, forViewer, inputError, updateAsset } from "@/lib/assetsServer";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const v = await assetViewer();
+  if ("error" in v) return v.error;
+  const a = await findAsset((await params).id);
+  if (!a) return NextResponse.json({ error: "No asset with that number" }, { status: 404 });
+  const events = await prisma.assetEvent.findMany({ where: { assetId: a.id }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 200 });
+  return NextResponse.json({ asset: forViewer(a, v), events, seeValue: v.seeValue });
+}
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const v = await assetViewer();
+  if ("error" in v) return v.error;
+  const found = await findAsset((await params).id);
+  if (!found) return NextResponse.json({ error: "No asset with that number" }, { status: 404 });
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  // Book value comes from Sage, not a form
+  delete body.bookValue; delete body.bookValueAt;
+  try {
+    const a = await updateAsset(found.id, body, v);
+    return NextResponse.json({ asset: a && forViewer(a, v) });
+  } catch (e) { return inputError(e); }
+}

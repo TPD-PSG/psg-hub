@@ -947,6 +947,7 @@ model Opportunity {
 
 // A company in the group (deals, productions and revenue targets belong to one). Admins manage them.
 model Entity {
+  assets              Asset[]              @relation("AssetOwner") // Assets register (15 Dec 2026)
   storageTwsRequests StorageTwsRequest[]
   crewPlans           CrewPlan[] // Replacing TeamTrack, stage 2a: crew bookings
   id                  Int                  @id @default(autoincrement())
@@ -2461,6 +2462,7 @@ model HelpTicket {
 }
 
 model Supplier {
+  assets           Asset[] // bought from them (Assets, 15 Dec 2026)
   rentalRepairs    RentalRepair[]
   ratings          SupplierRating[] // rated in a show's close-down (14 Dec 2026)
   id               Int                  @id @default(autoincrement())
@@ -9026,4 +9028,73 @@ model PostcodeGeo {
   lng       Float?
   found     Boolean  @default(true) // false: postcodes.io didn't know it (not asked again for 30 days)
   updatedAt DateTime @updatedAt
+}
+
+// ── Assets (build plan, 15 Dec 2026) ─────────────────────────────────────────────────────────────
+// Company kit that isn't for hire (IT, workshop machines, power tools, office kit, PPE, vehicles) for
+// PSG and The Workshop Stoke. Kept apart from Kit and stock, so none of it is in availability, quotes
+// or on the website; its number sits on the same QR label as kit (/k/<number>). The Hub holds the
+// physical record; Sage holds the value (bookValue is read back, shown to Finance and directors only).
+model Asset {
+  id               Int         @id @default(autoincrement())
+  number           String      @unique // A-0001: on its label; never the same as a kit barcode
+  entityId         Int
+  entity           Entity      @relation("AssetOwner", fields: [entityId], references: [id], onDelete: Restrict)
+  type             String // it | machine | power_tool | office | ppe | vehicle | other
+  name             String
+  make             String?
+  model            String?
+  serial           String?
+  supplierId       Int?
+  supplier         Supplier?   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierName     String? // as typed, when the supplier isn't on the register
+  boughtAt         DateTime?
+  cost             Float? // what it cost, ex VAT
+  warrantyEnd      DateTime?
+  sageRef          String? // the Sage fixed-asset reference
+  bookValue        Float? // read from Sage
+  bookValueAt      DateTime?
+  replacementValue Float? // for the insurance list
+  location         String? // where it lives, as text
+  status           String      @default("in_use") // in_use | spare | repair | lost | disposed
+  nightRunRef      String? // vehicles: their record in Night Run
+  notes            String?
+  createdById      Int?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  files            AssetFile[]
+  events           AssetEvent[]
+
+  @@index([entityId, status])
+  @@index([type])
+}
+
+// A photo, receipt or other paper on an asset
+model AssetFile {
+  id          Int      @id @default(autoincrement())
+  assetId     Int
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  kind        String   @default("photo") // photo | receipt | other
+  name        String
+  mime        String
+  fileKey     String?
+  data        String   @default("") // base64 when there's no object storage
+  createdById Int?
+  createdAt   DateTime @default(now())
+
+  @@index([assetId])
+}
+
+// Its history: every add, change, move, issue, check and repair, dated
+model AssetEvent {
+  id       Int      @id @default(autoincrement())
+  assetId  Int
+  asset    Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  at       DateTime @default(now())
+  kind     String // added | edited | moved | status | file | imported (later stages add more)
+  text     String
+  userId   Int?
+  userName String?
+
+  @@index([assetId, at])
 }

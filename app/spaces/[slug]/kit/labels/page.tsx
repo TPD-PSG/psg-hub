@@ -16,6 +16,7 @@ import { kitLabelUrl } from "@/lib/rentals";
 import { prisma } from "@/lib/prisma";
 import { rentalsData } from "../../rentalsPage";
 import PrintButton from "../../labels/PrintButton";
+import { KitTag as SharedKitTag } from "@/components/KitTag";
 import { muted, pageHeader } from "@/lib/twsUi";
 
 export const metadata = { title: "Kit labels" };
@@ -27,18 +28,7 @@ const INK = "#000C3B";
 type L = { id: number; barcode: string; serial: string | null; name: string; qr: string | null };
 
 function KitTag({ l }: { l: L }) {
-  return (
-    <div className="kit-lbl" style={{ width: "50mm", height: "25mm", boxSizing: "border-box", padding: "1.5mm", display: "flex", gap: "1.5mm", alignItems: "center", background: "#fff", color: INK, fontFamily: "Arial, Helvetica, sans-serif", border: "0.3mm solid #ccc", overflow: "hidden" }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a QR code drawn on the server */}
-      {l.qr && <img src={l.qr} alt={`QR code for ${l.barcode}`} style={{ width: "22mm", height: "22mm", flexShrink: 0 }} />}
-      <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "0.6mm", alignSelf: "stretch", justifyContent: "space-between" }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- the PSG logo */}
-        <img src="/psg-logo.png" alt="Production Solutions Group" style={{ height: "6.5mm", width: "auto", alignSelf: "flex-start" }} />
-        <strong style={{ fontSize: "2.6mm", lineHeight: 1.1, overflowWrap: "anywhere", maxHeight: "8.6mm", overflow: "hidden" }}>{l.name}</strong>
-        <span style={{ fontSize: "2.9mm", fontWeight: 800, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{l.barcode}</span>
-      </div>
-    </div>
-  );
+  return <SharedKitTag qr={l.qr} code={l.barcode} name={l.name} />;
 }
 
 function CableWrap({ l }: { l: L }) {

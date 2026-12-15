@@ -1,6 +1,7 @@
 // Finance › Production Management (12 Dec 2026, Toby): each show's PM fee stages and retainer months still
 // to invoice. GET: the list (Finance). POST (Finance editors): { action: "stages", productionId, stageIds? }
-// makes the stages' draft invoices; { action: "retainer", productionId, month } makes a month's;
+// makes the stages' draft invoices; { action: "retainer", productionId, month } makes a month's (month
+// "all": every month still to bill, on one invoice);
 // { action: "week", productionId, weekStart, charge } charges or skips one week. lib/pmBilling.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     return NextResponse.json(r, { status: "error" in r ? 400 : 200 });
   }
   if (b.action === "retainer") {
-    const r = await makeRetainerInvoice(productionId, String(b.month ?? ""), who.userId);
+    const r = await makeRetainerInvoice(productionId, Array.isArray(b.month) ? b.month.map(String) : String(b.month ?? ""), who.userId);
     return NextResponse.json(r, { status: "error" in r ? 400 : 200 });
   }
   if (b.action === "week") {

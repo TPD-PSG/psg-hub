@@ -129,6 +129,32 @@ export function stagePreset(kind: "one" | "three", total: number): { label: stri
 export const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 export const weekName = (w: string) => new Date(`${w}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
+// Retainer invoice lines like Finance's own (INV2944, 15 Dec 2026): "W/C 29th Sept - Nottingham Theatre Royal"
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "June", "July", "Aug", "Sept", "Oct", "Nov", "Dec"];
+export function wcName(w: string): string {
+  const d = Number(w.slice(8, 10)), m = Number(w.slice(5, 7)) - 1;
+  const th = d % 100 >= 11 && d % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][d % 10] ?? "th";
+  return `${d}${th} ${MON[m]}`;
+}
+/** Where the show plays in a week: the tour date with a performance in it (or the week it's in), else its own venue. */
+export function weekVenue(weekStart: string, stops: { performanceStart: Date | string | null; performanceEnd: Date | string | null; venue?: string | null }[], own: string | null): string | null {
+  const end = ymd(new Date(atNoon(weekStart).getTime() + 6 * DAY));
+  for (const st of stops) {
+    const a = st.performanceStart ? ymd(new Date(st.performanceStart)) : null, b = st.performanceEnd ? ymd(new Date(st.performanceEnd)) : a;
+    if (a && b && a <= end && b >= weekStart && st.venue) return st.venue;
+  }
+  return own;
+}
+export const retainerLine = (weekStart: string, venue: string | null, performances: number) =>
+  `Production Management Retainer\nW/C ${wcName(weekStart)}${venue ? ` - ${venue}` : ""}${performances ? "" : " (no performances)"}`;
+/** "December 2026", or "September to November 2025" for several months. */
+export function monthsName(months: string[]): string {
+  const ms = [...months].sort();
+  if (ms.length <= 1) return ms[0] ? monthName(ms[0]) : "";
+  const a = monthName(ms[0]), b = monthName(ms[ms.length - 1]);
+  return a.slice(-4) === b.slice(-4) ? `${a.slice(0, -5)} to ${b}` : `${a} to ${b}`;
+}
+
 // ── Reading the PM contract (12 Dec 2026) ──
 // What the AI gives back, and how it becomes the fee editor's stages for Finance to check.
 export type ContractStage = { label: string; amount: number | null; percent: number | null; milestone: string | null; offsetDays: number | null; date: string | null; trigger: string | null };

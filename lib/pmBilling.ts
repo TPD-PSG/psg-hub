@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { saveLines } from "@/lib/salesInvoices";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { londonToday } from "@/lib/today";
-import { milestoneLabel, monthName, playingDays, retainerMonths, retainerWeeks, stageDue, weekName, type RunInfo } from "@/lib/pmBillingCore";
+import { milestoneLabel, monthName, monthsName, playingDays, retainerLine, retainerMonths, retainerWeeks, stageDue, weekVenue, type RunInfo } from "@/lib/pmBillingCore";
 
 export const FEE_NOMINAL = "4000", RETAINER_NOMINAL = "4001"; // Production Management · Retainer Production Management
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -32,18 +32,20 @@ const RUN = {
   keyDates: { select: { type: true, startDate: true, endDate: true } },
   performanceSchedule: { select: { weekPattern: true, matineePattern: true } },
   performanceOverrides: { select: { date: true, type: true } },
-  tourStops: { select: { performanceStart: true, performanceEnd: true } },
+  tourStops: { select: { performanceStart: true, performanceEnd: true, venue: { select: { name: true } } } },
 } as const;
-type RunRow = { isTour: boolean; startDate: Date | null; endDate: Date | null; keyDates: { type: string; startDate: Date; endDate: Date | null }[]; performanceSchedule: { weekPattern: number; matineePattern: number } | null; performanceOverrides: { date: string; type: string }[]; tourStops: { performanceStart: Date | null; performanceEnd: Date | null }[] };
+type RunRow = { isTour: boolean; startDate: Date | null; endDate: Date | null; keyDates: { type: string; startDate: Date; endDate: Date | null }[]; performanceSchedule: { weekPattern: number; matineePattern: number } | null; performanceOverrides: { date: string; type: string }[]; tourStops: { performanceStart: Date | null; performanceEnd: Date | null; venue?: { name: string } | null }[] };
 const runOf = (p: RunRow): RunInfo => ({ isTour: p.isTour, startDate: p.startDate, endDate: p.endDate, keyDates: p.keyDates, schedule: p.performanceSchedule, overrides: p.performanceOverrides, tourStops: p.tourStops });
 
 /** A production's retainer weeks, Finance's choices applied, and which months are billed. */
 export async function retainerOf(productionId: number) {
-  const p = await prisma.production.findUnique({ where: { id: productionId }, select: { retainerWeekly: true, ...RUN, retainerWeeks: { select: { weekStart: true, charge: true } }, retainerBills: { select: { month: true, invoice: { select: { id: true, number: true, status: true, voidedAt: true } } } } } });
+  const p = await prisma.production.findUnique({ where: { id: productionId }, select: { retainerWeekly: true, venue: true, venueRef: { select: { name: true } }, ...RUN, retainerWeeks: { select: { weekStart: true, charge: true } }, retainerBills: { select: { month: true, invoice: { select: { id: true, number: true, status: true, voidedAt: true } } } } } });
   if (!p) return null;
   const weeks = retainerWeeks(playingDays(runOf(p)), p.retainerWeeks);
   const billed = p.retainerBills.filter(b => live(b.invoice)).map(b => b.month);
-  return { weekly: p.retainerWeekly, weeks, billed, bills: p.retainerBills };
+  const stops = p.tourStops.map(t => ({ performanceStart: t.performanceStart, performanceEnd: t.performanceEnd, venue: t.venue?.name ?? null }));
+  const own = p.isTour ? null : (p.venueRef?.name ?? p.venue ?? null);
+  return { weekly: p.retainerWeekly, weeks, billed, bills: p.retainerBills, venueOf: (w: string) => weekVenue(w, stops, own) };
 }
 
 /** Everything waiting for Finance, show by show (company limits applied by the caller). */
@@ -121,37 +123,41 @@ export async function makeStageInvoices(productionId: number, userId: number | n
   return { made };
 }
 
-/** One draft invoice for a month of a show's retainer: a line per charged playing week, coded 4001. */
-export async function makeRetainerInvoice(productionId: number, month: string, userId: number | null) {
-  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Choose the month" };
+/** One draft invoice for a show's retainer: one month, or several at once ("all": every month still to
+ *  bill up to now), a line per charged playing week with its venue, coded 4001 (like INV2944, 15 Dec 2026). */
+export async function makeRetainerInvoice(productionId: number, month: string | string[], userId: number | null) {
   const s = await showFor(productionId);
   if ("error" in s) return s;
   const r = await retainerOf(productionId);
   if (!r?.weekly) return { error: "This show has no retainer" };
-  if (r.billed.includes(month)) return { error: `${monthName(month)} is already invoiced` };
-  const weeks = r.weeks.filter(w => w.start.startsWith(month) && w.charge);
-  if (!weeks.length) return { error: `No playing weeks to charge in ${monthName(month)}` };
+  const ready = retainerMonths(r.weeks, r.billed, londonToday()).map(m => m.month);
+  const asked = month === "all" ? ready : [...new Set(Array.isArray(month) ? month : [month])];
+  if (!asked.length) return { error: month === "all" ? "Nothing to bill yet" : "Choose the month" };
+  if (asked.some(m => !/^\d{4}-\d{2}$/.test(m))) return { error: "Choose the month" };
+  const done = asked.find(m => r.billed.includes(m));
+  if (done) return { error: `${monthName(done)} is already invoiced` };
+  const months = asked.sort();
+  const weeks = r.weeks.filter(w => months.includes(w.start.slice(0, 7)) && w.charge);
+  if (!weeks.length) return { error: `No playing weeks to charge in ${monthsName(months)}` };
+  const when = monthsName(months);
   const inv = await prisma.companyInvoice.create({
     data: {
       type: "sales", status: "draft", party: s.client.billingName || s.client.name, clientId: s.client.id, entityId: s.p.entityId,
-      production: s.p.name, productionId: s.p.id, description: `${s.p.name}: production management retainer, ${monthName(month)}`,
-      forWhat: `PM retainer ${monthName(month)}: ${s.p.name}`,
+      production: s.p.name, productionId: s.p.id, description: `${s.p.name}: production management retainer, ${when}`,
+      forWhat: `PM retainer ${when}: ${s.p.name}`,
     },
     select: { id: true },
   });
   // A month that was invoiced and then voided can be billed again: its old record goes
-  await prisma.retainerBill.deleteMany({ where: { productionId, month, invoice: { OR: [{ status: "void" }, { voidedAt: { not: null } }] } } });
-  try {
-    await prisma.retainerBill.create({ data: { productionId, month, weeks: JSON.stringify(weeks.map(w => w.start)), invoiceId: inv.id } });
-  } catch {
-    await prisma.companyInvoice.delete({ where: { id: inv.id } });
-    return { error: `${monthName(month)} is already invoiced` };
+  await prisma.retainerBill.deleteMany({ where: { productionId, month: { in: months }, invoice: { OR: [{ status: "void" }, { voidedAt: { not: null } }] } } });
+  await prisma.retainerBill.createMany({ data: months.map(m => ({ productionId, month: m, weeks: JSON.stringify(weeks.filter(w => w.start.startsWith(m)).map(w => w.start)), invoiceId: inv.id })) });
+  for (const m of months) {
+    if (await prisma.retainerBill.count({ where: { productionId, month: m, invoice: { status: { not: "void" }, voidedAt: null } } }) > 1) {
+      await prisma.companyInvoice.delete({ where: { id: inv.id } }); // two presses at once: the second goes
+      return { error: `${monthName(m)} is already invoiced` };
+    }
   }
-  if (await prisma.retainerBill.count({ where: { productionId, month, invoice: { status: { not: "void" }, voidedAt: null } } }) > 1) {
-    await prisma.companyInvoice.delete({ where: { id: inv.id } }); // two presses at once: the second goes
-    return { error: `${monthName(month)} is already invoiced` };
-  }
-  await saveLines(inv.id, weeks.map(w => ({ description: `${s.p.name}\nRetainer, week commencing ${weekName(w.start)}${w.performances ? "" : " (no performances)"}`, quantity: 1, unitPrice: r2(r.weekly!), vatRate: 20, nominalCode: RETAINER_NOMINAL })));
-  await logInvoice(inv.id, "created", userId, { detail: `Draft made from ${s.p.name}'s retainer for ${monthName(month)}` });
+  await saveLines(inv.id, weeks.map(w => ({ description: retainerLine(w.start, r.venueOf(w.start), w.performances), quantity: 1, unitPrice: r2(r.weekly!), vatRate: 20, nominalCode: RETAINER_NOMINAL })));
+  await logInvoice(inv.id, "created", userId, { detail: `Draft made from ${s.p.name}'s retainer for ${when}` });
   return { made: 1, invoiceId: inv.id };
 }

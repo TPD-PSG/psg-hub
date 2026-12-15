@@ -98,7 +98,14 @@ export default function PmBillingTab() {
 
         {s.retainerWeekly ? (
           <div className="space-y-2">
-            <h4 className="text-sm font-medium text-white">Retainer</h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-medium text-white">Retainer</h4>
+              {edit && s.months.length > 1 && (
+                <button type="button" disabled={busy || !s.months.some(m => m.amount)} onClick={() => post({ action: "retainer", productionId: s.id, month: "all" }, () => `One draft invoice made for all ${s.months.length} months, a line per week. Finish and send it from Sales invoices.`)} className="px-3 py-1 rounded text-xs font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>
+                  One invoice for all {s.months.length} months · {gbp(s.months.reduce((t, m) => t + m.amount, 0))}
+                </button>
+              )}
+            </div>
             {s.months.map(m => (
               <div key={m.month} className="rounded border p-3 space-y-2" style={{ borderColor: "var(--psg-card-border)" }}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -130,7 +137,7 @@ export default function PmBillingTab() {
   return (
     <div className="space-y-4">
       <p className="text-sm max-w-3xl" style={muted}>
-        Production management fees and retainers to invoice. Set a show&apos;s fee up from its contract: one payment or several, each payable on a milestone (fit-up, first preview, opening…) so its date follows the show, plus a weekly retainer if it has one. <b className="text-white">Make the invoices</b> makes a draft sales invoice for each stage, due on its date; a retainer is one invoice a month, a line per playing week (weeks with no performances aren&apos;t charged unless you tick them). Finish and send the drafts from <b className="text-white">Sales invoices</b>; invoiced and paid then show here and on the show.
+        Production management fees and retainers to invoice. Set a show&apos;s fee up from its contract: one payment or several, each payable on a milestone (fit-up, first preview, opening…) so its date follows the show, plus a weekly retainer if it has one. <b className="text-white">Make the invoices</b> makes a draft sales invoice for each stage, due on its date; a retainer is invoiced a month at a time, or several months on one invoice, with a line per playing week and where the show was that week (weeks with no performances aren&apos;t charged unless you tick them). Finish and send the drafts from <b className="text-white">Sales invoices</b>; invoiced and paid then show here and on the show.
       </p>
       {edit && (
         <div className="space-y-3">

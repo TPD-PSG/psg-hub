@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { run, BASE } from "./lib.mjs";
-import { mondayOf, playingDays, proposalFrom, retainerMonths, retainerWeeks, stageDue, stagePreset } from "../lib/pmBillingCore.ts";
+import { monthsName, mondayOf, playingDays, proposalFrom, retainerLine, retainerMonths, retainerWeeks, stageDue, stagePreset, wcName, weekVenue } from "../lib/pmBillingCore.ts";
 
 // PM fee and retainer billing (12 Dec 2026): stages payable on a production milestone, a one-off payment,
 // Finance › Production Management making the draft invoices (a show's stages together, a retainer a month
@@ -30,6 +30,12 @@ export default () => run("pm-billing", async ({ db, users, login, results }) => 
   const tour = playingDays({ isTour: true, startDate: null, endDate: null, keyDates: [], schedule: null, overrides: [], tourStops: [{ performanceStart: "2026-11-03", performanceEnd: "2026-11-07" }, { performanceStart: "2026-11-17", performanceEnd: "2026-11-21" }] });
   const tw = retainerWeeks(tour, []);
   ok(tw.length === 3 && tw[1].performances === 0 && !tw[1].charge && tw[0].charge && tw[2].charge, "on a tour, each venue's week is charged and the travel week between isn't");
+  // Lines like Finance's own invoices (INV2944, 15 Dec 2026)
+  ok(wcName("2025-09-29") === "29th Sept" && wcName("2025-10-06") === "6th Oct" && wcName("2025-11-03") === "3rd Nov" && wcName("2026-06-01") === "1st June" && wcName("2026-06-22") === "22nd June" && wcName("2026-06-11") === "11th June", "weeks are written 29th Sept, 3rd Nov…");
+  const stops = [{ performanceStart: "2026-11-03", performanceEnd: "2026-11-07", venue: "ZZ Nottingham Theatre Royal" }, { performanceStart: "2026-11-17", performanceEnd: "2026-11-21", venue: "ZZ Bromley Churchill" }];
+  ok(weekVenue("2026-11-02", stops, null) === "ZZ Nottingham Theatre Royal" && weekVenue("2026-11-16", stops, null) === "ZZ Bromley Churchill" && weekVenue("2026-11-09", stops, "Own") === "Own", "each week's venue comes from the tour date in it, else the show's own");
+  ok(retainerLine("2025-09-29", "Nottingham Theatre Royal", 6) === "Production Management Retainer\nW/C 29th Sept - Nottingham Theatre Royal", "a line reads like INV2944");
+  ok(monthsName(["2025-11", "2025-09", "2025-10"]) === "September to November 2025" && monthsName(["2025-12", "2026-01"]) === "December 2025 to January 2026" && monthsName(["2025-10"]) === "October 2025", "several months are named as a range");
 
   // Reading the contract: what the AI finds becomes stages for Finance to check
   let pr = proposalFrom({ pmFee: 40000, currency: "GBP", retainerWeekly: 600, notes: null, stages: [
@@ -54,7 +60,7 @@ export default () => run("pm-billing", async ({ db, users, login, results }) => 
   try {
     made.ent = await db.entity.create({ data: { name: `ZZ Example PM Co ${tag}` } });
     made.client = await db.client.create({ data: { name: `ZZ Example Producer ${tag}`, type: "promoter" } });
-    made.prod = await db.production.create({ data: { name: `ZZ Example Show ${tag}`, type: "Musical", entityId: made.ent.id, bdClientId: made.client.id } });
+    made.prod = await db.production.create({ data: { name: `ZZ Example Show ${tag}`, venue: "ZZ Example Theatre", type: "Musical", entityId: made.ent.id, bdClientId: made.client.id } });
     const pid = made.prod.id;
     await db.productionKeyDate.createMany({ data: [
       { productionId: pid, type: "fit_up", startDate: new Date("2099-03-01T09:00:00Z") },
@@ -111,6 +117,20 @@ export default () => run("pm-billing", async ({ db, users, login, results }) => 
     await db.companyInvoice.delete({ where: { id: rinv.id } });
     show = (await json(await a("/api/finance/pm-billing"))).shows.find(s => s.id === pid);
     ok(show.months.some(x => x.month === "2026-10"), "deleting the draft puts the month back to bill");
+    ok(rinv.lines.some(l => l.description === "Production Management Retainer\nW/C 5th Oct - ZZ Example Theatre"), "each line says the week and where the show was");
+    // Several months on one invoice, like INV2944
+    await db.performanceDateOverride.create({ data: { productionId: pid, date: "2026-11-10", type: "add" } });
+    show = (await json(await a("/api/finance/pm-billing"))).shows.find(s => s.id === pid);
+    ok(show.months.map(x => x.month).join() === "2026-10,2026-11", "October and November are both waiting");
+    r = await a("/api/finance/pm-billing", { method: "POST", body: JSON.stringify({ action: "retainer", productionId: pid, month: "all" }) });
+    const all = await json(r);
+    const ainv = await db.companyInvoice.findUnique({ where: { id: all.invoiceId ?? 0 }, include: { lines: true } });
+    ok(r.status === 200 && ainv?.lines.length === 5 && ainv.lines.some(l => l.description.includes("W/C 9th Nov")) && ainv.description.includes("October to November 2026"), "one invoice for all the months still to bill, a line per week");
+    ok((await db.retainerBill.count({ where: { invoiceId: ainv.id } })) === 2, "both months are marked billed by it");
+    show = (await json(await a("/api/finance/pm-billing"))).shows.find(s => s.id === pid);
+    ok(show.months.length === 0 && show.billed.length === 2, "nothing left to bill");
+    ok((await a("/api/finance/pm-billing", { method: "POST", body: JSON.stringify({ action: "retainer", productionId: pid, month: "2026-11" }) })).status === 400, "a month on the joint invoice can't be billed again");
+    await db.companyInvoice.delete({ where: { id: ainv.id } });
     // The PM contract: Finance upload it, kept with the fee (not in documents), PSG staff only
     const up = (who, name, type, body) => { const fd = new FormData(); fd.append("file", new Blob([body], { type }), name); fd.append("read", "0"); return fetch(`${BASE}/api/productions/${pid}/fee/contract`, { method: "POST", body: fd, headers: { cookie: who.cookie } }); };
     ok((await up(m, "contract.txt", "text/plain", "PM fee £30,000")).status === 403, "only Finance upload the contract");

@@ -1085,11 +1085,12 @@ model RetainerBill {
   production   Production     @relation(fields: [productionId], references: [id], onDelete: Cascade)
   month        String // YYYY-MM
   weeks        String
-  invoiceId    Int            @unique
+  invoiceId    Int // one invoice can bill several months (15 Dec 2026)
   invoice      CompanyInvoice @relation("RetainerBillInvoice", fields: [invoiceId], references: [id], onDelete: Cascade)
   createdAt    DateTime       @default(now())
 
   @@index([productionId, month])
+  @@index([invoiceId])
 }
 
 // Finance's choice for one playing week (12 Dec 2026): charge a week with no performances, or skip one that has
@@ -1921,7 +1922,7 @@ model CompanyInvoice {
   sageAdjustments     SageAdjustment[]
   lines               CompanyInvoiceLine[]
   feeStage            FeeStage?            @relation("FeeStageInvoice") // a PM fee stage it bills (12 Dec 2026)
-  retainerBill        RetainerBill?        @relation("RetainerBillInvoice") // a month of a PM retainer it bills
+  retainerBills       RetainerBill[]       @relation("RetainerBillInvoice") // the months of a PM retainer it bills
   rechargedExpenses   Expense[]            @relation("ExpenseRecharge") // production expenses it recharges (12 Dec 2026)
   rechargedHaulage    HaulageMovement[]    @relation("HaulageRecharge")
   rechargedClaims     ProductionExpense[]  @relation("ProductionExpenseRecharge")

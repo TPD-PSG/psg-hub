@@ -7,7 +7,7 @@ import { DEFAULT_POLICY, IssueInputError, isReturnCondition, parseSigning, RETUR
 import { logEvent, type AssetViewer } from "@/lib/assetsServer";
 
 export const ISSUE_SELECT = {
-  id: true, assetId: true, userId: true, personName: true, issuedAt: true, issuedByName: true, dueBack: true, notes: true, signedAt: true,
+  id: true, assetId: true, userId: true, personName: true, issuedAt: true, issuedByName: true, dueBack: true, notes: true, signedAt: true, cage: true,
   returnedAt: true, returnedByName: true, returnCondition: true, returnNotes: true, policy: { select: { version: true } },
 } as const;
 
@@ -62,6 +62,9 @@ export async function issueAsset(assetId: number, b: Record<string, unknown>, v:
   }
   if (!personName) throw new IssueInputError("Who is it going to?");
   const signature = parseSigning(b, false);
+  // Stage 5: a workshop machine only goes to someone inducted on it, and not while it's out of use
+  const block = await (await import("@/lib/assetTws")).machineBlock(assetId, { userId, personName });
+  if (block) throw new IssueInputError(block);
   const open = await openIssue(assetId);
   if (open) {
     if (!b.handOn) throw new IssueInputError(`${open.personName} has it: hand it on, or return it first`);

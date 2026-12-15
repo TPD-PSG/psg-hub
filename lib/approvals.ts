@@ -32,7 +32,7 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
     icToApprove(v.id).catch(() => []),
     checksWaitingFor(v.id, v.role).catch(() => []), // Assets stage 2 (15 Dec 2026)
     // Assets stage 3: kit issued to them that they haven't signed for yet
-    prisma.assetIssue.findMany({ where: { userId: v.id, returnedAt: null, signedAt: null }, select: { issuedAt: true, asset: { select: { number: true, name: true } } }, orderBy: { issuedAt: "asc" } }).catch(() => []),
+    prisma.assetIssue.findMany({ where: { userId: v.id, returnedAt: null, signedAt: null, cage: false }, select: { issuedAt: true, asset: { select: { number: true, name: true } } }, orderBy: { issuedAt: "asc" } }).catch(() => []),
   ]);
 
   // When each was asked for (the phone app's lists don't carry it)

@@ -24,6 +24,15 @@
   "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
  },
  {
+  "key": "assets-tws-cage",
+  "shippedAt": "2026-12-19T01:20:00Z",
+  "area": "hub",
+  "link": "/assets",
+  "access": "staff",
+  "title": "TWS: tool cage sign-out by QR, and machines check inductions",
+  "summary": "The Workshop Stoke's space has an Assets page: what's out of the tool cage and who has it, and all its company kit. Scan a tool's label on your phone and press Sign out to me, then Back in the cage when you're done. Link a workshop machine to its asset (on the asset's page) and it shows who's inducted and its safety checks; it can't be signed out or issued to anyone who isn't inducted, or while it's out of use."
+ },
+ {
   "key": "assets-starters-leavers",
   "shippedAt": "2026-12-19T01:10:00Z",
   "area": "hub",

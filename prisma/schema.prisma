@@ -4231,6 +4231,7 @@ model Machine {
   parts           BuildPartMachine[]
 
   @@index([entityId])
+  asset           Asset? // Assets stage 5 (15 Dec 2026): its asset record
 }
 
 // An operator's pre-use check (phone apps stage 8, 9 Dec 2026). A fail takes the machine out of use
@@ -9076,6 +9077,9 @@ model Asset {
   checks           AssetCheck[] // stage 2: PAT, service, guard, lifting…
   issues           AssetIssue[] // stage 3: who has it
   setAsides        AssetSetAside[] // stage 4: kept for a new starter
+  // stage 5: a TWS workshop machine's asset record (its inductions and safety checks stay on the machine)
+  machineId        Int?            @unique
+  machine          Machine?        @relation(fields: [machineId], references: [id], onDelete: SetNull)
 }
 
 // A photo, receipt or other paper on an asset
@@ -9192,6 +9196,7 @@ model AssetIssue {
 
   @@index([assetId, returnedAt])
   @@index([userId, returnedAt])
+  cage            Boolean      @default(false) // stage 5: signed out from the TWS tool cage on their own phone (no signature)
 }
 
 // Assets stage 4 (15 Dec 2026): kit set aside for a new starter before day one (from Recruitment),

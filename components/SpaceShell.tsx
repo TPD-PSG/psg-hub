@@ -59,6 +59,7 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
     { href: `${base}/storage`, label: "Storage" },
     { href: `${base}/aftercare`, label: "Aftercare" },
     { href: `${base}/safety`, label: "Safety" },
+    { href: `${base}/assets`, label: "Assets" }, // Assets stage 5 (15 Dec 2026): tool cage and company kit
     { href: `${base}/tablet`, label: "Tablet mode" },
     { href: `${base}/noticeboard`, label: "Noticeboard" },
     { href: `${base}/fun`, label: "Fun Corner" },

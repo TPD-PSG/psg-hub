@@ -13,7 +13,7 @@ import { btn, btnMain, card, inp, lbl, muted, send, type AssetRow } from "./ui";
 
 export type IssueRow = {
   id: number; userId: number | null; personName: string; issuedAt: string; issuedByName: string | null; dueBack: string | null; notes: string | null; signedAt: string | null;
-  returnedAt: string | null; returnedByName: string | null; returnCondition: string | null; returnNotes: string | null; policy: { version: number } | null;
+  returnedAt: string | null; returnedByName: string | null; returnCondition: string | null; returnNotes: string | null; policy: { version: number } | null; cage?: boolean;
 };
 
 export default function AssetHolder({ asset, issues, onChange }: { asset: AssetRow; issues: IssueRow[]; onChange: (j: { asset: AssetRow; issues: IssueRow[] }) => void }) {
@@ -56,7 +56,7 @@ export default function AssetHolder({ asset, issues, onChange }: { asset: AssetR
       {open ? (
         <p className="text-sm m-0 text-white">
           <strong>{open.personName}</strong> since {fmtDate(open.issuedAt)}{open.dueBack ? `, due back ${fmtDate(open.dueBack)}` : ""}.{" "}
-          {open.signedAt ? <span style={muted}>Signed for on {fmtDate(open.signedAt)} under use policy v{open.policy?.version} (<a href={`/api/asset-issues/${open.id}/signature`} target="_blank" rel="noreferrer" style={{ color: "#C9D2F0" }}>signature</a>).</span>
+          {open.cage ? <span style={muted}>Signed out from the tool cage.</span> : open.signedAt ? <span style={muted}>Signed for on {fmtDate(open.signedAt)} under use policy v{open.policy?.version} (<a href={`/api/asset-issues/${open.id}/signature`} target="_blank" rel="noreferrer" style={{ color: "#C9D2F0" }}>signature</a>).</span>
             : <span style={{ color: "#F2C46B" }}>Not signed for yet{open.userId ? ": it's in their Waiting on you." : "."}</span>}
         </p>
       ) : <p className="text-sm m-0" style={muted}>No one: it&apos;s {asset.location ? `at ${asset.location}` : "not issued"}.</p>}

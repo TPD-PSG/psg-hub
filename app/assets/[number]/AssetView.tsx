@@ -11,9 +11,10 @@ import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import AssetForm from "../AssetForm";
 import AssetChecks from "../AssetChecks";
 import AssetHolder, { type IssueRow } from "../AssetHolder";
+import AssetMachine from "../AssetMachine";
 import { btn, btnMain, card, fileAsDataUrl, muted, Row, send, StatusBadge, typeLabel, type AssetEventRow, type AssetRow } from "../ui";
 
-export type AssetData = { asset: AssetRow; events: AssetEventRow[]; issues: IssueRow[]; seeValue: boolean };
+export type AssetData = { asset: AssetRow; events: AssetEventRow[]; issues: IssueRow[]; seeValue: boolean; me?: number | null };
 
 export default function AssetView({ initial, added }: { initial: AssetData; added?: boolean }) {
   const [a, setA] = useState(initial.asset);
@@ -79,6 +80,8 @@ export default function AssetView({ initial, added }: { initial: AssetData; adde
           </div>
         </section>
       )}
+
+      <AssetMachine asset={a} me={initial.me ?? null} open={issues.find(i => !i.returnedAt) ?? null} onChange={async j => { setA(j.asset); setIssues(j.issues); await reload(); }} />
 
       <AssetHolder asset={a} issues={issues} onChange={async j => { setA(j.asset); setIssues(j.issues); await reload(); }} />
 

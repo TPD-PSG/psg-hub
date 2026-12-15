@@ -9,7 +9,7 @@ import { fmtDate } from "@/lib/format";
 import { card, muted, send, typeLabel } from "../ui";
 
 type Kit = {
-  id: number; personName: string; issuedAt: string; issuedByName: string | null; dueBack: string | null; notes: string | null; signedAt: string | null; policy: { version: number } | null;
+  id: number; personName: string; issuedAt: string; issuedByName: string | null; dueBack: string | null; notes: string | null; signedAt: string | null; policy: { version: number } | null; cage?: boolean;
   asset: { id: number; number: string; name: string; type: string; make: string | null; model: string | null; serial: string | null; entity: { name: string; shortName: string | null } };
 };
 type Data = { kit: Kit[]; policy: { version: number; text: string; publishedAt: string } };
@@ -55,9 +55,9 @@ export default function MyKit() {
               <p className="text-sm m-0" style={muted}>{typeLabel(k.asset.type)}{k.asset.make || k.asset.model ? ` · ${[k.asset.make, k.asset.model].filter(Boolean).join(" ")}` : ""}{k.asset.serial ? ` · serial ${k.asset.serial}` : ""} · {k.asset.entity.shortName ?? k.asset.entity.name}</p>
               <p className="text-sm m-0" style={muted}>Issued {fmtDate(k.issuedAt)}{k.issuedByName ? ` by ${k.issuedByName}` : ""}{k.dueBack ? `, due back ${fmtDate(k.dueBack)}` : ""}{k.notes ? `. ${k.notes}` : ""}</p>
             </div>
-            {k.signedAt ? <span className="text-sm" style={{ color: "#7FE0A8" }}>Signed for {fmtDate(k.signedAt)} (policy v{k.policy?.version})</span> : <span className="text-sm font-bold" style={{ color: "#F2C46B" }}>Sign for this</span>}
+            {k.cage ? <span className="text-sm" style={muted}>From the tool cage: put it back when you&apos;re done</span> : k.signedAt ? <span className="text-sm" style={{ color: "#7FE0A8" }}>Signed for {fmtDate(k.signedAt)} (policy v{k.policy?.version})</span> : <span className="text-sm font-bold" style={{ color: "#F2C46B" }}>Sign for this</span>}
           </div>
-          {!k.signedAt && <SignFor k={k} policy={data.policy} onDone={kit => setData(d => d && { ...d, kit })} />}
+          {!k.signedAt && !k.cage && <SignFor k={k} policy={data.policy} onDone={kit => setData(d => d && { ...d, kit })} />}
         </section>
       ))}
     </div>

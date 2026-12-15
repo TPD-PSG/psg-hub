@@ -40,12 +40,12 @@ export async function assetCompanies(): Promise<(Company & { slug: string | null
 export const ASSET_SELECT = {
   id: true, number: true, entityId: true, type: true, name: true, make: true, model: true, serial: true, supplierId: true, supplierName: true,
   boughtAt: true, cost: true, warrantyEnd: true, sageRef: true, bookValue: true, bookValueAt: true, replacementValue: true, location: true,
-  status: true, nightRunRef: true, notes: true, createdAt: true, updatedAt: true,
+  status: true, nightRunRef: true, notes: true, createdAt: true, updatedAt: true, machineId: true,
   entity: { select: { id: true, name: true, shortName: true } },
   supplier: { select: { id: true, name: true } },
   files: { select: { id: true, kind: true, name: true, mime: true, createdAt: true }, orderBy: { id: "asc" as const } },
   // Stage 3: who has it now
-  issues: { where: { returnedAt: null }, take: 1, orderBy: { id: "desc" as const }, select: { id: true, userId: true, personName: true, issuedAt: true, signedAt: true, dueBack: true } },
+  issues: { where: { returnedAt: null }, take: 1, orderBy: { id: "desc" as const }, select: { id: true, userId: true, personName: true, issuedAt: true, signedAt: true, dueBack: true, cage: true } },
   setAsides: { select: { id: true, personName: true, startDate: true } }, // stage 4: kept for a new starter
 } as const;
 

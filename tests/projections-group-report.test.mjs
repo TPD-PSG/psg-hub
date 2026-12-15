@@ -1,5 +1,4 @@
-import { run, BASE } from "./lib.mjs";
-import { writeFileSync } from "node:fs";
+import { run } from "./lib.mjs";
 
 // Finance › Projections: the whole group's year as a PDF, any time (15 Dec 2026)
 export default () => run("projections-group-report", async ({ db, users, login, results }) => {
@@ -20,8 +19,7 @@ export default () => run("projections-group-report", async ({ db, users, login, 
     }
     r = await a(`/api/finance/projections/group/report?yearEnd=${YE}`);
     const buf = Buffer.from(await r.arrayBuffer());
-    writeFileSync("/private/tmp/claude-501/s/066538844325/scratchpad/group-report.pdf", buf);
-    ok(r.status === 200 && r.headers.get("content-type") === "application/pdf" && buf.subarray(0, 4).toString() === "%PDF", "the group report comes as a PDF");
+    ok(r.status === 200 && r.headers.get("content-type") === "application/pdf" && buf.subarray(0, 4).toString() === "%PDF", `the group report comes as a PDF (${r.status} ${r.status === 200 ? "" : buf.toString().slice(0, 120)})`);
     const gj = await (await a(`/api/finance/projections/group?yearEnd=${YE}`)).json();
     const tot = x => Math.round((x ?? []).reduce((t, n) => t + n, 0));
     ok(tot(gj.moneyIn) === 104000 && tot(gj.moneyOut) > 0, `the group's money in and out add up each company's (sales in; their VAT out)`);

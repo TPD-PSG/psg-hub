@@ -1,5 +1,22 @@
 [
  {
+  "key": "tv-money-apps-ticks",
+  "shippedAt": "2026-12-19T00:20:00Z",
+  "area": "hub",
+  "link": "/admin/tv-screens",
+  "title": "TV screens keep Money and Apps ticked",
+  "summary": "On a PSG office screen, the Money and Apps pages now stay ticked after you save, instead of dropping off."
+ },
+ {
+  "key": "assets-register",
+  "shippedAt": "2026-12-19T00:20:00Z",
+  "area": "hub",
+  "link": "/assets",
+  "access": "staff",
+  "title": "Assets: one register for company kit",
+  "summary": "Operations › Assets lists the company's own kit that isn't for hire (laptops, phones, workshop machines, power tools, office kit, PPE and vans) for PSG and TWS. Each one gets an asset number (A-0001 on) and a QR label the same size as kit labels; scanning it opens the asset. Add photos and receipts, see its history, or import a whole list from Excel."
+ },
+ {
   "key": "storage-delete-permission",
   "shippedAt": "2026-12-19T00:10:00Z",
   "area": "hub",

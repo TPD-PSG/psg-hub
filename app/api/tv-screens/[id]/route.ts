@@ -25,14 +25,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (until === undefined) return NextResponse.json({ error: "Say how long it stays up" }, { status: 400 });
     Object.assign(data, { announcement: text, announcementUntil: until, announcementBy: p.name, announcementAt: now });
     // Make sure it shows: add the Announcements page, first in the order, if the screen doesn't have it
-    const pages = pageList(s.pages);
+    const pages = pageList(s.pages, s.place, true);
     if (!pages.includes("announcements") && !("pages" in b)) data.pages = JSON.stringify(["announcements", ...pages]);
   }
   // Pages and timing only (and announcements must be one of the pages to show)
   // Office-only pages (Money, Apps) stay as an admin set them: someone who looks after a screen can keep or
   // drop them but not add them
   if (!p.admin && Array.isArray(b.pages)) {
-    const had = pageList(s.pages);
+    const had = pageList(s.pages, s.place, true);
     b.pages = b.pages.filter((k: unknown) => !officeOnlyPage(String(k)) || had.includes(k as never));
   }
   const f = screenFields(Object.fromEntries(["pages", "secondsPerPage", "dayStart", "dayEnd"].filter(k => k in b).map(k => [k, b[k]])), true);

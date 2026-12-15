@@ -150,6 +150,15 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
     const appKeys = ["building", "colour", "connected", "errors24h", "income", "key", "name", "newThisMonth", "paying", "trial", "up", "waiting"];
     ok(f9.pages[0] === "apps" && f9.data.apps?.apps.length >= 4 && f9.data.apps.apps.every(x => JSON.stringify(Object.keys(x).sort()) === JSON.stringify(appKeys)), "Apps: an office screen shows each app with numbers only (no names or inbox titles)");
     ok(f9.data.apps.recurring === null && f9.data.apps.apps.every(x => x.income === null), "…and no app income unless money is ticked");
+    // Admin › TV screens reads the ticks back (15 Dec 2026: they used to vanish on an office screen)
+    r = await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ pages: ["welcome", "money", "apps"], showMoney: true }) });
+    let back = (await r.json()).screen;
+    const listed = (await (await a("/api/admin/tv-screens")).json()).screens?.find(x => x.id === id);
+    ok(back.pages.includes("money") && back.pages.includes("apps") && listed?.pages.includes("money") && listed?.pages.includes("apps"), "Money and Apps stay ticked once saved on an office screen");
+    r = await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ showMoney: false }) });
+    back = (await r.json()).screen;
+    ok(back.pages.includes("money") && back.showMoney === false && !(await (await anon(`/api/tv/${fresh}`)).json()).pages.includes("money"), "…Money stays ticked but doesn't show while money isn't allowed");
+    await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ pages: ["apps", "welcome"] }) });
     await a(`/api/admin/tv-screens/${id}`, { method: "PATCH", body: JSON.stringify({ place: "stoke" }) });
     f9 = await (await anon(`/api/tv/${fresh}`)).json();
     ok(!f9.pages.includes("apps") && f9.data.apps === null, "…and never on a screen away from the PSG offices");

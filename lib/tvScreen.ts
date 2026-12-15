@@ -23,7 +23,7 @@ type Row = Awaited<ReturnType<typeof prisma.tvScreen.findMany>>[number];
 export function adminScreen(s: Row) {
   return {
     id: s.id, name: s.name, place: s.place, placeLabel: placeLabel(s.place), entityId: s.entityId, token: s.token, active: s.active,
-    pages: pageList(s.pages), secondsPerPage: s.secondsPerPage, dayStart: s.dayStart, dayEnd: s.dayEnd, seasonal: seasonalMode(s.seasonal),
+    pages: pageList(s.pages, s.place, true), secondsPerPage: s.secondsPerPage, dayStart: s.dayStart, dayEnd: s.dayEnd, seasonal: seasonalMode(s.seasonal),
     showMoney: moneyAllowed(s.place, s.showMoney), managerIds: idList(s.managerIds),
     lastSeenAt: s.lastSeenAt?.toISOString() ?? null, createdAt: s.createdAt.toISOString(),
     announcement: s.announcement, announcementUntil: s.announcementUntil?.toISOString() ?? null, announcementBy: s.announcementBy,

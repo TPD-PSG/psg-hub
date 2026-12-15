@@ -6,6 +6,7 @@ import "./new-look.css";
 import AuthProvider from "@/components/AuthProvider";
 import { auth } from "@/auth";
 import { DialogHost } from "@/components/Dialogs";
+import SelectSearch from "@/components/SelectSearch";
 import UserNav from "@/components/UserNav";
 import NotificationBell from "@/components/NotificationBell";
 import HelpLink from "@/components/HelpLink";
@@ -94,6 +95,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </TermsGate>
           <SeasonalOverlay />
           <DialogHost />
+          <SelectSearch />
         </AuthProvider>
       </body>
     </html>

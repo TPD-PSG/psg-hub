@@ -1,5 +1,13 @@
 [
  {
+  "key": "type-to-search-drop-downs",
+  "shippedAt": "2026-12-19T01:21:00.000Z",
+  "area": "hub",
+  "link": "/",
+  "title": "Type to search in every long drop-down",
+  "summary": "Across the Hub, any drop-down with more than 12 choices (suppliers, clients, shows, people, jobs, venues and so on) now opens a search box instead of a long list. Type any part of the name, in any order, then click a match or use the arrow keys and Enter. Short lists like Status open as before."
+ },
+ {
   "key": "venue-type-ahead",
   "shippedAt": "2026-12-19T01:19:00.000Z",
   "area": "hub",

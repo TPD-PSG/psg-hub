@@ -1,5 +1,21 @@
 [
  {
+  "key": "storage-add-item-button",
+  "shippedAt": "2026-12-18T23:58:00Z",
+  "area": "hub",
+  "link": "/storage/items",
+  "title": "Add item on Storage › Client items",
+  "summary": "Client items has an Add item button: pick the booking it's for and you go straight to checking it in."
+ },
+ {
+  "key": "storage-photos-camera-or-files",
+  "shippedAt": "2026-12-18T23:57:00Z",
+  "area": "hub",
+  "link": "/storage/items",
+  "title": "Storage photos: take one or choose from the phone",
+  "summary": "Checking items in and on an item's page, there are now two buttons: Take a photo, or Choose photos from the phone or computer. Every item on a check-in gets its own photos, not just the first."
+ },
+ {
   "key": "tws-materials-freelancers",
   "shippedAt": "2026-12-18T23:55:00Z",
   "area": "hub",

@@ -10,7 +10,7 @@ export default function ItemsPage() {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="text-2xl font-bold text-white m-0">Client items</h1>
-        <p className="text-sm m-0" style={{ color: "var(--psg-muted)" }}>Everything in the yard and Unit 2, with its QR code. Check items in from their booking.</p>
+        <p className="text-sm m-0" style={{ color: "var(--psg-muted)" }}>Everything in the yard and Unit 2, with its QR code. Add an item from here or from its booking.</p>
       </div>
       <StorageTabs on="/storage/items" />
       <ItemsList />

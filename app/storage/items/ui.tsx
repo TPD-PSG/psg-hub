@@ -38,6 +38,24 @@ const asDataUrl = (f: File) => new Promise<string>((res, rej) => { const r = new
 export const photosFor = (files: File[]) => Promise.all(files.map(async f => { const s = await shrinkPhoto(f); return { name: s.name, dataUrl: await asDataUrl(s) }; }));
 export const fileAsDataUrl = asDataUrl;
 
+/** Two ways to add photos (15 Dec 2026, Toby): the camera, or photos already on the phone or computer.
+ *  A picker set to the camera hides the photo library on phones, so each is its own button. Give a new
+ *  `resetKey` after each save so the next item gets fresh pickers (some phones won't reopen a used one). */
+export function PhotoButtons({ onFiles, disabled, resetKey, label = "Add photos" }: { onFiles: (files: File[]) => void; disabled?: boolean; resetKey?: number | string; label?: string }) {
+  const ACCEPT = "image/jpeg,image/png,image/webp";
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; if (f.length) onFiles(f); };
+  const look: React.CSSProperties = { ...btn, display: "inline-flex", alignItems: "center", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1 };
+  return (
+    <div className="flex flex-col gap-1.5" key={resetKey}>
+      <span className="text-xs font-semibold" style={{ color: "var(--psg-muted)" }}>{label}</span>
+      <div className="flex gap-2 flex-wrap">
+        <label style={look}>Take a photo<input type="file" accept={ACCEPT} capture="environment" disabled={disabled} onChange={pick} className="sr-only" /></label>
+        <label style={look}>Choose photos<input type="file" accept={ACCEPT} multiple disabled={disabled} onChange={pick} className="sr-only" /></label>
+      </div>
+    </div>
+  );
+}
+
 /** Items as a table: code, name, type, quantity, condition, where. Ticks when `picked` is given. */
 export function ItemTable({ items, picked, onPick, showBooking = false, empty }: { items: ItemRow[]; picked?: Set<number>; onPick?: (id: number) => void; showBooking?: boolean; empty?: string }) {
   if (!items.length) return <p className="text-sm m-0" style={{ color: "var(--psg-muted)" }}>{empty ?? "No items."}</p>;

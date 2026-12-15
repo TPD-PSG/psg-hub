@@ -11,7 +11,7 @@ import { CONDITIONS, MAX_ITEM_PHOTOS, MOVE_LABEL, sizeText, whereText } from "@/
 import KindPicker from "@/app/storage/items/KindPicker";
 import { card, inp, lbl, muted, Row, send } from "../../bookings/BookingForm";
 import StorageTabs from "../../StorageTabs";
-import { btn, btnMain, CondBadge, kindLabel, photosFor, type ItemRow, type SpaceOpt } from "../ui";
+import { btn, btnMain, CondBadge, kindLabel, PhotoButtons, photosFor, type ItemRow, type SpaceOpt } from "../ui";
 
 export type ItemData = {
   item: ItemRow; spaces: SpaceOpt[]; canEdit: boolean; canDelete?: boolean;
@@ -77,7 +77,7 @@ export default function ItemView({ initial }: { initial: ItemData }) {
             ))}
             {i.photos.length === 0 && <p className="text-sm m-0" style={muted}>No photos yet.</p>}
           </div>
-          {i.photos.length < MAX_ITEM_PHOTOS && <label className={lbl} style={muted}>Add photos (the camera, or files)<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple disabled={busy} onChange={e => { void addPhotos(Array.from(e.target.files ?? [])); e.target.value = ""; }} className="text-sm" /></label>}
+          {i.photos.length < MAX_ITEM_PHOTOS && <PhotoButtons resetKey={i.photos.length} disabled={busy} onFiles={fs => void addPhotos(fs)} />}
         </section>
 
         {editing ? (

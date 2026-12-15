@@ -11,7 +11,7 @@ import { CONDITIONS, MAX_ITEM_PHOTOS, type ItemIn } from "@/lib/storageItemsCore
 import KindPicker from "@/app/storage/items/KindPicker";
 import { card, inp, lbl, muted, send } from "../../BookingForm";
 import StorageTabs from "../../../StorageTabs";
-import { btn, btnMain, CondBadge, fileAsDataUrl, kindLabel, photosFor, type ItemRow, type MoveRow, type RequestRow, type SpaceOpt } from "../../../items/ui";
+import { btn, btnMain, CondBadge, fileAsDataUrl, kindLabel, PhotoButtons, photosFor, type ItemRow, type MoveRow, type RequestRow, type SpaceOpt } from "../../../items/ui";
 
 export type ItemsData = {
   booking: { id: number; number: string; status: string; client: { name: string } | null; contactName: string | null; contactEmail: string | null; production: { name: string; logoUrl?: string | null } | null; spaces: { space: SpaceOpt }[] };
@@ -28,6 +28,7 @@ export default function CheckIn({ initial }: { initial: ItemsData }) {
   const [f, setF] = useState<Form>(blank());
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(0); // fresh photo pickers for each item
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof Form, v: string | boolean) => setF(x => ({ ...x, [k]: v }));
   const open = data.moves.find(m => m.direction === "in" && !m.finishedAt) ?? null;
@@ -45,7 +46,7 @@ export default function CheckIn({ initial }: { initial: ItemsData }) {
       const j = res ? await res.json().catch(() => ({})) : {};
       if (!res?.ok) { setErr(j.error ?? "That didn't save. Check your connection and try again."); return; }
       setData(d => ({ ...d, items: j.items, moves: j.moves, requests: j.requests, block: null }));
-      setF(blank(f)); setFiles([]);
+      setF(blank(f)); setFiles([]); setSaved(n => n + 1);
       if (print && j.made?.[0]) window.open(`/storage/labels?items=${j.made[0].id}&size=small`, "_blank");
     } finally { setBusy(false); }
   }
@@ -64,9 +65,7 @@ export default function CheckIn({ initial }: { initial: ItemsData }) {
       <div className="grid gap-4 items-start" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
         <section className="rounded-lg border p-4 flex flex-col gap-3" style={card} aria-label="Check in an item">
           <h2 className="text-base font-bold text-white m-0">Item {thisTime.length + 1}{open ? " on this check-in" : ""}</h2>
-          <label className={lbl} style={muted}>Photos (up to {MAX_ITEM_PHOTOS}: the camera, or files)
-            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple onChange={e => { setFiles(x => [...x, ...Array.from(e.target.files ?? [])].slice(0, MAX_ITEM_PHOTOS)); e.target.value = ""; }} className="text-sm" />
-          </label>
+          <PhotoButtons label={`Photos (up to ${MAX_ITEM_PHOTOS})`} resetKey={saved} disabled={busy || files.length >= MAX_ITEM_PHOTOS} onFiles={fs => setFiles(x => [...x, ...fs].slice(0, MAX_ITEM_PHOTOS))} />
           {files.length > 0 && <span className="text-xs flex gap-2 items-center" style={muted}>{files.length} photo{files.length === 1 ? "" : "s"} ready <button type="button" onClick={() => setFiles([])} style={{ color: "#F49AA8", fontWeight: 700 }}>Clear</button></span>}
           <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
             <label className={lbl} style={muted}>Item<input value={f.name} onChange={e => set("name", e.target.value)} placeholder="e.g. Truck 2 wall" style={inp} /></label>

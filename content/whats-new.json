@@ -1,5 +1,13 @@
 [
  {
+  "key": "avery-l6011-labels",
+  "shippedAt": "2026-12-19T01:10:00.000Z",
+  "area": "hub",
+  "link": "/assets/labels",
+  "title": "Print asset and stock labels on Avery L6011 silver sheets",
+  "summary": "Asset labels and TWS Materials & kit QR labels can now print on Avery L6011 heavy-duty silver labels, 27 to an A4 sheet. Pick Avery L6011 at the top of the labels page, and if the sheet is part-used, type how many labels are already gone so printing starts after them. Use a laser printer, at 100% with no margins."
+ },
+ {
   "key": "storage-add-item-button",
   "shippedAt": "2026-12-18T23:58:00Z",
   "area": "hub",

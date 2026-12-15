@@ -16,6 +16,7 @@ import { softwareWaitingFor } from "@/lib/software";
 import { careWaitingFor } from "@/lib/assetCare";
 import { outsWaitingFor } from "@/lib/assetOuts";
 import { movesWaitingFor } from "@/lib/assetMoves";
+import { countWaitingFor } from "@/lib/assetCount";
 
 /** submittedAt: when it was made or sent in; requestedAt: when approval was (last) asked for, if known (ISO). */
 export type ApprovalItem = { text: string; detail: string | null; href: string; submittedAt: string | null; requestedAt: string | null };
@@ -28,7 +29,7 @@ const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean
 
 export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]; total: number }> {
   const limit = v.role === "admin" ? null : await companyLimit(v.id);
-  const [lists, hs, access, recCompanies, icMonths, assetChecks, toSign, software, care, kitOut, moves] = await Promise.all([
+  const [lists, hs, access, recCompanies, icMonths, assetChecks, toSign, software, care, kitOut, moves, stockCheck] = await Promise.all([
     approveLists(v),
     hsOverview({ userId: v.id, role: v.role, limit, code: null, allNeeds: true }).catch(() => null),
     hsAccess(v.id, v.role),
@@ -41,6 +42,7 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
     careWaitingFor(v.id, v.role).catch(() => []), // Assets stage 7: disposals, lost or stolen, close in Sage
     outsWaitingFor(v.id).catch(() => []), // Assets stage 8: company kit not back from a get-out
     movesWaitingFor(v.id, v.role).catch(() => []), // Assets stage 8: moves to approve, Sage to update
+    countWaitingFor(v.id, v.role).catch(() => []), // Assets stage 9: missing in the stock check, March reminder
   ]);
 
   // When each was asked for (the phone app's lists don't carry it)
@@ -107,6 +109,7 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
     // Assets stage 2 (15 Dec 2026): overdue or failed checks on company kit, for that company's keepers (admins when none)
     { key: "assetChecks", title: "Asset checks", href: "/assets/checks", items: assetChecks.map(l => ({ text: `${l.name} ${l.status === "failed" ? "failed" : "overdue"}: ${l.number} ${l.asset}`, detail: join(l.company, l.location, l.status === "failed" ? "don't use it until it passes" : l.due && `due ${day(l.due.slice(0, 10))}`), href: `/assets/${encodeURIComponent(l.number)}`, ...same(l.due ?? l.last) })) },
     { key: "kitNotBack", title: "Company kit not back from a show", href: "/assets/out", items: kitOut.map(x => ({ text: x.text, detail: x.detail, href: x.href, ...same(x.at) })) },
+    { key: "stockCheck", title: "Asset stock check", href: "/assets/count", items: stockCheck.map(x => ({ text: x.text, detail: x.detail, href: x.href, ...same(x.at) })) },
     { key: "assetMoves", title: "Kit moving to or from Assets", href: "/assets/out#moves", items: moves.map(x => ({ text: x.text, detail: x.detail, href: x.href, ...same(x.at) })) },
     { key: "assetCare", title: "Asset disposals and losses", href: "/assets", items: care.map(x => ({ text: x.text, detail: x.detail, href: x.href, ...same(x.at) })) },
     { key: "software", title: "Software renewals and seats", href: "/assets/software", items: software.map(x => ({ text: x.text, detail: x.detail, href: "/assets/software", ...same(x.at) })) },

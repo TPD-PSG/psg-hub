@@ -200,6 +200,10 @@ export async function careWaitingFor(userId: number, role: string) {
 }
 
 /** The insurance list: everything still held (not disposed of, not lost or stolen). Stage 9 adds the download. */
-export function insuranceList() {
-  return prisma.asset.findMany({ where: { status: { notIn: ["disposed", "lost", "moved"] } }, orderBy: { number: "asc" }, select: { id: true, number: true, name: true, type: true, entityId: true, serial: true, replacementValue: true, location: true, status: true } });
+export function insuranceList(entityId?: number | null) {
+  return prisma.asset.findMany({
+    where: { status: { notIn: ["disposed", "lost", "moved"] }, ...(entityId ? { entityId } : {}) },
+    orderBy: [{ entityId: "asc" }, { number: "asc" }],
+    select: { id: true, number: true, name: true, type: true, entityId: true, make: true, model: true, serial: true, replacementValue: true, cost: true, location: true, status: true, entity: { select: { name: true, shortName: true } } },
+  });
 }

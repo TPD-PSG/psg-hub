@@ -9085,6 +9085,7 @@ model Asset {
   disposals        AssetDisposal[]
   losses           AssetLoss[]
   outs             AssetOut[] // stage 8: out on a show or site
+  countScans       AssetCountScan[] // stage 9: yearly stock check
 }
 
 // A photo, receipt or other paper on an asset
@@ -9388,4 +9389,38 @@ model AssetTransfer {
   financeDoneBy   String?
 
   @@index([status])
+}
+
+// Assets stage 9 (15 Dec 2026): the yearly stock check. A scan-round by location on a phone; on closing,
+// what wasn't found is listed and flagged to the company's keepers until it's found or reported lost.
+model AssetCount {
+  id            Int              @id @default(autoincrement())
+  name          String
+  entityId      Int? // one company, or null for both
+  status        String           @default("counting") // counting | closed
+  startedAt     DateTime         @default(now())
+  startedById   Int?
+  startedByName String?
+  closedAt      DateTime?
+  closedByName  String?
+  result        String? // JSON when closed: { expected, found, wrongPlace, missing: [assetId] }
+  scans         AssetCountScan[]
+
+  @@index([status])
+}
+
+model AssetCountScan {
+  id            Int        @id @default(autoincrement())
+  countId       Int
+  count         AssetCount @relation(fields: [countId], references: [id], onDelete: Cascade)
+  assetId       Int
+  asset         Asset      @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  location      String? // where it was found
+  wasLocation   String? // where the Hub had it, when that was somewhere else
+  note          String? // "found after the check", "with Sam"
+  scannedAt     DateTime   @default(now())
+  scannedById   Int?
+  scannedByName String?
+
+  @@unique([countId, assetId])
 }

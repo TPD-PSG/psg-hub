@@ -40,6 +40,15 @@
   "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
  },
  {
+  "key": "assets-stock-check-insurance",
+  "shippedAt": "2026-12-19T02:00:00Z",
+  "area": "hub",
+  "link": "/assets/count",
+  "access": "staff",
+  "title": "Assets: yearly stock check and insurance list",
+  "summary": "Assets › Stock check is the yearly check on a phone: pick the location you're in, scan every label with the camera or a scanner, and see what's still to find there. Kit in the wrong place is flagged and can be moved there. When it's closed, anything not found goes to that company's keepers in Waiting on you until it's found or reported lost, and there's a reminder in March before the year end. Assets › Insurance list shows everything we hold with its replacement value, and downloads as a spreadsheet or a PDF for the insurer."
+ },
+ {
   "key": "assets-out-on-shows",
   "shippedAt": "2026-12-19T01:50:00Z",
   "area": "hub",

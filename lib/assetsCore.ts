@@ -251,8 +251,8 @@ export function readImport(rows: unknown[][], companies: Company[], defaultCompa
 }
 
 /** Assets matching a search: number, name, make, model, serial, location or supplier. */
-export function matches(a: { number: string; name: string; make: string | null; model: string | null; serial: string | null; location: string | null; supplierName: string | null }, q: string) {
+export function matches(a: { number: string; name: string; make: string | null; model: string | null; serial: string | null; location: string | null; supplierName: string | null; issues?: { personName: string }[] }, q: string) {
   const s = q.trim().toLowerCase();
   if (!s) return true;
-  return [a.number, a.name, a.make, a.model, a.serial, a.location, a.supplierName].some(v => v?.toLowerCase().includes(s));
+  return [a.number, a.name, a.make, a.model, a.serial, a.location, a.supplierName, ...(a.issues ?? []).map(i => i.personName)].some(v => v?.toLowerCase().includes(s));
 }

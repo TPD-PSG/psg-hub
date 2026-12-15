@@ -9,7 +9,7 @@ import { ASSET_STATUS, ASSET_TYPES } from "@/lib/assetsCore";
 import { AssetTable, btn, btnMain, companyShort, inp, type AssetRow, type CompanyOpt } from "./ui";
 
 type Data = { assets: AssetRow[]; counts: Record<string, number>; companies: CompanyOpt[]; locations: string[]; seeValue: boolean };
-const STATUS_FILTERS: [string, string][] = [["current", "On the register"], ...Object.entries(ASSET_STATUS), ["all", "Everything"]];
+const STATUS_FILTERS: [string, string][] = [["current", "On the register"], ...Object.entries(ASSET_STATUS), ["noHolder", "Laptops and phones with no one named"], ["all", "Everything"]];
 
 export default function AssetList() {
   const router = useRouter();
@@ -52,6 +52,11 @@ export default function AssetList() {
           <Link href="/assets/new" className="no-underline" style={btnMain}>Add an asset</Link>
         </span>
       </form>
+      {data && data.counts.noHolder > 0 && status !== "noHolder" && (
+        <p className="text-sm m-0 rounded-lg border p-3" style={{ borderColor: "#8A5A00", color: "#FFF3D6", background: "rgba(138,90,0,0.25)" }}>
+          {data.counts.noHolder} laptop{data.counts.noHolder === 1 ? "" : "s"} or phone{data.counts.noHolder === 1 ? "" : "s"} in use with no one named as having {data.counts.noHolder === 1 ? "it" : "them"}. <button type="button" onClick={() => setStatus("noHolder")} className="underline font-bold" style={{ background: "none", border: 0, color: "inherit" }}>Show them</button> and issue each to the person who has it, or mark it Spare.
+        </p>
+      )}
       {failed ? <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Assets couldn&apos;t be loaded. They&apos;re for PSG and TWS staff.</p>
         : !data ? <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Loading…</p>
         : <>

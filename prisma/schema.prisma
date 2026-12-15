@@ -9074,6 +9074,7 @@ model Asset {
   @@index([entityId, status])
   @@index([type])
   checks           AssetCheck[] // stage 2: PAT, service, guard, lifting…
+  issues           AssetIssue[] // stage 3: who has it
 }
 
 // A photo, receipt or other paper on an asset
@@ -9151,4 +9152,43 @@ model AssetCheckRecord {
   createdAt DateTime   @default(now())
 
   @@index([checkId, doneAt])
+}
+
+// Assets stage 3 (15 Dec 2026): the IT and equipment use policy people agree to when they sign for
+// kit. Each change is a new version; the newest is the one in force.
+model AssetPolicy {
+  id              Int          @id @default(autoincrement())
+  version         Int          @unique
+  text            String
+  publishedAt     DateTime     @default(now())
+  publishedById   Int?
+  publishedByName String?
+  issues          AssetIssue[]
+}
+
+// Kit issued to a person: who, when, their signature and the policy version they agreed to, and
+// its return. Open (not returned) = they have it now.
+model AssetIssue {
+  id              Int          @id @default(autoincrement())
+  assetId         Int
+  asset           Asset        @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  userId          Int? // a Hub login
+  personName      String // their name as it shows (a Hub login's name, or typed)
+  issuedAt        DateTime     @default(now())
+  issuedById      Int?
+  issuedByName    String?
+  dueBack         DateTime?
+  notes           String?
+  signature       String? // data:image/png, signed on the day or later in the Hub
+  signedAt        DateTime?
+  policyId        Int?
+  policy          AssetPolicy? @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  returnedAt      DateTime?
+  returnedById    Int?
+  returnedByName  String?
+  returnCondition String? // good | damaged | faulty
+  returnNotes     String?
+
+  @@index([assetId, returnedAt])
+  @@index([userId, returnedAt])
 }

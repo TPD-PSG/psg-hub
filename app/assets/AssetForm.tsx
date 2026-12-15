@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ASSET_STATUS, ASSET_TYPES } from "@/lib/assetsCore";
 import { btn, btnMain, companyShort, inp, lbl, send, type AssetRow, type CompanyOpt } from "./ui";
 
-export type Options = { companies: CompanyOpt[]; suppliers: { id: number; name: string }[]; locations: string[]; seeValue: boolean };
+export type Options = { companies: CompanyOpt[]; suppliers: { id: number; name: string }[]; locations: string[]; staff: { id: number; name: string }[]; seeValue: boolean };
 const day = (s: string | null | undefined) => (s ? s.slice(0, 10) : "");
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 

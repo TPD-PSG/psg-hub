@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cleanBarcode } from "@/lib/rentals";
 import { isAssetStatus, isAssetType, matches, onRegister } from "@/lib/assetsCore";
+import { isLaptopOrPhone } from "@/lib/assetIssueCore";
 import { ASSET_SELECT, assetCompanies, assetViewer, createAsset, forViewer, inputError } from "@/lib/assetsServer";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +26,11 @@ export async function GET(req: NextRequest) {
   });
   const counts = { current: 0, in_use: 0, spare: 0, repair: 0, lost: 0, disposed: 0, all: all.length } as Record<string, number>;
   for (const a of all) { counts[a.status] = (counts[a.status] ?? 0) + 1; if (onRegister(a.status)) counts.current++; }
+  // Stage 3: laptops and phones in use with no one named as having them
+  const noHolder = (a: (typeof all)[number]) => a.status === "in_use" && isLaptopOrPhone(a) && !a.issues.length;
+  counts.noHolder = all.filter(noHolder).length;
   const assets = all
-    .filter(a => (status === "all" ? true : status === "current" ? onRegister(a.status) : isAssetStatus(status) ? a.status === status : true))
+    .filter(a => (status === "all" ? true : status === "current" ? onRegister(a.status) : status === "noHolder" ? noHolder(a) : isAssetStatus(status) ? a.status === status : true))
     .filter(a => matches(a, q))
     .map(a => forViewer(a, v));
   const locations = [...new Set(all.map(a => a.location).filter((x): x is string => !!x))].sort();

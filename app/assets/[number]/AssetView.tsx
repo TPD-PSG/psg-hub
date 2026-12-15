@@ -10,16 +10,18 @@ import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import AssetForm from "../AssetForm";
 import AssetChecks from "../AssetChecks";
+import AssetHolder, { type IssueRow } from "../AssetHolder";
 import { btn, btnMain, card, fileAsDataUrl, muted, Row, send, StatusBadge, typeLabel, type AssetEventRow, type AssetRow } from "../ui";
 
-export type AssetData = { asset: AssetRow; events: AssetEventRow[]; seeValue: boolean };
+export type AssetData = { asset: AssetRow; events: AssetEventRow[]; issues: IssueRow[]; seeValue: boolean };
 
 export default function AssetView({ initial, added }: { initial: AssetData; added?: boolean }) {
   const [a, setA] = useState(initial.asset);
   const [events, setEvents] = useState(initial.events);
+  const [issues, setIssues] = useState(initial.issues ?? []);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const reload = async () => { const r = await fetch(`/api/assets/${a.id}`); if (r.ok) { const j = await r.json(); setA(j.asset); setEvents(j.events); } };
+  const reload = async () => { const r = await fetch(`/api/assets/${a.id}`); if (r.ok) { const j = await r.json(); setA(j.asset); setEvents(j.events); setIssues(j.issues ?? []); } };
 
   async function upload(files: File[], kind: string) {
     if (!files.length) return;
@@ -77,6 +79,8 @@ export default function AssetView({ initial, added }: { initial: AssetData; adde
           </div>
         </section>
       )}
+
+      <AssetHolder asset={a} issues={issues} onChange={async j => { setA(j.asset); setIssues(j.issues); await reload(); }} />
 
       <AssetChecks assetId={a.id} onChange={reload} />
 

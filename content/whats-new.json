@@ -24,6 +24,15 @@
   "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
  },
  {
+  "key": "assets-issue-return",
+  "shippedAt": "2026-12-19T01:00:00Z",
+  "area": "hub",
+  "link": "/assets/mine",
+  "access": "staff",
+  "title": "Assets: who has each laptop, phone and tool",
+  "summary": "Issue kit to a person from its page in Assets. They sign on your screen there and then, or later in Assets › My kit (it's in their Waiting on you), agreeing to the IT and equipment use policy. Hand it on to someone else, or mark it back with its condition. The register shows who has each thing, and flags laptops and phones with no one named. Admins can change the use policy in Assets › Use policy; each change is a new version."
+ },
+ {
   "key": "storage-booking-logo",
   "shippedAt": "2026-12-19T00:50:00Z",
   "area": "hub",

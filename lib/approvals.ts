@@ -12,6 +12,7 @@ import { isHsSignOff } from "@/lib/approvalsCore";
 import { icToApprove } from "@/lib/intercompanyMonths";
 import { monthName } from "@/lib/intercompanyCore";
 import { checksWaitingFor } from "@/lib/assetChecks";
+import { softwareWaitingFor } from "@/lib/software";
 
 /** submittedAt: when it was made or sent in; requestedAt: when approval was (last) asked for, if known (ISO). */
 export type ApprovalItem = { text: string; detail: string | null; href: string; submittedAt: string | null; requestedAt: string | null };
@@ -24,7 +25,7 @@ const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean
 
 export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]; total: number }> {
   const limit = v.role === "admin" ? null : await companyLimit(v.id);
-  const [lists, hs, access, recCompanies, icMonths, assetChecks, toSign] = await Promise.all([
+  const [lists, hs, access, recCompanies, icMonths, assetChecks, toSign, software] = await Promise.all([
     approveLists(v),
     hsOverview({ userId: v.id, role: v.role, limit, code: null, allNeeds: true }).catch(() => null),
     hsAccess(v.id, v.role),
@@ -33,6 +34,7 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
     checksWaitingFor(v.id, v.role).catch(() => []), // Assets stage 2 (15 Dec 2026)
     // Assets stage 3: kit issued to them that they haven't signed for yet
     prisma.assetIssue.findMany({ where: { userId: v.id, returnedAt: null, signedAt: null, cage: false }, select: { issuedAt: true, asset: { select: { number: true, name: true } } }, orderBy: { issuedAt: "asc" } }).catch(() => []),
+    softwareWaitingFor(v.id, v.role).catch(() => []), // Assets stage 6: renewals and leavers' seats
   ]);
 
   // When each was asked for (the phone app's lists don't carry it)
@@ -98,6 +100,7 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
     { key: "intercompany", title: "Inter-company charges", href: "/intercompany", items: icMonths.map(m => ({ text: `${monthName(m.month)}: approve for ${m.company}`, detail: m.net, href: `/intercompany?month=${m.month}`, ...same(m.draftedAt.toISOString()) })) },
     // Assets stage 2 (15 Dec 2026): overdue or failed checks on company kit, for that company's keepers (admins when none)
     { key: "assetChecks", title: "Asset checks", href: "/assets/checks", items: assetChecks.map(l => ({ text: `${l.name} ${l.status === "failed" ? "failed" : "overdue"}: ${l.number} ${l.asset}`, detail: join(l.company, l.location, l.status === "failed" ? "don't use it until it passes" : l.due && `due ${day(l.due.slice(0, 10))}`), href: `/assets/${encodeURIComponent(l.number)}`, ...same(l.due ?? l.last) })) },
+    { key: "software", title: "Software renewals and seats", href: "/assets/software", items: software.map(x => ({ text: x.text, detail: x.detail, href: "/assets/software", ...same(x.at) })) },
     { key: "assetSign", title: "Sign for your kit", href: "/assets/mine", items: toSign.map(i => ({ text: `Sign for ${i.asset.number} ${i.asset.name}`, detail: "Read the use policy and sign", href: "/assets/mine", ...same(i.issuedAt.toISOString()) })) },
     { key: "hs", title: "Health & Safety sign-offs", href: "/health-safety", items: [
       ...packItems,

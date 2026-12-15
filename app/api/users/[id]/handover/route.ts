@@ -7,6 +7,7 @@ import { handOver, handoverSummary } from "@/lib/handover";
 import { notify } from "@/lib/clientPortal";
 import { kitOut } from "@/lib/assetStarters";
 import { kitOutText } from "@/lib/assetStartersCore";
+import { seatsHeldBy } from "@/lib/software";
 
 async function admin() {
   const session = await auth();
@@ -20,7 +21,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (!Number.isInteger(id) || !(await prisma.user.findUnique({ where: { id }, select: { id: true } }))) return NextResponse.json({ error: "Not found" }, { status: 404 });
   // Assets stage 4: the company kit they still have, to get back before they're deactivated
   const kit = (await kitOut(id)).map(k => ({ number: k.asset.number, name: k.asset.name }));
-  return NextResponse.json({ ...(await handoverSummary(id)), kit });
+  const seats = (await seatsHeldBy(id)).map(s => s.software.name); // stage 6: software seats to take off
+  return NextResponse.json({ ...(await handoverSummary(id)), kit, seats });
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

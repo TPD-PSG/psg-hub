@@ -24,6 +24,15 @@
   "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
  },
  {
+  "key": "assets-software",
+  "shippedAt": "2026-12-19T01:30:00Z",
+  "area": "hub",
+  "link": "/assets/software",
+  "access": "staff",
+  "title": "Assets: software and subscriptions",
+  "summary": "Assets › Software lists every paid tool (Flex, TeamTrack, Microsoft 365, Sage, hosting, domains, Shopify and the rest): the company that pays, when it renews, who owns it, who has a seat, and whether to keep it or cancel it after its switch-off. The owner (or the admins, if it has none) is reminded in Waiting on you 30 days before it renews, and when a leaver's seat needs taking off. Costs show for Finance and directors."
+ },
+ {
   "key": "assets-tws-cage",
   "shippedAt": "2026-12-19T01:20:00Z",
   "area": "hub",

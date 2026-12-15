@@ -35,6 +35,7 @@ const TABS = [
   { href: "/assets/checks", label: "Checks due" }, // stage 2
   { href: "/assets/checks/settings", label: "Types and keepers" },
   { href: "/assets/starters", label: "Starters and leavers" }, // stage 4
+  { href: "/assets/software", label: "Software" }, // stage 6
   { href: "/assets/mine", label: "My kit" }, // stage 3
   { href: "/assets/policy", label: "Use policy" },
   { href: "/assets/import", label: "Import" },

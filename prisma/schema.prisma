@@ -9214,3 +9214,42 @@ model AssetSetAside {
 
   @@index([applicantId])
 }
+
+// Assets stage 6 (15 Dec 2026): every paid tool (Flex, TeamTrack, Microsoft 365, Sage, hosting,
+// domains…): which company pays, what it costs, when it renews, who owns it, who has a seat, and whether
+// to keep it or cancel it once the Hub has replaced it. The owner is reminded 30 days before renewal.
+model Software {
+  id          Int             @id @default(autoincrement())
+  name        String
+  vendor      String?
+  entityId    Int? // the company that pays (null = the group, or not set yet)
+  supplierId  Int? // the Sage supplier, for its bills
+  cost        Float? // per period, before VAT
+  period      String          @default("month") // month | year
+  renewsOn    DateTime?
+  ownerId     Int?
+  status      String          @default("keep") // keep | trial | cancel_after | cancelled
+  cancelAfter String? // what has to happen first, e.g. "TeamTrack switch-off"
+  url         String?
+  notes       String?
+  createdById Int?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  seats       SoftwareSeat[]
+
+  @@index([renewsOn])
+}
+
+// Who has a seat or licence on a tool. A deactivated person's seat is flagged for removal.
+model SoftwareSeat {
+  id         Int       @id @default(autoincrement())
+  softwareId Int
+  software   Software  @relation(fields: [softwareId], references: [id], onDelete: Cascade)
+  userId     Int?
+  personName String
+  addedAt    DateTime  @default(now())
+  removedAt  DateTime?
+
+  @@index([softwareId, removedAt])
+  @@index([userId, removedAt])
+}

@@ -1,12 +1,13 @@
 "use client";
 
 // Hand over a leaver's open work to someone else, and optionally deactivate them in the same step.
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/Modal";
 import type { User } from "./UsersView";
 
 type Kind = { key: string; label: string; count: number; byDefault: boolean };
-type Summary = { kinds: Kind[]; trainerOn: string[]; kit?: { number: string; name: string }[] };
+type Summary = { kinds: Kind[]; trainerOn: string[]; kit?: { number: string; name: string }[]; seats?: string[] };
 
 export default function HandoverDialog({ user, users, onClose, onDone }: { user: User; users: User[]; onClose: () => void; onDone: (message: string) => void }) {
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -83,9 +84,14 @@ export default function HandoverDialog({ user, users, onClose, onDone }: { user:
         {summary && (summary.kit?.length ?? 0) > 0 && (
           <div className="rounded px-3 py-2 text-xs" style={{ backgroundColor: "rgba(251,191,36,0.1)", color: "#fbbf24" }}>
             <p className="m-0 font-semibold">Company kit to get back before they can be deactivated:</p>
-            <ul className="m-0 pl-4 mt-1">{summary.kit!.map(k => <li key={k.number}><a href={`/assets/${k.number}`} style={{ color: "#fde68a" }}>{k.number} {k.name}</a></li>)}</ul>
+            <ul className="m-0 pl-4 mt-1">{summary.kit!.map(k => <li key={k.number}><Link href={`/assets/${k.number}`} style={{ color: "#fde68a" }}>{k.number} {k.name}</Link></li>)}</ul>
             <p className="m-0 mt-1">Open each one and press &ldquo;It&apos;s come back&rdquo;.</p>
           </div>
+        )}
+        {summary && (summary.seats?.length ?? 0) > 0 && (
+          <p className="rounded px-3 py-2 text-xs" style={{ backgroundColor: "rgba(251,191,36,0.1)", color: "#fbbf24" }}>
+            Software seats to take off: {summary.seats!.join(", ")}. See <Link href="/assets/software" style={{ color: "#fde68a" }}>Assets › Software</Link>; the owners are reminded once they&apos;re deactivated.
+          </p>
         )}
         {summary && !user.deactivatedAt && !nothing && (
           <label className="flex items-center gap-2 text-white">
